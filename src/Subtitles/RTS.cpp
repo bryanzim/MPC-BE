@@ -420,18 +420,22 @@ void CWord::Transform(const CPoint &org ) // Transform_SSE2
 		__pointy = _mm_add_ps(__pointy, __yorg);     // y = y + org.y
 
 		// round to integer
-		__m128i __pointxRounded = _mm_cvtps_epi32(__pointx);
-		__m128i __pointyRounded = _mm_cvtps_epi32(__pointy);
+		union {
+			__m128i v;
+			int i32[4];
+		} __pointxRounded, __pointyRounded;
+		__pointxRounded.v = _mm_cvtps_epi32(__pointx);
+		__pointyRounded.v = _mm_cvtps_epi32(__pointy);
 
 		if (i == mPathPointsD4) { // last cycle
 			for (int k = 0; k < mPathPointsM4; k++) {
-				mpPathPoints[i * 4 + k].x = __pointxRounded.m128i_i32[3 - k];
-				mpPathPoints[i * 4 + k].y = __pointyRounded.m128i_i32[3 - k];
+				mpPathPoints[i * 4 + k].x = __pointxRounded.i32[3 - k];
+				mpPathPoints[i * 4 + k].y = __pointyRounded.i32[3 - k];
 			}
 		} else {
 			for (int k = 0; k < 4; k++) {
-				mpPathPoints[i * 4 + k].x = __pointxRounded.m128i_i32[3 - k];
-				mpPathPoints[i * 4 + k].y = __pointyRounded.m128i_i32[3 - k];
+				mpPathPoints[i * 4 + k].x = __pointxRounded.i32[3 - k];
+				mpPathPoints[i * 4 + k].y = __pointyRounded.i32[3 - k];
 			}
 		}
 	}

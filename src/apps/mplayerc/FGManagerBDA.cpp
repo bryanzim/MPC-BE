@@ -59,8 +59,8 @@ static void LOG(LPCWSTR fmt, ...)
 inline void LOG(LPCWSTR fmt, ...) {}
 #endif
 
-#define CheckAndLogBDA(x, msg)  hr = ##x; if (FAILED(hr)) { LOG(msg L": 0x%08x\n", hr); return hr; }
-#define CheckAndLogBDANoRet(x, msg)  hr = ##x; if (FAILED(hr)) { LOG(msg L": 0x%08x\n", hr); }
+#define CheckAndLogBDA(x, msg)  hr = x; if (FAILED(hr)) { LOG(msg L": 0x%08x\n", hr); return hr; }
+#define CheckAndLogBDANoRet(x, msg)  hr = x; if (FAILED(hr)) { LOG(msg L": 0x%08x\n", hr); }
 
 /// Format, Video MPEG2
 static const MPEG2VIDEOINFO sMpv_fmt = {

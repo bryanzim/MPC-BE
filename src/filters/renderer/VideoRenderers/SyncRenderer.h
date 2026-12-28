@@ -142,7 +142,7 @@ namespace GothSync
 		void DrawStats();
 
 		template<unsigned texcoords>
-		HRESULT TextureBlt(IDirect3DDevice9* pD3DDev, MYD3DVERTEX<texcoords> v[4], D3DTEXTUREFILTERTYPE filter);
+		HRESULT TextureBlt(IDirect3DDevice9* pD3DDev, MYD3DVERTEX<texcoords> v[4], D3DTEXTUREFILTERTYPE filter = D3DTEXF_LINEAR);
 		MFOffset GetOffset(float v);
 		MFVideoArea GetArea(float x, float y, DWORD width, DWORD height);
 		bool ClipToSurface(IDirect3DSurface9* pSurface, CRect& s, CRect& d);

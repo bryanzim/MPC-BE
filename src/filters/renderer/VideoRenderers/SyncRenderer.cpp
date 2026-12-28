@@ -117,7 +117,7 @@ CBaseAP::~CBaseAP()
 }
 
 template<unsigned texcoords>
-HRESULT CBaseAP::TextureBlt(IDirect3DDevice9* pD3DDev, MYD3DVERTEX<texcoords> v[4], D3DTEXTUREFILTERTYPE filter = D3DTEXF_LINEAR)
+HRESULT CBaseAP::TextureBlt(IDirect3DDevice9* pD3DDev, MYD3DVERTEX<texcoords> v[4], D3DTEXTUREFILTERTYPE filter)
 {
 	if (!pD3DDev) {
 		return E_POINTER;

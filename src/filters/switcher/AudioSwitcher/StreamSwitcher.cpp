@@ -93,12 +93,12 @@ HRESULT GetPeer(CStreamSwitcherFilter* pFilter, T** ppT)
 #define CallPeerSeeking(call) \
 	CComPtr<IMediaSeeking> pMS; \
 	if(FAILED(GetPeer(m_pFilter, &pMS))) return E_NOTIMPL; \
-	return pMS->##call; \
+	return pMS->call; \
 
 #define CallPeer(call) \
 	CComPtr<IMediaPosition> pMP; \
 	if(FAILED(GetPeer(m_pFilter, &pMP))) return E_NOTIMPL; \
-	return pMP->##call; \
+	return pMP->call; \
 
 #define CallPeerSeekingAll(call) \
 	HRESULT hr = E_NOTIMPL; \

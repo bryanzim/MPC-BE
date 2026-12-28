@@ -1410,9 +1410,9 @@ bool CMPCVideoDecFilter::AddFrameSideData(IMediaSample* pSample, AVFrame* pFrame
 			const auto mapping = av_dovi_get_mapping(metadata);
 			const auto color   = av_dovi_get_color(metadata);
 
-#define RPU_HDR(name)   hdr.Header.##name = header->##name;
-#define RPU_MAP(name)   hdr.Mapping.##name = mapping->##name;
-#define RPU_COLOR(name) hdr.ColorMetadata.##name = color->##name;
+#define RPU_HDR(name)   hdr.Header.name = header->name;
+#define RPU_MAP(name)   hdr.Mapping.name = mapping->name;
+#define RPU_COLOR(name) hdr.ColorMetadata.name = color->name;
 
 			RPU_HDR(rpu_type);
 			RPU_HDR(rpu_format);

@@ -1046,33 +1046,39 @@ $(OBJ_DIR)%.o: %.asm
 	@echo $<
 	@nasm $(NASMFLAGS) -I$(<D)/ -o $@ $<
 
-$(LIB_LIBAVCODEC): $(OBJS_LC)
+# Write one MRI line per object so Windows command-line limits are not hit.
+define ARCHIVE_MRI
 	@echo $@
-	@$(GCC_PREFIX)ar rc $@ $(OBJS_LC)
+	@rm -f $@.mri
+	@echo CREATE $@ > $@.mri
+	$(foreach obj,$^,@echo ADDMOD $(obj) >> $@.mri
+	)
+	@echo SAVE >> $@.mri
+	@echo END >> $@.mri
+	@$(GCC_PREFIX)ar -M < $@.mri
+	@rm -f $@.mri
+endef
+
+$(LIB_LIBAVCODEC): $(OBJS_LC)
+	$(ARCHIVE_MRI)
 
 $(LIB_LIBAVCODEC_B): $(OBJS_LC_B)
-	@echo $@
-	@$(GCC_PREFIX)ar rc $@ $(OBJS_LC_B)
-	
+	$(ARCHIVE_MRI)
+
 $(LIB_LIBAVCODEC_BSF): $(OBJS_LC_BSF)
-	@echo $@
-	@$(GCC_PREFIX)ar rc $@ $(OBJS_LC_BSF)
+	$(ARCHIVE_MRI)
 
 $(LIB_LIBAVFILTER): $(OBJS_LF)
-	@echo $@
-	@$(GCC_PREFIX)ar rc $@ $(OBJS_LF)
+	$(ARCHIVE_MRI)
 
 $(LIB_LIBAVUTIL): $(OBJS_LU)
-	@echo $@
-	@$(GCC_PREFIX)ar rc $@ $(OBJS_LU)
+	$(ARCHIVE_MRI)
 
 $(LIB_LIBSWSCALE): $(OBJS_LS)
-	@echo $@
-	@$(GCC_PREFIX)ar rc $@ $(OBJS_LS)
+	$(ARCHIVE_MRI)
 
 $(LIB_LIBSWRESAMPLE): $(OBJS_LR)
-	@echo $@
-	@$(GCC_PREFIX)ar rc $@ $(OBJS_LR)
+	$(ARCHIVE_MRI)
 
 $(TARGET_LIB): $(LIB_LIBAVCODEC) $(LIB_LIBAVCODEC_B) $(LIB_LIBAVCODEC_BSF) $(LIB_LIBAVFILTER) $(LIB_LIBAVUTIL) $(LIB_LIBSWRESAMPLE) $(LIB_LIBSWSCALE)
 	@rm -f $(ARSCRIPT)

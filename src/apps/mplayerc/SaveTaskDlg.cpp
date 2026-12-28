@@ -296,7 +296,7 @@ HRESULT CSaveTaskDlg::InitFileCopy()
 
 		if (!pReader) {
 			const DWORD fileOpflags = FOF_NOCONFIRMATION | FOF_NOERRORUI | FOF_NOCONFIRMMKDIR | FOFX_NOMINIMIZEBOX;
-			hr = FileOperation(m_saveItems.front().path, m_saveItems.front().dstPath, FO_COPY, fileOpflags);
+			hr = ShellFileOperation(m_saveItems.front().path, m_saveItems.front().dstPath, FO_COPY, fileOpflags);
 			DLogIf(FAILED(hr), L"CSaveTaskDlg : file copy was aborted with error %s", HR2Str(hr));
 
 			return E_ABORT;

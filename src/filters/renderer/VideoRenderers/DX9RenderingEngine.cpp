@@ -1672,9 +1672,9 @@ void CDX9RenderingEngine::UpdateFinalPassStr()
 			}
 			switch (m_RenderingIntent) {
 			case COLOR_RENDERING_INTENT_PERCEPTUAL:            m_strFinalPass.Append(L",Perceptual");           break;
-			case COLOR_RENDERING_INTENT_RELATIVE_COLORIMETRIC: m_strFinalPass.Append(L",Relative—olorimetric"); break;
+			case COLOR_RENDERING_INTENT_RELATIVE_COLORIMETRIC: m_strFinalPass.Append(L",RelativeColorimetric"); break;
 			case COLOR_RENDERING_INTENT_SATURATION:            m_strFinalPass.Append(L",Saturation");           break;
-			case COLOR_RENDERING_INTENT_ABSOLUTE_COLORIMETRIC: m_strFinalPass.Append(L",Absolute—olorimetric"); break;
+			case COLOR_RENDERING_INTENT_ABSOLUTE_COLORIMETRIC: m_strFinalPass.Append(L",AbsoluteColorimetric"); break;
 			}
 			m_strFinalPass.AppendFormat(L",\"%s\")", m_ICMProfile);
 		}

@@ -485,15 +485,15 @@ HRESULT FileOperationDelete(const CStringW& path)
 	return hr;
 }
 
-HRESULT FileOperation(LPCWSTR source, LPCWSTR target, const UINT func, const DWORD flags)
+HRESULT ShellFileOperation(LPCWSTR source, LPCWSTR target, const UINT func, const DWORD flags)
 {
 	LPCWSTR pszNewName = PathFindFileNameW(target);
 	const CStringW destinationFolder = GetFolderPath(target);
 
-	return FileOperation(source, destinationFolder, pszNewName, func, flags);
+	return ShellFileOperation(source, destinationFolder, pszNewName, func, flags);
 }
 
-HRESULT FileOperation(LPCWSTR source, LPCWSTR destFolder, LPCWSTR newName, const UINT func, const DWORD flags)
+HRESULT ShellFileOperation(LPCWSTR source, LPCWSTR destFolder, LPCWSTR newName, const UINT func, const DWORD flags)
 {
 	CComPtr<IFileOperation> pFileOperation;
 	CComPtr<IShellItem> psiItem;

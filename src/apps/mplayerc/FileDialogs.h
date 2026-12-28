@@ -29,8 +29,8 @@ class COpenFileDialog : public CFileDialog
 	DECLARE_DYNAMIC(COpenFileDialog)
 
 private:
-	CFileDialog::GetStartPosition;
-	CFileDialog::GetNextPathName;
+	using CFileDialog::GetStartPosition;
+	using CFileDialog::GetNextPathName;
 
 	CStringW m_strInitialDir;
 	CStringW m_strFileBuffer;

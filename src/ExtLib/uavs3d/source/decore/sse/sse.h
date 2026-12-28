@@ -43,6 +43,7 @@
 #if __x86_64__
 #elif	__i386__
 #include <stdint.h>
+#ifndef _mm_extract_epi64
 static inline int64_t _mm_extract_epi64(__m128i a, const int imm8) {
     return imm8 ? ((int64_t)_mm_extract_epi16(a, 7) << 48) |
                       ((int64_t)_mm_extract_epi16(a, 6) << 32) |
@@ -51,6 +52,7 @@ static inline int64_t _mm_extract_epi64(__m128i a, const int imm8) {
                       ((int64_t)_mm_extract_epi16(a, 2) << 32) |
                       (_mm_extract_epi16(a, 1) << 16) | _mm_extract_epi16(a, 0);
 }
+#endif
 #endif
 
 ALIGNED_32(extern pel uavs3d_simd_mask[15][16]);

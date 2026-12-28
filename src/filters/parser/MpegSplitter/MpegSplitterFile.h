@@ -133,7 +133,7 @@ public:
 
 		BYTE id_ext;
 
-		struct peshdr() {
+		peshdr() {
 			memset(this, 0, sizeof(*this));
 		}
 	};

@@ -428,7 +428,7 @@ bool CFLVSplitterFilter::ReadTag(VideoTweak& vt)
 
 bool CFLVSplitterFilter::Sync(__int64& pos)
 {
-	static alignas(4) BYTE resync_buffer[2 * RESYNC_BUFFER_SIZE] = { 0 };
+	alignas(4) static BYTE resync_buffer[2 * RESYNC_BUFFER_SIZE] = { 0 };
 
 	m_pFile->Seek(pos);
 	if (m_pFile->IsURL()) {
@@ -651,19 +651,19 @@ HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 							} else if (AMF0Array[i].name == L"audiocodecid") {
 								bAudioMetadataExists = TRUE;
 							} else if (AMF0Array[i].name.CompareNoCase(L"title") == 0) {
-								metaData.title = AMF0Array[i];
+								metaData.title = AMF0Array[i].value_s;
 							} else if (AMF0Array[i].name.CompareNoCase(L"name") == 0) {
-								metaData.name = AMF0Array[i];
+								metaData.name = AMF0Array[i].value_s;
 							} else if (AMF0Array[i].name.CompareNoCase(L"album") == 0) {
-								metaData.album = AMF0Array[i];
+								metaData.album = AMF0Array[i].value_s;
 							} else if (AMF0Array[i].name.CompareNoCase(L"artist") == 0) {
-								metaData.artist = AMF0Array[i];
+								metaData.artist = AMF0Array[i].value_s;
 							} else if (AMF0Array[i].name.CompareNoCase(L"author") == 0) {
-								metaData.author = AMF0Array[i];
+								metaData.author = AMF0Array[i].value_s;
 							} else if (AMF0Array[i].name.CompareNoCase(L"comment") == 0) {
-								metaData.comment = AMF0Array[i];
+								metaData.comment = AMF0Array[i].value_s;
 							} else if (AMF0Array[i].name.CompareNoCase(L"date") == 0) {
-								metaData.date = AMF0Array[i];
+								metaData.date = AMF0Array[i].value_s;
 							}
 						} else if (AMF0Array[i].type == AMF_DATA_TYPE_BOOL) {
 							if (AMF0Array[i].name == L"hasVideo") {

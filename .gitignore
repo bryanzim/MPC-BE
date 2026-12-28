@@ -10,6 +10,8 @@
 /.vs
 /_bin
 /_obj
+/build
+cmake/__pycache__/
 /environments.bat
 /revision.h
 /contrib/signinfo.txt

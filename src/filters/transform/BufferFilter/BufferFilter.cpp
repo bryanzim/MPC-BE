@@ -351,7 +351,7 @@ HRESULT CBufferFilterOutputPin::Deliver(IMediaSample* pMediaSample)
 
 #define CallQueue(call) \
 		if(!m_pOutputQueue) return NOERROR; \
-		m_pOutputQueue->##call; \
+		m_pOutputQueue->call; \
 		return NOERROR; \
  
 HRESULT CBufferFilterOutputPin::DeliverEndOfStream()

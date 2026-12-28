@@ -39,12 +39,12 @@ void CBassRedirect::CalcAB()
 }
 
 #define LOWPASSPROCESS(fmt) \
-void CBassRedirect::Process_##fmt## (##fmt##_t* p, const int samples) \
+void CBassRedirect::Process_##fmt(fmt##_t* p, const int samples) \
 { \
     for (int i = 0; i < samples; i++) { \
         float sample = 0.5 * (SAMPLE_##fmt##_to_float(p[0]) + SAMPLE_##fmt##_to_float(p[1])); \
         m_sample = sample * A + m_sample * B; \
-        p[m_lfepos] = SAMPLE_float_to_##fmt##(m_sample); \
+        p[m_lfepos] = SAMPLE_float_to_##fmt(m_sample); \
         p += m_chanels; \
     } \
 } \

@@ -23,7 +23,7 @@
 #include "DVBChannel.h"
 #include "BaseGraph.h"
 
-#define CheckNoLog(x)  hr = ##x; if (FAILED (hr)) { return hr; }
+#define CheckNoLog(x)  hr = x; if (FAILED (hr)) { return hr; }
 
 #pragma pack(push, 1)
 

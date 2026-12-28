@@ -738,7 +738,7 @@ void Rasterizer::CreateWidenedRegionFast(const int ry)
 		}
 	};
 
-	int yPrec = unsigned int(m_pOutlineData->mOutline.front().first >> 32);
+	int yPrec = static_cast<unsigned int>(m_pOutlineData->mOutline.front().first >> 32);
 	POSITION pos = centerGroups.GetHeadPosition();
 	for (const auto& span : m_pOutlineData->mOutline) {
 		int y = int(span.first >> 32);

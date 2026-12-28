@@ -292,14 +292,14 @@ bool CMPlayerCApp::ChangeSettingsLocation(const SettingsLocation newSetLocation)
 
 		if (::PathFileExistsW(oldHistoryPath)) {
 			// moving history file
-			hr = FileOperation(oldHistoryPath, newpath, nullptr, FO_MOVE, FOF_NO_UI);
+			hr = ShellFileOperation(oldHistoryPath, newpath, nullptr, FO_MOVE, FOF_NO_UI);
 			if (FAILED(hr)) {
 				MessageBoxW(nullptr, L"Moving History file failed", ResStr(IDS_AG_ERROR), MB_OK);
 			}
 		}
 		if (::PathFileExistsW(oldFavoritesPath)) {
 			// moving favorites file
-			hr = FileOperation(oldFavoritesPath, newpath, nullptr, FO_MOVE, FOF_NO_UI);
+			hr = ShellFileOperation(oldFavoritesPath, newpath, nullptr, FO_MOVE, FOF_NO_UI);
 			if (FAILED(hr)) {
 				MessageBoxW(nullptr, L"Moving Favorites file failed", ResStr(IDS_AG_ERROR), MB_OK);
 			}
@@ -309,7 +309,7 @@ bool CMPlayerCApp::ChangeSettingsLocation(const SettingsLocation newSetLocation)
 		CStringW oldFolderPath = oldpath + L"Shaders";
 		if (::PathFileExistsW(oldFolderPath)) {
 			// use IFileOperation::MoveItem, because MoveFile/MoveFileEx will fail on directory moves when the destination is on a different volume.
-			hr = FileOperation(oldFolderPath, newpath, nullptr, FO_MOVE, FOF_NO_UI);
+			hr = ShellFileOperation(oldFolderPath, newpath, nullptr, FO_MOVE, FOF_NO_UI);
 			if (FAILED(hr)) {
 				MessageBoxW(nullptr, L"Moving shader files failed", ResStr(IDS_AG_ERROR), MB_OK);
 			}
@@ -318,7 +318,7 @@ bool CMPlayerCApp::ChangeSettingsLocation(const SettingsLocation newSetLocation)
 		oldFolderPath = oldpath + L"Shaders11";
 		if (::PathFileExistsW(oldFolderPath)) {
 			// use IFileOperation::MoveItem, because MoveFile/MoveFileEx will fail on directory moves when the destination is on a different volume.
-			hr = FileOperation(oldFolderPath, newpath, nullptr, FO_MOVE, FOF_NO_UI);
+			hr = ShellFileOperation(oldFolderPath, newpath, nullptr, FO_MOVE, FOF_NO_UI);
 			if (FAILED(hr)) {
 				MessageBoxW(nullptr, L"Moving shader 11 files failed", ResStr(IDS_AG_ERROR), MB_OK);
 			}
@@ -330,28 +330,34 @@ bool CMPlayerCApp::ChangeSettingsLocation(const SettingsLocation newSetLocation)
 
 static const CString GetHiveName(HKEY hive)
 {
-	switch ((ULONG_PTR)hive) {
-	case (ULONG_PTR)HKEY_CLASSES_ROOT:
+	if (hive == HKEY_CLASSES_ROOT) {
 		return L"HKEY_CLASSES_ROOT";
-	case (ULONG_PTR)HKEY_CURRENT_USER:
-		return L"HKEY_CURRENT_USER";
-	case (ULONG_PTR)HKEY_LOCAL_MACHINE:
-		return L"HKEY_LOCAL_MACHINE";
-	case (ULONG_PTR)HKEY_USERS:
-		return L"HKEY_USERS";
-	case (ULONG_PTR)HKEY_PERFORMANCE_DATA:
-		return L"HKEY_PERFORMANCE_DATA";
-	case (ULONG_PTR)HKEY_CURRENT_CONFIG:
-		return L"HKEY_CURRENT_CONFIG";
-	case (ULONG_PTR)HKEY_DYN_DATA:
-		return L"HKEY_DYN_DATA";
-	case (ULONG_PTR)HKEY_PERFORMANCE_TEXT:
-		return L"HKEY_PERFORMANCE_TEXT";
-	case (ULONG_PTR)HKEY_PERFORMANCE_NLSTEXT:
-		return L"HKEY_PERFORMANCE_NLSTEXT";
-	default:
-		return L"";
 	}
+	if (hive == HKEY_CURRENT_USER) {
+		return L"HKEY_CURRENT_USER";
+	}
+	if (hive == HKEY_LOCAL_MACHINE) {
+		return L"HKEY_LOCAL_MACHINE";
+	}
+	if (hive == HKEY_USERS) {
+		return L"HKEY_USERS";
+	}
+	if (hive == HKEY_PERFORMANCE_DATA) {
+		return L"HKEY_PERFORMANCE_DATA";
+	}
+	if (hive == HKEY_CURRENT_CONFIG) {
+		return L"HKEY_CURRENT_CONFIG";
+	}
+	if (hive == HKEY_DYN_DATA) {
+		return L"HKEY_DYN_DATA";
+	}
+	if (hive == HKEY_PERFORMANCE_TEXT) {
+		return L"HKEY_PERFORMANCE_TEXT";
+	}
+	if (hive == HKEY_PERFORMANCE_NLSTEXT) {
+		return L"HKEY_PERFORMANCE_NLSTEXT";
+	}
+	return L"";
 }
 
 static bool ExportRegistryKey(CStdioFile& file, HKEY hKeyRoot, CString keyName)
@@ -1020,7 +1026,7 @@ BOOL CMPlayerCApp::InitInstance()
 			CoTaskMemFree(pathProgramData);
 
 			if (!bShaderDirExists) {
-				hr = FileOperation(appStorage + L"Shaders", appSavePath, nullptr, FO_COPY, FOF_NO_UI);
+				hr = ShellFileOperation(appStorage + L"Shaders", appSavePath, nullptr, FO_COPY, FOF_NO_UI);
 				if (SUCCEEDED(hr)) {
 					DLog(L"CMPlayerCApp::InitInstance(): default Shaders folder restored");
 				} else {
@@ -1029,7 +1035,7 @@ BOOL CMPlayerCApp::InitInstance()
 			}
 
 			if (!bShader11DirExists) {
-				hr = FileOperation(appStorage + L"Shaders11", appSavePath, nullptr, FO_COPY, FOF_NO_UI);
+				hr = ShellFileOperation(appStorage + L"Shaders11", appSavePath, nullptr, FO_COPY, FOF_NO_UI);
 				if (SUCCEEDED(hr)) {
 					DLog(L"CMPlayerCApp::InitInstance(): default Shaders11 folder restored");
 				} else {

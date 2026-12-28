@@ -119,12 +119,12 @@ static void CSSgenbits(unsigned char *output, int len,unsigned char const *s)
 	} while (--len > 0);
 }
 
-unsigned char CSSsecret[];
-unsigned char CSSvarients[];
-unsigned char CSStable0[];
-unsigned char CSStable1[];
-unsigned char CSStable2[];
-unsigned char CSStable3[];
+extern unsigned char CSSsecret[];
+extern unsigned char CSSvarients[];
+extern unsigned char CSStable0[];
+extern unsigned char CSStable1[];
+extern unsigned char CSStable2[];
+extern unsigned char CSStable3[];
 
 static void CSSengine(int varient, unsigned char const *input,unsigned char *output)
 {

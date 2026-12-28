@@ -190,7 +190,7 @@ int CMpeg2Dec::copy_chunk(int bytes)
 	// this assembly gives us a nice speed up
 	// 36 sec down to 32 sec decoding the ts.stream.tpr test file
 	// (idtc, mc was set to null)
-#ifndef _WIN64
+#if !defined(_WIN64) && !defined(__clang__)
 	__asm
 	{
 		mov ebx, this
