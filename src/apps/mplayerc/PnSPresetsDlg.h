@@ -22,7 +22,7 @@
 #pragma once
 
 #include "controls/FloatEdit.h"
-#include <ExtLib/ui/ResizableLib/ResizableDialog.h>
+#include <ExtLib/compat/ResizableLib/ResizableDialog.h>
 
 
 // CPnSPresetsDlg dialog

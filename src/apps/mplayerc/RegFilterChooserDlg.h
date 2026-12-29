@@ -23,7 +23,7 @@
 
 #include <afxwin.h>
 #include <memory>
-#include <ExtLib/ui/ResizableLib/ResizableDialog.h>
+#include <ExtLib/compat/ResizableLib/ResizableDialog.h>
 
 // CRegFilterChooserDlg dialog
 

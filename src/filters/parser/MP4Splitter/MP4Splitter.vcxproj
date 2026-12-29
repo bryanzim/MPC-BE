@@ -22,46 +22,46 @@
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <ClCompile>
-      <AdditionalIncludeDirectories>$(SolutionDir)include;$(SolutionDir)src;$(SolutionDir)src\ExtLib\ffmpeg</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)include;$(SolutionDir)src;$(SolutionDir)src\ExtLib\ffmpeg;$(SolutionDir)src\ExtLib\Bento4\Source\C++\Core;$(SolutionDir)src\ExtLib\Bento4\Source\C++\MetaData;$(SolutionDir)src\ExtLib\Bento4\Source\C++\Codecs;$(SolutionDir)src\ExtLib\compat\Bento4</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>_LIB;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <ClCompile>
-      <AdditionalIncludeDirectories>$(SolutionDir)include;$(SolutionDir)src;$(SolutionDir)src\ExtLib\ffmpeg</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)include;$(SolutionDir)src;$(SolutionDir)src\ExtLib\ffmpeg;$(SolutionDir)src\ExtLib\Bento4\Source\C++\Core;$(SolutionDir)src\ExtLib\Bento4\Source\C++\MetaData;$(SolutionDir)src\ExtLib\Bento4\Source\C++\Codecs;$(SolutionDir)src\ExtLib\compat\Bento4</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>_LIB;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
     <ClCompile>
-      <AdditionalIncludeDirectories>$(SolutionDir)include;$(SolutionDir)src;$(SolutionDir)src\ExtLib\ffmpeg</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)include;$(SolutionDir)src;$(SolutionDir)src\ExtLib\ffmpeg;$(SolutionDir)src\ExtLib\Bento4\Source\C++\Core;$(SolutionDir)src\ExtLib\Bento4\Source\C++\MetaData;$(SolutionDir)src\ExtLib\Bento4\Source\C++\Codecs;$(SolutionDir)src\ExtLib\compat\Bento4</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>_LIB;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <ClCompile>
-      <AdditionalIncludeDirectories>$(SolutionDir)include;$(SolutionDir)src;$(SolutionDir)src\ExtLib\ffmpeg</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)include;$(SolutionDir)src;$(SolutionDir)src\ExtLib\ffmpeg;$(SolutionDir)src\ExtLib\Bento4\Source\C++\Core;$(SolutionDir)src\ExtLib\Bento4\Source\C++\MetaData;$(SolutionDir)src\ExtLib\Bento4\Source\C++\Codecs;$(SolutionDir)src\ExtLib\compat\Bento4</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>_LIB;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug Filter|Win32'">
     <ClCompile>
-      <AdditionalIncludeDirectories>$(SolutionDir)include;$(SolutionDir)src;$(SolutionDir)src\ExtLib\ffmpeg</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)include;$(SolutionDir)src;$(SolutionDir)src\ExtLib\ffmpeg;$(SolutionDir)src\ExtLib\Bento4\Source\C++\Core;$(SolutionDir)src\ExtLib\Bento4\Source\C++\MetaData;$(SolutionDir)src\ExtLib\Bento4\Source\C++\Codecs;$(SolutionDir)src\ExtLib\compat\Bento4</AdditionalIncludeDirectories>
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug Filter|x64'">
     <ClCompile>
-      <AdditionalIncludeDirectories>$(SolutionDir)include;$(SolutionDir)src;$(SolutionDir)src\ExtLib\ffmpeg</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)include;$(SolutionDir)src;$(SolutionDir)src\ExtLib\ffmpeg;$(SolutionDir)src\ExtLib\Bento4\Source\C++\Core;$(SolutionDir)src\ExtLib\Bento4\Source\C++\MetaData;$(SolutionDir)src\ExtLib\Bento4\Source\C++\Codecs;$(SolutionDir)src\ExtLib\compat\Bento4</AdditionalIncludeDirectories>
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release Filter|Win32'">
     <ClCompile>
-      <AdditionalIncludeDirectories>$(SolutionDir)include;$(SolutionDir)src;$(SolutionDir)src\ExtLib\ffmpeg</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)include;$(SolutionDir)src;$(SolutionDir)src\ExtLib\ffmpeg;$(SolutionDir)src\ExtLib\Bento4\Source\C++\Core;$(SolutionDir)src\ExtLib\Bento4\Source\C++\MetaData;$(SolutionDir)src\ExtLib\Bento4\Source\C++\Codecs;$(SolutionDir)src\ExtLib\compat\Bento4</AdditionalIncludeDirectories>
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release Filter|x64'">
     <ClCompile>
-      <AdditionalIncludeDirectories>$(SolutionDir)include;$(SolutionDir)src;$(SolutionDir)src\ExtLib\ffmpeg</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)include;$(SolutionDir)src;$(SolutionDir)src\ExtLib\ffmpeg;$(SolutionDir)src\ExtLib\Bento4\Source\C++\Core;$(SolutionDir)src\ExtLib\Bento4\Source\C++\MetaData;$(SolutionDir)src\ExtLib\Bento4\Source\C++\Codecs;$(SolutionDir)src\ExtLib\compat\Bento4</AdditionalIncludeDirectories>
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
@@ -93,7 +93,7 @@
     <ProjectReference Include="$(SolutionDir)src\DSUtil\DSUtil.vcxproj">
       <Project>{fc70988b-1ae5-4381-866d-4f405e28ac42}</Project>
     </ProjectReference>
-    <ProjectReference Include="$(SolutionDir)src\ExtLib\zlib\zlib.vcxproj">
+    <ProjectReference Include="$(SolutionDir)src\ExtLib\zlib.vcxproj">
       <Project>{2fcd4b66-9cf9-4c8f-bc70-37cd20002d49}</Project>
     </ProjectReference>
     <ProjectReference Include="$(SolutionDir)src\ExtLib\BaseClasses.vcxproj">
@@ -105,7 +105,7 @@
     <ProjectReference Include="$(SolutionDir)src\filters\parser\BaseSplitter\BaseSplitter.vcxproj">
       <Project>{37768b3f-89bc-4c16-b2a8-767c5da84c3f}</Project>
     </ProjectReference>
-    <ProjectReference Include="$(SolutionDir)src\ExtLib\Bento4\Bento4.vcxproj">
+    <ProjectReference Include="$(SolutionDir)src\ExtLib\Bento4.vcxproj">
       <Project>{40177920-a66c-4647-b119-332a10224c83}</Project>
     </ProjectReference>
   </ItemGroup>

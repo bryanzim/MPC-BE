@@ -205,7 +205,7 @@ static int aformat_cmp(const YT_DLP::yt_aformat_t& a, const YT_DLP::yt_aformat_t
 	return 0;
 }
 
-static bool IsVideoFormat(const rapidjson::Value& format)
+static bool IsVideoFormat(const JsonNode& format)
 {
 	CStringA value_str;
 	if (getJsonValue(format, "vcodec", value_str) && value_str != "none") {
@@ -217,7 +217,7 @@ static bool IsVideoFormat(const rapidjson::Value& format)
 	return false;
 }
 
-static bool FormatHasAudio(const rapidjson::Value& format)
+static bool FormatHasAudio(const JsonNode& format)
 {
 	CStringA value_str;
 	if (getJsonValue(format, "acodec", value_str) && value_str != "none") {
@@ -229,7 +229,7 @@ static bool FormatHasAudio(const rapidjson::Value& format)
 	return false;
 }
 
-static YT_DLP::yt_acodec_type GetAudioCodec(const rapidjson::Value& format)
+static YT_DLP::yt_acodec_type GetAudioCodec(const JsonNode& format)
 {
 	YT_DLP::yt_acodec_type acodec = YT_DLP::acodec_none;
 
@@ -453,7 +453,7 @@ bool YT_DLP::Parse_Playlist(const CStringW& pls_url, CFileItemList& playlist, in
 
 	// processing a JSON file
 
-	rapidjson::Document doc;
+	JsonDocument doc;
 	if (doc.Parse(buf_out.GetString(), buf_out.GetLength()).HasParseError()) {
 		return false;
 	}
@@ -499,7 +499,7 @@ bool YT_DLP::Parse_Playlist(const CStringW& pls_url, CFileItemList& playlist, in
 	return false;
 }
 
-bool YT_DLP::GetFormats(const rapidjson::Document& doc)
+bool YT_DLP::GetFormats(const JsonDocument& doc)
 {
 	auto formats = GetJsonArray(doc, "formats");
 	if (!formats) {
@@ -749,10 +749,10 @@ void YT_DLP::SetFormatDesc()
 	}
 }
 
-void YT_DLP::SetSubtitles(const rapidjson::Document& doc)
+void YT_DLP::SetSubtitles(const JsonDocument& doc)
 {
 	if (auto requested_subtitles = GetJsonObject(doc, "requested_subtitles")) {
-		for (const auto& subtitle : requested_subtitles->GetObj()) {
+		for (const JsonMember& subtitle : requested_subtitles->GetObj()) {
 			yt_sub_t sub;
 			sub.language = subtitle.name.GetString();
 			if (sub.language.IsEmpty()) {
@@ -771,7 +771,7 @@ void YT_DLP::SetSubtitles(const rapidjson::Document& doc)
 	}
 }
 
-void YT_DLP::SetInfo(const rapidjson::Document& doc)
+void YT_DLP::SetInfo(const JsonDocument& doc)
 {
 	getJsonValue(doc, "title", mTitle);
 
@@ -1088,7 +1088,7 @@ bool YT_DLP::Parse_URL(const CStringW& url)
 
 	// processing a JSON file
 
-	rapidjson::Document doc;
+	JsonDocument doc;
 	const int k = buf_out.Find("\n{\"", 64); // check presence of second JSON root element and ignore it
 	if (doc.Parse(buf_out.GetString(), k > 0 ? k : buf_out.GetLength()).HasParseError()) {
 		return false;

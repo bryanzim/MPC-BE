@@ -28,8 +28,7 @@
 #include <wmcodecdsp.h>
 #include <moreuuids.h>
 
-#define RAPIDJSON_SSE2
-#include <ExtLib/rapidjson/include/rapidjson/document.h>
+#include "DSUtil/jsonHelper.h"
 
 #define MAXFRAMESIZE	((144 * 320000 / 8000) + 1)
 #define BUFFERS			2
@@ -784,18 +783,8 @@ int CShoutcastStream::CShoutcastSocket::Receive(void* lpBuf, int nBufLen, int nF
 						if (pos > 0) {
 							tmp.Delete(pos + 1, tmp.GetLength() - pos);
 
-							rapidjson::GenericDocument<rapidjson::UTF16<>> d;
-							if (!d.Parse(tmp.GetString()).HasParseError()) {
-								if (d.HasMember(L"t") && d[L"t"].IsString()) {
-									m_title = d[L"t"].GetString();
-								}
-								else if (d.HasMember(L"title") && d[L"title"].IsString()) {
-									m_title = d[L"title"].GetString();
-								}
-								else if (d.HasMember(L"status")) {
-									m_title.Empty();
-								}
-							}
+							ApplyIcyJsonTitle(tmp);
+							m_title = tmp;
 						}
 					}
 				}

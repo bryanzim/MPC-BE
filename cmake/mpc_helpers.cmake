@@ -64,7 +64,8 @@ function(mpc_configure_shared target)
 endfunction()
 
 function(mpc_configure_player target)
-    target_link_libraries(${target} PRIVATE mpc_platform strmiids winmm version)
+    target_link_directories(${target} PRIVATE "${MPCBE_CODEC_LIBDIR}")
+    target_link_libraries(${target} PRIVATE mpc_platform strmiids winmm version lgLcd)
     target_link_options(${target} PRIVATE
         /SUBSYSTEM:WINDOWS
         /DEBUG

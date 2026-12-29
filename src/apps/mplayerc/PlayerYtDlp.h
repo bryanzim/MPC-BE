@@ -21,7 +21,7 @@
 #pragma once
 
 #include "OpenMediaData.h"
-#include "rapidjsonHelper.h"
+#include "DSUtil/jsonHelper.h"
 #include "DSUtil/SimpleBuffer.h"
 
 class YT_DLP
@@ -126,12 +126,12 @@ private:
 	UINT mHttpVideoCount = 0;
 	UINT mDashVideoCount = 0;
 
-	bool GetFormats(const rapidjson::Document& doc);
+	bool GetFormats(const JsonDocument& doc);
 	void FilterAudioFormats(const CStringA& audioLang);
 	void SetFormatDesc();
 
-	void SetSubtitles(const rapidjson::Document& doc);
-	void SetInfo(const rapidjson::Document& doc);
+	void SetSubtitles(const JsonDocument& doc);
+	void SetInfo(const JsonDocument& doc);
 
 	UINT GetVideo(
 		const yt_protocol_type protocol,

@@ -24,7 +24,7 @@
 #include "DSUtil/std_helper.h"
 #include "PlayerYouTube.h"
 
-#include "rapidjsonHelper.h"
+#include "DSUtil/jsonHelper.h"
 
 #define YOUTUBE_PL_URL              L"youtube.com/playlist?"
 #define YOUTUBE_USER_URL            L"youtube.com/user/"
@@ -270,7 +270,7 @@ namespace Youtube
 		CStringW visitorData;
 
 		if (auto ytcfg = ExtractYtcfg(videoId); !ytcfg.IsEmpty()) {
-			rapidjson::Document json;
+			JsonDocument json;
 			if (!json.Parse(ytcfg).HasParseError()) {
 				if (!getJsonValue(json, "VISITOR_DATA", visitorData)) {
 					if (auto value = GetValueByPointer(json, "/INNERTUBE_CONTEXT/client/visitorData"); value && value->IsString()) {
@@ -331,7 +331,7 @@ namespace Youtube
 		return URLPostData(http::userAgent.GetString(), headers, requestData, pData);
 	}
 
-	static bool ParseResponseJson(rapidjson::Document& json, YoutubeFields& y_fields)
+	static bool ParseResponseJson(JsonDocument& json, YoutubeFields& y_fields)
 	{
 		bool bParse = false;
 		if (!json.IsNull()) {
@@ -385,7 +385,7 @@ namespace Youtube
 				if (!jsonEntry.IsEmpty()) {
 					jsonEntry += "}";
 
-					rapidjson::Document json;
+					JsonDocument json;
 					if (!json.Parse(jsonEntry).HasParseError()) {
 						if (auto videoDetails = GetJsonObject(json, "videoDetails")) {
 							CString videoId;
@@ -435,10 +435,10 @@ namespace Youtube
 			bool bParse = false;
 			urlData data;
 			if (URLPostDataForLive(videoId.GetString(), data)) {
-				rapidjson::Document player_response_jsonDocument;
-				player_response_jsonDocument.Parse(data.data());
-
-				bParse = ParseResponseJson(player_response_jsonDocument, y_fields);
+				JsonDocument player_response_jsonDocument;
+				if (!player_response_jsonDocument.Parse(data.data()).HasParseError()) {
+					bParse = ParseResponseJson(player_response_jsonDocument, y_fields);
+				}
 			}
 			return bParse;
 #else
@@ -446,16 +446,14 @@ namespace Youtube
 			url.Format(L"https://www.googleapis.com/youtube/v3/videos?id=%s&key=%s&part=snippet,contentDetails&fields=items/snippet/title,items/snippet/publishedAt,items/snippet/channelTitle,items/snippet/description,items/contentDetails/duration", videoId, strGoogleApiKey);
 			urlData data;
 			if (URLReadData(url.GetString(), data)) {
-				rapidjson::Document d;
+				JsonDocument d;
 				if (!d.Parse(data.data()).HasParseError()) {
-					const auto& items = d.FindMember("items");
-					if (items == d.MemberEnd()
-							|| !items->value.IsArray()
-							|| items->value.Empty()) {
+					const JsonRef items = GetJsonArray(d, "items");
+					if (!items) {
 						return false;
 					}
 
-					const auto& value0 = items->value[0];
+					const JsonNode value0 = (*items)[0];
 					if (auto snippet = GetJsonObject(value0, "snippet")) {
 						if (getJsonValue(*snippet, "title", y_fields.title)) {
 							y_fields.title = FixHtmlSymbols(y_fields.title);
@@ -534,7 +532,7 @@ namespace Youtube
 						if (!jsonEntry.IsEmpty()) {
 							jsonEntry += "}";
 
-							rapidjson::Document json;
+							JsonDocument json;
 							if (!json.Parse(jsonEntry).HasParseError()) {
 								if (auto videoDetails = GetJsonObject(json, "videoDetails")) {
 									CString videoId;
@@ -603,7 +601,7 @@ namespace Youtube
 				if (!jsonEntry.IsEmpty()) {
 					jsonEntry += "}";
 
-					rapidjson::Document json;
+					JsonDocument json;
 					if (!json.Parse(jsonEntry).HasParseError()) {
 						auto contents = GetValueByPointer(json, "/contents/twoColumnBrowseResultsRenderer/tabs/0/tabRenderer/content/sectionListRenderer/contents/0/itemSectionRenderer/contents");
 						if (!contents) {
@@ -770,7 +768,7 @@ namespace Youtube
 
 						DLog(L"Youtube::Parse_Playlist() : downloading #%u playlist '%s'", ++index, url);
 						if (URLReadData(url.GetString(), data, L"x-youtube-client-name: 1\r\nx-youtube-client-version: 1.20200609.04.02\r\n")) {
-							rapidjson::Document json;
+							JsonDocument json;
 							if (!json.Parse(data.data()).HasParseError()) {
 								getJsonValue(json, "content_html", dataStr);
 								getJsonValue(json, "load_more_widget_html", moreStr);
@@ -804,18 +802,16 @@ namespace Youtube
 					return false;
 				}
 
-				rapidjson::Document d;
+				JsonDocument d;
 				if (!d.Parse(data.data()).HasParseError()) {
-					const auto& items = d.FindMember("items");
-					if (items == d.MemberEnd()
-							|| !items->value.IsArray()
-							|| items->value.Empty()) {
+					const JsonRef items = GetJsonArray(d, "items");
+					if (!items) {
 						return false;
 					}
 
 					getJsonValue(d, "nextPageToken", nextToken);
 
-					for (const auto& item : items->value.GetArray()) {
+					for (const auto& item : items->GetArray()) {
 						if (auto snippet = GetJsonObject(item, "snippet")) {
 							if (auto resourceId = GetJsonObject(*snippet, "resourceId")) {
 								CString videoId;

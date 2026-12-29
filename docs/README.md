@@ -49,7 +49,7 @@ MPC-BE makes use of the following 3rd party code:
 | CSizingControlBar | GPLv2               | http://datamekanix.com/sizecbar/                      |
 | Detours           | MIT License         | https://github.com/microsoft/detours/                 |
 | fdk-aac           |                     | https://github.com/mstorsjo/fdk-aac/                  |
-| FFmpeg            | GPLv3               | http://ffmpeg.org/                                    |
+| FFmpeg            | GPLv3               | https://github.com/bryanzim/FFmpeg                    |
 | dav1d             | BSD License         | https://code.videolan.org/videolan/dav1d/             |
 | libdivide         | zlib/Boost License  | https://libdivide.com/                                |
 | libflac           | GPLv2/BSD License   | https://github.com/xiph/flac                          |
@@ -59,7 +59,7 @@ MPC-BE makes use of the following 3rd party code:
 | Logitech SDK      |                     |                                                       |
 | MediaInfo         | BSD License         | https://mediaarea.net/MediaInfo                       |
 | mfx_dispatch      | MIT License         | https://github.com/Intel-Media-SDK/MediaSDK           |
-| RapidJSON         | MIT License         | https://github.com/Tencent/rapidjson                  |
+| simdjson          | Apache-2.0          | https://github.com/simdjson/simdjson                  |
 | ResizableLib      | Artistic License    | https://github.com/ppescher/resizablelib              |
 | soxr              | LGPL                | https://github.com/dofuuz/soxr                        |
 | TreePropSheet     |                     |                                                       |

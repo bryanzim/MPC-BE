@@ -140,6 +140,7 @@
     <ClInclude Include="stdafx.h" />
     <ClInclude Include="std_helper.h" />
     <ClInclude Include="SysVersion.h" />
+    <ClInclude Include="jsonHelper.h" />
     <ClInclude Include="text.h" />
     <ClInclude Include="UrlParser.h" />
     <ClInclude Include="Utils.h" />

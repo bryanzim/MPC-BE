@@ -23,7 +23,7 @@
 
 #include <afxcmn.h>
 #include <afxwin.h>
-#include <ExtLib/ui/ResizableLib/ResizableDialog.h>
+#include <ExtLib/compat/ResizableLib/ResizableDialog.h>
 #include "controls/DarkTabCtrl.h"
 
 // CFavoriteOrganizeDlg dialog

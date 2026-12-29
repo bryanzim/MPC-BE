@@ -21,7 +21,7 @@
 #include "stdafx.h"
 #include "FLACFile.h"
 #include "DSUtil/ID3V2PictureType.h"
-#include <ExtLib/libflac/src/libflac/include/protected/stream_decoder.h>
+#include <ExtLib/libflac/src/libFLAC/include/protected/stream_decoder.h>
 
 #define FLAC_DECODER (FLAC__StreamDecoder*)m_pDecoder
 

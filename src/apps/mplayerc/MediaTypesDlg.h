@@ -23,7 +23,7 @@
 
 #include <afxwin.h>
 #include "BaseGraph.h"
-#include <ExtLib/ui/ResizableLib/ResizableDialog.h>
+#include <ExtLib/compat/ResizableLib/ResizableDialog.h>
 
 
 // CMediaTypesDlg dialog

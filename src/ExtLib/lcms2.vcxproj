@@ -1,0 +1,82 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|Win32">
+      <Configuration>Debug</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|Win32">
+      <Configuration>Release</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{ACF5C64B-78AA-4730-91A2-24F4910FBAD9}</ProjectGuid>
+    <Keyword>Win32Proj</Keyword>
+    <RootNamespace>lcms2</RootNamespace>
+    <ProjectName>lcms2</ProjectName>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <Import Project="$(SolutionDir)src\platform.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="$(SolutionDir)src\common.props" />
+  </ImportGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <PreprocessorDefinitions>_LIB;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>lcms2\include;lcms2\src</AdditionalIncludeDirectories>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PrecompiledHeaderFile>lcms2_internal.h</PrecompiledHeaderFile>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClInclude Include="lcms2\include\lcms2.h" />
+    <ClInclude Include="lcms2\include\lcms2_plugin.h" />
+    <ClInclude Include="lcms2\src\lcms2_internal.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="lcms2\src\cmsalpha.c" />
+    <ClCompile Include="lcms2\src\cmscam02.c" />
+    <ClCompile Include="lcms2\src\cmscgats.c" />
+    <ClCompile Include="lcms2\src\cmscnvrt.c" />
+    <ClCompile Include="lcms2\src\cmserr.c" />
+    <ClCompile Include="lcms2\src\cmsgamma.c" />
+    <ClCompile Include="lcms2\src\cmsgmt.c" />
+    <ClCompile Include="lcms2\src\cmshalf.c" />
+    <ClCompile Include="lcms2\src\cmsintrp.c" />
+    <ClCompile Include="lcms2\src\cmsio0.c" />
+    <ClCompile Include="lcms2\src\cmsio1.c" />
+    <ClCompile Include="lcms2\src\cmslut.c" />
+    <ClCompile Include="lcms2\src\cmsmd5.c" />
+    <ClCompile Include="lcms2\src\cmsmtrx.c" />
+    <ClCompile Include="lcms2\src\cmsnamed.c" />
+    <ClCompile Include="lcms2\src\cmsopt.c" />
+    <ClCompile Include="lcms2\src\cmspack.c" />
+    <ClCompile Include="lcms2\src\cmspcs.c" />
+    <ClCompile Include="lcms2\src\cmsplugin.c" />
+    <ClCompile Include="lcms2\src\cmsps2.c" />
+    <ClCompile Include="lcms2\src\cmssamp.c" />
+    <ClCompile Include="lcms2\src\cmssm.c" />
+    <ClCompile Include="lcms2\src\cmstypes.c" />
+    <ClCompile Include="lcms2\src\cmsvirt.c" />
+    <ClCompile Include="lcms2\src\cmswtpnt.c" />
+    <ClCompile Include="lcms2\src\cmsxform.c" />
+    
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

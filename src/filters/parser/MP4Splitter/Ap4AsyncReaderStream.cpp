@@ -48,41 +48,37 @@ void AP4_AsyncReaderStream::Release()
 	}
 }
 
-AP4_Result AP4_AsyncReaderStream::Read(void* buffer, AP4_Size bytesToRead, AP4_Size* bytesRead)
+AP4_Result AP4_AsyncReaderStream::ReadPartial(void* buffer, const AP4_Size bytesToRead, AP4_Size& bytesRead)
 {
 	if (FAILED(m_pFile->ByteRead(buffer, bytesToRead))) {
-		if (bytesRead) {
-			*bytesRead = 0;
-		}
+		bytesRead = 0;
 		return AP4_ERROR_READ_FAILED;
 	}
 
-	if (bytesRead) {
-		*bytesRead = bytesToRead;
-	}
-
+	bytesRead = bytesToRead;
 	return AP4_SUCCESS;
 }
 
-AP4_Result AP4_AsyncReaderStream::Write(const void* buffer, AP4_Size bytesToWrite, AP4_Size* bytesWritten)
+AP4_Result AP4_AsyncReaderStream::WritePartial([[maybe_unused]] const void* buffer, [[maybe_unused]] const AP4_Size bytesToWrite, AP4_Size& bytesWritten)
 {
+	bytesWritten = 0;
 	return AP4_ERROR_WRITE_FAILED;
 }
 
-AP4_Result AP4_AsyncReaderStream::Seek(AP4_Offset offset)
+AP4_Result AP4_AsyncReaderStream::Seek(const AP4_Position position)
 {
-	m_pFile->Seek(offset);
-	return m_pFile->GetPos() == offset ? AP4_SUCCESS : AP4_FAILURE;
+	m_pFile->Seek(position);
+	return (m_pFile->GetPos() == position) ? AP4_SUCCESS : AP4_FAILURE;
 }
 
-AP4_Result AP4_AsyncReaderStream::Tell(AP4_Offset& offset)
+AP4_Result AP4_AsyncReaderStream::Tell(AP4_Position& position)
 {
-	offset = (AP4_Offset)m_pFile->GetPos();
+	position = static_cast<AP4_Position>(m_pFile->GetPos());
 	return AP4_SUCCESS;
 }
 
-AP4_Result AP4_AsyncReaderStream::GetSize(AP4_Size& size)
+AP4_Result AP4_AsyncReaderStream::GetSize(AP4_LargeSize& size)
 {
-	size = m_pFile->IsStreaming() ? (AP4_Size)m_pFile->GetAvailable() : (AP4_Size)m_pFile->GetLength();
+	size = m_pFile->IsStreaming() ? static_cast<AP4_LargeSize>(m_pFile->GetAvailable()) : static_cast<AP4_LargeSize>(m_pFile->GetLength());
 	return AP4_SUCCESS;
 }

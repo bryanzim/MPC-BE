@@ -25,7 +25,7 @@
 
 CMP4SplitterFile::CMP4SplitterFile(IAsyncReader* pReader, HRESULT& hr)
 	: CBaseSplitterFileEx(pReader, hr, FM_FILE | FM_FILE_DL | FM_STREAM)
-	, m_pAp4File(nullptr)
+	, m_pPlayback(nullptr)
 {
 	if (FAILED(hr)) {
 		return;
@@ -37,20 +37,21 @@ CMP4SplitterFile::CMP4SplitterFile(IAsyncReader* pReader, HRESULT& hr)
 CMP4SplitterFile::~CMP4SplitterFile()
 {
 	SAFE_DELETE(m_pID3Tag);
-	delete m_pAp4File;
+	delete m_pPlayback;
 }
 
 AP4_Movie* CMP4SplitterFile::GetMovie()
 {
-	ASSERT(m_pAp4File);
-	return m_pAp4File ? m_pAp4File->GetMovie() : nullptr;
+	ASSERT(m_pPlayback);
+	return m_pPlayback ? m_pPlayback->GetMovie() : nullptr;
 }
 
 HRESULT CMP4SplitterFile::Init()
 {
 	Seek(0);
 
-	SAFE_DELETE(m_pAp4File);
+	delete m_pPlayback;
+	m_pPlayback = nullptr;
 
 	AP4_ByteStream* stream = DNew AP4_AsyncReaderStream(this);
 
@@ -78,9 +79,9 @@ HRESULT CMP4SplitterFile::Init()
 	}
 
 	stream->Seek(pos);
-	m_pAp4File = DNew AP4_File(*stream, IsURL());
+	m_pPlayback = DNew AP4_MpcPlayback(*stream, m_AtomFactory, IsURL(), pos);
 
-	AP4_Movie* movie = m_pAp4File->GetMovie();
+	AP4_Movie* movie = m_pPlayback->GetMovie();
 
 	stream->Release();
 

@@ -23,7 +23,7 @@
 #include "DSUtil/SysVersion.h"
 #include "DSUtil/text.h"
 #include "DSUtil/HTTPAsync.h"
-#include "rapidjsonHelper.h"
+#include "DSUtil/jsonHelper.h"
 #include "UpdateChecker.h"
 #include "controls/DarkTheme.h"
 
@@ -67,7 +67,7 @@ Update_Status UpdateChecker::CheckNewVersion()
 
 		if (!data.IsEmpty()) {
 			updatestatus = UPDATER_ERROR_DATA;
-			rapidjson::Document json;
+			JsonDocument json;
 			if (!json.Parse(data.GetString()).HasParseError()) {
 				CString tag_name;
 				if (getJsonValue(json, "tag_name", tag_name)) {

@@ -24,7 +24,7 @@
 #include <filters/renderer/VideoRenderers/PixelShaderCompiler.h>
 #include "controls/LineNumberEdit.h"
 #include "ShaderAutoCompleteDlg.h"
-#include <ExtLib/ui/ResizableLib/ResizableDialog.h>
+#include <ExtLib/compat/ResizableLib/ResizableDialog.h>
 
 // CShaderEdit
 

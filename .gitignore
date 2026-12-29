@@ -16,6 +16,9 @@ cmake/__pycache__/
 /revision.h
 /contrib/signinfo.txt
 /src/ExtLib/ffmpeg/obj
+/src/ExtLib/fdk-aac-api/
+/src/ExtLib/uavs3d/version.h
+/src/ExtLib/config/pnglibconf.h
 /src/apps/MPCBEShellExt/dlldata.c
 /src/apps/MPCBEShellExt/MPCBEShellExt_i.c
 /src/apps/MPCBEShellExt/MPCBEShellExt_i.h
@@ -23,5 +26,11 @@ cmake/__pycache__/
 /src/apps/mplayerc/res/mpc-be.exe.manifest
 /lib/libgcc.a
 /lib/libmingwex.a
+/lib/libdav1d.a
+/lib/libdav1d.lib
+/lib/fdk-aac.lib
 /lib64/libgcc.a
 /lib64/libmingwex.a
+/lib64/libdav1d.a
+/lib64/libdav1d.lib
+/lib64/fdk-aac.lib

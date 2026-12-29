@@ -27,6 +27,26 @@ def cmake_escape(value: str) -> str:
     return value.replace("\\", "/").replace('"', '\\"')
 
 
+def resolve_pch(project_dir: str, pch_path: str) -> str:
+    pch_path = pch_path.replace("\\", "/")
+    direct = Path(project_dir) / pch_path
+    if (ROOT / direct).exists():
+        return direct.as_posix()
+    candidate = Path(project_dir) / Path(pch_path).name
+    if (ROOT / candidate).exists():
+        return candidate.as_posix()
+    suffix = pch_path.lower()
+    found = []
+    for match in (ROOT / project_dir).rglob(Path(pch_path).name):
+        rel = match.relative_to(ROOT).as_posix()
+        if rel.lower().endswith(suffix):
+            return rel
+        found.append(rel)
+    if found:
+        return found[0]
+    return direct.as_posix()
+
+
 def split_list(value: str) -> list[str]:
     parts = []
     for item in value.split(";"):
@@ -360,14 +380,7 @@ def generate() -> str:
         else:
             out.append(f"mpc_unicode({name})\n")
         if info["pch"]:
-            pch_path = info["pch"]
-            # Prefer a header that exists in the project directory.
-            candidate = Path(info["dir"]) / Path(pch_path).name
-            if (ROOT / candidate).exists():
-                pch_rel = candidate.as_posix()
-            else:
-                found = list((ROOT / info["dir"]).rglob(Path(pch_path).name))
-                pch_rel = found[0].relative_to(ROOT).as_posix() if found else (Path(info["dir"]) / pch_path).as_posix()
+            pch_rel = resolve_pch(info["dir"], info["pch"])
             out.append(f'mpc_use_pch({name} "${{MPCBE_ROOT}}/{pch_rel}")\n')
             if info["skip_pch"]:
                 skips = " ".join(f'"${{MPCBE_ROOT}}/{p}"' for p in info["skip_pch"])
@@ -421,9 +434,7 @@ def generate() -> str:
             if info["use_mfc"] or info["imports_ax"]:
                 out.append(f"mpc_use_mfc({ax})\n")
             if info["pch"]:
-                pch_path = info["pch"]
-                candidate = Path(info["dir"]) / Path(pch_path).name
-                pch_rel = candidate.as_posix() if (ROOT / candidate).exists() else (Path(info["dir"]) / pch_path).as_posix()
+                pch_rel = resolve_pch(info["dir"], info["pch"])
                 out.append(f'mpc_use_pch({ax} "${{MPCBE_ROOT}}/{pch_rel}")\n')
                 if info["skip_pch"]:
                     skips = " ".join(f'"${{MPCBE_ROOT}}/{p}"' for p in info["skip_pch"])
@@ -523,12 +534,7 @@ def main() -> None:
         pch_name = Path(info["pch"]).name.lower() if info["pch"] else ""
         use_pch = bool(info["pch"]) and pch_name not in {"pngpriv.h", "lcms2_internal.h"}
         if use_pch:
-            candidate = Path(info["dir"]) / Path(info["pch"]).name
-            if (ROOT / candidate).exists():
-                pch_rel = candidate.as_posix()
-            else:
-                found = list((ROOT / info["dir"]).rglob(Path(info["pch"]).name))
-                pch_rel = found[0].relative_to(ROOT).as_posix() if found else (Path(info["dir"]) / info["pch"]).as_posix()
+            pch_rel = resolve_pch(info["dir"], info["pch"])
             lines.append(f'mpc_use_pch({name} "${{MPCBE_ROOT}}/{pch_rel}")\n')
             if info["skip_pch"]:
                 for src in info["skip_pch"]:
@@ -575,8 +581,7 @@ def main() -> None:
                 lines.append(f"mpc_first_party_warnings({ax})\n")
             lines.append(f"mpc_use_mfc({ax})\n")
             if use_pch:
-                candidate = Path(info["dir"]) / Path(info["pch"]).name
-                pch_rel = candidate.as_posix() if (ROOT / candidate).exists() else (Path(info["dir"]) / info["pch"]).as_posix()
+                pch_rel = resolve_pch(info["dir"], info["pch"])
                 lines.append(f'mpc_use_pch({ax} "${{MPCBE_ROOT}}/{pch_rel}")\n')
                 if info["skip_pch"]:
                     for src in info["skip_pch"]:

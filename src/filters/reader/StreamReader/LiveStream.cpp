@@ -30,8 +30,7 @@
 #include "DSUtil/entities.h"
 #include "Subtitles/TextFile.h"
 
-#define RAPIDJSON_SSE2
-#include <ExtLib/rapidjson/include/rapidjson/document.h>
+#include "DSUtil/jsonHelper.h"
 
 #define MAXSTORESIZE  2 * MEGABYTE // The maximum size of a buffer for storing the received information is 2 Mb
 #define MAXBUFSIZE   16 * KILOBYTE // The maximum packet size is 16 Kb
@@ -140,18 +139,8 @@ HRESULT CLiveStream::HTTPRead(PBYTE pBuffer, DWORD dwSizeToRead, DWORD& dwSizeRe
 								if (pos > 0) {
 									tmp.Delete(pos + 1, tmp.GetLength() - pos);
 
-									rapidjson::GenericDocument<rapidjson::UTF16<>> d;
-									if (!d.Parse(tmp.GetString()).HasParseError()) {
-										if (d.HasMember(L"t") && d[L"t"].IsString()) {
-											m_icydata.streamTitle = d[L"t"].GetString();
-										}
-										else if (d.HasMember(L"title") && d[L"title"].IsString()) {
-											m_icydata.streamTitle = d[L"title"].GetString();
-										}
-										else if (d.HasMember(L"status")) {
-											m_icydata.streamTitle.Empty();
-										}
-									}
+									ApplyIcyJsonTitle(tmp);
+									m_icydata.streamTitle = tmp;
 								}
 							}
 						}

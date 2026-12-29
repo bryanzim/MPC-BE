@@ -22,7 +22,7 @@
 #pragma once
 
 #include <afxwin.h>
-#include <ExtLib/ui/ResizableLib/ResizableDialog.h>
+#include <ExtLib/compat/ResizableLib/ResizableDialog.h>
 
 // CShaderCombineDlg dialog
 

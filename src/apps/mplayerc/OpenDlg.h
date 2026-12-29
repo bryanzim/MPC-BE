@@ -21,7 +21,7 @@
 
 #pragma once
 
-#include <ExtLib/ui/ResizableLib/ResizableDialog.h>
+#include <ExtLib/compat/ResizableLib/ResizableDialog.h>
 
 //
 // COpenDlg dialog

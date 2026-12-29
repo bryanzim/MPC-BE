@@ -29,20 +29,25 @@
 #include "DSUtil/BitsWriter.h"
 #include "MP4Splitter.h"
 
-#include <ExtLib/Bento4/Core/Ap4.h>
-#include <ExtLib/Bento4/Core/Ap4File.h>
-#include <ExtLib/Bento4/Core/Ap4CttsAtom.h>
-#include <ExtLib/Bento4/Core/Ap4SttsAtom.h>
-#include <ExtLib/Bento4/Core/Ap4StssAtom.h>
-#include <ExtLib/Bento4/Core/Ap4StsdAtom.h>
-#include <ExtLib/Bento4/Core/Ap4IsmaCryp.h>
-#include <ExtLib/Bento4/Core/Ap4ChplAtom.h>
-#include <ExtLib/Bento4/Core/Ap4FtabAtom.h>
-#include <ExtLib/Bento4/Core/Ap4DataAtom.h>
-#include <ExtLib/Bento4/Core/Ap4PaspAtom.h>
-#include <ExtLib/Bento4/Core/Ap4ChapAtom.h>
-#include <ExtLib/Bento4/Core/Ap4Dvc1Atom.h>
-#include <ExtLib/Bento4/Core/Ap4DataInfoAtom.h>
+#include <ExtLib/Bento4/Source/C++/Core/Ap4.h>
+#include <ExtLib/Bento4/Source/C++/Core/Ap4File.h>
+#include <ExtLib/Bento4/Source/C++/Core/Ap4CttsAtom.h>
+#include <ExtLib/Bento4/Source/C++/Core/Ap4SttsAtom.h>
+#include <ExtLib/Bento4/Source/C++/Core/Ap4StssAtom.h>
+#include <ExtLib/Bento4/Source/C++/Core/Ap4StsdAtom.h>
+#include <ExtLib/Bento4/Source/C++/Core/Ap4IsmaCryp.h>
+#include <ExtLib/Bento4/Source/C++/Core/Ap4Protection.h>
+#include <ExtLib/Bento4/Source/C++/Core/Ap4SampleDescription.h>
+#include <ExtLib/Bento4/Source/C++/Core/Ap4TrefTypeAtom.h>
+#include <ExtLib/Bento4/Source/C++/MetaData/Ap4MetaData.h>
+#include <ExtLib/compat/Bento4/Ap4ChplAtom.h>
+#include <ExtLib/compat/Bento4/Ap4FtabAtom.h>
+#include <ExtLib/compat/Bento4/Ap4PaspAtom.h>
+#include <ExtLib/compat/Bento4/Ap4Dvc1Atom.h>
+#include <ExtLib/compat/Bento4/Ap4DataInfoAtom.h>
+#include <ExtLib/compat/Bento4/Ap4MpcAccess.h>
+#include <ExtLib/compat/Bento4/Ap4MpcAtoms.h>
+#include <ExtLib/compat/Bento4/Ap4MpcTextSampleEntry.h>
 
 #include <libavutil/intreadwrite.h>
 #include <libavutil/pixfmt.h>
@@ -317,7 +322,7 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 			if (track->GetType() != AP4_Track::TYPE_VIDEO) {
 				continue;
 			}
-			if (track->GetSampleCount() == 1 && track->GetDuration() == 0) {
+			if (m_pFile->GetPlayback()->GetSampleCount(track) == 1 && m_pFile->GetPlayback()->GetDuration(track) == 0) {
 				// broken video track that can't be played
 				continue;
 			}
@@ -325,7 +330,7 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 			if (!mainvideoID) {
 				mainvideoID = track->GetId();
 			}
-			if (AP4_StssAtom* stss = dynamic_cast<AP4_StssAtom*>(track->GetTrakAtom()->FindChild("mdia/minf/stbl/stss"))) {
+			if (AP4_StssAtom* stss = dynamic_cast<AP4_StssAtom*>(Ap4MpcFindChild(track, "mdia/minf/stbl/stss"))) {
 				const AP4_Array<AP4_UI32>& entries = stss->GetEntries();
 				if (entries.ItemCount() > 0) {
 					mainvideoID = track->GetId();
@@ -343,7 +348,7 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 			if (track->GetType() != AP4_Track::TYPE_VIDEO
 					&& track->GetType() != AP4_Track::TYPE_AUDIO
 					&& track->GetType() != AP4_Track::TYPE_TEXT
-					&& track->GetType() != AP4_Track::TYPE_SUBP) {
+					&& !m_pFile->GetPlayback()->IsSubpicture(track)) {
 				continue;
 			}
 
@@ -353,12 +358,12 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 			AP4_Sample sample;
 
-			if (!AP4_SUCCEEDED(track->GetSample(0, sample)) || sample.GetDescriptionIndex() == 0xFFFFFFFF) {
+			if (!AP4_SUCCEEDED(m_pFile->GetPlayback()->GetSample(track, 0, sample)) || sample.GetDescriptionIndex() == 0xFFFFFFFF) {
 				continue;
 			}
 
-			if (AP4_ChapAtom* chap = dynamic_cast<AP4_ChapAtom*>(track->GetTrakAtom()->FindChild("tref/chap"))) {
-				ChapterTrackEntries = chap->GetChapterTrackEntries();
+			if (AP4_TrefTypeAtom* chap = dynamic_cast<AP4_TrefTypeAtom*>(Ap4MpcFindChild(track, "tref/chap"))) {
+				ChapterTrackEntries = chap->GetTrackIds();
 			} else {
 				bool bFoundChapterTrack = false;
 				for (AP4_Cardinal i = 0; i < ChapterTrackEntries.ItemCount(); i++) {
@@ -374,7 +379,7 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 			}
 
 			CString TrackName;
-			if (const auto nameAtom = dynamic_cast<AP4_DataInfoAtom*>(track->GetTrakAtom()->FindChild("udta/name"))) {
+			if (const auto nameAtom = dynamic_cast<AP4_DataInfoAtom*>(Ap4MpcFindChild(track, "udta/name"))) {
 				auto name_data = nameAtom->GetData();
 				if (name_data->GetDataSize() > 0) {
 					CStringA tmp((char*)name_data->GetData(), name_data->GetDataSize());
@@ -384,7 +389,7 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 			TrackName.Trim();
 			if (TrackName.IsEmpty()) {
 				// We use the atom "mdia/hdlr" with restrictions.
-				auto hdlrName = AltUTF8ToWStr(track->GetTrackName().c_str());
+				auto hdlrName = AltUTF8ToWStr(track->GetTrackName());
 				if (!hdlrName.IsEmpty()) {
 					constexpr static LPCWSTR restrictions[] = {
 						L"handle",
@@ -408,7 +413,7 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 				}
 			}
 
-			CStringA TrackLanguage = track->GetTrackLanguage().c_str();
+			CStringA TrackLanguage = track->GetTrackLanguage();
 			CStringW outputDesc;
 
 			CSize PictAR;
@@ -422,10 +427,10 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					width = tkhd->GetWidth() >> 16;
 					height = tkhd->GetHeight() >> 16;
 
-					tkhd->GetPictAR(PictAR.cx, PictAR.cy);
+					Ap4MpcGetPictAR(tkhd, PictAR.cx, PictAR.cy);
 
 					if (!nRotation) {
-						nRotation = tkhd->GetRotation();
+						nRotation = Ap4MpcGetRotation(tkhd);
 						if (nRotation) {
 							CString prop;
 							prop.Format(L"%d", nRotation);
@@ -435,7 +440,7 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 				}
 
 				if (!PictAR.cx || !PictAR.cy) {
-					if (AP4_DataInfoAtom* clef = dynamic_cast<AP4_DataInfoAtom*>(track->GetTrakAtom()->FindChild("tapt/clef"))) {
+					if (AP4_DataInfoAtom* clef = dynamic_cast<AP4_DataInfoAtom*>(Ap4MpcFindChild(track, "tapt/clef"))) {
 						const AP4_DataBuffer* clef_data = clef->GetData();
 						if (clef_data->GetDataSize() == 12) { // 20 bytes(size) - 8 bytes(header)
 							const uint32_t* data = (uint32_t*)clef_data->GetData();
@@ -451,17 +456,18 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					}
 				}
 
-				AvgTimePerFrame = track->GetSampleCount() ? REFERENCE_TIME(track->GetDurationHighPrecision() * 10000.0 / (track->GetSampleCount())) : 0;
-				if (AP4_SttsAtom* stts = dynamic_cast<AP4_SttsAtom*>(track->GetTrakAtom()->FindChild("mdia/minf/stbl/stts"))) {
-					AP4_Duration totalDuration = stts->GetTotalDuration();
-					AP4_UI32 totalFrames       = stts->GetTotalFrames();
+				AvgTimePerFrame = m_pFile->GetPlayback()->GetSampleCount(track) ? REFERENCE_TIME(m_pFile->GetPlayback()->GetDurationHighPrecision(track) * 10000.0 / (m_pFile->GetPlayback()->GetSampleCount(track))) : 0;
+				if (AP4_SttsAtom* stts = dynamic_cast<AP4_SttsAtom*>(Ap4MpcFindChild(track, "mdia/minf/stbl/stts"))) {
+					AP4_UI64 totalDuration = 0;
+					AP4_UI32 totalFrames = 0;
+					Ap4MpcGetSttsTotals(stts, totalDuration, totalFrames);
 					if (totalDuration && totalFrames) {
 						AvgTimePerFrame = 10000000.0 / track->GetMediaTimeScale() * totalDuration / totalFrames;
 					}
 				}
 
 				if (!movie->HasFragments()
-						&& track->GetTrakAtom()->FindChild("mdia/minf/stbl/ctts") == nullptr) {
+						&& Ap4MpcFindChild(track, "mdia/minf/stbl/ctts") == nullptr) {
 					m_dtsonly = 1;
 				}
 			}
@@ -486,14 +492,14 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 				if (desc->GetType() == AP4_SampleDescription::TYPE_MPEG) {
 					mpeg_desc = dynamic_cast<AP4_MpegSampleDescription*>(desc);
-				} else if (desc->GetType() == AP4_SampleDescription::TYPE_ISMACRYP) {
-					AP4_IsmaCrypSampleDescription* isma_desc = dynamic_cast<AP4_IsmaCrypSampleDescription*>(desc);
-					mpeg_desc = isma_desc->GetOriginalSampleDescription();
+				} else if (desc->GetType() == AP4_SampleDescription::TYPE_PROTECTED) {
+					AP4_ProtectedSampleDescription* isma_desc = dynamic_cast<AP4_ProtectedSampleDescription*>(desc);
+					mpeg_desc = dynamic_cast<AP4_MpegSampleDescription*>(isma_desc->GetOriginalSampleDescription());
 				}
 
 				// AP4_MpegVideoSampleDescription
 				if (auto* video_desc = dynamic_cast<AP4_MpegVideoSampleDescription*>(mpeg_desc)) {
-					const AP4_DataBuffer* di = video_desc->GetDecoderInfo();
+					const AP4_DataBuffer* di = &video_desc->GetDecoderInfo();
 					if (!di) {
 						di = &empty;
 					}
@@ -620,7 +626,7 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 				}
 				// AP4_MpegAudioSampleDescription
 				else if (auto audio_desc = dynamic_cast<AP4_MpegAudioSampleDescription*>(mpeg_desc)) {
-					const AP4_DataBuffer* di = audio_desc->GetDecoderInfo();
+					const AP4_DataBuffer* di = &audio_desc->GetDecoderInfo();
 					if (!di) {
 						di = &empty;
 					}
@@ -752,7 +758,7 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 				}
 				// AP4_MpegSystemSampleDescription
 				else if (auto system_desc = dynamic_cast<AP4_MpegSystemSampleDescription*>(desc)) {
-					const AP4_DataBuffer* di = system_desc->GetDecoderInfo();
+					const AP4_DataBuffer* di = &system_desc->GetDecoderInfo();
 					if (!di) {
 						di = &empty;
 					}
@@ -817,7 +823,7 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 				}
 				// AP4_UnknownSampleDescription
 				else if (auto unknown_desc = dynamic_cast<AP4_UnknownSampleDescription*>(desc)) { // TEMP
-					AP4_SampleEntry* sample_entry = unknown_desc->GetSampleEntry();
+					AP4_SampleEntry* sample_entry = const_cast<AP4_SampleEntry*>(dynamic_cast<const AP4_SampleEntry*>(unknown_desc->GetAtom()));
 
 					if (dynamic_cast<AP4_TextSampleEntry*>(sample_entry)
 							|| dynamic_cast<AP4_Tx3gSampleEntry*>(sample_entry)) {
@@ -852,8 +858,9 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 						outputDesc.Format(L"Subtitle %d", iSubtitle);
 					}
 				}
-			} else if (AP4_StsdAtom* stsd = dynamic_cast<AP4_StsdAtom*>(track->GetTrakAtom()->FindChild("mdia/minf/stbl/stsd"))) {
-				const AP4_DataBuffer& db = stsd->GetDataBuffer();
+			} else if (AP4_StsdAtom* stsd = dynamic_cast<AP4_StsdAtom*>(Ap4MpcFindChild(track, "mdia/minf/stbl/stsd"))) {
+				AP4_DataBuffer db;
+				Ap4MpcStsdPayload(stsd, db);
 
 				int k = 0;
 				for (AP4_List<AP4_Atom>::Item* items = stsd->GetChildren().FirstItem();
@@ -990,9 +997,8 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 							mts.push_back(mt);
 						}
 
-						if (vse->m_hasPalette) {
-							m_bHasPalette = vse->m_hasPalette;
-							memcpy(m_Palette, vse->GetPalette(), 1024);
+						if (Ap4MpcReadPalette(vse, m_Palette)) {
+							m_bHasPalette = TRUE;
 						}
 
 						if (AP4_DataInfoAtom* fiel = dynamic_cast<AP4_DataInfoAtom*>(vse->GetChild(AP4_ATOM_TYPE_FIEL))) {
@@ -1282,7 +1288,7 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 									int j, r, buf_start = 0;
 									AP4_Sample sample_tmp;
 									for (AP4_Ordinal index = 0; index < 150; index++) {
-										if (!AP4_SUCCEEDED(track->GetSample(index, sample_tmp)) || sample_tmp.GetDescriptionIndex() == 0xFFFFFFFF) {
+										if (!AP4_SUCCEEDED(m_pFile->GetPlayback()->GetSample(track, index, sample_tmp)) || sample_tmp.GetDescriptionIndex() == 0xFFFFFFFF) {
 											break;
 										}
 
@@ -1623,6 +1629,11 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 						DWORD samplerate    = ase->GetSampleRate();
 						WORD  channels      = ase->GetChannelCount();
 						WORD  bitspersample = ase->GetSampleSize();
+						AP4_UI32 samplesPerPacket = 0;
+						AP4_UI32 bytesPerFrame = 0;
+						AP4_UI16 sampleEndian = static_cast<AP4_UI16>(ENDIAN_NOTSET);
+						AP4_UI32 formatFlags = 0;
+						Ap4MpcReadAudioFields(ase, bitspersample, samplesPerPacket, bytesPerFrame, sampleEndian, formatFlags);
 
 						// overwrite audio fourc
 						if ((type & 0xffff0000) == AP4_ATOM_TYPE('m', 's', 0, 0)) {
@@ -1647,19 +1658,19 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 							fourcc = 0xa109;
 						} else if ((type == AP4_ATOM_TYPE_NONE || type == AP4_ATOM_TYPE_RAW) && bitspersample == 8 ||
 								    type == AP4_ATOM_TYPE_SOWT && bitspersample == 16 ||
-								   (type == AP4_ATOM_TYPE_IN24 || type == AP4_ATOM_TYPE_IN32) && ase->GetEndian() == ENDIAN_LITTLE) {
+								   (type == AP4_ATOM_TYPE_IN24 || type == AP4_ATOM_TYPE_IN32) && sampleEndian == ENDIAN_LITTLE) {
 							if (type == AP4_ATOM_TYPE_IN24) {
 								bitspersample = 24;
 							} else if (type == AP4_ATOM_TYPE_IN32) {
 								bitspersample = 32;
 							}
 							fourcc = type = WAVE_FORMAT_PCM;
-						} else if ((type == AP4_ATOM_TYPE_FL32 || type == AP4_ATOM_TYPE_FL64) && ase->GetEndian() == ENDIAN_LITTLE) {
+						} else if ((type == AP4_ATOM_TYPE_FL32 || type == AP4_ATOM_TYPE_FL64) && sampleEndian == ENDIAN_LITTLE) {
 							fourcc = type = WAVE_FORMAT_IEEE_FLOAT;
 						} else if (type == AP4_ATOM_TYPE_LPCM || type == AP4_ATOM_TYPE_IPCM) {
-							DWORD flags = ase->GetFormatSpecificFlags();
+							DWORD flags = formatFlags;
 							const bool floating = (type == AP4_ATOM_TYPE_LPCM) && (flags & 1); // floating point
-							const bool bBigEndian = (flags & 2) || (type == AP4_ATOM_TYPE_IPCM && ase->GetEndian() != ENDIAN_LITTLE);
+							const bool bBigEndian = (flags & 2) || (type == AP4_ATOM_TYPE_IPCM && sampleEndian != ENDIAN_LITTLE);
 							if (bBigEndian) {
 								if (floating) {
 									if      (bitspersample == 32) type = AP4_ATOM_TYPE_FL32;
@@ -1703,8 +1714,8 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 						wfe->nSamplesPerSec  = samplerate;
 						wfe->nChannels       = channels;
 						wfe->wBitsPerSample  = bitspersample;
-						wfe->nBlockAlign     = ase->GetBytesPerFrame();
-						wfe->nAvgBytesPerSec = ase->GetSamplesPerPacket() ? wfe->nSamplesPerSec * wfe->nBlockAlign / ase->GetSamplesPerPacket() : 0;
+						wfe->nBlockAlign     = bytesPerFrame;
+						wfe->nAvgBytesPerSec = samplesPerPacket ? wfe->nSamplesPerSec * wfe->nBlockAlign / samplesPerPacket : 0;
 
 						mt.subtype = FOURCCMap(fourcc);
 						if (type == AP4_ATOM_TYPE_EAC3) {
@@ -1781,7 +1792,7 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 								wfe->nSamplesPerSec  = samplerate;
 								wfe->nChannels       = channels;
-								wfe->nAvgBytesPerSec = ase->GetSamplesPerPacket() ? wfe->nSamplesPerSec * wfe->nBlockAlign / ase->GetSamplesPerPacket() : 0;
+								wfe->nAvgBytesPerSec = samplesPerPacket ? wfe->nSamplesPerSec * wfe->nBlockAlign / samplesPerPacket : 0;
 
 								wfe = (WAVEFORMATEX*)mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + 36);
 								wfe->cbSize = 36;
@@ -1827,11 +1838,19 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 							mt.subtype = FOURCCMap(wfe->wFormatTag);
 						} else if (type == AP4_ATOM_TYPE_FLAC) {
 							mt.subtype = MEDIASUBTYPE_FLAC_FRAMED;
-							if (AP4_FLACSampleEntry* flacSample = dynamic_cast<AP4_FLACSampleEntry*>(atom)) {
-								const AP4_DataBuffer* extraData = flacSample->GetData();
-								wfe = (WAVEFORMATEX*)mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + extraData->GetDataSize());
-								wfe->cbSize = extraData->GetDataSize();
-								memcpy(wfe + 1, extraData->GetData(), extraData->GetDataSize());
+							AP4_DataBuffer extraData;
+							AP4_UI32 flacRate = 0;
+							AP4_UI16 flacChannels = 0;
+							if (Ap4MpcReadFlacConfig(ase, extraData, flacRate, flacChannels)) {
+								if (flacRate) {
+									wfe->nSamplesPerSec = flacRate;
+								}
+								if (flacChannels) {
+									wfe->nChannels = flacChannels;
+								}
+								wfe = (WAVEFORMATEX*)mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + extraData.GetDataSize());
+								wfe->cbSize = static_cast<WORD>(extraData.GetDataSize());
+								memcpy(wfe + 1, extraData.GetData(), extraData.GetDataSize());
 							}
 							mts.push_back(mt);
 
@@ -1967,7 +1986,7 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 				continue;
 			}
 
-			REFERENCE_TIME rtDuration = 10000i64 * track->GetDurationHighPrecision();
+			REFERENCE_TIME rtDuration = 10000i64 * m_pFile->GetPlayback()->GetDurationHighPrecision(track);
 			if (m_rtDuration < rtDuration) {
 				m_rtDuration = rtDuration;
 			}
@@ -2032,7 +2051,7 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 			for (AP4_Cardinal i = 0; i < chapters.ItemCount(); ++i) {
 				AP4_ChplAtom::AP4_Chapter& chapter = chapters[i];
 
-				CString ChapterName = UTF8orLocalToWStr(chapter.Name.c_str());
+				CString ChapterName = UTF8orLocalToWStr(chapter.Name.GetChars());
 				ChapAppend(chapter.Time, ChapterName);
 			}
 		} else if (ChapterTrackEntries.ItemCount()) {
@@ -2055,10 +2074,10 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 				if (bFoundChapterTrack) {
 					char* buff = nullptr;
-					for (AP4_Cardinal i = 0; i < track->GetSampleCount(); i++) {
+					for (AP4_Cardinal i = 0; i < m_pFile->GetPlayback()->GetSampleCount(track); i++) {
 						AP4_Sample sample;
 						AP4_DataBuffer data;
-						track->ReadSample(i, sample, data);
+						m_pFile->GetPlayback()->ReadSample(track, i, sample, data);
 
 						const AP4_Byte* ptr  = data.GetData();
 						const AP4_Size avail = data.GetDataSize();
@@ -2124,25 +2143,26 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 							itemChild;
 							itemChild = itemChild->GetNext()) {
 							if (AP4_DataAtom* data = dynamic_cast<AP4_DataAtom*>(itemChild->GetData())) {
-								const AP4_DataBuffer* db = data->GetData();
-
-								if (db->GetDataSize() > 10) {
+								AP4_DataBuffer bytes;
+								if (AP4_SUCCEEDED(data->LoadBytes(bytes)) && (bytes.GetDataSize() > 10)) {
 									const auto dataType = data->GetDataType();
 									if (dataType == 0x1b) {
-										ResAppend(L"cover.bmp", L"cover", L"image/bmp", (BYTE*)db->GetData(), (DWORD)db->GetDataSize());
+										ResAppend(L"cover.bmp", L"cover", L"image/bmp", (BYTE*)bytes.GetData(), (DWORD)bytes.GetDataSize());
 									} else {
-										DWORD sync = GETU32(db->GetData());
+										DWORD sync = GETU32(bytes.GetData());
 										if ((sync & 0x00ffffff) == 0x00FFD8FF) { // SOI segment + first byte of next segment
-											ResAppend(L"cover.jpg", L"cover", L"image/jpeg", (BYTE*)db->GetData(), (DWORD)db->GetDataSize());
+											ResAppend(L"cover.jpg", L"cover", L"image/jpeg", (BYTE*)bytes.GetData(), (DWORD)bytes.GetDataSize());
 										} else if (sync == MAKEFOURCC(0x89, 'P', 'N', 'G')) {
-											ResAppend(L"cover.png", L"cover", L"image/png", (BYTE*)db->GetData(), (DWORD)db->GetDataSize());
+											ResAppend(L"cover.png", L"cover", L"image/png", (BYTE*)bytes.GetData(), (DWORD)bytes.GetDataSize());
 										}
 									}
 								}
 							}
 						}
 					} else if (AP4_DataAtom* data = dynamic_cast<AP4_DataAtom*>(atom->GetChild(AP4_ATOM_TYPE_DATA))) {
-						auto db = data->GetData();
+						AP4_DataBuffer bytes;
+						data->LoadBytes(bytes);
+						const AP4_DataBuffer* db = &bytes;
 
 						if (db->GetDataSize() > 0) {
 							if (atom->GetType() == AP4_ATOM_TYPE_TRKN) {
@@ -2232,7 +2252,7 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 			}
 		}
 
-		const AP4_Duration fragmentdurationms = movie->GetFragmentsDurationMs();
+		const AP4_Duration fragmentdurationms = m_pFile->GetPlayback()->GetFragmentsDurationMs();
 		if (fragmentdurationms) {
 			// override duration from 'sidx' atom
 			const REFERENCE_TIME rtDuration = 10000i64 * fragmentdurationms;
@@ -2253,7 +2273,7 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 			AP4_Track* track = movie->GetTrack(id);
 
 			AP4_Sample sample;
-			if (AP4_SUCCEEDED(track->GetSample(0, sample))) {
+			if (AP4_SUCCEEDED(m_pFile->GetPlayback()->GetSample(track, 0, sample))) {
 				const auto rt = RescaleI64x32(sample.GetCts(), UNITS, track->GetMediaTimeScale());
 				m_rtMovieOffset = std::min(m_rtMovieOffset, std::max(rt, 0i64));
 			}
@@ -2262,8 +2282,8 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 			m_rtMovieOffset = 0;
 		}
 
-		if (movie->HasFragmentsIndex()) {
-			const AP4_Array<AP4_IndexTableEntry>& entries = movie->GetFragmentsIndexEntries();
+		if (m_pFile->GetPlayback()->HasFragmentsIndex()) {
+			const AP4_Array<AP4_IndexTableEntry>& entries = m_pFile->GetPlayback()->GetFragmentsIndexEntries();
 			for (AP4_Cardinal i = 0; i < entries.ItemCount(); ++i) {
 				m_sps.emplace_back(entries[i].m_rt - m_rtMovieOffset, static_cast<__int64>(entries[i].m_offset));
 			}
@@ -2271,11 +2291,11 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 			for (const auto& tp : m_trackpos) {
 				AP4_Track* track = movie->GetTrack(tp.first);
 
-				if (!track->HasIndex()) {
+				if (!m_pFile->GetPlayback()->HasIndex(track)) {
 					continue;
 				}
 
-				const AP4_Array<AP4_IndexTableEntry>& entries = track->GetIndexEntries();
+				const AP4_Array<AP4_IndexTableEntry>& entries = m_pFile->GetPlayback()->GetIndexEntries(track);
 				for (AP4_Cardinal i = 0; i < entries.ItemCount(); ++i) {
 					m_sps.emplace_back(entries[i].m_rt - m_rtMovieOffset, static_cast<__int64>(entries[i].m_offset));
 				}
@@ -2302,7 +2322,7 @@ bool CMP4SplitterFilter::DemuxInit()
 		AP4_Track* track = movie->GetTrack(id);
 
 		AP4_Sample sample;
-		if (AP4_SUCCEEDED(track->GetSample(0, sample))) {
+		if (AP4_SUCCEEDED(m_pFile->GetPlayback()->GetSample(track, 0, sample))) {
 			tp.ts = sample.GetCts();
 			tp.offset = sample.GetOffset();
 		}
@@ -2319,14 +2339,14 @@ void CMP4SplitterFilter::DemuxSeek(REFERENCE_TIME rt)
 
 	AP4_Movie* movie = m_pFile->GetMovie();
 
-	if (movie->HasFragmentsIndex()
-			&& (AP4_FAILED(movie->SelectMoof(rt)))) {
+	if (m_pFile->GetPlayback()->HasFragmentsIndex()
+			&& (AP4_FAILED(m_pFile->GetPlayback()->SelectMoof(rt)))) {
 		bSelectMoofSuccessfully = FALSE;
 		return;
 	}
 	bSelectMoofSuccessfully = TRUE;
 
-	if (rt <= 0 || movie->HasFragmentsIndex()) {
+	if (rt <= 0 || m_pFile->GetPlayback()->HasFragmentsIndex()) {
 		DemuxInit();
 		return;
 	}
@@ -2334,17 +2354,25 @@ void CMP4SplitterFilter::DemuxSeek(REFERENCE_TIME rt)
 	for (auto& [id, tp] : m_trackpos) {
 		AP4_Track* track = movie->GetTrack(id);
 
-		if (track->HasIndex() && track->GetIndexEntries().ItemCount()) {
-			if (AP4_FAILED(track->GetIndexForRefTime(rt + m_rtMovieOffset, tp.index, tp.ts, tp.offset))) {
+		if (m_pFile->GetPlayback()->HasIndex(track) && m_pFile->GetPlayback()->GetIndexEntries(track).ItemCount()) {
+			AP4_Ordinal index = tp.index;
+			AP4_SI64 cts = tp.ts;
+			AP4_Offset offset = tp.offset;
+			if (AP4_FAILED(m_pFile->GetPlayback()->GetIndexForRefTime(track, rt + m_rtMovieOffset, index, cts, offset))) {
 				continue;
 			}
+			tp.index = index;
+			tp.ts = cts;
+			tp.offset = offset;
 		} else {
-			if (AP4_FAILED(track->GetSampleIndexForRefTime(rt, tp.index))) {
+			AP4_Ordinal index = tp.index;
+			if (AP4_FAILED(m_pFile->GetPlayback()->GetSampleIndexForRefTime(track, rt, index))) {
 				continue;
 			}
+			tp.index = index;
 
 			AP4_Sample sample;
-			if (AP4_SUCCEEDED(track->GetSample(tp.index, sample))) {
+			if (AP4_SUCCEEDED(m_pFile->GetPlayback()->GetSample(track, tp.index, sample))) {
 				tp.ts = sample.GetCts();
 				tp.offset = sample.GetOffset();
 			}
@@ -2378,7 +2406,7 @@ bool CMP4SplitterFilter::DemuxLoop()
 				continue;
 			}
 
-			if (tp.second.index < track->GetSampleCount()) {
+			if (tp.second.index < m_pFile->GetPlayback()->GetSampleCount(track)) {
 				const REFERENCE_TIME rt = RescaleI64x32(tp.second.ts, UNITS, track->GetMediaTimeScale());
 				auto const rtDiff = llabs(rtNext - rt);
 				if (!pNext
@@ -2392,8 +2420,8 @@ bool CMP4SplitterFilter::DemuxLoop()
 		}
 
 		if (!pNext) {
-			if (movie->HasFragmentsIndex()
-					&& (AP4_SUCCEEDED(movie->SwitchNextMoof()))) {
+			if (m_pFile->GetPlayback()->HasFragmentsIndex()
+					&& (AP4_SUCCEEDED(m_pFile->GetPlayback()->SwitchNextMoof()))) {
 				DemuxInit();
 				continue;
 			} else {
@@ -2408,7 +2436,7 @@ bool CMP4SplitterFilter::DemuxLoop()
 		AP4_Sample sample;
 		AP4_DataBuffer data;
 
-		if (pPin && pPin->IsConnected() && AP4_SUCCEEDED(track->ReadSample(pNext->second.index, sample, data))) {
+		if (pPin && pPin->IsConnected() && AP4_SUCCEEDED(m_pFile->GetPlayback()->ReadSample(track, pNext->second.index, sample, data))) {
 			const CMediaType& mt = pPin->CurrentMediaType();
 
 			std::unique_ptr<CPacket> p(DNew CPacket());
@@ -2430,7 +2458,7 @@ bool CMP4SplitterFilter::DemuxLoop()
 
 				p->SetData(data.GetData(), data.GetDataSize());
 
-				while (duration < 500000 && AP4_SUCCEEDED(track->ReadSample(pNext->second.index + 1, sample, data))) {
+				while (duration < 500000 && AP4_SUCCEEDED(m_pFile->GetPlayback()->ReadSample(track, pNext->second.index + 1, sample, data))) {
 					p->insert(p->cend(), data.GetData(), data.GetData() + data.GetDataSize());
 
 					p->rtStop = RescaleI64x32(sample.GetCts() + sample.GetDuration(), UNITS, track->GetMediaTimeScale());
@@ -2485,7 +2513,7 @@ bool CMP4SplitterFilter::DemuxLoop()
 
 		{
 			AP4_Sample sample;
-			if (AP4_SUCCEEDED(track->GetSample(++pNext->second.index, sample))) {
+			if (AP4_SUCCEEDED(m_pFile->GetPlayback()->GetSample(track, ++pNext->second.index, sample))) {
 				pNext->second.ts = sample.GetCts();
 				pNext->second.offset = sample.GetOffset();
 			}

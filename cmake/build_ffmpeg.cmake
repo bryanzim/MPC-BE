@@ -4,6 +4,8 @@ if(NOT FFMPEG_SOURCE OR NOT FFMPEG_MAKE OR NOT FFMPEG_BINDIR OR NOT FFMPEG_MSYS 
     message(FATAL_ERROR "build_ffmpeg.cmake is missing required arguments.")
 endif()
 
+include("${CMAKE_CURRENT_LIST_DIR}/apply_ffmpeg_overlay.cmake")
+
 file(TO_NATIVE_PATH "${FFMPEG_SHIM}" shim_native)
 file(TO_NATIVE_PATH "${FFMPEG_MINGW}/bin" mingw_native)
 file(TO_NATIVE_PATH "${FFMPEG_MSYS}/usr/bin" msys_native)

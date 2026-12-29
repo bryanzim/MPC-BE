@@ -101,12 +101,15 @@ target_include_directories(mpc_platform INTERFACE
     "${MPCBE_ROOT}"
     "${MPCBE_ROOT}/include"
     "${MPCBE_ROOT}/src"
+    "${MPCBE_ROOT}/src/ExtLib/config"
     "${MPCBE_ROOT}/src/ExtLib/BaseClasses"
     "${MPCBE_ROOT}/src/ExtLib/ffmpeg"
     "${MPCBE_ROOT}/src/ExtLib/ffmpeg/compat/atomics/win32")
 
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/mpc_helpers.cmake")
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/prepare_deps.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ffmpeg.cmake")
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/codecs.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/shaders.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/mpc_targets.cmake")
 

@@ -23,9 +23,9 @@
 
 #include "../BaseSplitter/BaseSplitter.h"
 
-#include <ExtLib/Bento4/Core/Ap4.h>
-#include <ExtLib/Bento4/Core/Ap4File.h>
-#include <ExtLib/Bento4/Core/Ap4ByteStream.h>
+#include <ExtLib/Bento4/Source/C++/Core/Ap4.h>
+#include <ExtLib/Bento4/Source/C++/Core/Ap4File.h>
+#include <ExtLib/Bento4/Source/C++/Core/Ap4ByteStream.h>
 
 class AP4_AsyncReaderStream : public AP4_ByteStream
 {
@@ -39,9 +39,9 @@ public:
 	void AddReference();
 	void Release();
 
-	AP4_Result Read(void* buffer, AP4_Size bytesToRead, AP4_Size* bytesRead);
-	AP4_Result Write(const void* buffer, AP4_Size bytesToWrite, AP4_Size* bytesWritten);
-	AP4_Result Seek(AP4_Offset offset);
-	AP4_Result Tell(AP4_Offset& offset);
-	AP4_Result GetSize(AP4_Size& size);
+	AP4_Result ReadPartial(void* buffer, AP4_Size bytesToRead, AP4_Size& bytesRead) override;
+	AP4_Result WritePartial(const void* buffer, AP4_Size bytesToWrite, AP4_Size& bytesWritten) override;
+	AP4_Result Seek(AP4_Position position) override;
+	AP4_Result Tell(AP4_Position& position) override;
+	AP4_Result GetSize(AP4_LargeSize& size) override;
 };

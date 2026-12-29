@@ -22,7 +22,7 @@
 
 #include <afxwin.h>
 //#include "afxdialogex.h"
-#include <ExtLib/ui/ResizableLib/ResizableDialog.h>
+#include <ExtLib/compat/ResizableLib/ResizableDialog.h>
 
 class CItemPropertiesDlg : public CResizableDialog
 {

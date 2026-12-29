@@ -22,7 +22,7 @@
 
 #include <afxwin.h>
 #include <HighDPI.h>
-#include "ExtLib/ui/ResizableLib/ResizableDialog.h"
+#include "ExtLib/compat/ResizableLib/ResizableDialog.h"
 
 class CmdLineHelpDlg : public CResizableDialog, public CDPI
 {

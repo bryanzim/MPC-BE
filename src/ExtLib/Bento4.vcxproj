@@ -1,0 +1,301 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|Win32">
+      <Configuration>Debug</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|Win32">
+      <Configuration>Release</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{40177920-A66C-4647-B119-332A10224C83}</ProjectGuid>
+    <Keyword>Win32Proj</Keyword>
+    <RootNamespace>Bento4</RootNamespace>
+    <ProjectName>Bento4</ProjectName>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <Import Project="$(SolutionDir)src\platform.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="$(SolutionDir)src\common.props" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <PropertyGroup />
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <PreprocessorDefinitions>_LIB;_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>Bento4\Source\C++\Core;Bento4\Source\C++\Crypto;Bento4\Source\C++\MetaData;Bento4\Source\C++\Codecs;Bento4\Source\C++;compat\Bento4;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <DisableSpecificWarnings>4267;%(DisableSpecificWarnings)</DisableSpecificWarnings>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4Array.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4Atom.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4AtomFactory.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4AtomSampleTable.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4ByteStream.h" />
+
+    
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4Co64Atom.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4Config.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4Constants.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4ContainerAtom.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4CttsAtom.h" />
+    
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4DataBuffer.h" />
+
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4Debug.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4DecoderConfigDescriptor.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4DecoderSpecificInfoDescriptor.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4Descriptor.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4DescriptorFactory.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4DrefAtom.h" />
+    
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4ElstAtom.h" />
+    
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4EsDescriptor.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4EsdsAtom.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4File.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4FileByteStream.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4FileWriter.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4FragmentSampleTable.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4FrmaAtom.h" />
+    
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4FtypAtom.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4HdlrAtom.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4HintTrackReader.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4HmhdAtom.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4IkmsAtom.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4Interfaces.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4IsfmAtom.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4IsmaCryp.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4List.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4MdhdAtom.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4MfhdAtom.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4MoovAtom.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4Movie.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4MvhdAtom.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4NmhdAtom.h" />
+    
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4Processor.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4Results.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4RtpAtom.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4RtpHint.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4Sample.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4SampleDescription.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4SampleEntry.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4SampleTable.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4SbgpAtom.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4SchmAtom.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4SdpAtom.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4SidxAtom.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4SLConfigDescriptor.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4SmhdAtom.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4StcoAtom.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4StscAtom.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4StsdAtom.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4StssAtom.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4StszAtom.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4SttsAtom.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4SyntheticSampleTable.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4TfdtAtom.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4TfhdAtom.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4TimsAtom.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4TkhdAtom.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4Track.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4TrakAtom.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4TrefTypeAtom.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4TrexAtom.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4TrunAtom.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4Types.h" />
+    
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4UrlAtom.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4Utils.h" />
+    <ClInclude Include="Bento4\Source\C++\Core\Ap4VmhdAtom.h" />
+    <ClInclude Include="Bento4\Source\C++\Crypto\Ap4AesBlockCipher.h" />
+    <ClInclude Include="Bento4\Source\C++\Crypto\Ap4StreamCipher.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4Atom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4AtomFactory.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4AtomSampleTable.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4ByteStream.cpp" />
+
+    
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4Co64Atom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4ContainerAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4CttsAtom.cpp" />
+    
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4DataBuffer.cpp" />
+
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4Debug.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4DecoderConfigDescriptor.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4DecoderSpecificInfoDescriptor.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4Descriptor.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4DescriptorFactory.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4DrefAtom.cpp" />
+    
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4ElstAtom.cpp" />
+    
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4EsDescriptor.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4EsdsAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4File.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4FileWriter.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4FragmentSampleTable.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4FrmaAtom.cpp" />
+    
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4FtypAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4HdlrAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4HintTrackReader.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4HmhdAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4IkmsAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4IsfmAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4IsmaCryp.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4MdhdAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4MfhdAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4MoovAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4Movie.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4MvhdAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4NmhdAtom.cpp" />
+    
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4Processor.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4RtpAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4RtpHint.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4Sample.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4SampleDescription.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4SampleEntry.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4SampleTable.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4SbgpAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4SchmAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4SdpAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4SidxAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4SLConfigDescriptor.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4SmhdAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4StcoAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4StscAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4StsdAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4StssAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4StszAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4SttsAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4SyntheticSampleTable.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4TfdtAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4TfhdAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4TimsAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4TkhdAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4Track.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4TrakAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4TrefTypeAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4TrexAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4TrunAtom.cpp" />
+    
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4UrlAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4Utils.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4VmhdAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Crypto\Ap4AesBlockCipher.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Crypto\Ap4StreamCipher.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Codecs\Ap4Ac3Parser.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Codecs\Ap4Ac4Parser.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Codecs\Ap4AdtsParser.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Codecs\Ap4AvcParser.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Codecs\Ap4BitStream.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Codecs\Ap4Eac3Parser.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Codecs\Ap4HevcParser.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Codecs\Ap4Mp4AudioInfo.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Codecs\Ap4NalParser.cpp" />
+    <ClCompile Include="Bento4\Source\C++\MetaData\Ap4MetaData.cpp" />
+    <ClCompile Include="Bento4\Source\C++\System\Win32\Ap4Win32Random.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap48bdlAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4Ac4Utils.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4AinfAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4Av1cAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4BlocAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4CommonEncryption.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4Dac3Atom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4Dac4Atom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4Dec3Atom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4DvccAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4HvccAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4PsshAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4SaioAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4SaizAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4SegmentBuilder.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4SencAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4SgpdAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4Stz2Atom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4TencAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4VpccAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4AvccAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4Command.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4CommandFactory.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4Expandable.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4FileCopier.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4GrpiAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Crypto\Ap4Hmac.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4IodsAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4Ipmp.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4IproAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4IsltAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Crypto\Ap4KeyWrap.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4LinearReader.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4Marlin.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4MehdAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4MfroAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4MovieFragment.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4Mpeg2Ts.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4SthdAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4ObjectDescriptor.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4OdafAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4OddaAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4OdheAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4OhdrAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4OmaDcf.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4PdinAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4Piff.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4Protection.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4Results.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4SampleSource.cpp" />
+    <ClCompile Include="Bento4\Source\C++\System\StdC\Ap4StdCFileByteStream.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4String.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4TfraAtom.cpp" />
+    <ClCompile Include="Bento4\Source\C++\Core\Ap4UuidAtom.cpp" />
+    <ClCompile Include="compat\Bento4\Ap4ChplAtom.cpp" />
+    <ClCompile Include="compat\Bento4\Ap4CmvdAtom.cpp" />
+    <ClCompile Include="compat\Bento4\Ap4DataInfoAtom.cpp" />
+    <ClCompile Include="compat\Bento4\Ap4DcomAtom.cpp" />
+    <ClCompile Include="compat\Bento4\Ap4Dvc1Atom.cpp" />
+    <ClCompile Include="compat\Bento4\Ap4EndaAtom.cpp" />
+    <ClCompile Include="compat\Bento4\Ap4FtabAtom.cpp" />
+    <ClCompile Include="compat\Bento4\Ap4PaspAtom.cpp" />
+    <ClCompile Include="compat\Bento4\Ap4MpcAtomFactory.cpp" />
+    <ClCompile Include="compat\Bento4\Ap4MpcAccess.cpp" />
+    <ClCompile Include="compat\Bento4\Ap4MpcFragmentTable.cpp" />
+    <ClCompile Include="compat\Bento4\Ap4MpcPalette.cpp" />
+    <ClCompile Include="compat\Bento4\Ap4MpcPlayback.cpp" />
+    <ClCompile Include="compat\Bento4\Ap4MpcTextSampleEntry.cpp" />
+
+    
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+  </ImportGroup>
+</Project>

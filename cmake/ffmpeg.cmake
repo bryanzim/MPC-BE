@@ -74,12 +74,6 @@ add_library(mpc_mingw_runtime STATIC ${MPCBE_MINGW_COMPAT_SOURCES})
 target_link_libraries(mpc_mingw_runtime PUBLIC "${MPCBE_LIBGCC}" "${MPCBE_LIBMINGWEX}")
 mpc_set_output_dirs(mpc_mingw_runtime)
 
-add_library(mpc_codec_libs INTERFACE)
-target_link_directories(mpc_codec_libs INTERFACE "${MPCBE_CODEC_LIBDIR}")
-target_link_libraries(mpc_codec_libs INTERFACE
-    "${MPCBE_CODEC_LIBDIR}/fdk-aac.lib"
-    "${MPCBE_CODEC_LIBDIR}/libdav1d.a")
-
 set(MPCBE_FFMPEG_BINDIR "${CMAKE_BINARY_DIR}/ffmpeg")
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")
     set(MPCBE_FFMPEG_CONFIG "Debug")
@@ -107,6 +101,9 @@ else()
     set(MPCBE_FFMPEG_DEBUG_FLAG OFF)
 endif()
 
+file(GLOB_RECURSE MPCBE_FFMPEG_OVERLAY_FILES LIST_DIRECTORIES false
+    "${MPCBE_ROOT}/src/ExtLib/ffmpeg-overlay/*")
+
 add_custom_command(
     OUTPUT "${MPCBE_FFMPEG_LIB}"
     COMMAND "${CMAKE_COMMAND}" -E make_directory "${MPCBE_FFMPEG_BINDIR}"
@@ -121,6 +118,7 @@ add_custom_command(
             -DFFMPEG_DEBUG=${MPCBE_FFMPEG_DEBUG_FLAG}
             -P "${MPCBE_ROOT}/cmake/build_ffmpeg.cmake"
     WORKING_DIRECTORY "${MPCBE_ROOT}/src/ExtLib/ffmpeg"
+    DEPENDS ${MPCBE_FFMPEG_OVERLAY_FILES}
     COMMENT "Building FFmpeg with MinGW for ${MPCBE_FFMPEG_PLATFORM}"
     VERBATIM)
 add_custom_target(ffmpeg_build DEPENDS "${MPCBE_FFMPEG_LIB}")

@@ -56,10 +56,10 @@ mpc_use_pch(DSUtil "${MPCBE_ROOT}/src/DSUtil/stdafx.h")
 target_link_libraries(DSUtil PUBLIC zlib)
 mpc_set_output_dirs(DSUtil)
 
-# src/ExtLib/libpng/libpng.vcxproj
+# src/ExtLib/libpng.vcxproj
 set(libpng_SOURCES
-    "${MPCBE_ROOT}/src/ExtLib/libpng/filter_sse2_intrinsics.c"
-    "${MPCBE_ROOT}/src/ExtLib/libpng/intel_init.c"
+    "${MPCBE_ROOT}/src/ExtLib/libpng/intel/filter_sse2_intrinsics.c"
+    "${MPCBE_ROOT}/src/ExtLib/libpng/intel/intel_init.c"
     "${MPCBE_ROOT}/src/ExtLib/libpng/png.c"
     "${MPCBE_ROOT}/src/ExtLib/libpng/pngerror.c"
     "${MPCBE_ROOT}/src/ExtLib/libpng/pngget.c"
@@ -75,11 +75,10 @@ set(libpng_SOURCES
     "${MPCBE_ROOT}/src/ExtLib/libpng/pngwrite.c"
     "${MPCBE_ROOT}/src/ExtLib/libpng/pngwtran.c"
     "${MPCBE_ROOT}/src/ExtLib/libpng/pngwutil.c"
-    "${MPCBE_ROOT}/src/ExtLib/libpng/precomp.c"
 )
 add_library(libpng STATIC ${libpng_SOURCES})
 list(APPEND MPCBE_GENERATED_TARGETS libpng)
-target_include_directories(libpng PRIVATE "${MPCBE_ROOT}/src/ExtLib/libpng" "${MPCBE_ROOT}/src/ExtLib/zlib")
+target_include_directories(libpng PRIVATE "${MPCBE_ROOT}/src/ExtLib" "${MPCBE_ROOT}/src/ExtLib/config" "${MPCBE_ROOT}/src/ExtLib/libpng" "${MPCBE_ROOT}/src/ExtLib/zlib")
 target_include_directories(libpng PRIVATE "${MPCBE_ROOT}/include" "${MPCBE_ROOT}/src" "${MPCBE_ROOT}")
 target_compile_definitions(libpng PRIVATE NOMINMAX)
 target_compile_definitions(libpng PRIVATE _LIB PNG_INTEL_SSE)
@@ -142,7 +141,7 @@ set(Subtitles_SOURCES
 )
 add_library(Subtitles STATIC ${Subtitles_SOURCES})
 list(APPEND MPCBE_GENERATED_TARGETS Subtitles)
-target_include_directories(Subtitles PRIVATE "${MPCBE_ROOT}/src/Subtitles" "${MPCBE_ROOT}/include" "${MPCBE_ROOT}/src" "${MPCBE_ROOT}/src/Subtitles/compact_enc_det")
+target_include_directories(Subtitles PRIVATE "${MPCBE_ROOT}/src/Subtitles" "${MPCBE_ROOT}/include" "${MPCBE_ROOT}/src" "${MPCBE_ROOT}/src/Subtitles/compact_enc_det" "${MPCBE_ROOT}/src/ExtLib/libdivide")
 target_include_directories(Subtitles PRIVATE "${MPCBE_ROOT}/include" "${MPCBE_ROOT}/src" "${MPCBE_ROOT}")
 target_compile_definitions(Subtitles PRIVATE NOMINMAX)
 target_compile_definitions(Subtitles PRIVATE _LIB)
@@ -206,31 +205,31 @@ mpc_unicode(LCDUI)
 mpc_use_pch(LCDUI "${MPCBE_ROOT}/src/ExtLib/ui/LCDUI/LCDUI.h")
 mpc_set_output_dirs(LCDUI)
 
-# src/ExtLib/ui/ResizableLib/ResizableLib.vcxproj
+# src/ExtLib/ui/ResizableLib.vcxproj
 set(ResizableLib_SOURCES
-    "${MPCBE_ROOT}/src/ExtLib/ui/ResizableLib/ResizableDialog.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/ui/ResizableLib/ResizableGrip.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/ui/ResizableLib/ResizableLayout.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/ui/ResizableLib/ResizableMinMax.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/ui/ResizableLib/ResizableMsgSupport.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/ui/ResizableLib/ResizablePage.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/ui/ResizableLib/ResizableSheet.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/ui/ResizableLib/ResizableSheetState.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/ui/ResizableLib/ResizableState.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/ui/ResizableLib/ResizableVersion.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/ui/ResizableLib/ResizableWndState.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/ui/ResizableLib/stdafx.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/compat/ResizableLib/ResizableDialog.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/ui/ResizableLib/ResizableLib/ResizableGrip.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/ui/ResizableLib/ResizableLib/ResizableLayout.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/ui/ResizableLib/ResizableLib/ResizableMinMax.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/ui/ResizableLib/ResizableLib/ResizableMsgSupport.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/ui/ResizableLib/ResizableLib/ResizablePage.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/compat/ResizableLib/ResizableSheet.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/ui/ResizableLib/ResizableLib/ResizableSheetState.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/ui/ResizableLib/ResizableLib/ResizableState.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/ui/ResizableLib/ResizableLib/ResizableVersion.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/ui/ResizableLib/ResizableLib/ResizableWndState.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/ui/ResizableLib/ResizableLib/StdAfx.cpp"
 )
 add_library(ResizableLib STATIC ${ResizableLib_SOURCES})
 list(APPEND MPCBE_GENERATED_TARGETS ResizableLib)
-target_include_directories(ResizableLib PRIVATE "${MPCBE_ROOT}/src/ExtLib/ui/ResizableLib")
+target_include_directories(ResizableLib PRIVATE "${MPCBE_ROOT}/src/ExtLib/ui" "${MPCBE_ROOT}/src/ExtLib/compat/ResizableLib" "${MPCBE_ROOT}/src/ExtLib/ui/ResizableLib/ResizableLib")
 target_include_directories(ResizableLib PRIVATE "${MPCBE_ROOT}/include" "${MPCBE_ROOT}/src" "${MPCBE_ROOT}")
 target_compile_definitions(ResizableLib PRIVATE NOMINMAX)
 target_compile_definitions(ResizableLib PRIVATE _LIB)
 mpc_third_party_warnings(ResizableLib)
 target_compile_options(ResizableLib PRIVATE /wd4996)
 mpc_use_mfc(ResizableLib)
-mpc_use_pch(ResizableLib "${MPCBE_ROOT}/src/ExtLib/ui/ResizableLib/stdafx.h")
+mpc_use_pch(ResizableLib "${MPCBE_ROOT}/src/ExtLib/ui/CmdUI/stdafx.h")
 mpc_set_output_dirs(ResizableLib)
 
 # src/ExtLib/ui/sizecbar/sizecbar.vcxproj
@@ -332,38 +331,38 @@ mpc_use_pch(Filters "${MPCBE_ROOT}/src/filters/filters/stdafx.h")
 target_link_libraries(Filters PUBLIC BaseClasses)
 mpc_set_output_dirs(Filters)
 
-# src/ExtLib/libflac/libflac.vcxproj
+# src/ExtLib/libflac.vcxproj
 set(libflac_SOURCES
     "${MPCBE_ROOT}/src/ExtLib/libflac/src/share/win_utf8_io/win_utf8_io.c"
-    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libflac/bitmath.c"
-    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libflac/bitreader.c"
-    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libflac/bitwriter.c"
-    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libflac/cpu.c"
-    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libflac/crc.c"
-    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libflac/fixed.c"
-    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libflac/fixed_intrin_sse2.c"
-    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libflac/fixed_intrin_ssse3.c"
-    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libflac/float.c"
-    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libflac/format.c"
-    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libflac/lpc.c"
-    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libflac/lpc_intrin_avx2.c"
-    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libflac/lpc_intrin_sse2.c"
-    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libflac/lpc_intrin_sse41.c"
-    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libflac/md5.c"
-    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libflac/memory.c"
-    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libflac/metadata_iterators.c"
-    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libflac/metadata_object.c"
-    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libflac/stream_decoder.c"
-    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libflac/stream_encoder.c"
-    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libflac/stream_encoder_framing.c"
-    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libflac/stream_encoder_intrin_avx2.c"
-    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libflac/stream_encoder_intrin_sse2.c"
-    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libflac/stream_encoder_intrin_ssse3.c"
-    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libflac/window.c"
+    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libFLAC/bitmath.c"
+    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libFLAC/bitreader.c"
+    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libFLAC/bitwriter.c"
+    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libFLAC/cpu.c"
+    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libFLAC/crc.c"
+    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libFLAC/fixed.c"
+    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libFLAC/fixed_intrin_sse2.c"
+    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libFLAC/fixed_intrin_ssse3.c"
+    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libFLAC/float.c"
+    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libFLAC/format.c"
+    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libFLAC/lpc.c"
+    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libFLAC/lpc_intrin_avx2.c"
+    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libFLAC/lpc_intrin_sse2.c"
+    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libFLAC/lpc_intrin_sse41.c"
+    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libFLAC/md5.c"
+    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libFLAC/memory.c"
+    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libFLAC/metadata_iterators.c"
+    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libFLAC/metadata_object.c"
+    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libFLAC/stream_decoder.c"
+    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libFLAC/stream_encoder.c"
+    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libFLAC/stream_encoder_framing.c"
+    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libFLAC/stream_encoder_intrin_avx2.c"
+    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libFLAC/stream_encoder_intrin_sse2.c"
+    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libFLAC/stream_encoder_intrin_ssse3.c"
+    "${MPCBE_ROOT}/src/ExtLib/libflac/src/libFLAC/window.c"
 )
 add_library(libflac STATIC ${libflac_SOURCES})
 list(APPEND MPCBE_GENERATED_TARGETS libflac)
-target_include_directories(libflac PRIVATE "${MPCBE_ROOT}/src/ExtLib/libflac" "${MPCBE_ROOT}/src/ExtLib/libflac/include" "${MPCBE_ROOT}/src/ExtLib/libflac/src/libflac/include")
+target_include_directories(libflac PRIVATE "${MPCBE_ROOT}/src/ExtLib" "${MPCBE_ROOT}/src/ExtLib/config/flac" "${MPCBE_ROOT}/src/ExtLib/libflac/include" "${MPCBE_ROOT}/src/ExtLib/libflac/src" "${MPCBE_ROOT}/src/ExtLib/libflac/src/libFLAC/include")
 target_include_directories(libflac PRIVATE "${MPCBE_ROOT}/include" "${MPCBE_ROOT}/src" "${MPCBE_ROOT}")
 target_compile_definitions(libflac PRIVATE NOMINMAX)
 target_compile_definitions(libflac PRIVATE _LIB HAVE_CONFIG_H FLAC__HAS_OGG=0 _USE_MATH_DEFINES)
@@ -372,7 +371,7 @@ mpc_third_party_warnings(libflac)
 mpc_unicode(libflac)
 mpc_set_output_dirs(libflac)
 
-# src/ExtLib/zlib/zlib.vcxproj
+# src/ExtLib/zlib.vcxproj
 set(zlib_SOURCES
     "${MPCBE_ROOT}/src/ExtLib/zlib/adler32.c"
     "${MPCBE_ROOT}/src/ExtLib/zlib/compress.c"
@@ -392,13 +391,27 @@ set(zlib_SOURCES
 )
 add_library(zlib STATIC ${zlib_SOURCES})
 list(APPEND MPCBE_GENERATED_TARGETS zlib)
-target_include_directories(zlib PRIVATE "${MPCBE_ROOT}/src/ExtLib/zlib")
+target_include_directories(zlib PRIVATE "${MPCBE_ROOT}/src/ExtLib" "${MPCBE_ROOT}/src/ExtLib/zlib")
 target_include_directories(zlib PRIVATE "${MPCBE_ROOT}/include" "${MPCBE_ROOT}/src" "${MPCBE_ROOT}")
 target_compile_definitions(zlib PRIVATE NOMINMAX)
 target_compile_definitions(zlib PRIVATE _LIB _CRT_SECURE_NO_WARNINGS)
 mpc_third_party_warnings(zlib)
 mpc_unicode(zlib)
 mpc_set_output_dirs(zlib)
+
+# src/ExtLib/simdjson.vcxproj
+set(simdjson_SOURCES
+    "${MPCBE_ROOT}/src/ExtLib/simdjson/src/simdjson.cpp"
+)
+add_library(simdjson STATIC ${simdjson_SOURCES})
+list(APPEND MPCBE_GENERATED_TARGETS simdjson)
+target_include_directories(simdjson PRIVATE "${MPCBE_ROOT}/src/ExtLib" "${MPCBE_ROOT}/src/ExtLib/simdjson/include" "${MPCBE_ROOT}/src/ExtLib/simdjson/src")
+target_include_directories(simdjson PRIVATE "${MPCBE_ROOT}/include" "${MPCBE_ROOT}/src" "${MPCBE_ROOT}")
+target_compile_definitions(simdjson PRIVATE NOMINMAX)
+target_compile_definitions(simdjson PRIVATE _LIB)
+mpc_third_party_warnings(simdjson)
+mpc_unicode(simdjson)
+mpc_set_output_dirs(simdjson)
 
 # src/filters/muxer/BaseMuxer/BaseMuxer.vcxproj
 set(BaseMuxer_SOURCES
@@ -693,7 +706,7 @@ set(MP4Splitter_SOURCES
 )
 add_library(MP4Splitter STATIC ${MP4Splitter_SOURCES})
 list(APPEND MPCBE_GENERATED_TARGETS MP4Splitter)
-target_include_directories(MP4Splitter PRIVATE "${MPCBE_ROOT}/src/filters/parser/MP4Splitter" "${MPCBE_ROOT}/include" "${MPCBE_ROOT}/src" "${MPCBE_ROOT}/src/ExtLib/ffmpeg")
+target_include_directories(MP4Splitter PRIVATE "${MPCBE_ROOT}/src/filters/parser/MP4Splitter" "${MPCBE_ROOT}/include" "${MPCBE_ROOT}/src" "${MPCBE_ROOT}/src/ExtLib/ffmpeg" "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core" "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/MetaData" "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Codecs" "${MPCBE_ROOT}/src/ExtLib/compat/Bento4")
 target_include_directories(MP4Splitter PRIVATE "${MPCBE_ROOT}/include" "${MPCBE_ROOT}/src" "${MPCBE_ROOT}")
 target_compile_definitions(MP4Splitter PRIVATE NOMINMAX)
 target_compile_definitions(MP4Splitter PRIVATE _LIB)
@@ -707,7 +720,7 @@ add_library(MP4Splitter_ax SHARED ${MP4Splitter_SOURCES} "${MPCBE_ROOT}/src/filt
 list(APPEND MPCBE_AX_TARGETS MP4Splitter_ax)
 set_target_properties(MP4Splitter_ax PROPERTIES OUTPUT_NAME "MP4Splitter" SUFFIX ".ax" PREFIX "")
 target_include_directories(MP4Splitter_ax PRIVATE "${MPCBE_ROOT}/include" "${MPCBE_ROOT}/src" "${MPCBE_ROOT}")
-target_include_directories(MP4Splitter_ax PRIVATE "${MPCBE_ROOT}/src/filters/parser/MP4Splitter" "${MPCBE_ROOT}/include" "${MPCBE_ROOT}/src" "${MPCBE_ROOT}/src/ExtLib/ffmpeg")
+target_include_directories(MP4Splitter_ax PRIVATE "${MPCBE_ROOT}/src/filters/parser/MP4Splitter" "${MPCBE_ROOT}/include" "${MPCBE_ROOT}/src" "${MPCBE_ROOT}/src/ExtLib/ffmpeg" "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core" "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/MetaData" "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Codecs" "${MPCBE_ROOT}/src/ExtLib/compat/Bento4")
 target_compile_definitions(MP4Splitter_ax PRIVATE REGISTER_FILTER _USRDLL _AFX_NO_MFC_CONTROLS_IN_DIALOGS)
 target_compile_definitions(MP4Splitter_ax PRIVATE NOMINMAX)
 mpc_first_party_warnings(MP4Splitter_ax)
@@ -1022,7 +1035,7 @@ target_compile_definitions(MPCStreamReader PRIVATE _LIB)
 mpc_first_party_warnings(MPCStreamReader)
 mpc_use_mfc(MPCStreamReader)
 mpc_use_pch(MPCStreamReader "${MPCBE_ROOT}/src/filters/reader/StreamReader/stdafx.h")
-target_link_libraries(MPCStreamReader PUBLIC DSUtil BaseClasses Filters AsyncReader Subtitles)
+target_link_libraries(MPCStreamReader PUBLIC DSUtil simdjson BaseClasses Filters AsyncReader Subtitles)
 mpc_set_output_dirs(MPCStreamReader)
 
 add_library(MPCStreamReader_ax SHARED ${MPCStreamReader_SOURCES} "${MPCBE_ROOT}/src/filters/reader/StreamReader/MPCStreamReader.rc" "${MPCBE_ROOT}/src/filters/reader/StreamReader/MPCStreamReader.def")
@@ -1035,7 +1048,7 @@ target_compile_definitions(MPCStreamReader_ax PRIVATE NOMINMAX)
 mpc_first_party_warnings(MPCStreamReader_ax)
 mpc_use_mfc(MPCStreamReader_ax)
 mpc_use_pch(MPCStreamReader_ax "${MPCBE_ROOT}/src/filters/reader/StreamReader/stdafx.h")
-target_link_libraries(MPCStreamReader_ax PRIVATE DSUtil BaseClasses Filters AsyncReader Subtitles mpc_mingw_runtime)
+target_link_libraries(MPCStreamReader_ax PRIVATE DSUtil simdjson BaseClasses Filters AsyncReader Subtitles mpc_mingw_runtime)
 mpc_configure_shared(MPCStreamReader_ax)
 if(NOT MPCBE_BUILD_AX_FILTERS)
     set_target_properties(MPCStreamReader_ax PROPERTIES EXCLUDE_FROM_ALL TRUE)
@@ -1262,7 +1275,7 @@ target_compile_definitions(ShoutcastSource PRIVATE _LIB)
 mpc_first_party_warnings(ShoutcastSource)
 mpc_use_mfc(ShoutcastSource)
 mpc_use_pch(ShoutcastSource "${MPCBE_ROOT}/src/filters/source/ShoutcastSource/stdafx.h")
-target_link_libraries(ShoutcastSource PUBLIC DSUtil BaseClasses Filters)
+target_link_libraries(ShoutcastSource PUBLIC DSUtil simdjson BaseClasses Filters)
 mpc_set_output_dirs(ShoutcastSource)
 
 add_library(ShoutcastSource_ax SHARED ${ShoutcastSource_SOURCES} "${MPCBE_ROOT}/src/filters/source/ShoutcastSource/ShoutcastSource.rc" "${MPCBE_ROOT}/src/filters/source/ShoutcastSource/ShoutcastSource.def")
@@ -1275,7 +1288,7 @@ target_compile_definitions(ShoutcastSource_ax PRIVATE NOMINMAX)
 mpc_first_party_warnings(ShoutcastSource_ax)
 mpc_use_mfc(ShoutcastSource_ax)
 mpc_use_pch(ShoutcastSource_ax "${MPCBE_ROOT}/src/filters/source/ShoutcastSource/stdafx.h")
-target_link_libraries(ShoutcastSource_ax PRIVATE DSUtil BaseClasses Filters mpc_mingw_runtime)
+target_link_libraries(ShoutcastSource_ax PRIVATE DSUtil simdjson BaseClasses Filters mpc_mingw_runtime)
 mpc_configure_shared(ShoutcastSource_ax)
 if(NOT MPCBE_BUILD_AX_FILTERS)
     set_target_properties(ShoutcastSource_ax PROPERTIES EXCLUDE_FROM_ALL TRUE)
@@ -1535,7 +1548,7 @@ set(MPCVideoDec_SOURCES
 )
 add_library(MPCVideoDec STATIC ${MPCVideoDec_SOURCES})
 list(APPEND MPCBE_GENERATED_TARGETS MPCVideoDec)
-target_include_directories(MPCVideoDec PRIVATE "${MPCBE_ROOT}/src/filters/transform/MPCVideoDec" "${MPCBE_ROOT}/include" "${MPCBE_ROOT}/src/ExtLib/ffmpeg" "${MPCBE_ROOT}/src/ExtLib/ffmpeg/compat/atomics/win32" "${MPCBE_ROOT}/src" "${MPCBE_ROOT}/src/ExtLib/nv-codec-headers/include" "${MPCBE_ROOT}/src/ExtLib/mfx_dispatch/include")
+target_include_directories(MPCVideoDec PRIVATE "${MPCBE_ROOT}/src/filters/transform/MPCVideoDec" "${MPCBE_ROOT}/include" "${MPCBE_ROOT}/src/ExtLib/ffmpeg" "${MPCBE_ROOT}/src/ExtLib/ffmpeg/compat/atomics/win32" "${MPCBE_ROOT}/src" "${MPCBE_ROOT}/src/ExtLib/nv-codec-headers/include" "${MPCBE_ROOT}/src/ExtLib/mfx_dispatch" "${MPCBE_ROOT}/src/ExtLib/mfx_dispatch/mfx")
 target_include_directories(MPCVideoDec PRIVATE "${MPCBE_ROOT}/include" "${MPCBE_ROOT}/src" "${MPCBE_ROOT}")
 target_compile_definitions(MPCVideoDec PRIVATE NOMINMAX)
 target_compile_definitions(MPCVideoDec PRIVATE _LIB)
@@ -1552,7 +1565,7 @@ add_library(MPCVideoDec_ax SHARED ${MPCVideoDec_SOURCES} "${MPCBE_ROOT}/src/filt
 list(APPEND MPCBE_AX_TARGETS MPCVideoDec_ax)
 set_target_properties(MPCVideoDec_ax PROPERTIES OUTPUT_NAME "MPCVideoDec" SUFFIX ".ax" PREFIX "")
 target_include_directories(MPCVideoDec_ax PRIVATE "${MPCBE_ROOT}/include" "${MPCBE_ROOT}/src" "${MPCBE_ROOT}")
-target_include_directories(MPCVideoDec_ax PRIVATE "${MPCBE_ROOT}/src/filters/transform/MPCVideoDec" "${MPCBE_ROOT}/include" "${MPCBE_ROOT}/src/ExtLib/ffmpeg" "${MPCBE_ROOT}/src/ExtLib/ffmpeg/compat/atomics/win32" "${MPCBE_ROOT}/src" "${MPCBE_ROOT}/src/ExtLib/nv-codec-headers/include" "${MPCBE_ROOT}/src/ExtLib/mfx_dispatch/include")
+target_include_directories(MPCVideoDec_ax PRIVATE "${MPCBE_ROOT}/src/filters/transform/MPCVideoDec" "${MPCBE_ROOT}/include" "${MPCBE_ROOT}/src/ExtLib/ffmpeg" "${MPCBE_ROOT}/src/ExtLib/ffmpeg/compat/atomics/win32" "${MPCBE_ROOT}/src" "${MPCBE_ROOT}/src/ExtLib/nv-codec-headers/include" "${MPCBE_ROOT}/src/ExtLib/mfx_dispatch" "${MPCBE_ROOT}/src/ExtLib/mfx_dispatch/mfx")
 target_compile_definitions(MPCVideoDec_ax PRIVATE REGISTER_FILTER _USRDLL _AFX_NO_MFC_CONTROLS_IN_DIALOGS)
 target_compile_definitions(MPCVideoDec_ax PRIVATE NOMINMAX)
 mpc_first_party_warnings(MPCVideoDec_ax)
@@ -1602,7 +1615,7 @@ if(NOT MPCBE_BUILD_AX_FILTERS)
     set_target_properties(MpcDvdVideoDecoder_ax PROPERTIES EXCLUDE_FROM_ALL TRUE)
 endif()
 
-# src/ExtLib/lcms2/lcms2.vcxproj
+# src/ExtLib/lcms2.vcxproj
 set(lcms2_SOURCES
     "${MPCBE_ROOT}/src/ExtLib/lcms2/src/cmsalpha.c"
     "${MPCBE_ROOT}/src/ExtLib/lcms2/src/cmscam02.c"
@@ -1630,11 +1643,10 @@ set(lcms2_SOURCES
     "${MPCBE_ROOT}/src/ExtLib/lcms2/src/cmsvirt.c"
     "${MPCBE_ROOT}/src/ExtLib/lcms2/src/cmswtpnt.c"
     "${MPCBE_ROOT}/src/ExtLib/lcms2/src/cmsxform.c"
-    "${MPCBE_ROOT}/src/ExtLib/lcms2/precomp.c"
 )
 add_library(lcms2 STATIC ${lcms2_SOURCES})
 list(APPEND MPCBE_GENERATED_TARGETS lcms2)
-target_include_directories(lcms2 PRIVATE "${MPCBE_ROOT}/src/ExtLib/lcms2" "${MPCBE_ROOT}/src/ExtLib/lcms2/include" "${MPCBE_ROOT}/src/ExtLib/lcms2/src")
+target_include_directories(lcms2 PRIVATE "${MPCBE_ROOT}/src/ExtLib" "${MPCBE_ROOT}/src/ExtLib/lcms2/include" "${MPCBE_ROOT}/src/ExtLib/lcms2/src")
 target_include_directories(lcms2 PRIVATE "${MPCBE_ROOT}/include" "${MPCBE_ROOT}/src" "${MPCBE_ROOT}")
 target_compile_definitions(lcms2 PRIVATE NOMINMAX)
 target_compile_definitions(lcms2 PRIVATE _LIB)
@@ -1642,395 +1654,492 @@ mpc_third_party_warnings(lcms2)
 mpc_unicode(lcms2)
 mpc_set_output_dirs(lcms2)
 
-# src/ExtLib/MediaInfo/MediaInfo.vcxproj
+# src/ExtLib/MediaInfo.vcxproj
 set(MediaInfo_SOURCES
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Aac.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Aac_GeneralAudio.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Aac_GeneralAudio_Sbr.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Aac_GeneralAudio_Sbr_Ps.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Aac_Main.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Aac_Others.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Ac3.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Ac4.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Adm.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Adpcm.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Als.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Amr.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Amv.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Ape.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Aptx100.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Au.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Caf.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Celt.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_ChannelGrouping.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_ChannelSplitting.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Dat.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_DolbyAudioMetadata.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_DolbyE.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Dsdiff.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Dsf.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Dts.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_DtsUhd.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_ExtendedModule.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Flac.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Iab.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Iamf.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_ImpulseTracker.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_La.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Mga.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Midi.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Module.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Mpc.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_MpcSv8.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Mpega.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Mpegh3da.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_OpenMG.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Opus.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Pcm.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Pcm_M2ts.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Pcm_Vob.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Ps2Audio.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Rkau.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_ScreamTracker3.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_SmpteSt0302.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_SmpteSt0331.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_SmpteSt0337.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Speex.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Tak.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Tta.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_TwinVQ.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Usac.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Vorbis.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Audio/File_Wvpk.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Duplicate/File__Duplicate_MpegTs.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Duplicate/File__Duplicate__Base.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Duplicate/File__Duplicate__Writer.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/ExternalCommandHelpers.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/File_Dummy.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/File_Other.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/File_Unknown.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/File__Analyze.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/File__Analyze_Buffer.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/File__Analyze_Buffer_MinimizeSize.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/File__Analyze_Element.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/File__Analyze_Streams.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/File__Analyze_Streams_Finish.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/File__Base.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/File__Duplicate.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/File__HasReferences.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/File__MultipleParsing.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/HashWrapper.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Image/File_AmigaIcon.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Image/File_ArriRaw.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Image/File_Bmp.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Image/File_Bpg.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Image/File_Dds.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Image/File_Dpx.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Image/File_Exr.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Image/File_GainMap.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Image/File_Gif.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Image/File_Ico.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Image/File_Jpeg.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Image/File_Pcx.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Image/File_Png.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Image/File_Psd.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Image/File_Rle.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Image/File_Tga.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Image/File_Tiff.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Image/File_WebP.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/MediaInfo.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/MediaInfoList.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/MediaInfoList_Internal.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/MediaInfo_Config.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/MediaInfo_Config_Automatic.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/MediaInfo_Config_MediaInfo.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/MediaInfo_Config_PerPackage.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/MediaInfo_File.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/MediaInfo_Inform.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/MediaInfo_Internal.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_Aaf.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_DashMpd.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_DcpAm.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_DcpCpl.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_DcpPkl.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_HdsF4m.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_MiXml.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_Nsv.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_Pmp.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_Ptx.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_Vbi.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_Wtv.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File__ReferenceFilesHelper.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File__ReferenceFilesHelper_Resource.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File__ReferenceFilesHelper_Sequence.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/OutputHelpers.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/PreComp.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Tag/File_C2pa.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Tag/File_Exif.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Tag/File_Icc.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Tag/File_Iim.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Tag/File_PropertyList.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Tag/File_SphericalVideo.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Tag/File_Xmp.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Text/File_AribStdB24B37.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Text/File_Pac.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Text/File_Pdf.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Text/File_Sdp.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Text/File_SubRip.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Text/File_TimedText.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Text/File_Ttml.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/TimeCode.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_Ancillary.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_Bdmv.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_Cdxa.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_Dpg.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_DvDif.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_DvDif_Analysis.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_Dvdv.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_Dxw.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_Flv.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_Gxf.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_Gxf_TimeCode.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_Hls.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_Ibi.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_Ibi_Creation.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_Ism.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_Ivf.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_Lxf.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_Mk.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_Mpeg4.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_Mpeg4_Descriptors.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_Mpeg4_Elements.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_Mpeg4_TimeCode.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_MpegPs.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_MpegTs.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_MpegTs_Duplicate.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_Mpeg_Descriptors.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_Mpeg_Psi.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_Mxf.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_Nut.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_Ogg.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_Ogg_SubElement.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_P2_Clip.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_Riff.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_Riff_Elements.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_Rm.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_SequenceInfo.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_Skm.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_Swf.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_Umf.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_Wm.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_Wm_Elements.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Multiple/File_Xdcam_Clip.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Reader/Reader_Directory.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Reader/Reader_File.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Reader/Reader_libcurl.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Reader/Reader_libmms.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Tag/File_ApeTag.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Tag/File_Id3.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Tag/File_Id3v2.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Tag/File_Lyrics3.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Tag/File_Lyrics3v2.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Tag/File_VorbisCom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Tag/File__Tags.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Text/File_Cdp.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Text/File_Cmml.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Text/File_DtvccTransport.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Text/File_DvbSubtitle.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Text/File_Eia608.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Text/File_Eia708.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Text/File_Kate.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Text/File_N19.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Text/File_OtherText.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Text/File_Pgs.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Text/File_Scc.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Text/File_Scte20.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Text/File_Teletext.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Video/File_AfdBarData.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Video/File_Aic.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Video/File_Apv.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Video/File_Av1.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Video/File_Av2.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Video/File_Avc.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Video/File_Avc_Duplicate.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Video/File_Avs3V.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Video/File_AvsV.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Video/File_Canopus.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Video/File_CineForm.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Video/File_Dirac.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Video/File_DolbyVisionMetadata.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Video/File_Ffv1.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Video/File_Flic.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Video/File_Fraps.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Video/File_H263.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Video/File_HdrVividMetadata.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Video/File_Hevc.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Video/File_HuffYuv.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Video/File_Lagarith.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Video/File_Mpeg4v.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Video/File_Mpegv.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Video/File_ProRes.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Video/File_Theora.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Video/File_Vc1.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Video/File_Vc3.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Video/File_Vp8.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Video/File_Vp9.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Video/File_Vvc.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/Video/File_Y4m.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/XmlUtils.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/ThirdParty/fmt/format.cc"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/ThirdParty/md5/md5.c"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/ThirdParty/tfsxml/tfsxml.c"
-    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/ThirdParty/tinyxml2/tinyxml2.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Aac.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Aac_GeneralAudio.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Aac_GeneralAudio_Sbr.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Aac_GeneralAudio_Sbr_Ps.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Aac_Main.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Aac_Others.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Ac3.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Ac4.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Adm.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Adpcm.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Als.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Amr.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Amv.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Ape.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Aptx100.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Au.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Caf.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Celt.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_ChannelGrouping.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_ChannelSplitting.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Dat.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_DolbyAudioMetadata.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_DolbyE.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Dsdiff.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Dsf.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Dts.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_DtsUhd.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_ExtendedModule.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Flac.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Iab.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Iamf.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_ImpulseTracker.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_La.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Mga.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Midi.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Module.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Mpc.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_MpcSv8.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Mpega.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Mpegh3da.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_OpenMG.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Opus.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Pcm.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Pcm_M2ts.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Pcm_Vob.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Ps2Audio.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Rkau.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_ScreamTracker3.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_SmpteSt0302.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_SmpteSt0331.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_SmpteSt0337.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Speex.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Tak.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Tta.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_TwinVQ.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Usac.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Vorbis.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/File_Wvpk.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Duplicate/File__Duplicate_MpegTs.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Duplicate/File__Duplicate__Base.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Duplicate/File__Duplicate__Writer.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/ExternalCommandHelpers.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/File_Dummy.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/File_Other.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/File_Unknown.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/File__Analyze.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/File__Analyze_Buffer.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/File__Analyze_Buffer_MinimizeSize.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/File__Analyze_Element.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/File__Analyze_Streams.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/File__Analyze_Streams_Finish.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/File__Base.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/File__Duplicate.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/File__HasReferences.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/File__MultipleParsing.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/HashWrapper.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Image/File_AmigaIcon.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Image/File_ArriRaw.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Image/File_Bmp.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Image/File_Bpg.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Image/File_Dds.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Image/File_Dpx.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Image/File_Exr.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Image/File_GainMap.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Image/File_Gif.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Image/File_Ico.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Image/File_Jpeg.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Image/File_Pcx.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Image/File_Png.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Image/File_Psd.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Image/File_Rle.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Image/File_Tga.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Image/File_Tiff.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Image/File_WebP.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/MediaInfo.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/MediaInfoList.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/MediaInfoList_Internal.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/MediaInfo_Config.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/MediaInfo_Config_Automatic.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/MediaInfo_Config_MediaInfo.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/MediaInfo_Config_PerPackage.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/MediaInfo_File.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/MediaInfo_Inform.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/MediaInfo_Internal.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Aaf.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_DashMpd.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_DcpAm.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_DcpCpl.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_DcpPkl.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_HdsF4m.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_MiXml.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Nsv.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Pmp.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Ptx.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Vbi.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Wtv.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File__ReferenceFilesHelper.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File__ReferenceFilesHelper_Resource.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File__ReferenceFilesHelper_Sequence.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/OutputHelpers.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/PreComp.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Tag/File_C2pa.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Tag/File_Exif.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Tag/File_Icc.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Tag/File_Iim.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Tag/File_PropertyList.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Tag/File_SphericalVideo.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Tag/File_Xmp.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Text/File_AribStdB24B37.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Text/File_Pac.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Text/File_Pdf.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Text/File_Sdp.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Text/File_SubRip.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Text/File_TimedText.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Text/File_Ttml.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/TimeCode.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Ancillary.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Bdmv.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Cdxa.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Dpg.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_DvDif.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_DvDif_Analysis.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Dvdv.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Dxw.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Flv.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Gxf.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Gxf_TimeCode.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Hls.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Ibi.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Ibi_Creation.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Ism.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Ivf.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Lxf.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Mk.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Mpeg4.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Mpeg4_Descriptors.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Mpeg4_Elements.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Mpeg4_TimeCode.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_MpegPs.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_MpegTs.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_MpegTs_Duplicate.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Mpeg_Descriptors.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Mpeg_Psi.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Mxf.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Nut.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Ogg.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Ogg_SubElement.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_P2_Clip.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Riff.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Riff_Elements.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Rm.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_SequenceInfo.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Skm.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Swf.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Umf.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Wm.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Wm_Elements.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Xdcam_Clip.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Reader/Reader_Directory.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Reader/Reader_File.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Reader/Reader_libcurl.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Reader/Reader_libmms.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Tag/File_ApeTag.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Tag/File_Id3.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Tag/File_Id3v2.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Tag/File_Lyrics3.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Tag/File_Lyrics3v2.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Tag/File_VorbisCom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Tag/File__Tags.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Text/File_Cdp.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Text/File_Cmml.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Text/File_DtvccTransport.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Text/File_DvbSubtitle.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Text/File_Eia608.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Text/File_Eia708.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Text/File_Kate.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Text/File_N19.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Text/File_OtherText.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Text/File_Pgs.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Text/File_Scc.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Text/File_Scte20.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Text/File_Teletext.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Video/File_AfdBarData.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Video/File_Aic.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Video/File_Apv.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Video/File_Av1.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Video/File_Av2.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Video/File_Avc.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Video/File_Avc_Duplicate.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Video/File_Avs3V.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Video/File_AvsV.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Video/File_Canopus.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Video/File_CineForm.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Video/File_Dirac.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Video/File_DolbyVisionMetadata.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Video/File_Ffv1.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Video/File_Flic.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Video/File_Fraps.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Video/File_H263.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Video/File_HdrVividMetadata.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Video/File_Hevc.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Video/File_HuffYuv.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Video/File_Lagarith.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Video/File_Mpeg4v.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Video/File_Mpegv.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Video/File_ProRes.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Video/File_Theora.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Video/File_Vc1.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Video/File_Vc3.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Video/File_Vp8.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Video/File_Vp9.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Video/File_Vvc.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Video/File_Y4m.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Export/Export_EbuCore.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Export/Export_EbuCorePlus.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Export/Export_EbuQc.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Export/Export_Niso.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Export/Export_Graph.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Export/Export_Fims.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Export/Export_PBCore2.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Export/Export_reVTMD.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/MediaInfo_Conformance.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Archive/File_7z.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Archive/File_Ace.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Archive/File_Bzip2.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Archive/File_Elf.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Archive/File_Gzip.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Archive/File_Iso9660.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Archive/File_MachO.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Archive/File_Mz.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Archive/File_Rar.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Archive/File_Tar.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Archive/File_Zip.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Audio/Auro.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_T35.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Video/File__Nalu.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Video/File_SmpteSt209450.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Image/File_JpegXL.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Mmt.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Mmt_Descriptors.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Mmt_Signaling.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Multiple/File_Tlv.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Export/Export_Mpeg7.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/Export/Export_PBCore.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/XmlUtils.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/ThirdParty/fmt/format.cc"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/ThirdParty/md5/md5.c"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/ThirdParty/tfsxml/tfsxml.c"
+    "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/ThirdParty/tfsxml/tfsxml_tinyxml2.cpp"
 )
 add_library(MediaInfo STATIC ${MediaInfo_SOURCES})
 list(APPEND MPCBE_GENERATED_TARGETS MediaInfo)
-target_include_directories(MediaInfo PRIVATE "${MPCBE_ROOT}/src/ExtLib/MediaInfo" "${MPCBE_ROOT}/src/ExtLib/MediaInfo/ThirdParty" "${MPCBE_ROOT}/src/ExtLib/MediaInfo/ThirdParty/tinyxml2" "${MPCBE_ROOT}/src/ExtLib/MediaInfo/ThirdParty/md5" "${MPCBE_ROOT}/src/ExtLib/ZenLib" "${MPCBE_ROOT}/src/ExtLib/zlib")
+target_include_directories(MediaInfo PRIVATE "${MPCBE_ROOT}/src/ExtLib" "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source" "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/ThirdParty" "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/ThirdParty/tinyxml2" "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/ThirdParty/md5" "${MPCBE_ROOT}/src/ExtLib/ZenLib/Source" "${MPCBE_ROOT}/src/ExtLib/zlib")
 target_include_directories(MediaInfo PRIVATE "${MPCBE_ROOT}/include" "${MPCBE_ROOT}/src" "${MPCBE_ROOT}")
 target_compile_definitions(MediaInfo PRIVATE NOMINMAX)
 target_compile_definitions(MediaInfo PRIVATE _LIB MEDIAINFO_TEXT_YES MEDIAINFO_MINIMAL_YES MEDIAINFO_ADVANCED_NO MEDIAINFO_MPEGTS_DUPLICATE_NO MEDIAINFO_DVDIF_ANALYZE_NO MEDIAINFO_ARCHIVE_NO MEDIAINFO_EXPORT_NO FMT_UNICODE=0)
 mpc_third_party_warnings(MediaInfo)
 mpc_unicode(MediaInfo)
-mpc_use_pch(MediaInfo "${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/PreComp.h")
-mpc_skip_pch("${MPCBE_ROOT}/src/ExtLib/MediaInfo/MediaInfo/TimeCode.cpp")
-mpc_skip_pch("${MPCBE_ROOT}/src/ExtLib/MediaInfo/ThirdParty/fmt/format.cc")
-mpc_skip_pch("${MPCBE_ROOT}/src/ExtLib/MediaInfo/ThirdParty/md5/md5.c")
-mpc_skip_pch("${MPCBE_ROOT}/src/ExtLib/MediaInfo/ThirdParty/tfsxml/tfsxml.c")
-mpc_skip_pch("${MPCBE_ROOT}/src/ExtLib/MediaInfo/ThirdParty/tinyxml2/tinyxml2.cpp")
+mpc_use_pch(MediaInfo "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/PreComp.h")
+mpc_skip_pch("${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/MediaInfo/TimeCode.cpp")
+mpc_skip_pch("${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/ThirdParty/fmt/format.cc")
+mpc_skip_pch("${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/ThirdParty/md5/md5.c")
+mpc_skip_pch("${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/ThirdParty/tfsxml/tfsxml.c")
+mpc_skip_pch("${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source/ThirdParty/tfsxml/tfsxml_tinyxml2.cpp")
 mpc_set_output_dirs(MediaInfo)
 
-# src/ExtLib/ZenLib/ZenLib.vcxproj
+# src/ExtLib/ZenLib.vcxproj
 set(ZenLib_SOURCES
-    "${MPCBE_ROOT}/src/ExtLib/ZenLib/ZenLib/Conf.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/ZenLib/ZenLib/CriticalSection.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/ZenLib/ZenLib/Dir.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/ZenLib/ZenLib/File.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/ZenLib/ZenLib/FileName.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/ZenLib/ZenLib/HTTP_Client.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/ZenLib/ZenLib/InfoMap.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/ZenLib/ZenLib/int128s.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/ZenLib/ZenLib/int128u.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/ZenLib/ZenLib/MemoryDebug.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/ZenLib/ZenLib/OS_Utils.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/ZenLib/ZenLib/PreComp.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/ZenLib/ZenLib/Thread.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/ZenLib/ZenLib/Translation.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/ZenLib/ZenLib/Utils.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/ZenLib/ZenLib/Ztring.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/ZenLib/ZenLib/ZtringList.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/ZenLib/ZenLib/ZtringListList.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/ZenLib/ZenLib/ZtringListListF.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/ZenLib/ZenLib/Format/Http/Http_Cookies.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/ZenLib/ZenLib/Format/Http/Http_Handler.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/ZenLib/ZenLib/Format/Http/Http_Request.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/ZenLib/ZenLib/Format/Http/Http_Utils.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/ZenLib/ZenLib/Format/Html/Html_Handler.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/ZenLib/ZenLib/Format/Html/Html_Request.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/ZenLib/Source/ZenLib/Conf.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/ZenLib/Source/ZenLib/CriticalSection.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/ZenLib/Source/ZenLib/Dir.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/ZenLib/Source/ZenLib/File.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/ZenLib/Source/ZenLib/FileName.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/ZenLib/Source/ZenLib/HTTP_Client.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/ZenLib/Source/ZenLib/InfoMap.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/ZenLib/Source/ZenLib/int128s.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/ZenLib/Source/ZenLib/int128u.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/ZenLib/Source/ZenLib/MemoryDebug.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/ZenLib/Source/ZenLib/OS_Utils.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/ZenLib/Source/ZenLib/PreComp.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/ZenLib/Source/ZenLib/Thread.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/ZenLib/Source/ZenLib/Translation.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/ZenLib/Source/ZenLib/Utils.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/ZenLib/Source/ZenLib/Ztring.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/ZenLib/Source/ZenLib/ZtringList.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/ZenLib/Source/ZenLib/ZtringListList.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/ZenLib/Source/ZenLib/ZtringListListF.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/ZenLib/Source/ZenLib/Format/Http/Http_Cookies.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/ZenLib/Source/ZenLib/Format/Http/Http_Handler.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/ZenLib/Source/ZenLib/Format/Http/Http_Request.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/ZenLib/Source/ZenLib/Format/Http/Http_Utils.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/ZenLib/Source/ZenLib/Format/Html/Html_Handler.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/ZenLib/Source/ZenLib/Format/Html/Html_Request.cpp"
 )
 add_library(ZenLib STATIC ${ZenLib_SOURCES})
 list(APPEND MPCBE_GENERATED_TARGETS ZenLib)
-target_include_directories(ZenLib PRIVATE "${MPCBE_ROOT}/src/ExtLib/ZenLib" "${MPCBE_ROOT}/src/ExtLib/zlib")
+target_include_directories(ZenLib PRIVATE "${MPCBE_ROOT}/src/ExtLib" "${MPCBE_ROOT}/src/ExtLib/ZenLib/Source" "${MPCBE_ROOT}/src/ExtLib/zlib")
 target_include_directories(ZenLib PRIVATE "${MPCBE_ROOT}/include" "${MPCBE_ROOT}/src" "${MPCBE_ROOT}")
 target_compile_definitions(ZenLib PRIVATE NOMINMAX)
 target_compile_definitions(ZenLib PRIVATE _LIB ZENLIB_NO_WIN9X_SUPPORT)
 mpc_third_party_warnings(ZenLib)
 mpc_unicode(ZenLib)
-mpc_use_pch(ZenLib "${MPCBE_ROOT}/src/ExtLib/ZenLib/ZenLib/PreComp.h")
+mpc_use_pch(ZenLib "${MPCBE_ROOT}/src/ExtLib/ZenLib/Source/ZenLib/PreComp.h")
 mpc_set_output_dirs(ZenLib)
 
-# src/ExtLib/Bento4/Bento4.vcxproj
+# src/ExtLib/Bento4.vcxproj
 set(Bento4_SOURCES
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4Atom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4AtomFactory.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4AtomSampleTable.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4ByteStream.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4ChapAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4ChplAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4CmvdAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4Co64Atom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4ContainerAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4CttsAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4DataAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4DataBuffer.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4DataInfoAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4DcomAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4Debug.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4DecoderConfigDescriptor.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4DecoderSpecificInfoDescriptor.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4Descriptor.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4DescriptorFactory.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4DrefAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4Dvc1Atom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4ElstAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4EndaAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4EsDescriptor.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4EsdsAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4File.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4FileWriter.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4FragmentSampleTable.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4FrmaAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4FtabAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4FtypAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4HdlrAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4HintTrackReader.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4HmhdAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4IkmsAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4IsfmAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4IsmaCryp.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4MdhdAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4MfhdAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4MoovAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4Movie.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4MvhdAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4NmhdAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4PaspAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4Processor.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4RtpAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4RtpHint.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4Sample.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4SampleDescription.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4SampleEntry.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4SampleTable.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4SbgpAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4SchmAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4SdpAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4SidxAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4SLConfigDescriptor.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4SmhdAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4StcoAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4StscAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4StsdAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4StssAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4StszAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4SttsAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4SyntheticSampleTable.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4TfdtAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4TfhdAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4TimsAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4TkhdAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4Track.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4TrakAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4TrefTypeAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4TrexAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4TrunAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4UnknownDescriptor.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4UrlAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4Utils.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4VmhdAtom.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Crypto/Ap4AesBlockCipher.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/Crypto/Ap4StreamCipher.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/Bento4/precomp.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4Atom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4AtomFactory.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4AtomSampleTable.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4ByteStream.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4Co64Atom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4ContainerAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4CttsAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4DataBuffer.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4Debug.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4DecoderConfigDescriptor.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4DecoderSpecificInfoDescriptor.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4Descriptor.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4DescriptorFactory.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4DrefAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4ElstAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4EsDescriptor.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4EsdsAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4File.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4FileWriter.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4FragmentSampleTable.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4FrmaAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4FtypAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4HdlrAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4HintTrackReader.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4HmhdAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4IkmsAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4IsfmAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4IsmaCryp.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4MdhdAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4MfhdAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4MoovAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4Movie.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4MvhdAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4NmhdAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4Processor.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4RtpAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4RtpHint.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4Sample.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4SampleDescription.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4SampleEntry.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4SampleTable.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4SbgpAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4SchmAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4SdpAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4SidxAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4SLConfigDescriptor.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4SmhdAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4StcoAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4StscAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4StsdAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4StssAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4StszAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4SttsAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4SyntheticSampleTable.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4TfdtAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4TfhdAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4TimsAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4TkhdAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4Track.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4TrakAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4TrefTypeAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4TrexAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4TrunAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4UrlAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4Utils.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4VmhdAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Crypto/Ap4AesBlockCipher.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Crypto/Ap4StreamCipher.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Codecs/Ap4Ac3Parser.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Codecs/Ap4Ac4Parser.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Codecs/Ap4AdtsParser.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Codecs/Ap4AvcParser.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Codecs/Ap4BitStream.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Codecs/Ap4Eac3Parser.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Codecs/Ap4HevcParser.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Codecs/Ap4Mp4AudioInfo.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Codecs/Ap4NalParser.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/MetaData/Ap4MetaData.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/System/Win32/Ap4Win32Random.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap48bdlAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4Ac4Utils.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4AinfAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4Av1cAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4BlocAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4CommonEncryption.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4Dac3Atom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4Dac4Atom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4Dec3Atom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4DvccAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4HvccAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4PsshAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4SaioAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4SaizAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4SegmentBuilder.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4SencAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4SgpdAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4Stz2Atom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4TencAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4VpccAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4AvccAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4Command.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4CommandFactory.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4Expandable.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4FileCopier.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4GrpiAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Crypto/Ap4Hmac.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4IodsAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4Ipmp.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4IproAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4IsltAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Crypto/Ap4KeyWrap.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4LinearReader.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4Marlin.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4MehdAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4MfroAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4MovieFragment.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4Mpeg2Ts.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4SthdAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4ObjectDescriptor.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4OdafAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4OddaAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4OdheAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4OhdrAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4OmaDcf.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4PdinAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4Piff.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4Protection.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4Results.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4SampleSource.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/System/StdC/Ap4StdCFileByteStream.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4String.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4TfraAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core/Ap4UuidAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/compat/Bento4/Ap4ChplAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/compat/Bento4/Ap4CmvdAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/compat/Bento4/Ap4DataInfoAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/compat/Bento4/Ap4DcomAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/compat/Bento4/Ap4Dvc1Atom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/compat/Bento4/Ap4EndaAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/compat/Bento4/Ap4FtabAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/compat/Bento4/Ap4PaspAtom.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/compat/Bento4/Ap4MpcAtomFactory.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/compat/Bento4/Ap4MpcAccess.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/compat/Bento4/Ap4MpcFragmentTable.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/compat/Bento4/Ap4MpcPalette.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/compat/Bento4/Ap4MpcPlayback.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/compat/Bento4/Ap4MpcTextSampleEntry.cpp"
 )
 add_library(Bento4 STATIC ${Bento4_SOURCES})
 list(APPEND MPCBE_GENERATED_TARGETS Bento4)
-target_include_directories(Bento4 PRIVATE "${MPCBE_ROOT}/src/ExtLib/Bento4" "${MPCBE_ROOT}/src/ExtLib/Bento4/Core" "${MPCBE_ROOT}/src/ExtLib/Bento4/Crypto" "${MPCBE_ROOT}/src/ExtLib")
+target_include_directories(Bento4 PRIVATE "${MPCBE_ROOT}/src/ExtLib" "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core" "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Crypto" "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/MetaData" "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Codecs" "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++" "${MPCBE_ROOT}/src/ExtLib/compat/Bento4")
 target_include_directories(Bento4 PRIVATE "${MPCBE_ROOT}/include" "${MPCBE_ROOT}/src" "${MPCBE_ROOT}")
 target_compile_definitions(Bento4 PRIVATE NOMINMAX)
 target_compile_definitions(Bento4 PRIVATE _LIB _CRT_SECURE_NO_WARNINGS)
 mpc_third_party_warnings(Bento4)
 target_compile_options(Bento4 PRIVATE /wd4267)
 mpc_unicode(Bento4)
-mpc_use_pch(Bento4 "${MPCBE_ROOT}/src/ExtLib/Bento4/Core/Ap4.h")
 mpc_set_output_dirs(Bento4)
 
 # src/filters/transform/DeCSSFilter/DeCSSFilterStatic.vcxproj
@@ -2227,7 +2336,7 @@ if(NOT MPCBE_BUILD_AX_FILTERS)
     set_target_properties(DVRSplitter_ax PROPERTIES EXCLUDE_FROM_ALL TRUE)
 endif()
 
-# src/ExtLib/soxr/soxr.vcxproj
+# src/ExtLib/soxr.vcxproj
 set(libsoxr_SOURCES
     "${MPCBE_ROOT}/src/ExtLib/soxr/src/cr.c"
     "${MPCBE_ROOT}/src/ExtLib/soxr/src/cr32.c"
@@ -2236,7 +2345,7 @@ set(libsoxr_SOURCES
     "${MPCBE_ROOT}/src/ExtLib/soxr/src/cr64s.c"
     "${MPCBE_ROOT}/src/ExtLib/soxr/src/data-io.c"
     "${MPCBE_ROOT}/src/ExtLib/soxr/src/dbesi0.c"
-    "${MPCBE_ROOT}/src/ExtLib/soxr/src/fft4g32.c"
+    "${MPCBE_ROOT}/src/ExtLib/compat/soxr/fft4g32.c"
     "${MPCBE_ROOT}/src/ExtLib/soxr/src/fft4g64.c"
     "${MPCBE_ROOT}/src/ExtLib/soxr/src/filter.c"
     "${MPCBE_ROOT}/src/ExtLib/soxr/src/pffft32s.c"
@@ -2248,7 +2357,7 @@ set(libsoxr_SOURCES
 )
 add_library(libsoxr STATIC ${libsoxr_SOURCES})
 list(APPEND MPCBE_GENERATED_TARGETS libsoxr)
-target_include_directories(libsoxr PRIVATE "${MPCBE_ROOT}/src/ExtLib/soxr")
+target_include_directories(libsoxr PRIVATE "${MPCBE_ROOT}/src/ExtLib" "${MPCBE_ROOT}/src/ExtLib/config" "${MPCBE_ROOT}/src/ExtLib/soxr" "${MPCBE_ROOT}/src/ExtLib/soxr/src")
 target_include_directories(libsoxr PRIVATE "${MPCBE_ROOT}/include" "${MPCBE_ROOT}/src" "${MPCBE_ROOT}")
 target_compile_definitions(libsoxr PRIVATE NOMINMAX)
 target_compile_definitions(libsoxr PRIVATE _USE_MATH_DEFINES _CRT_SECURE_NO_WARNINGS SOXR_LIB)
@@ -2303,46 +2412,46 @@ mpc_third_party_warnings(Detours)
 mpc_unicode(Detours)
 mpc_set_output_dirs(Detours)
 
-# src/ExtLib/speex/speex.vcxproj
+# src/ExtLib/speex.vcxproj
 set(speex_SOURCES
-    "${MPCBE_ROOT}/src/ExtLib/speex/bits.c"
-    "${MPCBE_ROOT}/src/ExtLib/speex/cb_search.c"
-    "${MPCBE_ROOT}/src/ExtLib/speex/exc_10_16_table.c"
-    "${MPCBE_ROOT}/src/ExtLib/speex/exc_10_32_table.c"
-    "${MPCBE_ROOT}/src/ExtLib/speex/exc_20_32_table.c"
-    "${MPCBE_ROOT}/src/ExtLib/speex/exc_5_256_table.c"
-    "${MPCBE_ROOT}/src/ExtLib/speex/exc_5_64_table.c"
-    "${MPCBE_ROOT}/src/ExtLib/speex/exc_8_128_table.c"
-    "${MPCBE_ROOT}/src/ExtLib/speex/fftwrap.c"
-    "${MPCBE_ROOT}/src/ExtLib/speex/filters.c"
-    "${MPCBE_ROOT}/src/ExtLib/speex/gain_table.c"
-    "${MPCBE_ROOT}/src/ExtLib/speex/gain_table_lbr.c"
-    "${MPCBE_ROOT}/src/ExtLib/speex/hexc_10_32_table.c"
-    "${MPCBE_ROOT}/src/ExtLib/speex/hexc_table.c"
-    "${MPCBE_ROOT}/src/ExtLib/speex/high_lsp_tables.c"
-    "${MPCBE_ROOT}/src/ExtLib/speex/kiss_fft.c"
-    "${MPCBE_ROOT}/src/ExtLib/speex/kiss_fftr.c"
-    "${MPCBE_ROOT}/src/ExtLib/speex/lpc.c"
-    "${MPCBE_ROOT}/src/ExtLib/speex/lsp.c"
-    "${MPCBE_ROOT}/src/ExtLib/speex/lsp_tables_nb.c"
-    "${MPCBE_ROOT}/src/ExtLib/speex/ltp.c"
-    "${MPCBE_ROOT}/src/ExtLib/speex/modes.c"
-    "${MPCBE_ROOT}/src/ExtLib/speex/modes_wb.c"
-    "${MPCBE_ROOT}/src/ExtLib/speex/nb_celp.c"
-    "${MPCBE_ROOT}/src/ExtLib/speex/quant_lsp.c"
-    "${MPCBE_ROOT}/src/ExtLib/speex/sb_celp.c"
-    "${MPCBE_ROOT}/src/ExtLib/speex/smallft.c"
-    "${MPCBE_ROOT}/src/ExtLib/speex/speex.c"
-    "${MPCBE_ROOT}/src/ExtLib/speex/speex_callbacks.c"
-    "${MPCBE_ROOT}/src/ExtLib/speex/speex_header.c"
-    "${MPCBE_ROOT}/src/ExtLib/speex/stereo.c"
-    "${MPCBE_ROOT}/src/ExtLib/speex/vbr.c"
-    "${MPCBE_ROOT}/src/ExtLib/speex/vq.c"
-    "${MPCBE_ROOT}/src/ExtLib/speex/window.c"
+    "${MPCBE_ROOT}/src/ExtLib/speex/libspeex/bits.c"
+    "${MPCBE_ROOT}/src/ExtLib/speex/libspeex/cb_search.c"
+    "${MPCBE_ROOT}/src/ExtLib/speex/libspeex/exc_10_16_table.c"
+    "${MPCBE_ROOT}/src/ExtLib/speex/libspeex/exc_10_32_table.c"
+    "${MPCBE_ROOT}/src/ExtLib/speex/libspeex/exc_20_32_table.c"
+    "${MPCBE_ROOT}/src/ExtLib/speex/libspeex/exc_5_256_table.c"
+    "${MPCBE_ROOT}/src/ExtLib/speex/libspeex/exc_5_64_table.c"
+    "${MPCBE_ROOT}/src/ExtLib/speex/libspeex/exc_8_128_table.c"
+    "${MPCBE_ROOT}/src/ExtLib/speex/libspeex/fftwrap.c"
+    "${MPCBE_ROOT}/src/ExtLib/speex/libspeex/filters.c"
+    "${MPCBE_ROOT}/src/ExtLib/speex/libspeex/gain_table.c"
+    "${MPCBE_ROOT}/src/ExtLib/speex/libspeex/gain_table_lbr.c"
+    "${MPCBE_ROOT}/src/ExtLib/speex/libspeex/hexc_10_32_table.c"
+    "${MPCBE_ROOT}/src/ExtLib/speex/libspeex/hexc_table.c"
+    "${MPCBE_ROOT}/src/ExtLib/speex/libspeex/high_lsp_tables.c"
+    "${MPCBE_ROOT}/src/ExtLib/speex/libspeex/kiss_fft.c"
+    "${MPCBE_ROOT}/src/ExtLib/speex/libspeex/kiss_fftr.c"
+    "${MPCBE_ROOT}/src/ExtLib/speex/libspeex/lpc.c"
+    "${MPCBE_ROOT}/src/ExtLib/speex/libspeex/lsp.c"
+    "${MPCBE_ROOT}/src/ExtLib/speex/libspeex/lsp_tables_nb.c"
+    "${MPCBE_ROOT}/src/ExtLib/speex/libspeex/ltp.c"
+    "${MPCBE_ROOT}/src/ExtLib/speex/libspeex/modes.c"
+    "${MPCBE_ROOT}/src/ExtLib/speex/libspeex/modes_wb.c"
+    "${MPCBE_ROOT}/src/ExtLib/speex/libspeex/nb_celp.c"
+    "${MPCBE_ROOT}/src/ExtLib/speex/libspeex/quant_lsp.c"
+    "${MPCBE_ROOT}/src/ExtLib/speex/libspeex/sb_celp.c"
+    "${MPCBE_ROOT}/src/ExtLib/speex/libspeex/smallft.c"
+    "${MPCBE_ROOT}/src/ExtLib/speex/libspeex/speex.c"
+    "${MPCBE_ROOT}/src/ExtLib/speex/libspeex/speex_callbacks.c"
+    "${MPCBE_ROOT}/src/ExtLib/speex/libspeex/speex_header.c"
+    "${MPCBE_ROOT}/src/ExtLib/speex/libspeex/stereo.c"
+    "${MPCBE_ROOT}/src/ExtLib/speex/libspeex/vbr.c"
+    "${MPCBE_ROOT}/src/ExtLib/speex/libspeex/vq.c"
+    "${MPCBE_ROOT}/src/ExtLib/speex/libspeex/window.c"
 )
 add_library(speex STATIC ${speex_SOURCES})
 list(APPEND MPCBE_GENERATED_TARGETS speex)
-target_include_directories(speex PRIVATE "${MPCBE_ROOT}/src/ExtLib/speex")
+target_include_directories(speex PRIVATE "${MPCBE_ROOT}/src/ExtLib" "${MPCBE_ROOT}/src/ExtLib/config/speex" "${MPCBE_ROOT}/src/ExtLib/speex/include" "${MPCBE_ROOT}/src/ExtLib/speex/libspeex")
 target_include_directories(speex PRIVATE "${MPCBE_ROOT}/include" "${MPCBE_ROOT}/src" "${MPCBE_ROOT}")
 target_compile_definitions(speex PRIVATE NOMINMAX)
 target_compile_definitions(speex PRIVATE _LIB HAVE_CONFIG_H)
@@ -2350,7 +2459,7 @@ mpc_third_party_warnings(speex)
 mpc_unicode(speex)
 mpc_set_output_dirs(speex)
 
-# src/ExtLib/mfx_dispatch/mfx_dispatch.vcxproj
+# src/ExtLib/mfx_dispatch.vcxproj
 set(mfx_dispatch_SOURCES
     "${MPCBE_ROOT}/src/ExtLib/mfx_dispatch/src/main.cpp"
     "${MPCBE_ROOT}/src/ExtLib/mfx_dispatch/src/mfx_critical_section.cpp"
@@ -2363,11 +2472,12 @@ set(mfx_dispatch_SOURCES
     "${MPCBE_ROOT}/src/ExtLib/mfx_dispatch/src/mfx_load_dll.cpp"
     "${MPCBE_ROOT}/src/ExtLib/mfx_dispatch/src/mfx_load_plugin.cpp"
     "${MPCBE_ROOT}/src/ExtLib/mfx_dispatch/src/mfx_plugin_hive.cpp"
+    "${MPCBE_ROOT}/src/ExtLib/mfx_dispatch/src/mfx_plugin_cfg_parser.cpp"
     "${MPCBE_ROOT}/src/ExtLib/mfx_dispatch/src/mfx_win_reg_key.cpp"
 )
 add_library(mfx_dispatch STATIC ${mfx_dispatch_SOURCES})
 list(APPEND MPCBE_GENERATED_TARGETS mfx_dispatch)
-target_include_directories(mfx_dispatch PRIVATE "${MPCBE_ROOT}/src/ExtLib/mfx_dispatch" "${MPCBE_ROOT}/src/ExtLib/mfx_dispatch/include")
+target_include_directories(mfx_dispatch PRIVATE "${MPCBE_ROOT}/src/ExtLib" "${MPCBE_ROOT}/src/ExtLib/mfx_dispatch" "${MPCBE_ROOT}/src/ExtLib/mfx_dispatch/mfx" "${MPCBE_ROOT}/src/ExtLib/mfx_dispatch/src")
 target_include_directories(mfx_dispatch PRIVATE "${MPCBE_ROOT}/include" "${MPCBE_ROOT}/src" "${MPCBE_ROOT}")
 target_compile_definitions(mfx_dispatch PRIVATE NOMINMAX)
 target_compile_definitions(mfx_dispatch PRIVATE MFX_VA MFX_DEPRECATED_OFF _ALLOW_MSC_VER_MISMATCH _ALLOW_ITERATOR_DEBUG_LEVEL_MISMATCH _ALLOW_RUNTIME_LIBRARY_MISMATCH)
@@ -2375,7 +2485,7 @@ mpc_third_party_warnings(mfx_dispatch)
 mpc_unicode(mfx_dispatch)
 mpc_set_output_dirs(mfx_dispatch)
 
-# src/ExtLib/uavs3d/uavs3d.vcxproj
+# src/ExtLib/uavs3d.vcxproj
 set(uavs3d_SOURCES
     "${MPCBE_ROOT}/src/ExtLib/uavs3d/source/decoder/bitstream.c"
     "${MPCBE_ROOT}/src/ExtLib/uavs3d/source/decoder/dec_util.c"
@@ -2411,7 +2521,7 @@ set(uavs3d_SOURCES
 )
 add_library(uavs3d STATIC ${uavs3d_SOURCES})
 list(APPEND MPCBE_GENERATED_TARGETS uavs3d)
-target_include_directories(uavs3d PRIVATE "${MPCBE_ROOT}/src/ExtLib/uavs3d" "${MPCBE_ROOT}/src/ExtLib/uavs3d/source/decore" "${MPCBE_ROOT}/src/ExtLib/uavs3d/source/decoder")
+target_include_directories(uavs3d PRIVATE "${MPCBE_ROOT}/src/ExtLib" "${MPCBE_ROOT}/src/ExtLib/uavs3d" "${MPCBE_ROOT}/src/ExtLib/uavs3d/source/decore" "${MPCBE_ROOT}/src/ExtLib/uavs3d/source/decoder")
 target_include_directories(uavs3d PRIVATE "${MPCBE_ROOT}/include" "${MPCBE_ROOT}/src" "${MPCBE_ROOT}")
 target_compile_definitions(uavs3d PRIVATE NOMINMAX)
 target_compile_definitions(uavs3d PRIVATE _CRT_SECURE_NO_WARNINGS COMPILE_10BIT=1)
@@ -2466,17 +2576,6 @@ set(vvdec_SOURCES
     "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/avx2/RdCost_avx2.cpp"
     "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/avx2/SampleAdaptiveOffset_avx2.cpp"
     "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/avx2/Trafo_avx2.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/avx/AdaptiveLoopFilter_avx.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/avx/Buffer_avx.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/avx/InterpolationFilter_avx.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/avx/InterPred_avx.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/avx/IntraPred_avx.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/avx/LoopFilter_avx.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/avx/Picture_avx.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/avx/Quant_avx.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/avx/RdCost_avx.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/avx/SampleAdaptiveOffset_avx.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/avx/Trafo_avx.cpp"
     "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/CommonDefX86.cpp"
     "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/InitX86.cpp"
     "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/sse41/AdaptiveLoopFilter_sse41.cpp"
@@ -2490,17 +2589,6 @@ set(vvdec_SOURCES
     "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/sse41/RdCost_sse41.cpp"
     "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/sse41/SampleAdaptiveOffset_sse41.cpp"
     "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/sse41/Trafo_sse41.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/sse42/AdaptiveLoopFilter_sse42.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/sse42/Buffer_sse42.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/sse42/InterpolationFilter_sse42.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/sse42/InterPred_sse42.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/sse42/IntraPred_sse42.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/sse42/LoopFilter_sse42.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/sse42/Picture_sse42.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/sse42/Quant_sse42.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/sse42/RdCost_sse42.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/sse42/SampleAdaptiveOffset_sse42.cpp"
-    "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/sse42/Trafo_sse42.cpp"
     "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/DecoderLib/AnnexBread.cpp"
     "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/DecoderLib/BinDecoder.cpp"
     "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/DecoderLib/CABACReader.cpp"
@@ -2541,17 +2629,6 @@ set_property(SOURCE "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x
 set_property(SOURCE "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/avx2/RdCost_avx2.cpp" APPEND PROPERTY COMPILE_DEFINITIONS USE_AVX2)
 set_property(SOURCE "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/avx2/SampleAdaptiveOffset_avx2.cpp" APPEND PROPERTY COMPILE_DEFINITIONS USE_AVX2)
 set_property(SOURCE "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/avx2/Trafo_avx2.cpp" APPEND PROPERTY COMPILE_DEFINITIONS USE_AVX2)
-set_property(SOURCE "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/avx/AdaptiveLoopFilter_avx.cpp" APPEND PROPERTY COMPILE_DEFINITIONS USE_AVX)
-set_property(SOURCE "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/avx/Buffer_avx.cpp" APPEND PROPERTY COMPILE_DEFINITIONS USE_AVX)
-set_property(SOURCE "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/avx/InterpolationFilter_avx.cpp" APPEND PROPERTY COMPILE_DEFINITIONS USE_AVX)
-set_property(SOURCE "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/avx/InterPred_avx.cpp" APPEND PROPERTY COMPILE_DEFINITIONS USE_AVX)
-set_property(SOURCE "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/avx/IntraPred_avx.cpp" APPEND PROPERTY COMPILE_DEFINITIONS USE_AVX)
-set_property(SOURCE "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/avx/LoopFilter_avx.cpp" APPEND PROPERTY COMPILE_DEFINITIONS USE_AVX)
-set_property(SOURCE "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/avx/Picture_avx.cpp" APPEND PROPERTY COMPILE_DEFINITIONS USE_AVX)
-set_property(SOURCE "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/avx/Quant_avx.cpp" APPEND PROPERTY COMPILE_DEFINITIONS USE_AVX)
-set_property(SOURCE "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/avx/RdCost_avx.cpp" APPEND PROPERTY COMPILE_DEFINITIONS USE_AVX)
-set_property(SOURCE "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/avx/SampleAdaptiveOffset_avx.cpp" APPEND PROPERTY COMPILE_DEFINITIONS USE_AVX)
-set_property(SOURCE "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/avx/Trafo_avx.cpp" APPEND PROPERTY COMPILE_DEFINITIONS USE_AVX)
 set_property(SOURCE "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/sse41/AdaptiveLoopFilter_sse41.cpp" APPEND PROPERTY COMPILE_DEFINITIONS USE_SSE41)
 set_property(SOURCE "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/sse41/Buffer_sse41.cpp" APPEND PROPERTY COMPILE_DEFINITIONS USE_SSE41)
 set_property(SOURCE "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/sse41/InterpolationFilter_sse41.cpp" APPEND PROPERTY COMPILE_DEFINITIONS USE_SSE41)
@@ -2563,17 +2640,6 @@ set_property(SOURCE "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x
 set_property(SOURCE "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/sse41/RdCost_sse41.cpp" APPEND PROPERTY COMPILE_DEFINITIONS USE_SSE41)
 set_property(SOURCE "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/sse41/SampleAdaptiveOffset_sse41.cpp" APPEND PROPERTY COMPILE_DEFINITIONS USE_SSE41)
 set_property(SOURCE "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/sse41/Trafo_sse41.cpp" APPEND PROPERTY COMPILE_DEFINITIONS USE_SSE41)
-set_property(SOURCE "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/sse42/AdaptiveLoopFilter_sse42.cpp" APPEND PROPERTY COMPILE_DEFINITIONS USE_SSE42)
-set_property(SOURCE "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/sse42/Buffer_sse42.cpp" APPEND PROPERTY COMPILE_DEFINITIONS USE_SSE42)
-set_property(SOURCE "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/sse42/InterpolationFilter_sse42.cpp" APPEND PROPERTY COMPILE_DEFINITIONS USE_SSE42)
-set_property(SOURCE "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/sse42/InterPred_sse42.cpp" APPEND PROPERTY COMPILE_DEFINITIONS USE_SSE42)
-set_property(SOURCE "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/sse42/IntraPred_sse42.cpp" APPEND PROPERTY COMPILE_DEFINITIONS USE_SSE42)
-set_property(SOURCE "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/sse42/LoopFilter_sse42.cpp" APPEND PROPERTY COMPILE_DEFINITIONS USE_SSE42)
-set_property(SOURCE "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/sse42/Picture_sse42.cpp" APPEND PROPERTY COMPILE_DEFINITIONS USE_SSE42)
-set_property(SOURCE "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/sse42/Quant_sse42.cpp" APPEND PROPERTY COMPILE_DEFINITIONS USE_SSE42)
-set_property(SOURCE "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/sse42/RdCost_sse42.cpp" APPEND PROPERTY COMPILE_DEFINITIONS USE_SSE42)
-set_property(SOURCE "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/sse42/SampleAdaptiveOffset_sse42.cpp" APPEND PROPERTY COMPILE_DEFINITIONS USE_SSE42)
-set_property(SOURCE "${MPCBE_ROOT}/src/ExtLib/vvdec/vvdec/source/Lib/CommonLib/x86/sse42/Trafo_sse42.cpp" APPEND PROPERTY COMPILE_DEFINITIONS USE_SSE42)
 mpc_set_output_dirs(vvdec)
 
 set(mpc_be_SOURCES
@@ -2713,10 +2779,10 @@ set(mpc_be_SOURCES
 )
 add_executable(mpc-be WIN32 ${mpc_be_SOURCES})
 target_include_directories(mpc-be PRIVATE "${MPCBE_ROOT}/include" "${MPCBE_ROOT}/src" "${MPCBE_ROOT}" "${MPCBE_ROOT}/src/apps/mplayerc")
-target_include_directories(mpc-be PRIVATE "${MPCBE_ROOT}/src/apps/mplayerc" "${MPCBE_ROOT}/include" "${MPCBE_ROOT}/src" "${MPCBE_ROOT}/src/ExtLib/MediaInfo" "${MPCBE_ROOT}/src/ExtLib/ZenLib" "${MPCBE_ROOT}/src/ExtLib/mfx_dispatch/include")
+target_include_directories(mpc-be PRIVATE "${MPCBE_ROOT}/src/apps/mplayerc" "${MPCBE_ROOT}/include" "${MPCBE_ROOT}/src" "${MPCBE_ROOT}/src/ExtLib/MediaInfo/Source" "${MPCBE_ROOT}/src/ExtLib/ZenLib/Source" "${MPCBE_ROOT}/src/ExtLib/mfx_dispatch" "${MPCBE_ROOT}/src/ExtLib/mfx_dispatch/mfx" "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/Core" "${MPCBE_ROOT}/src/ExtLib/Bento4/Source/C++/MetaData" "${MPCBE_ROOT}/src/ExtLib/compat/Bento4" "${MPCBE_ROOT}/src/ExtLib/config")
 mpc_first_party_warnings(mpc-be)
 target_compile_definitions(mpc-be PRIVATE NOMINMAX)
 mpc_use_mfc(mpc-be)
 mpc_use_pch(mpc-be "${MPCBE_ROOT}/src/apps/mplayerc/stdafx.h")
-target_link_libraries(mpc-be PRIVATE Detours libbs2b libsoxr coolsb AudioTools DSUtil Bento4 RawVideoSplitter AudioSplitter BaseClasses Filters BaseMuxer DSMMuxer MatroskaMuxer WavDest AviSplitter BaseSplitter BinkSplitter DVRSplitter DSMSplitter FLVSplitter MatroskaSplitter MP4Splitter MpaSplitter MpegSplitter OggSplitter RealMediaSplitter RoQSplitter StreamDriveThru AsyncReader CDDAReader CDXAReader MPCStreamReader VTSReader MpcAudioRenderer SyncClock VideoRenderers BaseSource DTSAC3Source FLICSource ShoutcastSource SubtitleSource AudioSwitcher AVI2AC3Filter BaseVideoFilter BufferFilter DeCSSFilterStatic MpaDecFilter ffmpeg MPCVideoDec MpcDvdVideoDecoder SubPic Subtitles lcms2 libflac libpng MediaInfo ZenLib zlib CmdUI LCDUI ResizableLib sizecbar TreePropSheet speex mpc_mingw_runtime mpc_codec_libs)
+target_link_libraries(mpc-be PRIVATE Detours libbs2b libsoxr coolsb AudioTools DSUtil Bento4 RawVideoSplitter AudioSplitter BaseClasses Filters BaseMuxer DSMMuxer MatroskaMuxer WavDest AviSplitter BaseSplitter BinkSplitter DVRSplitter DSMSplitter FLVSplitter MatroskaSplitter MP4Splitter MpaSplitter MpegSplitter OggSplitter RealMediaSplitter RoQSplitter StreamDriveThru AsyncReader CDDAReader CDXAReader MPCStreamReader VTSReader MpcAudioRenderer SyncClock VideoRenderers BaseSource DTSAC3Source FLICSource ShoutcastSource SubtitleSource AudioSwitcher AVI2AC3Filter BaseVideoFilter BufferFilter DeCSSFilterStatic MpaDecFilter ffmpeg MPCVideoDec MpcDvdVideoDecoder SubPic Subtitles lcms2 libflac libpng MediaInfo ZenLib simdjson zlib CmdUI LCDUI ResizableLib sizecbar TreePropSheet speex mpc_mingw_runtime mpc_codec_libs)
 mpc_configure_player(mpc-be)
