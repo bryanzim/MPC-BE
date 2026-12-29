@@ -90,7 +90,8 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
         /clang:-Wno-c++11-narrowing
         /clang:-Wno-register
         /clang:-fms-compatibility
-        /clang:-fms-extensions)
+        /clang:-fms-extensions
+        /clang:-fno-delete-null-pointer-checks)
     include_directories(BEFORE
         "${CMAKE_CURRENT_SOURCE_DIR}/cmake/clang-mfc"
         "${CMAKE_CURRENT_SOURCE_DIR}/cmake/clang-compat")
@@ -112,5 +113,10 @@ include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ffmpeg.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/codecs.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/shaders.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/mpc_targets.cmake")
+
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    # ClangCL /O2 /Ob2 inlines Detours helpers and then emits empty function stubs.
+    target_compile_options(Detours PRIVATE /Ob1)
+endif()
 
 message(STATUS "MPC-BE ${MPCBE_COMPILER_TAG} ${MPCBE_ARCH} -> ${MPCBE_OUTPUT_DIR}")
