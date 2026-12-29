@@ -11,6 +11,7 @@
 /_bin
 /_obj
 /build
+/dist
 cmake/__pycache__/
 /environments.bat
 /revision.h
