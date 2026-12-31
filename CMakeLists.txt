@@ -26,16 +26,10 @@ if(NOT MSVC)
         "Configure with the Visual Studio generator, or pass -T ClangCL for Clang.")
 endif()
 
-# The Windows SDK dxva.h enum masks left-shift (~0), which is not a constant
-# expression in C++17. Clang accepts the same expressions in C++20.
-if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-    set(CMAKE_CXX_STANDARD 20)
-else()
-    set(CMAKE_CXX_STANDARD 17)
-endif()
+set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS ON)
-set(CMAKE_C_STANDARD 17)
+set(CMAKE_C_STANDARD 23)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
 set(MPCBE_ROOT "${CMAKE_SOURCE_DIR}")

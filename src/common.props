@@ -19,8 +19,9 @@
       <DisableSpecificWarnings>4244;4302;4838;26451;26812</DisableSpecificWarnings>
       <DisableSpecificWarnings Condition="'$(Platform)'=='x64'">4267;%(DisableSpecificWarnings)</DisableSpecificWarnings>
       <FunctionLevelLinking>true</FunctionLevelLinking>
-      <LanguageStandard>stdcpp17</LanguageStandard>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
+      <LanguageStandard Condition="'$(PlatformToolset)'!='ClangCL'">stdcpp23</LanguageStandard>
+      <LanguageStandard_C Condition="'$(PlatformToolset)'!='ClangCL'">stdclatest</LanguageStandard_C>
+      <AdditionalOptions Condition="'$(PlatformToolset)'=='ClangCL'">/clang:-std=c++23 /clang:-std=c23 %(AdditionalOptions)</AdditionalOptions>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <PreprocessorDefinitions>_WINDOWS;WINDOWS;WINVER=0x0A00;_WIN32_WINNT=0x0A00;_WIN32_IE=0x0800;PSAPI_VERSION=2;_USE_MATH_DEFINES;__STDC_CONSTANT_MACROS;_HAS_STD_BYTE=0;_MSC_PLATFORM_TOOLSET=$(PlatformToolsetVersion);%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <PreprocessorDefinitions Condition="'$(NOMINMAX)'!='False'">NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
