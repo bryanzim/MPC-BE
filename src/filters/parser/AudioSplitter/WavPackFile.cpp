@@ -19,6 +19,12 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cstdint>
+#include <cstddef>
+
 #include "WavPackFile.h"
 
 #define WV_HEADER_SIZE 32
@@ -44,56 +50,55 @@ enum WV_FLAGS {
 	WV_DSD    = 0x80000000,
 };
 
-static const int wv_rates[16] = {
+static const std::array<int, 16U> wv_rates{
 	 6000,  8000,  9600, 11025, 12000, 16000,  22050, 24000,
 	32000, 44100, 48000, 64000, 88200, 96000, 192000,    -1
 };
 
 struct wv_header_t {
-	uint32_t blocksize;     //< size of the block data (excluding the header)
-	uint16_t version;       //< bitstream version
-	uint32_t total_samples; //< total number of samples in the stream
-	uint32_t block_idx;     //< index of the first sample in this block
-	uint32_t samples;       //< number of samples in this block
-	uint32_t flags;
-	uint32_t crc;
+	std::uint32_t blocksize;     //< size of the block data (excluding the header)
+	std::uint16_t version;       //< bitstream version
+	std::uint32_t total_samples; //< total number of samples in the stream
+	std::uint32_t block_idx;     //< index of the first sample in this block
+	std::uint32_t samples;       //< number of samples in this block
+	std::uint32_t flags;
+	std::uint32_t crc;
 
 	int initial, final;
 };
 
 struct wv_context_t {
-	uint8_t block_header[WV_HEADER_SIZE];
+	std::array<std::uint8_t, WV_HEADER_SIZE> block_header;
 	wv_header_t header;
 	int rate, chan, bpp;
-	uint32_t chmask;
+	std::uint32_t chmask;
 	int multichannel;
 	int block_parsed;
-	int64_t pos;
+	std::int64_t pos;
 
-	int64_t apetag_start;
+	std::int64_t apetag_start;
 };
 
-bool ff_wv_parse_header(wv_header_t* wvh, const uint8_t* data)
-{
-	memset(wvh, 0, sizeof(*wvh));
+[[nodiscard]] bool ff_wv_parse_header(wv_header_t* const wvh, const std::uint8_t* const data){
+	std::memset(wvh, 0, sizeof(*wvh));
 
 	if (GETU32(data) != FCC('wvpk')) {
 		return false;
 	}
 
-	wvh->blocksize     = *(uint32_t*)(data + 4);
-	if (wvh->blocksize < 24 || wvh->blocksize > WV_BLOCK_LIMIT) {
+	wvh->blocksize     = *reinterpret_cast<std::uint32_t*>(const_cast<void*>(static_cast<const void*>((data + 4))));
+	if ((wvh->blocksize < 24) || (wvh->blocksize > WV_BLOCK_LIMIT)) {
 		return false;
 	}
 
 	wvh->blocksize -= 24;
 
-	wvh->version       = *(uint16_t*)(data + 8);
-	wvh->total_samples = *(uint32_t*)(data + 12);
-	wvh->block_idx     = *(uint32_t*)(data + 16);
-	wvh->samples       = *(uint32_t*)(data + 20);
-	wvh->flags         = *(uint32_t*)(data + 24);
-	wvh->crc           = *(uint32_t*)(data + 28);
+	wvh->version       = *reinterpret_cast<std::uint16_t*>(const_cast<void*>(static_cast<const void*>((data + 8))));
+	wvh->total_samples = *reinterpret_cast<std::uint32_t*>(const_cast<void*>(static_cast<const void*>((data + 12))));
+	wvh->block_idx     = *reinterpret_cast<std::uint32_t*>(const_cast<void*>(static_cast<const void*>((data + 16))));
+	wvh->samples       = *reinterpret_cast<std::uint32_t*>(const_cast<void*>(static_cast<const void*>((data + 20))));
+	wvh->flags         = *reinterpret_cast<std::uint32_t*>(const_cast<void*>(static_cast<const void*>((data + 24))));
+	wvh->crc           = *reinterpret_cast<std::uint32_t*>(const_cast<void*>(static_cast<const void*>((data + 28))));
 
 	wvh->initial = !!(wvh->flags & WV_FLAG_INITIAL_BLOCK);
 	wvh->final   = !!(wvh->flags & WV_FLAG_FINAL_BLOCK);
@@ -101,28 +106,27 @@ bool ff_wv_parse_header(wv_header_t* wvh, const uint8_t* data)
 	return true;
 }
 
-HRESULT wv_read_block_header(wv_context_t* wvc, CBaseSplitterFile* pFile)
-{
+[[nodiscard]] HRESULT wv_read_block_header(wv_context_t* const wvc, CBaseSplitterFile* const pFile) {
 	int rate, rate_x, bpp, chan;
-	uint32_t chmask, flags;
+	std::uint32_t chmask, flags;
 
 	wvc->pos = pFile->GetPos();
 
 	// don't return bogus packets with the ape tag data
-	if (wvc->apetag_start && wvc->pos >= wvc->apetag_start) {
+	if ((wvc->apetag_start) && (wvc->pos >= wvc->apetag_start)) {
 		return E_FAIL;
 	}
 
-	if (pFile->ByteRead(wvc->block_header, WV_HEADER_SIZE) != S_OK) {
+	if (pFile->ByteRead(wvc->block_header.data(), WV_HEADER_SIZE) != S_OK) {
 		return E_FAIL;
 	}
 
-	if (!ff_wv_parse_header(&wvc->header, wvc->block_header)) {
+	if (!ff_wv_parse_header(&wvc->header, wvc->block_header.data())) {
 		DLog(L"wv_read_block_header : Invalid block header.");
 		return E_FAIL;
 	}
 
-	if (wvc->header.version < 0x402 || wvc->header.version > 0x410) {
+	if ((wvc->header.version < 0x402) || (wvc->header.version > 0x410)) {
 		DLog(L"wv_read_block_header : Unsupported version %03X", wvc->header.version);
 		return E_FAIL;
 	}
@@ -144,11 +148,11 @@ HRESULT wv_read_block_header(wv_context_t* wvc, CBaseSplitterFile* pFile)
 		chan   = wvc->chan;
 		chmask = wvc->chmask;
 	}
-	if ((rate == -1 || !chan || flags & WV_DSD) && !wvc->block_parsed) {
-		int64_t block_end = pFile->GetPos() + wvc->header.blocksize;
+	if (((rate == -1) || !chan || flags & WV_DSD) && (!wvc->block_parsed)) {
+		const std::int64_t block_end{ static_cast<std::int64_t>(pFile->GetPos() + wvc->header.blocksize) };
 		while (pFile->GetPos() < block_end) {
-			uint8_t id;
-			int size = 0;
+			std::uint8_t id;
+			int size{ 0 };
 			pFile->ByteRead(&id, 1);
 			if (id & 0x80) {
 				pFile->ByteRead(&size, 3);
@@ -157,7 +161,7 @@ HRESULT wv_read_block_header(wv_context_t* wvc, CBaseSplitterFile* pFile)
 			}
 			size <<= 1;
 			if (id & 0x40) {
-				size--;
+				--size;
 			}
 			switch (id & 0x3F) {
 			case 0xD:
@@ -212,7 +216,7 @@ HRESULT wv_read_block_header(wv_context_t* wvc, CBaseSplitterFile* pFile)
 					return E_FAIL;
 				}
 				{
-					uint32_t shift = 0;
+					std::uint32_t shift{ 0U };
 					pFile->ByteRead(&shift, 1);
 					rate_x = 1U << shift;
 				}
@@ -238,23 +242,23 @@ HRESULT wv_read_block_header(wv_context_t* wvc, CBaseSplitterFile* pFile)
 		pFile->Seek(block_end - wvc->header.blocksize);
 	}
 	if (!wvc->bpp)
-		wvc->bpp    = bpp;
+		{ wvc->bpp    = bpp; }
 	if (!wvc->chan)
-		wvc->chan   = chan;
+		{ wvc->chan   = chan; }
 	if (!wvc->chmask)
-		wvc->chmask = chmask;
+		{ wvc->chmask = chmask; }
 	if (!wvc->rate)
-		wvc->rate   = rate * rate_x;
+		{ wvc->rate   = rate * rate_x; }
 
-	if (flags && bpp != wvc->bpp) {
+	if (flags && (bpp != wvc->bpp)) {
 		DLog(L"wv_read_block_header : Bits per sample differ, this block: %d, header block: %d", bpp, wvc->bpp);
 		return E_FAIL;
 	}
-	if (flags && !wvc->multichannel && chan != wvc->chan) {
+	if (flags && (!wvc->multichannel) && (chan != wvc->chan)) {
 		DLog(L"wv_read_block_header : Channels differ, this block: %d, header block: %d", chan, wvc->chan);
 		return E_FAIL;
 	}
-	if (flags && rate != -1 && !(flags & WV_DSD) && rate * rate_x != wvc->rate) {
+	if (flags && (rate != -1) && !(flags & WV_DSD) && (rate * rate_x != wvc->rate)) {
 		DLog(L"wv_read_block_header : Sampling rate differ, this block: %d, header block: %d", rate, wvc->rate);
 		return E_FAIL;
 	}
@@ -267,21 +271,20 @@ HRESULT wv_read_block_header(wv_context_t* wvc, CBaseSplitterFile* pFile)
 //
 
 CWavPackFile::CWavPackFile()
-	: CAudioFile()
+	: CAudioFile{}
 {
 	m_subtype = MEDIASUBTYPE_WAVPACK4;
 	m_wFormatTag = 0x5756;
 }
 
-HRESULT CWavPackFile::Open(CBaseSplitterFile* pFile, const int headerpos)
-{
+[[nodiscard]] HRESULT CWavPackFile::Open(CBaseSplitterFile* const pFile, const int headerpos) {
 	m_pFile = pFile;
 	m_pFile->Seek(headerpos);
 
-	wv_context_t wv_ctx = {};
+	wv_context_t wv_ctx{};
 	wv_ctx.block_parsed = 0;
 	for (;;) {
-		HRESULT hr = wv_read_block_header(&wv_ctx, m_pFile);
+		const HRESULT hr{ static_cast<HRESULT>(wv_read_block_header(&wv_ctx, m_pFile)) };
 		if (FAILED(hr)) {
 			return hr;
 		}
@@ -300,17 +303,17 @@ HRESULT CWavPackFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 	if (m_pFile->IsRandomAccess()) {
 		if (m_startpos + 128 <= m_endpos) {
 			m_pFile->Seek(m_endpos - 128);
-			BYTE buf[128];
-			if (m_pFile->ByteRead(buf, 128) == S_OK
-				&& (memcmp(buf + 96, "APETAGEX", 8) || memcmp(buf + 120, "\0\0\0\0\0\0\0\0", 8))
-				&& memcmp(buf, "TAG", 3) == 0) {
+			std::array<BYTE, 128U> buf{};
+			if ((m_pFile->ByteRead(buf.data(), 128) == S_OK)
+				&& (std::memcmp(buf.data() + 96, "APETAGEX", 8) || std::memcmp(buf.data() + 120, "\0\0\0\0\0\0\0\0", 8))
+				&& (std::memcmp(buf.data(), "TAG", 3) == 0)) {
 				// ignore ID3v1/1.1 tag
 				m_endpos -= 128;
 			}
 		}
 
 		if (m_startpos + WV_HEADER_SIZE + APE_TAG_FOOTER_BYTES < m_endpos) {
-			size_t tag_size;
+			std::size_t tag_size;
 			if (ReadApeTag(tag_size)) {
 				m_endpos -= tag_size;
 			}
@@ -319,17 +322,17 @@ HRESULT CWavPackFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 		m_pFile->Seek(std::max(m_startpos + WV_HEADER_SIZE, m_endpos - WV_BLOCK_LIMIT));
 
 		wv_header_t wv_header;
-		uint8_t block_header[WV_HEADER_SIZE];
-		__int64 pos = m_pFile->GetPos();
-		while (pos < m_endpos && pFile->ByteRead(block_header, WV_HEADER_SIZE) == S_OK) {
-			if (ff_wv_parse_header(&wv_header, block_header)) {
+		std::array<std::uint8_t, WV_HEADER_SIZE> block_header{};
+		__int64 pos{ static_cast<__int64>(m_pFile->GetPos()) };
+		while ((pos < m_endpos) && (pFile->ByteRead(block_header.data(), WV_HEADER_SIZE) == S_OK)) {
+			if (ff_wv_parse_header(&wv_header, block_header.data())) {
 				if (wv_header.samples && wv_header.final) {
 					m_block_idx_end = wv_header.block_idx + wv_header.samples;
 				}
 				pos = m_pFile->GetPos() + wv_header.blocksize;
 			}
 			else {
-				pos++;
+				++pos;
 			}
 			m_pFile->Seek(pos);
 		}
@@ -351,53 +354,53 @@ HRESULT CWavPackFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 
 	m_rtduration = 10000000i64 * (m_block_idx_end - m_block_idx_start) / m_samplerate;
 
-	m_extradata.SetSize(sizeof(uint16_t));
-	memcpy(m_extradata.Data(), &wv_ctx.header.version, m_extradata.Bytes());
+	m_extradata.SetSize(sizeof(std::uint16_t));
+	std::memcpy(m_extradata.Data(), &wv_ctx.header.version, m_extradata.Bytes());
 
 	m_pFile->Seek(m_startpos);
 
 	return S_OK;
 }
 
-REFERENCE_TIME CWavPackFile::Seek(REFERENCE_TIME rt)
-{
+[[nodiscard]] REFERENCE_TIME CWavPackFile::Seek(const REFERENCE_TIME rt) {
+	REFERENCE_TIME seekTime{ rt };
 #define BUFSIZE WV_HEADER_SIZE
 #define BACKSTEP (12288 - BUFSIZE)
 
-	if (rt <= 0) {
+	if (seekTime <= 0) {
 		m_pFile->Seek(m_startpos);
 		return 0;
 	}
 
-	const uint32_t BlockIndex = (int)SCALE64(m_block_idx_end - m_block_idx_start, rt, m_rtduration);
-	__int64 pos		= m_startpos + SCALE64(m_endpos - m_startpos, rt , m_rtduration);
-	__int64 start	= pos;
-	__int64 end		= m_endpos - BUFSIZE;
+	const std::uint32_t BlockIndex{ static_cast<std::uint32_t>(static_cast<int>(SCALE64(m_block_idx_end - m_block_idx_start, seekTime, m_rtduration))) };
+	__int64 pos{ static_cast<__int64>(m_startpos + SCALE64(m_endpos - m_startpos, seekTime , m_rtduration)) };
+	__int64 start{ static_cast<__int64>(pos) };
+	__int64 end{ static_cast<__int64>(m_endpos - BUFSIZE) };
 
-	BYTE buf[BUFSIZE];
-	int direction			= 0;
-	uint32_t CurBlockIdx	= -1;
-	__int64 CurFrmPos		= m_endpos;
+	std::array<BYTE, BUFSIZE> buf{};
+	int direction{ 0 };
+	std::uint32_t CurBlockIdx{ static_cast<std::uint32_t>(-1) };
+	__int64 CurFrmPos{ static_cast<__int64>(m_endpos) };
 
-	while (pos >= m_startpos && pos < end) {
+	while ((pos >= m_startpos) && (pos < end)) {
 		m_pFile->Seek(pos);
-		DWORD sync = 0;
+		DWORD sync{ 0U };
 		m_pFile->ByteRead(&sync, sizeof(sync));
 		if (sync == FCC('wvpk')) {
 			m_pFile->Seek(pos);
-			m_pFile->ByteRead(buf, BUFSIZE);
+			m_pFile->ByteRead(buf.data(), BUFSIZE);
 
 			wv_header_t wv_header;
-			if (ff_wv_parse_header(&wv_header, buf)) {
+			if (ff_wv_parse_header(&wv_header, buf.data())) {
 				CurFrmPos = pos;
-				if (direction <= 0 && wv_header.block_idx > BlockIndex) {
+				if ((direction <= 0) && (wv_header.block_idx > BlockIndex)) {
 					direction = -1;
 					end = start;
 					start = std::max(m_startpos, start - BACKSTEP);
 					pos = start;
 					continue;
 				}
-				if (direction >= 0 && (wv_header.block_idx + wv_header.samples) < BlockIndex) {
+				if ((direction >= 0) && ((wv_header.block_idx + wv_header.samples) < BlockIndex)) {
 					direction = +1;
 					pos = std::min(end, pos + WV_HEADER_SIZE + wv_header.blocksize);
 					continue;
@@ -406,15 +409,15 @@ REFERENCE_TIME CWavPackFile::Seek(REFERENCE_TIME rt)
 				break; // CurFrmNum == FrameNumber or direction changed
 			}
 		}
-		pos++;
-		if (pos == end && direction == -1) {
+		++pos;
+		if ((pos == end) && (direction == -1)) {
 			end = start;
 			start = std::max(m_startpos, start - BACKSTEP);
 			pos = start;
 		}
 	}
 
-	if (CurBlockIdx == -1 || CurBlockIdx < m_block_idx_start) {
+	if ((CurBlockIdx == -1) || (CurBlockIdx < m_block_idx_start)) {
 		m_pFile->Seek(m_startpos);
 		return 0;
 	}
@@ -423,33 +426,32 @@ REFERENCE_TIME CWavPackFile::Seek(REFERENCE_TIME rt)
 
 	m_pFile->Seek(CurFrmPos);
 
-	rt = 10000000i64 * (CurBlockIdx - m_block_idx_start) / m_samplerate;
-	return rt;
+	seekTime = 10000000i64 * (CurBlockIdx - m_block_idx_start) / m_samplerate;
+	return seekTime;
 }
 
-int CWavPackFile::GetAudioFrame(CPacket* packet, REFERENCE_TIME rtStart)
-{
+[[nodiscard]] int CWavPackFile::GetAudioFrame(CPacket* const packet, const REFERENCE_TIME rtStart) {
 	if (m_pFile->GetPos() >= m_endpos) {
 		return 0;
 	}
 
 	wv_header_t wv_header;
-	BYTE buf[WV_HEADER_SIZE];
+	std::array<BYTE, WV_HEADER_SIZE> buf{};
 	packet->clear();
 
 	do {
 		wv_header.samples = 0;
 
-		while (m_pFile->ByteRead(buf, WV_HEADER_SIZE) == S_OK && ff_wv_parse_header(&wv_header, buf) && wv_header.samples == 0) {
+		while ((m_pFile->ByteRead(buf.data(), WV_HEADER_SIZE) == S_OK) && ff_wv_parse_header(&wv_header, buf.data()) && (wv_header.samples == 0)) {
 			m_pFile->Seek(m_pFile->GetPos() + wv_header.blocksize);
 		}
 
-		size_t offset = packet->size();
+		const std::size_t offset{ static_cast<std::size_t>(packet->size()) };
 
 		if (wv_header.samples
-				&& packet->SetCount(offset + WV_HEADER_SIZE + wv_header.blocksize)
-				&& m_pFile->ByteRead(packet->data() + offset + WV_HEADER_SIZE, wv_header.blocksize) == S_OK) {
-			memcpy(packet->data() + offset, buf, WV_HEADER_SIZE);
+				&& (packet->SetCount(offset + WV_HEADER_SIZE + wv_header.blocksize))
+				&& (m_pFile->ByteRead(packet->data() + offset + WV_HEADER_SIZE, wv_header.blocksize) == S_OK)) {
+			std::memcpy(packet->data() + offset, buf.data(), WV_HEADER_SIZE);
 		} else {
 			return 0;
 		}

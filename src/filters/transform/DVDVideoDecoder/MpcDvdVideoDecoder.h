@@ -21,6 +21,10 @@
 
 #pragma once
 
+#include <array>
+#include <cstdint>
+
+
 #include "../DeCSSFilter/DeCSSFilter.h"
 #include "../BaseVideoFilter/BaseVideoFilter.h"
 #include "IMpcDvdVideoDec.h"
@@ -44,30 +48,30 @@ class __declspec(uuid("39F81046-93AC-486D-882F-4ADD1CB068C6"))
 	std::unique_ptr<CMpeg2Dec> m_dec;
 
 	REFERENCE_TIME m_AvgTimePerFrame;
-	bool m_fWaitForKeyFrame = true;
+	bool m_fWaitForKeyFrame{ true };
 
 	struct framebuf {
-		int w = 0;
-		int h = 0;
-		int pitch = 0;
-		BYTE* buf_base = nullptr;;
-		BYTE* buf[3] = {};
-		BYTE* buf2[3] = {};
-		REFERENCE_TIME rtStart = 0;
-		REFERENCE_TIME rtStop = 0;
-		uint32_t flags = 0;
-		ditype di = DIAuto;
+		int w{ 0 };
+		int h{ 0 };
+		int pitch{ 0 };
+		BYTE* buf_base{ nullptr };;
+		std::array<BYTE*, 3U> buf{};
+		std::array<BYTE*, 3U> buf2{};
+		REFERENCE_TIME rtStart{ 0 };
+		REFERENCE_TIME rtStop{ 0 };
+		std::uint32_t flags{ 0U };
+		ditype di{ DIAuto };
 		~framebuf() {
 			Free();
 		}
-		void Alloc(int _w, int _h, int _pitch) {
+		void Alloc(const int _w, const int _h, const int _pitch) {
 			Free();
 			w = _w;
 			h = _h;
 			pitch = _pitch;
-			const unsigned size = pitch*h;
-			buf_base = (BYTE*)_aligned_malloc(size * 3 + 6 * 32, 32);
-			BYTE* p = buf_base;
+			const unsigned size{ static_cast<unsigned>(pitch*h) };
+			buf_base = reinterpret_cast<BYTE*>(::_aligned_malloc(size * 3 + 6 * 32, 32));
+			BYTE* p{ buf_base };
 			buf[0] = p;
 			p += (size + 31) & ~31;
 			buf[1] = p;
@@ -84,7 +88,7 @@ class __declspec(uuid("39F81046-93AC-486D-882F-4ADD1CB068C6"))
 		}
 		void Free() {
 			if (buf_base) {
-				_aligned_free(buf_base);
+				::_aligned_free(buf_base);
 			}
 			buf_base = nullptr;
 		}
@@ -92,99 +96,101 @@ class __declspec(uuid("39F81046-93AC-486D-882F-4ADD1CB068C6"))
 
 	bool m_fFilm;
 	void SetDeinterlaceMethod();
-	void SetTypeSpecificFlags(IMediaSample* pMS);
+	void SetTypeSpecificFlags(IMediaSample* const pMS);
 
-	AM_SimpleRateChange m_rate = { 0, 10000 };
+	AM_SimpleRateChange m_rate { 0, 10000 };
 
-	LONGLONG m_llLastDecodeTime = 0;
+	LONGLONG m_llLastDecodeTime{ 0 };
 
 protected:
 	void InputTypeChanged();
 
-	virtual void GetOutputSize(int& w, int& h, int& arx, int& ary) override;
-	virtual HRESULT Transform(IMediaSample* pIn) override;
-	virtual bool IsVideoInterlaced() override { return IsInterlacedEnabled(); }
-	virtual void GetOutputFormats(int& nNumber, VFormatDesc** ppFormats) override;
+	virtual void GetOutputSize(int& w, int& h, int& arx, int& ary) const override;
+	[[nodiscard]] virtual HRESULT Transform(IMediaSample* const pIn)override;
+	[[nodiscard]] virtual bool IsVideoInterlaced()override   { return IsInterlacedEnabled(); }
+	virtual void GetOutputFormats(int& nNumber, VFormatDesc** const ppFormats) override;
 
 public:
-	CMpeg2DecFilter(LPUNKNOWN lpunk, HRESULT* phr);
+	CMpeg2DecFilter(const LPUNKNOWN lpunk, HRESULT* const phr);
 	virtual ~CMpeg2DecFilter();
 
 	DECLARE_IUNKNOWN
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
-	HRESULT Deliver();
-	HRESULT DeliverToRenderer();
+	[[nodiscard]] HRESULT Deliver();
+	[[nodiscard]] HRESULT DeliverToRenderer();
 
-	int GetPinCount();
-	CBasePin* GetPin(int n);
+	[[nodiscard]] int GetPinCount();
+	[[nodiscard]] CBasePin* GetPin(const int n);
 
-	HRESULT EndOfStream();
-	HRESULT BeginFlush();
-	HRESULT EndFlush();
-	HRESULT NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate);
+	[[nodiscard]] HRESULT EndOfStream();
+	[[nodiscard]] HRESULT BeginFlush();
+	[[nodiscard]] HRESULT EndFlush();
+	[[nodiscard]] HRESULT NewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate);
 
-	HRESULT CheckConnect(PIN_DIRECTION dir, IPin* pPin);
-	HRESULT CheckInputType(const CMediaType* mtIn);
-	HRESULT CheckTransform(const CMediaType* mtIn, const CMediaType* mtOut);
+	[[nodiscard]] HRESULT CheckConnect(const PIN_DIRECTION dir, IPin* const pPin);
+	[[nodiscard]] HRESULT CheckInputType(const CMediaType* const mtIn);
+	[[nodiscard]] HRESULT CheckTransform(const CMediaType* const mtIn, const CMediaType* const mtOut);
 
-	HRESULT StartStreaming();
-	HRESULT StopStreaming();
+	[[nodiscard]] HRESULT StartStreaming();
+	[[nodiscard]] HRESULT StopStreaming();
 
 	bool m_fDropFrames;
-	HRESULT AlterQuality(Quality q);
+	[[nodiscard]] HRESULT AlterQuality(const Quality q);
 
-	bool IsGraphRunning() const;
-	bool IsNeedDeliverToRenderer() const;
-	bool IsInterlaced() const;
+	[[nodiscard]] bool IsGraphRunning() const;
+	[[nodiscard]] bool IsNeedDeliverToRenderer() const;
+	[[nodiscard]] bool IsInterlaced() const;
 
 protected:
 	CCritSec m_csProps;
-	ditype m_ditype = DIAuto;
-	int m_bright    = 0;
-	int m_cont      = 100;
-	int m_hue       = 0;
-	int m_sat       = 100;
-	BYTE m_YTbl[256], m_UTbl[256*256], m_VTbl[256*256];
-	bool m_fForcedSubs       = true;
-	bool m_fInterlaced       = true;
+	ditype m_ditype{ DIAuto };
+	int m_bright{ 0 };
+	int m_cont{ 100 };
+	int m_hue{ 0 };
+	int m_sat{ 100 };
+	std::array<BYTE, 256U> m_YTbl{};
+	std::array<BYTE, 256U * 256U> m_UTbl{};
+	std::array<BYTE, 256U * 256U> m_VTbl{};
+	bool m_fForcedSubs{ true };
+	bool m_fInterlaced{ true };
 
-	void ApplyBrContHueSat(BYTE* srcy, BYTE* srcu, BYTE* srcv, int w, int h, int pitch);
+	void ApplyBrContHueSat(BYTE* const srcy, BYTE* const srcu, BYTE* const srcv, const int w, const int h, const int pitch);
 
 public:
 
 	// ISpecifyPropertyPages2
 
-	STDMETHODIMP GetPages(CAUUID* pPages);
-	STDMETHODIMP CreatePage(const GUID& guid, IPropertyPage** ppPage);
+	[[nodiscard]] STDMETHODIMP GetPages(CAUUID* const pPages);
+	[[nodiscard]] STDMETHODIMP CreatePage(const GUID& guid, IPropertyPage** const ppPage);
 
 	// IMpcDvdVideoDec
 
-	STDMETHODIMP SetDeinterlaceMethod(ditype di);
+	STDMETHODIMP SetDeinterlaceMethod(const ditype di);
 	STDMETHODIMP_(ditype) GetDeinterlaceMethod();
 
-	STDMETHODIMP SetBrightness(int bright);
-	STDMETHODIMP SetContrast(int cont);
-	STDMETHODIMP SetHue(int hue);
-	STDMETHODIMP SetSaturation(int sat);
+	[[nodiscard]] STDMETHODIMP SetBrightness(const int bright);
+	[[nodiscard]] STDMETHODIMP SetContrast(const int cont);
+	[[nodiscard]] STDMETHODIMP SetHue(const int hue);
+	[[nodiscard]] STDMETHODIMP SetSaturation(const int sat);
 	STDMETHODIMP_(int) GetBrightness();
 	STDMETHODIMP_(int) GetContrast();
 	STDMETHODIMP_(int) GetHue();
 	STDMETHODIMP_(int) GetSaturation();
 
-	STDMETHODIMP EnableForcedSubtitles(bool fEnable);
+	[[nodiscard]] STDMETHODIMP EnableForcedSubtitles(const bool fEnable);
 	STDMETHODIMP_(bool) IsForcedSubtitlesEnabled();
-	STDMETHODIMP EnableInterlaced(bool fEnable);
+	[[nodiscard]] STDMETHODIMP EnableInterlaced(const bool fEnable);
 	STDMETHODIMP_(bool) IsInterlacedEnabled();
 
-	STDMETHODIMP Apply();
+	[[nodiscard]] STDMETHODIMP Apply();
 
 private:
 	enum {
 		CNTRL_EXIT,
 		CNTRL_REDRAW
 	};
-	HRESULT ControlCmd(DWORD cmd) {
+	[[nodiscard]] HRESULT ControlCmd(const DWORD cmd) {
 		return m_ControlThread->CallWorker(cmd);
 	}
 
@@ -195,95 +201,99 @@ private:
 
 class CMpeg2DecInputPin : public CDeCSSInputPin
 {
-	LONG m_CorrectTS = 0;
+	LONG m_CorrectTS{ 0 };
 
 public:
-	CMpeg2DecInputPin(CTransformFilter* pFilter, HRESULT* phr, LPCWSTR pName);
+	CMpeg2DecInputPin(CTransformFilter* const pFilter, HRESULT* const phr, const LPCWSTR pName);
 
 	CCritSec m_csRateLock;
-	AM_SimpleRateChange m_ratechange = { _I64_MAX, 10000 };
+	AM_SimpleRateChange m_ratechange { _I64_MAX, 10000 };
 
 	// IKsPropertySet
-	STDMETHODIMP Set(REFGUID PropSet, ULONG Id, LPVOID InstanceData, ULONG InstanceLength, LPVOID PropertyData, ULONG DataLength);
-	STDMETHODIMP Get(REFGUID PropSet, ULONG Id, LPVOID InstanceData, ULONG InstanceLength, LPVOID PropertyData, ULONG DataLength, ULONG* pBytesReturned);
-	STDMETHODIMP QuerySupported(REFGUID PropSet, ULONG Id, ULONG* pTypeSupport);
+	[[nodiscard]] STDMETHODIMP Set(REFGUID PropSet, const ULONG Id, const LPVOID InstanceData, const ULONG InstanceLength, const LPVOID PropertyData, const ULONG DataLength);
+	[[nodiscard]] STDMETHODIMP Get(REFGUID PropSet, const ULONG Id, const LPVOID InstanceData, const ULONG InstanceLength, const LPVOID PropertyData, const ULONG DataLength, ULONG* const pBytesReturned);
+	[[nodiscard]] STDMETHODIMP QuerySupported(REFGUID PropSet, const ULONG Id, ULONG* const pTypeSupport);
 };
 
 class CSubpicInputPin : public CMpeg2DecInputPin
 {
 	CCritSec m_csReceive;
 
-	AM_PROPERTY_COMPOSIT_ON m_spon = TRUE;
-	AM_DVD_YUV m_sppal[16];
-	bool m_fsppal = false;
+	AM_PROPERTY_COMPOSIT_ON m_spon{ TRUE };
+	std::array<AM_DVD_YUV, 16U> m_sppal{};
+	bool m_fsppal{ false };
 	std::unique_ptr<AM_PROPERTY_SPHLI> m_sphli; // from AM_PROPERTY_DVDSUBPIC_HLI
 
 	class dvdspu final
 	{
 	public:
-		bool m_fForced = false;
-		REFERENCE_TIME m_rtStart = 0;
-		REFERENCE_TIME m_rtStop = 0;
-		uint32_t m_offset[2] = {};
-		AM_PROPERTY_SPHLI m_sphli = {}; // parsed
+		bool m_fForced{ false };
+		REFERENCE_TIME m_rtStart{ 0 };
+		REFERENCE_TIME m_rtStop{ 0 };
+		std::array<std::uint32_t, 2U> m_offset{};
+		AM_PROPERTY_SPHLI m_sphli{}; // parsed
 
 		struct offset_t {
-			REFERENCE_TIME rt = 0;
-			AM_PROPERTY_SPHLI sphli = {};
+			REFERENCE_TIME rt{ 0 };
+			AM_PROPERTY_SPHLI sphli{};
 		};
 		std::list<offset_t> m_offsets;
 
 		std::vector<BYTE> m_data;
 
-		dvdspu() = default;
+		explicit dvdspu() = default;
 		~dvdspu() = default;
-		bool Parse();
-		void Render(REFERENCE_TIME rt, BYTE** p, int w, int h, AM_DVD_YUV* sppal, bool fsppal, const AM_PROPERTY_SPHLI* psphli);
+		[[nodiscard]] bool Parse();
+		void Render(const REFERENCE_TIME rt, BYTE** const p, const int w, const int h, AM_DVD_YUV* const sppal, const bool fsppal, const AM_PROPERTY_SPHLI* const psphli);
 	};
 
 	std::list<std::unique_ptr<dvdspu>> m_dvdspus;
 
 protected:
-	HRESULT Transform(IMediaSample* pSample) override;
+	[[nodiscard]] HRESULT Transform(IMediaSample* const pSample)override;
 
 public:
-	CSubpicInputPin(CTransformFilter* pFilter, HRESULT* phr);
+	CSubpicInputPin(CTransformFilter* const pFilter, HRESULT* const phr);
 
-	bool HasAnythingToRender(REFERENCE_TIME rt);
-	void RenderSubpics(REFERENCE_TIME rt, BYTE** p, int w, int h);
+	[[nodiscard]] bool HasAnythingToRender(const REFERENCE_TIME rt);
+	void RenderSubpics(const REFERENCE_TIME rt, BYTE** const p, const int w, const int h);
 
-	HRESULT CheckMediaType(const CMediaType* mtIn);
-	HRESULT SetMediaType(const CMediaType* mtIn);
+	[[nodiscard]] HRESULT CheckMediaType(const CMediaType* const mtIn);
+	[[nodiscard]] HRESULT SetMediaType(const CMediaType* const mtIn);
 
 	// we shouldn't pass these to the filter from this pin
-	STDMETHODIMP EndOfStream() {
+	[[nodiscard]] STDMETHODIMP EndOfStream() {
 		return S_OK;
 	}
-	STDMETHODIMP BeginFlush() {
+	[[nodiscard]] STDMETHODIMP BeginFlush() {
 		return S_OK;
 	}
-	STDMETHODIMP EndFlush();
-	STDMETHODIMP NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate) {
+	[[nodiscard]] STDMETHODIMP EndFlush();
+	[[nodiscard]] STDMETHODIMP NewSegment([[maybe_unused]] const REFERENCE_TIME tStart, [[maybe_unused]] const REFERENCE_TIME tStop, [[maybe_unused]] const double dRate) {
 		return S_OK;
 	}
 
 	// IKsPropertySet
-	STDMETHODIMP Set(REFGUID PropSet, ULONG Id, LPVOID InstanceData, ULONG InstanceLength, LPVOID PropertyData, ULONG DataLength);
-	STDMETHODIMP QuerySupported(REFGUID PropSet, ULONG Id, ULONG* pTypeSupport);
+	[[nodiscard]] STDMETHODIMP Set(REFGUID PropSet, const ULONG Id, const LPVOID InstanceData, const ULONG InstanceLength, const LPVOID PropertyData, const ULONG DataLength);
+	[[nodiscard]] STDMETHODIMP QuerySupported(REFGUID PropSet, const ULONG Id, ULONG* const pTypeSupport);
 };
 
 class CClosedCaptionOutputPin : public CBaseOutputPin
 {
 public:
-	CClosedCaptionOutputPin(CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr);
+	CClosedCaptionOutputPin(CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr);
 
-	HRESULT CheckMediaType(const CMediaType* mtOut);
-	HRESULT GetMediaType(int iPosition, CMediaType* pmt);
-	HRESULT DecideBufferSize(IMemAllocator* pAllocator, ALLOCATOR_PROPERTIES* pProperties);
+	[[nodiscard]] HRESULT CheckMediaType(const CMediaType* const mtOut);
+	[[nodiscard]] HRESULT GetMediaType(const int iPosition, CMediaType* const pmt);
+	[[nodiscard]] HRESULT DecideBufferSize(IMemAllocator* const pAllocator, ALLOCATOR_PROPERTIES* const pProperties);
 
-	CMediaType& CurrentMediaType() {
+	[[nodiscard]] CMediaType& CurrentMediaType() {
 		return m_mt;
 	}
 
-	HRESULT Deliver(const void* ptr, int len);
+	[[nodiscard]] const CMediaType& CurrentMediaType() const {
+		return m_mt;
+	}
+
+	[[nodiscard]] HRESULT Deliver(const void* const ptr, const int len);
 };

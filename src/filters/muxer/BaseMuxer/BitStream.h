@@ -25,7 +25,7 @@ interface __declspec(uuid("30AB78C7-5259-4594-AEFE-9C0FC2F08A5E"))
 IBitStream :
 public IUnknown {
 	STDMETHOD_(UINT64, GetPos)() PURE;
-	STDMETHOD_(UINT64, Seek)(UINT64 pos) PURE;  // it's a _stream_, please don't seek if you don't have to
+	STDMETHOD_(UINT64, Seek)(const UINT64 pos) PURE;  // it's a _stream_, please don't seek if you don't have to
 	STDMETHOD(ByteWrite)(const void* pData, int len) PURE;
 	STDMETHOD(BitWrite)(UINT64 data, int len) PURE;
 	STDMETHOD(BitFlush)() PURE;
@@ -40,18 +40,18 @@ class CBitStream : public CUnknown, public IBitStream
 	int m_bitlen;
 
 public:
-	CBitStream(IStream* pStream, bool m_fThrowError = false);
+	explicit CBitStream(IStream* const pStream, const bool m_fThrowError = false);
 	virtual ~CBitStream();
 
 	DECLARE_IUNKNOWN;
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
 	// IBitStream
 
 	STDMETHODIMP_(UINT64) GetPos();
-	STDMETHODIMP_(UINT64) Seek(UINT64 pos);
-	STDMETHODIMP ByteWrite(const void* pData, int len);
-	STDMETHODIMP BitWrite(UINT64 data, int len);
-	STDMETHODIMP BitFlush();
-	STDMETHODIMP StrWrite(LPCSTR pData, BOOL bFixNewLine);
+	STDMETHODIMP_(UINT64) Seek(const UINT64 pos);
+	[[nodiscard]] STDMETHODIMP ByteWrite(const void* const pData, const int len);
+	[[nodiscard]] STDMETHODIMP BitWrite(const UINT64 data, const int len);
+	[[nodiscard]] STDMETHODIMP BitFlush();
+	[[nodiscard]] STDMETHODIMP StrWrite(const LPCSTR pData, const BOOL bFixNewLine);
 };

@@ -1,4 +1,4 @@
-/*
+﻿/*
  * (C) 2003-2006 Gabest
  * (C) 2006-2024 see Authors.txt
  *
@@ -27,73 +27,88 @@ namespace MatroskaWriter
 	{
 	protected:
 		DWORD m_id;
-		UINT64 HeaderSize(UINT64 len);
-		HRESULT HeaderWrite(IStream* pStream);
+		[[nodiscard]] UINT64 HeaderSize(const UINT64 len) const;
+		[[nodiscard]] HRESULT HeaderWrite(IStream* const pStream);
 
 	public:
-		CID(DWORD id);
-		DWORD GetID() const {
-			return m_id;
-		}
-		virtual UINT64 Size(bool fWithHeader = true);
-		virtual HRESULT Write(IStream* pStream);
+		explicit CID(const DWORD id);
+		[[nodiscard]] constexpr DWORD GetID() const noexcept { return m_id; }
+		[[nodiscard]] virtual UINT64 Size(const bool fWithHeader = true) const;
+		[[nodiscard]] virtual HRESULT Write(IStream* const pStream);
 	};
 
 	class CLength final
 	{
 		UINT64 m_len;
 	public:
-		CLength(UINT64 len = 0) : m_len(len) {}
-		operator UINT64() {
+		explicit CLength(const UINT64 len = 0U) : m_len{len} {}
+		CLength& operator=(const UINT64 len) {
+			m_len = len;
+			return *this;
+		}
+		[[nodiscard]] constexpr operator UINT64() const noexcept {
 			return m_len;
 		}
-		UINT64 Size();
-		HRESULT Write(IStream* pStream);
+		[[nodiscard]] constexpr UINT64 Size() const noexcept {
+			if (m_len == 0x00FFFFFFFFFFFFFFULL) {
+				return 8;
+			}
+
+			UINT64 len{ 0U };
+			for (int i{ 1 }; i <= 8; ++i) {
+				if ((!(m_len & (~((static_cast<UINT64>(1) << (7 * i)) - 1)))) && ((m_len & ((static_cast<UINT64>(1) << (7 * i)) - 1)) != ((static_cast<UINT64>(1) << (7 * i)) - 1))) {
+					len += i;
+					break;
+				}
+			}
+			return len;
+		}
+		[[nodiscard]] HRESULT Write(IStream* const pStream);
 	};
 
 	class CBinary : public std::vector<BYTE>, public CID
 	{
 	public:
-		CBinary(DWORD id) : CID(id) {}
+		explicit CBinary(const DWORD id) : CID{id} {}
 		CBinary& operator = (const CBinary& b) {
 			assign(b.cbegin(), b.cend());
 			return *this;
 		}
 		operator BYTE* () {
-			return (BYTE*)data();
+			return reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(data())));
 		}
-		CBinary& Set(CStringA str) {
+		[[nodiscard]] CBinary& Set(const CStringA str) {
 			resize(str.GetLength() + 1);
-			strcpy_s((char*)data(), str.GetLength() + 1, str);
+			::strcpy_s(reinterpret_cast<char*>(const_cast<void*>(static_cast<const void*>(data()))), str.GetLength() + 1, str);
 			return *this;
 		}
 		//CBinary& Set(CStringA str) {SetCount(str.GetLength()); memcpy((char*)GetData(), str, str.GetLength()); return *this;}
-		UINT64 Size(bool fWithHeader = true) override;
-		HRESULT Write(IStream* pStream) override;
+		[[nodiscard]] UINT64 Size(const bool fWithHeader = true) const override;
+		[[nodiscard]] HRESULT Write(IStream* const pStream)override;
 	};
 
 	class CANSI : public CStringA, public CID
 	{
 	public:
-		CANSI(DWORD id) : CID(id) {}
-		CANSI& Set(CStringA str) {
+		explicit CANSI(const DWORD id) : CID{id} {}
+		[[nodiscard]] CANSI& Set(const CStringA str) {
 			CStringA::operator = (str);
 			return *this;
 		}
-		UINT64 Size(bool fWithHeader = true) override;
-		HRESULT Write(IStream* pStream) override;
+		[[nodiscard]] UINT64 Size(const bool fWithHeader = true) const override;
+		[[nodiscard]] HRESULT Write(IStream* const pStream)override;
 	};
 
 	class CUTF8 : public CStringW, public CID
 	{
 	public:
-		CUTF8(DWORD id) : CID(id) {}
-		CUTF8& Set(CStringW str) {
+		explicit CUTF8(const DWORD id) : CID{id} {}
+		[[nodiscard]] CUTF8& Set(const CStringW str) {
 			CStringW::operator = (str);
 			return *this;
 		}
-		UINT64 Size(bool fWithHeader = true) override;
-		HRESULT Write(IStream* pStream) override;
+		[[nodiscard]] UINT64 Size(const bool fWithHeader = true) const override;
+		[[nodiscard]] HRESULT Write(IStream* const pStream)override;
 	};
 
 	template<class T, class BASE>
@@ -103,72 +118,75 @@ namespace MatroskaWriter
 		T m_val;
 		bool m_fSet;
 	public:
-		explicit CSimpleVar(DWORD id, T val = 0) : CID(id), m_val(val) {
+		explicit CSimpleVar(const DWORD id, const T val = 0) : CID{id}, m_val{val} {
 			m_fSet = !!val;
 		}
-		operator T() {
+		BASE& operator=(const T val) {
+			return Set(val);
+		}
+		[[nodiscard]] constexpr operator T() const noexcept {
 			return m_val;
 		}
-		BASE& Set(T val) {
+		[[nodiscard]] BASE& Set(const T val) {
 			m_val = val;
 			m_fSet = true;
-			return (*(BASE*)this);
+			return (*reinterpret_cast<BASE*>(const_cast<void*>(static_cast<const void*>(this))));
 		}
 		void UnSet() {
 			m_fSet = false;
 		}
-		UINT64 Size(bool fWithHeader = true) override;
-		HRESULT Write(IStream* pStream) override;
+		[[nodiscard]] UINT64 Size(const bool fWithHeader = true) const override;
+		[[nodiscard]] HRESULT Write(IStream* const pStream)override;
 	};
 
 	class CUInt : public CSimpleVar<UINT64, CUInt>
 	{
 	public:
-		explicit CUInt(DWORD id, UINT64 val = 0) : CSimpleVar<UINT64, CUInt>(id, val) {}
-		UINT64 Size(bool fWithHeader = true) override;
-		HRESULT Write(IStream* pStream) override;
+		explicit CUInt(const DWORD id, const UINT64 val = 0U) : CSimpleVar<UINT64, CUInt>(id, val) {}
+		[[nodiscard]] UINT64 Size(const bool fWithHeader = true) const override;
+		[[nodiscard]] HRESULT Write(IStream* const pStream)override;
 	};
 
 	class CInt : public CSimpleVar<INT64, CInt>
 	{
 	public:
-		explicit CInt(DWORD id, INT64 val = 0) : CSimpleVar<INT64, CInt>(id, val) {}
-		UINT64 Size(bool fWithHeader = true) override;
-		HRESULT Write(IStream* pStream) override;
+		explicit CInt(const DWORD id, const INT64 val = 0) : CSimpleVar<INT64, CInt>(id, val) {}
+		[[nodiscard]] UINT64 Size(const bool fWithHeader = true) const override;
+		[[nodiscard]] HRESULT Write(IStream* const pStream)override;
 	};
 
 	class CByte : public CSimpleVar<BYTE, CByte>
 	{
 	public:
-		explicit CByte(DWORD id, BYTE val = 0) : CSimpleVar<BYTE, CByte>(id, val) {}
+		explicit CByte(const DWORD id, const BYTE val = 0U) : CSimpleVar<BYTE, CByte>(id, val) {}
 	};
 
 	class CShort : public CSimpleVar<short, CShort>
 	{
 	public:
-		explicit CShort(DWORD id, short val = 0) : CSimpleVar<short, CShort>(id, val) {}
+		explicit CShort(const DWORD id, const short val = 0) : CSimpleVar<short, CShort>(id, val) {}
 	};
 
 	class CFloat : public CSimpleVar<float, CFloat>
 	{
 	public:
-		explicit CFloat(DWORD id, float val = 0) : CSimpleVar<float, CFloat>(id, val) {}
+		explicit CFloat(const DWORD id, const float val = 0) : CSimpleVar<float, CFloat>(id, val) {}
 	};
 
 	template<class T>
 	class CNode : public std::list<std::unique_ptr<T>>
 	{
 	public:
-		UINT64 Size(bool fWithHeader = true) {
-			UINT64 len = 0;
+		[[nodiscard]] UINT64 Size(const bool fWithHeader = true) const {
+			UINT64 len{ 0U };
 			for (const auto& item : *this) {
 				len += item->Size(fWithHeader);
 			}
 			return len;
 		}
-		HRESULT Write(IStream* pStream) {
+		[[nodiscard]] HRESULT Write(IStream* const pStream){
 			for (const auto& item : *this) {
-				HRESULT hr = item->Write(pStream);
+				const HRESULT hr{ static_cast<HRESULT>(item->Write(pStream)) };
 				if (FAILED(hr)) {
 					return hr;
 				}
@@ -185,9 +203,9 @@ namespace MatroskaWriter
 		CANSI DocType;
 		CUInt DocTypeVersion, DocTypeReadVersion;
 
-		EBML(DWORD id = 0x1A45DFA3);
-		UINT64 Size(bool fWithHeader = true) override;
-		HRESULT Write(IStream* pStream) override;
+		explicit EBML(const DWORD id = 0x1A45DFA3U);
+		[[nodiscard]] UINT64 Size(const bool fWithHeader = true) const override;
+		[[nodiscard]] HRESULT Write(IStream* const pStream)override;
 	};
 
 	class Info : public CID
@@ -200,9 +218,9 @@ namespace MatroskaWriter
 		CInt DateUTC;
 		CUTF8 Title, MuxingApp, WritingApp;
 
-		Info(DWORD id = 0x1549A966);
-		UINT64 Size(bool fWithHeader = true) override;
-		HRESULT Write(IStream* pStream) override;
+		explicit Info(const DWORD id = 0x1549A966U);
+		[[nodiscard]] UINT64 Size(const bool fWithHeader = true) const override;
+		[[nodiscard]] HRESULT Write(IStream* const pStream)override;
 	};
 
 	class Video : public CID
@@ -215,9 +233,9 @@ namespace MatroskaWriter
 		CFloat GammaValue;
 		CFloat FramePerSec;
 
-		Video(DWORD id = 0xE0);
-		UINT64 Size(bool fWithHeader = true) override;
-		HRESULT Write(IStream* pStream) override;
+		explicit Video(const DWORD id = 0xE0U);
+		[[nodiscard]] UINT64 Size(const bool fWithHeader = true) const override;
+		[[nodiscard]] HRESULT Write(IStream* const pStream)override;
 	};
 
 	class Audio : public CID
@@ -229,9 +247,9 @@ namespace MatroskaWriter
 		CBinary ChannelPositions;
 		CUInt BitDepth;
 
-		Audio(DWORD id = 0xE1);
-		UINT64 Size(bool fWithHeader = true) override;
-		HRESULT Write(IStream* pStream) override;
+		explicit Audio(const DWORD id = 0xE1U);
+		[[nodiscard]] UINT64 Size(const bool fWithHeader = true) const override;
+		[[nodiscard]] HRESULT Write(IStream* const pStream)override;
 	};
 
 	class TrackEntry : public CID
@@ -264,9 +282,9 @@ namespace MatroskaWriter
 		Video v;
 		Audio a;
 
-		TrackEntry(DWORD id = 0xAE);
-		UINT64 Size(bool fWithHeader = true) override;
-		HRESULT Write(IStream* pStream) override;
+		explicit TrackEntry(const DWORD id = 0xAEU);
+		[[nodiscard]] UINT64 Size(const bool fWithHeader = true) const override;
+		[[nodiscard]] HRESULT Write(IStream* const pStream)override;
 	};
 
 	class Track : public CID
@@ -274,9 +292,9 @@ namespace MatroskaWriter
 	public:
 		CNode<TrackEntry> TrackEntries;
 
-		Track(DWORD id = 0x1654AE6B);
-		UINT64 Size(bool fWithHeader = true) override;
-		HRESULT Write(IStream* pStream) override;
+		explicit Track(const DWORD id = 0x1654AE6BU);
+		[[nodiscard]] UINT64 Size(const bool fWithHeader = true) const override;
+		[[nodiscard]] HRESULT Write(IStream* const pStream)override;
 	};
 
 	class CBlock : public CID
@@ -286,9 +304,9 @@ namespace MatroskaWriter
 		REFERENCE_TIME TimeCode, TimeCodeStop;
 		CNode<CBinary> BlockData;
 
-		CBlock(DWORD id = 0xA1);
-		UINT64 Size(bool fWithHeader = true) override;
-		HRESULT Write(IStream* pStream) override;
+		explicit CBlock(const DWORD id = 0xA1U);
+		[[nodiscard]] UINT64 Size(const bool fWithHeader = true) const override;
+		[[nodiscard]] HRESULT Write(IStream* const pStream)override;
 	};
 
 	class BlockGroup : public CID
@@ -302,9 +320,9 @@ namespace MatroskaWriter
 		CBlock Block;
 		//CNode<TimeSlice> TimeSlices;
 
-		BlockGroup(DWORD id = 0xA0);
-		UINT64 Size(bool fWithHeader = true) override;
-		HRESULT Write(IStream* pStream) override;
+		explicit BlockGroup(const DWORD id = 0xA0U);
+		[[nodiscard]] UINT64 Size(const bool fWithHeader = true) const override;
+		[[nodiscard]] HRESULT Write(IStream* const pStream)override;
 	};
 
 	class Cluster : public CID
@@ -313,9 +331,9 @@ namespace MatroskaWriter
 		CUInt TimeCode, Position, PrevSize;
 		CNode<BlockGroup> BlockGroups;
 
-		Cluster(DWORD id = 0x1F43B675);
-		UINT64 Size(bool fWithHeader = true) override;
-		HRESULT Write(IStream* pStream) override;
+		explicit Cluster(const DWORD id = 0x1F43B675U);
+		[[nodiscard]] UINT64 Size(const bool fWithHeader = true) const override;
+		[[nodiscard]] HRESULT Write(IStream* const pStream)override;
 	};
 
 	/*class CueReference : public CID
@@ -334,9 +352,9 @@ namespace MatroskaWriter
 		CUInt CueTrack, CueClusterPosition, CueBlockNumber, CueCodecState;
 		//CNode<CueReference> CueReferences;
 
-		CueTrackPosition(DWORD id = 0xB7);
-		UINT64 Size(bool fWithHeader = true) override;
-		HRESULT Write(IStream* pStream) override;
+		explicit CueTrackPosition(const DWORD id = 0xB7U);
+		[[nodiscard]] UINT64 Size(const bool fWithHeader = true) const override;
+		[[nodiscard]] HRESULT Write(IStream* const pStream)override;
 	};
 
 	class CuePoint : public CID
@@ -345,9 +363,9 @@ namespace MatroskaWriter
 		CUInt CueTime;
 		CNode<CueTrackPosition> CueTrackPositions;
 
-		CuePoint(DWORD id = 0xBB);
-		UINT64 Size(bool fWithHeader = true) override;
-		HRESULT Write(IStream* pStream) override;
+		explicit CuePoint(const DWORD id = 0xBBU);
+		[[nodiscard]] UINT64 Size(const bool fWithHeader = true) const override;
+		[[nodiscard]] HRESULT Write(IStream* const pStream)override;
 	};
 
 	class Cue : public CID
@@ -355,21 +373,21 @@ namespace MatroskaWriter
 	public:
 		CNode<CuePoint> CuePoints;
 
-		Cue(DWORD id = 0x1C53BB6B);
-		UINT64 Size(bool fWithHeader = true) override;
-		HRESULT Write(IStream* pStream) override;
+		explicit Cue(const DWORD id = 0x1C53BB6BU);
+		[[nodiscard]] UINT64 Size(const bool fWithHeader = true) const override;
+		[[nodiscard]] HRESULT Write(IStream* const pStream)override;
 	};
 
 	class SeekID : public CID
 	{
 		CID m_cid;
 	public:
-		SeekID(DWORD id = 0x53AB);
-		void Set(DWORD id) {
-			m_cid = id;
+		explicit SeekID(const DWORD id = 0x53ABU);
+		void Set(const DWORD id) {
+			m_cid = CID(id);
 		}
-		UINT64 Size(bool fWithHeader = true) override;
-		HRESULT Write(IStream* pStream) override;
+		[[nodiscard]] UINT64 Size(const bool fWithHeader = true) const override;
+		[[nodiscard]] HRESULT Write(IStream* const pStream)override;
 	};
 
 	class SeekHead : public CID
@@ -378,9 +396,9 @@ namespace MatroskaWriter
 		SeekID ID;
 		CUInt Position;
 
-		SeekHead(DWORD id = 0x4DBB);
-		UINT64 Size(bool fWithHeader = true) override;
-		HRESULT Write(IStream* pStream) override;
+		explicit SeekHead(const DWORD id = 0x4DBBU);
+		[[nodiscard]] UINT64 Size(const bool fWithHeader = true) const override;
+		[[nodiscard]] HRESULT Write(IStream* const pStream)override;
 	};
 
 	class Seek : public CID
@@ -388,17 +406,17 @@ namespace MatroskaWriter
 	public:
 		CNode<SeekHead> SeekHeads;
 
-		Seek(DWORD id = 0x114D9B74);
-		UINT64 Size(bool fWithHeader = true) override;
-		HRESULT Write(IStream* pStream) override;
+		explicit Seek(const DWORD id = 0x114D9B74U);
+		[[nodiscard]] UINT64 Size(const bool fWithHeader = true) const override;
+		[[nodiscard]] HRESULT Write(IStream* const pStream)override;
 	};
 
 	class Segment : public CID
 	{
 	public:
-		Segment(DWORD id = 0x18538067);
-		UINT64 Size(bool fWithHeader = true) override;
-		HRESULT Write(IStream* pStream) override;
+		explicit Segment(const DWORD id = 0x18538067U);
+		[[nodiscard]] UINT64 Size(const bool fWithHeader = true) const override;
+		[[nodiscard]] HRESULT Write(IStream* const pStream)override;
 	};
 
 	class Tags : public CID
@@ -406,17 +424,17 @@ namespace MatroskaWriter
 	public:
 		// TODO
 
-		Tags(DWORD id = 0x1254C367);
-		UINT64 Size(bool fWithHeader = true) override;
-		HRESULT Write(IStream* pStream) override;
+		explicit Tags(const DWORD id = 0x1254C367U);
+		[[nodiscard]] UINT64 Size(const bool fWithHeader = true) const override;
+		[[nodiscard]] HRESULT Write(IStream* const pStream)override;
 	};
 
 	class Void : public CID
 	{
 		UINT64 m_len;
 	public:
-		Void(UINT64 len, DWORD id = 0xEC);
-		UINT64 Size(bool fWithHeader = true) override;
-		HRESULT Write(IStream* pStream) override;
+		explicit Void(const UINT64 len, const DWORD id = 0xECU);
+		[[nodiscard]] UINT64 Size(const bool fWithHeader = true) const override;
+		[[nodiscard]] HRESULT Write(IStream* const pStream)override;
 	};
 }

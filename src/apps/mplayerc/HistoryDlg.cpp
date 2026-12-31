@@ -19,6 +19,8 @@
  */
 
 #include "stdafx.h"
+#include <cstddef>
+
 #include "MainFrm.h"
 #include "ItemPropertiesDlg.h"
 #include "HistoryDlg.h"
@@ -29,8 +31,8 @@
 
 //IMPLEMENT_DYNAMIC(CHistoryDlg, CResizableDialog)
 
-CHistoryDlg::CHistoryDlg(CWnd* pParent)
-	: CResizableDialog(CHistoryDlg::IDD, pParent)
+CHistoryDlg::CHistoryDlg(CWnd* const pParent)
+	: CResizableDialog{CHistoryDlg::IDD, pParent}
 {
 }
 
@@ -38,57 +40,56 @@ CHistoryDlg::~CHistoryDlg()
 {
 }
 
-void CHistoryDlg::SetupList()
-{
+void CHistoryDlg::SetupList() {
 	m_list.SetRedraw(false);
 	m_list.DeleteAllItems();
 
 	CStringW filter;
 	m_FilterEdit.GetWindowText(filter);
 
-	for (size_t i = 0; i < m_recentSessions.size(); i++) {
-		const auto& sesInfo = m_recentSessions[i];
+	for (std::size_t i{ 0U }; i < m_recentSessions.size(); ++i) {
+		const auto& sesInfo{ m_recentSessions[i] };
 
 		if (filter.GetLength()) {
-			auto LowerCase = [](CStringW& str) {
+			auto LowerCase { [](CStringW& str) {
 				if (!str.IsEmpty()) {
 					::CharLowerBuffW(str.GetBuffer(), str.GetLength());
 				}
-			};
+			}};
 
-			CStringW path(sesInfo.Path);
-			CStringW title(sesInfo.Title);
+			CStringW path{sesInfo.Path};
+			CStringW title{sesInfo.Title};
 
 			LowerCase(filter);
 			LowerCase(path);
 			LowerCase(title);
 
-			if (path.Find(filter) < 0 && (title.IsEmpty() || title.Find(filter) < 0)) {
+			if ((path.Find(filter) < 0) && (title.IsEmpty() || (title.Find(filter) < 0))) {
 				continue;
 			}
 		}
 
 		CStringW str;
-		int n = m_list.InsertItem(m_list.GetItemCount(), sesInfo.Path);
+		const int n{ static_cast<int>(m_list.InsertItem(m_list.GetItemCount(), sesInfo.Path)) };
 
 		m_list.SetItemText(n, COL_TITLE, sesInfo.Title);
 
 		if (sesInfo.DVDId) {
 			if (sesInfo.DVDTitle) {
 				str.Format(L"%02u,%02u:%02u:%02u\n",
-					(unsigned)sesInfo.DVDTitle,
-					(unsigned)sesInfo.DVDTimecode.bHours,
-					(unsigned)sesInfo.DVDTimecode.bMinutes,
-					(unsigned)sesInfo.DVDTimecode.bSeconds);
+					static_cast<unsigned>(sesInfo.DVDTitle),
+					static_cast<unsigned>(sesInfo.DVDTimecode.bHours),
+					static_cast<unsigned>(sesInfo.DVDTimecode.bMinutes),
+					static_cast<unsigned>(sesInfo.DVDTimecode.bSeconds));
 				m_list.SetItemText(n, COL_POS, str);
 			}
 		}
 		else {
 			if (sesInfo.Position > UNITS) {
-				LONGLONG seconds = sesInfo.Position / UNITS;
-				int h = (int)(seconds / 3600);
-				int m = (int)(seconds / 60 % 60);
-				int s = (int)(seconds % 60);
+				const LONGLONG seconds{ static_cast<LONGLONG>(sesInfo.Position / UNITS) };
+				const int h{ static_cast<int>((seconds / 3600)) };
+				const int m{ static_cast<int>((seconds / 60 % 60)) };
+				const int s{ static_cast<int>((seconds % 60)) };
 				str.Format(L"%02d:%02d:%02d\n", h, m, s);
 				m_list.SetItemText(n, COL_POS, str);
 			}
@@ -101,16 +102,15 @@ void CHistoryDlg::SetupList()
 	m_list.RedrawWindow();
 }
 
-void CHistoryDlg::CopySelectedPaths()
-{
+void CHistoryDlg::CopySelectedPaths() {
 	CStringW paths;
 
-	POSITION pos = m_list.GetFirstSelectedItemPosition();
+	POSITION pos{ m_list.GetFirstSelectedItemPosition() };
 
 	while (pos) {
-		int nItem = m_list.GetNextSelectedItem(pos);
+		const int nItem{ static_cast<int>(m_list.GetNextSelectedItem(pos)) };
 
-		size_t index = m_list.GetItemData(nItem);
+		const std::size_t index{ static_cast<std::size_t>(m_list.GetItemData(nItem)) };
 		if (index < m_recentSessions.size()) {
 			paths.Append(m_recentSessions[index].Path);
 			paths.Append(L"\n");
@@ -125,7 +125,7 @@ void CHistoryDlg::CopySelectedPaths()
 void CHistoryDlg::RemoveFromJumpList(const std::list<SessionInfo>& sessions)
 {
 	CComPtr<IApplicationDestinations> pDests;
-	HRESULT hr = pDests.CoCreateInstance(CLSID_ApplicationDestinations, nullptr, CLSCTX_INPROC_SERVER);
+	HRESULT hr{ static_cast<HRESULT>(pDests.CoCreateInstance(CLSID_ApplicationDestinations, nullptr, CLSCTX_INPROC_SERVER)) };
 	if (hr == S_OK) {
 		CComPtr<IApplicationDocumentLists> pDocLists;
 		hr = pDocLists.CoCreateInstance(CLSID_ApplicationDocumentLists, nullptr, CLSCTX_INPROC_SERVER);
@@ -133,14 +133,14 @@ void CHistoryDlg::RemoveFromJumpList(const std::list<SessionInfo>& sessions)
 			CComPtr<IObjectArray> pItems;
 			hr = pDocLists->GetList(ADLT_RECENT, 0, IID_PPV_ARGS(&pItems));
 			if (hr == S_OK) {
-				UINT cObjects = 0;
+				UINT cObjects{ 0U };
 				hr = pItems->GetCount(&cObjects);
 				if (hr == S_OK) {
-					for (UINT i = 0; i < cObjects; i++) {
+					for (UINT i{ 0U }; i < cObjects; ++i) {
 						CComPtr<IShellItem> pShellItem;
 						hr = pItems->GetAt(i, IID_PPV_ARGS(&pShellItem));
 						if (hr == S_OK) {
-							LPWSTR pszName = nullptr;
+							LPWSTR pszName{ nullptr };
 							hr = pShellItem->GetDisplayName(SIGDN_FILESYSPATH, &pszName);
 							if (hr == S_OK) {
 								for (auto& ses : sessions) {
@@ -149,7 +149,7 @@ void CHistoryDlg::RemoveFromJumpList(const std::list<SessionInfo>& sessions)
 										break;
 									}
 								}
-								CoTaskMemFree(pszName);
+								::CoTaskMemFree(pszName);
 							}
 						}
 					}
@@ -159,18 +159,17 @@ void CHistoryDlg::RemoveFromJumpList(const std::list<SessionInfo>& sessions)
 	}
 }
 
-void CHistoryDlg::RemoveSelected()
-{
-	auto& historyFile = AfxGetMyApp()->m_HistoryFile;
+void CHistoryDlg::RemoveSelected() {
+	auto& historyFile{ AfxGetMyApp()->m_HistoryFile };
 
 	std::list<SessionInfo> selSessions;
 
-	POSITION pos = m_list.GetFirstSelectedItemPosition();
+	POSITION pos{ m_list.GetFirstSelectedItemPosition() };
 
 	while (pos) {
-		int nItem = m_list.GetNextSelectedItem(pos);
+		const int nItem{ static_cast<int>(m_list.GetNextSelectedItem(pos)) };
 
-		size_t index = m_list.GetItemData(nItem);
+		const std::size_t index{ static_cast<std::size_t>(m_list.GetItemData(nItem)) };
 		if (index < m_recentSessions.size()) {
 			selSessions.emplace_back(m_recentSessions[index]);
 		}
@@ -182,7 +181,7 @@ void CHistoryDlg::RemoveSelected()
 			historyFile.GetRecentSessions(m_recentSessions, INT_MAX);
 			SetupList();
 
-			auto& strLastOpenFile = AfxGetAppSettings().strLastOpenFile;
+			auto& strLastOpenFile{ AfxGetAppSettings().strLastOpenFile };
 			for (auto& ses : selSessions) {
 				if (ses.Path.CompareNoCase(strLastOpenFile) == 0) {
 					strLastOpenFile.Empty();
@@ -193,15 +192,14 @@ void CHistoryDlg::RemoveSelected()
 	}
 }
 
-int CHistoryDlg::RemoveMissingFiles()
-{
-	int count = 0;
-	auto& historyFile = AfxGetMyApp()->m_HistoryFile;
+[[nodiscard]] int CHistoryDlg::RemoveMissingFiles() {
+	int count{ 0 };
+	auto& historyFile{ AfxGetMyApp()->m_HistoryFile };
 
 	std::list<SessionInfo> missingFiles;
 
 	for (auto& sesInfo : m_recentSessions) {
-		if (sesInfo.DVDId && sesInfo.Path.GetLength() == 24 && StartsWithNoCase(sesInfo.Path, L":\\VIDEO_TS\\VIDEO_TS.IFO", 1)) {
+		if (sesInfo.DVDId && (sesInfo.Path.GetLength() == 24) && StartsWithNoCase(sesInfo.Path, L":\\VIDEO_TS\\VIDEO_TS.IFO", 1)) {
 			// skip DVD-Video at the root of the disc
 			continue;
 		}
@@ -221,7 +219,7 @@ int CHistoryDlg::RemoveMissingFiles()
 			historyFile.GetRecentSessions(m_recentSessions, INT_MAX);
 			SetupList();
 
-			auto& strLastOpenFile = AfxGetAppSettings().strLastOpenFile;
+			auto& strLastOpenFile{ AfxGetAppSettings().strLastOpenFile };
 			if (!::PathFileExistsW(strLastOpenFile)) {
 				strLastOpenFile.Empty();
 			}
@@ -231,12 +229,11 @@ int CHistoryDlg::RemoveMissingFiles()
 	return count;
 }
 
-void CHistoryDlg::ClearHistory()
-{
+void CHistoryDlg::ClearHistory() {
 	if (IDYES == AfxMessageBox(ResStr(IDS_RECENT_FILES_QUESTION), MB_ICONQUESTION | MB_YESNO)) {
 		if (AfxGetMyApp()->m_HistoryFile.Clear()) {
 			CComPtr<IApplicationDestinations> pDests;
-			HRESULT hr = pDests.CoCreateInstance(CLSID_ApplicationDestinations, nullptr, CLSCTX_INPROC_SERVER);
+			HRESULT hr{ static_cast<HRESULT>(pDests.CoCreateInstance(CLSID_ApplicationDestinations, nullptr, CLSCTX_INPROC_SERVER)) };
 			if (SUCCEEDED(hr)) {
 				hr = pDests->RemoveAllDestinations();
 			}
@@ -248,8 +245,7 @@ void CHistoryDlg::ClearHistory()
 	}
 }
 
-void CHistoryDlg::DoDataExchange(CDataExchange* pDX)
-{
+void CHistoryDlg::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 
 	DDX_Control(pDX, IDC_EDIT1, m_FilterEdit);
@@ -270,8 +266,7 @@ END_MESSAGE_MAP()
 
 // CHistoryDlg message handlers
 
-BOOL CHistoryDlg::OnInitDialog()
-{
+[[nodiscard]] BOOL CHistoryDlg::OnInitDialog() {
 	__super::OnInitDialog();
 
 	AddAnchor(IDC_BUTTON1, TOP_LEFT);
@@ -293,19 +288,18 @@ BOOL CHistoryDlg::OnInitDialog()
 	return TRUE;
 }
 
-BOOL CHistoryDlg::PreTranslateMessage(MSG* pMsg)
-{
-	if (pMsg->message == WM_KEYDOWN && pMsg->wParam == VK_RETURN) {
-		if (pMsg->hwnd == m_list.GetSafeHwnd() && m_list.GetSelectedCount() > 0) {
+[[nodiscard]] BOOL CHistoryDlg::PreTranslateMessage(MSG* const pMsg){
+	if ((pMsg->message == WM_KEYDOWN) && (pMsg->wParam == VK_RETURN)) {
+		if ((pMsg->hwnd == m_list.GetSafeHwnd()) && (m_list.GetSelectedCount() > 0)) {
 
-			if (POSITION pos = m_list.GetFirstSelectedItemPosition()) {
-				auto item  = m_list.GetNextSelectedItem(pos);
-				auto index = static_cast<size_t>(m_list.GetItemData(item));
+			if (POSITION pos{ m_list.GetFirstSelectedItemPosition() }) {
+				const auto item{ m_list.GetNextSelectedItem(pos) };
+				const auto index{ static_cast<std::size_t>(m_list.GetItemData(item)) };
 
 				if (index < m_recentSessions.size()) {
-					const auto& sesInfo = m_recentSessions[index];
+					const auto& sesInfo{ m_recentSessions[index] };
 
-					auto pFrame = AfxGetMainFrame();
+					const auto pFrame{ AfxGetMainFrame() };
 					if (!pFrame->m_wndPlaylistBar.SelectFileInPlaylist(sesInfo.Path)) {
 						pFrame->m_wndPlaylistBar.Open(sesInfo.Path);
 					}
@@ -321,21 +315,20 @@ BOOL CHistoryDlg::PreTranslateMessage(MSG* pMsg)
 
 }
 
-void CHistoryDlg::OnShowWindow(BOOL bShow, UINT nStatus)
-{
+void CHistoryDlg::OnShowWindow(const BOOL bShow, const UINT nStatus) {
 	if (bShow) {
 		AfxGetMyApp()->m_HistoryFile.GetRecentSessions(m_recentSessions, INT_MAX);
 
 		SetupList();
 
-		CAppSettings& s = AfxGetAppSettings();
+		CAppSettings& s{ AfxGetAppSettings() };
 
-		for (int i = 0; i < COL_COUNT; i++) {
-			int width = s.HistoryColWidths[i];
+		for (int i{ 0 }; i < COL_COUNT; ++i) {
+			int width{ static_cast<int>(s.HistoryColWidths[i]) };
 
-			if (width <= 0 || width > 2000) {
+			if ((width <= 0) || (width > 2000)) {
 				m_list.SetColumnWidth(i, LVSCW_AUTOSIZE_USEHEADER);
-				const int headerW = m_list.GetColumnWidth(i);
+				const int headerW{ static_cast<int>(m_list.GetColumnWidth(i)) };
 
 				m_list.SetColumnWidth(i, LVSCW_AUTOSIZE);
 				width = m_list.GetColumnWidth(i);
@@ -356,8 +349,7 @@ void CHistoryDlg::OnShowWindow(BOOL bShow, UINT nStatus)
 	__super::OnShowWindow(bShow, nStatus);
 }
 
-void CHistoryDlg::OnTimer(UINT_PTR nIDEvent)
-{
+void CHistoryDlg::OnTimer(const UINT_PTR nIDEvent) {
 	if (nIDEvent == m_nFilterTimerID) {
 		KillTimer(m_nFilterTimerID);
 		SetupList();
@@ -366,14 +358,12 @@ void CHistoryDlg::OnTimer(UINT_PTR nIDEvent)
 	}
 }
 
-void CHistoryDlg::OnChangeFilterEdit()
-{
+void CHistoryDlg::OnChangeFilterEdit() {
 	KillTimer(m_nFilterTimerID);
 	m_nFilterTimerID = SetTimer(2, 100, nullptr);
 }
 
-void CHistoryDlg::OnBnClickedMenu()
-{
+void CHistoryDlg::OnBnClickedMenu() {
 	enum {
 		M_COPY_SELECTED = 1,
 		M_REMOVE_SELECTED,
@@ -392,7 +382,7 @@ void CHistoryDlg::OnBnClickedMenu()
 	CRect wrect;
 	GetDlgItem(IDC_BUTTON1)->GetWindowRect(&wrect);
 
-	int id = menu.TrackPopupMenu(TPM_LEFTBUTTON|TPM_RETURNCMD, wrect.left, wrect.bottom, this);
+	const int id{ static_cast<int>(menu.TrackPopupMenu(TPM_LEFTBUTTON|TPM_RETURNCMD, wrect.left, wrect.bottom, this)) };
 	switch (id) {
 	case M_COPY_SELECTED:
 		CopySelectedPaths();
@@ -409,20 +399,18 @@ void CHistoryDlg::OnBnClickedMenu()
 	}
 }
 
-void CHistoryDlg::OnBnClickedRemoveSel()
-{
+void CHistoryDlg::OnBnClickedRemoveSel() {
 	RemoveSelected();
 }
 
-void CHistoryDlg::OnDblclkList(NMHDR* pNMHDR, LRESULT* pResult)
-{
-	int nItem = ((NM_LISTVIEW *)pNMHDR)->iItem;
-	size_t index = m_list.GetItemData(nItem);
+void CHistoryDlg::OnDblclkList(NMHDR* const pNMHDR, LRESULT* const pResult){
+	const int nItem{ static_cast<int>((reinterpret_cast<NM_LISTVIEW *>(const_cast<void*>(static_cast<const void*>(pNMHDR))))->iItem) };
+	const std::size_t index{ static_cast<std::size_t>(m_list.GetItemData(nItem)) };
 
 	if (index < m_recentSessions.size()) {
-		const auto& sesInfo = m_recentSessions[index];
+		const auto& sesInfo{ m_recentSessions[index] };
 
-		auto pFrame = AfxGetMainFrame();
+		const auto pFrame{ AfxGetMainFrame() };
 		if (!pFrame->m_wndPlaylistBar.SelectFileInPlaylist(sesInfo.Path)) {
 			pFrame->m_wndPlaylistBar.Open(sesInfo.Path);
 		}
@@ -432,29 +420,27 @@ void CHistoryDlg::OnDblclkList(NMHDR* pNMHDR, LRESULT* pResult)
 	*pResult = 0;
 }
 
-void CHistoryDlg::OnKeydownList(NMHDR* pNMHDR, LRESULT* pResult)
-{
-	NMLVKEYDOWN* pLVKeyDow = (NMLVKEYDOWN*)pNMHDR;
+void CHistoryDlg::OnKeydownList(NMHDR* const pNMHDR, LRESULT* const pResult){
+	NMLVKEYDOWN* const pLVKeyDow{ reinterpret_cast<NMLVKEYDOWN*>(const_cast<void*>(static_cast<const void*>(pNMHDR))) };
 
-	if ((pLVKeyDow->flags & KF_EXTENDED) && pLVKeyDow->wVKey == VK_DELETE) {
+	if ((pLVKeyDow->flags & KF_EXTENDED) && (pLVKeyDow->wVKey == VK_DELETE)) {
 		CStringW str;
-		str.Format(ResStr(IDS_REMOVEFROMLISTQUESTION), (int)m_list.GetSelectedCount());
+		str.Format(ResStr(IDS_REMOVEFROMLISTQUESTION), static_cast<int>(m_list.GetSelectedCount()));
 		if (IDYES == AfxMessageBox(str, MB_ICONQUESTION | MB_YESNO)) {
 			RemoveSelected();
 		}
 	}
-	else if (pLVKeyDow->wVKey == 'C' && GetKeyState(VK_CONTROL) < 0) {
+	else if ((pLVKeyDow->wVKey == 'C') && (::GetKeyState(VK_CONTROL) < 0)) {
 		CopySelectedPaths();
 	}
 
 	*pResult = 0;
 }
 
-void CHistoryDlg::OnClose()
-{
-	CAppSettings& s = AfxGetAppSettings();
+void CHistoryDlg::OnClose() {
+	CAppSettings& s{ AfxGetAppSettings() };
 
-	for (int i = 0; i < COL_COUNT; i++) {
+	for (int i{ 0 }; i < COL_COUNT; ++i) {
 		s.HistoryColWidths[i] = m_list.GetColumnWidth(i);
 	}
 

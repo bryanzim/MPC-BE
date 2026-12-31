@@ -20,13 +20,16 @@
 
 #pragma once
 
+#include <cstddef>
+
+
 #include <atlcoll.h>
 
 template<typename K, typename V, class KTraits = CElementTraits<K>, class VTraits = CElementTraits<V>>
 class CRenderingCache : private CAtlMap<K, POSITION, KTraits>
 {
 private:
-	size_t m_maxSize;
+	std::size_t m_maxSize;
 	struct CPositionValue {
 		POSITION pos;
 		V value;
@@ -34,11 +37,11 @@ private:
 	CAtlList<CPositionValue> m_list;
 
 public:
-	CRenderingCache(size_t maxSize) : m_maxSize(maxSize) {};
+	explicit CRenderingCache(const std::size_t maxSize) : m_maxSize{maxSize} {};
 
-	bool Lookup(typename KTraits::INARGTYPE key, _Out_ typename VTraits::OUTARGTYPE value) {
+	[[nodiscard]] bool Lookup(const typename KTraits::INARGTYPE key, _Out_ typename VTraits::OUTARGTYPE value) {
 		POSITION pos;
-		bool bFound = __super::Lookup(key, pos);
+		const bool bFound{ static_cast<bool>(__super::Lookup(key, pos)) };
 
 		if (bFound) {
 			m_list.MoveToHead(pos);
@@ -48,13 +51,13 @@ public:
 		return bFound;
 	};
 
-	POSITION SetAt(typename KTraits::INARGTYPE key, typename VTraits::INARGTYPE value) {
+	[[nodiscard]] POSITION SetAt(const typename KTraits::INARGTYPE key, const typename VTraits::INARGTYPE value) {
 		POSITION pos;
-		bool bFound = __super::Lookup(key, pos);
+		const bool bFound{ static_cast<bool>(__super::Lookup(key, pos)) };
 
 		if (bFound) {
 			m_list.MoveToHead(pos);
-			CPositionValue& posVal = m_list.GetHead();
+			CPositionValue& posVal{ m_list.GetHead() };
 			pos = posVal.pos;
 			posVal.value = value;
 		} else {
@@ -63,7 +66,7 @@ public:
 				m_list.RemoveTailNoReturn();
 			}
 			pos = __super::SetAt(key, m_list.AddHead());
-			CPositionValue& posVal = m_list.GetHead();
+			CPositionValue& posVal{ m_list.GetHead() };
 			posVal.pos = pos;
 			posVal.value = value;
 		}
@@ -81,11 +84,11 @@ template <class Key>
 class CKeyTraits : public CElementTraits<Key>
 {
 public:
-	static ULONG Hash(_In_ const Key& element) {
+	[[nodiscard]] static ULONG Hash(_In_ const Key& element) {
 		return element.GetHash();
 	};
 
-	static bool CompareElements(_In_ const Key& element1, _In_ const Key& element2) {
+	[[nodiscard]] static bool CompareElements(_In_ const Key& element1, _In_ const Key& element2) {
 		return (element1 == element2);
 	};
 };
@@ -105,7 +108,7 @@ public:
 	CTextDimsKey(const CStringW& str, const STSStyle& style);
 	CTextDimsKey(const CTextDimsKey& textDimsKey);
 
-	ULONG GetHash() const { return m_hash; };
+	[[nodiscard]] constexpr ULONG GetHash() const noexcept { return m_hash; };
 
 	void UpdateHash();
 
@@ -122,10 +125,10 @@ protected:
 	double m_scalex, m_scaley;
 
 public:
-	CPolygonPathKey(const CStringW& str, double scalex, double scaley);
+	CPolygonPathKey(const CStringW& str, const double scalex, const double scaley);
 	CPolygonPathKey(const CPolygonPathKey& polygonPathKey);
 
-	ULONG GetHash() const { return m_hash; };
+	[[nodiscard]] constexpr ULONG GetHash() const noexcept { return m_hash; };
 
 	void UpdateHash();
 
@@ -141,15 +144,15 @@ protected:
 	int m_rx, m_ry;
 
 public:
-	CEllipseKey(int rx, int ry)
-		: m_hash(ULONG((rx << 16) | (ry & WORD_MAX)))
-		, m_rx(rx)
-		, m_ry(ry) {}
+	CEllipseKey(const int rx, const int ry)
+		: m_hash{static_cast<ULONG>((rx << 16) | (ry & WORD_MAX))}
+		, m_rx{rx}
+		, m_ry{ry} {}
 
-	ULONG GetHash() const { return m_hash; };
+	[[nodiscard]] constexpr ULONG GetHash() const noexcept { return m_hash; };
 
 	bool operator==(const CEllipseKey& ellipseKey) const {
-		return (m_rx == ellipseKey.m_rx && m_ry == ellipseKey.m_ry);
+		return ((m_rx == ellipseKey.m_rx) && (m_ry == ellipseKey.m_ry));
 	}
 };
 
@@ -165,10 +168,10 @@ protected:
 	CPoint m_org;
 
 public:
-	COutlineKey(const CWord* word, CPoint org);
+	COutlineKey(const CWord* const word, const CPoint org);
 	COutlineKey(const COutlineKey& outLineKey);
 
-	ULONG GetHash() const { return m_hash; };
+	[[nodiscard]] constexpr ULONG GetHash() const noexcept { return m_hash; };
 
 	void UpdateHash();
 
@@ -182,10 +185,10 @@ private:
 	ULONG m_hash;
 
 public:
-	COverlayKey(const CWord* word, CPoint p, CPoint org);
+	COverlayKey(const CWord* const word, const CPoint p, const CPoint org);
 	COverlayKey(const COverlayKey& overlayKey);
 
-	ULONG GetHash() const { return m_hash; };
+	[[nodiscard]] constexpr ULONG GetHash() const noexcept { return m_hash; };
 
 	void UpdateHash();
 
@@ -200,9 +203,9 @@ class CClipperKey
 	std::shared_ptr<CClipper> m_clipper;
 
 public:
-	CClipperKey(const std::shared_ptr<CClipper>& clipper);
+	explicit CClipperKey(const std::shared_ptr<CClipper>& clipper);
 
-	ULONG GetHash() const { return m_hash; };
+	[[nodiscard]] constexpr ULONG GetHash() const noexcept { return m_hash; };
 
 	void UpdateHash();
 

@@ -29,9 +29,9 @@ class CDarkCheckListBox : public CCheckListBox
 	DECLARE_DYNAMIC(CDarkCheckListBox)
 
 public:
-	virtual void DrawItem(LPDRAWITEMSTRUCT lpDrawItemStruct);
+	virtual void DrawItem(const LPDRAWITEMSTRUCT lpDrawItemStruct);
 
 protected:
-	afx_msg BOOL OnEraseBkgnd(CDC* pDC);
+	[[nodiscard]] afx_msg BOOL OnEraseBkgnd(CDC* const pDC);
 	DECLARE_MESSAGE_MAP()
 };

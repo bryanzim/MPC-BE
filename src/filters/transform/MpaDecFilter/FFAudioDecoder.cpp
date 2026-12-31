@@ -19,6 +19,12 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cstdint>
+#include <cstddef>
+
 #include "FFAudioDecoder.h"
 #include "MpaDecFilter.h"
 #include "DSUtil/MP4AudioDecoderConfig.h"
@@ -40,10 +46,12 @@ extern "C" {
 #include "DSUtil/GolombBuffer.h"
 #include "filters/Lock.h"
 
-static const struct {
+static const struct ffAudioCodecs_t {
 	const CLSID* clsMinorType;
 	const enum AVCodecID nFFCodec;
-} ffAudioCodecs[] = {
+};
+
+static const std::array<ffAudioCodecs_t, 81U> ffAudioCodecs{{
 	// AMR
 	{ &MEDIASUBTYPE_AMR,               AV_CODEC_ID_AMR_NB },
 	{ &MEDIASUBTYPE_SAMR,              AV_CODEC_ID_AMR_NB },
@@ -170,17 +178,17 @@ static const struct {
 	{ &MEDIASUBTYPE_ON2VP6_AUDIO,      AV_CODEC_ID_ON2AVC },
 
 	{ &MEDIASUBTYPE_None,              AV_CODEC_ID_NONE },
-};
+}};
 
 enum AVCodecID FindCodec(const GUID subtype)
 {
-	static auto index = std::size(ffAudioCodecs) - 1;
+	static auto index{ std::size(ffAudioCodecs) - 1 };
 
 	if (subtype == *ffAudioCodecs[index].clsMinorType) {
 		return ffAudioCodecs[index].nFFCodec;
 	}
 
-	for (unsigned i = 0; i < std::size(ffAudioCodecs); i++) {
+	for (unsigned i{ 0U }; i < std::size(ffAudioCodecs); ++i) {
 		if (subtype == *ffAudioCodecs[i].clsMinorType) {
 			index = i;
 			return ffAudioCodecs[i].nFFCodec;
@@ -190,40 +198,39 @@ enum AVCodecID FindCodec(const GUID subtype)
 	return AV_CODEC_ID_NONE;
 }
 
-const char* GetCodecDescriptorName(enum AVCodecID codec_id)
-{
-	if (const AVCodecDescriptor* codec_descriptor = avcodec_descriptor_get(codec_id)) {
+[[nodiscard]] const char* GetCodecDescriptorName(const enum AVCodecID codec_id) {
+	if (const AVCodecDescriptor* codec_descriptor{ avcodec_descriptor_get(codec_id) }) {
 		return codec_descriptor->name;
 	}
 
 	return nullptr;
 }
 
-static DWORD get_lav_channel_layout(uint64_t layout)
-{
-	if (layout > UINT32_MAX) {
-		if (layout & AV_CH_WIDE_LEFT) {
-			layout = (layout & ~AV_CH_WIDE_LEFT) | AV_CH_FRONT_LEFT_OF_CENTER;
+[[nodiscard]] static DWORD get_lav_channel_layout(const std::uint64_t layout) {
+	std::uint64_t mask{ layout };
+	if (mask > UINT32_MAX) {
+		if (mask & AV_CH_WIDE_LEFT) {
+			mask = (mask & ~AV_CH_WIDE_LEFT) | AV_CH_FRONT_LEFT_OF_CENTER;
 		}
-		if (layout & AV_CH_WIDE_RIGHT) {
-			layout = (layout & ~AV_CH_WIDE_RIGHT) | AV_CH_FRONT_RIGHT_OF_CENTER;
+		if (mask & AV_CH_WIDE_RIGHT) {
+			mask = (mask & ~AV_CH_WIDE_RIGHT) | AV_CH_FRONT_RIGHT_OF_CENTER;
 		}
 
-		if (layout & AV_CH_SURROUND_DIRECT_LEFT) {
-			layout = (layout & ~AV_CH_SURROUND_DIRECT_LEFT) | AV_CH_SIDE_LEFT;
+		if (mask & AV_CH_SURROUND_DIRECT_LEFT) {
+			mask = (mask & ~AV_CH_SURROUND_DIRECT_LEFT) | AV_CH_SIDE_LEFT;
 		}
-		if (layout & AV_CH_SURROUND_DIRECT_RIGHT) {
-			layout = (layout & ~AV_CH_SURROUND_DIRECT_RIGHT) | AV_CH_SIDE_RIGHT;
+		if (mask & AV_CH_SURROUND_DIRECT_RIGHT) {
+			mask = (mask & ~AV_CH_SURROUND_DIRECT_RIGHT) | AV_CH_SIDE_RIGHT;
 		}
 	}
 
-	return (DWORD)layout;
+	return static_cast<DWORD>(mask);
 }
 
 // CFFAudioDecoder
 
-CFFAudioDecoder::CFFAudioDecoder(CMpaDecFilter* pFilter)
-	: m_pFilter(pFilter)
+CFFAudioDecoder::CFFAudioDecoder(CMpaDecFilter* const pFilter)
+	: m_pFilter{pFilter}
 {
 #ifdef DEBUG_OR_LOG
 	av_log_set_callback(ff_log);
@@ -232,23 +239,23 @@ CFFAudioDecoder::CFFAudioDecoder(CMpaDecFilter* pFilter)
 #endif
 }
 
-static bool flac_parse_block_header(CGolombBuffer& gb, BYTE& last, BYTE& type, DWORD& size) {
+[[nodiscard]] static bool flac_parse_block_header(CGolombBuffer& gb, BYTE& last, BYTE& type, DWORD& size) {
 	if (gb.RemainingSize() < 4) {
 		return false;
 	}
 
-	BYTE tmp = gb.ReadByte();
+	const BYTE tmp{ static_cast<BYTE>(gb.ReadByte()) };
 	last = tmp & 0x80;
 	type = tmp & 0x7F;
-	size = (DWORD)gb.BitRead(24);
+	size = static_cast<DWORD>(gb.BitRead(24));
 
 	return true;
 }
 
-static bool ParseVorbisTag(const CString& field_name, const CString& vorbisTag, CString& tagValue) {
+[[nodiscard]] static bool ParseVorbisTag(const CString& field_name, const CString& vorbisTag, CString& tagValue) {
 	tagValue.Empty();
 
-	CString vorbis_data = vorbisTag;
+	CString vorbis_data{ vorbisTag };
 	vorbis_data.MakeUpper().Trim();
 	if (vorbis_data.Find(field_name + L'=') != 0) {
 		return false;
@@ -261,25 +268,24 @@ static bool ParseVorbisTag(const CString& field_name, const CString& vorbisTag, 
 	return true;
 }
 
-bool CFFAudioDecoder::Init(enum AVCodecID codecID, CMediaType* mediaType)
-{
-	AVCodecID codec_id = AV_CODEC_ID_NONE;
-	unsigned int codec_tag = 0;
-	int samplerate     = 0;
-	int channels       = 0;
-	int bitdeph        = 0;
-	int block_align    = 0;
-	int64_t bitrate    = 0;
-	BYTE* extradata    = nullptr;
-	unsigned extralen  = 0;
+[[nodiscard]] bool CFFAudioDecoder::Init(const enum AVCodecID codecID, CMediaType* const mediaType) {
+	AVCodecID codec_id{ AV_CODEC_ID_NONE };
+	unsigned int codec_tag{ 0U };
+	int samplerate{ 0 };
+	int channels{ 0 };
+	int bitdeph{ 0 };
+	int block_align{ 0 };
+	std::int64_t bitrate{ 0 };
+	BYTE* extradata{ nullptr };
+	unsigned extralen{ 0U };
 
-	AVChannelLayout ch_layout = {};
+	AVChannelLayout ch_layout{};
 
 	m_bNeedReinit      = false;
 	m_bNeedMix         = false;
 
-	if (codecID == AV_CODEC_ID_NONE || mediaType == nullptr) {
-		if (m_pAVCodec == nullptr || m_pAVCtx == nullptr || m_pAVCtx->codec_id == AV_CODEC_ID_NONE) {
+	if ((codecID == AV_CODEC_ID_NONE) || (mediaType == nullptr)) {
+		if ((m_pAVCodec == nullptr) || (m_pAVCtx == nullptr) || (m_pAVCtx->codec_id == AV_CODEC_ID_NONE)) {
 			return false;
 		}
 
@@ -291,16 +297,16 @@ bool CFFAudioDecoder::Init(enum AVCodecID codecID, CMediaType* mediaType)
 		bitdeph		= m_pAVCtx->bits_per_coded_sample;
 		block_align	= m_pAVCtx->block_align;
 		bitrate		= m_pAVCtx->bit_rate;
-		if (m_pAVCtx->extradata && m_pAVCtx->extradata_size > 0) {
+		if ((m_pAVCtx->extradata) && (m_pAVCtx->extradata_size > 0)) {
 			extralen = m_pAVCtx->extradata_size;
-			extradata = (uint8_t*)av_mallocz(extralen + AV_INPUT_BUFFER_PADDING_SIZE);
-			memcpy(extradata, m_pAVCtx->extradata, extralen);
+			extradata = reinterpret_cast<std::uint8_t*>(av_mallocz(extralen + AV_INPUT_BUFFER_PADDING_SIZE));
+			std::memcpy(extradata, m_pAVCtx->extradata, extralen);
 		}
 	}
 	else {
 		codec_id = codecID;
 		if (mediaType->formattype == FORMAT_WaveFormatEx) {
-			WAVEFORMATEX *wfex = (WAVEFORMATEX *)mediaType->Format();
+			WAVEFORMATEX *wfex = reinterpret_cast<WAVEFORMATEX *>(const_cast<void*>(static_cast<const void*>(mediaType->Format())));
 			codec_tag   = wfex->wFormatTag;
 			samplerate  = wfex->nSamplesPerSec;
 			channels    = wfex->nChannels;
@@ -309,7 +315,7 @@ bool CFFAudioDecoder::Init(enum AVCodecID codecID, CMediaType* mediaType)
 			bitrate     = wfex->nAvgBytesPerSec * 8;
 		}
 		else if (mediaType->formattype == FORMAT_VorbisFormat2) {
-			VORBISFORMAT2 *vf2 = (VORBISFORMAT2 *)mediaType->Format();
+			VORBISFORMAT2 *vf2 = reinterpret_cast<VORBISFORMAT2 *>(const_cast<void*>(static_cast<const void*>(mediaType->Format())));
 			samplerate	= vf2->SamplesPerSec;
 			channels	= vf2->Channels;
 			bitdeph		= vf2->BitsPerSample;
@@ -332,7 +338,7 @@ bool CFFAudioDecoder::Init(enum AVCodecID codecID, CMediaType* mediaType)
 
 		getExtraData(mediaType->Format(), &mediaType->formattype, mediaType->cbFormat, nullptr, &extralen);
 		if (extralen) {
-			extradata = (uint8_t*)av_mallocz(extralen + AV_INPUT_BUFFER_PADDING_SIZE);
+			extradata = reinterpret_cast<std::uint8_t*>(av_mallocz(extralen + AV_INPUT_BUFFER_PADDING_SIZE));
 			getExtraData(mediaType->Format(), &mediaType->formattype, mediaType->cbFormat, extradata, nullptr);
 		}
 	}
@@ -341,9 +347,9 @@ bool CFFAudioDecoder::Init(enum AVCodecID codecID, CMediaType* mediaType)
 		StreamFinish();
 	}
 
-	if (codec_id == AV_CODEC_ID_AAC && extralen) {
+	if ((codec_id == AV_CODEC_ID_AAC) && extralen) {
 		CMP4AudioDecoderConfig MP4AudioDecoderConfig;
-		if (MP4AudioDecoderConfig.Parse(extradata, extralen) && MP4AudioDecoderConfig.m_ObjectType == AOT_USAC) {
+		if (MP4AudioDecoderConfig.Parse(extradata, extralen) && (MP4AudioDecoderConfig.m_ObjectType == AOT_USAC)) {
 			m_pAVCodec = avcodec_find_decoder_by_name("libfdk_aac");
 		}
 	}
@@ -370,20 +376,20 @@ bool CFFAudioDecoder::Init(enum AVCodecID codecID, CMediaType* mediaType)
 		m_pAVCtx->thread_count          = 1;
 		m_pAVCtx->thread_type           = 0;
 
-		AVDictionary* options = nullptr;
+		AVDictionary* options{ nullptr };
 		if (m_bStereoDownmix) { // works to AC3, TrueHD, DTS
-			int ret = av_dict_set(&options, "downmix", "stereo", 0);
+			[[maybe_unused]] const int ret{ static_cast<int>(av_dict_set(&options, "downmix", "stereo", 0)) };
 			DLogIf(ret < 0, L"CFFAudioDecoder::Init() : Set downmix to stereo FAILED!");
 		}
 
 		m_pParser = av_parser_init(codec_id);
 
-		memset(&m_raData, 0, sizeof(m_raData));
+		std::memset(&m_raData, 0, sizeof(m_raData));
 
 		if (extradata && extralen) {
-			if (codec_id == AV_CODEC_ID_COOK || codec_id == AV_CODEC_ID_ATRAC3 || codec_id == AV_CODEC_ID_SIPR) {
-				if (extralen >= 4 && GETU32(extradata) == MAKEFOURCC('.', 'r', 'a', 0xfd)) {
-					HRESULT hr = ParseRealAudioHeader(extradata, extralen);
+			if ((codec_id == AV_CODEC_ID_COOK) || (codec_id == AV_CODEC_ID_ATRAC3) || (codec_id == AV_CODEC_ID_SIPR)) {
+				if ((extralen >= 4) && (GETU32(extradata) == MAKEFOURCC('.', 'r', 'a', 0xfd))) {
+					const HRESULT hr{ static_cast<HRESULT>(ParseRealAudioHeader(extradata, extralen)) };
 					av_freep(&extradata);
 					extralen = 0;
 					if (FAILED(hr)) {
@@ -394,7 +400,7 @@ bool CFFAudioDecoder::Init(enum AVCodecID codecID, CMediaType* mediaType)
 							DLog(L"CFFAudioDecoder::Init() : Invalid SIPR flavor (%d)", m_raData.flavor);
 							return false;
 						}
-						static BYTE sipr_subpk_size[4] = { 29, 19, 37, 20 };
+						static const std::array<BYTE, 4U> sipr_subpk_size{ 29, 19, 37, 20 };
 						m_pAVCtx->block_align = sipr_subpk_size[m_raData.flavor];
 					}
 				} else {
@@ -425,30 +431,30 @@ bool CFFAudioDecoder::Init(enum AVCodecID codecID, CMediaType* mediaType)
 		return false;
 	}
 
-	if (m_pAVCtx->codec_id == AV_CODEC_ID_FLAC && m_pAVCtx->extradata_size > (4+4+34) && GETU32(m_pAVCtx->extradata) == FCC('fLaC')) {
+	if ((m_pAVCtx->codec_id == AV_CODEC_ID_FLAC) && (m_pAVCtx->extradata_size > (4+4+34)) && (GETU32(m_pAVCtx->extradata) == FCC('fLaC'))) {
 		BYTE metadata_last, metadata_type;
 		DWORD metadata_size;
 		CGolombBuffer gb(m_pAVCtx->extradata + 4, m_pAVCtx->extradata_size - 4);
 
 		while (flac_parse_block_header(gb, metadata_last, metadata_type, metadata_size)) {
 			if (metadata_type == 4) { // FLAC_METADATA_TYPE_VORBIS_COMMENT
-				int vendor_length = gb.ReadDwordLE();
+				const int vendor_length{ static_cast<int>(gb.ReadDwordLE()) };
 				if (gb.RemainingSize() >= vendor_length) {
 					gb.SkipBytes(vendor_length);
-					int num_comments = gb.ReadDwordLE();
-					for (int i = 0; i < num_comments; i++) {
-						int comment_lenght = gb.ReadDwordLE();
+					const int num_comments{ static_cast<int>(gb.ReadDwordLE()) };
+					for (int i{ 0 }; i < num_comments; ++i) {
+						const int comment_lenght{ static_cast<int>(gb.ReadDwordLE()) };
 						if (comment_lenght > gb.RemainingSize()) {
 							break;
 						}
 						std::vector<BYTE> comment(comment_lenght + 1);
 						gb.ReadBuffer(comment.data(), comment_lenght);
-						CString vorbisTag = AltUTF8ToWStr((LPCSTR)comment.data());
+						const CString vorbisTag{ AltUTF8ToWStr(reinterpret_cast<LPCSTR>(const_cast<void*>(static_cast<const void*>(comment.data())))) };
 
 						CString tagValue;
 						if (!vorbisTag.IsEmpty() && ParseVorbisTag(L"WAVEFORMATEXTENSIBLE_CHANNEL_MASK", vorbisTag, tagValue)) {
-							uint64_t channel_layout = wcstol(tagValue, nullptr, 0);
-							if (channel_layout && av_popcount64(channel_layout) == m_pAVCtx->ch_layout.nb_channels) {
+							const std::uint64_t channel_layout{ static_cast<std::uint64_t>(std::wcstol(tagValue, nullptr, 0)) };
+							if (channel_layout && (av_popcount64(channel_layout) == m_pAVCtx->ch_layout.nb_channels)) {
 								av_channel_layout_from_mask(&m_pAVCtx->ch_layout, channel_layout);
 							}
 							break;
@@ -467,13 +473,13 @@ bool CFFAudioDecoder::Init(enum AVCodecID codecID, CMediaType* mediaType)
 		// Strange hack to correct Vorbis decoding after https://github.com/FFmpeg/FFmpeg/commit/8fc2dedfe6e8fcc58dd052bf3b85cd4754133b17
 		m_pPacket->pts = 0;
 	}
-	else if (m_pAVCtx->ch_layout.nb_channels > 8 && m_pAVCtx->ch_layout.order == AV_CHANNEL_ORDER_NATIVE && (m_pAVCtx->ch_layout.u.mask & 0xffffffff00000000)) {
+	else if ((m_pAVCtx->ch_layout.nb_channels > 8) && (m_pAVCtx->ch_layout.order == AV_CHANNEL_ORDER_NATIVE) && (m_pAVCtx->ch_layout.u.mask & 0xffffffff00000000)) {
 		DLog(L"CFFAudioDecoder::Init : Enable conversion of more than 8-channel audio with unsupported channel layouts to 7.1");
 		m_bNeedMix           = true;
 		m_MixerSamplerate    = m_pAVCtx->sample_rate;
 		m_MixerChannels      = 8;
 		m_MixerChannelLayout = GetDefChannelMask(8);
-		m_Mixer.UpdateInput((SampleFormat)m_pAVCtx->sample_fmt, m_pAVCtx->ch_layout.u.mask, m_pAVCtx->sample_rate);
+		m_Mixer.UpdateInput(static_cast<SampleFormat>(m_pAVCtx->sample_fmt), m_pAVCtx->ch_layout.u.mask, m_pAVCtx->sample_rate);
 		m_Mixer.UpdateOutput(SAMPLE_FMT_FLT, m_MixerChannelLayout, m_MixerSamplerate);
 	}
 	else if (m_pAVCtx->sample_fmt == AV_SAMPLE_FMT_DSD) {
@@ -491,31 +497,28 @@ bool CFFAudioDecoder::Init(enum AVCodecID codecID, CMediaType* mediaType)
 	return true;
 }
 
-void CFFAudioDecoder::SetDRC(bool bDRC)
-{
+void CFFAudioDecoder::SetDRC(const bool bDRC) {
 	if (m_pAVCtx) {
-		AVCodecID codec_id = m_pAVCtx->codec_id;
-		if (codec_id == AV_CODEC_ID_AC3 || codec_id == AV_CODEC_ID_EAC3) {
+		const AVCodecID codec_id{ m_pAVCtx->codec_id };
+		if ((codec_id == AV_CODEC_ID_AC3) || (codec_id == AV_CODEC_ID_EAC3)) {
 			av_opt_set_double(m_pAVCtx, "drc_scale", bDRC ? 1.0f : 0.0f, AV_OPT_SEARCH_CHILDREN);
 		}
 	}
 }
 
-void CFFAudioDecoder::SetStereoDownmix(bool bStereoDownmix)
-{
+void CFFAudioDecoder::SetStereoDownmix(const bool bStereoDownmix) {
 	if (bStereoDownmix != m_bStereoDownmix) {
 		m_bStereoDownmix = bStereoDownmix;
-		AVCodecID codec = GetCodecId();
-		if (codec == AV_CODEC_ID_AC3 || codec == AV_CODEC_ID_EAC3 || codec == AV_CODEC_ID_DTS || codec == AV_CODEC_ID_TRUEHD) {
+		const AVCodecID codec{ GetCodecId() };
+		if ((codec == AV_CODEC_ID_AC3) || (codec == AV_CODEC_ID_EAC3) || (codec == AV_CODEC_ID_DTS) || (codec == AV_CODEC_ID_TRUEHD)) {
 			// reinit for supported codec only
 			m_bNeedReinit = true;
 		}
 	}
 }
 
-HRESULT CFFAudioDecoder::SendData(BYTE* p, int size, int* out_size)
-{
-	HRESULT hr = E_FAIL;
+[[nodiscard]] HRESULT CFFAudioDecoder::SendData(BYTE* const p, const int size, int* const out_size){
+	HRESULT hr{ static_cast<HRESULT>(E_FAIL) };
 
 	if (out_size) {
 		*out_size = 0;
@@ -524,20 +527,20 @@ HRESULT CFFAudioDecoder::SendData(BYTE* p, int size, int* out_size)
 		return hr;
 	}
 
-	int ret = 0;
+	int ret{ 0 };
 	if (m_pParser) {
-		BYTE* pOut = nullptr;
-		int pOut_size = 0;
+		BYTE* pOut{ nullptr };
+		int pOut_size{ 0 };
 
-		int used_bytes = av_parser_parse2(m_pParser, m_pAVCtx, &pOut, &pOut_size, p, size, AV_NOPTS_VALUE, AV_NOPTS_VALUE, 0);
+		const int used_bytes{ static_cast<int>(av_parser_parse2(m_pParser, m_pAVCtx, &pOut, &pOut_size, p, size, AV_NOPTS_VALUE, AV_NOPTS_VALUE, 0)) };
 		if (used_bytes < 0) {
 			DLog(L"CFFAudioDecoder::Decode() : audio parsing failed (ret: %d)", -used_bytes);
 			return E_FAIL;
-		} else if (used_bytes == 0 && pOut_size == 0) {
+		} else if ((used_bytes == 0) && (pOut_size == 0)) {
 			DLog(L"CFFAudioDecoder::Decode() : could not process buffer while parsing");
 		}
 
-		if (used_bytes >= pOut_size && m_pFilter->m_bUpdateTimeCache) {
+		if ((used_bytes >= pOut_size) && (m_pFilter->m_bUpdateTimeCache)) {
 			m_pFilter->UpdateCacheTimeStamp();
 		}
 
@@ -564,7 +567,7 @@ HRESULT CFFAudioDecoder::SendData(BYTE* p, int size, int* out_size)
 
 	av_packet_unref(m_pPacket);
 
-	if (ret >= 0 || ret == AVERROR(EAGAIN) || ret == AVERROR_EOF) {
+	if ((ret >= 0) || (ret == AVERROR(EAGAIN)) || (ret == AVERROR_EOF)) {
 		if (!m_pParser && out_size) {
 			*out_size = size;
 		}
@@ -579,41 +582,41 @@ HRESULT CFFAudioDecoder::SendData(BYTE* p, int size, int* out_size)
 	return hr;
 }
 
-HRESULT CFFAudioDecoder::ReceiveData(std::vector<BYTE>& BuffOut, size_t& outputSize, SampleFormat& samplefmt, REFERENCE_TIME& rtStart)
+HRESULT CFFAudioDecoder::ReceiveData(std::vector<BYTE>& BuffOut, std::size_t& outputSize, SampleFormat& samplefmt, REFERENCE_TIME& rtStart)
 {
-	HRESULT hr = E_FAIL;
-	const int ret = avcodec_receive_frame(m_pAVCtx, m_pFrame);
+	HRESULT hr{ static_cast<HRESULT>(E_FAIL) };
+	const int ret{ static_cast<int>(avcodec_receive_frame(m_pAVCtx, m_pFrame)) };
 	if (ret >= 0) {
 		rtStart = m_pFrame->pkt_dts;
 		m_pFilter->ClearCacheTimeStamp();
 
 		outputSize = 0;
 
-		const size_t nSamples = m_pFrame->nb_samples;
+		const std::size_t nSamples{ static_cast<std::size_t>(m_pFrame->nb_samples) };
 		if (nSamples) {
 			if (m_bNeedMix) {
 				samplefmt = SAMPLE_FMT_FLT;
 
-				auto out_samples = m_Mixer.CalcOutSamples(nSamples);
+				auto out_samples{ m_Mixer.CalcOutSamples(nSamples) };
 				if (out_samples <= 0) {
 					return E_INVALIDARG;
 				}
-				outputSize = static_cast<size_t>(out_samples) * m_MixerChannels * sizeof(float);
+				outputSize = static_cast<std::size_t>(out_samples) * m_MixerChannels * sizeof(float);
 				if (outputSize > BuffOut.size()) {
 					BuffOut.resize(outputSize);
 				}
-				out_samples = m_Mixer.Mixing2(BuffOut.data(), out_samples, (const BYTE**)m_pFrame->extended_data, nSamples);
-				outputSize = static_cast<size_t>(out_samples) * m_MixerChannels * sizeof(float);
+				out_samples = m_Mixer.Mixing2(BuffOut.data(), out_samples, reinterpret_cast<const BYTE**>(const_cast<void*>(static_cast<const void*>(m_pFrame->extended_data))), nSamples);
+				outputSize = static_cast<std::size_t>(out_samples) * m_MixerChannels * sizeof(float);
 				if (!out_samples) {
 					av_frame_unref(m_pFrame);
 					return E_INVALIDARG;
 				}
 			}
 			else {
-				samplefmt = (SampleFormat)m_pAVCtx->sample_fmt;
+				samplefmt = static_cast<SampleFormat>(m_pAVCtx->sample_fmt);
 
-				const WORD nChannels = m_pAVCtx->ch_layout.nb_channels;
-				const size_t monosize = nSamples * av_get_bytes_per_sample(m_pAVCtx->sample_fmt);
+				const WORD nChannels{ static_cast<WORD>(m_pAVCtx->ch_layout.nb_channels) };
+				const std::size_t monosize{ static_cast<std::size_t>(nSamples * av_get_bytes_per_sample(m_pAVCtx->sample_fmt)) };
 
 				outputSize = monosize * nChannels;
 				if (outputSize > BuffOut.size()) {
@@ -621,13 +624,13 @@ HRESULT CFFAudioDecoder::ReceiveData(std::vector<BYTE>& BuffOut, size_t& outputS
 				}
 
 				if (av_sample_fmt_is_planar(m_pAVCtx->sample_fmt)) {
-					BYTE* pOut = BuffOut.data();
-					for (int ch = 0; ch < nChannels; ++ch) {
-						memcpy(pOut, m_pFrame->extended_data[ch], monosize);
+					BYTE* pOut{ BuffOut.data() };
+					for (int ch{ 0 }; ch < nChannels; ++ch) {
+						std::memcpy(pOut, m_pFrame->extended_data[ch], monosize);
 						pOut += monosize;
 					}
 				} else {
-					memcpy(BuffOut.data(), m_pFrame->data[0], outputSize);
+					std::memcpy(BuffOut.data(), m_pFrame->data[0], outputSize);
 				}
 			}
 		}
@@ -639,8 +642,7 @@ HRESULT CFFAudioDecoder::ReceiveData(std::vector<BYTE>& BuffOut, size_t& outputS
 	return hr;
 }
 
-void CFFAudioDecoder::FlushBuffers()
-{
+void CFFAudioDecoder::FlushBuffers() {
 	if (m_pParser) {
 		av_parser_close(m_pParser);
 		m_pParser = av_parser_init(GetCodecId());
@@ -652,8 +654,7 @@ void CFFAudioDecoder::FlushBuffers()
 	}
 }
 
-void CFFAudioDecoder::StreamFinish()
-{
+void CFFAudioDecoder::StreamFinish() {
 	m_pAVCodec = nullptr;
 
 	av_parser_close(m_pParser);
@@ -669,15 +670,14 @@ void CFFAudioDecoder::StreamFinish()
 
 // RealAudio
 
-HRESULT CFFAudioDecoder::ParseRealAudioHeader(const BYTE* extra, const int extralen)
-{
-	const uint8_t* fmt = extra + 4;
-	int version = AV_RB16(fmt);
+[[nodiscard]] HRESULT CFFAudioDecoder::ParseRealAudioHeader(const BYTE* const extra, const int extralen) {
+	const std::uint8_t* fmt{ extra + 4 };
+	const int version{ static_cast<int>(AV_RB16(fmt)) };
 	fmt += 2;
 	if (version == 3) {
 		DLog(L"CFFAudioDecoder::ParseRealAudioHeader() : RealAudio Header version 3 unsupported");
 		return VFW_E_UNSUPPORTED_AUDIO;
-	} else if (version == 4 || (version == 5 && extralen > 50)) {
+	} else if ((version == 4) || ((version == 5) && (extralen > 50))) {
 		// main format block
 		fmt += 2;  // word - unused (always 0)
 		fmt += 4;  // byte[4] - .ra4/.ra5 signature
@@ -704,7 +704,7 @@ HRESULT CFFAudioDecoder::ParseRealAudioHeader(const BYTE* extra, const int extra
 		fmt += 8;
 		// Tag info in v4
 		if (version == 4) {
-			int len = *fmt++;
+			int len{ static_cast<int>(*fmt++) };
 			m_raData.deint_id = AV_RN32(fmt);
 			fmt += len;
 			len = *fmt++;
@@ -716,14 +716,14 @@ HRESULT CFFAudioDecoder::ParseRealAudioHeader(const BYTE* extra, const int extra
 		}
 		fmt += 3;
 		if (version == 5) {
-			fmt++;
+			++fmt;
 		}
 
-		int ra_extralen = AV_RB32(fmt);
+		const int ra_extralen{ static_cast<int>(AV_RB32(fmt)) };
 		if (ra_extralen > 0)  {
 			m_pAVCtx->extradata_size = ra_extralen;
-			m_pAVCtx->extradata      = (uint8_t*)av_mallocz(ra_extralen + AV_INPUT_BUFFER_PADDING_SIZE);
-			memcpy((void*)m_pAVCtx->extradata, fmt + 4, ra_extralen);
+			m_pAVCtx->extradata      = reinterpret_cast<std::uint8_t*>(av_mallocz(ra_extralen + AV_INPUT_BUFFER_PADDING_SIZE));
+			std::memcpy(reinterpret_cast<void*>(const_cast<void*>(static_cast<const void*>(m_pAVCtx->extradata))), fmt + 4, ra_extralen);
 		}
 	} else {
 		DLog(L"CFFAudioDecoder::ParseRealAudioHeader() : Unknown RealAudio Header version: %d", version);
@@ -733,49 +733,49 @@ HRESULT CFFAudioDecoder::ParseRealAudioHeader(const BYTE* extra, const int extra
 	return S_OK;
 }
 
-HRESULT CFFAudioDecoder::RealPrepare(BYTE* p, int buffsize, CPaddedBuffer& BuffOut)
-{
-	if (m_raData.deint_id == FCC('genr') || m_raData.deint_id == FCC('sipr')) {
+[[nodiscard]] HRESULT CFFAudioDecoder::RealPrepare(BYTE* const p, const int buffsize, CPaddedBuffer& BuffOut){
+	BYTE* pPtr{ p };
+	if ((m_raData.deint_id == FCC('genr')) || (m_raData.deint_id == FCC('sipr'))) {
 
-		int w   = m_raData.audio_framesize;
-		int h   = m_raData.sub_packet_h;
-		int len = w * h;
+		const int w{ static_cast<int>(m_raData.audio_framesize) };
+		const int h{ static_cast<int>(m_raData.sub_packet_h) };
+		const int len{ static_cast<int>(w * h) };
 
 		if (buffsize >= len) {
 			BuffOut.Resize(len);
-			BYTE* dest = BuffOut.Data();
+			BYTE* dest{ BuffOut.Data() };
 
-			int sps = m_raData.sub_packet_size;
-			if (sps > 0 && m_raData.deint_id == FCC('genr')) { // COOK and ATRAC codec
-				for (int y = 0; y < h; y++) {
-					for (int x = 0, w2 = w / sps; x < w2; x++) {
-						memcpy(dest + sps * (h * x + ((h + 1) / 2) * (y & 1) + (y >> 1)), p, sps);
-						p += sps;
+			const int sps{ static_cast<int>(m_raData.sub_packet_size) };
+			if ((sps > 0) && (m_raData.deint_id == FCC('genr'))) { // COOK and ATRAC codec
+				for (int y{ 0 }; y < h; ++y) {
+					for (int x{ 0 }, w2{ w / sps }; x < w2; ++x) {
+						std::memcpy(dest + sps * (h * x + ((h + 1) / 2) * (y & 1) + (y >> 1)), pPtr, sps);
+						pPtr += sps;
 					}
 				}
 				return S_OK;
 			}
 
 			if (m_raData.deint_id == FCC('sipr')) { // SIPR codec
-				memcpy(dest, p, len);
+				std::memcpy(dest, pPtr, len);
 
 				// http://mplayerhq.hu/pipermail/mplayer-dev-eng/2002-August/010569.html
-				static BYTE sipr_swaps[38][2] = {
-					{0,  63}, {1,  22}, {2,  44}, {3,  90}, {5,  81}, {7,  31}, {8,  86}, {9,  58}, {10, 36}, {12, 68},
-					{13, 39}, {14, 73}, {15, 53}, {16, 69}, {17, 57}, {19, 88}, {20, 34}, {21, 71}, {24, 46},
-					{25, 94}, {26, 54}, {28, 75}, {29, 50}, {32, 70}, {33, 92}, {35, 74}, {38, 85}, {40, 56},
-					{42, 87}, {43, 65}, {45, 59}, {48, 79}, {49, 93}, {51, 89}, {55, 95}, {61, 76}, {67, 83},
-					{77, 80}
-				};
+				static std::array<std::array<BYTE, 2U>, 38U> sipr_swaps{{
+					{{0,  63}}, {{1,  22}}, {{2,  44}}, {{3,  90}}, {{5,  81}}, {{7,  31}}, {{8,  86}}, {{9,  58}}, {{10, 36}}, {{12, 68}},
+					{{13, 39}}, {{14, 73}}, {{15, 53}}, {{16, 69}}, {{17, 57}}, {{19, 88}}, {{20, 34}}, {{21, 71}}, {{24, 46}},
+					{{25, 94}}, {{26, 54}}, {{28, 75}}, {{29, 50}}, {{32, 70}}, {{33, 92}}, {{35, 74}}, {{38, 85}}, {{40, 56}},
+					{{42, 87}}, {{43, 65}}, {{45, 59}}, {{48, 79}}, {{49, 93}}, {{51, 89}}, {{55, 95}}, {{61, 76}}, {{67, 83}},
+					{{77, 80}}
+				}};
 
-				int bs = h * w * 2 / 96; // nibbles per subpacket
-				for (int n = 0; n < 38; n++) {
-					int i = bs * sipr_swaps[n][0];
-					int o = bs * sipr_swaps[n][1];
+				const int bs{ static_cast<int>(h * w * 2 / 96) }; // nibbles per subpacket
+				for (int n{ 0 }; n < 38; ++n) {
+					int i{ static_cast<int>(bs * sipr_swaps[n][0]) };
+					int o{ static_cast<int>(bs * sipr_swaps[n][1]) };
 					// swap nibbles of block 'i' with 'o'
-					for (int j = 0; j < bs; j++) {
-						int x = (i & 1) ? (dest[(i >> 1)] >> 4) : (dest[(i >> 1)] & 15);
-						int y = (o & 1) ? (dest[(o >> 1)] >> 4) : (dest[(o >> 1)] & 15);
+					for (int j{ 0 }; j < bs; ++j) {
+						const int x{ static_cast<int>((i & 1) ? (dest[(i >> 1)] >> 4) : (dest[(i >> 1)] & 15)) };
+						const int y{ static_cast<int>((o & 1) ? (dest[(o >> 1)] >> 4) : (dest[(o >> 1)] & 15)) };
 						if (o & 1) {
 							dest[(o >> 1)] = (dest[(o >> 1)] & 0x0F) | (x << 4);
 						} else {
@@ -801,13 +801,12 @@ HRESULT CFFAudioDecoder::RealPrepare(BYTE* p, int buffsize, CPaddedBuffer& BuffO
 
 // Info
 
-enum AVCodecID CFFAudioDecoder::GetCodecId()
+enum AVCodecID CFFAudioDecoder::GetCodecId() const
 {
 	return m_pAVCtx ? m_pAVCtx->codec_id : AV_CODEC_ID_NONE;
 }
 
-const char* CFFAudioDecoder::GetCodecName()
-{
+[[nodiscard]] const char* CFFAudioDecoder::GetCodecName() const {
 	if (m_pAVCtx->codec_id == AV_CODEC_ID_DTS) {
 		switch (m_pAVCtx->profile) {
 			case AV_PROFILE_DTS_ES           : return "dts-es";
@@ -818,38 +817,33 @@ const char* CFFAudioDecoder::GetCodecName()
 			case AV_PROFILE_DTS_HD_MA_X_IMAX : return "dts-hd ma + dts:x imax";
 			case AV_PROFILE_DTS_EXPRESS      : return "dts express";
 		}
-	} else if (m_pAVCtx->codec_id == AV_CODEC_ID_EAC3 && m_pAVCtx->profile == AV_PROFILE_EAC3_DDP_ATMOS) {
+	} else if ((m_pAVCtx->codec_id == AV_CODEC_ID_EAC3) && (m_pAVCtx->profile == AV_PROFILE_EAC3_DDP_ATMOS)) {
 		return "eac3 + atmos";
-	} else if (m_pAVCtx->codec_id == AV_CODEC_ID_TRUEHD && m_pAVCtx->profile == AV_PROFILE_TRUEHD_ATMOS) {
+	} else if ((m_pAVCtx->codec_id == AV_CODEC_ID_TRUEHD) && (m_pAVCtx->profile == AV_PROFILE_TRUEHD_ATMOS)) {
 		return "truehd + atmos";
 	}
 
 	return (m_pAVCtx->codec_descriptor)->name;
 }
 
-SampleFormat CFFAudioDecoder::GetSampleFmt()
-{
-	return m_bNeedMix ? SAMPLE_FMT_FLT : (SampleFormat)m_pAVCtx->sample_fmt;
+[[nodiscard]] SampleFormat CFFAudioDecoder::GetSampleFmt() const {
+	return m_bNeedMix ? SAMPLE_FMT_FLT : static_cast<SampleFormat>(m_pAVCtx->sample_fmt);
 }
 
-DWORD CFFAudioDecoder::GetSampleRate()
-{
-	return m_bNeedMix ? (DWORD)m_MixerSamplerate : (DWORD)m_pAVCtx->sample_rate;
+[[nodiscard]] DWORD CFFAudioDecoder::GetSampleRate() const {
+	return m_bNeedMix ? static_cast<DWORD>(m_MixerSamplerate) : static_cast<DWORD>(m_pAVCtx->sample_rate);
 }
 
-WORD CFFAudioDecoder::GetChannels()
-{
-	return m_bNeedMix ? (WORD)m_MixerChannels : (WORD)m_pAVCtx->ch_layout.nb_channels;
+[[nodiscard]] WORD CFFAudioDecoder::GetChannels() const {
+	return m_bNeedMix ? static_cast<WORD>(m_MixerChannels) : static_cast<WORD>(m_pAVCtx->ch_layout.nb_channels);
 }
 
-DWORD CFFAudioDecoder::GetChannelMask()
-{
+[[nodiscard]] DWORD CFFAudioDecoder::GetChannelMask() const {
 	return get_lav_channel_layout(m_bNeedMix ? m_MixerChannelLayout : m_pAVCtx->ch_layout.u.mask);
 }
 
-WORD CFFAudioDecoder::GetCoddedBitdepth()
-{
+[[nodiscard]] WORD CFFAudioDecoder::GetCoddedBitdepth() const {
 	// actual for lossless formats
 	// for mp3, ac3, aac and other is 0
-	return (WORD)m_pAVCtx->bits_per_coded_sample;
+	return static_cast<WORD>(m_pAVCtx->bits_per_coded_sample);
 }

@@ -19,6 +19,9 @@
  */
 
 #include "stdafx.h"
+#include <cstdint>
+#include <cstddef>
+
 #include <emmintrin.h>
 #include "PixelUtils_VirtualDub.h"
 
@@ -48,34 +51,34 @@
 
 #ifndef VD_STANDARD_TYPES_DECLARED
 	#if defined(_MSC_VER)
-		typedef signed __int64		sint64;
-		typedef unsigned __int64	uint64;
+		using sint64 = signed __int64;
+		using uint64 = unsigned __int64;
 	#elif defined(__GNUC__)
-		typedef signed long long	sint64;
-		typedef unsigned long long	uint64;
+		using sint64 = signed long long;
+		using uint64 = unsigned long long;
 	#endif
-	typedef signed int			sint32;
-	typedef unsigned int		uint32;
-	typedef signed short		sint16;
-	typedef unsigned short		uint16;
-	typedef signed char			sint8;
-	typedef unsigned char		uint8;
+	using sint32 = signed int;
+	using uint32 = unsigned int;
+	using sint16 = signed short;
+	using uint16 = unsigned short;
+	using sint8 = signed char;
+	using uint8 = unsigned char;
 
-	typedef sint64				int64;
-	typedef sint32				int32;
-	typedef sint16				int16;
-	typedef sint8				int8;
+	using int64 = sint64;
+	using int32 = sint32;
+	using int16 = sint16;
+	using int8 = sint8;
 
 	#ifdef _M_AMD64
-		typedef sint64 sintptr;
-		typedef uint64 uintptr;
+		using sintptr = sint64;
+		using uintptr = uint64;
 	#else
 		#if _MSC_VER >= 1310
-			typedef __w64 sint32 sintptr;
-			typedef __w64 uint32 uintptr;
+			using sintptr = __w64 sint32;
+			using uintptr = __w64 uint32;
 		#else
-			typedef sint32 sintptr;
-			typedef uint32 uintptr;
+			using sintptr = sint32;
+			using uintptr = uint32;
 		#endif
 	#endif
 #endif
@@ -86,7 +89,7 @@
 // https://sourceforge.net/p/vdfiltermod/code/ci/master/tree/src/VDFilters/source/VFDeinterlace.cpp
 
 #ifdef _M_IX86
-static void __declspec(naked) asm_blend_row_clipped(void *dst, const void *src, uint32 w, ptrdiff_t srcpitch) {
+static void __declspec(naked) asm_blend_row_clipped(void* const dst, const void* const src, const uint32 w, const std::ptrdiff_t srcpitch) {
 	__asm {
 		push	ebp
 		push	edi
@@ -126,7 +129,7 @@ xloop:
 	};
 }
 
-static void __declspec(naked) asm_blend_row_ISSE(void *dst, const void *src, uint32 w, ptrdiff_t srcpitch) {
+static void __declspec(naked) asm_blend_row_ISSE(void* const dst, const void* const src, const uint32 w, const std::ptrdiff_t srcpitch) {
 	__asm {
 		push	ebp
 		push	edi
@@ -168,67 +171,74 @@ xloop:
 	};
 }
 #else
-static void asm_blend_row_clipped(void *dst0, const void *src0, uint32 w, ptrdiff_t srcpitch) {
-	uint32 *dst = (uint32 *)dst0;
-	const uint32 *src = (const uint32 *)src0;
-	const uint32 *src2 = (const uint32 *)((const char *)src + srcpitch);
+static void asm_blend_row_clipped(void *const dst0, const void *const src0, const uint32 w, const std::ptrdiff_t srcpitch) {
+	uint32 *dst = reinterpret_cast<uint32 *>(const_cast<void*>(static_cast<const void*>(dst0)));
+	const uint32 *src = reinterpret_cast<const uint32 *>(const_cast<void*>(static_cast<const void*>(src0)));
+	const uint32 *src2 = reinterpret_cast<const uint32 *>(const_cast<void*>(static_cast<const void*>((reinterpret_cast<const char *>(const_cast<void*>(static_cast<const void*>(src))) + srcpitch))));
+	uint32 remaining{ w };
 
 	do {
-		const uint32 x = *src++;
-		const uint32 y = *src2++;
+		const uint32 x{ *src++ };
+		const uint32 y{ *src2++ };
 
 		*dst++ = (x|y) - (((x^y)&0xfefefefe)>>1);
-	} while(--w);
+	} while(--remaining);
 }
 #endif
 
 #if defined(VD_CPU_X86) || defined(VD_CPU_AMD64)
-static void asm_blend_row_SSE2(void *dst, const void *src, uint32 w, ptrdiff_t srcpitch) {
-	__m128i zero = _mm_setzero_si128();
-	__m128i inv = _mm_cmpeq_epi8(zero, zero);
+static void asm_blend_row_SSE2(void *const dst, const void *const src, const uint32 w, const std::ptrdiff_t srcpitch) {
+	__m128i zero{ _mm_setzero_si128() };
+	__m128i inv{ _mm_cmpeq_epi8(zero, zero) };
 
-	w = (w + 3) >> 2;
+	uint32 remaining{ (w + 3) >> 2 };
 
-	const __m128i *src1 = (const __m128i *)src;
-	const __m128i *src2 = (const __m128i *)((const char *)src + srcpitch);
-	const __m128i *src3 = (const __m128i *)((const char *)src + srcpitch*2);
-	__m128i *dstrow = (__m128i *)dst;
+	const __m128i *src1 = reinterpret_cast<const __m128i *>(const_cast<void*>(static_cast<const void*>(src)));
+	const __m128i *src2 = reinterpret_cast<const __m128i *>(const_cast<void*>(static_cast<const void*>((reinterpret_cast<const char *>(const_cast<void*>(static_cast<const void*>(src))) + srcpitch))));
+	const __m128i *src3 = reinterpret_cast<const __m128i *>(const_cast<void*>(static_cast<const void*>((reinterpret_cast<const char *>(const_cast<void*>(static_cast<const void*>(src))) + srcpitch*2))));
+	__m128i *dstrow = reinterpret_cast<__m128i *>(const_cast<void*>(static_cast<const void*>(dst)));
 	do {
-		__m128i a = *src1++;
-		__m128i b = *src2++;
-		__m128i c = *src3++;
+		__m128i a{ *src1++ };
+		__m128i b{ *src2++ };
+		__m128i c{ *src3++ };
 
 		*dstrow++ = _mm_avg_epu8(_mm_xor_si128(_mm_avg_epu8(_mm_xor_si128(a, inv), _mm_xor_si128(c, inv)), inv), b);
-	} while(--w);
+	} while(--remaining);
 }
 #endif
 
 // end code from vdfiltermod/src/VDFilters/source/VFDeinterlace.cpp
 
-void BlendPlane(void *dst, ptrdiff_t dstpitch, const void *src, ptrdiff_t srcpitch, uint32_t w, uint32_t h) {
-	void (*blend_func)(void *, const void *, uint32, ptrdiff_t);
+void BlendPlane(void* const dst, const std::ptrdiff_t dstpitch, const void* const src, const std::ptrdiff_t srcpitch, const std::uint32_t w, const std::uint32_t h){
+	std::uint32_t width{ w };
+	std::uint32_t height{ h };
+	void (*blend_func)(void *, const void *, uint32, std::ptrdiff_t);
+	void* dstPtr{ dst };
+	const void* srcPtr{ src };
 #if defined(VD_CPU_X86)
-	if (!(srcpitch % 16))
+	if (!(srcpitch % 16)) {
 		blend_func = asm_blend_row_SSE2;
-	else
+	} else {
 		blend_func = asm_blend_row_ISSE;
+	}
 #else
 	blend_func = asm_blend_row_SSE2;
 #endif
 
-	w = (w + 3) >> 2;
+	width = (width + 3) >> 2;
 
-	asm_blend_row_clipped(dst, src, w, srcpitch);
-	if (h-=2)
+	asm_blend_row_clipped(dstPtr, srcPtr, width, srcpitch);
+	if (height -= 2) {
 		do {
-			dst = ((char *)dst + dstpitch);
+			dstPtr = (reinterpret_cast<char*>(const_cast<void*>(static_cast<const void*>(dstPtr))) + dstpitch);
 
-			blend_func(dst, src, w, srcpitch);
+			blend_func(dstPtr, srcPtr, width, srcpitch);
 
-			src = ((char *)src + srcpitch);
-		} while(--h);
+			srcPtr = (reinterpret_cast<const char*>(srcPtr) + srcpitch);
+		} while (--height);
+	}
 
-	asm_blend_row_clipped((char *)dst + dstpitch, src, w, srcpitch);
+	asm_blend_row_clipped(reinterpret_cast<char *>(const_cast<void*>(static_cast<const void*>(dstPtr))) + dstpitch, srcPtr, width, srcpitch);
 
 #ifdef _M_IX86
 	__asm emms

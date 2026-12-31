@@ -31,10 +31,10 @@ class CPreView : public CWnd
 private:
 	CMainFrame* m_pMainFrame;
 
-	const int m_border = 5;
+	const int m_border{ 5 };
 
-	int m_caption = 20;
-	int m_relativeSize = 15;
+	int m_caption{ 20 };
+	int m_relativeSize{ 15 };
 
 	CString	m_tooltipstr;
 	CWnd	m_view;
@@ -49,17 +49,17 @@ private:
 	};
 	t_color m_cr1, m_cr2, m_cr3, m_cr4, m_cr5, m_cr6, m_cr7, m_cr8, m_cr9;
 
-	static COLORREF RGBFill(const t_color& c, int i, int k);
+	[[nodiscard]] static COLORREF RGBFill(const t_color& c, const int i, const int k);
 
 public:
-	CPreView(CMainFrame* pMainFrame);
+	explicit CPreView(CMainFrame* const pMainFrame);
 	virtual ~CPreView() = default;
 
-	virtual BOOL SetWindowTextW(LPCWSTR lpString);
+	[[nodiscard]] virtual BOOL SetWindowTextW(const LPCWSTR lpString);
 
-	void SetRelativeSize(int relativesize) { m_relativeSize = relativesize; }
-	void GetVideoRect(LPRECT lpRect);
-	HWND GetVideoHWND();
+	void SetRelativeSize(const int relativesize) noexcept { m_relativeSize = relativesize; }
+	void GetVideoRect(const LPRECT lpRect) const;
+	[[nodiscard]] HWND GetVideoHWND() const;
 
 	void SetWindowSize();
 
@@ -67,11 +67,11 @@ public:
 	void SetColor();
 
 protected:
-	virtual BOOL PreCreateWindow(CREATESTRUCT& cs);
+	[[nodiscard]] virtual BOOL PreCreateWindow(CREATESTRUCT& cs);
 
-	afx_msg int OnCreate(LPCREATESTRUCT lpCreateStruct);
+	afx_msg int OnCreate(const LPCREATESTRUCT lpCreateStruct);
 	afx_msg void OnPaint();
-	afx_msg void OnShowWindow(BOOL bShow, UINT nStatus);
+	afx_msg void OnShowWindow(const BOOL bShow, const UINT nStatus);
 
 	DECLARE_MESSAGE_MAP()
 };

@@ -28,15 +28,15 @@
 
 #define INVALID_TIME INT64_MIN
 
-#define GETU16(b) *(UINT16*)(b)
-#define GETU32(b) *(UINT32*)(b)
-#define GETU64(b) *(UINT64*)(b)
+#define GETU16(b) *reinterpret_cast<UINT16*>(const_cast<void*>(static_cast<const void*>(b)))
+#define GETU32(b) *reinterpret_cast<UINT32*>(const_cast<void*>(static_cast<const void*>(b)))
+#define GETU64(b) *reinterpret_cast<UINT64*>(const_cast<void*>(static_cast<const void*>(b)))
 
 #ifndef FCC
-#define FCC(ch4) ((((DWORD)(ch4) & 0xFF) << 24) |     \
-                  (((DWORD)(ch4) & 0xFF00) << 8) |    \
-                  (((DWORD)(ch4) & 0xFF0000) >> 8) |  \
-                  (((DWORD)(ch4) & 0xFF000000) >> 24))
+#define FCC(ch4) (((static_cast<DWORD>((ch4))& 0xFF) << 24) |     \
+                  ((static_cast<DWORD>((ch4))& 0xFF00) << 8) |    \
+                  ((static_cast<DWORD>((ch4))& 0xFF0000) >> 8) |  \
+                  ((static_cast<DWORD>((ch4))& 0xFF000000) >> 24))
 #endif
 
 #ifndef DEFINE_MEDIATYPE_GUID
@@ -45,7 +45,7 @@
     format, 0x0000, 0x0010, 0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71);
 #endif
 
-#define SCALE64(a, b, c) (__int64)((double)(a) * (b) / (c)) // very fast, but it can give a small rounding error
+#define SCALE64(a, b, c) static_cast<__int64>((static_cast<double>((a))* (b) / (c)))// very fast, but it can give a small rounding error
 
 #define ALIGN(x, a)           __ALIGN_MASK(x,(decltype(x))(a)-1)
 #define __ALIGN_MASK(x, mask) (((x)+(mask))&~(mask))

@@ -25,11 +25,11 @@
 
 using namespace DSObjects;
 
-COuterEVR::COuterEVR(LPCWSTR pName, LPUNKNOWN pUnk, HRESULT& hr, CEVRAllocatorPresenter* pAllocatorPresenter)
-	: CUnknown(pName, pUnk)
+COuterEVR::COuterEVR(const LPCWSTR pName, const LPUNKNOWN pUnk, HRESULT& hr, CEVRAllocatorPresenter* const pAllocatorPresenter)
+	: CUnknown{pName, pUnk}
 {
 	hr = m_pEVR.CoCreateInstance(CLSID_EnhancedVideoRenderer, GetOwner());
-	CComQIPtr<IBaseFilter> pEVRBase(m_pEVR);
+	const CComQIPtr<IBaseFilter> pEVRBase{m_pEVR};
 	m_pEVRBase = pEVRBase; // Don't keep a second reference on the EVR filter
 	m_pAllocatorPresenter = pAllocatorPresenter;
 }
@@ -38,18 +38,17 @@ COuterEVR::~COuterEVR()
 {
 }
 
-STDMETHODIMP COuterEVR::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP COuterEVR::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	HRESULT hr;
 
 	if (riid == __uuidof(IBaseFilter)) {
-		return GetInterface((IBaseFilter*)this, ppv);
+		return GetInterface(reinterpret_cast<IBaseFilter*>(const_cast<void*>(static_cast<const void*>(this))), ppv);
 	}
 	if (riid == __uuidof(IMediaFilter)) {
-		return GetInterface((IMediaFilter*)this, ppv);
+		return GetInterface(reinterpret_cast<IMediaFilter*>(const_cast<void*>(static_cast<const void*>(this))), ppv);
 	}
 	if (riid == __uuidof(IPersist)) {
-		return GetInterface((IPersist*)this, ppv);
+		return GetInterface(reinterpret_cast<IPersist*>(const_cast<void*>(static_cast<const void*>(this))), ppv);
 	}
 
 	hr = m_pEVR ? m_pEVR->QueryInterface(riid, ppv) : E_NOINTERFACE;
@@ -60,72 +59,63 @@ STDMETHODIMP COuterEVR::NonDelegatingQueryInterface(REFIID riid, void** ppv)
 	return SUCCEEDED(hr) ? hr : __super::NonDelegatingQueryInterface(riid, ppv);
 }
 
-STDMETHODIMP COuterEVR::EnumPins(__out  IEnumPins** ppEnum)
-{
+[[nodiscard]] STDMETHODIMP COuterEVR::EnumPins(__out  IEnumPins** const ppEnum){
 	if (m_pEVRBase) {
 		return m_pEVRBase->EnumPins(ppEnum);
 	}
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP COuterEVR::FindPin(LPCWSTR Id, __out  IPin** ppPin)
-{
+[[nodiscard]] STDMETHODIMP COuterEVR::FindPin(const LPCWSTR Id, __out  IPin** const ppPin){
 	if (m_pEVRBase) {
 		return m_pEVRBase->FindPin(Id, ppPin);
 	}
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP COuterEVR::QueryFilterInfo(__out  FILTER_INFO* pInfo)
-{
+[[nodiscard]] STDMETHODIMP COuterEVR::QueryFilterInfo(__out  FILTER_INFO* const pInfo){
 	if (m_pEVRBase) {
 		return m_pEVRBase->QueryFilterInfo(pInfo);
 	}
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP COuterEVR::JoinFilterGraph(__in_opt  IFilterGraph* pGraph, __in_opt  LPCWSTR pName)
-{
+[[nodiscard]] STDMETHODIMP COuterEVR::JoinFilterGraph(__in_opt  IFilterGraph* const pGraph, const __in_opt  LPCWSTR pName){
 	if (m_pEVRBase) {
 		return m_pEVRBase->JoinFilterGraph(pGraph, pName);
 	}
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP COuterEVR::QueryVendorInfo(__out  LPWSTR* pVendorInfo)
-{
+[[nodiscard]] STDMETHODIMP COuterEVR::QueryVendorInfo(__out  LPWSTR* const pVendorInfo){
 	if (m_pEVRBase) {
 		return m_pEVRBase->QueryVendorInfo(pVendorInfo);
 	}
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP COuterEVR::Stop()
-{
+[[nodiscard]] STDMETHODIMP COuterEVR::Stop() {
 	if (m_pEVRBase) {
 		return m_pEVRBase->Stop();
 	}
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP COuterEVR::Pause()
-{
+[[nodiscard]] STDMETHODIMP COuterEVR::Pause() {
 	if (m_pEVRBase) {
 		return m_pEVRBase->Pause();
 	}
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP COuterEVR::Run(REFERENCE_TIME tStart)
-{
+[[nodiscard]] STDMETHODIMP COuterEVR::Run(const REFERENCE_TIME tStart) {
 	if (m_pEVRBase) {
 		return m_pEVRBase->Run(tStart);
 	}
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP COuterEVR::GetState(DWORD dwMilliSecsTimeout, __out  FILTER_STATE* State)
-{
+[[nodiscard]] STDMETHODIMP COuterEVR::GetState(const DWORD dwMilliSecsTimeout, __out  FILTER_STATE* const State){
 	HRESULT ReturnValue;
 	if (m_pAllocatorPresenter->GetState(dwMilliSecsTimeout, State, ReturnValue)) {
 		return ReturnValue;
@@ -136,24 +126,21 @@ STDMETHODIMP COuterEVR::GetState(DWORD dwMilliSecsTimeout, __out  FILTER_STATE* 
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP COuterEVR::SetSyncSource(__in_opt  IReferenceClock* pClock)
-{
+[[nodiscard]] STDMETHODIMP COuterEVR::SetSyncSource(__in_opt  IReferenceClock* const pClock){
 	if (m_pEVRBase) {
 		return m_pEVRBase->SetSyncSource(pClock);
 	}
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP COuterEVR::GetSyncSource(__deref_out_opt  IReferenceClock** pClock)
-{
+[[nodiscard]] STDMETHODIMP COuterEVR::GetSyncSource(__deref_out_opt  IReferenceClock** const pClock){
 	if (m_pEVRBase) {
 		return m_pEVRBase->GetSyncSource(pClock);
 	}
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP COuterEVR::GetClassID(__RPC__out CLSID* pClassID)
-{
+[[nodiscard]] STDMETHODIMP COuterEVR::GetClassID(__RPC__out CLSID* const pClassID){
 	if (m_pEVRBase) {
 		return m_pEVRBase->GetClassID(pClassID);
 	}

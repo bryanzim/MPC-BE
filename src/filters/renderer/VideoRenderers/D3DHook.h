@@ -22,6 +22,6 @@
 #pragma once
 
 namespace D3DHook {
-	const bool Hook(const CString& device, const UINT refreshRate);
+	[[nodiscard]] const bool Hook(const CString& device, const UINT refreshRate);
 	void UnHook();
 }

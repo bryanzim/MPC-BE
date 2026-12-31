@@ -20,13 +20,13 @@
 
 #pragma once
 
-extern CStringW		ISO6391ToLanguage(LPCSTR code);
-extern CStringW		ISO6392ToLanguage(LPCSTR code);
+[[nodiscard]] extern CStringW ISO6391ToLanguage(const LPCSTR code);
+[[nodiscard]] extern CStringW ISO6392ToLanguage(const LPCSTR code);
 					
-extern bool			IsISO639Language(LPCSTR code);
-extern CStringW		ISO639XToLanguage(LPCSTR code, bool bCheckForFullLangName = false);
-extern LCID			ISO6391ToLcid(LPCSTR code);
-extern LCID			ISO6392ToLcid(LPCSTR code);
-extern LPCSTR		ISO6391To6392(LPCSTR code);
-extern LPCSTR		ISO6392To6391(LPCSTR code);
-extern CStringW		LanguageToISO6392(LPCWSTR lang);
+[[nodiscard]] extern bool IsISO639Language(const LPCSTR code);
+[[nodiscard]] extern CStringW ISO639XToLanguage(const LPCSTR code, const bool bCheckForFullLangName = false);
+[[nodiscard]] extern LCID ISO6391ToLcid(const LPCSTR code);
+[[nodiscard]] extern LCID ISO6392ToLcid(const LPCSTR code);
+[[nodiscard]] extern LPCSTR ISO6391To6392(const LPCSTR code);
+[[nodiscard]] extern LPCSTR ISO6392To6391(const LPCSTR code);
+[[nodiscard]] extern CStringW LanguageToISO6392(const LPCWSTR lang);

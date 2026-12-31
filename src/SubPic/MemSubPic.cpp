@@ -20,6 +20,10 @@
  */
 
 #include "stdafx.h"
+#include <cstring>
+#include <cmath>
+#include <cstdint>
+
 #include <mpc_defines.h>
 #include "DSUtil/Utils.h"
 #include "MemSubPic.h"
@@ -29,9 +33,9 @@
 //
 
 CMemSubPic::CMemSubPic(SubPicDesc& spd)
-	: m_spd(spd)
+	: m_spd{spd}
 {
-	ASSERT(m_spd.type == MSP_RGB32 && m_spd.bpp == 32);
+	ASSERT((m_spd.type == MSP_RGB32) && (m_spd.bpp == 32));
 	ASSERT(!m_spd.pitchUV && !m_spd.bitsU && !m_spd.bitsV);
 
 	m_maxsize.SetSize(spd.w, spd.h);
@@ -47,11 +51,10 @@ CMemSubPic::~CMemSubPic()
 
 STDMETHODIMP_(void*) CMemSubPic::GetObject()
 {
-	return (void*)&m_spd;
+	return reinterpret_cast<void*>(const_cast<void*>(static_cast<const void*>(&m_spd)));
 }
 
-STDMETHODIMP CMemSubPic::GetDesc(SubPicDesc& spd)
-{
+[[nodiscard]] STDMETHODIMP CMemSubPic::GetDesc(SubPicDesc& spd) {
 	spd.type    = m_spd.type;
 	spd.w       = m_size.cx;
 	spd.h       = m_size.cy;
@@ -65,28 +68,27 @@ STDMETHODIMP CMemSubPic::GetDesc(SubPicDesc& spd)
 	return S_OK;
 }
 
-STDMETHODIMP CMemSubPic::CopyTo(ISubPic* pSubPic)
-{
+[[nodiscard]] STDMETHODIMP CMemSubPic::CopyTo(ISubPic* const pSubPic){
 	HRESULT hr;
 	if (FAILED(hr = __super::CopyTo(pSubPic))) {
 		return hr;
 	}
 
 	SubPicDesc src, dst;
-	if (FAILED(GetDesc(src)) || FAILED(pSubPic->GetDesc(dst))) {
+	if (FAILED(GetDesc(src)) || (FAILED(pSubPic->GetDesc(dst)))) {
 		return E_FAIL;
 	}
 
-	ASSERT(dst.type == MSP_RGB32 && dst.bpp == 32);
+	ASSERT((dst.type == MSP_RGB32) && (dst.bpp == 32));
 
-	const UINT copyW_bytes = m_rcDirty.Width() * 4;
-	UINT copyH = m_rcDirty.Height();
+	const UINT copyW_bytes{ static_cast<UINT>(m_rcDirty.Width() * 4) };
+	UINT copyH{ static_cast<UINT>(m_rcDirty.Height()) };
 
-	BYTE* s = src.bits + src.pitch * m_rcDirty.top + m_rcDirty.left * 4;
-	BYTE* d = dst.bits + dst.pitch * m_rcDirty.top + m_rcDirty.left * 4;
+	BYTE* s{ src.bits + src.pitch * m_rcDirty.top + m_rcDirty.left * 4 };
+	BYTE* d{ dst.bits + dst.pitch * m_rcDirty.top + m_rcDirty.left * 4 };
 
 	while (copyH--) {
-		memcpy(d, s, copyW_bytes);
+		std::memcpy(d, s, copyW_bytes);
 		s += src.pitch;
 		d += dst.pitch;
 	}
@@ -94,15 +96,14 @@ STDMETHODIMP CMemSubPic::CopyTo(ISubPic* pSubPic)
 	return S_OK;
 }
 
-STDMETHODIMP CMemSubPic::ClearDirtyRect()
-{
+[[nodiscard]] STDMETHODIMP CMemSubPic::ClearDirtyRect() {
 	if (m_rcDirty.IsRectEmpty()) {
 		return S_FALSE;
 	}
 
-	BYTE* ptr = m_spd.bits + m_spd.pitch * m_rcDirty.top + m_rcDirty.left * 4;
-	const UINT dirtyW = m_rcDirty.Width();
-	UINT dirtyH = m_rcDirty.Height();
+	BYTE* ptr{ m_spd.bits + m_spd.pitch * m_rcDirty.top + m_rcDirty.left * 4 };
+	const UINT dirtyW{ static_cast<UINT>(m_rcDirty.Width()) };
+	UINT dirtyH{ static_cast<UINT>(m_rcDirty.Height()) };
 
 	while (dirtyH-- > 0) {
 		fill_u32(ptr, m_bInvAlpha ? 0x00000000 : 0xFF000000, dirtyW);
@@ -114,36 +115,33 @@ STDMETHODIMP CMemSubPic::ClearDirtyRect()
 	return S_OK;
 }
 
-STDMETHODIMP CMemSubPic::Lock(SubPicDesc& spd)
-{
+[[nodiscard]] STDMETHODIMP CMemSubPic::Lock(SubPicDesc& spd) {
 	return GetDesc(spd);
 }
 
-STDMETHODIMP CMemSubPic::Unlock(RECT* pDirtyRect)
-{
-	m_rcDirty = pDirtyRect ? *pDirtyRect : CRect(0, 0, m_spd.w, m_spd.h);
+[[nodiscard]] STDMETHODIMP CMemSubPic::Unlock(RECT* const pDirtyRect) {
+	m_rcDirty = pDirtyRect ? *pDirtyRect : CRect{0, 0, m_spd.w, m_spd.h};
 
 	return S_OK;
 }
 
-STDMETHODIMP CMemSubPic::AlphaBlt(RECT* pSrc, RECT* pDst, SubPicDesc* pTarget)
-{
+[[nodiscard]] STDMETHODIMP CMemSubPic::AlphaBlt(RECT* const pSrc, RECT* const pDst, SubPicDesc* const pTarget){
 	ASSERT(pTarget);
 
 	if (!pSrc || !pDst || !pTarget) {
 		return E_POINTER;
 	}
 
-	const SubPicDesc& src = m_spd;
-	SubPicDesc dst = *pTarget;
+	const SubPicDesc& src{ m_spd };
+	SubPicDesc dst{ *pTarget };
 
-	ASSERT(dst.type == MSP_RGB32 && dst.bpp == 32);
+	ASSERT((dst.type == MSP_RGB32) && (dst.bpp == 32));
 
 	if (src.type != dst.type) {
 		return E_INVALIDARG;
 	}
 
-	CRect rs(*pSrc), rd(*pDst);
+	CRect rs{*pSrc}, rd{*pDst};
 
 	if (dst.h < 0) {
 		dst.h     = -dst.h;
@@ -151,42 +149,42 @@ STDMETHODIMP CMemSubPic::AlphaBlt(RECT* pSrc, RECT* pDst, SubPicDesc* pTarget)
 		rd.top    = dst.h - rd.top;
 	}
 
-	if (rs.Width() != rd.Width() || rs.Height() != abs(rd.Height())) {
+	if ((rs.Width() != rd.Width()) || (rs.Height() != std::abs(rd.Height()))) {
 		return E_INVALIDARG;
 	}
 
-	const int w = rs.Width();
-	const int h = rs.Height();
-	BYTE* s = src.bits + src.pitch * rs.top + (rs.left * 4);
-	BYTE* d = dst.bits + dst.pitch * rd.top + (rd.left * 4);
+	const int w{ static_cast<int>(rs.Width()) };
+	const int h{ static_cast<int>(rs.Height()) };
+	BYTE* s{ src.bits + src.pitch * rs.top + (rs.left * 4) };
+	BYTE* d{ dst.bits + dst.pitch * rd.top + (rd.left * 4) };
 
 	if (rd.top > rd.bottom) {
 		d = dst.bits + dst.pitch * (rd.top - 1) + (rd.left * 4);
 		dst.pitch = -dst.pitch;
 	}
 
-	for (int j = 0; j < h; j++, s += src.pitch, d += dst.pitch) {
-		BYTE* s2 = s;
-		BYTE* s2end = s2 + w * 4;
+	for (int j{ 0 }; j < h; ++j, s += src.pitch, d += dst.pitch) {
+		BYTE* s2{ s };
+		BYTE* const s2end{ s2 + w * 4 };
 
-		uint32_t* d2 = (uint32_t*)d;
-		for (; s2 < s2end; s2 += 4, d2++) {
+		std::uint32_t* d2{ reinterpret_cast<std::uint32_t*>(const_cast<void*>(static_cast<const void*>(d))) };
+		for (; s2 < s2end; s2 += 4, ++d2) {
 #ifdef _WIN64
-			uint32_t ia = 256-s2[3];
+			const std::uint32_t ia{ static_cast<std::uint32_t>(256U-s2[3]) };
 			if (s2[3] < 0xff) {
-				*d2 = ((((*d2&0x00ff00ff)*s2[3])>>8) + (((*((uint32_t*)s2)&0x00ff00ff)*ia)>>8)&0x00ff00ff)
-					| ((((*d2&0x0000ff00)*s2[3])>>8) + (((*((uint32_t*)s2)&0x0000ff00)*ia)>>8)&0x0000ff00);
+				*d2 = ((((*d2&0x00ff00ff)*s2[3])>>8) + (((*(reinterpret_cast<std::uint32_t*>(const_cast<void*>(static_cast<const void*>(s2))))&0x00ff00ff)*ia)>>8)&0x00ff00ff)
+					| ((((*d2&0x0000ff00)*s2[3])>>8) + (((*(reinterpret_cast<std::uint32_t*>(const_cast<void*>(static_cast<const void*>(s2))))&0x0000ff00)*ia)>>8)&0x0000ff00);
 			}
 #else
 			if (s2[3] < 0xff) {
-				*d2 = ((((*d2&0x00ff00ff)*s2[3])>>8) + (*((uint32_t*)s2)&0x00ff00ff)&0x00ff00ff)
-					| ((((*d2&0x0000ff00)*s2[3])>>8) + (*((uint32_t*)s2)&0x0000ff00)&0x0000ff00);
+				*d2 = ((((*d2&0x00ff00ff)*s2[3])>>8) + (*(reinterpret_cast<std::uint32_t*>(const_cast<void*>(static_cast<const void*>(s2))))&0x00ff00ff)&0x00ff00ff)
+					| ((((*d2&0x0000ff00)*s2[3])>>8) + (*(reinterpret_cast<std::uint32_t*>(const_cast<void*>(static_cast<const void*>(s2))))&0x0000ff00)&0x0000ff00);
 			}
 #endif
 		}
 	}
 
-	dst.pitch = abs(dst.pitch);
+	dst.pitch = std::abs(dst.pitch);
 
 	return S_OK;
 }
@@ -195,16 +193,15 @@ STDMETHODIMP CMemSubPic::AlphaBlt(RECT* pSrc, RECT* pDst, SubPicDesc* pTarget)
 // CMemSubPicAllocator
 //
 
-CMemSubPicAllocator::CMemSubPicAllocator(SIZE maxsize)
-	: CSubPicAllocatorImpl(maxsize, false)
-	, m_maxsize(maxsize)
+CMemSubPicAllocator::CMemSubPicAllocator(const SIZE maxsize)
+	: CSubPicAllocatorImpl{maxsize, false}
+	, m_maxsize{maxsize}
 {
 }
 
 // ISubPicAllocatorImpl
 
-bool CMemSubPicAllocator::Alloc(bool fStatic, ISubPic** ppSubPic)
-{
+[[nodiscard]] bool CMemSubPicAllocator::Alloc([[maybe_unused]] const bool fStatic, ISubPic** const ppSubPic) {
 	if (!ppSubPic) {
 		return false;
 	}

@@ -23,12 +23,12 @@
 #include <FunctionDiscoveryKeys_devpkey.h>
 #include "DSUtil/DSUtil.h"
 
-static BOOL CALLBACK DSEnumCallback(LPGUID lpGUID,
-	LPCWSTR lpszDesc,
-	LPCWSTR lpszDrvName,
-	LPVOID lpContext)
+static BOOL CALLBACK DSEnumCallback(const LPGUID lpGUID,
+	const LPCWSTR lpszDesc,
+	[[maybe_unused]] const LPCWSTR lpszDrvName,
+	const LPVOID lpContext)
 {
-	auto device = (AudioDevices::device_t*)lpContext;
+	auto device{ reinterpret_cast<AudioDevices::device_t*>(const_cast<void*>(static_cast<const void*>(lpContext))) };
 	ASSERT(device);
 
 	if (lpGUID == nullptr) { // add only "Primary Sound Driver"
@@ -38,23 +38,21 @@ static BOOL CALLBACK DSEnumCallback(LPGUID lpGUID,
 	return TRUE;
 }
 
-static HMODULE hModuleDSound = nullptr;
+static HMODULE hModuleDSound{ nullptr };
 HRESULT(__stdcall * pDirectSoundEnumerate)(__in LPDSENUMCALLBACKW pDSEnumCallback, __in_opt LPVOID pContext) = nullptr;
-static void InitDSound()
-{
+static void InitDSound() {
 	if (!hModuleDSound) {
-		hModuleDSound = LoadLibraryW(L"dsound.dll");
+		hModuleDSound = ::LoadLibraryW(L"dsound.dll");
 	}
 
 	if (hModuleDSound && !pDirectSoundEnumerate) {
-		(FARPROC &)pDirectSoundEnumerate = GetProcAddress(hModuleDSound, "DirectSoundEnumerateW");
+		const_cast<FARPROC &>(reinterpret_cast<const FARPROC&>(pDirectSoundEnumerate)) = ::GetProcAddress(hModuleDSound, "DirectSoundEnumerateW");
 	}
 }
 
 namespace AudioDevices
 {
-	HRESULT GetActiveAudioDevices(IMMDeviceEnumerator *pMMDeviceEnumerator, deviceList_t* deviceList, UINT* devicesCount, BOOL bIncludeDefault)
-	{
+	[[nodiscard]] HRESULT GetActiveAudioDevices(IMMDeviceEnumerator * const pMMDeviceEnumerator, deviceList_t* const deviceList, UINT* const devicesCount, const BOOL bIncludeDefault){
 		if (deviceList) {
 			deviceList->clear();
 		}
@@ -67,7 +65,7 @@ namespace AudioDevices
 			InitDSound();
 			if (pDirectSoundEnumerate) {
 				device_t device;
-				pDirectSoundEnumerate((LPDSENUMCALLBACKW)DSEnumCallback, (LPVOID)&device);
+				pDirectSoundEnumerate(reinterpret_cast<LPDSENUMCALLBACKW>(const_cast<void*>(static_cast<const void*>(DSEnumCallback))), reinterpret_cast<LPVOID>(const_cast<void*>(static_cast<const void*>(&device))));
 
 				if (!device.deviceName.IsEmpty()) {
 					if (deviceList) {
@@ -81,16 +79,16 @@ namespace AudioDevices
 			}
 		}
 
-		IMMDeviceEnumerator* deviceEnumerator = pMMDeviceEnumerator;
-		if (!deviceEnumerator && FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&deviceEnumerator)))) {
+		IMMDeviceEnumerator* deviceEnumerator{ pMMDeviceEnumerator };
+		if (!deviceEnumerator && FAILED(::CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&deviceEnumerator)))) {
 			return E_FAIL;
 		}
 
 		CComPtr<IMMDeviceCollection> deviceCollection;
 		deviceEnumerator->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, &deviceCollection);
 
-		UINT count = 0;
-		if (!deviceCollection || FAILED(deviceCollection->GetCount(&count))) {
+		UINT count{ 0U };
+		if (!deviceCollection || (FAILED(deviceCollection->GetCount(&count)))) {
 			if (!pMMDeviceEnumerator) {
 				deviceEnumerator->Release();
 			}
@@ -102,17 +100,17 @@ namespace AudioDevices
 		}
 
 		if (deviceList) {
-			IMMDevice* endpoint = nullptr;
-			IPropertyStore* pProps = nullptr;
-			LPWSTR pwszID = nullptr;
+			IMMDevice* endpoint{ nullptr };
+			IPropertyStore* pProps{ nullptr };
+			LPWSTR pwszID{ nullptr };
 			PROPVARIANT varName;
 			PropVariantInit(&varName);
 
-			for (UINT i = 0; i < count; i++) {
-				if (SUCCEEDED(deviceCollection->Item(i, &endpoint))
-						&& SUCCEEDED(endpoint->GetId(&pwszID))
-						&& SUCCEEDED(endpoint->OpenPropertyStore(STGM_READ, &pProps))
-						&& SUCCEEDED(pProps->GetValue(PKEY_Device_FriendlyName, &varName))) {
+			for (UINT i{ 0U }; i < count; ++i) {
+				if ((SUCCEEDED(deviceCollection->Item(i, &endpoint)))
+						&& (SUCCEEDED(endpoint->GetId(&pwszID)))
+						&& (SUCCEEDED(endpoint->OpenPropertyStore(STGM_READ, &pProps)))
+						&& (SUCCEEDED(pProps->GetValue(PKEY_Device_FriendlyName, &varName)))) {
 					deviceList->push_back({ varName.pwszVal, pwszID });
 					PropVariantClear(&varName);
 				}
@@ -120,7 +118,7 @@ namespace AudioDevices
 				SAFE_RELEASE(endpoint);
 				SAFE_RELEASE(pProps);
 				if (pwszID) {
-					CoTaskMemFree(pwszID);
+					::CoTaskMemFree(pwszID);
 					pwszID = nullptr;
 				}
 			}
@@ -135,19 +133,18 @@ namespace AudioDevices
 		return S_OK;
 	}
 
-	HRESULT GetDefaultAudioDevice(IMMDeviceEnumerator *pMMDeviceEnumerator, device_t& device)
-	{
-		HRESULT hr = E_FAIL;
-		IMMDevice* endpoint = nullptr;
-		IPropertyStore* pProps = nullptr;
-		LPWSTR pwszID = nullptr;
+	[[nodiscard]] HRESULT GetDefaultAudioDevice(IMMDeviceEnumerator * const pMMDeviceEnumerator, device_t& device){
+		HRESULT hr{ static_cast<HRESULT>(E_FAIL) };
+		IMMDevice* endpoint{ nullptr };
+		IPropertyStore* pProps{ nullptr };
+		LPWSTR pwszID{ nullptr };
 		PROPVARIANT varName;
 		PropVariantInit(&varName);
 
-		if (SUCCEEDED(pMMDeviceEnumerator->GetDefaultAudioEndpoint(eRender, eConsole, &endpoint))
-				&& SUCCEEDED(endpoint->GetId(&pwszID))
-				&& SUCCEEDED(endpoint->OpenPropertyStore(STGM_READ, &pProps))
-				&& SUCCEEDED(pProps->GetValue(PKEY_Device_FriendlyName, &varName))) {
+		if ((SUCCEEDED(pMMDeviceEnumerator->GetDefaultAudioEndpoint(eRender, eConsole, &endpoint)))
+				&& (SUCCEEDED(endpoint->GetId(&pwszID)))
+				&& (SUCCEEDED(endpoint->OpenPropertyStore(STGM_READ, &pProps)))
+				&& (SUCCEEDED(pProps->GetValue(PKEY_Device_FriendlyName, &varName)))) {
 			device = { varName.pwszVal, pwszID };
 			PropVariantClear(&varName);
 
@@ -157,7 +154,7 @@ namespace AudioDevices
 		SAFE_RELEASE(endpoint);
 		SAFE_RELEASE(pProps);
 		if (pwszID) {
-			CoTaskMemFree(pwszID);
+			::CoTaskMemFree(pwszID);
 		}
 
 		return hr;

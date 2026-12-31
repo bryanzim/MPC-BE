@@ -24,19 +24,19 @@
 
 class CTTAFile : public CAudioFile
 {
-	int m_totalframes = 0;
-	int m_currentframe = 0;
-	int m_framesamples = 0;
-	int m_last_framesamples = 0;
+	int m_totalframes{ 0 };
+	int m_currentframe{ 0 };
+	int m_framesamples{ 0 };
+	int m_last_framesamples{ 0 };
 
 	std::vector<__int64> m_index;
 
 public:
-	CTTAFile();
+	explicit CTTAFile();
 	~CTTAFile() = default;
 
-	HRESULT Open(CBaseSplitterFile* pFile, const int headerpos) override;
-	REFERENCE_TIME Seek(REFERENCE_TIME rt) override;
-	int GetAudioFrame(CPacket* packet, REFERENCE_TIME rtStart) override;
-	LPCWSTR GetName() const override { return L"TTA"; };
+	[[nodiscard]] HRESULT Open(CBaseSplitterFile* const pFile, const int headerpos)override;
+	[[nodiscard]] REFERENCE_TIME Seek(const REFERENCE_TIME rt)override;
+	[[nodiscard]] int GetAudioFrame(CPacket* const packet, const REFERENCE_TIME rtStart)override;
+	[[nodiscard]] LPCWSTR GetName() const override   { return L"TTA"; };
 };

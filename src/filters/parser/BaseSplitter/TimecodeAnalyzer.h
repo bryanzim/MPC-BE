@@ -21,17 +21,19 @@
 #pragma once
 
 #include "stdafx.h"
+#include <cstdint>
+
 
 namespace TimecodeAnalyzer
 {
-	double FrameRate_RoundToStandard(double FrameRate);
-	REFERENCE_TIME FrameDuration_RoundToStandard(REFERENCE_TIME FrameDuration);
+	[[nodiscard]] double FrameRate_RoundToStandard(const double FrameRate);
+	[[nodiscard]] REFERENCE_TIME FrameDuration_RoundToStandard(const REFERENCE_TIME FrameDuration);
 
 	// A sufficient number of frames for calculating the average fps in most cases.
-	const unsigned DefaultFrameNum = 120;
+	const unsigned DefaultFrameNum{ 120U };
 
-	bool GetMonotoneInterval(std::vector<int64_t>& timecodes, uint64_t& interval, unsigned& num, const int feeze = 1);
+	[[nodiscard]] bool GetMonotoneInterval(std::vector<std::int64_t>& timecodes, std::uint64_t& interval, unsigned& num, const int feeze = 1);
 
-	REFERENCE_TIME CalculateFrameTime(std::vector<int64_t>& timecodes, const unsigned timecodescaleRF, const int feeze = 1);
-	double CalculateFPS(std::vector<int64_t>& timecodes, const unsigned timecodespersecond, const int feeze = 1);
+	REFERENCE_TIME CalculateFrameTime(std::vector<std::int64_t>& timecodes, const unsigned timecodescaleRF, const int feeze = 1);
+	double CalculateFPS(std::vector<std::int64_t>& timecodes, const unsigned timecodespersecond, const int feeze = 1);
 }

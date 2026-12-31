@@ -32,20 +32,20 @@ private:
 	CFont m_font;
 
 public:
-	CStatusLabel(bool fRightAlign, bool fAddEllipses);
+	CStatusLabel(const bool fRightAlign, const bool fAddEllipses);
 	virtual ~CStatusLabel() = default;
 
-	BOOL Create(LPCTSTR lpszText, DWORD dwStyle, const RECT& rect, CWnd* pParentWnd, UINT nID = 0xffff);
+	[[nodiscard]] BOOL Create(const LPCTSTR lpszText, const DWORD dwStyle, const RECT& rect, CWnd* const pParentWnd, const UINT nID = 0xffffU);
 
-	CFont& GetFont() {return m_font;}
+	[[nodiscard]] constexpr CFont& GetFont() noexcept { return m_font; }
 	void ScaleFont();
 
-	void DrawItem(LPDRAWITEMSTRUCT lpDrawItemStruct);
+	void DrawItem(const LPDRAWITEMSTRUCT lpDrawItemStruct);
 
 protected:
-	virtual BOOL PreTranslateMessage(MSG* pMsg);
+	[[nodiscard]] virtual BOOL PreTranslateMessage(MSG* const pMsg);
 
 	DECLARE_MESSAGE_MAP()
 
-	afx_msg BOOL OnEraseBkgnd(CDC* pDC);
+	afx_msg BOOL OnEraseBkgnd(CDC* const pDC);
 };

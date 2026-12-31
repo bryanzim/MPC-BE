@@ -28,26 +28,26 @@ struct AVPacket;
 class CAC3Encoder
 {
 private:
-	const AVCodec*  m_pAVCodec = nullptr;
-	AVCodecContext* m_pAVCtx   = nullptr;
-	AVFrame*        m_pFrame   = nullptr;
-	AVPacket*       m_pPacket  = nullptr;
+	const AVCodec* m_pAVCodec{ nullptr };
+	AVCodecContext* m_pAVCtx{ nullptr };
+	AVFrame* m_pFrame{ nullptr };
+	AVPacket* m_pPacket{ nullptr };
 
-	float*          m_pSamples = nullptr;
-	int             m_buffersize = 0;
-	int             m_framesize  = 0;
+	float* m_pSamples{ nullptr };
+	int             m_buffersize{ 0 };
+	int             m_framesize{ 0 };
 
 public:
-	CAC3Encoder();
+	explicit CAC3Encoder();
 	~CAC3Encoder();
 
-	bool    Init(int sample_rate, DWORD channel_layout);
+	[[nodiscard]] bool Init(const int sample_rate, const DWORD channel_layout);
 	HRESULT Encode(std::vector<float>& BuffIn, std::vector<BYTE>& BuffOut);
-	void    FlushBuffers();
-	void    StreamFinish();
+	void FlushBuffers();
+	void StreamFinish();
 
-	DWORD   SelectLayout(DWORD layout);
-	DWORD   SelectSamplerate(DWORD samplerate);
+	[[nodiscard]] DWORD SelectLayout(const DWORD layout);
+	[[nodiscard]] DWORD SelectSamplerate(const DWORD samplerate);
 
-	bool OK() const { return (m_pAVCtx != nullptr); }
+	[[nodiscard]] bool OK() const   { return (m_pAVCtx != nullptr); }
 };

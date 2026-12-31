@@ -27,29 +27,29 @@
 
 class CDSMSplitterFile : public CBaseSplitterFile
 {
-	HRESULT Init(IDSMResourceBagImpl& res, IDSMChapterBagImpl& chap);
+	[[nodiscard]] HRESULT Init(IDSMResourceBagImpl& res, IDSMChapterBagImpl& chap);
 
 public:
-	CDSMSplitterFile(IAsyncReader* pReader, HRESULT& hr, IDSMResourceBagImpl& res, IDSMChapterBagImpl& chap);
+	CDSMSplitterFile(IAsyncReader* const pReader, HRESULT& hr, IDSMResourceBagImpl& res, IDSMChapterBagImpl& chap);
 
 	std::map<BYTE, CMediaType> m_mts;
 	REFERENCE_TIME m_rtFirst, m_rtDuration;
 
 	std::vector<SyncPoint> m_sps;
 
-	typedef std::map<CStringA, CStringW> CStreamInfoMap;
+	using CStreamInfoMap = std::map<CStringA, CStringW>;
 	CStreamInfoMap m_fim;
 	std::map<BYTE, CStreamInfoMap> m_sim;
 
-	bool Sync(dsmp_t& type, UINT64& len, __int64 limit = 65536);
-	bool Sync(UINT64& syncpos, dsmp_t& type, UINT64& len, __int64 limit = 65536);
-	bool Read(__int64 len, BYTE& id, CMediaType& mt);
-	bool Read(__int64 len, CPacket* p, bool fData = true);
-	bool Read(__int64 len, std::vector<SyncPoint>& sps);
-	bool Read(__int64 len, CStreamInfoMap& im);
-	bool Read(__int64 len, IDSMResourceBagImpl& res);
-	bool Read(__int64 len, IDSMChapterBagImpl& chap);
-	__int64 Read(__int64 len, CStringW& str);
+	[[nodiscard]] bool Sync(dsmp_t& type, UINT64& len, const __int64 limit = 65536);
+	[[nodiscard]] bool Sync(UINT64& syncpos, dsmp_t& type, UINT64& len, const __int64 limit = 65536);
+	[[nodiscard]] bool Read(const __int64 len, BYTE& id, CMediaType& mt);
+	[[nodiscard]] bool Read(const __int64 len, CPacket* const p, const bool fData = true);
+	bool Read(const __int64 len, std::vector<SyncPoint>& sps);
+	[[nodiscard]] bool Read(const __int64 len, CStreamInfoMap& im);
+	[[nodiscard]] bool Read(const __int64 len, IDSMResourceBagImpl& res);
+	[[nodiscard]] bool Read(const __int64 len, IDSMChapterBagImpl& chap);
+	[[nodiscard]] __int64 Read(const __int64 len, CStringW& str);
 
-	__int64 FindSyncPoint(REFERENCE_TIME rt);
+	[[nodiscard]] __int64 FindSyncPoint(const REFERENCE_TIME rt);
 };

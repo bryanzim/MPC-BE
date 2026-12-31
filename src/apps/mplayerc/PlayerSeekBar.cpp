@@ -20,6 +20,8 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
 #include "MainFrm.h"
 #include "PlayerSeekBar.h"
 
@@ -30,13 +32,12 @@
 
 IMPLEMENT_DYNAMIC(CPlayerSeekBar, CDialogBar)
 
-CPlayerSeekBar::CPlayerSeekBar(CMainFrame* pMainFrame)
-	: m_pMainFrame(pMainFrame)
+CPlayerSeekBar::CPlayerSeekBar(CMainFrame* const pMainFrame)
+	: m_pMainFrame{pMainFrame}
 {
 }
 
-BOOL CPlayerSeekBar::Create(CWnd* pParentWnd)
-{
+[[nodiscard]] BOOL CPlayerSeekBar::Create(CWnd* const pParentWnd){
 	VERIFY(CDialogBar::Create(pParentWnd, IDD_PLAYERSEEKBAR, WS_CHILD | WS_VISIBLE | CBRS_ALIGN_BOTTOM, IDD_PLAYERSEEKBAR));
 
 	ModifyStyleEx(WS_EX_LAYOUTRTL, WS_EX_NOINHERITLAYOUT);
@@ -51,9 +52,9 @@ BOOL CPlayerSeekBar::Create(CWnd* pParentWnd)
 
 	m_ti.hwnd  = m_hWnd;
 	m_ti.hinst = AfxGetInstanceHandle();
-	m_ti.uId   = (UINT_PTR)m_hWnd;
+	m_ti.uId   = reinterpret_cast<UINT_PTR>(m_hWnd);
 
-	m_tooltip.SendMessageW(TTM_ADDTOOLW, 0, (LPARAM)&m_ti);
+	m_tooltip.SendMessageW(TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&m_ti));
 
 	ScaleFont();
 	SetColor();
@@ -61,8 +62,7 @@ BOOL CPlayerSeekBar::Create(CWnd* pParentWnd)
 	return TRUE;
 }
 
-BOOL CPlayerSeekBar::PreCreateWindow(CREATESTRUCT& cs)
-{
+[[nodiscard]] BOOL CPlayerSeekBar::PreCreateWindow(CREATESTRUCT& cs) {
 	VERIFY(CDialogBar::PreCreateWindow(cs));
 
 	m_dwStyle &= ~CBRS_BORDER_TOP;
@@ -72,39 +72,35 @@ BOOL CPlayerSeekBar::PreCreateWindow(CREATESTRUCT& cs)
 	return TRUE;
 }
 
-CSize CPlayerSeekBar::CalcFixedLayout(BOOL bStretch, BOOL bHorz)
-{
-	CSize ret = __super::CalcFixedLayout(bStretch, bHorz);
+[[nodiscard]] CSize CPlayerSeekBar::CalcFixedLayout(const BOOL bStretch, const BOOL bHorz) {
+	CSize ret{ __super::CalcFixedLayout(bStretch, bHorz) };
 	ret.cy = m_pMainFrame->ScaleSystemToMonitorY(ret.cy);
 	return ret;
 }
 
-void CPlayerSeekBar::Enable(bool bEnable)
-{
+void CPlayerSeekBar::Enable(const bool bEnable) {
 	if (m_bEnabled != bEnable) {
 		m_bEnabled = bEnable;
 		Invalidate();
 	}
 }
 
-void CPlayerSeekBar::SetRange(const REFERENCE_TIME stop)
-{
+void CPlayerSeekBar::SetRange(const REFERENCE_TIME stop) {
 	if (stop > 0) {
 		m_stop = stop;
 	} else {
 		m_stop = 0;
 	}
 
-	if (m_pos < 0 || m_pos >= m_stop) {
+	if ((m_pos < 0) || (m_pos >= m_stop)) {
 		SetPos(0);
 	}
 }
 
-void CPlayerSeekBar::SetPos(const REFERENCE_TIME pos)
-{
-	const CWnd* w = GetCapture();
+void CPlayerSeekBar::SetPos(const REFERENCE_TIME pos) {
+	const CWnd* const w{ GetCapture() };
 
-	if (w && w->m_hWnd == m_hWnd) {
+	if (w && (w->m_hWnd == m_hWnd)) {
 		return;
 	}
 
@@ -117,29 +113,27 @@ void CPlayerSeekBar::SetPos(const REFERENCE_TIME pos)
 	}
 }
 
-REFERENCE_TIME CPlayerSeekBar::CalculatePosition(const CPoint point)
-{
-	REFERENCE_TIME pos = -1;
-	const CRect r = GetChannelRect();
+[[nodiscard]] REFERENCE_TIME CPlayerSeekBar::CalculatePosition(const CPoint point) {
+	REFERENCE_TIME pos{ -1 };
+	const CRect r{ GetChannelRect() };
 
 	if (point.x < r.left) {
 		pos = 0;
 	} else if (point.x >= r.right) {
 		pos = m_stop;
 	} else if (m_stop > 0) {
-		const LONG w = r.right - r.left;
+		const LONG w{ static_cast<LONG>(r.right - r.left) };
 		pos = (m_stop * (point.x - r.left) + (w / 2)) / w;
 	}
 
 	return pos;
 }
 
-void CPlayerSeekBar::MoveThumb(const CPoint point)
-{
-	REFERENCE_TIME pos = CalculatePosition(point);
+void CPlayerSeekBar::MoveThumb(const CPoint point) {
+	REFERENCE_TIME pos{ CalculatePosition(point) };
 
 	if (pos >= 0) {
-		if (AfxGetAppSettings().fFastSeek ^ (GetKeyState(VK_SHIFT) < 0)) {
+		if (AfxGetAppSettings().fFastSeek ^ (::GetKeyState(VK_SHIFT) < 0)) {
 			pos = m_pMainFrame->GetClosestKeyFrame(pos);
 		}
 
@@ -147,13 +141,12 @@ void CPlayerSeekBar::MoveThumb(const CPoint point)
 	}
 }
 
-void CPlayerSeekBar::SetPosInternal(const REFERENCE_TIME pos)
-{
+void CPlayerSeekBar::SetPosInternal(const REFERENCE_TIME pos) {
 	if (m_pos == pos) {
 		return;
 	}
 
-	const auto& s = AfxGetAppSettings();
+	const auto& s{ AfxGetAppSettings() };
 
 	if (s.bUseDarkTheme && !s.bStatusBarIsVisible && !s.strTimeOnSeekBar.IsEmpty()) {
 		m_pos = std::clamp(pos, 0LL, m_stop);
@@ -163,10 +156,10 @@ void CPlayerSeekBar::SetPosInternal(const REFERENCE_TIME pos)
 		return;
 	}
 
-	const CRect before = GetThumbRect();
+	const CRect before{ GetThumbRect() };
 	m_pos = std::clamp(pos, 0LL, m_stop);
 	m_posreal = pos;
-	const CRect after = GetThumbRect();
+	const CRect after{ GetThumbRect() };
 
 	if (before != after) {
 		if (s.bUseDarkTheme) {
@@ -177,12 +170,11 @@ void CPlayerSeekBar::SetPosInternal(const REFERENCE_TIME pos)
 	}
 }
 
-void CPlayerSeekBar::MoveThumbPreview(const CPoint point)
-{
-	REFERENCE_TIME pos = CalculatePosition(point);
+void CPlayerSeekBar::MoveThumbPreview(const CPoint point) {
+	REFERENCE_TIME pos{ CalculatePosition(point) };
 
 	if (pos >= 0) {
-		if (AfxGetAppSettings().fFastSeek ^ (GetKeyState(VK_SHIFT) < 0)) {
+		if (AfxGetAppSettings().fFastSeek ^ (::GetKeyState(VK_SHIFT) < 0)) {
 			pos = m_pMainFrame->GetClosestKeyFrame(pos);
 		}
 
@@ -190,8 +182,7 @@ void CPlayerSeekBar::MoveThumbPreview(const CPoint point)
 	}
 }
 
-void CPlayerSeekBar::SetPosInternalPreview(const REFERENCE_TIME pos)
-{
+void CPlayerSeekBar::SetPosInternalPreview(const REFERENCE_TIME pos) {
 	if (m_pos_preview == pos) {
 		return;
 	}
@@ -199,17 +190,16 @@ void CPlayerSeekBar::SetPosInternalPreview(const REFERENCE_TIME pos)
 	m_pos_preview = std::clamp(pos, 0LL, m_stop);
 }
 
-CRect CPlayerSeekBar::GetChannelRect()
-{
+[[nodiscard]] CRect CPlayerSeekBar::GetChannelRect() const {
 	CRect r;
 	GetClientRect(&r);
 
 	if (AfxGetAppSettings().bUseDarkTheme) {
 		//r.DeflateRect(1,1,1,1);
 	} else {
-		const int dx  = m_scaleX8;
-		const int dy1 = m_scaleY7 + 2;
-		const int dy2 = m_scaleY5 + 1;
+		const int dx{ static_cast<int>(m_scaleX8) };
+		const int dy1{ static_cast<int>(m_scaleY7 + 2) };
+		const int dy2{ static_cast<int>(m_scaleY5 + 1) };
 
 		r.DeflateRect(dx, dy1, dx, dy2);
 	}
@@ -217,18 +207,17 @@ CRect CPlayerSeekBar::GetChannelRect()
 	return r;
 }
 
-CRect CPlayerSeekBar::GetThumbRect()
-{
-	CRect r = GetChannelRect();
+[[nodiscard]] CRect CPlayerSeekBar::GetThumbRect() const {
+	CRect r{ GetChannelRect() };
 
-	const int x = r.left + (int)((m_stop > 0) ? (REFERENCE_TIME)r.Width() * m_pos / m_stop : 0);
-	const int y = r.CenterPoint().y;
+	const int x{ static_cast<int>(r.left + static_cast<int>(((m_stop > 0) ? static_cast<REFERENCE_TIME>(r.Width()) * m_pos / m_stop : 0))) };
+	const int y{ static_cast<int>(r.CenterPoint().y) };
 
 	if (AfxGetAppSettings().bUseDarkTheme) {
 		r.SetRect(x, y - 2, x + 3, y + 3);
 	} else {
-		const int dx = m_scaleY7;
-		const int dy = m_scaleY5;
+		const int dx{ static_cast<int>(m_scaleY7) };
+		const int dy{ static_cast<int>(m_scaleY5) };
 
 		r.SetRect(x + 1 - dx, r.top - dy, x + dx, r.bottom + dy);
 	}
@@ -236,13 +225,12 @@ CRect CPlayerSeekBar::GetThumbRect()
 	return r;
 }
 
-CRect CPlayerSeekBar::GetInnerThumbRect()
-{
-	CRect r = GetThumbRect();
+[[nodiscard]] CRect CPlayerSeekBar::GetInnerThumbRect() const {
+	CRect r{ GetThumbRect() };
 
-	const int dx = m_scaleX4 - 1;
-	int dy = m_scaleY5;
-	if (!m_bEnabled || m_stop <= 0) {
+	const int dx{ static_cast<int>(m_scaleX4 - 1) };
+	int dy{ static_cast<int>(m_scaleY5) };
+	if (!m_bEnabled || (m_stop <= 0)) {
 		dy -= 1;
 	}
 
@@ -268,24 +256,23 @@ END_MESSAGE_MAP()
 
 // CPlayerSeekBar message handlers
 
-void CPlayerSeekBar::OnPaint()
-{
+void CPlayerSeekBar::OnPaint() {
 	CPaintDC dc(this);
 
-	const CAppSettings& s = AfxGetAppSettings();
+	const CAppSettings& s{ AfxGetAppSettings() };
 
-	const bool bEnabled = m_bEnabled && m_stop > 0;
-	const COLORREF repeatAB = COLORREF(RGB(242, 13, 13));
-	const CRect channelRect(GetChannelRect());
+	const bool bEnabled{ static_cast<bool>(m_bEnabled && (m_stop > 0)) };
+	const COLORREF repeatAB{ static_cast<COLORREF>(static_cast<COLORREF>(RGB(242, 13, 13))) };
+	const CRect channelRect{GetChannelRect()};
 
 	if (s.bUseDarkTheme) {
-		auto funcMarkChannelTheme = [&](REFERENCE_TIME pos, CDC& memdc, CPen& pen, const CRect& rect, bool thick) {
-			if (pos <= 0 || pos >= m_stop) {
+		auto funcMarkChannelTheme { [&](const REFERENCE_TIME pos, CDC& memdc, CPen& pen, const CRect& rect, const bool thick) {
+			if ((pos <= 0) || (pos >= m_stop)) {
 				return;
 			}
 
 			memdc.SelectObject(&pen);
-			const int x = channelRect.left + (long)(pos * channelRect.Width() / m_stop);
+			const int x{ static_cast<int>(channelRect.left + static_cast<long>((pos * channelRect.Width() / m_stop))) };
 
 			// instead of drawing hands can be a marker icon
 			// HICON appIcon = (HICON)::LoadImageW(AfxGetResourceHandle(), MAKEINTRESOURCEW(IDR_MARKERS), IMAGE_ICON, 16, 16, LR_DEFAULTCOLOR);
@@ -301,7 +288,7 @@ void CPlayerSeekBar::OnPaint()
 
 			memdc.MoveTo(x - (thick ? m_scaleX1 * 2 : m_scaleX1), rect.bottom - m_scaleY2);
 			memdc.LineTo(x + (thick ? m_scaleX1 * 2 : m_scaleX1), rect.bottom - m_scaleY2);
-		};
+		}};
 
 		CDC memdc;
 		CBitmap bmPaint;
@@ -311,21 +298,21 @@ void CPlayerSeekBar::OnPaint()
 		bmPaint.CreateCompatibleBitmap(&dc, r.Width(), r.Height());
 		CBitmap *bmOld = memdc.SelectObject(&bmPaint);
 
-		GRADIENT_RECT gr = {0, 1};
+		GRADIENT_RECT gr {0, 1};
 
 		if (m_pMainFrame->m_BackGroundGradient.Size()) {
 			m_pMainFrame->m_BackGroundGradient.Paint(&memdc, r, 0, s.nThemeBrightness, m_crBackground.R, m_crBackground.G, m_crBackground.B);
 		} else {
 			tvBackground[0].x = r.left; tvBackground[0].y = r.top;
 			tvBackground[1].x = r.right; tvBackground[1].y = r.bottom;
-			memdc.GradientFill(tvBackground, 2, &gr, 1, GRADIENT_FILL_RECT_V);
+			memdc.GradientFill(tvBackground.data(), 2, &gr, 1, GRADIENT_FILL_RECT_V);
 		}
 
 		memdc.SetBkMode(TRANSPARENT);
 
-		CRect rc(channelRect);
-		const int nposx = GetThumbRect().right - 2;
-		const int nposy = r.top;
+		CRect rc{channelRect};
+		const int nposx{ static_cast<int>(GetThumbRect().right - 2) };
+		[[maybe_unused]] const int nposy{ static_cast<int>(r.top) };
 
 		memdc.SelectObject(&m_penPlayed1);
 		memdc.MoveTo(rc.left, rc.top);
@@ -340,11 +327,11 @@ void CPlayerSeekBar::OnPaint()
 		int Progress;
 		if (m_pMainFrame->GetBufferingProgress(&Progress)) {
 			m_rLock = r;
-			const int r_right = r.Width() / 100 * Progress;
+			const int r_right{ static_cast<int>(r.Width() / 100 * Progress) };
 
 			tvBufferingProgress[0].x = r.left; tvBufferingProgress[0].y = r.top;
 			tvBufferingProgress[1].x = r_right; tvBufferingProgress[1].y = r.bottom;
-			memdc.GradientFill(tvBufferingProgress, 2, &gr, 1, GRADIENT_FILL_RECT_V);
+			memdc.GradientFill(tvBufferingProgress.data(), 2, &gr, 1, GRADIENT_FILL_RECT_V);
 
 			m_rLock.left = r_right;
 		}
@@ -362,7 +349,7 @@ void CPlayerSeekBar::OnPaint()
 			} else {
 				tvBackgroundEnabledLeft[0].x = rc.left; tvBackgroundEnabledLeft[0].y = rc.top;
 				tvBackgroundEnabledLeft[1].x = nposx; tvBackgroundEnabledLeft[1].y = rc.bottom - 3;
-				memdc.GradientFill(tvBackgroundEnabledLeft, 2, &gr, 1, GRADIENT_FILL_RECT_V);
+				memdc.GradientFill(tvBackgroundEnabledLeft.data(), 2, &gr, 1, GRADIENT_FILL_RECT_V);
 
 				CRect rc2;
 				rc2.left = nposx - 5;
@@ -372,7 +359,7 @@ void CPlayerSeekBar::OnPaint()
 
 				tvBackgroundEnabledRight[0].x = rc2.left; tvBackgroundEnabledRight[0].y = rc2.top;
 				tvBackgroundEnabledRight[1].x = rc2.right; tvBackgroundEnabledRight[1].y = rc.bottom - 3;
-				memdc.GradientFill(tvBackgroundEnabledRight, 2, &gr, 1, GRADIENT_FILL_RECT_V);
+				memdc.GradientFill(tvBackgroundEnabledRight.data(), 2, &gr, 1, GRADIENT_FILL_RECT_V);
 			}
 
 			memdc.SelectObject(&m_penPlayed2);
@@ -382,11 +369,11 @@ void CPlayerSeekBar::OnPaint()
 			// draw chapter markers
 			if (s.fChapterMarker) {
 				CAutoLock lock(&m_CBLock);
-				const REFERENCE_TIME stop = m_stop;
+				const REFERENCE_TIME stop{ m_stop };
 
-				if (stop > 0 && m_pChapterBag && m_pChapterBag->ChapGetCount()) {
+				if ((stop > 0) && m_pChapterBag && (m_pChapterBag->ChapGetCount())) {
 
-					for (DWORD idx = 0; idx < m_pChapterBag->ChapGetCount(); idx++) {
+					for (DWORD idx{ 0U }; idx < m_pChapterBag->ChapGetCount(); ++idx) {
 						REFERENCE_TIME rt;
 						if (FAILED(m_pChapterBag->ChapGet(idx, &rt, nullptr))) {
 							continue;
@@ -408,12 +395,12 @@ void CPlayerSeekBar::OnPaint()
 			}
 		}
 
-		CString seekbartext = m_pMainFrame->GetTextForBar(s.iSeekBarTextStyle);
+		CString seekbartext{ m_pMainFrame->GetTextForBar(s.iSeekBarTextStyle) };
 		if (seekbartext.GetLength() || !s.bStatusBarIsVisible || !m_strChap.IsEmpty()) {
 			memdc.SelectObject(&m_font);
 			SetBkMode(memdc, TRANSPARENT);
 
-			LONG xt = s.bStatusBarIsVisible ? 0 : s.strTimeOnSeekBar.GetLength() <= 21 ? 150 : 160;
+			const LONG xt{ static_cast<LONG>(s.bStatusBarIsVisible ? 0 : s.strTimeOnSeekBar.GetLength() <= 21 ? 150 : 160) };
 
 			if (seekbartext.GetLength() || !m_strChap.IsEmpty()) {
 				if (!m_strChap.IsEmpty() && bEnabled) {
@@ -421,7 +408,7 @@ void CPlayerSeekBar::OnPaint()
 				}
 
 				// draw filename || chapter name.
-				CRect rt = rc;
+				CRect rt{ rc };
 				rt.left  += 6;
 				rt.top   -= 2;
 				rt.right -= xt;
@@ -439,8 +426,8 @@ void CPlayerSeekBar::OnPaint()
 			}
 
 			if (!s.bStatusBarIsVisible) {
-				CString str = s.strTimeOnSeekBar;
-				CRect rt = rc;
+				const CString str{ s.strTimeOnSeekBar };
+				CRect rt{ rc };
 				rt.left  -= xt - 10;
 				rt.top   -= 2;
 				rt.right -= 6;
@@ -454,29 +441,29 @@ void CPlayerSeekBar::OnPaint()
 		memdc.DeleteDC();
 		bmPaint.DeleteObject();
 	} else {
-		auto funcMarkChannel = [&](REFERENCE_TIME pos, long verticalPadding, COLORREF markColor) {
-			long markPos = channelRect.left + (long)((m_stop > 0) ? channelRect.Width() * pos / m_stop : 0);
-			CRect r(markPos, channelRect.top + verticalPadding, markPos + 1, channelRect.bottom - verticalPadding);
+		auto funcMarkChannel { [&](const REFERENCE_TIME pos, const long verticalPadding, const COLORREF markColor) {
+			const long markPos{ static_cast<long>(channelRect.left + static_cast<long>(((m_stop > 0) ? channelRect.Width() * pos / m_stop : 0))) };
+			CRect r{markPos, channelRect.top + verticalPadding, markPos + 1, channelRect.bottom - verticalPadding};
 			if (r.right < channelRect.right) {
-				r.right++;
+				++r.right;
 			}
 			ASSERT(r.right <= channelRect.right);
 			dc.FillSolidRect(&r, markColor);
 			dc.ExcludeClipRect(&r);
-		};
+		}};
 
-		auto CreateThumb = [this](const bool bEnabled, CDC& parentDC) {
-			auto& pThumb = bEnabled ? m_pEnabledThumb : m_pDisabledThumb;
+		auto CreateThumb { [this](const bool bEnabled, CDC& parentDC) {
+			auto& pThumb{ bEnabled ? m_pEnabledThumb : m_pDisabledThumb };
 			pThumb = std::make_unique<CDC>();
 			if (pThumb->CreateCompatibleDC(&parentDC)) {
-				const COLORREF white = GetSysColor(COLOR_WINDOW);
-				const COLORREF shadow = GetSysColor(COLOR_3DSHADOW);
-				const COLORREF light = GetSysColor(COLOR_3DHILIGHT);
-				const COLORREF bkg = GetSysColor(COLOR_BTNFACE);
+				const COLORREF white{ static_cast<COLORREF>(::GetSysColor(COLOR_WINDOW)) };
+				const COLORREF shadow{ static_cast<COLORREF>(::GetSysColor(COLOR_3DSHADOW)) };
+				const COLORREF light{ static_cast<COLORREF>(::GetSysColor(COLOR_3DHILIGHT)) };
+				const COLORREF bkg{ static_cast<COLORREF>(::GetSysColor(COLOR_BTNFACE)) };
 
-				CBrush b(bkg);
+				CBrush b{bkg};
 
-				CRect r(GetThumbRect());
+				CRect r{GetThumbRect()};
 				r.MoveToXY(0, 0);
 
 				CBitmap bmp;
@@ -499,8 +486,8 @@ void CPlayerSeekBar::OnPaint()
 
 				if (bEnabled) {
 					r.DeflateRect(1, 1, 1, 2);
-					CPen whitePen(PS_INSIDEFRAME, 1, white);
-					CPen* oldPen = pThumb->SelectObject(&whitePen);
+					CPen whitePen{PS_INSIDEFRAME, 1, white};
+					CPen* const oldPen{ pThumb->SelectObject(&whitePen) };
 					pThumb->MoveTo(r.left, r.top);
 					pThumb->LineTo(r.right, r.top);
 					pThumb->MoveTo(r.left, r.bottom);
@@ -512,30 +499,30 @@ void CPlayerSeekBar::OnPaint()
 			} else {
 				ASSERT(FALSE);
 			}
-		};
+		}};
 
-		const COLORREF dark   = GetSysColor(COLOR_GRAYTEXT);
-		const COLORREF white  = GetSysColor(COLOR_WINDOW);
-		const COLORREF shadow = GetSysColor(COLOR_3DSHADOW);
-		const COLORREF light  = GetSysColor(COLOR_3DHILIGHT);
-		const COLORREF bkg    = GetSysColor(COLOR_BTNFACE);
+		const COLORREF dark{ static_cast<COLORREF>(::GetSysColor(COLOR_GRAYTEXT)) };
+		const COLORREF white{ static_cast<COLORREF>(::GetSysColor(COLOR_WINDOW)) };
+		const COLORREF shadow{ static_cast<COLORREF>(::GetSysColor(COLOR_3DSHADOW)) };
+		const COLORREF light{ static_cast<COLORREF>(::GetSysColor(COLOR_3DHILIGHT)) };
+		const COLORREF bkg{ static_cast<COLORREF>(::GetSysColor(COLOR_BTNFACE)) };
 
 		if (!bEnabled) {
 			CRect r;
 			GetClientRect(&r);
-			CBrush b(bkg);
+			CBrush b{bkg};
 			dc.FillRect(&r, &b);
 		}
 
 		// thumb
-		auto& pThumb = bEnabled ? m_pEnabledThumb : m_pDisabledThumb;
+		auto& pThumb{ bEnabled ? m_pEnabledThumb : m_pDisabledThumb };
 		if (!pThumb) {
 			CreateThumb(bEnabled, dc);
 			ASSERT(pThumb);
 		}
 
-		CRect r(GetThumbRect());
-		CRect ri(GetInnerThumbRect());
+		CRect r{GetThumbRect()};
+		CRect ri{GetInnerThumbRect()};
 
 		CRgn rgn1, rgn2;
 		rgn1.CreateRectRgnIndirect(&r);
@@ -549,9 +536,9 @@ void CPlayerSeekBar::OnPaint()
 		if (s.fChapterMarker) {
 			CAutoLock lock(&m_CBLock);
 
-			const REFERENCE_TIME stop = m_stop;
-			if (stop > 0 && m_pChapterBag && m_pChapterBag->ChapGetCount()) {
-				for (DWORD i = 0; i < m_pChapterBag->ChapGetCount(); i++) {
+			const REFERENCE_TIME stop{ m_stop };
+			if ((stop > 0) && m_pChapterBag && (m_pChapterBag->ChapGetCount())) {
+				for (DWORD i{ 0U }; i < m_pChapterBag->ChapGetCount(); ++i) {
 					REFERENCE_TIME rtChap;
 					if (SUCCEEDED(m_pChapterBag->ChapGet(i, &rtChap, nullptr))) {
 						funcMarkChannel(rtChap, 1, dark);
@@ -576,7 +563,7 @@ void CPlayerSeekBar::OnPaint()
 		// channel
 		{
 			dc.FillSolidRect(&channelRect, bEnabled ? white : bkg);
-			CRect r(channelRect);
+			CRect r{channelRect};
 			r.InflateRect(1, 1);
 			dc.Draw3dRect(&r, shadow, light);
 			dc.ExcludeClipRect(&r);
@@ -586,14 +573,13 @@ void CPlayerSeekBar::OnPaint()
 		{
 			CRect r;
 			GetClientRect(&r);
-			CBrush b(bkg);
+			CBrush b{bkg};
 			dc.FillRect(&r, &b);
 		}
 	}
 }
 
-void CPlayerSeekBar::OnSize(UINT nType, int cx, int cy)
-{
+void CPlayerSeekBar::OnSize(const UINT nType, const int cx, const int cy) {
 	HideToolTip();
 
 	CDialogBar::OnSize(nType, cx, cy);
@@ -601,16 +587,15 @@ void CPlayerSeekBar::OnSize(UINT nType, int cx, int cy)
 	Invalidate();
 }
 
-void CPlayerSeekBar::OnLButtonDown(UINT nFlags, CPoint point)
-{
-	const REFERENCE_TIME pos = CalculatePosition(point);
+void CPlayerSeekBar::OnLButtonDown(const UINT nFlags, CPoint point) {
+	const REFERENCE_TIME pos{ CalculatePosition(point) };
 	if (m_pMainFrame->ValidateSeek(pos, m_stop)) {
 		if (m_bEnabled && (GetChannelRect() | GetThumbRect()).PtInRect(point)) {
 			SetCapture();
 			MoveThumb(point);
-			m_pMainFrame->PostMessageW(WM_HSCROLL, MAKEWPARAM((short)m_pos, SB_THUMBPOSITION), (LPARAM)m_hWnd);
+			m_pMainFrame->PostMessageW(WM_HSCROLL, MAKEWPARAM(static_cast<short>(m_pos), SB_THUMBPOSITION), reinterpret_cast<LPARAM>(m_hWnd));
 		} else {
-			if (!m_pMainFrame->m_bFullScreen && !m_pMainFrame->IsZoomed()) {
+			if ((!m_pMainFrame->m_bFullScreen) && (!m_pMainFrame->IsZoomed())) {
 				MapWindowPoints(m_pMainFrame, &point, 1);
 				m_pMainFrame->PostMessageW(WM_NCLBUTTONDOWN, HTCAPTION, MAKELPARAM(point.x, point.y));
 			}
@@ -620,24 +605,22 @@ void CPlayerSeekBar::OnLButtonDown(UINT nFlags, CPoint point)
 	CDialogBar::OnLButtonDown(nFlags, point);
 }
 
-void CPlayerSeekBar::OnLButtonUp(UINT nFlags, CPoint point)
-{
+void CPlayerSeekBar::OnLButtonUp(const UINT nFlags, const CPoint point) {
 	ReleaseCapture();
 
 	CDialogBar::OnLButtonUp(nFlags, point);
 }
 
-void CPlayerSeekBar::OnRButtonDown(UINT nFlags, CPoint point)
-{
-	CAppSettings& s = AfxGetAppSettings();
+void CPlayerSeekBar::OnRButtonDown(const UINT nFlags, const CPoint point) {
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	if (m_bEnabled && s.bUseDarkTheme && !s.bStatusBarIsVisible) {
-		const CRect rc(GetChannelRect());
-		CRect rt(rc);
+		const CRect rc{GetChannelRect()};
+		CRect rt{rc};
 		rt.left  = rc.right - 140;
 		rt.right = rc.right - 6;
 		CPoint p;
-		GetCursorPos(&p);
+		::GetCursorPos(&p);
 		ScreenToClient(&p);
 
 		if (rt.PtInRect(p)) {
@@ -651,16 +634,15 @@ void CPlayerSeekBar::OnRButtonDown(UINT nFlags, CPoint point)
 }
 
 
-void CPlayerSeekBar::UpdateTooltip(CPoint point)
-{
+void CPlayerSeekBar::UpdateTooltip(const CPoint point) {
 	m_tooltipPos = CalculatePosition(point);
-	if (m_bEnabled && m_stop > 0 && (GetChannelRect() | GetThumbRect()).PtInRect(point)) {
-		if (m_tooltipState == TOOLTIP_HIDDEN && m_tooltipPos != m_tooltipLastPos) {
+	if (m_bEnabled && (m_stop > 0) && (GetChannelRect() | GetThumbRect()).PtInRect(point)) {
+		if ((m_tooltipState == TOOLTIP_HIDDEN) && (m_tooltipPos != m_tooltipLastPos)) {
 
-			TRACKMOUSEEVENT tme = { sizeof(TRACKMOUSEEVENT) };
+			TRACKMOUSEEVENT tme { sizeof(TRACKMOUSEEVENT) };
 			tme.hwndTrack = m_hWnd;
 			tme.dwFlags   = TME_LEAVE;
-			TrackMouseEvent(&tme);
+			::TrackMouseEvent(&tme);
 
 			m_tooltipState = TOOLTIP_TRIGGERED;
 			m_tooltipTimer = SetTimer(m_tooltipTimer, m_pMainFrame->m_wndPreView.IsWindowVisible() ? 10 : SHOW_DELAY, nullptr);
@@ -669,7 +651,7 @@ void CPlayerSeekBar::UpdateTooltip(CPoint point)
 		HideToolTip();
 	}
 
-	if (m_tooltipState == TOOLTIP_VISIBLE && m_tooltipPos != m_tooltipLastPos) {
+	if ((m_tooltipState == TOOLTIP_VISIBLE) && (m_tooltipPos != m_tooltipLastPos)) {
 		UpdateToolTipText();
 
 		if (!m_pMainFrame->CanPreviewUse()) {
@@ -679,8 +661,7 @@ void CPlayerSeekBar::UpdateTooltip(CPoint point)
 	}
 }
 
-void CPlayerSeekBar::OnMouseMove(UINT nFlags, CPoint point)
-{
+void CPlayerSeekBar::OnMouseMove(const UINT nFlags, const CPoint point) {
 	if (AfxGetAppSettings().fUseTimeTooltip) {
 		UpdateTooltip(point);
 	}
@@ -694,13 +675,13 @@ void CPlayerSeekBar::OnMouseMove(UINT nFlags, CPoint point)
 		UpdateTooltip(point);
 	}
 
-	const CWnd* w = GetCapture();
-	if (w && w->m_hWnd == m_hWnd && (nFlags & MK_LBUTTON)) {
-		const REFERENCE_TIME pos = CalculatePosition(point);
+	const CWnd* const w{ GetCapture() };
+	if (w && (w->m_hWnd == m_hWnd) && (nFlags & MK_LBUTTON)) {
+		const REFERENCE_TIME pos{ CalculatePosition(point) };
 		if (m_pMainFrame->ValidateSeek(pos, m_stop)) {
 			MoveThumb(point);
 
-			m_pMainFrame->PostMessageW(WM_HSCROLL, MAKEWPARAM((short)m_pos, SB_THUMBPOSITION), (LPARAM)m_hWnd);
+			m_pMainFrame->PostMessageW(WM_HSCROLL, MAKEWPARAM(static_cast<short>(m_pos), SB_THUMBPOSITION), reinterpret_cast<LPARAM>(m_hWnd));
 
 			Invalidate();
 			UpdateWindow();
@@ -709,7 +690,7 @@ void CPlayerSeekBar::OnMouseMove(UINT nFlags, CPoint point)
 
 	m_CurrentPoint = point;
 
-	const OAFilterState fs = m_pMainFrame->GetMediaState();
+	const OAFilterState fs{ m_pMainFrame->GetMediaState() };
 	if (fs != -1) {
 		if (m_pMainFrame->CanPreviewUse()) {
 			MoveThumbPreview(point);
@@ -722,30 +703,27 @@ void CPlayerSeekBar::OnMouseMove(UINT nFlags, CPoint point)
 	CDialogBar::OnMouseMove(nFlags, point);
 }
 
-void CPlayerSeekBar::OnMouseLeave()
-{
+void CPlayerSeekBar::OnMouseLeave() {
 	HideToolTip();
 	m_pMainFrame->PreviewWindowHide();
 	m_strChap.Empty();
 	Invalidate();
 }
 
-BOOL CPlayerSeekBar::PreTranslateMessage(MSG* pMsg)
-{
+[[nodiscard]] BOOL CPlayerSeekBar::PreTranslateMessage(MSG* const pMsg){
 	POINT ptWnd(pMsg->pt);
 	this->ScreenToClient(&ptWnd);
 
-	if (m_bEnabled && AfxGetAppSettings().fUseTimeTooltip && m_stop > 0 && (GetChannelRect() | GetThumbRect()).PtInRect(ptWnd)) {
+	if (m_bEnabled && AfxGetAppSettings().fUseTimeTooltip && (m_stop > 0) && (GetChannelRect() | GetThumbRect()).PtInRect(ptWnd)) {
 		m_tooltip.RelayEvent(pMsg);
 	}
 
 	return CDialogBar::PreTranslateMessage(pMsg);
 }
 
-BOOL CPlayerSeekBar::OnSetCursor(CWnd* pWnd, UINT nHitTest, UINT message)
-{
+[[nodiscard]] BOOL CPlayerSeekBar::OnSetCursor(CWnd* const pWnd, const UINT nHitTest, const UINT message){
 	CPoint p;
-	GetCursorPos(&p);
+	::GetCursorPos(&p);
 	ScreenToClient(&p);
 	if (m_rLock.PtInRect(p)) {
 		::SetCursor(AfxGetApp()->LoadStandardCursor(IDC_ARROW));
@@ -753,7 +731,7 @@ BOOL CPlayerSeekBar::OnSetCursor(CWnd* pWnd, UINT nHitTest, UINT message)
 	}
 
 
-	if (m_bEnabled && m_stop > 0 && m_stop != 100) {
+	if (m_bEnabled && (m_stop > 0) && (m_stop != 100)) {
 		::SetCursor(AfxGetApp()->LoadStandardCursor(IDC_HAND));
 		return TRUE;
 	}
@@ -761,20 +739,18 @@ BOOL CPlayerSeekBar::OnSetCursor(CWnd* pWnd, UINT nHitTest, UINT message)
 	return CWnd::OnSetCursor(pWnd, nHitTest, message);
 }
 
-BOOL CPlayerSeekBar::OnPlayStop(UINT nID)
-{
+[[nodiscard]] BOOL CPlayerSeekBar::OnPlayStop([[maybe_unused]] const UINT nID) {
 	SetPos(0);
 	Invalidate();
 
 	return FALSE;
 }
 
-void CPlayerSeekBar::PreviewWindowShow()
-{
+void CPlayerSeekBar::PreviewWindowShow() {
 	if (m_pMainFrame->CanPreviewUse()) {
 		if (!m_pMainFrame->m_wndPreView.IsWindowVisible()) {
 			CPoint point;
-			GetCursorPos(&point);
+			::GetCursorPos(&point);
 			ScreenToClient(&point);
 			MoveThumbPreview(point);
 		}
@@ -782,8 +758,7 @@ void CPlayerSeekBar::PreviewWindowShow()
 	}
 }
 
-void CPlayerSeekBar::ScaleFont()
-{
+void CPlayerSeekBar::ScaleFont() {
 	m_font.DeleteObject();
 	m_font.CreateFontW(m_pMainFrame->ScaleY(13), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET,
 					   OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY, DEFAULT_PITCH | FF_DONTCARE,
@@ -802,9 +777,8 @@ void CPlayerSeekBar::ScaleFont()
 	m_pDisabledThumb.reset();
 }
 
-void CPlayerSeekBar::SetColor()
-{
-	const auto& s = AfxGetAppSettings();
+void CPlayerSeekBar::SetColor() {
+	const auto& s{ AfxGetAppSettings() };
 	if (s.bUseDarkTheme) {
 		int R, G, B;
 
@@ -812,9 +786,9 @@ void CPlayerSeekBar::SetColor()
 			ThemeRGB(s.nThemeRed, s.nThemeGreen, s.nThemeBlue, m_crBackground.R, m_crBackground.G, m_crBackground.B);
 		} else {
 			ThemeRGB(0, 5, 10, R, G, B);
-			tvBackground[0] = { 0, 0, COLOR16(R * 256), COLOR16(G * 256), COLOR16(B * 256), 255 * 256 };
+			tvBackground[0] = { 0, 0, static_cast<COLOR16>(R * 256), static_cast<COLOR16>(G * 256), static_cast<COLOR16>(B * 256), 255 * 256 };
 			ThemeRGB(15, 20, 25, R, G, B);
-			tvBackground[1] = { 0, 0, COLOR16(R * 256), COLOR16(G * 256), COLOR16(B * 256), 255 * 256 };
+			tvBackground[1] = { 0, 0, static_cast<COLOR16>(R * 256), static_cast<COLOR16>(G * 256), static_cast<COLOR16>(B * 256), 255 * 256 };
 		}
 
 		m_penPlayed1.DeleteObject();
@@ -830,19 +804,19 @@ void CPlayerSeekBar::SetColor()
 		m_penRepeatAB.CreatePen(PS_SOLID, 0, ThemeRGB(242, 13, 13));
 
 		ThemeRGB(45, 55, 60, R, G, B);
-		tvBufferingProgress[0] = { 0, 0, COLOR16(R * 256), COLOR16(G * 256), COLOR16(B * 256), 255 * 256 };
+		tvBufferingProgress[0] = { 0, 0, static_cast<COLOR16>(R * 256), static_cast<COLOR16>(G * 256), static_cast<COLOR16>(B * 256), 255 * 256 };
 		ThemeRGB(65, 70, 75, R, G, B);
-		tvBufferingProgress[1] = { 0, 0, COLOR16(R * 256), COLOR16(G * 256), COLOR16(B * 256), 255 * 256 };
+		tvBufferingProgress[1] = { 0, 0, static_cast<COLOR16>(R * 256), static_cast<COLOR16>(G * 256), static_cast<COLOR16>(B * 256), 255 * 256 };
 
 		ThemeRGB(0, 5, 10, R, G, B);
-		tvBackgroundEnabledLeft[0] = { 0, 0, COLOR16(R * 256), COLOR16(G * 256), COLOR16(B * 256), 255 * 256 };
+		tvBackgroundEnabledLeft[0] = { 0, 0, static_cast<COLOR16>(R * 256), static_cast<COLOR16>(G * 256), static_cast<COLOR16>(B * 256), 255 * 256 };
 		ThemeRGB(105, 110, 115, R, G, B);
-		tvBackgroundEnabledLeft[1] = { 0, 0, COLOR16(R * 256), COLOR16(G * 256), COLOR16(B * 256), 255 * 256 };
+		tvBackgroundEnabledLeft[1] = { 0, 0, static_cast<COLOR16>(R * 256), static_cast<COLOR16>(G * 256), static_cast<COLOR16>(B * 256), 255 * 256 };
 
 		ThemeRGB(0, 5, 10, R, G, B);
-		tvBackgroundEnabledRight[0] = { 0, 0, COLOR16(R * 256), COLOR16(G * 256), COLOR16(B * 256), 255 * 256 };
+		tvBackgroundEnabledRight[0] = { 0, 0, static_cast<COLOR16>(R * 256), static_cast<COLOR16>(G * 256), static_cast<COLOR16>(B * 256), 255 * 256 };
 		ThemeRGB(205, 210, 215, R, G, B);
-		tvBackgroundEnabledRight[1] = { 0, 0, COLOR16(R * 256), COLOR16(G * 256), COLOR16(B * 256), 255 * 256 };
+		tvBackgroundEnabledRight[1] = { 0, 0, static_cast<COLOR16>(R * 256), static_cast<COLOR16>(G * 256), static_cast<COLOR16>(B * 256), 255 * 256 };
 
 		m_crText = ThemeRGB(135, 140, 145);
 		m_crHighlightedText = ThemeRGB(205, 210, 215);
@@ -850,24 +824,23 @@ void CPlayerSeekBar::SetColor()
 	}
 }
 
-void CPlayerSeekBar::OnTimer(UINT_PTR nIDEvent)
-{
+void CPlayerSeekBar::OnTimer(const UINT_PTR nIDEvent) {
 	if (nIDEvent == m_tooltipTimer) {
 		switch (m_tooltipState) {
 			case TOOLTIP_TRIGGERED:
 			{
 				CPoint point;
 
-				GetCursorPos(&point);
+				::GetCursorPos(&point);
 				ScreenToClient(&point);
 
-				if (m_bEnabled && m_stop > 0 && (GetChannelRect() | GetThumbRect()).PtInRect(point)) {
+				if (m_bEnabled && (m_stop > 0) && (GetChannelRect() | GetThumbRect()).PtInRect(point)) {
 					m_tooltipTimer = SetTimer(m_tooltipTimer, m_pMainFrame->CanPreviewUse() ? 10 : AUTOPOP_DELAY, nullptr);
 					m_tooltipPos = CalculatePosition(point);
 					UpdateToolTipText();
 
 					if (!m_pMainFrame->CanPreviewUse()) {
-						m_tooltip.SendMessageW(TTM_TRACKACTIVATE, TRUE, (LPARAM)&m_ti);
+						m_tooltip.SendMessageW(TTM_TRACKACTIVATE, TRUE, reinterpret_cast<LPARAM>(&m_ti));
 					}
 
 					m_tooltipState = TOOLTIP_VISIBLE;
@@ -886,21 +859,20 @@ void CPlayerSeekBar::OnTimer(UINT_PTR nIDEvent)
 	CWnd::OnTimer(nIDEvent);
 }
 
-void CPlayerSeekBar::HideToolTip()
-{
+void CPlayerSeekBar::HideToolTip() {
 	if (m_tooltipState > TOOLTIP_HIDDEN) {
 		KillTimer(m_tooltipTimer);
-		m_tooltip.SendMessageW(TTM_TRACKACTIVATE, FALSE, (LPARAM)&m_ti);
+		m_tooltip.SendMessageW(TTM_TRACKACTIVATE, FALSE, reinterpret_cast<LPARAM>(&m_ti));
 		m_tooltipState = TOOLTIP_HIDDEN;
 	}
 }
 
-void CPlayerSeekBar::UpdateToolTipPosition(CPoint point)
-{
+void CPlayerSeekBar::UpdateToolTipPosition(const CPoint point) {
+	CPoint tipPoint{ point };
 	if (m_pMainFrame->CanPreviewUse()) {
 		CRect r;
 		GetClientRect(&r);
-		if (point.x < r.left || point.x > r.right) {
+		if ((tipPoint.x < r.left) || (tipPoint.x > r.right)) {
 			// Disable processing of the cursor position to the left or right of the window.
 			// This happens when moving the mouse while holding down the left button.
 			return;
@@ -912,55 +884,54 @@ void CPlayerSeekBar::UpdateToolTipPosition(CPoint point)
 
 		CRect rc;
 		m_pMainFrame->m_wndPreView.GetWindowRect(&rc);
-		const int r_width  = rc.Width();
-		const int r_height = rc.Height();
+		const int r_width{ static_cast<int>(rc.Width()) };
+		const int r_height{ static_cast<int>(rc.Height()) };
 
-		MONITORINFO mi = { sizeof(mi) };
-		GetMonitorInfoW(MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST), &mi);
+		MONITORINFO mi { sizeof(mi) };
+		::GetMonitorInfoW(::MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST), &mi);
 
-		const auto channelRect_y = GetChannelRect().TopLeft().y;
-		point.x -= r_width / 2 - 2;
-		point.y = channelRect_y - (r_height + 13);
-		ClientToScreen(&point);
-		point.x = std::max(mi.rcWork.left + 5, std::min(point.x, mi.rcWork.right - r_width - 5));
+		const auto channelRect_y{ GetChannelRect().TopLeft().y };
+		tipPoint.x -= r_width / 2 - 2;
+		tipPoint.y = channelRect_y - (r_height + 13);
+		ClientToScreen(&tipPoint);
+		tipPoint.x = std::max(mi.rcWork.left + 5, std::min(tipPoint.x, mi.rcWork.right - r_width - 5));
 
-		if (point.y <= 5) {
-			const CRect r = mi.rcWork;
-			if (!r.PtInRect(point)) {
-				CPoint p(point);
+		if (tipPoint.y <= 5) {
+			const CRect r{ mi.rcWork };
+			if (!r.PtInRect(tipPoint)) {
+				CPoint p{tipPoint};
 				p.y = channelRect_y + 30;
 				ClientToScreen(&p);
 
-				point.y = p.y;
+				tipPoint.y = p.y;
 			}
 		}
 
-		m_pMainFrame->m_wndPreView.SetWindowPos(nullptr, point.x, point.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+		m_pMainFrame->m_wndPreView.SetWindowPos(nullptr, tipPoint.x, tipPoint.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 	} else {
-		CSize size = m_tooltip.GetBubbleSize(&m_ti);
+		const CSize size{ m_tooltip.GetBubbleSize(&m_ti) };
 		CRect r;
 		GetWindowRect(r);
 
 		if (AfxGetAppSettings().nTimeTooltipPosition == TIME_TOOLTIP_ABOVE_SEEKBAR) {
-			point.x -= size.cx / 2 - 2;
-			point.y = GetChannelRect().TopLeft().y - (size.cy + 13);
+			tipPoint.x -= size.cx / 2 - 2;
+			tipPoint.y = GetChannelRect().TopLeft().y - (size.cy + 13);
 		} else {
-			point.x += 10;
-			point.y += 20;
+			tipPoint.x += 10;
+			tipPoint.y += 20;
 		}
 
-		point.x = std::max(0L, std::min(point.x, r.Width() - size.cx));
-		ClientToScreen(&point);
+		tipPoint.x = std::max(0L, std::min(tipPoint.x, r.Width() - size.cx));
+		ClientToScreen(&tipPoint);
 
-		m_tooltip.SendMessageW(TTM_TRACKPOSITION, 0, MAKELPARAM(point.x, point.y));
+		m_tooltip.SendMessageW(TTM_TRACKPOSITION, 0, MAKELPARAM(tipPoint.x, tipPoint.y));
 	}
 
 	m_tooltipLastPos = m_tooltipPos;
 }
 
-void CPlayerSeekBar::UpdateToolTipText()
-{
-	GUID timeFormat = m_pMainFrame->GetTimeFormat();
+void CPlayerSeekBar::UpdateToolTipText() {
+	const GUID timeFormat{ m_pMainFrame->GetTimeFormat() };
 	CString tooltipText;
 	if (timeFormat == TIME_FORMAT_MEDIA_TIME) {
 		tooltipText = ReftimeToString2(m_tooltipPos, false);
@@ -970,14 +941,14 @@ void CPlayerSeekBar::UpdateToolTipText()
 		ASSERT(FALSE);
 	}
 
-	const auto& s = AfxGetAppSettings();
+	const auto& s{ AfxGetAppSettings() };
 
 	if (!s.bUseDarkTheme) {
 		CAutoLock lock(&m_CBLock);
 
-		if (m_pChapterBag && m_pChapterBag->ChapGetCount()) {
+		if (m_pChapterBag && (m_pChapterBag->ChapGetCount())) {
 			CComBSTR chapterName;
-			REFERENCE_TIME rt = m_tooltipPos;
+			REFERENCE_TIME rt{ m_tooltipPos };
 			m_pChapterBag->ChapLookup(&rt, &chapterName);
 
 			if (chapterName.Length() > 0) {
@@ -987,8 +958,8 @@ void CPlayerSeekBar::UpdateToolTipText()
 	}
 
 	if (!m_pMainFrame->CanPreviewUse()) {
-		m_ti.lpszText = (LPWSTR)(LPCWSTR)tooltipText;
-		m_tooltip.SendMessageW(TTM_SETTOOLINFOW, 0, (LPARAM)&m_ti);
+		m_ti.lpszText = const_cast<LPWSTR>(static_cast<LPCWSTR>(tooltipText));
+		m_tooltip.SendMessageW(TTM_SETTOOLINFOW, 0, reinterpret_cast<LPARAM>(&m_ti));
 	} else {
 		m_pMainFrame->m_wndPreView.SetWindowTextW(tooltipText);
 	}
@@ -999,10 +970,10 @@ void CPlayerSeekBar::UpdateToolTipText()
 		m_strChap.Empty();
 		if (s.bUseDarkTheme
 				&& s.fChapterMarker
-				&& m_pChapterBag && m_pChapterBag->ChapGetCount()) {
+				&& m_pChapterBag && (m_pChapterBag->ChapGetCount())) {
 
 			CComBSTR chapterName;
-			REFERENCE_TIME rt = m_tooltipPos;
+			REFERENCE_TIME rt{ m_tooltipPos };
 			m_pChapterBag->ChapLookup(&rt, &chapterName);
 
 			if (chapterName.Length() > 0) {
@@ -1013,9 +984,8 @@ void CPlayerSeekBar::UpdateToolTipText()
 	}
 }
 
-void CPlayerSeekBar::OnMButtonDown(UINT nFlags, CPoint point)
-{
-	bool needShow = m_pMainFrame->TogglePreview();
+void CPlayerSeekBar::OnMButtonDown(const UINT nFlags, const CPoint point) {
+	const bool needShow{ static_cast<bool>(m_pMainFrame->TogglePreview()) };
 
 	if (m_pMainFrame->m_wndPreView.IsWindowVisible()) {
 		if (!needShow) {
@@ -1039,8 +1009,7 @@ void CPlayerSeekBar::SetChapterBag(CComPtr<IDSMChapterBag>& pCB)
 	}
 }
 
-void CPlayerSeekBar::RemoveChapters()
-{
+void CPlayerSeekBar::RemoveChapters() {
 	CAutoLock lock(&m_CBLock);
 	m_pChapterBag.Release();
 }

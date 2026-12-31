@@ -19,6 +19,8 @@
  */
 
 #include "stdafx.h"
+#include <cstdint>
+
 #include "HistoryFile.h"
 #include "DSUtil/CryptoUtils.h"
 
@@ -26,15 +28,14 @@
 // CMpcLstFile
 //
 
-FILE* CMpcLstFile::CheckOpenFileForRead(bool& valid)
-{
+[[nodiscard]] FILE* CMpcLstFile::CheckOpenFileForRead(bool& valid) {
 	if (!::PathFileExistsW(m_filename)) {
 		valid = false;
 		return nullptr;
 	}
 
-	const ULONGLONG tick = GetTickCount64();
-	if (m_LastAccessTick && tick - m_LastAccessTick < 100u) {
+	const ULONGLONG tick{ static_cast<ULONGLONG>(::GetTickCount64()) };
+	if (m_LastAccessTick && (tick - m_LastAccessTick < 100u)) {
 		valid = true;
 		return nullptr;
 	}
@@ -42,11 +43,11 @@ FILE* CMpcLstFile::CheckOpenFileForRead(bool& valid)
 	FILE* pFile;
 
 	do { // Open mpc-be.ini in UNICODE mode, retry if it is already being used by another process
-		pFile = _wfsopen(m_filename, L"r, ccs=UNICODE", _SH_SECURE);
-		if (pFile || GetLastError() != ERROR_SHARING_VIOLATION) {
+		pFile = ::_wfsopen(m_filename, L"r, ccs=UNICODE", _SH_SECURE);
+		if (pFile || (::GetLastError() != ERROR_SHARING_VIOLATION)) {
 			break;
 		}
-		Sleep(100);
+		::Sleep(100);
 	} while (true);
 
 	ASSERT(pFile);
@@ -55,49 +56,44 @@ FILE* CMpcLstFile::CheckOpenFileForRead(bool& valid)
 	return pFile;
 }
 
-FILE* CMpcLstFile::OpenFileForWrite()
-{
+[[nodiscard]] FILE* CMpcLstFile::OpenFileForWrite() {
 	FILE* pFile;
 
 	do { // Open file, retry if it is already being used by another process
-		pFile = _wfsopen(m_filename, L"w, ccs=UTF-8", _SH_SECURE);
-		if (pFile || (GetLastError() != ERROR_SHARING_VIOLATION)) {
+		pFile = ::_wfsopen(m_filename, L"w, ccs=UTF-8", _SH_SECURE);
+		if (pFile || (::GetLastError() != ERROR_SHARING_VIOLATION)) {
 			break;
 		}
-		Sleep(100);
+		::Sleep(100);
 	} while (true);
 
 	return pFile;
 }
 
-void CMpcLstFile::CloseFile(FILE*& pFile)
-{
-	int fpStatus = fclose(pFile);
+void CMpcLstFile::CloseFile(FILE*& pFile){
+	[[maybe_unused]] const int fpStatus{ static_cast<int>(std::fclose(pFile)) };
 	ASSERT(fpStatus == 0);
-	m_LastAccessTick = GetTickCount64();
+	m_LastAccessTick = ::GetTickCount64();
 	pFile = nullptr;
 }
 
-bool CMpcLstFile::Clear()
-{
+[[nodiscard]] bool CMpcLstFile::Clear() {
 	std::lock_guard<std::mutex> lock(m_Mutex);
 
-	if (_wremove(m_filename) == 0 || errno == ENOENT) {
+	if ((_wremove(m_filename) == 0) || (errno == ENOENT)) {
 		IntClearEntries();
 		return true;
 	}
 	return false;
 }
 
-void CMpcLstFile::SetFilename(const CStringW& filename)
-{
+void CMpcLstFile::SetFilename(const CStringW& filename) {
 	std::lock_guard<std::mutex> lock(m_Mutex);
 
 	m_filename = filename;
 }
 
-void CMpcLstFile::SetMaxCount(unsigned maxcount)
-{
+void CMpcLstFile::SetMaxCount(const unsigned maxcount) {
 	m_maxCount = std::clamp(maxcount, 10u, 999u);
 }
 
@@ -105,10 +101,9 @@ void CMpcLstFile::SetMaxCount(unsigned maxcount)
 // CSessionFile
 //
 
-bool CSessionFile::ReadFile()
-{
-	bool valid = false;
-	FILE* pFile = CheckOpenFileForRead(valid);
+[[nodiscard]] bool CSessionFile::ReadFile() {
+	bool valid{ false };
+	FILE* pFile{ CheckOpenFileForRead(valid) };
 	if (!pFile) {
 		return valid;
 	}
@@ -122,13 +117,13 @@ bool CSessionFile::ReadFile()
 	CStringW line;
 
 	while (file.ReadString(line)) {
-		int pos = 0;
+		int pos{ 0 };
 
 		if (line[0] == '[') { // new section
 			if (section.GetLength()) {
 				section.Empty();
 				IntAddEntry(sesInfo);
-				sesInfo = {};
+				sesInfo = std::remove_reference_t<decltype(sesInfo)>{};
 			}
 
 			pos = line.Find(']');
@@ -138,21 +133,21 @@ bool CSessionFile::ReadFile()
 			continue;
 		}
 
-		if (line[0] == ';' || section.IsEmpty()) {
+		if ((line[0] == ';') || section.IsEmpty()) {
 			continue;
 		}
 
 		pos = line.Find('=');
-		if (pos > 0 && pos + 1 < line.GetLength()) {
-			CStringW param = line.Mid(0, pos).Trim();
-			CStringW value = line.Mid(pos + 1).Trim();
+		if ((pos > 0) && (pos + 1 < line.GetLength())) {
+			const CStringW param{ line.Mid(0, pos).Trim() };
+			const CStringW value{ line.Mid(pos + 1).Trim() };
 			if (value.GetLength()) {
 				if (param == L"Path") {
 					sesInfo.Path = value;
 				}
 				else if (param == L"Position") {
 					int h, m, s;
-					if (swscanf_s(value, L"%02d:%02d:%02d", &h, &m, &s) == 3) {
+					if (::swscanf_s(value, L"%02d:%02d:%02d", &h, &m, &s) == 3) {
 						sesInfo.Position = (((h * 60) + m) * 60 + s) * UNITS;
 					}
 				}
@@ -161,26 +156,26 @@ bool CSessionFile::ReadFile()
 				}
 				else if (param == L"DVDPosition") {
 					unsigned dvdTitle, h, m, s;
-					if (swscanf_s(value, L"%02u,%02u:%02u:%02u", &dvdTitle, &h, &m, &s) == 4) {
+					if (::swscanf_s(value, L"%02u,%02u:%02u:%02u", &dvdTitle, &h, &m, &s) == 4) {
 						sesInfo.DVDTitle = dvdTitle;
-						sesInfo.DVDTimecode = { (BYTE)h, (BYTE)m, (BYTE)s, 0 };
+						sesInfo.DVDTimecode = { static_cast<BYTE>(h), static_cast<BYTE>(m), static_cast<BYTE>(s), 0 };
 					}
 				}
 				else if (param == L"DVDState") {
-					unsigned ret = Base64ToBynary(value, sesInfo.DVDState);
+					const unsigned ret{ static_cast<unsigned>(Base64ToBynary(value, sesInfo.DVDState)) };
 					if (!ret) {
 						sesInfo.DVDState.clear();
 					}
 				}
 				else if (param == L"AudioNum") {
-					int32_t i32val;
-					if (StrToInt32(value, i32val) && i32val >= 1) {
+					std::int32_t i32val;
+					if (StrToInt32(value, i32val) && (i32val >= 1)) {
 						sesInfo.AudioNum = i32val - 1;
 					}
 				}
 				else if (param == L"SubtitleNum") {
-					int32_t i32val;
-					if (StrToInt32(value, i32val) && i32val >= 1) {
+					std::int32_t i32val;
+					if (StrToInt32(value, i32val) && (i32val >= 1)) {
 						sesInfo.SubtitleNum = i32val - 1;
 					}
 				}
@@ -210,29 +205,27 @@ bool CSessionFile::ReadFile()
 // CHistoryFile
 //
 
-void CHistoryFile::IntAddEntry(const SessionInfo& sesInfo)
-{
+void CHistoryFile::IntAddEntry(const SessionInfo& sesInfo) {
 	if (sesInfo.Path.GetLength()) {
 		m_SessionInfos.emplace_back(sesInfo);
 	}
 }
 
-void CHistoryFile::IntClearEntries()
-{
+void CHistoryFile::IntClearEntries() {
 	m_SessionInfos.clear();
 }
 
-std::list<SessionInfo>::iterator CHistoryFile::FindSessionInfo(const SessionInfo& sesInfo, std::list<SessionInfo>::iterator begin)
+std::list<SessionInfo>::iterator CHistoryFile::FindSessionInfo(const SessionInfo& sesInfo, const std::list<SessionInfo>::iterator begin)
 {
 	if (sesInfo.DVDId) {
-		for (auto it = begin; it != m_SessionInfos.end(); ++it) {
+		for (auto it{ begin }; it != m_SessionInfos.end(); ++it) {
 			if (sesInfo.DVDId == (*it).DVDId) {
 				return it;
 			}
 		}
 	}
 	else if (sesInfo.Path.GetLength()) {
-		for (auto it = begin; it != m_SessionInfos.end(); ++it) {
+		for (auto it{ begin }; it != m_SessionInfos.end(); ++it) {
 			if (sesInfo.Path.CompareNoCase((*it).Path) == 0) {
 				return it;
 			}
@@ -245,20 +238,19 @@ std::list<SessionInfo>::iterator CHistoryFile::FindSessionInfo(const SessionInfo
 	return m_SessionInfos.end();
 }
 
-bool CHistoryFile::WriteFile()
-{
-	FILE* pFile = OpenFileForWrite();
+[[nodiscard]] bool CHistoryFile::WriteFile() {
+	FILE* pFile{ OpenFileForWrite() };
 	if (!pFile) {
 		return false;
 	}
 
-	bool ret = true;
+	bool ret{ true };
 
 	CStdioFile file(pFile);
 	CStringW str;
 	try {
 		file.WriteString(L"; MPC-BE History File 0.1\n");
-		int i = 1;
+		int i{ 1 };
 		for (const auto& sesInfo : m_SessionInfos) {
 			if (sesInfo.Path.GetLength()) {
 				str.Format(L"\n[%03d]\n", i++);
@@ -273,13 +265,13 @@ bool CHistoryFile::WriteFile()
 					str.AppendFormat(L"DVDId=%016I64x\n", sesInfo.DVDId);
 					if (sesInfo.DVDTitle) {
 						str.AppendFormat(L"DVDPosition=%02u,%02u:%02u:%02u\n",
-							(unsigned)sesInfo.DVDTitle,
-							(unsigned)sesInfo.DVDTimecode.bHours,
-							(unsigned)sesInfo.DVDTimecode.bMinutes,
-							(unsigned)sesInfo.DVDTimecode.bSeconds);
+							static_cast<unsigned>(sesInfo.DVDTitle),
+							static_cast<unsigned>(sesInfo.DVDTimecode.bHours),
+							static_cast<unsigned>(sesInfo.DVDTimecode.bMinutes),
+							static_cast<unsigned>(sesInfo.DVDTimecode.bSeconds));
 					}
 					if (sesInfo.DVDState.size()) {
-						CStringW base64 = BynaryToBase64W(sesInfo.DVDState.data(), sesInfo.DVDState.size());
+						const CStringW base64{ BynaryToBase64W(sesInfo.DVDState.data(), sesInfo.DVDState.size()) };
 						if (base64.GetLength()) {
 							str.AppendFormat(L"DVDState=%s\n", base64);
 						}
@@ -287,10 +279,10 @@ bool CHistoryFile::WriteFile()
 				}
 				else {
 					if (sesInfo.Position > UNITS) {
-						LONGLONG seconds = sesInfo.Position / UNITS;
-						int h = (int)(seconds / 3600);
-						int m = (int)(seconds / 60 % 60);
-						int s = (int)(seconds % 60);
+						const LONGLONG seconds{ static_cast<LONGLONG>(sesInfo.Position / UNITS) };
+						const int h{ static_cast<int>((seconds / 3600)) };
+						const int m{ static_cast<int>((seconds / 60 % 60)) };
+						const int s{ static_cast<int>((seconds % 60)) };
 						str.AppendFormat(L"Position=%02d:%02d:%02d\n", h, m, s);
 					}
 					if (sesInfo.AudioNum >= 0) {
@@ -310,9 +302,8 @@ bool CHistoryFile::WriteFile()
 			}
 		}
 	}
-	catch (CFileException& e) {
+	catch ([[maybe_unused]] CFileException& e) {
 		// Fail silently if disk is full
-		UNREFERENCED_PARAMETER(e);
 		ASSERT(FALSE);
 		ret = false;
 	}
@@ -322,18 +313,17 @@ bool CHistoryFile::WriteFile()
 	return ret;
 }
 
-bool CHistoryFile::OpenSessionInfo(SessionInfo& sesInfo, bool bReadPos)
-{
+[[nodiscard]] bool CHistoryFile::OpenSessionInfo(SessionInfo& sesInfo, const bool bReadPos) {
 	std::lock_guard<std::mutex> lock(m_Mutex);
 
 	ReadFile();
 
-	bool found = false;
-	auto it = FindSessionInfo(sesInfo, m_SessionInfos.begin());
+	bool found{ false };
+	const auto it{ FindSessionInfo(sesInfo, m_SessionInfos.begin()) };
 
 	if (it != m_SessionInfos.end()) {
 		found = true;
-		auto& si = (*it);
+		auto& si{ (*it) };
 
 		if (bReadPos) {
 			if (sesInfo.DVDId) {
@@ -355,7 +345,7 @@ bool CHistoryFile::OpenSessionInfo(SessionInfo& sesInfo, bool bReadPos)
 		}
 	}
 
-	if (it != m_SessionInfos.begin() || !found) { // not first entry or empty list
+	if ((it != m_SessionInfos.begin()) || !found) { // not first entry or empty list
 		if (found) {
 			m_SessionInfos.erase(it);
 		}
@@ -371,16 +361,15 @@ bool CHistoryFile::OpenSessionInfo(SessionInfo& sesInfo, bool bReadPos)
 	return found;
 }
 
-void CHistoryFile::SaveSessionInfo(const SessionInfo& sesInfo)
-{
+void CHistoryFile::SaveSessionInfo(const SessionInfo& sesInfo) {
 	std::lock_guard<std::mutex> lock(m_Mutex);
 
 	ReadFile();
 
 	if (m_SessionInfos.size()) {
-		auto it = FindSessionInfo(sesInfo, m_SessionInfos.begin());
+		const auto it{ FindSessionInfo(sesInfo, m_SessionInfos.begin()) };
 
-		if (it == m_SessionInfos.begin() && sesInfo.Equals(*it)) {
+		if ((it == m_SessionInfos.begin()) && sesInfo.Equals(*it)) {
 			return;
 		}
 
@@ -406,10 +395,10 @@ bool CHistoryFile::DeleteSessions(const std::list<SessionInfo>& sessions)
 		return false;
 	}
 
-	bool changed = false;
+	bool changed{ false };
 
 	for (const auto& sesInfo : sessions) {
-		auto it = FindSessionInfo(sesInfo, m_SessionInfos.begin());
+		auto it{ FindSessionInfo(sesInfo, m_SessionInfos.begin()) };
 
 		// delete what was found and all unexpected duplicates (for example, after manual editing)
 		while (it != m_SessionInfos.end()) {
@@ -426,56 +415,56 @@ bool CHistoryFile::DeleteSessions(const std::list<SessionInfo>& sessions)
 	return true; // already deleted
 }
 
-void CHistoryFile::GetRecentPaths(std::vector<CStringW>& recentPaths, unsigned count)
+void CHistoryFile::GetRecentPaths(std::vector<CStringW>& recentPaths, const unsigned count)
 {
 	std::lock_guard<std::mutex> lock(m_Mutex);
 
 	recentPaths.clear();
 	ReadFile();
 
-	if (count > m_SessionInfos.size()) {
-		count = m_SessionInfos.size();
+	unsigned remaining{ count };
+	if (remaining > m_SessionInfos.size()) {
+		remaining = static_cast<unsigned>(m_SessionInfos.size());
 	}
 
-	if (count) {
-		recentPaths.reserve(count);
-		auto it = m_SessionInfos.cbegin();
-		for (unsigned i = 0; i < count; i++) {
+	if (remaining) {
+		recentPaths.reserve(remaining);
+		auto it{ m_SessionInfos.cbegin() };
+		for (unsigned i{ 0U }; i < remaining; ++i) {
 			recentPaths.emplace_back((*it++).Path);
 		}
 	}
 }
 
-void CHistoryFile::GetRecentSessions(std::vector<SessionInfo>& recentSessions, unsigned count)
+void CHistoryFile::GetRecentSessions(std::vector<SessionInfo>& recentSessions, const unsigned count)
 {
 	std::lock_guard<std::mutex> lock(m_Mutex);
 
 	recentSessions.clear();
 	ReadFile();
 
-	if (count > m_SessionInfos.size()) {
-		count = m_SessionInfos.size();
+	unsigned remaining{ count };
+	if (remaining > m_SessionInfos.size()) {
+		remaining = static_cast<unsigned>(m_SessionInfos.size());
 	}
 
-	if (count) {
-		recentSessions.reserve(count);
-		auto it = m_SessionInfos.cbegin();
-		for (unsigned i = 0; i < count; i++) {
+	if (remaining) {
+		recentSessions.reserve(remaining);
+		auto it{ m_SessionInfos.cbegin() };
+		for (unsigned i{ 0U }; i < remaining; ++i) {
 			recentSessions.emplace_back(*it++);
 		}
 	}
 }
 
-unsigned CHistoryFile::GetSessionsCount()
-{
+[[nodiscard]] unsigned CHistoryFile::GetSessionsCount() {
 	std::lock_guard<std::mutex> lock(m_Mutex);
 	ReadFile();
 
 	return m_SessionInfos.size();
 }
 
-void CHistoryFile::TrunkFile(unsigned maxcount)
-{
+void CHistoryFile::TrunkFile(const unsigned maxcount) {
 	std::lock_guard<std::mutex> lock(m_Mutex);
 
 	ReadFile();
@@ -493,8 +482,7 @@ void CHistoryFile::TrunkFile(unsigned maxcount)
 // CFavoritesFile
 //
 
-void CFavoritesFile::IntAddEntry(const SessionInfo& sesInfo)
-{
+void CFavoritesFile::IntAddEntry(const SessionInfo& sesInfo) {
 	if (sesInfo.Path.GetLength()) {
 		if (sesInfo.DVDId) {
 			m_DVDs.emplace_back(sesInfo);
@@ -504,26 +492,24 @@ void CFavoritesFile::IntAddEntry(const SessionInfo& sesInfo)
 	}
 }
 
-void CFavoritesFile::IntClearEntries()
-{
+void CFavoritesFile::IntClearEntries() {
 	m_Files.clear();
 	m_DVDs.clear();
 }
 
-bool CFavoritesFile::WriteFile()
-{
-	FILE* pFile = OpenFileForWrite();
+[[nodiscard]] bool CFavoritesFile::WriteFile() {
+	FILE* pFile{ OpenFileForWrite() };
 	if (!pFile) {
 		return false;
 	}
 
-	bool ret = true;
+	bool ret{ true };
 
 	CStdioFile file(pFile);
 	CStringW str;
 	try {
 		file.WriteString(L"; MPC-BE Favorites File 0.1\n");
-		int i = 1;
+		int i{ 1 };
 		for (const auto& sesInfo : m_Files) {
 			if (sesInfo.Path.GetLength()) {
 				str.Format(L"\n[%03d]\n", i++);
@@ -534,10 +520,10 @@ bool CFavoritesFile::WriteFile()
 					str.AppendFormat(L"Title=%s\n", sesInfo.Title);
 				}
 				if (sesInfo.Position > UNITS) {
-					LONGLONG seconds = sesInfo.Position / UNITS;
-					int h = (int)(seconds / 3600);
-					int m = (int)(seconds / 60 % 60);
-					int s = (int)(seconds % 60);
+					const LONGLONG seconds{ static_cast<LONGLONG>(sesInfo.Position / UNITS) };
+					const int h{ static_cast<int>((seconds / 3600)) };
+					const int m{ static_cast<int>((seconds / 60 % 60)) };
+					const int s{ static_cast<int>((seconds % 60)) };
 					str.AppendFormat(L"Position=%02d:%02d:%02d\n", h, m, s);
 				}
 				if (sesInfo.AudioNum >= 0) {
@@ -571,13 +557,13 @@ bool CFavoritesFile::WriteFile()
 
 				if (sesDvd.DVDTitle) {
 					str.AppendFormat(L"DVDPosition=%02u,%02u:%02u:%02u\n",
-						(unsigned)sesDvd.DVDTitle,
-						(unsigned)sesDvd.DVDTimecode.bHours,
-						(unsigned)sesDvd.DVDTimecode.bMinutes,
-						(unsigned)sesDvd.DVDTimecode.bSeconds);
+						static_cast<unsigned>(sesDvd.DVDTitle),
+						static_cast<unsigned>(sesDvd.DVDTimecode.bHours),
+						static_cast<unsigned>(sesDvd.DVDTimecode.bMinutes),
+						static_cast<unsigned>(sesDvd.DVDTimecode.bSeconds));
 				}
 				if (sesDvd.DVDState.size()) {
-					CStringW base64 = BynaryToBase64W(sesDvd.DVDState.data(), sesDvd.DVDState.size());
+					const CStringW base64{ BynaryToBase64W(sesDvd.DVDState.data(), sesDvd.DVDState.size()) };
 					if (base64.GetLength()) {
 						str.AppendFormat(L"DVDState=%s\n", base64);
 					}
@@ -587,9 +573,8 @@ bool CFavoritesFile::WriteFile()
 			}
 		}
 	}
-	catch (CFileException& e) {
+	catch ([[maybe_unused]] CFileException& e) {
 		// Fail silently if disk is full
-		UNREFERENCED_PARAMETER(e);
 		ASSERT(FALSE);
 		ret = false;
 	}
@@ -603,7 +588,7 @@ void CFavoritesFile::GetFavorites(std::list<SessionInfo>& favFiles, std::list<Se
 {
 	std::lock_guard<std::mutex> lock(m_Mutex);
 
-	bool ok = ReadFile();
+	const bool ok{ static_cast<bool>(ReadFile()) };
 	if (!ok) {
 		IntClearEntries();
 	}
@@ -612,11 +597,10 @@ void CFavoritesFile::GetFavorites(std::list<SessionInfo>& favFiles, std::list<Se
 	favDVDs = m_DVDs;
 }
 
-void CFavoritesFile::AppendFavorite(const SessionInfo& fav)
-{
+void CFavoritesFile::AppendFavorite(const SessionInfo& fav) {
 	std::lock_guard<std::mutex> lock(m_Mutex);
 
-	bool ok = ReadFile();
+	const bool ok{ static_cast<bool>(ReadFile()) };
 	if (!ok) {
 		IntClearEntries();
 	}
@@ -644,24 +628,21 @@ void CFavoritesFile::SaveFavorites(const std::list<SessionInfo>& favFiles, const
 // CPlaylistConfigFile
 //
 
-bool CPlaylistConfigFile::BasicPlsContains(LPCWSTR filename)
-{
+[[nodiscard]] bool CPlaylistConfigFile::BasicPlsContains(const LPCWSTR filename) {
 	for (const auto&pli : m_PlaylistInfos) {
-		if (pli.Type == PLS_Basic && pli.Path.CompareNoCase(filename) == 0) {
+		if ((pli.Type == PLS_Basic) && (pli.Path.CompareNoCase(filename) == 0)) {
 			return true;
 		}
 	}
 	return false;
 }
 
-void CPlaylistConfigFile::IntClearEntries()
-{
+void CPlaylistConfigFile::IntClearEntries() {
 	m_PlaylistInfos.clear();
 }
 
-void CPlaylistConfigFile::IntAddEntry(PlaylistInfo& plsInfo)
-{
-	if (plsInfo.Path.IsEmpty() && plsInfo.Type != PLS_Explorer) {
+void CPlaylistConfigFile::IntAddEntry(PlaylistInfo& plsInfo) {
+	if (plsInfo.Path.IsEmpty() && (plsInfo.Type != PLS_Explorer)) {
 		return;
 	}
 
@@ -678,10 +659,9 @@ void CPlaylistConfigFile::IntAddEntry(PlaylistInfo& plsInfo)
 	m_PlaylistInfos.emplace_back(plsInfo);
 }
 
-bool CPlaylistConfigFile::ReadFile()
-{
-	bool valid = false;
-	FILE* pFile = CheckOpenFileForRead(valid);
+[[nodiscard]] bool CPlaylistConfigFile::ReadFile() {
+	bool valid{ false };
+	FILE* pFile{ CheckOpenFileForRead(valid) };
 	if (!pFile) {
 		return valid;
 	}
@@ -695,13 +675,13 @@ bool CPlaylistConfigFile::ReadFile()
 	CStringW line;
 
 	while (file.ReadString(line)) {
-		int pos = 0;
+		int pos{ 0 };
 
 		if (line[0] == '[') { // new section
 			if (section.GetLength()) {
 				section.Empty();
 				IntAddEntry(plsInfo);
-				plsInfo = {};
+				plsInfo = std::remove_reference_t<decltype(plsInfo)>{};
 			}
 
 			pos = line.Find(']');
@@ -711,14 +691,14 @@ bool CPlaylistConfigFile::ReadFile()
 			continue;
 		}
 
-		if (line[0] == ';' || section.IsEmpty()) {
+		if ((line[0] == ';') || section.IsEmpty()) {
 			continue;
 		}
 
 		pos = line.Find('=');
-		if (pos > 0 && pos + 1 < line.GetLength()) {
-			CStringW param = line.Mid(0, pos).Trim();
-			CStringW value = line.Mid(pos + 1).Trim();
+		if ((pos > 0) && (pos + 1 < line.GetLength())) {
+			const CStringW param{ line.Mid(0, pos).Trim() };
+			const CStringW value{ line.Mid(pos + 1).Trim() };
 			if (value.GetLength()) {
 				if (param == L"Type") {
 					if (value == "basic") {
@@ -741,15 +721,15 @@ bool CPlaylistConfigFile::ReadFile()
 					plsInfo.CurItem = value;
 				}
 				else if (param == L"CurIndex") {
-					int32_t i32val;
-					if (StrToInt32(value, i32val) && i32val >= 1) {
+					std::int32_t i32val;
+					if (StrToInt32(value, i32val) && (i32val >= 1)) {
 						plsInfo.CurIndex = i32val;
 					}
 				}
 				else if (param == L"Sorting") {
-					int32_t i32val;
-					if (StrToInt32(value, i32val) && i32val >= 1) {
-						plsInfo.Sorting = discard<PlaylistSort>((PlaylistSort)i32val, PLS_SORT_None, PLS_SORT_None, PLS_SORT_DateCreated);
+					std::int32_t i32val;
+					if (StrToInt32(value, i32val) && (i32val >= 1)) {
+						plsInfo.Sorting = discard<PlaylistSort>(static_cast<PlaylistSort>(i32val), PLS_SORT_None, PLS_SORT_None, PLS_SORT_DateCreated);
 					}
 				}
 			}
@@ -765,22 +745,21 @@ bool CPlaylistConfigFile::ReadFile()
 	return true;
 }
 
-bool CPlaylistConfigFile::WriteFile()
-{
-	FILE* pFile = OpenFileForWrite();
+[[nodiscard]] bool CPlaylistConfigFile::WriteFile() {
+	FILE* pFile{ OpenFileForWrite() };
 	if (!pFile) {
 		return false;
 	}
 
-	bool ret = true;
+	bool ret{ true };
 
 	CStdioFile file(pFile);
 	CStringW str;
 	try {
 		file.WriteString(L"; MPC-BE Playlist Config File 0.1\n");
-		int i = 1;
+		int i{ 1 };
 		for (const auto& plsInfo : m_PlaylistInfos) {
-			if (plsInfo.Path.GetLength() || plsInfo.Type == PLS_Explorer) {
+			if (plsInfo.Path.GetLength() || (plsInfo.Type == PLS_Explorer)) {
 
 				CStringW type;
 				switch (plsInfo.Type) {
@@ -813,9 +792,8 @@ bool CPlaylistConfigFile::WriteFile()
 			}
 		}
 	}
-	catch (CFileException& e) {
+	catch ([[maybe_unused]] CFileException& e) {
 		// Fail silently if disk is full
-		UNREFERENCED_PARAMETER(e);
 		ASSERT(FALSE);
 		ret = false;
 	}
@@ -825,24 +803,22 @@ bool CPlaylistConfigFile::WriteFile()
 	return ret;
 }
 
-void CPlaylistConfigFile::AddLostBasicPlaylists()
-{
+void CPlaylistConfigFile::AddLostBasicPlaylists() {
 	WIN32_FIND_DATAW wfd;
-	HANDLE hFile = FindFirstFileW(m_PlaylistFolder + L"*.mpcpl", &wfd);
+	const HANDLE hFile{ ::FindFirstFileW(m_PlaylistFolder + L"*.mpcpl", &wfd) };
 	if (hFile != INVALID_HANDLE_VALUE) {
 		do {
 			if (!BasicPlsContains(wfd.cFileName)) {
-				CStringW title(wfd.cFileName, wcslen(wfd.cFileName) - 6);
-				PlaylistInfo plsInfo = { PLS_Basic, wfd.cFileName, title };
+				const CStringW title{wfd.cFileName, static_cast<int>(std::wcslen(wfd.cFileName) - 6)};
+				PlaylistInfo plsInfo { PLS_Basic, wfd.cFileName, title };
 				m_PlaylistInfos.emplace_back(plsInfo);
 			}
-		} while (FindNextFileW(hFile, &wfd));
-		FindClose(hFile);
+		} while (::FindNextFileW(hFile, &wfd));
+		::FindClose(hFile);
 	}
 }
 
-void CPlaylistConfigFile::SetFilename(const CStringW& filename)
-{
+void CPlaylistConfigFile::SetFilename(const CStringW& filename) {
 	std::lock_guard<std::mutex> lock(m_Mutex);
 
 	m_filename = filename;
@@ -853,7 +829,7 @@ void CPlaylistConfigFile::OpenPlaylists(std::list<PlaylistInfo>& playlistInfos)
 {
 	std::lock_guard<std::mutex> lock(m_Mutex);
 
-	bool ok = ReadFile();
+	const bool ok{ static_cast<bool>(ReadFile()) };
 	if (!ok) {
 		IntClearEntries();
 	}

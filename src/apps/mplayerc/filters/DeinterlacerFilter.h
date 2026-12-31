@@ -25,13 +25,13 @@ class __declspec(uuid("96F3E0BE-1BA4-4E79-973D-191FE425C86B"))
 	CDeinterlacerFilter : public CTransformFilter
 {
 protected:
-	HRESULT CheckConnect(PIN_DIRECTION dir, IPin* pPin);
-	HRESULT CheckInputType(const CMediaType* mtIn);
-	HRESULT CheckTransform(const CMediaType* mtIn, const CMediaType* mtOut);
-	HRESULT Transform(IMediaSample* pIn, IMediaSample* pOut);
-	HRESULT DecideBufferSize(IMemAllocator* pAllocator, ALLOCATOR_PROPERTIES* pProperties);
-	HRESULT GetMediaType(int iPosition, CMediaType* pmt);
+	[[nodiscard]] HRESULT CheckConnect(const PIN_DIRECTION dir, IPin* const pPin);
+	[[nodiscard]] HRESULT CheckInputType(const CMediaType* const mtIn);
+	[[nodiscard]] HRESULT CheckTransform(const CMediaType* const mtIn, const CMediaType* const mtOut);
+	[[nodiscard]] HRESULT Transform(IMediaSample* const pIn, IMediaSample* const pOut);
+	[[nodiscard]] HRESULT DecideBufferSize(IMemAllocator* const pAllocator, ALLOCATOR_PROPERTIES* const pProperties);
+	[[nodiscard]] HRESULT GetMediaType(const int iPosition, CMediaType* const pmt);
 
 public:
-	CDeinterlacerFilter(LPUNKNOWN punk, HRESULT* phr);
+	CDeinterlacerFilter(const LPUNKNOWN punk, HRESULT* const phr);
 };

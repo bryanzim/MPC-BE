@@ -20,7 +20,7 @@
 
 #pragma once
 
-LPCWSTR GetKeyName(UINT);
-BOOL HotkeyToString(UINT, UINT, CString&);
-BOOL HotkeyModToString(UINT, BYTE, CString&);
-BOOL HotkeyToString(DWORD, CString&);
+[[nodiscard]] LPCWSTR GetKeyName(const UINT vkCode);
+[[nodiscard]] BOOL HotkeyToString(const UINT vkCode, const UINT fModifiers, CString& s);
+[[nodiscard]] BOOL HotkeyModToString(const UINT vkCode, const BYTE fModifiers, CString& s);
+[[nodiscard]] BOOL HotkeyToString(const DWORD dwHk, CString& s);

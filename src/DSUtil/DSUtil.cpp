@@ -20,6 +20,13 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cmath>
+#include <cstdint>
+#include <cstddef>
+
 #include <Vfw.h>
 #include "DSUtil.h"
 #include "Mpeg2Def.h"
@@ -35,8 +42,7 @@
 #include <d3d9.h>
 #include <mvrInterfaces.h>
 
-int CountPins(IBaseFilter* pBF, int& nIn, int& nOut, int& nInC, int& nOutC)
-{
+[[nodiscard]] int CountPins(IBaseFilter* const pBF, int& nIn, int& nOut, int& nInC, int& nOutC){
 	nIn = nOut = 0;
 	nInC = nOutC = 0;
 
@@ -47,14 +53,14 @@ int CountPins(IBaseFilter* pBF, int& nIn, int& nOut, int& nInC, int& nOutC)
 			pPin->ConnectedTo(&pPinConnectedTo);
 
 			if (dir == PINDIR_INPUT) {
-				nIn++;
+				++nIn;
 				if (pPinConnectedTo) {
-					nInC++;
+					++nInC;
 				}
 			} else if (dir == PINDIR_OUTPUT) {
-				nOut++;
+				++nOut;
 				if (pPinConnectedTo) {
-					nOutC++;
+					++nOutC;
 				}
 			}
 		}
@@ -64,50 +70,45 @@ int CountPins(IBaseFilter* pBF, int& nIn, int& nOut, int& nInC, int& nOutC)
 	return (nIn + nOut);
 }
 
-bool IsSplitter(IBaseFilter* pBF, bool fCountConnectedOnly)
-{
+[[nodiscard]] bool IsSplitter(IBaseFilter* const pBF, const bool fCountConnectedOnly){
 	int nIn, nOut, nInC, nOutC;
 	CountPins(pBF, nIn, nOut, nInC, nOutC);
 	return (fCountConnectedOnly ? nOutC > 1 : nOut > 1);
 }
 
-bool IsMultiplexer(IBaseFilter* pBF, bool fCountConnectedOnly)
-{
+[[nodiscard]] bool IsMultiplexer(IBaseFilter* const pBF, const bool fCountConnectedOnly){
 	int nIn, nOut, nInC, nOutC;
 	CountPins(pBF, nIn, nOut, nInC, nOutC);
 	return (fCountConnectedOnly ? nInC > 1 : nIn > 1);
 }
 
-bool IsStreamStart(IBaseFilter* pBF)
-{
-	CComQIPtr<IAMFilterMiscFlags> pAMMF(pBF);
-	if (pAMMF && pAMMF->GetMiscFlags()&AM_FILTER_MISC_FLAGS_IS_SOURCE) {
+[[nodiscard]] bool IsStreamStart(IBaseFilter* const pBF){
+	const CComQIPtr<IAMFilterMiscFlags> pAMMF{pBF};
+	if (pAMMF && (pAMMF->GetMiscFlags()&AM_FILTER_MISC_FLAGS_IS_SOURCE)) {
 		return true;
 	}
 
 	int nIn, nOut, nInC, nOutC;
 	CountPins(pBF, nIn, nOut, nInC, nOutC);
 	CMediaType mt;
-	CComPtr<IPin> pIn = GetFirstPin(pBF);
+	const CComPtr<IPin> pIn{ GetFirstPin(pBF) };
 	return ((nOut > 1)
-		   || (nOut > 0 && nIn == 1 && pIn && SUCCEEDED(pIn->ConnectionMediaType(&mt)) && mt.majortype == MEDIATYPE_Stream));
+		   || ((nOut > 0) && (nIn == 1) && pIn && SUCCEEDED(pIn->ConnectionMediaType(&mt)) && (mt.majortype == MEDIATYPE_Stream)));
 }
 
-bool IsStreamEnd(IBaseFilter* pBF)
-{
+[[nodiscard]] bool IsStreamEnd(IBaseFilter* const pBF){
 	int nIn, nOut, nInC, nOutC;
 	CountPins(pBF, nIn, nOut, nInC, nOutC);
 	return (nOut == 0);
 }
 
-bool IsVideoDecoder(IBaseFilter* pBF, bool fCountConnectedOnly)
-{
-	const CLSID clsid = GetCLSID(pBF);
+[[nodiscard]] bool IsVideoDecoder(IBaseFilter* const pBF, const bool fCountConnectedOnly){
+	const CLSID clsid{ GetCLSID(pBF) };
 	if (clsid == CLSID_SmartTee) {
 		return false;
 	}
 
-	const CStringW filterName = GetFilterName(pBF).MakeLower();
+	const CStringW filterName{ GetFilterName(pBF).MakeLower() };
 
 	if (StartsWith(filterName, L"directvobsub")) {
 		return true;
@@ -135,10 +136,10 @@ bool IsVideoDecoder(IBaseFilter* pBF, bool fCountConnectedOnly)
 				}
 				FreeMediaType(mt);
 
-				if (mt.majortype == MEDIATYPE_Video || mt.majortype == MEDIATYPE_DVD_ENCRYPTED_PACK) {
-					nIn++;
+				if ((mt.majortype == MEDIATYPE_Video) || (mt.majortype == MEDIATYPE_DVD_ENCRYPTED_PACK)) {
+					++nIn;
 					if (pPinConnectedTo) {
-						nInC++;
+						++nInC;
 					}
 				}
 			} else if (dir == PINDIR_OUTPUT) {
@@ -149,9 +150,9 @@ bool IsVideoDecoder(IBaseFilter* pBF, bool fCountConnectedOnly)
 				FreeMediaType(mt);
 
 				if (mt.majortype == MEDIATYPE_Video) {
-					nOut++;
+					++nOut;
 					if (pPinConnectedTo) {
-						nOutC++;
+						++nOutC;
 					}
 				}
 			}
@@ -162,12 +163,11 @@ bool IsVideoDecoder(IBaseFilter* pBF, bool fCountConnectedOnly)
 	return fCountConnectedOnly ? (nInC && nOutC) : (nIn && nOut);
 }
 
-bool IsVideoRenderer(IBaseFilter* pBF)
-{
+[[nodiscard]] bool IsVideoRenderer(IBaseFilter* const pBF){
 	int nIn, nOut, nInC, nOutC;
 	CountPins(pBF, nIn, nOut, nInC, nOutC);
 
-	if (nInC > 0 && nOut == 0) {
+	if ((nInC > 0) && (nOut == 0)) {
 		BeginEnumPins(pBF, pEP, pPin) {
 			AM_MEDIA_TYPE mt;
 			if (S_OK != pPin->ConnectionMediaType(&mt)) {
@@ -184,36 +184,34 @@ bool IsVideoRenderer(IBaseFilter* pBF)
 	return IsVideoRenderer(GetCLSID(pBF));
 }
 
-bool IsVideoRenderer(const CLSID clsid)
-{
-	if (clsid == CLSID_VideoRendererDefault
-		|| clsid == CLSID_VideoRenderer
-		|| clsid == CLSID_EnhancedVideoRenderer   // EVR
-		|| clsid == CLSID_EVRAllocatorPresenter   // EVR-CP
-		|| clsid == CLSID_SyncAllocatorPresenter  // Sync VR
-		|| clsid == CLSID_VideoMixingRenderer     // VMR-7
-		|| clsid == CLSID_VideoMixingRenderer9    // VMR-9
-		|| clsid == CLSID_DXR                     // Haali VR
-		|| clsid == CLSID_DXRAllocatorPresenter   // AP for Haali VR
-		|| clsid == CLSID_madVR                   // madVR
-		|| clsid == CLSID_madVRAllocatorPresenter // AP for madVR
-		|| clsid == CLSID_MPCVR                   // MPC VR
-		|| clsid == CLSID_MPCVRAllocatorPresenter // AP for MPC VR
-		|| clsid == CLSID_FrankyRenderer
-		|| clsid == CLSID_FrankyAllocatorPresenter
-		|| clsid == CLSID_OverlayMixer) {
+[[nodiscard]] bool IsVideoRenderer(const CLSID clsid) {
+	if ((clsid == CLSID_VideoRendererDefault)
+		|| (clsid == CLSID_VideoRenderer)
+		|| ((clsid == CLSID_EnhancedVideoRenderer))   // EVR
+		|| ((clsid == CLSID_EVRAllocatorPresenter))   // EVR-CP
+		|| ((clsid == CLSID_SyncAllocatorPresenter))  // Sync VR
+		|| ((clsid == CLSID_VideoMixingRenderer))     // VMR-7
+		|| ((clsid == CLSID_VideoMixingRenderer9))    // VMR-9
+		|| ((clsid == CLSID_DXR))                     // Haali VR
+		|| ((clsid == CLSID_DXRAllocatorPresenter))   // AP for Haali VR
+		|| ((clsid == CLSID_madVR))                   // madVR
+		|| ((clsid == CLSID_madVRAllocatorPresenter)) // AP for madVR
+		|| ((clsid == CLSID_MPCVR))                   // MPC VR
+		|| ((clsid == CLSID_MPCVRAllocatorPresenter)) // AP for MPC VR
+		|| (clsid == CLSID_FrankyRenderer)
+		|| (clsid == CLSID_FrankyAllocatorPresenter)
+		|| (clsid == CLSID_OverlayMixer)) {
 		return true;
 	}
 
 	return false;
 }
 
-bool IsAudioWaveRenderer(IBaseFilter* pBF)
-{
+[[nodiscard]] bool IsAudioWaveRenderer(IBaseFilter* const pBF){
 	int nIn, nOut, nInC, nOutC;
 	CountPins(pBF, nIn, nOut, nInC, nOutC);
 
-	if (nInC > 0 && nOut == 0 && CComQIPtr<IBasicAudio>(pBF)) {
+	if ((nInC > 0) && (nOut == 0) && (CComQIPtr<IBasicAudio>(pBF))) {
 		BeginEnumPins(pBF, pEP, pPin) {
 			AM_MEDIA_TYPE mt;
 			if (S_OK != pPin->ConnectionMediaType(&mt)) {
@@ -226,44 +224,42 @@ bool IsAudioWaveRenderer(IBaseFilter* pBF)
 		EndEnumPins
 	}
 
-	CLSID clsid = GUID_NULL;
+	CLSID clsid{ GUID_NULL };
 	pBF->GetClassID(&clsid);
 
-	return (// system
-			clsid == CLSID_DSoundRender ||
-			clsid == CLSID_AudioRender ||
-			// internal
-			clsid == CLSID_MpcAudioRenderer ||
-			clsid == __uuidof(CNullAudioRenderer) ||
-			clsid == __uuidof(CNullUAudioRenderer) ||
-			// external
-			clsid == CLSID_ReClock ||
-			clsid == CLSID_SanearAudioRenderer ||
-			clsid == GUIDFromCString(L"{EC9ED6FC-7B03-4cb6-8C01-4EABE109F26B}") || // MediaPortal Audio Renderer
-			clsid == GUIDFromCString(L"{50063380-2B2F-4855-9A1E-40FCA344C7AC}") || // Surodev ASIO Renderer
-			clsid == GUIDFromCString(L"{8DE31E85-10FC-4088-8861-E0EC8E70744A}") || // MultiChannel ASIO Renderer
-			clsid == GUIDFromCString(L"{205F9417-8EEF-40B4-91CF-C7C6A96936EF}") || // MBSE MultiChannel ASIO Renderer
-			clsid == GUIDFromCString(L"{8A793BA1-CF7E-4F24-939F-288D13CA5787}")    // ARE Audio Renderer
+	return ((// system
+			clsid == CLSID_DSoundRender) ||
+			(clsid == CLSID_AudioRender) ||
+			(// internal
+			clsid == CLSID_MpcAudioRenderer) ||
+			(clsid == __uuidof(CNullAudioRenderer)) ||
+			(clsid == __uuidof(CNullUAudioRenderer)) ||
+			(// external
+			clsid == CLSID_ReClock) ||
+			(clsid == CLSID_SanearAudioRenderer) ||
+			(clsid == GUIDFromCString(L"{EC9ED6FC-7B03-4cb6-8C01-4EABE109F26B}")) || (// MediaPortal Audio Renderer
+			clsid == GUIDFromCString(L"{50063380-2B2F-4855-9A1E-40FCA344C7AC}")) || (// Surodev ASIO Renderer
+			clsid == GUIDFromCString(L"{8DE31E85-10FC-4088-8861-E0EC8E70744A}")) || (// MultiChannel ASIO Renderer
+			clsid == GUIDFromCString(L"{205F9417-8EEF-40B4-91CF-C7C6A96936EF}")) || (// MBSE MultiChannel ASIO Renderer
+			clsid == GUIDFromCString(L"{8A793BA1-CF7E-4F24-939F-288D13CA5787}"))    // ARE Audio Renderer
 	);
 }
 
-IBaseFilter* GetUpStreamFilter(IBaseFilter* pBF, IPin* pInputPin)
-{
+[[nodiscard]] IBaseFilter* GetUpStreamFilter(IBaseFilter* const pBF, IPin* const pInputPin){
 	return GetFilterFromPin(GetUpStreamPin(pBF, pInputPin));
 }
 
-IPin* GetUpStreamPin(IBaseFilter* pBF, IPin* pInputPin)
-{
+[[nodiscard]] IPin* GetUpStreamPin(IBaseFilter* const pBF, IPin* const pInputPin){
 	BeginEnumPins(pBF, pEP, pPin) {
-		if (pInputPin && pInputPin != pPin) {
+		if (pInputPin && (pInputPin != pPin)) {
 			continue;
 		}
 
 		PIN_DIRECTION dir;
 		CComPtr<IPin> pPinConnectedTo;
-		if (SUCCEEDED(pPin->QueryDirection(&dir)) && dir == PINDIR_INPUT
-				&& SUCCEEDED(pPin->ConnectedTo(&pPinConnectedTo))) {
-			IPin* pRet = pPinConnectedTo.Detach();
+		if ((SUCCEEDED(pPin->QueryDirection(&dir))) && (dir == PINDIR_INPUT)
+				&& (SUCCEEDED(pPin->ConnectedTo(&pPinConnectedTo)))) {
+			IPin* const pRet{ pPinConnectedTo.Detach() };
 			pRet->Release();
 			return pRet;
 		}
@@ -273,20 +269,18 @@ IPin* GetUpStreamPin(IBaseFilter* pBF, IPin* pInputPin)
 	return nullptr;
 }
 
-IBaseFilter* GetDownStreamFilter(IBaseFilter* pBF, IPin* pInputPin)
-{
+[[nodiscard]] IBaseFilter* GetDownStreamFilter(IBaseFilter* const pBF, IPin* const pInputPin){
 	return GetFilterFromPin(GetDownStreamPin(pBF, pInputPin));
 }
 
-IPin* GetDownStreamPin(IBaseFilter* pBF, IPin* pInputPin)
-{
+[[nodiscard]] IPin* GetDownStreamPin(IBaseFilter* const pBF, IPin* const pInputPin){
 	BeginEnumPins(pBF, pEP, pPin) {
 		if (!pInputPin || (pInputPin == pPin)) {
 			PIN_DIRECTION dir;
 			CComPtr<IPin> pPinConnectedTo;
-			if (SUCCEEDED(pPin->QueryDirection(&dir)) && dir == PINDIR_OUTPUT
-					&& SUCCEEDED(pPin->ConnectedTo(&pPinConnectedTo))) {
-				IPin* pRet = pPinConnectedTo.Detach();
+			if ((SUCCEEDED(pPin->QueryDirection(&dir))) && (dir == PINDIR_OUTPUT)
+					&& (SUCCEEDED(pPin->ConnectedTo(&pPinConnectedTo)))) {
+				IPin* const pRet{ pPinConnectedTo.Detach() };
 				pRet->Release();
 				return pRet;
 			}
@@ -297,8 +291,7 @@ IPin* GetDownStreamPin(IBaseFilter* pBF, IPin* pInputPin)
 	return nullptr;
 }
 
-IPin* GetFirstPin(IBaseFilter* pBF, PIN_DIRECTION dir)
-{
+[[nodiscard]] IPin* GetFirstPin(IBaseFilter* const pBF, const PIN_DIRECTION dir){
 	if (!pBF) {
 		return nullptr;
 	}
@@ -307,7 +300,7 @@ IPin* GetFirstPin(IBaseFilter* pBF, PIN_DIRECTION dir)
 		PIN_DIRECTION dir2;
 		pPin->QueryDirection(&dir2);
 		if (dir == dir2) {
-			IPin* pRet = pPin.Detach();
+			IPin* const pRet{ pPin.Detach() };
 			pRet->Release();
 			return pRet;
 		}
@@ -317,8 +310,7 @@ IPin* GetFirstPin(IBaseFilter* pBF, PIN_DIRECTION dir)
 	return nullptr;
 }
 
-IPin* GetFirstDisconnectedPin(IBaseFilter* pBF, PIN_DIRECTION dir)
-{
+[[nodiscard]] IPin* GetFirstDisconnectedPin(IBaseFilter* const pBF, const PIN_DIRECTION dir){
 	if (!pBF) {
 		return nullptr;
 	}
@@ -327,8 +319,8 @@ IPin* GetFirstDisconnectedPin(IBaseFilter* pBF, PIN_DIRECTION dir)
 		PIN_DIRECTION dir2;
 		pPin->QueryDirection(&dir2);
 		CComPtr<IPin> pPinTo;
-		if (dir == dir2 && (S_OK != pPin->ConnectedTo(&pPinTo))) {
-			IPin* pRet = pPin.Detach();
+		if ((dir == dir2) && (S_OK != pPin->ConnectedTo(&pPinTo))) {
+			IPin* const pRet{ pPin.Detach() };
 			pRet->Release();
 			return pRet;
 		}
@@ -338,18 +330,16 @@ IPin* GetFirstDisconnectedPin(IBaseFilter* pBF, PIN_DIRECTION dir)
 	return nullptr;
 }
 
-IBaseFilter* FindFilter(LPCWSTR clsid, IFilterGraph* pFG)
-{
+[[nodiscard]] IBaseFilter* FindFilter(const LPCWSTR clsid, IFilterGraph* const pFG){
 	CLSID clsid2;
 	CLSIDFromString(CComBSTR(clsid), &clsid2);
 	return FindFilter(clsid2, pFG);
 }
 
-IBaseFilter* FindFilter(const CLSID& clsid, IFilterGraph* pFG)
-{
+[[nodiscard]] IBaseFilter* FindFilter(const CLSID& clsid, IFilterGraph* const pFG){
 	BeginEnumFilters(pFG, pEF, pBF) {
 		CLSID clsid2;
-		if (SUCCEEDED(pBF->GetClassID(&clsid2)) && clsid == clsid2) {
+		if ((SUCCEEDED(pBF->GetClassID(&clsid2))) && (clsid == clsid2)) {
 			return pBF;
 		}
 	}
@@ -358,8 +348,7 @@ IBaseFilter* FindFilter(const CLSID& clsid, IFilterGraph* pFG)
 	return nullptr;
 }
 
-IPin* FindPin(IBaseFilter* pBF, PIN_DIRECTION direction, const AM_MEDIA_TYPE* pRequestedMT)
-{
+[[nodiscard]] IPin* FindPin(IBaseFilter* const pBF, const PIN_DIRECTION direction, const AM_MEDIA_TYPE* const pRequestedMT){
 	if (!pBF) {
 		return nullptr;
 	}
@@ -368,11 +357,11 @@ IPin* FindPin(IBaseFilter* pBF, PIN_DIRECTION direction, const AM_MEDIA_TYPE* pR
 	BeginEnumPins(pBF, pEP, pPin) {
 		CComPtr<IPin>		pFellow;
 
-		if (SUCCEEDED (pPin->QueryDirection(&pindir)) &&
-				pindir == direction &&
-				pPin->ConnectedTo(&pFellow) == VFW_E_NOT_CONNECTED) {
+		if ((SUCCEEDED (pPin->QueryDirection(&pindir))) &&
+				(pindir == direction) &&
+				(pPin->ConnectedTo(&pFellow) == VFW_E_NOT_CONNECTED)) {
 			BeginEnumMediaTypes(pPin, pEM, pmt) {
-				if (pmt->majortype == pRequestedMT->majortype && pmt->subtype == pRequestedMT->subtype) {
+				if ((pmt->majortype == pRequestedMT->majortype) && (pmt->subtype == pRequestedMT->subtype)) {
 					return (pPin);
 				}
 			}
@@ -384,8 +373,7 @@ IPin* FindPin(IBaseFilter* pBF, PIN_DIRECTION direction, const AM_MEDIA_TYPE* pR
 	return nullptr;
 }
 
-IPin* FindPin(IBaseFilter* pBF, PIN_DIRECTION direction, const GUID majortype)
-{
+[[nodiscard]] IPin* FindPin(IBaseFilter* const pBF, const PIN_DIRECTION direction, const GUID majortype){
 	if (!pBF) {
 		return nullptr;
 	}
@@ -393,7 +381,7 @@ IPin* FindPin(IBaseFilter* pBF, PIN_DIRECTION direction, const GUID majortype)
 	PIN_DIRECTION	pindir;
 	BeginEnumPins(pBF, pEP, pPin) {
 
-		if (SUCCEEDED (pPin->QueryDirection(&pindir)) && pindir == direction) {
+		if ((SUCCEEDED (pPin->QueryDirection(&pindir))) && (pindir == direction)) {
 			BeginEnumMediaTypes(pPin, pEM, pmt) {
 				if (pmt->majortype == majortype) {
 					return (pPin);
@@ -407,8 +395,7 @@ IPin* FindPin(IBaseFilter* pBF, PIN_DIRECTION direction, const GUID majortype)
 	return nullptr;
 }
 
-CStringW GetFilterName(IBaseFilter* pBF)
-{
+[[nodiscard]] CStringW GetFilterName(IBaseFilter* const pBF){
 	CStringW name;
 
 	if (pBF) {
@@ -421,19 +408,17 @@ CStringW GetFilterName(IBaseFilter* pBF)
 	return name;
 }
 
-CStringW GetPinName(IPin* pPin)
-{
+[[nodiscard]] CStringW GetPinName(IPin* const pPin){
 	CStringW name;
 	CPinInfo pi;
-	if (pPin && SUCCEEDED(pPin->QueryPinInfo(&pi))) {
+	if (pPin && (SUCCEEDED(pPin->QueryPinInfo(&pi)))) {
 		name = pi.achName;
 	}
 
 	return name;
 }
 
-IFilterGraph* GetGraphFromFilter(IBaseFilter* pBF)
-{
+[[nodiscard]] IFilterGraph* GetGraphFromFilter(IBaseFilter* const pBF){
 	if (pBF) {
 		CFilterInfo fi;
 		if (SUCCEEDED(pBF->QueryFilterInfo(&fi))) {
@@ -443,8 +428,7 @@ IFilterGraph* GetGraphFromFilter(IBaseFilter* pBF)
 	return nullptr;
 }
 
-IBaseFilter* GetFilterFromPin(IPin* pPin)
-{
+[[nodiscard]] IBaseFilter* GetFilterFromPin(IPin* const pPin){
 	if (pPin) {
 		CPinInfo pi;
 		if (SUCCEEDED(pPin->QueryPinInfo(&pi))) {
@@ -454,9 +438,8 @@ IBaseFilter* GetFilterFromPin(IPin* pPin)
 	return nullptr;
 }
 
-IPin* AppendFilter(IPin* pPin, CStringW DisplayName, IGraphBuilder* pGB)
-{
-	IPin* pRet = pPin;
+[[nodiscard]] IPin* AppendFilter(IPin* const pPin, const CStringW DisplayName, IGraphBuilder* const pGB){
+	IPin* pRet{ pPin };
 
 	std::list<CComPtr<IBaseFilter>> pFilters;
 
@@ -467,7 +450,7 @@ IPin* AppendFilter(IPin* pPin, CStringW DisplayName, IGraphBuilder* pGB)
 
 		CComPtr<IPin> pPinTo;
 		PIN_DIRECTION dir;
-		if (FAILED(pPin->QueryDirection(&dir)) || dir != PINDIR_OUTPUT || SUCCEEDED(pPin->ConnectedTo(&pPinTo))) {
+		if ((FAILED(pPin->QueryDirection(&dir))) || (dir != PINDIR_OUTPUT) || (SUCCEEDED(pPin->ConnectedTo(&pPinTo)))) {
 			break;
 		}
 
@@ -481,12 +464,12 @@ IPin* AppendFilter(IPin* pPin, CStringW DisplayName, IGraphBuilder* pGB)
 		}
 
 		CComPtr<IBaseFilter> pBF;
-		if (FAILED(pMoniker->BindToObject(pBindCtx, 0, IID_IBaseFilter, (void**)&pBF)) || !pBF) {
+		if ((FAILED(pMoniker->BindToObject(pBindCtx, 0, IID_IBaseFilter, reinterpret_cast<void**>(const_cast<void*>(static_cast<const void*>(&pBF)))))) || !pBF) {
 			break;
 		}
 
 		CComPtr<IPropertyBag> pPB;
-		if (FAILED(pMoniker->BindToStorage(pBindCtx, 0, IID_IPropertyBag, (void**)&pPB))) {
+		if (FAILED(pMoniker->BindToStorage(pBindCtx, 0, IID_IPropertyBag, reinterpret_cast<void**>(const_cast<void*>(static_cast<const void*>(&pPB)))))) {
 			break;
 		}
 
@@ -505,7 +488,7 @@ IPin* AppendFilter(IPin* pPin, CStringW DisplayName, IGraphBuilder* pGB)
 		}
 
 		BeginEnumFilters(pGB, pEnum, pBF2)
-		if (!Contains(pFilters, pBF2) && SUCCEEDED(pGB->RemoveFilter(pBF2))) {
+		if (!Contains(pFilters, pBF2) && (SUCCEEDED(pGB->RemoveFilter(pBF2)))) {
 			pEnum->Reset();
 		}
 		EndEnumFilters
@@ -524,7 +507,7 @@ IPin* AppendFilter(IPin* pPin, CStringW DisplayName, IGraphBuilder* pGB)
 		}
 
 		BeginEnumFilters(pGB, pEnum, pBF2)
-		if (!Contains(pFilters, pBF2) && SUCCEEDED(pGB->RemoveFilter(pBF2))) {
+		if (!Contains(pFilters, pBF2) && (SUCCEEDED(pGB->RemoveFilter(pBF2)))) {
 			pEnum->Reset();
 		}
 		EndEnumFilters
@@ -540,26 +523,26 @@ IPin* AppendFilter(IPin* pPin, CStringW DisplayName, IGraphBuilder* pGB)
 	return pRet;
 }
 
-IPin* InsertFilter(IPin* pPin, CStringW DisplayName, IGraphBuilder* pGB)
-{
+[[nodiscard]] IPin* InsertFilter(IPin* const pPin, const CStringW DisplayName, IGraphBuilder* const pGB){
+	IPin* pPinPtr{ pPin };
 	do {
-		if (!pPin || DisplayName.IsEmpty() || !pGB) {
+		if (!pPinPtr || DisplayName.IsEmpty() || !pGB) {
 			break;
 		}
 
 		PIN_DIRECTION dir;
-		if (FAILED(pPin->QueryDirection(&dir))) {
+		if (FAILED(pPinPtr->QueryDirection(&dir))) {
 			break;
 		}
 
 		CComPtr<IPin> pFrom, pTo;
 
 		if (dir == PINDIR_INPUT) {
-			pPin->ConnectedTo(&pFrom);
-			pTo = pPin;
+			pPinPtr->ConnectedTo(&pFrom);
+			pTo = pPinPtr;
 		} else if (dir == PINDIR_OUTPUT) {
-			pFrom = pPin;
-			pPin->ConnectedTo(&pTo);
+			pFrom = pPinPtr;
+			pPinPtr->ConnectedTo(&pTo);
 		}
 
 		if (!pFrom || !pTo) {
@@ -576,12 +559,12 @@ IPin* InsertFilter(IPin* pPin, CStringW DisplayName, IGraphBuilder* pGB)
 		}
 
 		CComPtr<IBaseFilter> pBF;
-		if (FAILED(pMoniker->BindToObject(pBindCtx, 0, IID_IBaseFilter, (void**)&pBF)) || !pBF) {
+		if ((FAILED(pMoniker->BindToObject(pBindCtx, 0, IID_IBaseFilter, reinterpret_cast<void**>(const_cast<void*>(static_cast<const void*>(&pBF)))))) || !pBF) {
 			break;
 		}
 
 		CComPtr<IPropertyBag> pPB;
-		if (FAILED(pMoniker->BindToStorage(pBindCtx, 0, IID_IPropertyBag, (void**)&pPB))) {
+		if (FAILED(pMoniker->BindToStorage(pBindCtx, 0, IID_IPropertyBag, reinterpret_cast<void**>(const_cast<void*>(static_cast<const void*>(&pPB)))))) {
 			break;
 		}
 
@@ -594,13 +577,13 @@ IPin* InsertFilter(IPin* pPin, CStringW DisplayName, IGraphBuilder* pGB)
 			break;
 		}
 
-		CComPtr<IPin> pFromTo = GetFirstPin(pBF, PINDIR_INPUT);
+		const CComPtr<IPin> pFromTo{ GetFirstPin(pBF, PINDIR_INPUT) };
 		if (!pFromTo) {
 			pGB->RemoveFilter(pBF);
 			break;
 		}
 
-		if (FAILED(pGB->Disconnect(pFrom)) || FAILED(pGB->Disconnect(pTo))) {
+		if ((FAILED(pGB->Disconnect(pFrom))) || (FAILED(pGB->Disconnect(pTo)))) {
 			pGB->RemoveFilter(pBF);
 			pGB->ConnectDirect(pFrom, pTo, nullptr);
 			break;
@@ -613,7 +596,7 @@ IPin* InsertFilter(IPin* pPin, CStringW DisplayName, IGraphBuilder* pGB)
 			break;
 		}
 
-		CComPtr<IPin> pToFrom = GetFirstPin(pBF, PINDIR_OUTPUT);
+		const CComPtr<IPin> pToFrom{ GetFirstPin(pBF, PINDIR_OUTPUT) };
 		if (!pToFrom) {
 			pGB->RemoveFilter(pBF);
 			pGB->ConnectDirect(pFrom, pTo, nullptr);
@@ -626,21 +609,21 @@ IPin* InsertFilter(IPin* pPin, CStringW DisplayName, IGraphBuilder* pGB)
 			break;
 		}
 
-		pPin = pToFrom;
+		pPinPtr = pToFrom;
 	} while (false);
 
-	return pPin;
+	return pPinPtr;
 }
 
-void ExtractMediaTypes(IPin* pPin, std::vector<GUID>& types)
+void ExtractMediaTypes(IPin* const pPin, std::vector<GUID>& types)
 {
 	types.clear();
 
 	BeginEnumMediaTypes(pPin, pEM, pmt) {
-		bool fFound = false;
+		bool fFound{ false };
 
-		for (size_t i = 0; i < types.size(); i += 2) {
-			if (types[i] == pmt->majortype && types[i+1] == pmt->subtype) {
+		for (std::size_t i{ 0U }; i < types.size(); i += 2) {
+			if ((types[i] == pmt->majortype) && (types[i+1] == pmt->subtype)) {
 				fFound = true;
 				break;
 			}
@@ -654,15 +637,15 @@ void ExtractMediaTypes(IPin* pPin, std::vector<GUID>& types)
 	EndEnumMediaTypes(pmt)
 }
 
-void ExtractMediaTypes(IPin* pPin, std::list<PinType>& types)
+void ExtractMediaTypes(IPin* const pPin, std::list<PinType>& types)
 {
 	types.clear();
 
 	BeginEnumMediaTypes(pPin, pEM, pmt) {
-		bool fFound = false;
+		bool fFound{ false };
 
 		for (const auto& type : types) {
-			if (type.major == pmt->majortype && type.sub == pmt->subtype) {
+			if ((type.major == pmt->majortype) && (type.sub == pmt->subtype)) {
 				fFound = true;
 				break;
 			}
@@ -675,15 +658,15 @@ void ExtractMediaTypes(IPin* pPin, std::list<PinType>& types)
 	EndEnumMediaTypes(pmt)
 }
 
-void ExtractMediaTypes(IPin* pPin, std::list<CMediaType>& mts)
+void ExtractMediaTypes(IPin* const pPin, std::list<CMediaType>& mts)
 {
 	mts.clear();
 
 	BeginEnumMediaTypes(pPin, pEM, pmt) {
-		bool fFound = false;
+		bool fFound{ false };
 
 		for (const auto& mt : mts) {
-			if (mt.majortype == pmt->majortype && mt.subtype == pmt->subtype) {
+			if ((mt.majortype == pmt->majortype) && (mt.subtype == pmt->subtype)) {
 				fFound = true;
 				break;
 			}
@@ -696,56 +679,51 @@ void ExtractMediaTypes(IPin* pPin, std::list<CMediaType>& mts)
 	EndEnumMediaTypes(pmt)
 }
 
-CLSID GetCLSID(IBaseFilter* pBF)
-{
-	CLSID clsid = GUID_NULL;
+[[nodiscard]] CLSID GetCLSID(IBaseFilter* const pBF){
+	CLSID clsid{ GUID_NULL };
 	if (pBF) {
 		pBF->GetClassID(&clsid);
 	}
 	return clsid;
 }
 
-CLSID GetCLSID(IPin* pPin)
-{
+[[nodiscard]] CLSID GetCLSID(IPin* const pPin){
 	return GetCLSID(GetFilterFromPin(pPin));
 }
 
-bool IsCLSIDRegistered(LPCWSTR clsid)
-{
-	CStringW rootkey1(L"CLSID\\");
-	CStringW rootkey2(L"CLSID\\{083863F1-70DE-11d0-BD40-00A0C911CE86}\\Instance\\");
+[[nodiscard]] bool IsCLSIDRegistered(const LPCWSTR clsid) {
+	const CStringW rootkey1{L"CLSID\\"};
+	const CStringW rootkey2{L"CLSID\\{083863F1-70DE-11d0-BD40-00A0C911CE86}\\Instance\\"};
 
-	return ERROR_SUCCESS == CRegKey().Open(HKEY_CLASSES_ROOT, rootkey1 + clsid, KEY_READ)
-		   || ERROR_SUCCESS == CRegKey().Open(HKEY_CLASSES_ROOT, rootkey2 + clsid, KEY_READ);
+	return (ERROR_SUCCESS == CRegKey().Open(HKEY_CLASSES_ROOT, rootkey1 + clsid, KEY_READ))
+		   || (ERROR_SUCCESS == CRegKey().Open(HKEY_CLASSES_ROOT, rootkey2 + clsid, KEY_READ));
 }
 
-bool IsCLSIDRegistered(const CLSID& clsid)
-{
-	bool fRet = false;
+[[nodiscard]] bool IsCLSIDRegistered(const CLSID& clsid) {
+	bool fRet{ false };
 
-	LPOLESTR pStr = nullptr;
-	if (S_OK == StringFromCLSID(clsid, &pStr) && pStr) {
+	LPOLESTR pStr{ nullptr };
+	if ((S_OK == StringFromCLSID(clsid, &pStr)) && pStr) {
 		fRet = IsCLSIDRegistered(CStringW(pStr));
-		CoTaskMemFree(pStr);
+		::CoTaskMemFree(pStr);
 	}
 
 	return fRet;
 }
 
-HRESULT CheckFilterCLSID(const CLSID& clsid)
-{
-	LPOLESTR pStr = nullptr;
-	if (S_OK == StringFromCLSID(clsid, &pStr) && pStr) {
-		CStringW str_clsid(pStr);
-		CoTaskMemFree(pStr);
+[[nodiscard]] HRESULT CheckFilterCLSID(const CLSID& clsid) {
+	LPOLESTR pStr{ nullptr };
+	if ((S_OK == StringFromCLSID(clsid, &pStr)) && pStr) {
+		const CStringW str_clsid{pStr};
+		::CoTaskMemFree(pStr);
 
 		CRegKey key;
 		if (ERROR_SUCCESS == key.Open(HKEY_CLASSES_ROOT, L"CLSID\\{083863F1-70DE-11D0-BD40-00A0C911CE86}\\Instance\\" + str_clsid, KEY_READ)) {
-			WCHAR buf[MAX_PATH] = {};
-			ULONG len = MAX_PATH;
-			if (ERROR_SUCCESS == key.Open(HKEY_CLASSES_ROOT, L"CLSID\\" + str_clsid + L"\\InprocServer32", KEY_READ)
-					&& ERROR_SUCCESS == key.QueryStringValue(nullptr, buf, &len)
-					&& ::PathFileExistsW(buf)) {
+			std::array<WCHAR, MAX_PATH> buf{};
+			ULONG len{ static_cast<ULONG>(MAX_PATH) };
+			if ((ERROR_SUCCESS == key.Open(HKEY_CLASSES_ROOT, L"CLSID\\" + str_clsid + L"\\InprocServer32", KEY_READ))
+					&& (ERROR_SUCCESS == key.QueryStringValue(nullptr, buf.data(), &len))
+					&& ::PathFileExistsW(buf.data())) {
 
 				return S_OK; // installed and available
 			}
@@ -757,22 +735,23 @@ HRESULT CheckFilterCLSID(const CLSID& clsid)
 	return E_FAIL; // not installed
 }
 
-void CStringToBin(CStringW str, std::vector<BYTE>& data)
+void CStringToBin(const CStringW str, std::vector<BYTE>& data)
 {
-	str.Trim();
-	ASSERT((str.GetLength()&1) == 0);
-	data.reserve(str.GetLength()/2);
+	CStringW strValue{ str };
+	strValue.Trim();
+	ASSERT((strValue.GetLength()&1) == 0);
+	data.reserve(strValue.GetLength()/2);
 
-	BYTE b = 0;
-	for (int i = 0, len = str.GetLength(); i < len; i++) {
-		WCHAR ch = str[i];
-		if (ch >= '0' && ch <= '9') {
+	BYTE b{ 0U };
+	for (int i{ 0 }, len{ strValue.GetLength() }; i < len; ++i) {
+		WCHAR ch{ static_cast<WCHAR>(strValue[i]) };
+		if ((ch >= '0') && (ch <= '9')) {
 			ch -= '0';
 		}
-		else if (ch >= 'A' && ch <= 'F') {
+		else if ((ch >= 'A') && (ch <= 'F')) {
 			ch -= ('A'-10);
 		}
-		else if (ch >= 'a' && ch <= 'f') {
+		else if ((ch >= 'a') && (ch <= 'f')) {
 			ch -= ('a'-10);
 		}
 		else {
@@ -780,83 +759,81 @@ void CStringToBin(CStringW str, std::vector<BYTE>& data)
 		}
 
 		if (i & 1) {
-			b |= (BYTE)ch;
+			b |= static_cast<BYTE>(ch);
 			data.push_back(b);
 		} else {
-			b = (BYTE)ch << 4;
+			b = static_cast<BYTE>(ch) << 4;
 		}
 	}
 }
 
-CStringW BinToCString(const BYTE* ptr, size_t len)
-{
+[[nodiscard]] CStringW BinToCString(const BYTE* const ptr, const std::size_t len){
+	const BYTE* ptrPtr{ ptr };
 	CStringW ret;
 	WCHAR high, low;
+	std::size_t remaining{ len };
 
-	while (len-- > 0) {
-		high = *ptr >> 4;
+	while (remaining-- > 0) {
+		high = *ptrPtr >> 4;
 		high += (high >= 10) ? ('A'-10) : '0';
-		low = *ptr & 0xf;
+		low = *ptrPtr & 0xf;
 		low += (low >= 10) ? ('A'-10) : '0';
 
 		ret.AppendChar(high);
 		ret.AppendChar(low);
 
-		ptr++;
+		++ptrPtr;
 	}
 
 	return ret;
 }
 
-TimeCode_t ReftimeToTimecode(REFERENCE_TIME rt)
-{
+[[nodiscard]] TimeCode_t ReftimeToTimecode(const REFERENCE_TIME rt) {
 	TimeCode_t timecode;
 
-	lldiv_t d = { rt / 10000, 0 };
+	lldiv_t d { rt / 10000, 0 };
 
 	d = std::lldiv(d.quot, 1000);
-	timecode.Milliseconds = (int16_t)d.rem;
+	timecode.Milliseconds = static_cast<std::int16_t>(d.rem);
 
 	d = std::lldiv(d.quot, 60);
-	timecode.Seconds = (int8_t)d.rem;
+	timecode.Seconds = static_cast<std::int8_t>(d.rem);
 
 	d = std::lldiv(d.quot, 60);
-	timecode.Hours = (int32_t)d.quot;
-	timecode.Minutes = (int8_t)d.rem;
+	timecode.Hours = static_cast<std::int32_t>(d.quot);
+	timecode.Minutes = static_cast<std::int8_t>(d.rem);
 
 	return timecode;
 }
 
-TimeCode_t ReftimeToHMS(REFERENCE_TIME rt)
-{
+[[nodiscard]] TimeCode_t ReftimeToHMS(const REFERENCE_TIME rt) {
 	TimeCode_t timecode;
 
-	lldiv_t d = { (rt + 5000000) / 10000000, 0 };
+	lldiv_t d { (rt + 5000000) / 10000000, 0 };
 
 	d = std::lldiv(d.quot, 60);
-	timecode.Seconds = (int8_t)d.rem;
+	timecode.Seconds = static_cast<std::int8_t>(d.rem);
 	timecode.Milliseconds = 0;
 
 	d = std::lldiv(d.quot, 60);
-	timecode.Hours = (int32_t)d.quot;
-	timecode.Minutes = (int8_t)d.rem;
+	timecode.Hours = static_cast<std::int32_t>(d.quot);
+	timecode.Minutes = static_cast<std::int8_t>(d.rem);
 
 	return timecode;
 }
 
-REFERENCE_TIME TimecodeToReftime(TimeCode_t tc)
-{
-	return ((((REFERENCE_TIME)tc.Hours * 60 + tc.Minutes) * 60 + tc.Seconds) * 1000 + tc.Milliseconds) * 10000;
+[[nodiscard]] REFERENCE_TIME TimecodeToReftime(const TimeCode_t tc) {
+	return (((static_cast<REFERENCE_TIME>(tc.Hours) * 60 + tc.Minutes) * 60 + tc.Seconds) * 1000 + tc.Milliseconds) * 10000;
 }
 
 // hh:mm::ss.millisec
-CStringW ReftimeToString(REFERENCE_TIME rt, bool showZeroHours /* = true*/)
+CStringW ReftimeToString(const REFERENCE_TIME rt, const bool showZeroHours /* = true*/)
 {
 	if (rt == INVALID_TIME) {
 		return L"INVALID TIME";
 	}
 
-	TimeCode_t tc = ReftimeToTimecode(rt);
+	const TimeCode_t tc{ ReftimeToTimecode(rt) };
 	CStringW str;
 	if (tc.Hours || showZeroHours) {
 		str.Format(L"%02d:%02d:%02d.%03d", tc.Hours, tc.Minutes, tc.Seconds, tc.Milliseconds);
@@ -868,13 +845,13 @@ CStringW ReftimeToString(REFERENCE_TIME rt, bool showZeroHours /* = true*/)
 }
 
 // hour, minute, second (round)
-CStringW ReftimeToString2(REFERENCE_TIME rt, bool showZeroHours /* = true*/)
+CStringW ReftimeToString2(const REFERENCE_TIME rt, const bool showZeroHours /* = true*/)
 {
 	if (rt == INVALID_TIME) {
 		return L"INVALID TIME";
 	}
 
-	TimeCode_t tc = ReftimeToHMS(rt);
+	const TimeCode_t tc{ ReftimeToHMS(rt) };
 	CStringW str;
 	if (tc.Hours || showZeroHours) {
 		str.Format(L"%02d:%02d:%02d", tc.Hours, tc.Minutes, tc.Seconds);
@@ -885,49 +862,49 @@ CStringW ReftimeToString2(REFERENCE_TIME rt, bool showZeroHours /* = true*/)
 	return str;
 }
 
-DVD_HMSF_TIMECODE RT2HMSF(REFERENCE_TIME rt, double fps) // use to remember the current position
+DVD_HMSF_TIMECODE RT2HMSF(const REFERENCE_TIME rt, const double fps) // use to remember the current position
 {
-	DVD_HMSF_TIMECODE hmsf = {
-		(BYTE)((rt/10000000/60/60)),
-		(BYTE)((rt/10000000/60)%60),
-		(BYTE)((rt/10000000)%60),
-		(BYTE)(1.0*((rt/10000)%1000) * fps / 1000)
+	const DVD_HMSF_TIMECODE hmsf {
+		static_cast<BYTE>(((rt/10000000/60/60))),
+		static_cast<BYTE>(((rt/10000000/60)%60)),
+		static_cast<BYTE>(((rt/10000000)%60)),
+		static_cast<BYTE>((1.0*((rt/10000)%1000) * fps / 1000))
 	};
 
 	return hmsf;
 }
 
-DVD_HMSF_TIMECODE RT2HMS_r(REFERENCE_TIME rt) // use only for information (for display on the screen)
+DVD_HMSF_TIMECODE RT2HMS_r(const REFERENCE_TIME rt) // use only for information (for display on the screen)
 {
-	rt = (rt + 5000000) / 10000000;
-	DVD_HMSF_TIMECODE hmsf = {
-		(BYTE)(rt / 3600),
-		(BYTE)(rt / 60 % 60),
-		(BYTE)(rt % 60),
+	const REFERENCE_TIME rounded{ (rt + 5000000) / 10000000 };
+	const DVD_HMSF_TIMECODE hmsf {
+		static_cast<BYTE>((rounded / 3600)),
+		static_cast<BYTE>((rounded / 60 % 60)),
+		static_cast<BYTE>((rounded % 60)),
 		0
 	};
 
 	return hmsf;
 }
 
-REFERENCE_TIME HMSF2RT(DVD_HMSF_TIMECODE hmsf, double fps)
-{
-	if (fps == 0) {
-		hmsf.bFrames = 0;
-		fps = 1;
+[[nodiscard]] REFERENCE_TIME HMSF2RT(const DVD_HMSF_TIMECODE hmsf, const double fps) {
+	DVD_HMSF_TIMECODE timecode{ hmsf };
+	double frameRate{ fps };
+	if (frameRate == 0) {
+		timecode.bFrames = 0;
+		frameRate = 1;
 	}
-	return (REFERENCE_TIME)((((REFERENCE_TIME)hmsf.bHours*60+hmsf.bMinutes)*60+hmsf.bSeconds)*1000+1.0*hmsf.bFrames*1000/fps)*10000;
+	return static_cast<REFERENCE_TIME>((((static_cast<REFERENCE_TIME>(timecode.bHours)*60+timecode.bMinutes)*60+timecode.bSeconds)*1000+1.0*timecode.bFrames*1000/frameRate))*10000;
 }
 
-const BITMAPINFOHEADER* GetBitmapInfoHeader(const AM_MEDIA_TYPE* pmt)
-{
-	if (pmt && pmt->pbFormat) {
-		if (pmt->formattype == FORMAT_VideoInfo2 || pmt->formattype == FORMAT_MPEG2_VIDEO || pmt->formattype == FORMAT_DiracVideoInfo) {
-			VIDEOINFOHEADER2* vih2 = (VIDEOINFOHEADER2*)pmt->pbFormat;
+[[nodiscard]] const BITMAPINFOHEADER* GetBitmapInfoHeader(const AM_MEDIA_TYPE* const pmt) {
+	if (pmt && (pmt->pbFormat)) {
+		if ((pmt->formattype == FORMAT_VideoInfo2) || (pmt->formattype == FORMAT_MPEG2_VIDEO) || (pmt->formattype == FORMAT_DiracVideoInfo)) {
+			VIDEOINFOHEADER2* vih2{ reinterpret_cast<VIDEOINFOHEADER2*>(const_cast<void*>(static_cast<const void*>(pmt->pbFormat))) };
 			return &vih2->bmiHeader;
 		}
-		else if (pmt->formattype == FORMAT_VideoInfo || pmt->formattype == FORMAT_MPEGVideo) {
-			VIDEOINFOHEADER* vih = (VIDEOINFOHEADER*)pmt->pbFormat;
+		else if ((pmt->formattype == FORMAT_VideoInfo) || (pmt->formattype == FORMAT_MPEGVideo)) {
+			VIDEOINFOHEADER* vih{ reinterpret_cast<VIDEOINFOHEADER*>(const_cast<void*>(static_cast<const void*>(pmt->pbFormat))) };
 			return &vih->bmiHeader;
 		}
 	}
@@ -935,26 +912,24 @@ const BITMAPINFOHEADER* GetBitmapInfoHeader(const AM_MEDIA_TYPE* pmt)
 	return nullptr;
 }
 
-bool ExtractBIH(const AM_MEDIA_TYPE* pmt, BITMAPINFOHEADER* bih)
-{
+[[nodiscard]] bool ExtractBIH(const AM_MEDIA_TYPE* const pmt, BITMAPINFOHEADER* const bih){
 	if (pmt && bih) {
-		if (auto pBIH = GetBitmapInfoHeader(pmt)) {
-			memcpy(bih, pBIH, sizeof(BITMAPINFOHEADER));
+		if (auto pBIH{ GetBitmapInfoHeader(pmt) }) {
+			std::memcpy(bih, pBIH, sizeof(BITMAPINFOHEADER));
 			return true;
 		} else {
-			memset(bih, 0, sizeof(*bih));
+			std::memset(bih, 0, sizeof(*bih));
 		}
 	}
 
 	return false;
 }
 
-bool ExtractBIH(IMediaSample* pMS, BITMAPINFOHEADER* bih)
-{
-	AM_MEDIA_TYPE* pmt = nullptr;
+[[nodiscard]] bool ExtractBIH(IMediaSample* const pMS, BITMAPINFOHEADER* const bih){
+	AM_MEDIA_TYPE* pmt{ nullptr };
 	pMS->GetMediaType(&pmt);
 	if (pmt) {
-		bool fRet = ExtractBIH(pmt, bih);
+		const bool fRet{ static_cast<bool>(ExtractBIH(pmt, bih)) };
 		DeleteMediaType(pmt);
 		return fRet;
 	}
@@ -962,16 +937,15 @@ bool ExtractBIH(IMediaSample* pMS, BITMAPINFOHEADER* bih)
 	return false;
 }
 
-bool ExtractAvgTimePerFrame(const AM_MEDIA_TYPE* pmt, REFERENCE_TIME& rtAvgTimePerFrame)
-{
+[[nodiscard]] bool ExtractAvgTimePerFrame(const AM_MEDIA_TYPE* const pmt, REFERENCE_TIME& rtAvgTimePerFrame) {
 	if (pmt->formattype==FORMAT_VideoInfo) {
-		rtAvgTimePerFrame = ((VIDEOINFOHEADER*)pmt->pbFormat)->AvgTimePerFrame;
+		rtAvgTimePerFrame = (reinterpret_cast<VIDEOINFOHEADER*>(const_cast<void*>(static_cast<const void*>(pmt->pbFormat))))->AvgTimePerFrame;
 	} else if (pmt->formattype==FORMAT_VideoInfo2) {
-		rtAvgTimePerFrame = ((VIDEOINFOHEADER2*)pmt->pbFormat)->AvgTimePerFrame;
+		rtAvgTimePerFrame = (reinterpret_cast<VIDEOINFOHEADER2*>(const_cast<void*>(static_cast<const void*>(pmt->pbFormat))))->AvgTimePerFrame;
 	} else if (pmt->formattype==FORMAT_MPEGVideo) {
-		rtAvgTimePerFrame = ((MPEG1VIDEOINFO*)pmt->pbFormat)->hdr.AvgTimePerFrame;
+		rtAvgTimePerFrame = (reinterpret_cast<MPEG1VIDEOINFO*>(const_cast<void*>(static_cast<const void*>(pmt->pbFormat))))->hdr.AvgTimePerFrame;
 	} else if (pmt->formattype==FORMAT_MPEG2Video) {
-		rtAvgTimePerFrame = ((MPEG2VIDEOINFO*)pmt->pbFormat)->hdr.AvgTimePerFrame;
+		rtAvgTimePerFrame = (reinterpret_cast<MPEG2VIDEOINFO*>(const_cast<void*>(static_cast<const void*>(pmt->pbFormat))))->hdr.AvgTimePerFrame;
 	} else {
 		return false;
 	}
@@ -983,20 +957,19 @@ bool ExtractAvgTimePerFrame(const AM_MEDIA_TYPE* pmt, REFERENCE_TIME& rtAvgTimeP
 	return true;
 }
 
-bool ExtractDim(const AM_MEDIA_TYPE* pmt, int& w, int& h, int& arx, int& ary)
-{
+[[nodiscard]] bool ExtractDim(const AM_MEDIA_TYPE* const pmt, int& w, int& h, int& arx, int& ary) {
 	w = h = arx = ary = 0;
 
-	if (pmt->formattype == FORMAT_VideoInfo || pmt->formattype == FORMAT_MPEGVideo) {
-		VIDEOINFOHEADER* vih = (VIDEOINFOHEADER*)pmt->pbFormat;
+	if ((pmt->formattype == FORMAT_VideoInfo) || (pmt->formattype == FORMAT_MPEGVideo)) {
+		VIDEOINFOHEADER* const vih{ reinterpret_cast<VIDEOINFOHEADER*>(const_cast<void*>(static_cast<const void*>(pmt->pbFormat))) };
 		w = vih->bmiHeader.biWidth;
-		h = abs(vih->bmiHeader.biHeight);
+		h = std::abs(vih->bmiHeader.biHeight);
 		arx = w * vih->bmiHeader.biYPelsPerMeter;
 		ary = h * vih->bmiHeader.biXPelsPerMeter;
-	} else if (pmt->formattype == FORMAT_VideoInfo2 || pmt->formattype == FORMAT_MPEG2_VIDEO || pmt->formattype == FORMAT_DiracVideoInfo) {
-		VIDEOINFOHEADER2* vih = (VIDEOINFOHEADER2*)pmt->pbFormat;
+	} else if ((pmt->formattype == FORMAT_VideoInfo2) || (pmt->formattype == FORMAT_MPEG2_VIDEO) || (pmt->formattype == FORMAT_DiracVideoInfo)) {
+		VIDEOINFOHEADER2* const vih{ reinterpret_cast<VIDEOINFOHEADER2*>(const_cast<void*>(static_cast<const void*>(pmt->pbFormat))) };
 		w = vih->bmiHeader.biWidth;
-		h = abs(vih->bmiHeader.biHeight);
+		h = std::abs(vih->bmiHeader.biHeight);
 		arx = vih->dwPictAspectRatioX;
 		ary = vih->dwPictAspectRatioY;
 	} else {
@@ -1004,36 +977,38 @@ bool ExtractDim(const AM_MEDIA_TYPE* pmt, int& w, int& h, int& arx, int& ary)
 	}
 
 	if (!arx || !ary) {
-		BYTE* ptr = nullptr;
-		DWORD len = 0;
+		BYTE* ptr{ nullptr };
+		DWORD len{ 0U };
 
 		if (pmt->formattype == FORMAT_MPEGVideo) {
-			ptr = ((MPEG1VIDEOINFO*)pmt->pbFormat)->bSequenceHeader;
-			len = ((MPEG1VIDEOINFO*)pmt->pbFormat)->cbSequenceHeader;
+			ptr = (reinterpret_cast<MPEG1VIDEOINFO*>(const_cast<void*>(static_cast<const void*>(pmt->pbFormat))))->bSequenceHeader;
+			len = (reinterpret_cast<MPEG1VIDEOINFO*>(const_cast<void*>(static_cast<const void*>(pmt->pbFormat))))->cbSequenceHeader;
 
-			if (ptr && len >= 8 && GETU32(ptr) == 0xb3010000) {
+			if (ptr && (len >= 8) && (GETU32(ptr) == 0xb3010000)) {
 				w = (ptr[4]<<4)|(ptr[5]>>4);
 				h = ((ptr[5]&0xf)<<8)|ptr[6];
-				float ar[] = {
+				const std::array<float, 16U> ar{
 					1.0000f,1.0000f,0.6735f,0.7031f,
 					0.7615f,0.8055f,0.8437f,0.8935f,
 					0.9157f,0.9815f,1.0255f,1.0695f,
 					1.0950f,1.1575f,1.2015f,1.0000f,
 				};
-				arx = (int)((float)w / ar[ptr[7]>>4] + 0.5);
+				arx = static_cast<int>((static_cast<float>(w) / ar[ptr[7]>>4] + 0.5));
 				ary = h;
 			}
 		} else if (pmt->formattype == FORMAT_MPEG2_VIDEO) {
-			ptr = (BYTE*)((MPEG2VIDEOINFO*)pmt->pbFormat)->dwSequenceHeader;
-			len = ((MPEG2VIDEOINFO*)pmt->pbFormat)->cbSequenceHeader;
+			ptr = reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>((reinterpret_cast<MPEG2VIDEOINFO*>(const_cast<void*>(static_cast<const void*>(pmt->pbFormat))))->dwSequenceHeader)));
+			len = (reinterpret_cast<MPEG2VIDEOINFO*>(const_cast<void*>(static_cast<const void*>(pmt->pbFormat))))->cbSequenceHeader;
 
-			if (ptr && len >= 8 && GETU32(ptr) == 0xb3010000) {
+			if (ptr && (len >= 8) && (GETU32(ptr) == 0xb3010000)) {
 				w = (ptr[4]<<4)|(ptr[5]>>4);
 				h = ((ptr[5]&0xf)<<8)|ptr[6];
-				struct {
+				struct ar_t {
 					int x, y;
-				} ar[] = {{w,h},{4,3},{16,9},{221,100},{w,h}};
-				int i = std::clamp(ptr[7]>>4, 1, 5) - 1;
+				};
+
+				std::array<ar_t, 5U> ar{{{w,h},{4,3},{16,9},{221,100},{w,h}}};
+				const int i{ static_cast<int>(std::clamp(ptr[7]>>4, 1, 5) - 1) };
 				arx = ar[i].x;
 				ary = ar[i].y;
 			}
@@ -1050,13 +1025,12 @@ bool ExtractDim(const AM_MEDIA_TYPE* pmt, int& w, int& h, int& arx, int& ary)
 	return true;
 }
 
-UINT GetExColorInfo(const AM_MEDIA_TYPE* pmt)
-{
+[[nodiscard]] UINT GetExColorInfo(const AM_MEDIA_TYPE* const pmt){
 	if (pmt) {
-		VIDEOINFOHEADER2* pVIH2 = nullptr;
+		VIDEOINFOHEADER2* pVIH2{ nullptr };
 
-		if (pmt->formattype == FORMAT_VideoInfo2 || pmt->formattype == FORMAT_MPEG2_VIDEO || pmt->formattype == FORMAT_DiracVideoInfo) {
-			pVIH2 = (VIDEOINFOHEADER2*)pmt->pbFormat;
+		if ((pmt->formattype == FORMAT_VideoInfo2) || (pmt->formattype == FORMAT_MPEG2_VIDEO) || (pmt->formattype == FORMAT_DiracVideoInfo)) {
+			pVIH2 = reinterpret_cast<VIDEOINFOHEADER2*>(const_cast<void*>(static_cast<const void*>(pmt->pbFormat)));
 
 			if (pVIH2 && (pVIH2->dwControlFlags & (AMCONTROL_USED | AMCONTROL_COLORINFO_PRESENT))) {
 				return pVIH2->dwControlFlags;
@@ -1067,17 +1041,17 @@ UINT GetExColorInfo(const AM_MEDIA_TYPE* pmt)
 	return 0;
 }
 
-bool MakeMPEG2MediaType(CMediaType& mt, BYTE* seqhdr, DWORD len, int w, int h)
-{
+[[nodiscard]] bool MakeMPEG2MediaType(CMediaType& mt, BYTE* const seqhdr, const DWORD len, const int w, const int h){
+	DWORD seqLen{ len };
 	mt = CMediaType();
 
-	if (len < 4 || GETU32(seqhdr) != 0xb3010000) {
+	if ((seqLen < 4) || (GETU32(seqhdr) != 0xb3010000)) {
 		mt.majortype					= MEDIATYPE_Video;
 		mt.subtype						= MEDIASUBTYPE_MPEG2_VIDEO;
 		mt.formattype					= FORMAT_MPEG2Video;
 
-		MPEG2VIDEOINFO* vih				= (MPEG2VIDEOINFO*)mt.AllocFormatBuffer(FIELD_OFFSET(MPEG2VIDEOINFO, dwSequenceHeader));
-		memset(mt.Format(), 0, mt.FormatLength());
+		MPEG2VIDEOINFO* const vih{ reinterpret_cast<MPEG2VIDEOINFO*>(const_cast<void*>(static_cast<const void*>(mt.AllocFormatBuffer(FIELD_OFFSET(MPEG2VIDEOINFO, dwSequenceHeader))))) };
+		std::memset(mt.Format(), 0, mt.FormatLength());
 		vih->hdr.bmiHeader.biSize		= sizeof(vih->hdr.bmiHeader);
 		vih->hdr.bmiHeader.biWidth		= w;
 		vih->hdr.bmiHeader.biHeight		= h;
@@ -1090,25 +1064,25 @@ bool MakeMPEG2MediaType(CMediaType& mt, BYTE* seqhdr, DWORD len, int w, int h)
 		return true;
 	}
 
-	BYTE* seqhdr_ext = nullptr;
-	BYTE* seqhdr_end = seqhdr + 7;
+	BYTE* seqhdr_ext{ nullptr };
+	BYTE* seqhdr_end{ seqhdr + 7 };
 
-	while (seqhdr_end < (seqhdr + len - 6)) {
+	while (seqhdr_end < (seqhdr + seqLen - 6)) {
 		if (GETU32(seqhdr_end) == 0xb5010000) {
 			seqhdr_ext = seqhdr_end;
 			seqhdr_end += 10;
-			len = (DWORD)(seqhdr_end - seqhdr);
+			seqLen = static_cast<DWORD>((seqhdr_end - seqhdr));
 			break;
 		}
-		seqhdr_end++;
+		++seqhdr_end;
 	}
 
 	mt.majortype					= MEDIATYPE_Video;
 	mt.subtype						= MEDIASUBTYPE_MPEG2_VIDEO;
 	mt.formattype					= FORMAT_MPEG2Video;
 
-	MPEG2VIDEOINFO* vih				= (MPEG2VIDEOINFO*)mt.AllocFormatBuffer(FIELD_OFFSET(MPEG2VIDEOINFO, dwSequenceHeader) + len);
-	memset(mt.Format(), 0, mt.FormatLength());
+	MPEG2VIDEOINFO* const vih{ reinterpret_cast<MPEG2VIDEOINFO*>(const_cast<void*>(static_cast<const void*>(mt.AllocFormatBuffer(FIELD_OFFSET(MPEG2VIDEOINFO, dwSequenceHeader) + seqLen)))) };
+	std::memset(mt.Format(), 0, mt.FormatLength());
 	vih->hdr.bmiHeader.biSize		= sizeof(vih->hdr.bmiHeader);
 	vih->hdr.bmiHeader.biWidth		= w;
 	vih->hdr.bmiHeader.biHeight		= h;
@@ -1117,23 +1091,23 @@ bool MakeMPEG2MediaType(CMediaType& mt, BYTE* seqhdr, DWORD len, int w, int h)
 	vih->hdr.bmiHeader.biSizeImage	= DIBSIZE(vih->hdr.bmiHeader);
 
 
-	BYTE* pSequenceHeader		= (BYTE*)vih->dwSequenceHeader;
-	memcpy(pSequenceHeader, seqhdr, len);
-	vih->cbSequenceHeader		= len;
+	BYTE* const pSequenceHeader{ reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(vih->dwSequenceHeader))) };
+	std::memcpy(pSequenceHeader, seqhdr, seqLen);
+	vih->cbSequenceHeader		= seqLen;
 
-	static DWORD profile[8] = {
+	static const std::array<DWORD, 8U> profile{
 		0, AM_MPEG2Profile_High, AM_MPEG2Profile_SpatiallyScalable, AM_MPEG2Profile_SNRScalable,
 		AM_MPEG2Profile_Main, AM_MPEG2Profile_Simple, 0, 0
 	};
 
-	static DWORD level[16] = {
+	static const std::array<DWORD, 16U> level{
 		0, 0, 0, 0,
 		AM_MPEG2Level_High, 0, AM_MPEG2Level_High1440, 0,
 		AM_MPEG2Level_Main, 0, AM_MPEG2Level_Low, 0,
 		0, 0, 0, 0
 	};
 
-	if (seqhdr_ext && (seqhdr_ext[4] & 0xf0) == 0x10) {
+	if (seqhdr_ext && ((seqhdr_ext[4] & 0xf0) == 0x10)) {
 		vih->dwProfile	= profile[seqhdr_ext[4] & 0x07];
 		vih->dwLevel	= level[seqhdr_ext[5] >> 4];
 	}
@@ -1141,8 +1115,7 @@ bool MakeMPEG2MediaType(CMediaType& mt, BYTE* seqhdr, DWORD len, int w, int h)
 	return true;
 }
 
-bool CreateFilter(CStringW DisplayName, IBaseFilter** ppBF, CStringW& FriendlyName)
-{
+[[nodiscard]] bool CreateFilter(const CStringW DisplayName, IBaseFilter** const ppBF, CStringW& FriendlyName){
 	if (!ppBF) {
 		return false;
 	}
@@ -1159,33 +1132,32 @@ bool CreateFilter(CStringW DisplayName, IBaseFilter** ppBF, CStringW& FriendlyNa
 		return false;
 	}
 
-	if (FAILED(pMoniker->BindToObject(pBindCtx, 0, IID_IBaseFilter, (void**)ppBF)) || !*ppBF) {
+	if ((FAILED(pMoniker->BindToObject(pBindCtx, 0, IID_IBaseFilter, reinterpret_cast<void**>(const_cast<void*>(static_cast<const void*>(ppBF)))))) || !*ppBF) {
 		return false;
 	}
 
 	CComPtr<IPropertyBag> pPB;
 	CComVariant var;
-	if (SUCCEEDED(pMoniker->BindToStorage(pBindCtx, 0, IID_IPropertyBag, (void**)&pPB))
-			&& SUCCEEDED(pPB->Read(CComBSTR(L"FriendlyName"), &var, nullptr))) {
+	if ((SUCCEEDED(pMoniker->BindToStorage(pBindCtx, 0, IID_IPropertyBag, reinterpret_cast<void**>(const_cast<void*>(static_cast<const void*>(&pPB))))))
+			&& (SUCCEEDED(pPB->Read(CComBSTR(L"FriendlyName"), &var, nullptr)))) {
 		FriendlyName = var.bstrVal;
 	}
 
 	return true;
 }
 
-bool HasMediaType(IFilterGraph *pFilterGraph, const GUID &mediaType)
-{
+[[nodiscard]] bool HasMediaType(IFilterGraph * const pFilterGraph, const GUID &mediaType){
 	CheckPointer(pFilterGraph, false);
-	bool bFound = false;
+	bool bFound{ false };
 
 	BeginEnumFilters(pFilterGraph, pEF, pBF)
 		BeginEnumPins(pBF, pEP, pPin)
 			PIN_DIRECTION dir;
-			if (SUCCEEDED(pPin->QueryDirection(&dir)) && dir == PINDIR_OUTPUT) {
+			if ((SUCCEEDED(pPin->QueryDirection(&dir))) && (dir == PINDIR_OUTPUT)) {
 				CComPtr<IPin> pPinConnectedTo;
 				if (SUCCEEDED(pPin->ConnectedTo(&pPinConnectedTo))) {
 					BeginEnumMediaTypes(pPin, pEM, pmt)
-						if (pmt->majortype == mediaType || pmt->subtype == mediaType) {
+						if ((pmt->majortype == mediaType) || (pmt->subtype == mediaType)) {
 							bFound = true;
 							break;
 						}
@@ -1204,8 +1176,7 @@ bool HasMediaType(IFilterGraph *pFilterGraph, const GUID &mediaType)
 	return bFound;
 }
 
-IBaseFilter* AppendFilter(IPin* pPin, IMoniker* pMoniker, IGraphBuilder* pGB)
-{
+[[nodiscard]] IBaseFilter* AppendFilter(IPin* const pPin, IMoniker* const pMoniker, IGraphBuilder* const pGB){
 	do {
 		if (!pPin || !pMoniker || !pGB) {
 			break;
@@ -1214,7 +1185,7 @@ IBaseFilter* AppendFilter(IPin* pPin, IMoniker* pMoniker, IGraphBuilder* pGB)
 		{
 			CComPtr<IPin> pPinTo;
 			PIN_DIRECTION dir;
-			if (FAILED(pPin->QueryDirection(&dir)) || dir != PINDIR_OUTPUT || SUCCEEDED(pPin->ConnectedTo(&pPinTo))) {
+			if ((FAILED(pPin->QueryDirection(&dir))) || (dir != PINDIR_OUTPUT) || (SUCCEEDED(pPin->ConnectedTo(&pPinTo)))) {
 				break;
 			}
 		}
@@ -1223,7 +1194,7 @@ IBaseFilter* AppendFilter(IPin* pPin, IMoniker* pMoniker, IGraphBuilder* pGB)
 		CreateBindCtx(0, &pBindCtx);
 
 		CComPtr<IPropertyBag> pPB;
-		if (FAILED(pMoniker->BindToStorage(pBindCtx, 0, IID_IPropertyBag, (void**)&pPB))) {
+		if (FAILED(pMoniker->BindToStorage(pBindCtx, 0, IID_IPropertyBag, reinterpret_cast<void**>(const_cast<void*>(static_cast<const void*>(&pPB)))))) {
 			break;
 		}
 
@@ -1233,7 +1204,7 @@ IBaseFilter* AppendFilter(IPin* pPin, IMoniker* pMoniker, IGraphBuilder* pGB)
 		}
 
 		CComPtr<IBaseFilter> pBF;
-		if (FAILED(pMoniker->BindToObject(pBindCtx, 0, IID_IBaseFilter, (void**)&pBF)) || !pBF) {
+		if ((FAILED(pMoniker->BindToObject(pBindCtx, 0, IID_IBaseFilter, reinterpret_cast<void**>(const_cast<void*>(static_cast<const void*>(&pBF)))))) || !pBF) {
 			break;
 		}
 
@@ -1243,7 +1214,7 @@ IBaseFilter* AppendFilter(IPin* pPin, IMoniker* pMoniker, IGraphBuilder* pGB)
 
 		BeginEnumPins(pBF, pEP, pPinTo) {
 			PIN_DIRECTION dir;
-			if (FAILED(pPinTo->QueryDirection(&dir)) || dir != PINDIR_INPUT) {
+			if ((FAILED(pPinTo->QueryDirection(&dir))) || (dir != PINDIR_INPUT)) {
 				continue;
 			}
 
@@ -1259,8 +1230,7 @@ IBaseFilter* AppendFilter(IPin* pPin, IMoniker* pMoniker, IGraphBuilder* pGB)
 	return nullptr;
 }
 
-CStringW GetFriendlyName(CStringW DisplayName)
-{
+[[nodiscard]] CStringW GetFriendlyName(const CStringW DisplayName) {
 	CStringW FriendlyName;
 
 	CComPtr<IBindCtx> pBindCtx;
@@ -1274,8 +1244,8 @@ CStringW GetFriendlyName(CStringW DisplayName)
 
 	CComPtr<IPropertyBag> pPB;
 	CComVariant var;
-	if (SUCCEEDED(pMoniker->BindToStorage(pBindCtx, 0, IID_IPropertyBag, (void**)&pPB))
-			&& SUCCEEDED(pPB->Read(CComBSTR(L"FriendlyName"), &var, nullptr))) {
+	if ((SUCCEEDED(pMoniker->BindToStorage(pBindCtx, 0, IID_IPropertyBag, reinterpret_cast<void**>(const_cast<void*>(static_cast<const void*>(&pPB))))))
+			&& (SUCCEEDED(pPB->Read(CComBSTR(L"FriendlyName"), &var, nullptr)))) {
 		FriendlyName = var.bstrVal;
 	}
 
@@ -1290,14 +1260,13 @@ struct ExternalObject {
 
 static std::list<ExternalObject> s_extobjs;
 
-HRESULT LoadExternalObject(LPCWSTR path, REFCLSID clsid, REFIID iid, void** ppv)
-{
+[[nodiscard]] HRESULT LoadExternalObject(const LPCWSTR path, REFCLSID clsid, REFIID iid, void** const ppv){
 	CheckPointer(ppv, E_POINTER);
 
-	CStringW fullpath = MakeFullPath(path);
+	const CStringW fullpath{ MakeFullPath(path) };
 
-	HINSTANCE hInst = nullptr;
-	bool fFound = false;
+	HINSTANCE hInst{ nullptr };
+	bool fFound{ false };
 
 	for (const auto& eo : s_extobjs) {
 		if (!eo.path.CompareNoCase(fullpath)) {
@@ -1307,18 +1276,18 @@ HRESULT LoadExternalObject(LPCWSTR path, REFCLSID clsid, REFIID iid, void** ppv)
 		}
 	}
 
-	HRESULT hr = E_FAIL;
+	HRESULT hr{ static_cast<HRESULT>(E_FAIL) };
 
 	if (!hInst) {
 		hInst = CoLoadLibrary(CComBSTR(fullpath), TRUE);
 	}
 	if (hInst) {
-		typedef HRESULT (__stdcall * PDllGetClassObject)(REFCLSID rclsid, REFIID riid, LPVOID* ppv);
-		PDllGetClassObject p = (PDllGetClassObject)GetProcAddress(hInst, "DllGetClassObject");
+		using PDllGetClassObject = HRESULT (__stdcall *)(REFCLSID rclsid, REFIID riid, LPVOID* ppv);
+		const PDllGetClassObject p{ reinterpret_cast<PDllGetClassObject>(::GetProcAddress(hInst, "DllGetClassObject")) };
 
 		if (p && FAILED(hr = p(clsid, iid, ppv))) {
 			CComPtr<IClassFactory> pCF;
-			if (SUCCEEDED(hr = p(clsid, __uuidof(IClassFactory), (void**)&pCF))) {
+			if (SUCCEEDED(hr = p(clsid, __uuidof(IClassFactory), reinterpret_cast<void**>(const_cast<void*>(static_cast<const void*>(&pCF)))))) {
 				hr = pCF->CreateInstance(nullptr, iid, ppv);
 			}
 		}
@@ -1340,43 +1309,39 @@ HRESULT LoadExternalObject(LPCWSTR path, REFCLSID clsid, REFIID iid, void** ppv)
 	return hr;
 }
 
-HRESULT LoadExternalFilter(LPCWSTR path, REFCLSID clsid, IBaseFilter** ppBF)
-{
-	return LoadExternalObject(path, clsid, __uuidof(IBaseFilter), (void**)ppBF);
+[[nodiscard]] HRESULT LoadExternalFilter(const LPCWSTR path, REFCLSID clsid, IBaseFilter** const ppBF){
+	return LoadExternalObject(path, clsid, __uuidof(IBaseFilter), reinterpret_cast<void**>(const_cast<void*>(static_cast<const void*>(ppBF))));
 }
 
-HRESULT LoadExternalPropertyPage(IPersist* pP, REFCLSID clsid, IPropertyPage** ppPP)
-{
-	CLSID clsid2 = GUID_NULL;
+[[nodiscard]] HRESULT LoadExternalPropertyPage(IPersist* const pP, REFCLSID clsid, IPropertyPage** const ppPP){
+	CLSID clsid2{ GUID_NULL };
 	if (FAILED(pP->GetClassID(&clsid2))) {
 		return E_FAIL;
 	}
 
 	for (const auto& eo : s_extobjs) {
 		if (eo.clsid == clsid2) {
-			return LoadExternalObject(eo.path, clsid, __uuidof(IPropertyPage), (void**)ppPP);
+			return LoadExternalObject(eo.path, clsid, __uuidof(IPropertyPage), reinterpret_cast<void**>(const_cast<void*>(static_cast<const void*>(ppPP))));
 		}
 	}
 
 	return E_FAIL;
 }
 
-void UnloadExternalObjects()
-{
+void UnloadExternalObjects() {
 	for (auto& eo : s_extobjs) {
 		CoFreeLibrary(eo.hInst);
 	}
 	s_extobjs.clear();
 }
 
-CStringW MakeFullPath(LPCWSTR path)
-{
-	CStringW full(path);
+[[nodiscard]] CStringW MakeFullPath(const LPCWSTR path) {
+	CStringW full{path};
 	full.Replace('/', '\\');
 
-	CStringW base = GetProgramPath();
+	CStringW base{ GetProgramPath() };
 
-	if (full.GetLength() >= 2 && full[0] == '\\' && full[1] != '\\') {
+	if ((full.GetLength() >= 2) && (full[0] == '\\') && (full[1] != '\\')) {
 		StripToRoot(base);
 		full = base + full.Mid(1);
 	} else if (full.Find(L":\\") < 0) {
@@ -1384,28 +1349,28 @@ CStringW MakeFullPath(LPCWSTR path)
 		full = base + L"\\" + full;
 	}
 
-	CStringW c = GetFullCannonFilePath(full);
+	const CStringW c{ GetFullCannonFilePath(full) };
 	return c;
 }
 
 
 bool IsLikelyFilePath(const CStringW& str) // simple file system path detector
 {
-	auto IsLatin = [](wchar_t ch) { return (ch >= 'A' && ch <= 'Z' || ch >= 'a' && ch <= 'z'); };
+	auto IsLatin { [](wchar_t ch) { return (((ch >= 'A') && (ch <= 'Z')) || ((ch >= 'a') && (ch <= 'z'))); } };
 
 	if (str.GetLength() >= 4) {
 		// local file path 'x:\'
-		if (str[1] == ':' && str[2] == '\\' && IsLatin(str[0])) {
+		if ((str[1] == ':') && (str[2] == '\\') && IsLatin(str[0])) {
 			return true;
 		}
 
-		if (str.GetLength() >= 7 && str[0] == '\\' && str[1] == '\\') {
+		if ((str.GetLength() >= 7) && (str[0] == '\\') && (str[1] == '\\')) {
 			// net file path '\\servername'
-			if (IsLatin(str[2]) || str[2] == '-' || str[2] >= '0' && str[2] <= '9') {
+			if (IsLatin(str[2]) || (str[2] == '-') || ((str[2] >= '0') && (str[2] <= '9'))) {
 				return true;
 			}
 			// local file path with prefix '\\?\x:\'
-			if (str[2] == '?' && str[3] == '\\' && str[5] == ':' && str[6] == '\\' && IsLatin(str[4])) {
+			if ((str[2] == '?') && (str[3] == '\\') && (str[5] == ':') && (str[6] == '\\') && IsLatin(str[4])) {
 				return true;
 			}
 		}
@@ -1416,25 +1381,21 @@ bool IsLikelyFilePath(const CStringW& str) // simple file system path detector
 
 //
 
-GUID GUIDFromCString(CStringW str)
-{
-	GUID guid = GUID_NULL;
-	HRESULT hr = CLSIDFromString(CComBSTR(str), &guid);
+[[nodiscard]] GUID GUIDFromCString(const CStringW str) {
+	GUID guid{ GUID_NULL };
+	[[maybe_unused]] const HRESULT hr{ static_cast<HRESULT>(CLSIDFromString(CComBSTR(str), &guid)) };
 	//ASSERT(SUCCEEDED(hr));
-	UNREFERENCED_PARAMETER(hr);
 	return guid;
 }
 
-HRESULT GUIDFromCString(CStringW str, GUID& guid)
-{
+[[nodiscard]] HRESULT GUIDFromCString(const CStringW str, GUID& guid) {
 	guid = GUID_NULL;
 	return CLSIDFromString(CComBSTR(str), &guid);
 }
 
-CStringW CStringFromGUID(const GUID& guid)
-{
+[[nodiscard]] CStringW CStringFromGUID(const GUID& guid) {
 	CStringW str;
-	int ret = StringFromGUID2(guid, str.GetBuffer(39), 39);
+	const int ret{ static_cast<int>(StringFromGUID2(guid, str.GetBuffer(39), 39)) };
 	if (ret) {
 		str.ReleaseBufferSetLength(ret - 1);
 	} else {
@@ -1443,87 +1404,85 @@ CStringW CStringFromGUID(const GUID& guid)
 	return str;
 }
 
-GUID GetMediaSubtypeGUID(const DWORD fourcc)
-{
-	GUID mediasubtype = { fourcc, 0x0000, 0x0010, 0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71 };
+[[nodiscard]] GUID GetMediaSubtypeGUID(const DWORD fourcc) {
+	const GUID mediasubtype { fourcc, 0x0000, 0x0010, 0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71 };
 	return mediasubtype;
 }
 
-bool GetMediaSubtypeFourcc(const GUID& subtype, DWORD& fourcc)
-{
-	if (memcmp(&subtype.Data2, &MEDIASUBTYPE_YUY2.Data2, sizeof(GUID) - sizeof(GUID::Data1)) == 0) {
+[[nodiscard]] bool GetMediaSubtypeFourcc(const GUID& subtype, DWORD& fourcc) {
+	if (std::memcmp(&subtype.Data2, &MEDIASUBTYPE_YUY2.Data2, sizeof(GUID) - sizeof(GUID::Data1)) == 0) {
 		fourcc = subtype.Data1;
 		return true;
 	}
 	return false;
 }
 
-int MakeAACInitData(BYTE* pData, int profile, int freq, int channels)
-{
+[[nodiscard]] int MakeAACInitData(BYTE* const pData, const int profile, const int freq, const int channels) {
 	int srate_idx;
+	int sampleRate{ freq };
 
-	if (92017 <= freq) {
+	if (92017 <= sampleRate) {
 		srate_idx = 0;
-	} else if (75132 <= freq) {
+	} else if (75132 <= sampleRate) {
 		srate_idx = 1;
-	} else if (55426 <= freq) {
+	} else if (55426 <= sampleRate) {
 		srate_idx = 2;
-	} else if (46009 <= freq) {
+	} else if (46009 <= sampleRate) {
 		srate_idx = 3;
-	} else if (37566 <= freq) {
+	} else if (37566 <= sampleRate) {
 		srate_idx = 4;
-	} else if (27713 <= freq) {
+	} else if (27713 <= sampleRate) {
 		srate_idx = 5;
-	} else if (23004 <= freq) {
+	} else if (23004 <= sampleRate) {
 		srate_idx = 6;
-	} else if (18783 <= freq) {
+	} else if (18783 <= sampleRate) {
 		srate_idx = 7;
-	} else if (13856 <= freq) {
+	} else if (13856 <= sampleRate) {
 		srate_idx = 8;
-	} else if (11502 <= freq) {
+	} else if (11502 <= sampleRate) {
 		srate_idx = 9;
-	} else if (9391 <= freq) {
+	} else if (9391 <= sampleRate) {
 		srate_idx = 10;
 	} else {
 		srate_idx = 11;
 	}
 
-	pData[0] = ((abs(profile) + 1) << 3) | ((srate_idx & 0xe) >> 1);
+	pData[0] = ((std::abs(profile) + 1) << 3) | ((srate_idx & 0xe) >> 1);
 	pData[1] = ((srate_idx & 0x1) << 7) | (channels << 3);
 
-	int ret = 2;
+	int ret{ 2 };
 
 	if (profile < 0) {
-		freq *= 2;
+		sampleRate *= 2;
 
-		if (92017 <= freq) {
+		if (92017 <= sampleRate) {
 			srate_idx = 0;
-		} else if (75132 <= freq) {
+		} else if (75132 <= sampleRate) {
 			srate_idx = 1;
-		} else if (55426 <= freq) {
+		} else if (55426 <= sampleRate) {
 			srate_idx = 2;
-		} else if (46009 <= freq) {
+		} else if (46009 <= sampleRate) {
 			srate_idx = 3;
-		} else if (37566 <= freq) {
+		} else if (37566 <= sampleRate) {
 			srate_idx = 4;
-		} else if (27713 <= freq) {
+		} else if (27713 <= sampleRate) {
 			srate_idx = 5;
-		} else if (23004 <= freq) {
+		} else if (23004 <= sampleRate) {
 			srate_idx = 6;
-		} else if (18783 <= freq) {
+		} else if (18783 <= sampleRate) {
 			srate_idx = 7;
-		} else if (13856 <= freq) {
+		} else if (13856 <= sampleRate) {
 			srate_idx = 8;
-		} else if (11502 <= freq) {
+		} else if (11502 <= sampleRate) {
 			srate_idx = 9;
-		} else if (9391 <= freq) {
+		} else if (9391 <= sampleRate) {
 			srate_idx = 10;
 		} else {
 			srate_idx = 11;
 		}
 
 		pData[2] = 0x2B7>>3;
-		pData[3] = (BYTE)((0x2B7<<5) | 5);
+		pData[3] = static_cast<BYTE>(((0x2B7<<5) | 5));
 		pData[4] = (1<<7) | (srate_idx<<3);
 
 		ret = 5;
@@ -1534,12 +1493,11 @@ int MakeAACInitData(BYTE* pData, int profile, int freq, int channels)
 
 // filter registration helpers
 
-bool DeleteRegKey(LPCWSTR pszKey, LPCWSTR pszSubkey)
-{
-	bool bOK = false;
+[[nodiscard]] bool DeleteRegKey(const LPCWSTR pszKey, const LPCWSTR pszSubkey) {
+	bool bOK{ false };
 
 	HKEY hKey;
-	LONG ec = ::RegOpenKeyExW(HKEY_CLASSES_ROOT, pszKey, 0, KEY_ALL_ACCESS, &hKey);
+	LONG ec{ static_cast<LONG>(::RegOpenKeyExW(HKEY_CLASSES_ROOT, pszKey, 0, KEY_ALL_ACCESS, &hKey)) };
 	if (ec == ERROR_SUCCESS) {
 		if (pszSubkey != 0) {
 			ec = ::RegDeleteKeyW(hKey, pszSubkey);
@@ -1553,22 +1511,21 @@ bool DeleteRegKey(LPCWSTR pszKey, LPCWSTR pszSubkey)
 	return bOK;
 }
 
-bool SetRegKeyValue(LPCWSTR pszKey, LPCWSTR pszSubkey, LPCWSTR pszValueName, LPCWSTR pszValue)
-{
-	bool bOK = false;
+[[nodiscard]] bool SetRegKeyValue(const LPCWSTR pszKey, const LPCWSTR pszSubkey, const LPCWSTR pszValueName, const LPCWSTR pszValue) {
+	bool bOK{ false };
 
-	CStringW szKey(pszKey);
+	CStringW szKey{pszKey};
 	if (pszSubkey != 0) {
 		szKey += CStringW(L"\\") + pszSubkey;
 	}
 
 	HKEY hKey;
-	LONG ec = ::RegCreateKeyExW(HKEY_CLASSES_ROOT, szKey, 0, 0, REG_OPTION_NON_VOLATILE, KEY_ALL_ACCESS, 0, &hKey, 0);
+	LONG ec{ static_cast<LONG>(::RegCreateKeyExW(HKEY_CLASSES_ROOT, szKey, 0, 0, REG_OPTION_NON_VOLATILE, KEY_ALL_ACCESS, 0, &hKey, 0)) };
 	if (ec == ERROR_SUCCESS) {
 		if (pszValue != 0) {
 			ec = ::RegSetValueExW(hKey, pszValueName, 0, REG_SZ,
 								 reinterpret_cast<BYTE*>(const_cast<LPWSTR>(pszValue)),
-								 (DWORD)(wcslen(pszValue) + 1) * sizeof(WCHAR));
+								 static_cast<DWORD>((std::wcslen(pszValue) + 1))* sizeof(WCHAR));
 		}
 
 		bOK = (ec == ERROR_SUCCESS);
@@ -1579,16 +1536,14 @@ bool SetRegKeyValue(LPCWSTR pszKey, LPCWSTR pszSubkey, LPCWSTR pszValueName, LPC
 	return bOK;
 }
 
-bool SetRegKeyValue(LPCWSTR pszKey, LPCWSTR pszSubkey, LPCWSTR pszValue)
-{
+[[nodiscard]] bool SetRegKeyValue(const LPCWSTR pszKey, const LPCWSTR pszSubkey, const LPCWSTR pszValue) {
 	return SetRegKeyValue(pszKey, pszSubkey, 0, pszValue);
 }
 
-void RegisterSourceFilter(const CLSID& clsid, const GUID& subtype2, LPCWSTR chkbytes, LPCWSTR ext, ...)
-{
-	CStringW null = CStringFromGUID(GUID_NULL);
-	CStringW majortype = CStringFromGUID(MEDIATYPE_Stream);
-	CStringW subtype = CStringFromGUID(subtype2);
+void RegisterSourceFilter(const CLSID& clsid, const GUID& subtype2, const LPCWSTR chkbytes, const LPCWSTR ext, ...) {
+	const CStringW null{ CStringFromGUID(GUID_NULL) };
+	const CStringW majortype{ CStringFromGUID(MEDIATYPE_Stream) };
+	const CStringW subtype{ CStringFromGUID(subtype2) };
 
 	SetRegKeyValue(L"Media Type\\" + majortype, subtype, L"0", chkbytes);
 	SetRegKeyValue(L"Media Type\\" + majortype, subtype, L"Source Filter", CStringFromGUID(clsid));
@@ -1597,19 +1552,20 @@ void RegisterSourceFilter(const CLSID& clsid, const GUID& subtype2, LPCWSTR chkb
 
 	va_list marker;
 	va_start(marker, ext);
-	for (; ext; ext = va_arg(marker, LPCWSTR)) {
-		DeleteRegKey(L"Media Type\\Extensions", ext);
+	LPCWSTR extName{ ext };
+	for (; extName; extName = va_arg(marker, LPCWSTR)) {
+		DeleteRegKey(L"Media Type\\Extensions", extName);
 	}
 	va_end(marker);
 }
 
-void RegisterSourceFilter(const CLSID& clsid, const GUID& subtype2, const std::vector<LPCWSTR>& chkbytes, LPCWSTR ext, ...)
+void RegisterSourceFilter(const CLSID& clsid, const GUID& subtype2, const std::vector<LPCWSTR>& chkbytes, const LPCWSTR ext, ...)
 {
-	CStringW null = CStringFromGUID(GUID_NULL);
-	CStringW majortype = CStringFromGUID(MEDIATYPE_Stream);
-	CStringW subtype = CStringFromGUID(subtype2);
+	const CStringW null{ CStringFromGUID(GUID_NULL) };
+	const CStringW majortype{ CStringFromGUID(MEDIATYPE_Stream) };
+	const CStringW subtype{ CStringFromGUID(subtype2) };
 
-	for (unsigned i = 0; i < chkbytes.size(); i++) {
+	for (unsigned i{ 0U }; i < chkbytes.size(); ++i) {
 		CStringW idx;
 		idx.Format(L"%u", i);
 		SetRegKeyValue(L"Media Type\\" + majortype, subtype, idx, chkbytes[i]);
@@ -1621,22 +1577,21 @@ void RegisterSourceFilter(const CLSID& clsid, const GUID& subtype2, const std::v
 
 	va_list marker;
 	va_start(marker, ext);
-	for (; ext; ext = va_arg(marker, LPCWSTR)) {
-		DeleteRegKey(L"Media Type\\Extensions", ext);
+	LPCWSTR extName{ ext };
+	for (; extName; extName = va_arg(marker, LPCWSTR)) {
+		DeleteRegKey(L"Media Type\\Extensions", extName);
 	}
 	va_end(marker);
 }
 
 
-void UnRegisterSourceFilter(const GUID& subtype)
-{
+void UnRegisterSourceFilter(const GUID& subtype) {
 	DeleteRegKey(L"Media Type\\" + CStringFromGUID(MEDIATYPE_Stream), CStringFromGUID(subtype));
 }
 
-CStringW DVDtimeToString(const DVD_HMSF_TIMECODE dvd_tc, bool showZeroHours)
-{
+[[nodiscard]] CStringW DVDtimeToString(const DVD_HMSF_TIMECODE dvd_tc, const bool showZeroHours) {
 	CStringW str;
-	if (dvd_tc.bHours > 0 || showZeroHours) {
+	if ((dvd_tc.bHours > 0) || showZeroHours) {
 		str.Format(L"%02d:%02d:%02d", dvd_tc.bHours, dvd_tc.bMinutes, dvd_tc.bSeconds);
 	} else {
 		str.Format(L"%02d:%02d", dvd_tc.bMinutes, dvd_tc.bSeconds);
@@ -1644,38 +1599,35 @@ CStringW DVDtimeToString(const DVD_HMSF_TIMECODE dvd_tc, bool showZeroHours)
 	return str;
 }
 
-REFERENCE_TIME StringToReftime(LPCWSTR strVal)
-{
-	REFERENCE_TIME	rt			= 0;
-	int				lHour		= 0;
-	int				lMinute		= 0;
-	int				lSecond		= 0;
-	int				lMillisec	= 0;
+[[nodiscard]] REFERENCE_TIME StringToReftime(const LPCWSTR strVal) {
+	REFERENCE_TIME rt{ 0 };
+	int			 lHour{ 0 };
+	int			 lMinute{ 0 };
+	int			 lSecond{ 0 };
+	int			 lMillisec{ 0 };
 
-	if (swscanf_s(strVal, L"%02d:%02d:%02d.%03d", &lHour, &lMinute, &lSecond, &lMillisec) == 4
-			|| swscanf_s(strVal, L"%02d:%02d:%02d,%03d", &lHour, &lMinute, &lSecond, &lMillisec) == 4) {
+	if ((::swscanf_s(strVal, L"%02d:%02d:%02d.%03d", &lHour, &lMinute, &lSecond, &lMillisec) == 4)
+			|| (::swscanf_s(strVal, L"%02d:%02d:%02d,%03d", &lHour, &lMinute, &lSecond, &lMillisec) == 4)) {
 		rt = ((((lHour * 60) + lMinute) * 60 + lSecond) * MILLISECONDS + lMillisec) * (UNITS/MILLISECONDS);
 	}
 
 	return rt;
 }
 
-REFERENCE_TIME StringToReftime2(LPCWSTR strVal)
-{
-	REFERENCE_TIME	rt			= 0;
-	int				lHour		= 0;
-	int				lMinute		= 0;
-	int				lSecond		= 0;
+[[nodiscard]] REFERENCE_TIME StringToReftime2(const LPCWSTR strVal) {
+	REFERENCE_TIME rt{ 0 };
+	int			 lHour{ 0 };
+	int			 lMinute{ 0 };
+	int			 lSecond{ 0 };
 
-	if (swscanf_s (strVal, L"%02d:%02d:%02d", &lHour, &lMinute, &lSecond) == 3) {
+	if (::swscanf_s(strVal, L"%02d:%02d:%02d", &lHour, &lMinute, &lSecond) == 3) {
 		rt = (((lHour * 60) + lMinute) * 60 + lSecond) * UNITS;
 	}
 
 	return rt;
 }
 
-void TraceFilterInfo(IBaseFilter* pBF)
-{
+void TraceFilterInfo(IBaseFilter* const pBF){
 	FILTER_INFO Info;
 	if (SUCCEEDED (pBF->QueryFilterInfo(&Info))) {
 		DLog(L" === Filter info : %s", Info.achName);
@@ -1688,14 +1640,13 @@ void TraceFilterInfo(IBaseFilter* pBF)
 	}
 }
 
-void TracePinInfo(IPin* pPin)
-{
+void TracePinInfo(IPin* const pPin){
 	PIN_INFO		PinInfo;
 	FILTER_INFO		ConnectedFilterInfo;
 	PIN_INFO		ConnectedInfo;
 	CComPtr<IPin>	pConnected;
-	memset (&ConnectedInfo, 0, sizeof(ConnectedInfo));
-	memset (&ConnectedFilterInfo, 0, sizeof(ConnectedFilterInfo));
+	std::memset(&ConnectedInfo, 0, sizeof(ConnectedInfo));
+	std::memset(&ConnectedFilterInfo, 0, sizeof(ConnectedFilterInfo));
 	if (SUCCEEDED (pPin->ConnectedTo  (&pConnected))) {
 		pConnected->QueryPinInfo (&ConnectedInfo);
 		ConnectedInfo.pFilter->QueryFilterInfo(&ConnectedFilterInfo);
@@ -1711,7 +1662,7 @@ void TracePinInfo(IPin* pPin)
 	PinInfo.pFilter->Release();
 }
 
-const wchar_t *StreamTypeToName(PES_STREAM_TYPE _Type)
+const wchar_t *StreamTypeToName(const PES_STREAM_TYPE _Type)
 {
 	switch (_Type) {
 		case VIDEO_STREAM_MPEG1:
@@ -1754,28 +1705,31 @@ const wchar_t *StreamTypeToName(PES_STREAM_TYPE _Type)
 	return nullptr;
 }
 
-unsigned int lav_xiphlacing(unsigned char *s, unsigned int v)
+unsigned int lav_xiphlacing(unsigned char* const s, const unsigned int v)
 {
-	unsigned int n = 0;
+	unsigned int n{ 0U };
+	unsigned int remaining{ v };
+	unsigned char* p{ s };
 
-	while (v >= 0xff) {
-		*s++ = 0xff;
-		v -= 0xff;
-		n++;
+	while (remaining >= 0xff) {
+		*p++ = 0xff;
+		remaining -= 0xff;
+		++n;
 	}
-	*s = v;
-	n++;
+	*p = remaining;
+	++n;
 	return n;
 }
 
-void getExtraData(const BYTE *format, const GUID *formattype, const ULONG formatlen, BYTE *extra, unsigned int *extralen)
+void getExtraData(const BYTE* const format, const GUID* const formattype, const ULONG formatlen, BYTE* const extra, unsigned int* const extralen)
 {
 	// code from LAV ...
-	const BYTE *extraposition = nullptr;
-	ULONG extralength = 0;
+	BYTE* extraPtr{ extra };
+	const BYTE* extraposition{ nullptr };
+	ULONG extralength{ 0U };
 	if (*formattype == FORMAT_WaveFormatEx) {
-		const auto wfex = (WAVEFORMATEX *)format;
-		if (wfex->wFormatTag == WAVE_FORMAT_EXTENSIBLE && formatlen >= sizeof(WAVEFORMATEXTENSIBLE)) {
+		const WAVEFORMATEX* const wfex{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(format))) };
+		if ((wfex->wFormatTag == WAVE_FORMAT_EXTENSIBLE) && (formatlen >= sizeof(WAVEFORMATEXTENSIBLE))) {
 			extraposition = format + sizeof(WAVEFORMATEXTENSIBLE);
 			// Protected against over-reads
 			extralength = formatlen - sizeof(WAVEFORMATEXTENSIBLE);
@@ -1785,58 +1739,61 @@ void getExtraData(const BYTE *format, const GUID *formattype, const ULONG format
 			extralength = formatlen - sizeof(WAVEFORMATEX);
 		}
 	} else if (*formattype == FORMAT_VorbisFormat2) {
-		VORBISFORMAT2 *vf2 = (VORBISFORMAT2 *)format;
-		unsigned offset = 1;
-		if (extra) {
-			*extra = 2;
-			offset += lav_xiphlacing(extra+offset, vf2->HeaderSize[0]);
-			offset += lav_xiphlacing(extra+offset, vf2->HeaderSize[1]);
-			extra += offset;
+		const VORBISFORMAT2* const vf2{ reinterpret_cast<VORBISFORMAT2*>(const_cast<void*>(static_cast<const void*>(format))) };
+		unsigned offset{ 1U };
+		if (extraPtr) {
+			*extraPtr = 2;
+			offset += lav_xiphlacing(extraPtr + offset, vf2->HeaderSize[0]);
+			offset += lav_xiphlacing(extraPtr + offset, vf2->HeaderSize[1]);
+			extraPtr += offset;
 		} else {
-			offset += vf2->HeaderSize[0] / 255 + 1;
-			offset += vf2->HeaderSize[1] / 255 + 1;
+			offset += (vf2->HeaderSize[0] / 255U) + 1U;
+			offset += (vf2->HeaderSize[1] / 255U) + 1U;
 		}
 		extralength = vf2->HeaderSize[0] + vf2->HeaderSize[1] + vf2->HeaderSize[2];
-		extralength = std::min(extralength, formatlen - (ULONG)sizeof(VORBISFORMAT2));
+		extralength = std::min(extralength, formatlen - static_cast<ULONG>(sizeof(VORBISFORMAT2)));
 
-		if (extra && extralength)
-			memcpy(extra, format + sizeof(VORBISFORMAT2), extralength);
-		if (extralen)
-			*extralen = (unsigned int)extralength + offset;
+		if ((extraPtr) && (extralength)) {
+			std::memcpy(extraPtr, format + sizeof(VORBISFORMAT2), extralength);
+		}
+		if (extralen) {
+			*extralen = static_cast<unsigned int>(extralength) + offset;
+		}
 
 		return;
 	} else if (*formattype == FORMAT_VideoInfo) {
 		extraposition = format + sizeof(VIDEOINFOHEADER);
-		extralength   = formatlen - sizeof(VIDEOINFOHEADER);
+		extralength = formatlen - sizeof(VIDEOINFOHEADER);
 	} else if (*formattype == FORMAT_VideoInfo2) {
 		extraposition = format + sizeof(VIDEOINFOHEADER2);
-		extralength   = formatlen - sizeof(VIDEOINFOHEADER2);
+		extralength = formatlen - sizeof(VIDEOINFOHEADER2);
 	} else if (*formattype == FORMAT_MPEGVideo) {
-		MPEG1VIDEOINFO *mp1vi = (MPEG1VIDEOINFO *)format;
-		extraposition = (BYTE *)mp1vi->bSequenceHeader;
-		extralength   =  std::min(mp1vi->cbSequenceHeader, formatlen - FIELD_OFFSET(MPEG1VIDEOINFO, bSequenceHeader[0]));
+		MPEG1VIDEOINFO* const mp1vi{ reinterpret_cast<MPEG1VIDEOINFO*>(const_cast<void*>(static_cast<const void*>(format))) };
+		extraposition = reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(mp1vi->bSequenceHeader)));
+		extralength = std::min(mp1vi->cbSequenceHeader, formatlen - FIELD_OFFSET(MPEG1VIDEOINFO, bSequenceHeader[0]));
 	} else if (*formattype == FORMAT_MPEG2Video) {
-		MPEG2VIDEOINFO *mp2vi = (MPEG2VIDEOINFO *)format;
-		extraposition = (BYTE *)mp2vi->dwSequenceHeader;
-		extralength   = std::min(mp2vi->cbSequenceHeader, formatlen - FIELD_OFFSET(MPEG2VIDEOINFO, dwSequenceHeader[0]));
+		MPEG2VIDEOINFO* const mp2vi{ reinterpret_cast<MPEG2VIDEOINFO*>(const_cast<void*>(static_cast<const void*>(format))) };
+		extraposition = reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(mp2vi->dwSequenceHeader)));
+		extralength = std::min(mp2vi->cbSequenceHeader, formatlen - FIELD_OFFSET(MPEG2VIDEOINFO, dwSequenceHeader[0]));
 	}
 
-	if (extra && extralength)
-		memcpy(extra, extraposition, extralength);
-	if (extralen)
+	if ((extraPtr) && (extralength)) {
+		std::memcpy(extraPtr, extraposition, extralength);
+	}
+	if (extralen) {
 		*extralen = extralength;
+	}
 }
 
-HRESULT CreateMPEG2VIfromAVC(CMediaType* mt, BITMAPINFOHEADER* pbmi, REFERENCE_TIME AvgTimePerFrame, CSize pictAR, BYTE* extra, size_t extralen)
-{
-	RECT rc = {0, 0, pbmi->biWidth, abs(pbmi->biHeight)};
+[[nodiscard]] HRESULT CreateMPEG2VIfromAVC(CMediaType* const mt, BITMAPINFOHEADER* const pbmi, const REFERENCE_TIME AvgTimePerFrame, const CSize pictAR, BYTE* const extra, const std::size_t extralen){
+	const RECT rc {0, 0, pbmi->biWidth, std::abs(pbmi->biHeight)};
 
 	mt->majortype					= MEDIATYPE_Video;
 	mt->formattype					= FORMAT_MPEG2Video;
 
-	MPEG2VIDEOINFO* pm2vi			= (MPEG2VIDEOINFO*)mt->AllocFormatBuffer(FIELD_OFFSET(MPEG2VIDEOINFO, dwSequenceHeader) + extralen);
-	memset(pm2vi, 0, mt->FormatLength());
-	memcpy(&pm2vi->hdr.bmiHeader, pbmi, sizeof(BITMAPINFOHEADER));
+	MPEG2VIDEOINFO* pm2vi{ reinterpret_cast<MPEG2VIDEOINFO*>(const_cast<void*>(static_cast<const void*>(mt->AllocFormatBuffer(FIELD_OFFSET(MPEG2VIDEOINFO, dwSequenceHeader) + extralen)))) };
+	std::memset(pm2vi, 0, mt->FormatLength());
+	std::memcpy(&pm2vi->hdr.bmiHeader, pbmi, sizeof(BITMAPINFOHEADER));
 
 	pm2vi->hdr.dwPictAspectRatioX	= pictAR.cx;
 	pm2vi->hdr.dwPictAspectRatioY	= pictAR.cy;
@@ -1844,27 +1801,27 @@ HRESULT CreateMPEG2VIfromAVC(CMediaType* mt, BITMAPINFOHEADER* pbmi, REFERENCE_T
 	pm2vi->hdr.rcSource				= pm2vi->hdr.rcTarget = rc;
 	pm2vi->cbSequenceHeader			= 0;
 
-	HRESULT hr = S_OK;
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
-	if (extralen > 5 && extra && extra[0] == 1) {
+	if ((extralen > 5) && extra && (extra[0] == 1)) {
 		pm2vi->dwProfile	= extra[1];
 		pm2vi->dwLevel		= extra[3];
 		pm2vi->dwFlags		= (extra[4] & 3) + 1;
 
-		BYTE* src = (BYTE*)extra + 5;
-		BYTE* dst = (BYTE*)pm2vi->dwSequenceHeader;
+		BYTE* src{ reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(extra))) + 5 };
+		BYTE* dst{ reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(pm2vi->dwSequenceHeader))) };
 
-		BYTE* src_end = (BYTE*)extra + extralen;
-		BYTE* dst_end = (BYTE*)pm2vi->dwSequenceHeader + extralen;
+		BYTE* const src_end{ reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(extra))) + extralen };
+		BYTE* const dst_end{ reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(pm2vi->dwSequenceHeader))) + extralen };
 
-		for (int i = 0; i < 2; ++i) {
-			for (int n = *src++ & 0x1f; n > 0; --n) {
-				int len = ((src[0] << 8) | src[1]) + 2;
-				if (src + len > src_end || dst + len > dst_end) {
+		for (int i{ 0 }; i < 2; ++i) {
+			for (int n{ static_cast<int>(*src++ & 0x1f) }; n > 0; --n) {
+				const int len{ static_cast<int>(((src[0] << 8) | src[1]) + 2) };
+				if ((src + len > src_end) || (dst + len > dst_end)) {
 					ASSERT(0);
 					break;
 				}
-				memcpy(dst, src, len);
+				std::memcpy(dst, src, len);
 				src += len;
 				dst += len;
 				pm2vi->cbSequenceHeader += len;
@@ -1874,7 +1831,7 @@ HRESULT CreateMPEG2VIfromAVC(CMediaType* mt, BITMAPINFOHEADER* pbmi, REFERENCE_T
 		hr = E_FAIL;
 
 		pm2vi->cbSequenceHeader = extralen;
-		memcpy(&pm2vi->dwSequenceHeader[0], extra, extralen);
+		std::memcpy(&pm2vi->dwSequenceHeader[0], extra, extralen);
 	}
 
 	mt->subtype = FOURCCMap(pm2vi->hdr.bmiHeader.biCompression);
@@ -1887,57 +1844,58 @@ HRESULT CreateMPEG2VIfromAVC(CMediaType* mt, BITMAPINFOHEADER* pbmi, REFERENCE_T
 	return hr;
 }
 
-HRESULT CreateMPEG2VIfromMVC(CMediaType* mt, BITMAPINFOHEADER* pbmi, REFERENCE_TIME AvgTimePerFrame, CSize pictAR, BYTE* extra, size_t extralen)
-{
+[[nodiscard]] HRESULT CreateMPEG2VIfromMVC(CMediaType* const mt, BITMAPINFOHEADER* const pbmi, const REFERENCE_TIME AvgTimePerFrame, const CSize pictAR, BYTE* const extra, const std::size_t extralen){
+	BYTE* extraData{ extra };
+	std::size_t extraSize{ extralen };
 	// code from LAV Source ... thanks to it's author
-	if (extralen > 8 && extra && extra[0] == 1) {
+	if ((extraSize > 8) && extraData && (extraData[0] == 1)) {
 		// Find "mvcC" atom
-		DWORD state = 0;
-		size_t i = 0;
-		for (; i < extralen - 4; i++) {
-			state = (state << 8) | extra[i];
+		DWORD state{ 0U };
+		std::size_t i{ 0U };
+		for (; i < extraSize - 4; ++i) {
+			state = (state << 8) | extraData[i];
 			if (state == 'mvcC') {
 				break;
 			}
 		}
 
-		if (i == extralen || i < 8) {
+		if ((i == extraSize) || (i < 8)) {
 			return E_FAIL;
 		}
 
 		// Update pointers to the start of the mvcC atom
-		extra = extra + i - 7;
-		extralen = extralen - i + 7;
-		DWORD atomSize = GETU32(extra); atomSize = FCC(atomSize);
+		extraData = extraData + i - 7;
+		extraSize = extraSize - i + 7;
+		DWORD atomSize{ static_cast<DWORD>(GETU32(extraData)) }; atomSize = FCC(atomSize);
 
 		// verify size atom and actual size
-		if ((atomSize + 4) > extralen || extralen < 14) {
+		if (((atomSize + 4) > extraSize) || (extraSize < 14)) {
 			return E_FAIL;
 		}
 
 		// Skip atom headers
-		extra += 8;
-		extralen -= 8;
+		extraData += 8;
+		extraSize -= 8;
 
 		pbmi->biCompression = FCC('MVC1');
-		return CreateMPEG2VIfromAVC(mt, pbmi, AvgTimePerFrame, pictAR, extra, extralen);
+		return CreateMPEG2VIfromAVC(mt, pbmi, AvgTimePerFrame, pictAR, extraData, extraSize);
 	}
 
 	return E_FAIL;
 }
 
-HRESULT CreateMPEG2VISimple(CMediaType* mt, BITMAPINFOHEADER* pbmi, REFERENCE_TIME AvgTimePerFrame, CSize pictAR, BYTE* extra, size_t extralen, DWORD dwProfile/* = 0*/, DWORD dwLevel/* = 0*/, DWORD dwFlags/* = 0*/)
+HRESULT CreateMPEG2VISimple(CMediaType* const mt, BITMAPINFOHEADER* const pbmi, const REFERENCE_TIME AvgTimePerFrame, const CSize pictAR, BYTE* const extra, const std::size_t extralen, const DWORD dwProfile/* = 0*/, const DWORD dwLevel/* = 0*/, const DWORD dwFlags/* = 0*/)
 {
 	CheckPointer(mt, E_FAIL);
 
-	RECT rc = {0, 0, pbmi->biWidth, abs(pbmi->biHeight)};
+	const RECT rc {0, 0, pbmi->biWidth, std::abs(pbmi->biHeight)};
 
 	mt->majortype					= MEDIATYPE_Video;
 	mt->formattype					= FORMAT_MPEG2Video;
 
-	MPEG2VIDEOINFO* pm2vi			= (MPEG2VIDEOINFO*)mt->AllocFormatBuffer(FIELD_OFFSET(MPEG2VIDEOINFO, dwSequenceHeader) + extralen);
-	memset(pm2vi, 0, mt->FormatLength());
-	memcpy(&pm2vi->hdr.bmiHeader, pbmi, sizeof(BITMAPINFOHEADER));
+	MPEG2VIDEOINFO* pm2vi{ reinterpret_cast<MPEG2VIDEOINFO*>(const_cast<void*>(static_cast<const void*>(mt->AllocFormatBuffer(FIELD_OFFSET(MPEG2VIDEOINFO, dwSequenceHeader) + extralen)))) };
+	std::memset(pm2vi, 0, mt->FormatLength());
+	std::memcpy(&pm2vi->hdr.bmiHeader, pbmi, sizeof(BITMAPINFOHEADER));
 
 	pm2vi->hdr.dwPictAspectRatioX	= pictAR.cx;
 	pm2vi->hdr.dwPictAspectRatioY	= pictAR.cy;
@@ -1948,52 +1906,51 @@ HRESULT CreateMPEG2VISimple(CMediaType* mt, BITMAPINFOHEADER* pbmi, REFERENCE_TI
 	pm2vi->dwLevel					= dwLevel;
 	pm2vi->dwFlags					= dwFlags;
 	pm2vi->cbSequenceHeader			= extralen;
-	memcpy(&pm2vi->dwSequenceHeader[0], extra, extralen);
+	std::memcpy(&pm2vi->dwSequenceHeader[0], extra, extralen);
 
 	mt->subtype = FOURCCMap(pm2vi->hdr.bmiHeader.biCompression);
 
 	return S_OK;
 }
 
-HRESULT CreateAVCfromH264(CMediaType* mt)
-{
+[[nodiscard]] HRESULT CreateAVCfromH264(CMediaType* const mt){
 	CheckPointer(mt, E_FAIL);
 
 	if (mt->formattype != FORMAT_MPEG2_VIDEO) {
 		return E_FAIL;
 	}
 
-	MPEG2VIDEOINFO* pm2vi = (MPEG2VIDEOINFO*)mt->pbFormat;
+	MPEG2VIDEOINFO* pm2vi{ reinterpret_cast<MPEG2VIDEOINFO*>(const_cast<void*>(static_cast<const void*>(mt->pbFormat))) };
 	if (!pm2vi->cbSequenceHeader) {
 		return E_FAIL;
 	}
 
-	const BYTE* extra     = (BYTE*)&pm2vi->dwSequenceHeader[0];
-	const DWORD extrasize = pm2vi->cbSequenceHeader;
+	const BYTE* const extra{ reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&pm2vi->dwSequenceHeader[0]))) };
+	const DWORD extrasize{ static_cast<DWORD>(pm2vi->cbSequenceHeader) };
 
-	std::unique_ptr<BYTE[]> dst_ptr(new(std::nothrow) BYTE[extrasize]);
+	const std::unique_ptr<BYTE[]> dst_ptr{new(std::nothrow) BYTE[extrasize]};
 	if (!dst_ptr) {
 		return E_FAIL;
 	}
 
-	auto dst = dst_ptr.get();
-	DWORD dstSize = 0;
+	const auto dst{ dst_ptr.get() };
+	DWORD dstSize{ 0U };
 
 	CH264Nalu Nalu;
 	Nalu.SetBuffer(extra, extrasize);
 	while (Nalu.ReadNext()) {
-		if (Nalu.GetType() == NALU_TYPE_SPS || Nalu.GetType() == NALU_TYPE_PPS) {
-			const size_t nalLength = Nalu.GetDataLength();
-			*(dst + dstSize++) = (BYTE)(nalLength >> 8);
+		if ((Nalu.GetType() == NALU_TYPE_SPS) || (Nalu.GetType() == NALU_TYPE_PPS)) {
+			const std::size_t nalLength{ static_cast<std::size_t>(Nalu.GetDataLength()) };
+			*(dst + dstSize++) = static_cast<BYTE>((nalLength >> 8));
 			*(dst + dstSize++) = nalLength & 0xff;
 
-			memcpy(dst + dstSize, Nalu.GetDataBuffer(), nalLength);
+			std::memcpy(dst + dstSize, Nalu.GetDataBuffer(), nalLength);
 			dstSize += nalLength;
 		}
 	}
 
 	if (dstSize) {
-		pm2vi = (MPEG2VIDEOINFO*)mt->ReallocFormatBuffer(FIELD_OFFSET(MPEG2VIDEOINFO, dwSequenceHeader) + dstSize);
+		pm2vi = reinterpret_cast<MPEG2VIDEOINFO*>(const_cast<void*>(static_cast<const void*>(mt->ReallocFormatBuffer(FIELD_OFFSET(MPEG2VIDEOINFO, dwSequenceHeader) + dstSize))));
 
 		mt->subtype = MEDIASUBTYPE_AVC1;
 		pm2vi->hdr.bmiHeader.biCompression = mt->subtype.Data1;
@@ -2003,7 +1960,7 @@ HRESULT CreateAVCfromH264(CMediaType* mt)
 		}
 
 		pm2vi->cbSequenceHeader = dstSize;
-		memcpy(&pm2vi->dwSequenceHeader[0], dst, dstSize);
+		std::memcpy(&pm2vi->dwSequenceHeader[0], dst, dstSize);
 
 		return S_OK;
 	}
@@ -2011,13 +1968,13 @@ HRESULT CreateAVCfromH264(CMediaType* mt)
 	return E_FAIL;
 }
 
-void CreateVorbisMediaType(CMediaType& mt, std::vector<CMediaType>& mts, DWORD Channels, DWORD SamplesPerSec, DWORD BitsPerSample, const BYTE* pData, size_t Count)
+void CreateVorbisMediaType(CMediaType& mt, std::vector<CMediaType>& mts, const DWORD Channels, const DWORD SamplesPerSec, const DWORD BitsPerSample, const BYTE* const pData, const std::size_t Count)
 {
-	const BYTE* p = pData;
+	const BYTE* p{ pData };
 	std::vector<int> sizes;
-	int totalsize = 0;
-	for (BYTE n = *p++; n > 0; n--) {
-		int size = 0;
+	int totalsize{ 0 };
+	for (BYTE n{ static_cast<BYTE>(*p++) }; n > 0; --n) {
+		int size{ 0 };
 		do {
 			size += *p;
 		} while (*p++ == 0xff);
@@ -2027,17 +1984,17 @@ void CreateVorbisMediaType(CMediaType& mt, std::vector<CMediaType>& mts, DWORD C
 	sizes.push_back(Count - (p - pData) - totalsize);
 	totalsize += sizes[sizes.size()-1];
 
-	if (sizes.size() == 3) {
+	if (sizes.size() == 3U) {
 		mt.subtype          = MEDIASUBTYPE_Vorbis2;
 		mt.formattype       = FORMAT_VorbisFormat2;
-		VORBISFORMAT2* pvf2 = (VORBISFORMAT2*)mt.AllocFormatBuffer(sizeof(VORBISFORMAT2) + totalsize);
-		memset(pvf2, 0, mt.FormatLength());
+		VORBISFORMAT2* const pvf2{ reinterpret_cast<VORBISFORMAT2*>(const_cast<void*>(static_cast<const void*>(mt.AllocFormatBuffer(sizeof(VORBISFORMAT2) + totalsize)))) };
+		std::memset(pvf2, 0, mt.FormatLength());
 		pvf2->Channels      = Channels;
 		pvf2->SamplesPerSec = SamplesPerSec;
 		pvf2->BitsPerSample = BitsPerSample;
-		BYTE* p2 = mt.Format() + sizeof(VORBISFORMAT2);
-		for (size_t i = 0; i < sizes.size(); p += sizes[i], p2 += sizes[i], i++) {
-			memcpy(p2, p, pvf2->HeaderSize[i] = sizes[i]);
+		BYTE* p2{ mt.Format() + sizeof(VORBISFORMAT2) };
+		for (std::size_t i{ 0U }; i < sizes.size(); p += sizes[i], p2 += sizes[i], ++i) {
+			std::memcpy(p2, p, pvf2->HeaderSize[i] = sizes[i]);
 		}
 
 		mts.push_back(mt);
@@ -2045,8 +2002,8 @@ void CreateVorbisMediaType(CMediaType& mt, std::vector<CMediaType>& mts, DWORD C
 	else {
 		mt.subtype    = MEDIASUBTYPE_Vorbis;
 		mt.formattype = FORMAT_VorbisFormat;
-		VORBISFORMAT* vf = (VORBISFORMAT*)mt.AllocFormatBuffer(sizeof(VORBISFORMAT));
-		memset(vf, 0, mt.FormatLength());
+		VORBISFORMAT* const vf{ reinterpret_cast<VORBISFORMAT*>(const_cast<void*>(static_cast<const void*>(mt.AllocFormatBuffer(sizeof(VORBISFORMAT))))) };
+		std::memset(vf, 0, mt.FormatLength());
 		vf->nChannels      = Channels;
 		vf->nSamplesPerSec = SamplesPerSec;
 		vf->nMinBitsPerSec = vf->nMaxBitsPerSec = vf->nAvgBitsPerSec = DWORD_MAX;
@@ -2054,8 +2011,7 @@ void CreateVorbisMediaType(CMediaType& mt, std::vector<CMediaType>& mts, DWORD C
 	}
 }
 
-CStringA VobSubDefHeader(int w, int h, CStringA palette)
-{
+[[nodiscard]] CStringA VobSubDefHeader(const int w, const int h, const CStringA palette) {
 	CStringA hdr;
 	hdr.Format(
 		"# VobSub index file, v7 (do not modify this line!)\n"
@@ -2071,45 +2027,43 @@ CStringA VobSubDefHeader(int w, int h, CStringA palette)
 	return hdr;
 }
 
-void CorrectWaveFormatEx(CMediaType& mt)
-{
-	if (mt.majortype == MEDIATYPE_Audio && mt.formattype == FORMAT_WaveFormatEx) {
-		WAVEFORMATEX* wfe = (WAVEFORMATEX*)mt.pbFormat;
-		WAVEFORMATEXTENSIBLE* wfex = (WAVEFORMATEXTENSIBLE*)wfe;
+void CorrectWaveFormatEx(CMediaType& mt) {
+	if ((mt.majortype == MEDIATYPE_Audio) && (mt.formattype == FORMAT_WaveFormatEx)) {
+		WAVEFORMATEX* wfe{ reinterpret_cast<WAVEFORMATEX*>(mt.pbFormat) };
+		WAVEFORMATEXTENSIBLE* wfex{ reinterpret_cast<WAVEFORMATEXTENSIBLE*>(const_cast<void*>(static_cast<const void*>(wfe))) };
 
-		if (wfe->wFormatTag == WAVE_FORMAT_PCM && (wfe->nChannels > 2 || wfe->wBitsPerSample != 8 && wfe->wBitsPerSample != 16)
-			|| wfe->wFormatTag == WAVE_FORMAT_IEEE_FLOAT && wfe->nChannels > 2) {
+		if (((wfe->wFormatTag == WAVE_FORMAT_PCM) && ((wfe->nChannels > 2) || ((wfe->wBitsPerSample != 8) && (wfe->wBitsPerSample != 16))))
+			|| ((wfe->wFormatTag == WAVE_FORMAT_IEEE_FLOAT) && (wfe->nChannels > 2))) {
 			// convert incorrect WAVEFORMATEX to WAVEFORMATEXTENSIBLE
 
-			wfe = (WAVEFORMATEX*)mt.ReallocFormatBuffer(sizeof(WAVEFORMATEXTENSIBLE));
-			wfex = (WAVEFORMATEXTENSIBLE*)wfe;
+			wfe = reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(sizeof(WAVEFORMATEXTENSIBLE)))));
+			wfex = reinterpret_cast<WAVEFORMATEXTENSIBLE*>(const_cast<void*>(static_cast<const void*>(wfe)));
 
 			wfex->Format.wFormatTag				= WAVE_FORMAT_EXTENSIBLE;
 			wfex->Format.cbSize					= 22;
 			wfex->Samples.wValidBitsPerSample	= wfe->wBitsPerSample;
 			wfex->dwChannelMask					= GetDefChannelMask(wfe->nChannels);
 			wfex->SubFormat						= mt.subtype;
-		} else if (wfe->wFormatTag == WAVE_FORMAT_EXTENSIBLE && wfex->dwChannelMask == 0) {
+		} else if ((wfe->wFormatTag == WAVE_FORMAT_EXTENSIBLE) && (wfex->dwChannelMask == 0)) {
 			// fix empty dwChannelMask
 			wfex->dwChannelMask = GetDefChannelMask(wfe->nChannels);
 		}
 	}
 }
 
-inline const LONGLONG GetPerfCounter()
-{
-	auto GetPerfFrequency = [] {
+[[nodiscard]] inline const LONGLONG GetPerfCounter() {
+	auto GetPerfFrequency { [] {
 		LARGE_INTEGER freq;
-		QueryPerformanceFrequency(&freq);
+		::QueryPerformanceFrequency(&freq);
 		return freq.QuadPart;
-	};
-	static const LONGLONG llPerfFrequency = GetPerfFrequency();
+	}};
+	static const LONGLONG llPerfFrequency { GetPerfFrequency() };
 	if (llPerfFrequency) {
 		LARGE_INTEGER llPerfCounter;
-		QueryPerformanceCounter(&llPerfCounter);
+		::QueryPerformanceCounter(&llPerfCounter);
 		return llMulDiv(llPerfCounter.QuadPart, 10000000LL, llPerfFrequency, 0);
 	} else {
 		// ms to 100ns units
-		return timeGetTime() * 10000;
+		return ::timeGetTime() * 10000;
 	}
 }

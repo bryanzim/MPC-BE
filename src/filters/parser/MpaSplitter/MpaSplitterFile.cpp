@@ -20,19 +20,24 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cstddef>
+
 #include "MpaSplitterFile.h"
 #include "DSUtil/AudioParser.h"
 
 #include <moreuuids.h>
 
-CMpaSplitterFile::CMpaSplitterFile(IAsyncReader* pAsyncReader, HRESULT& hr)
-	: CBaseSplitterFileEx(pAsyncReader, hr, FM_FILE | FM_FILE_DL | FM_STREAM)
-	, m_mode(mode::none)
-	, m_rtDuration(0)
-	, m_startpos(0)
-	, m_procsize(0)
-	, m_coefficient(0.0)
-	, m_bIsVBR(false)
+CMpaSplitterFile::CMpaSplitterFile(IAsyncReader* const pAsyncReader, HRESULT& hr)
+	: CBaseSplitterFileEx{pAsyncReader, hr, FM_FILE | FM_FILE_DL | FM_STREAM}
+	, m_mode{mode::none}
+	, m_rtDuration{0}
+	, m_startpos{0}
+	, m_procsize{0}
+	, m_coefficient{0.0}
+	, m_bIsVBR{false}
 {
 	if (SUCCEEDED(hr)) {
 		hr = Init();
@@ -52,38 +57,37 @@ CMpaSplitterFile::CMpaSplitterFile(IAsyncReader* pAsyncReader, HRESULT& hr)
 
 #define ID3v1_TAG_SIZE 128
 
-HRESULT CMpaSplitterFile::Init()
-{
+[[nodiscard]] HRESULT CMpaSplitterFile::Init() {
 	m_startpos = 0;
-	__int64 endpos = GetLength();
+	__int64 endpos{ static_cast<__int64>(GetLength()) };
 
 	if (IsURL()) {
 		SetCacheSize(16 * KILOBYTE);
 	}
 
 	Seek(0);
-	BYTE data[16];
-	if (ByteRead(data, sizeof(data)) != S_OK) {
+	std::array<BYTE, 16U> data{};
+	if (ByteRead(data.data(), (sizeof(data[0]) * data.size())) != S_OK) {
 		return E_FAIL;
 	}
 
-	const BYTE sign_mpegps[] = { 0x00, 0x00, 0x01, 0xBA }; // MPEG-PS (000001BA)
-	const BYTE sign_riff[] =   { 'R', 'I', 'F', 'F' };     // RIFF files (AVI, WAV, AMV and other)
-	const BYTE sign_mtv[] =    { 'A', 'M', 'V' };          // MTV files (.mtv)
-	const BYTE sign_iff[] =    { 'F', 'O', 'R', 'M'};      // IFF files (ANIM)
-	const BYTE sign_mpegts[] = { 0x47, 0x40, 0x00, 0x10 }; // MPEG-TS (?? ?? ?? ?? 10 00 40 47)
-	const BYTE sign_wtv[] =    { 0xB7, 0xD8, 0x00, 0x20, 0x37, 0x49, 0xDA, 0x11,
+	const std::array<BYTE, 4U> sign_mpegps{ 0x00, 0x00, 0x01, 0xBA }; // MPEG-PS (000001BA)
+	const std::array<BYTE, 4U> sign_riff{ 'R', 'I', 'F', 'F' };     // RIFF files (AVI, WAV, AMV and other)
+	const std::array<BYTE, 3U> sign_mtv{ 'A', 'M', 'V' };          // MTV files (.mtv)
+	const std::array<BYTE, 4U> sign_iff{ 'F', 'O', 'R', 'M'};      // IFF files (ANIM)
+	const std::array<BYTE, 4U> sign_mpegts{ 0x47, 0x40, 0x00, 0x10 }; // MPEG-TS (?? ?? ?? ?? 10 00 40 47)
+	const std::array<BYTE, 16U> sign_wtv{ 0xB7, 0xD8, 0x00, 0x20, 0x37, 0x49, 0xDA, 0x11,
 		 0xA6, 0x4E, 0x00, 0x07, 0xE9, 0x5E, 0xAD, 0x8D }; // Windows Television (.wtv)
 
 	// some files can be determined as Mpeg Audio
-	if ((memcmp(data,   sign_mpegps, std::size(sign_mpegps)) == 0)||
-		(memcmp(data,   sign_riff,   std::size(sign_riff)) == 0) ||
-		(memcmp(data,   sign_mtv,    std::size(sign_mtv)) == 0) ||
-		(memcmp(data,   sign_iff,    std::size(sign_iff)) == 0) ||
-		(memcmp(data,   sign_mpegts, std::size(sign_mpegts)) == 0) ||
-		(memcmp(data+4, sign_mpegts, std::size(sign_mpegts)) == 0) ||
-		(memcmp(data,   sign_wtv,    std::size(sign_wtv)) == 0) ||
-		(data[0] = 'M' && data[1] == 'Z')) { // EXE, DLL
+	if ((std::memcmp(data.data(),   sign_mpegps.data(), std::size(sign_mpegps)) == 0)||
+		(std::memcmp(data.data(),   sign_riff.data(),   std::size(sign_riff)) == 0) ||
+		(std::memcmp(data.data(),   sign_mtv.data(),    std::size(sign_mtv)) == 0) ||
+		(std::memcmp(data.data(),   sign_iff.data(),    std::size(sign_iff)) == 0) ||
+		(std::memcmp(data.data(),   sign_mpegts.data(), std::size(sign_mpegts)) == 0) ||
+		(std::memcmp(data.data()+4, sign_mpegts.data(), std::size(sign_mpegts)) == 0) ||
+		(std::memcmp(data.data(),   sign_wtv.data(),    std::size(sign_wtv)) == 0) ||
+		(data[0] = 'M' && (data[1] == 'Z'))) { // EXE, DLL
 		return E_FAIL;
 	}
 
@@ -92,20 +96,19 @@ HRESULT CMpaSplitterFile::Init()
 	while (BitRead(24, true) == 'ID3') {
 		BitRead(24);
 
-		BYTE major = (BYTE)BitRead(8);
-		BYTE revision = (BYTE)BitRead(8);
-		UNREFERENCED_PARAMETER(revision);
+		const BYTE major{ static_cast<BYTE>(BitRead(8)) };
+		[[maybe_unused]] const BYTE revision{ static_cast<BYTE>(BitRead(8)) };
 
-		BYTE flags = (BYTE)BitRead(8);
+		const BYTE flags{ static_cast<BYTE>(BitRead(8)) };
 
-		DWORD size = BitRead(32);
+		DWORD size{ static_cast<DWORD>(BitRead(32)) };
 		size = hexdec2uint(size);
 
 		m_startpos = GetPos() + size;
 
 		// TODO: read extended header
 		if (major <= 4) {
-			auto buf = std::make_unique<BYTE[]>(size);
+			const auto buf{ std::make_unique<BYTE[]>(size) };
 			if (ByteRead(buf.get(), size) == S_OK) {
 				if (!m_pID3Tag) {
 					m_pID3Tag = std::make_unique<CID3Tag>(major, flags);
@@ -116,15 +119,15 @@ HRESULT CMpaSplitterFile::Init()
 		}
 
 		Seek(m_startpos);
-		for (int i = 0; i < (1 << 20) && m_startpos < endpos && !BitRead(8, true); i++) {
-			m_startpos++;
+		for (int i{ 0 }; (i < (1 << 20)) && (m_startpos < endpos) && !BitRead(8, true); ++i) {
+			++m_startpos;
 			Seek(m_startpos);
 		}
 	}
 
 	endpos = GetLength();
 	if (IsRandomAccess()) {
-		bool ID3v1Present = false;
+		bool ID3v1Present{ false };
 		if (endpos > ID3v1_TAG_SIZE) {
 			Seek(endpos - ID3v1_TAG_SIZE);
 
@@ -133,8 +136,8 @@ HRESULT CMpaSplitterFile::Init()
 				endpos -= ID3v1_TAG_SIZE;
 
 				if (!m_pID3Tag) {
-					const size_t tag_size = ID3v1_TAG_SIZE - 3;
-					auto buf = std::make_unique<BYTE[]>(tag_size);
+					const std::size_t tag_size{ static_cast<std::size_t>(ID3v1_TAG_SIZE - 3) };
+					const auto buf{ std::make_unique<BYTE[]>(tag_size) };
 					if (ByteRead(buf.get(), tag_size) == S_OK) {
 						if (!m_pID3Tag) {
 							m_pID3Tag = std::make_unique<CID3Tag>();
@@ -147,18 +150,18 @@ HRESULT CMpaSplitterFile::Init()
 		}
 
 		if (!ID3v1Present && (endpos > APE_TAG_FOOTER_BYTES)) {
-			BYTE buf[APE_TAG_FOOTER_BYTES] = {};
+			std::array<BYTE, APE_TAG_FOOTER_BYTES> buf{};
 
 			Seek(endpos - APE_TAG_FOOTER_BYTES);
-			if (ByteRead(buf, APE_TAG_FOOTER_BYTES) == S_OK) {
+			if (ByteRead(buf.data(), APE_TAG_FOOTER_BYTES) == S_OK) {
 				m_pAPETag = std::make_unique<CAPETag>();
-				if (m_pAPETag->ReadFooter(buf, APE_TAG_FOOTER_BYTES) && m_pAPETag->GetTagSize()) {
-					const size_t tag_size = m_pAPETag->GetTagSize();
+				if ((m_pAPETag->ReadFooter(buf.data(), APE_TAG_FOOTER_BYTES)) && (m_pAPETag->GetTagSize())) {
+					const std::size_t tag_size{ static_cast<std::size_t>(m_pAPETag->GetTagSize()) };
 					if (m_pID3Tag) {
 						m_pAPETag.reset();
 					} else {
 						Seek(endpos - tag_size);
-						auto p = std::make_unique<BYTE[]>(tag_size);
+						const auto p{ std::make_unique<BYTE[]>(tag_size) };
 						if (ByteRead(p.get(), tag_size) == S_OK) {
 							m_pAPETag->ReadTags(p.get(), tag_size);
 						}
@@ -172,43 +175,43 @@ HRESULT CMpaSplitterFile::Init()
 
 	Seek(m_startpos);
 
-	__int64 startpos = m_startpos;
+	__int64 startpos{ static_cast<__int64>(m_startpos) };
 
-	const __int64 limit = IsRandomAccess() && !IsURL() ? MEGABYTE : 64 * KILOBYTE;
-	const __int64 size = IsRandomAccess() ? std::min(endpos - m_startpos, limit) : limit;
-	std::unique_ptr<BYTE[]> buffer(new(std::nothrow) BYTE[size]);
+	const __int64 limit{ static_cast<__int64>(IsRandomAccess() && !IsURL() ? MEGABYTE : 64 * KILOBYTE) };
+	const __int64 size{ static_cast<__int64>(IsRandomAccess() ? std::min(endpos - m_startpos, limit) : limit) };
+	const std::unique_ptr<BYTE[]> buffer{new(std::nothrow) BYTE[size]};
 	if (!buffer) {
 		return E_FAIL;
 	}
 
-	int valid_cnt = 0;
+	int valid_cnt{ 0 };
 	if (S_OK == ByteRead(buffer.get(), size)) {
-		BYTE* start     = buffer.get();
-		const BYTE* end = start + size;
+		BYTE* start{ buffer.get() };
+		const BYTE* const end{ start + size };
 		while (m_mode != mode::mpa) {
 			MOVE_TO_MPA_START_CODE(start, end);
 			if (start < end - MPA_HEADER_SIZE) {
 				startpos = m_startpos + (start - buffer.get());
-				int frame_size = ParseMPAHeader(start);
+				int frame_size{ static_cast<int>(ParseMPAHeader(start)) };
 				if (frame_size == 0) {
-					start++;
+					++start;
 					continue;
 				}
 				if (start + frame_size + MPA_HEADER_SIZE > end) {
 					break;
 				}
 
-				BYTE* start2 = start + frame_size;
-				while (start2 + MPA_HEADER_SIZE <= end && valid_cnt < 10) {
+				BYTE* start2{ start + frame_size };
+				while ((start2 + MPA_HEADER_SIZE <= end) && (valid_cnt < 10)) {
 					frame_size = ParseMPAHeader(start2);
 					if (frame_size == 0) {
 						valid_cnt = 0;
 						m_mode = mode::none;
-						start++;
+						++start;
 						break;
 					}
 
-					valid_cnt++;
+					++valid_cnt;
 					m_mode = mode::mpa;
 					if (start2 + frame_size >= end) {
 						break;
@@ -225,32 +228,32 @@ HRESULT CMpaSplitterFile::Init()
 		}
 
 		if (m_mode == mode::none) {
-			BYTE* start     = buffer.get();
-			const BYTE* end = start + size;
+			BYTE* start{ buffer.get() };
+			const BYTE* const end{ start + size };
 			while (m_mode != mode::mp4a) {
 				MOVE_TO_AAC_START_CODE(start, end);
 				if (start < end - ADTS_HEADER_SIZE) {
 					startpos = m_startpos + (start - buffer.get());
-					int frame_size = ParseADTSAACHeader(start);
+					int frame_size{ static_cast<int>(ParseADTSAACHeader(start)) };
 					if (frame_size == 0) {
-						start++;
+						++start;
 						continue;
 					}
 					if (start + frame_size + ADTS_HEADER_SIZE > end) {
 						break;
 					}
 
-					BYTE* start2 = start + frame_size;
-					while (start2 + ADTS_HEADER_SIZE <= end && valid_cnt < 10) {
+					BYTE* start2{ start + frame_size };
+					while ((start2 + ADTS_HEADER_SIZE <= end) && (valid_cnt < 10)) {
 						frame_size = ParseADTSAACHeader(start2);
 						if (frame_size == 0) {
 							valid_cnt = 0;
 							m_mode = mode::none;
-							start++;
+							++start;
 							break;
 						}
 
-						valid_cnt++;
+						++valid_cnt;
 						m_mode = mode::mp4a;
 						if (start2 + frame_size >= end) {
 							break;
@@ -268,32 +271,32 @@ HRESULT CMpaSplitterFile::Init()
 		}
 
 		if (m_mode == mode::none) {
-			BYTE* start = buffer.get();
-			const BYTE* end = start + size;
+			BYTE* start{ buffer.get() };
+			const BYTE* const end{ start + size };
 			while (m_mode != mode::latm) {
 				MOVE_TO_AAC_LATM_START_CODE(start, end);
 				if (start < end - 7) {
 					startpos = m_startpos + (start - buffer.get());
-					int frame_size = ParseAACLatmHeader(start, end - start);
+					int frame_size{ static_cast<int>(ParseAACLatmHeader(start, end - start)) };
 					if (frame_size == 0) {
-						start++;
+						++start;
 						continue;
 					}
 					if (start + frame_size + 7 > end) {
 						break;
 					}
 
-					BYTE* start2 = start + frame_size;
-					while (start2 + 7 <= end && valid_cnt < 10) {
+					BYTE* start2{ start + frame_size };
+					while ((start2 + 7 <= end) && (valid_cnt < 10)) {
 						frame_size = ParseAACLatmHeader(start2, end - start2);
 						if (frame_size == 0) {
 							valid_cnt = 0;
 							m_mode = mode::none;
-							start++;
+							++start;
 							break;
 						}
 
-						valid_cnt++;
+						++valid_cnt;
 						m_mode = mode::latm;
 						if (start2 + frame_size >= end) {
 							break;
@@ -311,32 +314,32 @@ HRESULT CMpaSplitterFile::Init()
 		}
 
 		if (m_mode == mode::none) {
-			BYTE* start = buffer.get();
-			const BYTE* end = start + size;
+			BYTE* start{ buffer.get() };
+			const BYTE* const end{ start + size };
 			while (m_mode != mode::ac4) {
 				MOVE_TO_AC4_START_CODE(start, end);
 				if (start < end - AC4_HEADER_SIZE) {
 					startpos = m_startpos + (start - buffer.get());
-					int frame_size = ParseAC4Header(start, end - start);
+					int frame_size{ static_cast<int>(ParseAC4Header(start, end - start)) };
 					if (frame_size == 0) {
-						start++;
+						++start;
 						continue;
 					}
 					if (start + frame_size + AC4_HEADER_SIZE > end) {
 						break;
 					}
 
-					BYTE* start2 = start + frame_size;
-					while (start2 + AC4_HEADER_SIZE <= end && valid_cnt < 10) {
+					BYTE* start2{ start + frame_size };
+					while ((start2 + AC4_HEADER_SIZE <= end) && (valid_cnt < 10)) {
 						frame_size = ParseAC4Header(start2, end - start2);
 						if (frame_size == 0) {
 							valid_cnt = 0;
 							m_mode = mode::none;
-							start++;
+							++start;
 							break;
 						}
 
-						valid_cnt++;
+						++valid_cnt;
 						m_mode = mode::ac4;
 						if (start2 + frame_size >= end) {
 							break;
@@ -378,14 +381,14 @@ HRESULT CMpaSplitterFile::Init()
 	}
 
 	if (m_mode == mode::mpa) {
-		DWORD dwFrames = 0;		// total number of frames
+		DWORD dwFrames{ 0U };		// total number of frames
 		Seek(m_startpos + MPA_HEADER_SIZE + 32);
-		if (BitRead(32, true) == 'Xing' || BitRead(32, true) == 'Info') {
+		if ((BitRead(32, true) == 'Xing') || (BitRead(32, true) == 'Info')) {
 			BitRead(32); // Skip ID tag
-			DWORD dwFlags = (DWORD)BitRead(32);
+			const DWORD dwFlags{ static_cast<DWORD>(BitRead(32)) };
 			// extract total number of frames in file
 			if (dwFlags & FRAMES_FLAG) {
-				dwFrames = (DWORD)BitRead(32);
+				dwFrames = static_cast<DWORD>(BitRead(32));
 			}
 		} else if (BitRead(32, true) == 'VBRI') {
 			BitRead(32); // Skip ID tag
@@ -394,12 +397,12 @@ HRESULT CMpaSplitterFile::Init()
 			BitRead(16); // delay
 			BitRead(16); // quality
 			BitRead(32); // bytes
-			dwFrames = (DWORD)BitRead(32); // extract total number of frames in file
+			dwFrames = static_cast<DWORD>(BitRead(32)); // extract total number of frames in file
 		}
 
 		if (dwFrames) {
-			bool l3ext = m_mpahdr.layer == 3 && !(m_mpahdr.version & 1);
-			DWORD dwSamplesPerFrame = m_mpahdr.layer == 1 ? 384 : l3ext ? 576 : 1152;
+			const bool l3ext{ static_cast<bool>((m_mpahdr.layer == 3) && !(m_mpahdr.version & 1)) };
+			const DWORD dwSamplesPerFrame{ static_cast<DWORD>(m_mpahdr.layer == 1 ? 384 : l3ext ? 576 : 1152) };
 
 			m_bIsVBR = true;
 			m_rtDuration = 10000000i64 * (dwFrames * dwSamplesPerFrame / m_mpahdr.Samplerate);
@@ -420,9 +423,9 @@ HRESULT CMpaSplitterFile::Init()
 
 	int FrameSize;
 	REFERENCE_TIME rtFrameDur, rtPrevDur = -1;
-	clock_t start = clock();
-	int i = 0;
-	while (Sync(FrameSize, rtFrameDur) && (clock() - start) < CLOCKS_PER_SEC) {
+	const clock_t start{ std::clock() };
+	int i{ 0 };
+	while (Sync(FrameSize, rtFrameDur) && ((std::clock() - start) < CLOCKS_PER_SEC)) {
 		Seek(GetPos() + FrameSize);
 		i = rtPrevDur == m_rtDuration ? i + 1 : 0;
 		if (i == 10) {
@@ -434,25 +437,25 @@ HRESULT CMpaSplitterFile::Init()
 	return S_OK;
 }
 
-bool CMpaSplitterFile::Sync(int limit/* = DEF_SYNC_SIZE*/)
+bool CMpaSplitterFile::Sync(const int limit/* = DEF_SYNC_SIZE*/)
 {
 	int FrameSize;
 	REFERENCE_TIME rtDuration;
 	return Sync(FrameSize, rtDuration, limit);
 }
 
-bool CMpaSplitterFile::Sync(int& FrameSize, REFERENCE_TIME& rtDuration, int limit/* = DEF_SYNC_SIZE*/, BOOL bExtraCheck/* = FALSE*/)
+bool CMpaSplitterFile::Sync(int& FrameSize, REFERENCE_TIME& rtDuration, const int limit/* = DEF_SYNC_SIZE*/, const BOOL bExtraCheck/* = FALSE*/)
 {
-	__int64 endpos = std::min(m_endpos, GetPos() + limit);
+	const __int64 endpos{ static_cast<__int64>(std::min(m_endpos, GetPos() + limit)) };
 
 	if (m_mode == mode::mpa) {
 		while (GetPos() <= endpos - MPA_HEADER_SIZE) {
 			mpahdr h;
 
-			if (Read(h, (int)(endpos - GetPos()), nullptr, true, true)) {
+			if (Read(h, static_cast<int>((endpos - GetPos())), nullptr, true, true)) {
 				Seek(GetPos() - MPA_HEADER_SIZE);
 				if (bExtraCheck) {
-					__int64 pos = GetPos();
+					__int64 pos{ static_cast<__int64>(GetPos()) };
 					if (pos + h.FrameSize + MPA_HEADER_SIZE < GetLength()) {
 						Seek(pos + h.FrameSize);
 						mpahdr h2;
@@ -468,7 +471,7 @@ bool CMpaSplitterFile::Sync(int& FrameSize, REFERENCE_TIME& rtDuration, int limi
 				FrameSize  = h.FrameSize;
 				rtDuration = h.rtDuration;
 
-				memcpy(&m_mpahdr, &h, sizeof(mpahdr));
+				std::memcpy(&m_mpahdr, &h, sizeof(mpahdr));
 
 				return true;
 			} else {
@@ -479,7 +482,7 @@ bool CMpaSplitterFile::Sync(int& FrameSize, REFERENCE_TIME& rtDuration, int limi
 		while (GetPos() <= endpos - 9) {
 			aachdr h;
 
-			if (Read(h, (int)(endpos - GetPos()))) {
+			if (Read(h, static_cast<int>((endpos - GetPos())))) {
 				if (m_aachdr == h) {
 					Seek(GetPos() - (h.fcrc ? 7 : 9));
 					AdjustDuration(h.FrameSize);
@@ -498,7 +501,7 @@ bool CMpaSplitterFile::Sync(int& FrameSize, REFERENCE_TIME& rtDuration, int limi
 		while (GetPos() <= endpos - 7) {
 			latm_aachdr h;
 
-			if (Read(h, (int)(endpos - GetPos()))) {
+			if (Read(h, static_cast<int>((endpos - GetPos())))) {
 				if (m_latmhdr == h) {
 					AdjustDuration(h.FrameSize);
 
@@ -515,8 +518,8 @@ bool CMpaSplitterFile::Sync(int& FrameSize, REFERENCE_TIME& rtDuration, int limi
 		while (GetPos() <= endpos - AC4_HEADER_SIZE) {
 			ac4hdr h;
 
-			auto pos = GetPos();
-			if (Read(h, (int)(endpos - GetPos()), nullptr, true)) {
+			[[maybe_unused]] auto pos{ GetPos() };
+			if (Read(h, static_cast<int>((endpos - GetPos())), nullptr, true)) {
 				if (m_ac4hdr == h) {
 					AdjustDuration(h.FrameSize);
 
@@ -535,14 +538,13 @@ bool CMpaSplitterFile::Sync(int& FrameSize, REFERENCE_TIME& rtDuration, int limi
 	return false;
 }
 
-void CMpaSplitterFile::AdjustDuration(int framesize)
-{
+void CMpaSplitterFile::AdjustDuration(const int framesize) {
 	if (!framesize) {
 		return;
 	}
 
 	if (!m_bIsVBR) {
-		auto it = m_pos2fsize.find(GetPos());
+		const auto it{ m_pos2fsize.find(GetPos()) };
 		if (it == m_pos2fsize.end()) {
 			m_procsize += framesize;
 			m_pos2fsize.emplace(GetPos(), framesize);

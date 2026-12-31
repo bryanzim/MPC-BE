@@ -1,4 +1,4 @@
-/*
+﻿/*
  * (C) 2003-2006 Gabest
  * (C) 2006-2025 see Authors.txt
  *
@@ -20,6 +20,10 @@
  */
 
 #pragma once
+
+#include <cstring>
+#include <cstddef>
+
 
 #include <afxinet.h>
 #include <qnetwork.h>
@@ -47,78 +51,78 @@ class __declspec(uuid("68F540E9-766F-44d2-AB07-E26CC6D27A79"))
 	, public CExFilterConfigImpl
 {
 	CStringW m_fn;
-	UINT m_codePage = CP_ACP;
+	UINT m_codePage{ static_cast<UINT>(CP_ACP) };
 
 public:
-	CShoutcastSource(LPUNKNOWN lpunk, HRESULT* phr);
+	CShoutcastSource(const LPUNKNOWN lpunk, HRESULT* const phr);
 	virtual ~CShoutcastSource();
 
 	DECLARE_IUNKNOWN;
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
 	// IFileSourceFilter
-	STDMETHODIMP Load(LPCOLESTR pszFileName, const AM_MEDIA_TYPE* pmt);
-	STDMETHODIMP GetCurFile(LPOLESTR* ppszFileName, AM_MEDIA_TYPE* pmt);
+	[[nodiscard]] STDMETHODIMP Load(const LPCOLESTR pszFileName, const AM_MEDIA_TYPE* const pmt);
+	[[nodiscard]] STDMETHODIMP GetCurFile(LPOLESTR* const ppszFileName, AM_MEDIA_TYPE* const pmt);
 
 	// IAMFilterMiscFlags
 	STDMETHODIMP_(ULONG) GetMiscFlags();
 
 	// IAMOpenProgress
-	STDMETHODIMP QueryProgress(LONGLONG* pllTotal, LONGLONG* pllCurrent);
-	STDMETHODIMP AbortOperation();
+	[[nodiscard]] STDMETHODIMP QueryProgress(LONGLONG* const pllTotal, LONGLONG* const pllCurrent);
+	[[nodiscard]] STDMETHODIMP AbortOperation();
 
 	// IAMMediaContent
-	STDMETHODIMP GetTypeInfoCount(UINT* pctinfo) {
+	[[nodiscard]] STDMETHODIMP GetTypeInfoCount([[maybe_unused]] UINT* const pctinfo) {
 		return E_NOTIMPL;
 	}
-	STDMETHODIMP GetTypeInfo(UINT itinfo, LCID lcid, ITypeInfo** pptinfo) {
+	[[nodiscard]] STDMETHODIMP GetTypeInfo([[maybe_unused]] const UINT itinfo, [[maybe_unused]] const LCID lcid, [[maybe_unused]] ITypeInfo** const pptinfo) {
 		return E_NOTIMPL;
 	}
-	STDMETHODIMP GetIDsOfNames(REFIID riid, OLECHAR** rgszNames, UINT cNames, LCID lcid, DISPID* rgdispid) {
+	[[nodiscard]] STDMETHODIMP GetIDsOfNames([[maybe_unused]] REFIID riid, [[maybe_unused]] OLECHAR** const rgszNames, [[maybe_unused]] const UINT cNames, [[maybe_unused]] const LCID lcid, [[maybe_unused]] DISPID* const rgdispid) {
 		return E_NOTIMPL;
 	}
-	STDMETHODIMP Invoke(DISPID dispidMember, REFIID riid, LCID lcid, WORD wFlags, DISPPARAMS* pdispparams, VARIANT* pvarResult, EXCEPINFO* pexcepinfo, UINT* puArgErr) {
+	[[nodiscard]] STDMETHODIMP Invoke([[maybe_unused]] const DISPID dispidMember, [[maybe_unused]] REFIID riid, [[maybe_unused]] const LCID lcid, [[maybe_unused]] const WORD wFlags, [[maybe_unused]] DISPPARAMS* const pdispparams, [[maybe_unused]] VARIANT* const pvarResult, [[maybe_unused]] EXCEPINFO* const pexcepinfo, [[maybe_unused]] UINT* const puArgErr) {
 		return E_NOTIMPL;
 	}
-	STDMETHODIMP get_AuthorName(BSTR* pbstrAuthorName) {
+	[[nodiscard]] STDMETHODIMP get_AuthorName([[maybe_unused]] BSTR* const pbstrAuthorName) {
 		return E_NOTIMPL;
 	}
-	STDMETHODIMP get_Title(BSTR* pbstrTitle);
-	STDMETHODIMP get_Rating(BSTR* pbstrRating) {
+	[[nodiscard]] STDMETHODIMP get_Title(BSTR* const pbstrTitle);
+	[[nodiscard]] STDMETHODIMP get_Rating([[maybe_unused]] BSTR* const pbstrRating) {
 		return E_NOTIMPL;
 	}
-	STDMETHODIMP get_Description(BSTR* pbstrDescription);
-	STDMETHODIMP get_Copyright(BSTR* pbstrCopyright) {
+	[[nodiscard]] STDMETHODIMP get_Description(BSTR* const pbstrDescription);
+	[[nodiscard]] STDMETHODIMP get_Copyright([[maybe_unused]] BSTR* const pbstrCopyright) {
 		return E_NOTIMPL;
 	}
-	STDMETHODIMP get_BaseURL(BSTR* pbstrBaseURL);
-	STDMETHODIMP get_LogoURL(BSTR* pbstrLogoURL) {
+	[[nodiscard]] STDMETHODIMP get_BaseURL(BSTR* const pbstrBaseURL);
+	[[nodiscard]] STDMETHODIMP get_LogoURL([[maybe_unused]] BSTR* const pbstrLogoURL) {
 		return E_NOTIMPL;
 	}
-	STDMETHODIMP get_LogoIconURL(BSTR* pbstrLogoURL) {
+	[[nodiscard]] STDMETHODIMP get_LogoIconURL([[maybe_unused]] BSTR* const pbstrLogoURL) {
 		return E_NOTIMPL;
 	}
-	STDMETHODIMP get_WatermarkURL(BSTR* pbstrWatermarkURL) {
+	[[nodiscard]] STDMETHODIMP get_WatermarkURL([[maybe_unused]] BSTR* const pbstrWatermarkURL) {
 		return E_NOTIMPL;
 	}
-	STDMETHODIMP get_MoreInfoURL(BSTR* pbstrMoreInfoURL) {
+	[[nodiscard]] STDMETHODIMP get_MoreInfoURL([[maybe_unused]] BSTR* const pbstrMoreInfoURL) {
 		return E_NOTIMPL;
 	}
-	STDMETHODIMP get_MoreInfoBannerImage(BSTR* pbstrMoreInfoBannerImage) {
+	[[nodiscard]] STDMETHODIMP get_MoreInfoBannerImage([[maybe_unused]] BSTR* const pbstrMoreInfoBannerImage) {
 		return E_NOTIMPL;
 	}
-	STDMETHODIMP get_MoreInfoBannerURL(BSTR* pbstrMoreInfoBannerURL) {
+	[[nodiscard]] STDMETHODIMP get_MoreInfoBannerURL([[maybe_unused]] BSTR* const pbstrMoreInfoBannerURL) {
 		return E_NOTIMPL;
 	}
-	STDMETHODIMP get_MoreInfoText(BSTR* pbstrMoreInfoText) {
+	[[nodiscard]] STDMETHODIMP get_MoreInfoText([[maybe_unused]] BSTR* const pbstrMoreInfoText) {
 		return E_NOTIMPL;
 	}
 
 	// CBaseFilter
-	STDMETHODIMP QueryFilterInfo(FILTER_INFO* pInfo);
+	[[nodiscard]] STDMETHODIMP QueryFilterInfo(FILTER_INFO* const pInfo);
 
 	// IExFilterConfig
-	STDMETHODIMP Flt_SetInt(LPCSTR field, int value);
+	[[nodiscard]] STDMETHODIMP Flt_SetInt(const LPCSTR field, const int value);
 };
 
 class CShoutcastStream : public CSourceStream
@@ -127,16 +131,16 @@ class CShoutcastStream : public CSourceStream
 	{
 	public:
 		std::unique_ptr<BYTE[]> data;
-		size_t size = 0;
+		std::size_t size{ 0U };
 		CStringW title;
-		REFERENCE_TIME rtStart = INVALID_TIME;
-		REFERENCE_TIME rtStop = INVALID_TIME;
-		CShoutCastPacket(const void* ptr, int len)
-			: size(len)
+		REFERENCE_TIME rtStart{ INVALID_TIME };
+		REFERENCE_TIME rtStop{ INVALID_TIME };
+		CShoutCastPacket(const void* const ptr, const int len)
+			: size{static_cast<std::size_t>(len)}
 		{
 			ASSERT(len >= 0);
 			data.reset(new BYTE[size]);
-			memcpy(data.get(), ptr, size);
+			std::memcpy(data.get(), ptr, size);
 		}
 	};
 
@@ -145,7 +149,7 @@ class CShoutcastStream : public CSourceStream
 		, public CCritSec
 	{
 	public:
-		REFERENCE_TIME GetDuration() {
+		[[nodiscard]] REFERENCE_TIME GetDuration() {
 			CAutoLock cAutoLock(this);
 			return size() ? (back()->rtStop - front()->rtStart) : 0;
 		}
@@ -155,31 +159,31 @@ class CShoutcastStream : public CSourceStream
 
 	class CShoutcastSocket : public CMPCSocket
 	{
-		DWORD m_nBytesRead = 0;
+		DWORD m_nBytesRead{ 0U };
 
 	public:
-		CShoutcastSocket() {
+		explicit CShoutcastSocket() {
 			SetTimeOut(3000, 3000);
 		}
 
 		void SetCodePage(const UINT codePage);
-		int Receive(void* lpBuf, int nBufLen, int nFlags = 0) override;
+		[[nodiscard]] int Receive(void* const lpBuf, const int nBufLen, const int nFlags = 0)override;
 
-		StreamFormat m_format	= AUDIO_NONE;
-		unsigned m_metaint		= 0;
-		unsigned m_bitrate		= 0;
-		unsigned m_samplerate	= 0;
-		unsigned m_channels		= 0;
-		unsigned m_framesize	= 0;
-		unsigned m_aacprofile	= 0;
+		StreamFormat m_format{ AUDIO_NONE };
+		unsigned m_metaint{ 0U };
+		unsigned m_bitrate{ 0U };
+		unsigned m_samplerate{ 0U };
+		unsigned m_channels{ 0U };
+		unsigned m_framesize{ 0U };
+		unsigned m_aacprofile{ 0U };
 
-		UINT m_codepage = CP_ACP;
+		UINT m_codepage{ static_cast<UINT>(CP_ACP) };
 		CStringW m_title;
 		CStringW m_url;
 		CStringW m_description;
 
-		bool Connect(const CUrlParser& urlParser, CStringW& redirectUrl);
-		bool FindSync();
+		[[nodiscard]] bool Connect(const CUrlParser& urlParser, CStringW& redirectUrl);
+		[[nodiscard]] bool FindSync();
 
 		CShoutcastSocket& operator = (const CShoutcastSocket& soc) {
 			m_format		= soc.m_format;
@@ -201,13 +205,13 @@ class CShoutcastStream : public CSourceStream
 
 	} m_socket;
 
-	HANDLE m_hSocketThread = nullptr;
-	SOCKET m_hSocket = INVALID_SOCKET;
+	HANDLE m_hSocketThread{ nullptr };
+	SOCKET m_hSocket{ INVALID_SOCKET };
 
 	CUrlParser m_urlParser;
 
-	bool m_bBuffering = false;
-	volatile bool m_bExitThread = false;;
+	bool m_bBuffering{ false };
+	volatile bool m_bExitThread{ false };;
 
 	CStringW m_StationName;
 	CStringW m_StationUrl;
@@ -217,30 +221,30 @@ class CShoutcastStream : public CSourceStream
 	//CStringW m_StreamUrl;
 
 public:
-	CShoutcastStream(const WCHAR* wfn, CShoutcastSource* pParent, const UINT codePage, HRESULT* phr);
+	CShoutcastStream(const WCHAR* const wfn, CShoutcastSource* const pParent, const UINT codePage, HRESULT* const phr);
 	virtual ~CShoutcastStream();
 
-	UINT SocketThreadProc();
+	[[nodiscard]] UINT SocketThreadProc();
 
 	void EmptyBuffer();
-	LONGLONG GetBufferFullness();
+	[[nodiscard]] LONGLONG GetBufferFullness();
 
-	CStringW GetTitle();
-	CStringW GetDescription();
-	CStringW GetBaseURL();
+	[[nodiscard]] CStringW GetTitle();
+	[[nodiscard]] CStringW GetDescription();
+	[[nodiscard]] CStringW GetBaseURL();
 
-	HRESULT DecideBufferSize(IMemAllocator* pIMemAlloc, ALLOCATOR_PROPERTIES* pProperties);
-	HRESULT FillBuffer(IMediaSample* pSample);
-	HRESULT CheckMediaType(const CMediaType* pMediaType);
-	HRESULT GetMediaType(int iPosition, CMediaType* pmt);
+	[[nodiscard]] HRESULT DecideBufferSize(IMemAllocator* const pIMemAlloc, ALLOCATOR_PROPERTIES* const pProperties);
+	[[nodiscard]] HRESULT FillBuffer(IMediaSample* const pSample);
+	[[nodiscard]] HRESULT CheckMediaType(const CMediaType* const pMediaType);
+	[[nodiscard]] HRESULT GetMediaType(const int iPosition, CMediaType* const pmt);
 
-	STDMETHODIMP Notify(IBaseFilter* pSender, Quality q) {
+	[[nodiscard]] STDMETHODIMP Notify([[maybe_unused]] IBaseFilter* const pSender, [[maybe_unused]] const Quality q) {
 		return E_NOTIMPL;
 	}
 
-	HRESULT OnThreadCreate();
-	HRESULT OnThreadDestroy();
-	HRESULT Inactive();
+	[[nodiscard]] HRESULT OnThreadCreate();
+	[[nodiscard]] HRESULT OnThreadDestroy();
+	[[nodiscard]] HRESULT Inactive();
 
-	HRESULT SetName(LPCWSTR pName);
+	[[nodiscard]] HRESULT SetName(const LPCWSTR pName);
 };

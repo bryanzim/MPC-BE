@@ -29,25 +29,25 @@
 // CPPageFileInfoClip dialog
 
 IMPLEMENT_DYNAMIC(CPPageFileInfoClip, CPropertyPage)
-CPPageFileInfoClip::CPPageFileInfoClip(const CStringW& fn, IFilterGraph* pFG)
-	: CPropertyPage(CPPageFileInfoClip::IDD, CPPageFileInfoClip::IDD)
-	, m_fn(fn)
-	, m_clip(ResStr(IDS_AG_NONE))
-	, m_author(ResStr(IDS_AG_NONE))
-	, m_copyright(ResStr(IDS_AG_NONE))
-	, m_rating(ResStr(IDS_AG_NONE))
-	, m_location_str(ResStr(IDS_AG_NONE))
-	, m_album(ResStr(IDS_AG_NONE))
+CPPageFileInfoClip::CPPageFileInfoClip(const CStringW& fn, IFilterGraph* const pFG)
+	: CPropertyPage{CPPageFileInfoClip::IDD, CPPageFileInfoClip::IDD}
+	, m_fn{fn}
+	, m_clip{ResStr(IDS_AG_NONE)}
+	, m_author{ResStr(IDS_AG_NONE)}
+	, m_copyright{ResStr(IDS_AG_NONE)}
+	, m_rating{ResStr(IDS_AG_NONE)}
+	, m_location_str{ResStr(IDS_AG_NONE)}
+	, m_album{ResStr(IDS_AG_NONE)}
 {
-	HRESULT hr = E_NOT_SET;
-	auto pFrame = AfxGetMainFrame();
+	HRESULT hr{ static_cast<HRESULT>(E_NOT_SET) };
+	auto pFrame{ AfxGetMainFrame() };
 
 	BeginEnumFilters(pFG, pEF, pBF) {
 		if (!pFrame->CheckMainFilter(pBF)) {
 			continue;
 		}
 
-		if (CComQIPtr<IPropertyBag> pPB = pBF.p) {
+		if (CComQIPtr<IPropertyBag> pPB{ pBF.p }) {
 			CComVariant var;
 			if (SUCCEEDED(pPB->Read(CComBSTR(L"ALBUM"), &var, nullptr))) {
 				m_album = var.bstrVal;
@@ -56,59 +56,59 @@ CPPageFileInfoClip::CPPageFileInfoClip(const CStringW& fn, IFilterGraph* pFG)
 			var.Clear();
 			if (SUCCEEDED(pPB->Read(CComBSTR(L"LYRICS"), &var, nullptr))) {
 				m_descText = var.bstrVal;
-				if (m_descText.Find(L'\n') && m_descText.Find(L"\r\n") == -1) {
+				if (m_descText.Find(L'\n') && (m_descText.Find(L"\r\n") == -1)) {
 					m_descText.Replace(L"\n", L"\r\n");
 				}
 			}
 		}
 
-		if (CComQIPtr<IAMMediaContent, &IID_IAMMediaContent> pAMMC = pBF.p) {
+		if (CComQIPtr<IAMMediaContent, &IID_IAMMediaContent> pAMMC{ pBF.p }) {
 			CComBSTR bstr;
-			if (SUCCEEDED(pAMMC->get_Title(&bstr)) && bstr.Length()) {
+			if ((SUCCEEDED(pAMMC->get_Title(&bstr))) && bstr.Length()) {
 				m_clip = bstr.m_str;
 				bstr.Empty();
 			}
-			if (SUCCEEDED(pAMMC->get_AuthorName(&bstr)) && bstr.Length()) {
+			if ((SUCCEEDED(pAMMC->get_AuthorName(&bstr))) && bstr.Length()) {
 				m_author = bstr.m_str;
 				bstr.Empty();
 			}
-			if (SUCCEEDED(pAMMC->get_Copyright(&bstr)) && bstr.Length()) {
+			if ((SUCCEEDED(pAMMC->get_Copyright(&bstr))) && bstr.Length()) {
 				m_copyright = bstr.m_str;
 				bstr.Empty();
 			}
-			if (SUCCEEDED(pAMMC->get_Rating(&bstr)) && bstr.Length()) {
+			if ((SUCCEEDED(pAMMC->get_Rating(&bstr))) && bstr.Length()) {
 				m_rating = bstr.m_str;
 				bstr.Empty();
 			}
-			if (SUCCEEDED(pAMMC->get_Description(&bstr)) && bstr.Length()) {
+			if ((SUCCEEDED(pAMMC->get_Description(&bstr))) && bstr.Length()) {
 				m_descText = bstr.m_str;
-				if (m_descText.Find(L'\n') && m_descText.Find(L"\r\n") == -1) {
+				if (m_descText.Find(L'\n') && (m_descText.Find(L"\r\n") == -1)) {
 					m_descText.Replace(L"\n", L"\r\n");
 				}
 				m_descText.Replace(L";", L"\r\n");
 				bstr.Empty();
 			}
 		}
-		else if (CComQIPtr<IWMHeaderInfo> pWMHI = pBF.p) {
-			WORD streamNum = 0;
+		else if (CComQIPtr<IWMHeaderInfo> pWMHI{ pBF.p }) {
+			WORD streamNum{ 0U };
 			WMT_ATTR_DATATYPE type;
 			WORD length;
 			std::vector<BYTE> value;
 
 			hr = pWMHI->GetAttributeByName(&streamNum, L"Title", &type, nullptr, &length);
-			if (SUCCEEDED(hr) && type == WMT_TYPE_STRING && length > sizeof(wchar_t)) {
+			if (SUCCEEDED(hr) && (type == WMT_TYPE_STRING) && (length > sizeof(wchar_t))) {
 				value.resize(length);
 				hr = pWMHI->GetAttributeByName(&streamNum, L"Title", &type, value.data(), &length);
 				if (SUCCEEDED(hr)) {
-					m_clip.SetString((LPCWSTR)value.data(), length / sizeof(wchar_t));
+					m_clip.SetString(reinterpret_cast<LPCWSTR>(const_cast<void*>(static_cast<const void*>(value.data()))), length / sizeof(wchar_t));
 				}
 			}
 			hr = pWMHI->GetAttributeByName(&streamNum, L"Author", &type, nullptr, &length);
-			if (SUCCEEDED(hr) && type == WMT_TYPE_STRING && length > sizeof(wchar_t)) {
+			if (SUCCEEDED(hr) && (type == WMT_TYPE_STRING) && (length > sizeof(wchar_t))) {
 				value.resize(length);
 				hr = pWMHI->GetAttributeByName(&streamNum, L"Author", &type, value.data(), &length);
 				if (SUCCEEDED(hr)) {
-					m_author.SetString((LPCWSTR)value.data(), length / sizeof(wchar_t));
+					m_author.SetString(reinterpret_cast<LPCWSTR>(const_cast<void*>(static_cast<const void*>(value.data()))), length / sizeof(wchar_t));
 				}
 			}
 		}
@@ -119,14 +119,13 @@ CPPageFileInfoClip::CPPageFileInfoClip(const CStringW& fn, IFilterGraph* pFG)
 CPPageFileInfoClip::~CPPageFileInfoClip()
 {
 	if (m_hIcon) {
-		DestroyIcon(m_hIcon);
+		::DestroyIcon(m_hIcon);
 	}
 }
 
-BOOL CPPageFileInfoClip::PreTranslateMessage(MSG* pMsg)
-{
-	if (pMsg->message == WM_LBUTTONDBLCLK && pMsg->hwnd == m_location.m_hWnd && !m_location_str.IsEmpty()) {
-		CStringW path = m_location_str;
+[[nodiscard]] BOOL CPPageFileInfoClip::PreTranslateMessage(MSG* const pMsg){
+	if ((pMsg->message == WM_LBUTTONDBLCLK) && (pMsg->hwnd == m_location.m_hWnd) && !m_location_str.IsEmpty()) {
+		CStringW path{ m_location_str };
 
 		if (path[path.GetLength() - 1] != '\\') {
 			path += L"\\";
@@ -134,7 +133,7 @@ BOOL CPPageFileInfoClip::PreTranslateMessage(MSG* pMsg)
 
 		path += m_fn;
 
-		if (path.Find(L"://") == -1 && ExploreToFile(path)) {
+		if ((path.Find(L"://") == -1) && ExploreToFile(path)) {
 			return TRUE;
 		}
 	}
@@ -142,8 +141,7 @@ BOOL CPPageFileInfoClip::PreTranslateMessage(MSG* pMsg)
 	return __super::PreTranslateMessage(pMsg);
 }
 
-void CPPageFileInfoClip::DoDataExchange(CDataExchange* pDX)
-{
+void CPPageFileInfoClip::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 
 	DDX_Control(pDX, IDC_DEFAULTICON, m_icon);
@@ -164,8 +162,7 @@ END_MESSAGE_MAP()
 
 // CPPageFileInfoClip message handlers
 
-BOOL CPPageFileInfoClip::OnInitDialog()
-{
+[[nodiscard]] BOOL CPPageFileInfoClip::OnInitDialog() {
 	__super::OnInitDialog();
 
 	m_hIcon = LoadFileIcon(m_fn, false);
@@ -181,20 +178,20 @@ BOOL CPPageFileInfoClip::OnInitDialog()
 		}
 	}
 
-	if (m_location_str.IsEmpty() || m_location_str == ResStr(IDS_AG_NONE)) {
-		int i = std::max(m_fn.ReverseFind('\\'), m_fn.ReverseFind('/'));
+	if (m_location_str.IsEmpty() || (m_location_str == ResStr(IDS_AG_NONE))) {
+		const int i{ static_cast<int>(std::max(m_fn.ReverseFind('\\'), m_fn.ReverseFind('/'))) };
 
-		if (i >= 0 && i < m_fn.GetLength() - 1) {
+		if ((i >= 0) && (i < m_fn.GetLength() - 1)) {
 			m_location_str = m_fn.Left(i);
 			m_fn = m_fn.Mid(i + 1);
 
-			if (m_location_str.GetLength() == 2 && m_location_str[1] == ':') {
+			if ((m_location_str.GetLength() == 2) && (m_location_str[1] == ':')) {
 				m_location_str += '\\';
 			}
 		}
 	}
 
-	const CMainFrame* pMainFrame = AfxGetMainFrame();
+	const CMainFrame* const pMainFrame{ AfxGetMainFrame() };
 	if (pMainFrame) {
 		if (!pMainFrame->m_YtDlp.mTitle.IsEmpty()) {
 			m_clip = pMainFrame->m_YtDlp.mTitle;
@@ -205,9 +202,9 @@ BOOL CPPageFileInfoClip::OnInitDialog()
 		}
 
 		if (pMainFrame->m_YtDlp.mTime.wYear) {
-			if (!pMainFrame->m_YtDlp.mTime.wHour
-					&& !pMainFrame->m_YtDlp.mTime.wMinute
-					&& !pMainFrame->m_YtDlp.mTime.wSecond) {
+			if ((!pMainFrame->m_YtDlp.mTime.wHour)
+					&& (!pMainFrame->m_YtDlp.mTime.wMinute)
+					&& (!pMainFrame->m_YtDlp.mTime.wSecond)) {
 				m_descText.Format(ResStr(IDS_PUBLISHED) + L"%04hu-%02hu-%02hu\r\n\r\n",
 								  pMainFrame->m_YtDlp.mTime.wYear,
 								  pMainFrame->m_YtDlp.mTime.wMonth,
@@ -238,17 +235,15 @@ BOOL CPPageFileInfoClip::OnInitDialog()
 	return TRUE;
 }
 
-BOOL CPPageFileInfoClip::OnSetActive()
-{
-	BOOL ret = __super::OnSetActive();
+[[nodiscard]] BOOL CPPageFileInfoClip::OnSetActive() {
+	const BOOL ret{ static_cast<BOOL>(__super::OnSetActive()) };
 	PostMessageW(SETPAGEFOCUS, 0, 0L);
 
 	return ret;
 }
 
-LRESULT CPPageFileInfoClip::OnSetPageFocus(WPARAM wParam, LPARAM lParam)
-{
-	CPropertySheet* psheet = (CPropertySheet*) GetParent();
+[[nodiscard]] LRESULT CPPageFileInfoClip::OnSetPageFocus([[maybe_unused]] const WPARAM wParam, [[maybe_unused]] const LPARAM lParam) {
+	CPropertySheet* const psheet{ reinterpret_cast<CPropertySheet*>(const_cast<void*>(static_cast<const void*>(GetParent()))) };
 	psheet->GetTabControl()->SetFocus();
 
 	SendDlgItemMessageW(IDC_EDIT1, EM_SETSEL, 0, 0);
@@ -256,10 +251,9 @@ LRESULT CPPageFileInfoClip::OnSetPageFocus(WPARAM wParam, LPARAM lParam)
 	return 0;
 }
 
-void CPPageFileInfoClip::OnSize(UINT nType, int cx, int cy)
-{
-	int dx = cx - m_rCrt.Width();
-	int dy = cy - m_rCrt.Height();
+void CPPageFileInfoClip::OnSize([[maybe_unused]] const UINT nType, const int cx, const int cy) {
+	const int dx{ static_cast<int>(cx - m_rCrt.Width()) };
+	const int dy{ static_cast<int>(cy - m_rCrt.Height()) };
 	GetClientRect(&m_rCrt);
 
 	CRect r;
@@ -271,9 +265,9 @@ void CPPageFileInfoClip::OnSize(UINT nType, int cx, int cy)
 		m_desc.SetWindowPos(nullptr, 0, 0, r.Width(), r.Height(), SWP_NOACTIVATE|SWP_NOMOVE|SWP_NOZORDER);
 	}
 
-	HDWP hDWP = ::BeginDeferWindowPos(1);
-	for (CWnd *pChild = GetWindow(GW_CHILD); pChild != nullptr; pChild = pChild->GetWindow(GW_HWNDNEXT)) {
-		if (pChild != GetDlgItem(IDC_EDIT7) && pChild != GetDlgItem(IDC_DEFAULTICON)) {
+	HDWP hDWP{ ::BeginDeferWindowPos(1) };
+	for (CWnd *pChild{ GetWindow(GW_CHILD) }; pChild != nullptr; pChild = pChild->GetWindow(GW_HWNDNEXT)) {
+		if ((pChild != GetDlgItem(IDC_EDIT7)) && (pChild != GetDlgItem(IDC_DEFAULTICON))) {
 			pChild->GetWindowRect(&r);
 			ScreenToClient(&r);
 			r.right += dx;

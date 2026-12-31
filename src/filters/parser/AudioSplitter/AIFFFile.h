@@ -20,29 +20,32 @@
 
 #pragma once
 
+#include <cstdint>
+
+
 #include "AudioFile.h"
 
 class CAIFFFile : public CAudioFile
 {
 protected:
-	uint32_t m_version = 0;
-	__int64 m_length = 0;
+	std::uint32_t m_version{ 0U };
+	__int64 m_length{ 0 };
 
-	int  m_block_size = 0;
+	int  m_block_size{ 0 };
 
 	std::map<DWORD, CStringW> m_info;
 
-	HRESULT ReadCommonTag(const DWORD chunk_size);
-	HRESULT ReadMetadataTag(const DWORD chunk_id, const DWORD chunk_size);
+	[[nodiscard]] HRESULT ReadCommonTag(const DWORD chunk_size);
+	[[nodiscard]] HRESULT ReadMetadataTag(const DWORD chunk_id, const DWORD chunk_size);
 
 public:
-	CAIFFFile();
+	explicit CAIFFFile();
 	virtual ~CAIFFFile() = default;
 
-	void SetProperties(IBaseFilter* pBF) override;
+	void SetProperties(IBaseFilter* const pBF)override;
 
-	HRESULT Open(CBaseSplitterFile* pFile, const int headerpos) override;
-	REFERENCE_TIME Seek(REFERENCE_TIME rt) override;
-	int GetAudioFrame(CPacket* packet, REFERENCE_TIME rtStart) override;
-	LPCWSTR GetName() const override { return L"AIFF"; };
+	[[nodiscard]] HRESULT Open(CBaseSplitterFile* const pFile, const int headerpos)override;
+	[[nodiscard]] REFERENCE_TIME Seek(const REFERENCE_TIME rt)override;
+	[[nodiscard]] int GetAudioFrame(CPacket* const packet, const REFERENCE_TIME rtStart)override;
+	[[nodiscard]] LPCWSTR GetName() const override   { return L"AIFF"; };
 };

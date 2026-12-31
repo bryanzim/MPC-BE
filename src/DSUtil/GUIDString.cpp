@@ -19,12 +19,13 @@
  */
 
 #include "stdafx.h"
+#include <array>
 #include <wmcodecdsp.h>
 #include <moreuuids.h>
 #include <encdec.h> // MEDIASUBTYPE_CPFilters_Processed, FORMATTYPE_CPFilters_Processed
 #include "GUIDString.h"
 
-static const WaveStringEntry MPC_g_WaveGuidNames[] = {
+static const std::array<WaveStringEntry, 37U> MPC_g_WaveGuidNames{{
 	// mmreg.h
 	{WAVE_FORMAT_ADPCM,               "MS_ADPCM"},
 	{WAVE_FORMAT_ALAW,                "ALAW"},
@@ -64,10 +65,10 @@ static const WaveStringEntry MPC_g_WaveGuidNames[] = {
 	{WAVE_FORMAT_TTA1 ,               "TTA1"},           //0x77A1
 	{WAVE_FORMAT_PS2_PCM,             "PS2_PCM"},        //0xF521
 	{WAVE_FORMAT_PS2_ADPCM,           "PS2_ADPCM"},      //0xF522
-};
+}};
 
 #define ADDENTRY(subtype) { subtype, #subtype },
-static const GuidStringEntry MPC_g_GuidNames[] = {
+static const std::array<GuidStringEntry, 51U> MPC_g_GuidNames{{
 	ADDENTRY(MEDIASUBTYPE_FLAC_FRAMED)
 	ADDENTRY(MEDIASUBTYPE_TAK)
 	ADDENTRY(MEDIASUBTYPE_WavpackHybrid)
@@ -119,18 +120,16 @@ static const GuidStringEntry MPC_g_GuidNames[] = {
 	ADDENTRY(FORMATTYPE_CPFilters_Processed)
 	ADDENTRY(MEDIASUBTYPE_LAV_RAWVIDEO)
 	ADDENTRY(MEDIASUBTYPE_WEBVTT)
-};
+}};
 #undef ADDENTRY
 
-CStringA GetGUIDName(const GUID& guid)
-{
+[[nodiscard]] CStringA GetGUIDName(const GUID& guid) {
 	return GuidNames.GetString(guid).c_str();
 }
 
-void SetExtraGuidStrings()
-{
+void SetExtraGuidStrings() {
 	GuidNames.SetExtraGuidStrings(
-		&MPC_g_GuidNames[0], std::size(MPC_g_GuidNames),
-		&MPC_g_WaveGuidNames[0], std::size(MPC_g_WaveGuidNames)
+		MPC_g_GuidNames.data(), MPC_g_GuidNames.size(),
+		MPC_g_WaveGuidNames.data(), MPC_g_WaveGuidNames.size()
 	);
 }

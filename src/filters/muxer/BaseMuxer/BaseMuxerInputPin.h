@@ -21,6 +21,10 @@
 
 #pragma once
 
+#include <cstring>
+#include <cstddef>
+
+
 #include <mpc_defines.h>
 #include <basestruct.h>
 #include "BaseMuxerRelatedPin.h"
@@ -30,10 +34,10 @@ class CBaseMuxerInputPin;
 
 struct MuxerPacket {
 	CBaseMuxerInputPin* pPin;
-	REFERENCE_TIME rtStart = INVALID_TIME;
-	REFERENCE_TIME rtStop = INVALID_TIME;
+	REFERENCE_TIME rtStart{ INVALID_TIME };
+	REFERENCE_TIME rtStop{ INVALID_TIME };
 	std::unique_ptr<BYTE[]> data;
-	size_t size = 0;
+	std::size_t size{ 0U };
 	enum flag_t {
 		empty = 0,
 		timevalid = 1,
@@ -42,23 +46,23 @@ struct MuxerPacket {
 		eos = 8,
 		bogus = 16
 	};
-	DWORD flags = empty;
-	int index = -1;
+	DWORD flags{ static_cast<DWORD>(empty) };
+	int index{ -1 };
 
-	MuxerPacket(CBaseMuxerInputPin* pInputPin, const BYTE* ptr, long len)
-		: pPin(pInputPin)
-		, size(len)
+	MuxerPacket(CBaseMuxerInputPin* const pInputPin, const BYTE* const ptr, const long len)
+		: pPin{pInputPin}
+		, size{static_cast<std::size_t>(len)}
 	{
 		ASSERT(len >= 0);
 		data.reset(new BYTE[size]);
-		memcpy(data.get(), ptr, size);
+		std::memcpy(data.get(), ptr, size);
 	}
 
-	bool IsTimeValid() const { return !!(flags & timevalid); }
-	bool IsSyncPoint() const { return !!(flags & syncpoint); }
-	bool IsDiscontinuity() const { return !!(flags & discontinuity); }
-	bool IsEOS() const { return !!(flags & eos); }
-	bool IsBogus() const { return !!(flags & bogus); }
+	[[nodiscard]] bool IsTimeValid() const   { return !!(flags & timevalid); }
+	[[nodiscard]] bool IsSyncPoint() const   { return !!(flags & syncpoint); }
+	[[nodiscard]] bool IsDiscontinuity() const   { return !!(flags & discontinuity); }
+	[[nodiscard]] bool IsEOS() const   { return !!(flags & eos); }
+	[[nodiscard]] bool IsBogus() const   { return !!(flags & bogus); }
 };
 
 class CBaseMuxerInputPin : public CBaseInputPin, public CBaseMuxerRelatedPin, public IDSMPropertyBagImpl
@@ -80,25 +84,26 @@ private:
 	friend class CBaseMuxerFilter;
 
 public:
-	CBaseMuxerInputPin(LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr);
+	CBaseMuxerInputPin(const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr);
 	virtual ~CBaseMuxerInputPin();
 
 	DECLARE_IUNKNOWN;
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
-	REFERENCE_TIME GetDuration() { return m_rtDuration; }
-	int GetID() { return m_iID; }
-	CMediaType& CurrentMediaType() { return m_mt; }
-	bool IsSubtitleStream();
+	[[nodiscard]] constexpr REFERENCE_TIME GetDuration() const noexcept { return m_rtDuration; }
+	[[nodiscard]] constexpr int GetID() const noexcept { return m_iID; }
+	[[nodiscard]] constexpr CMediaType& CurrentMediaType() noexcept { return m_mt; }
+	[[nodiscard]] constexpr const CMediaType& CurrentMediaType() const noexcept { return m_mt; }
+	[[nodiscard]] bool IsSubtitleStream() const;
 
-	HRESULT CheckMediaType(const CMediaType* pmt);
-	HRESULT BreakConnect();
-	HRESULT CompleteConnect(IPin* pReceivePin);
+	[[nodiscard]] HRESULT CheckMediaType(const CMediaType* const pmt);
+	[[nodiscard]] HRESULT BreakConnect();
+	[[nodiscard]] HRESULT CompleteConnect(IPin* const pReceivePin);
 
-	HRESULT Active();
-	HRESULT Inactive();
+	[[nodiscard]] HRESULT Active();
+	[[nodiscard]] HRESULT Inactive();
 
-	STDMETHODIMP NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate);
-	STDMETHODIMP Receive(IMediaSample* pSample);
-	STDMETHODIMP EndOfStream();
+	[[nodiscard]] STDMETHODIMP NewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate);
+	[[nodiscard]] STDMETHODIMP Receive(IMediaSample* const pSample);
+	[[nodiscard]] STDMETHODIMP EndOfStream();
 };

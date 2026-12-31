@@ -29,17 +29,16 @@ enum ChapterType {
 #pragma pack(push, 1)
 struct ChapterElement {
 	WORD Size;                  // size of this structure
-	BYTE Type              = 0; // see ChapterType
-	UINT ChapterId         = 0; // unique identifier for this element
-	REFERENCE_TIME rtStart = 0; // REFERENCE_TIME in 100ns
-	REFERENCE_TIME rtStop  = 0; // REFERENCE_TIME in 100ns
-	ChapterElement()
-		: Size(sizeof(ChapterElement))
-	{}
+	BYTE Type{ 0U }; // see ChapterType
+	UINT ChapterId{ 0U }; // unique identifier for this element
+	REFERENCE_TIME rtStart{ 0 }; // REFERENCE_TIME in 100ns
+	REFERENCE_TIME rtStop{ 0 }; // REFERENCE_TIME in 100ns
+	explicit ChapterElement()
+		: Size{sizeof(ChapterElement)} {}
 };
 struct ChapterElement2 : ChapterElement {
-	BOOL bDisabled = FALSE;
-	ChapterElement2() {
+	BOOL bDisabled{ static_cast<BOOL>(FALSE) };
+	explicit ChapterElement2() {
 		Size = sizeof(ChapterElement2);
 	}
 };
@@ -52,16 +51,16 @@ public IUnknown {
 #define CHAPTER_ROOT_ID 0
 
 	//	\param aChapterID is 0 for the top level one
-	STDMETHOD_(UINT, GetChapterCount) (UINT aChapterID) PURE;
+	STDMETHOD_(UINT, GetChapterCount) (const UINT aChapterID) PURE;
 
 	//	\param aIndex start from 1 to GetChapterCount( aParentChapterId )
-	STDMETHOD_(UINT, GetChapterId) (UINT aParentChapterId, UINT aIndex) PURE;
+	STDMETHOD_(UINT, GetChapterId) (const UINT aParentChapterId, const UINT aIndex) PURE;
 
 	STDMETHOD_(UINT, GetChapterCurrentId) () PURE;
 
-	STDMETHOD_(BOOL, GetChapterInfo) (UINT aChapterID, struct ChapterElement* pStructureToFill) PURE;
+	STDMETHOD_(BOOL, GetChapterInfo) (const UINT aChapterID, struct ChapterElement* pStructureToFill) PURE;
 
 	//	\param PreferredLanguage Language code as in ISO-639-2 (3 chars)
 	//	\param CountryCode		 Country code as in internet domains
-	STDMETHOD_(BSTR, GetChapterStringInfo) (UINT aChapterID, CHAR PreferredLanguage[3], CHAR CountryCode[2]) PURE;
+	STDMETHOD_(BSTR, GetChapterStringInfo) (const UINT aChapterID, CHAR PreferredLanguage[3], CHAR CountryCode[2]) PURE;
 };

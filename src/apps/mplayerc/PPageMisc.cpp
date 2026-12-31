@@ -28,7 +28,7 @@
 
 IMPLEMENT_DYNAMIC(CPPageMisc, CPPageBase)
 CPPageMisc::CPPageMisc()
-	: CPPageBase(CPPageMisc::IDD, CPPageMisc::IDD)
+	: CPPageBase{CPPageMisc::IDD, CPPageMisc::IDD}
 {
 }
 
@@ -36,8 +36,7 @@ CPPageMisc::~CPPageMisc()
 {
 }
 
-void CPPageMisc::DoDataExchange(CDataExchange* pDX)
-{
+void CPPageMisc::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 
 	DDX_Text(pDX, IDC_EDIT1, m_nJumpDistS);
@@ -71,13 +70,12 @@ END_MESSAGE_MAP()
 
 // CPPageMisc message handlers
 
-BOOL CPPageMisc::OnInitDialog()
-{
+[[nodiscard]] BOOL CPPageMisc::OnInitDialog() {
 	__super::OnInitDialog();
 
 	SetCursor(m_hWnd, IDC_COMBO1, IDC_HAND);
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	m_nJumpDistS = s.nJumpDistS;
 	m_nJumpDistM = s.nJumpDistM;
@@ -107,11 +105,10 @@ BOOL CPPageMisc::OnInitDialog()
 	return TRUE;
 }
 
-BOOL CPPageMisc::OnApply()
-{
+[[nodiscard]] BOOL CPPageMisc::OnApply() {
 	UpdateData();
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	s.nJumpDistS = m_nJumpDistS;
 	s.nJumpDistM = m_nJumpDistM;
@@ -135,8 +132,7 @@ BOOL CPPageMisc::OnApply()
 	return __super::OnApply();
 }
 
-void CPPageMisc::OnBnClickedButton1()
-{
+void CPPageMisc::OnBnClickedButton1() {
 	m_nJumpDistS = DEFAULT_JUMPDISTANCE_1;
 	m_nJumpDistM = DEFAULT_JUMPDISTANCE_2;
 	m_nJumpDistL = DEFAULT_JUMPDISTANCE_3;
@@ -146,13 +142,11 @@ void CPPageMisc::OnBnClickedButton1()
 	SetModified();
 }
 
-void CPPageMisc::OnUpdateDelayEditBox(CCmdUI* pCmdUI)
-{
+void CPPageMisc::OnUpdateDelayEditBox(CCmdUI* const pCmdUI) {
 	pCmdUI->Enable(m_updaterAutoCheckCtrl.GetCheck() == BST_CHECKED);
 }
 
-void CPPageMisc::OnResetSettings()
-{
+void CPPageMisc::OnResetSettings() {
 	if (MessageBoxW(ResStr(IDS_RESET_SETTINGS_WARNING), ResStr(IDS_RESET_SETTINGS), MB_ICONEXCLAMATION | MB_YESNO | MB_DEFBUTTON2) == IDYES) {
 		AfxGetAppSettings().bResetSettings = true;
 		AfxGetMainFrame()->m_wndPlaylistBar.TDeleteAllPlaylists();
@@ -160,10 +154,9 @@ void CPPageMisc::OnResetSettings()
 	}
 }
 
-void CPPageMisc::OnExportSettings()
-{
+void CPPageMisc::OnExportSettings() {
 	if (GetParent()->GetDlgItem(ID_APPLY_NOW)->IsWindowEnabled()) {
-		int ret = MessageBoxW(ResStr(IDS_EXPORT_SETTINGS_WARNING), ResStr(IDS_EXPORT_SETTINGS), MB_ICONEXCLAMATION | MB_YESNOCANCEL);
+		const int ret{ static_cast<int>(MessageBoxW(ResStr(IDS_EXPORT_SETTINGS_WARNING), ResStr(IDS_EXPORT_SETTINGS), MB_ICONEXCLAMATION | MB_YESNOCANCEL)) };
 
 		if (ret == IDCANCEL) {
 			return;

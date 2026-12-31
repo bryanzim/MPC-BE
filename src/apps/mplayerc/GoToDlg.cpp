@@ -20,24 +20,28 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cmath>
+
 #include "GoToDlg.h"
 #include "controls/DarkTheme.h"
 
 // CGoToDlg dialog
 
 IMPLEMENT_DYNAMIC(CGoToDlg, CDialog)
-CGoToDlg::CGoToDlg(REFERENCE_TIME time, REFERENCE_TIME maxTime, double fps, CWnd* pParent /*=nullptr*/)
-	: CDialog(CGoToDlg::IDD, pParent)
-	, m_time(time)
-	, m_maxTime(maxTime)
-	, m_fps(fps)
-	, m_showHours(maxTime >= 3600 * 1000 * 10000i64)
+CGoToDlg::CGoToDlg(const REFERENCE_TIME time, const REFERENCE_TIME maxTime, const double fps, CWnd* const pParent /*=nullptr*/)
+	: CDialog{CGoToDlg::IDD, pParent}
+	, m_time{time}
+	, m_maxTime{maxTime}
+	, m_fps{fps}
+	, m_showHours{maxTime >= 3600 * 1000 * 10000i64}
 {
 	if (m_fps == 0) {
-		CStringW str = L"0";
+		CStringW str{ L"0" };
 		AfxGetProfile().ReadString(IDS_R_DLG_GOTO, IDS_RS_DLG_GOTO_FPS, str);
 
-		if (float fps; swscanf_s(str, L"%f", &fps) == 1) {
+		if (float fps; ::swscanf_s(str, L"%f", &fps) == 1) {
 			m_fps = fps;
 		}
 	}
@@ -47,8 +51,7 @@ CGoToDlg::~CGoToDlg()
 {
 }
 
-void CGoToDlg::DoDataExchange(CDataExchange* pDX)
-{
+void CGoToDlg::DoDataExchange(CDataExchange* const pDX){
 	CDialog::DoDataExchange(pDX);
 
 	DDX_Text(pDX, IDC_EDIT1, m_timestr);
@@ -57,8 +60,7 @@ void CGoToDlg::DoDataExchange(CDataExchange* pDX)
 	DDX_Control(pDX, IDC_EDIT2, m_frameedit);
 }
 
-BOOL CGoToDlg::OnInitDialog()
-{
+[[nodiscard]] BOOL CGoToDlg::OnInitDialog() {
 	CDialog::OnInitDialog();
 
 	if (m_showHours) {
@@ -70,7 +72,7 @@ BOOL CGoToDlg::OnInitDialog()
 	m_timeedit.EnableGetMaskedCharsOnly(false);
 	m_timeedit.EnableSelectByGroup(false);
 
-	int time = (int) (m_time / 10000);
+	const int time{ static_cast<int>((m_time / 10000)) };
 
 	if (time >= 0) {
 		if (m_showHours) {
@@ -82,12 +84,12 @@ BOOL CGoToDlg::OnInitDialog()
 		}
 
 		if (m_fps > 0) {
-			m_framestr.Format(L"%d, %.3f", (int)(m_fps*m_time/10000000), m_fps);
+			m_framestr.Format(L"%d, %.3f", static_cast<int>((m_fps*m_time/10000000)), m_fps);
 		}
 
 		UpdateData(FALSE);
 
-		int lastTimeFmt = TYPE_TIME;
+		int lastTimeFmt{ static_cast<int>(TYPE_TIME) };
 		AfxGetProfile().ReadInt(IDS_R_DLG_GOTO, IDS_RS_DLG_GOTO_LASTTIMEFMT, lastTimeFmt);
 		switch (lastTimeFmt) {
 			default:
@@ -114,21 +116,20 @@ END_MESSAGE_MAP()
 
 // CGoToDlg message handlers
 
-void CGoToDlg::OnBnClickedOk1()
-{
+void CGoToDlg::OnBnClickedOk1() {
 	UpdateData();
 
 	AfxGetProfile().WriteInt(IDS_R_DLG_GOTO, IDS_RS_DLG_GOTO_LASTTIMEFMT, TYPE_TIME);
 
-	unsigned hh = 0;
-	unsigned mm = 0;
-	float ss = 0.0;
+	unsigned hh{ 0U };
+	unsigned mm{ 0U };
+	float ss{ 0.0 };
 
-	if ((m_showHours && swscanf_s(m_timestr, L"%u:%u:%f", &hh, &mm, &ss) == 3 // hhh:mm:ss[.ms]
-			|| swscanf_s(m_timestr, L"%u:%f", &mm, &ss) == 2) // mmm:ss[.ms]
-			&& mm < 60 && ss < 60) {
+	if (((((m_showHours && (::swscanf_s(m_timestr, L"%u:%u:%f", &hh, &mm, &ss) == 3)) // hhh:mm:ss[.ms]
+			|| (::swscanf_s(m_timestr, L"%u:%f", &mm, &ss) == 2)))) // mmm:ss[.ms]
+			&& (mm < 60) && (ss < 60)) {
 
-		int time = (int)(1000*((hh*60+mm)*60+ss)+0.5);
+		const int time{ static_cast<int>((1000*((hh*60+mm)*60+ss)+0.5)) };
 		m_time = time * 10000i64;
 
 		OnOK();
@@ -137,35 +138,33 @@ void CGoToDlg::OnBnClickedOk1()
 	}
 }
 
-void CGoToDlg::OnBnClickedOk2()
-{
+void CGoToDlg::OnBnClickedOk2() {
 	UpdateData();
 
 	AfxGetProfile().WriteInt(IDS_R_DLG_GOTO, IDS_RS_DLG_GOTO_LASTTIMEFMT, TYPE_FRAME);
 
 	unsigned frame;
 	float fps;
-	wchar_t c1[2]; // delimiter character
+	std::array<wchar_t, 2U> c1{}; // delimiter character
 	// use reading the delimiter character into a string
 	// so that the swscanf_s function ignores spaces before the delimiter character
 
-	int result = swscanf_s(m_framestr, L"%u%1s%f", &frame, &c1, (unsigned)std::size(c1), &fps);
+	const int result{ static_cast<int>(::swscanf_s(m_framestr, L"%u%1s%f", &frame, c1.data(), static_cast<unsigned>(std::size(c1)), &fps)) };
 
-	if (result == 1 || (result == 2 && c1[0] == L',')) { // frame number only
-		m_time = (REFERENCE_TIME)ceil(10000000.0*frame/m_fps);
+	if ((result == 1) || ((result == 2) && (c1[0] == L','))) { // frame number only
+		m_time = static_cast<REFERENCE_TIME>(std::ceil(10000000.0*frame/m_fps));
 		OnOK();
-	} else if (result == 3 && c1[0] == L',' && fps > 0) { // frame number and fps
-		m_time = (REFERENCE_TIME)ceil(10000000.0*frame/fps);
+	} else if ((result == 3) && (c1[0] == L',') && (fps > 0)) { // frame number and fps
+		m_time = static_cast<REFERENCE_TIME>(std::ceil(10000000.0*frame/fps));
 		OnOK();
-	} else if (result == 0 || c1[0] != L',') {
+	} else if ((result == 0) || (c1[0] != L',')) {
 		AfxMessageBox(ResStr(IDS_GOTO_ERROR_PARSING_TEXT), MB_ICONEXCLAMATION | MB_OK);
 	} else {
 		AfxMessageBox(ResStr(IDS_GOTO_ERROR_PARSING_FPS), MB_ICONEXCLAMATION | MB_OK);
 	}
 }
 
-void CGoToDlg::OnOK()
-{
+void CGoToDlg::OnOK() {
 	if (m_time > m_maxTime) {
 		AfxMessageBox(ResStr(IDS_GOTO_ERROR_INVALID_TIME), MB_ICONEXCLAMATION | MB_OK);
 	} else {
@@ -173,9 +172,8 @@ void CGoToDlg::OnOK()
 	}
 }
 
-BOOL CGoToDlg::PreTranslateMessage(MSG* pMsg)
-{
-	if (pMsg->message == WM_KEYDOWN && pMsg->wParam == VK_RETURN) {
+[[nodiscard]] BOOL CGoToDlg::PreTranslateMessage(MSG* const pMsg){
+	if ((pMsg->message == WM_KEYDOWN) && (pMsg->wParam == VK_RETURN)) {
 		if (*GetFocus() == m_timeedit) {
 			OnBnClickedOk1();
 		} else if (*GetFocus() == m_frameedit) {

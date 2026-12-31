@@ -19,43 +19,44 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
 #include "LcdSupport.h"
 #include <locale.h>
 
 #define LCD_UPD_TIMER 40
 
-void LCD_UpdateThread(void* Control)
-{
-	CMPC_Lcd* ctrl = static_cast<CMPC_Lcd*>(Control);
-	wchar_t str[40];
+void LCD_UpdateThread(void* const Control){
+	CMPC_Lcd* ctrl{ static_cast<CMPC_Lcd*>(Control) };
+	std::array<wchar_t, 40U> str{};
 	__time64_t ltime;
-	__time64_t otime = 0;
+	__time64_t otime{ 0 };
 	struct tm thetime;
-	_locale_t locale = _create_locale(LC_TIME, "");
+	_locale_t locale{ _create_locale(LC_TIME, "") };
 
 	while (ctrl->Thread_Loop) {
-		EnterCriticalSection(&ctrl->cs);
+		::EnterCriticalSection(&ctrl->cs);
 		if (_time64(&ltime) != otime) { // Retrieve the time
 			otime = ltime;
-			_localtime64_s(&thetime, &ltime);
+			::_localtime64_s(&thetime, &ltime);
 
 			// Format the current time structure into a string
 			// using %#x is the long date representation,
 			// appropriate to the current locale
-			if (_wcsftime_l(str, std::size(str), L"%#x", (const struct tm*)&thetime, locale) &&
-			(ltime > ctrl->nThread_tTimeout || ltime < otime)) { // message displayed, no update until timeout
-				ctrl->m_MonoPage.m_Text[0].SetText(str);
-				ctrl->m_ColorPage.m_Text[0].SetText(str);
+			if ((_wcsftime_l(str.data(), std::size(str), L"%#x", reinterpret_cast<const struct tm*>(const_cast<void*>(static_cast<const void*>(&thetime))), locale)) &&
+			((ltime > ctrl->nThread_tTimeout) || (ltime < otime))) { // message displayed, no update until timeout
+				ctrl->m_MonoPage.m_Text[0].SetText(str.data());
+				ctrl->m_ColorPage.m_Text[0].SetText(str.data());
 			}
 
-			if (_wcsftime_l(str, std::size(str), L"%X", (const struct tm*)&thetime, locale)) {
-				ctrl->m_MonoPage.m_Text[1].SetText(str);
-				ctrl->m_ColorPage.m_Text[1].SetText(str);
+			if (_wcsftime_l(str.data(), std::size(str), L"%X", reinterpret_cast<const struct tm*>(const_cast<void*>(static_cast<const void*>(&thetime))), locale)) {
+				ctrl->m_MonoPage.m_Text[1].SetText(str.data());
+				ctrl->m_ColorPage.m_Text[1].SetText(str.data());
 			}
 		}
 		ctrl->m_Connection.Update();
-		LeaveCriticalSection(&ctrl->cs);
-		Sleep(LCD_UPD_TIMER);
+		::LeaveCriticalSection(&ctrl->cs);
+		::Sleep(LCD_UPD_TIMER);
 	}
 
 	_free_locale(locale);
@@ -65,18 +66,17 @@ void LCD_UpdateThread(void* Control)
 /******************************************************************************************************
  ****************************************** CLCDMyProgressBar ****************************************/
 
-void CLCDMyProgressBar::OnDraw(CLCDGfxBase& rGfx)
-{
+void CLCDMyProgressBar::OnDraw(CLCDGfxBase& rGfx) {
 	// draw the border
-	RECT r = { 0, 0, GetWidth(), GetHeight() };
+	RECT r { 0, 0, GetWidth(), GetHeight() };
 
 	FrameRect(rGfx.GetHDC(), &r, m_hBrush);
 
 	// draw the progress
 	switch (m_eMyStyle) {
 		case STYLE_CURSOR: {
-			int nCursorPos = (int)Scalef((float)m_Range.nMin, (float)m_Range.nMax,
-			(float)1, (float)(GetWidth() - m_nCursorWidth - 1), m_fPos);
+			const int nCursorPos { static_cast<int>(Scalef(static_cast<float>(m_Range.nMin), static_cast<float>(m_Range.nMax),
+			static_cast<float>(1), static_cast<float>((GetWidth() - m_nCursorWidth - 1)), m_fPos))};
 				r.left = nCursorPos;
 				r.right = r.left + m_nCursorWidth;
 				FillRect(rGfx.GetHDC(), &r, m_hBrush);
@@ -84,8 +84,8 @@ void CLCDMyProgressBar::OnDraw(CLCDGfxBase& rGfx)
 		break;
 		case STYLE_FILLED_H:
 		case STYLE_FILLED_V: {
-			int nBar = (int)Scalef((float)m_Range.nMin, (float)m_Range.nMax,
-			0.0f, (m_eMyStyle == STYLE_FILLED_H ? (float)GetWidth() : (float)GetHeight()) - 4, m_fPos);
+			const int nBar { static_cast<int>(Scalef(static_cast<float>(m_Range.nMin), static_cast<float>(m_Range.nMax),
+			0.0f, (m_eMyStyle == STYLE_FILLED_H ? static_cast<float>(GetWidth()) : static_cast<float>(GetHeight())) - 4, m_fPos))};
 				r.left   = r.left + 2;
 				r.bottom = r.bottom - 2;
 			if (m_eMyStyle == STYLE_FILLED_H) {
@@ -100,12 +100,12 @@ void CLCDMyProgressBar::OnDraw(CLCDGfxBase& rGfx)
 		}
 		break;
 		case STYLE_DASHED_CURSOR: {
-			int nCursorPos = (int)Scalef((float)m_Range.nMin, (float)m_Range.nMax,
-			(float)1, (float)(GetWidth() - m_nCursorWidth - 1), m_fPos);
+			const int nCursorPos { static_cast<int>(Scalef(static_cast<float>(m_Range.nMin), static_cast<float>(m_Range.nMax),
+			static_cast<float>(1), static_cast<float>((GetWidth() - m_nCursorWidth - 1)), m_fPos))};
 				r.left = nCursorPos;
 				r.right = r.left + m_nCursorWidth;
 				FillRect(rGfx.GetHDC(), &r, m_hBrush);
-				HPEN hOldPen = (HPEN)::SelectObject(rGfx.GetHDC(), m_hPen);
+				const HPEN hOldPen{ reinterpret_cast<HPEN>(::SelectObject(rGfx.GetHDC(), m_hPen)) };
 
 				::MoveToEx(rGfx.GetHDC(), 0, (r.bottom - r.top) / 2, nullptr);
 				::LineTo(rGfx.GetHDC(), nCursorPos, (r.bottom - r.top) / 2);
@@ -117,8 +117,7 @@ void CLCDMyProgressBar::OnDraw(CLCDGfxBase& rGfx)
 	}
 }
 
-void CLCDMyProgressBar::SetProgressStyle(ePROGRESS_STYLE eStyle)
-{
+void CLCDMyProgressBar::SetProgressStyle(const ePROGRESS_STYLE eStyle) {
 	m_eStyle = eStyle;
 
 	//Convert and update the new Style type
@@ -137,8 +136,7 @@ void CLCDMyProgressBar::SetProgressStyle(ePROGRESS_STYLE eStyle)
 	}
 }
 
-void CLCDMyProgressBar::SetProgressStyle(eMY_PROGRESS_STYLE eMyStyle)
-{
+void CLCDMyProgressBar::SetProgressStyle(const eMY_PROGRESS_STYLE eMyStyle) {
 	m_eMyStyle = eMyStyle;
 
 	//Convert and update the old Style type
@@ -172,8 +170,7 @@ CLCDMyMonoPage::~CLCDMyMonoPage(void)
 	DeleteObject(hBmp[PS_STOP]);
 }
 
-HRESULT CLCDMyMonoPage::Initialize()
-{
+[[nodiscard]] HRESULT CLCDMyMonoPage::Initialize() {
 	LOGFONTW lf;
 	HFONT hFont;
 	unsigned int x, y;
@@ -182,7 +179,7 @@ HRESULT CLCDMyMonoPage::Initialize()
 	x = 10;
 	y = 0;
 
-	BYTE bPause[] = {0x93, 0xFF,
+	const std::array<BYTE, 14U> bPause{0x93, 0xFF,
 			 0x93, 0xFF,
 			 0x93, 0xFF,
 			 0x93, 0xFF,
@@ -191,7 +188,7 @@ HRESULT CLCDMyMonoPage::Initialize()
 			 0x93, 0xFF
 			};
 
-	BYTE bStop[]  = {0x00, 0x00,
+	const std::array<BYTE, 14U> bStop{0x00, 0x00,
 			 0x00, 0x00,
 			 0x00, 0x00,
 			 0x00, 0x00,
@@ -200,7 +197,7 @@ HRESULT CLCDMyMonoPage::Initialize()
 			 0x00, 0x00
 			};
 
-	BYTE bPlay[]  = {0x3F, 0x3F, 0x3F, 0x3F, 0x3F, 0x3F, 0x3F, 0x3F,
+	const std::array<BYTE, 56U> bPlay{0x3F, 0x3F, 0x3F, 0x3F, 0x3F, 0x3F, 0x3F, 0x3F,
 			 0x0F, 0x0F, 0x0F, 0x0F, 0x0F, 0x0F, 0x0F, 0x0F,
 			 0x03, 0x03, 0x03, 0x03, 0x03, 0x03, 0x03, 0x03,
 			 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01,
@@ -209,9 +206,9 @@ HRESULT CLCDMyMonoPage::Initialize()
 			 0x3F, 0x3F, 0x3F, 0x3F, 0x3F, 0x3F, 0x3F, 0x3F
 			};
 
-	hBmp[PS_PLAY]  = CreateBitmap(56, 7, 1, 1, bPlay);
-	hBmp[PS_PAUSE] = CreateBitmap(14, 7, 1, 1, bPause);
-	hBmp[PS_STOP]  = CreateBitmap(8, 7, 1, 1, bStop);
+	hBmp[PS_PLAY]  = ::CreateBitmap(56, 7, 1, 1, bPlay.data());
+	hBmp[PS_PAUSE] = ::CreateBitmap(14, 7, 1, 1, bPause.data());
+	hBmp[PS_STOP]  = ::CreateBitmap(8, 7, 1, 1, bStop.data());
 
 	// Initialize the text control (media)
 	m_Text1.Initialize();
@@ -256,8 +253,8 @@ HRESULT CLCDMyMonoPage::Initialize()
 	m_Text[0].SetText(L"");
 	m_Text[0].SetFontPointSize(7);
 	hFont = m_Text[0].GetFont();
-	GetObjectW(hFont, sizeof(LOGFONTW), &lf);
-	wcscpy_s(lf.lfFaceName, LF_FACESIZE, L"Microsoft Sans Serif");
+	::GetObjectW(hFont, sizeof(LOGFONTW), &lf);
+	::wcscpy_s(lf.lfFaceName, LF_FACESIZE, L"Microsoft Sans Serif");
 	m_Text[0].SetFont(lf);
 
 	y += 10;
@@ -269,8 +266,8 @@ HRESULT CLCDMyMonoPage::Initialize()
 	m_Text[1].SetText(L"");
 	m_Text[1].SetFontPointSize(7);
 	hFont = m_Text[1].GetFont();
-	GetObjectW(hFont, sizeof(LOGFONTW), &lf);
-	wcscpy_s(lf.lfFaceName, LF_FACESIZE, L"Microsoft Sans Serif");
+	::GetObjectW(hFont, sizeof(LOGFONTW), &lf);
+	::wcscpy_s(lf.lfFaceName, LF_FACESIZE, L"Microsoft Sans Serif");
 	m_Text[1].SetFont(lf);
 
 	// Initialize the progressbar control (volume)
@@ -291,8 +288,7 @@ HRESULT CLCDMyMonoPage::Initialize()
 	return CLCDPage::Initialize();
 }
 
-void CLCDMyMonoPage::OnLCDButtonUp(int nButton)
-{
+void CLCDMyMonoPage::OnLCDButtonUp(const int nButton) {
 	switch (nButton) {
 		case LGLCDBUTTON_BUTTON0: {
 			/*LOGFONTW lf;
@@ -319,8 +315,7 @@ void CLCDMyMonoPage::OnLCDButtonUp(int nButton)
 }
 
 /* update play state bitmap */
-void CLCDMyMonoPage::SetPlayState(PlayState ps)
-{
+void CLCDMyMonoPage::SetPlayState(const PlayState ps) {
 	switch (ps) {
 		case PS_PLAY:
 			m_PlayState.SetBitmap(hBmp[PS_PLAY]);
@@ -363,8 +358,7 @@ CLCDMyColorPage::~CLCDMyColorPage(void)
 	DeleteObject(hBmp[PS_STOP]);
 }
 
-HRESULT CLCDMyColorPage::Initialize()
-{
+[[nodiscard]] HRESULT CLCDMyColorPage::Initialize() {
 	LOGFONTW lf;
 	HFONT hFont;
 	unsigned int x, y;
@@ -373,7 +367,7 @@ HRESULT CLCDMyColorPage::Initialize()
 	x = 20;
 	y = 0;
 
-	BYTE bPause[] = {0x93, 0xFF,
+	const std::array<BYTE, 14U> bPause{0x93, 0xFF,
 			 0x93, 0xFF,
 			 0x93, 0xFF,
 			 0x93, 0xFF,
@@ -382,7 +376,7 @@ HRESULT CLCDMyColorPage::Initialize()
 			 0x93, 0xFF
 			};
 
-	BYTE bStop[]  = {0x00, 0x00,
+	const std::array<BYTE, 14U> bStop{0x00, 0x00,
 			 0x00, 0x00,
 			 0x00, 0x00,
 			 0x00, 0x00,
@@ -391,7 +385,7 @@ HRESULT CLCDMyColorPage::Initialize()
 			 0x00, 0x00
 			};
 
-	BYTE bPlay[]  = {0x3F, 0x3F, 0x3F, 0x3F, 0x3F, 0x3F, 0x3F, 0x3F,
+	const std::array<BYTE, 56U> bPlay{0x3F, 0x3F, 0x3F, 0x3F, 0x3F, 0x3F, 0x3F, 0x3F,
 			 0x0F, 0x0F, 0x0F, 0x0F, 0x0F, 0x0F, 0x0F, 0x0F,
 			 0x03, 0x03, 0x03, 0x03, 0x03, 0x03, 0x03, 0x03,
 			 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01,
@@ -400,9 +394,9 @@ HRESULT CLCDMyColorPage::Initialize()
 			 0x3F, 0x3F, 0x3F, 0x3F, 0x3F, 0x3F, 0x3F, 0x3F
 			};
 
-	hBmp[PS_PLAY]  = CreateBitmap(56, 7, 1, 1, bPlay);
-	hBmp[PS_PAUSE] = CreateBitmap(14, 7, 1, 1, bPause);
-	hBmp[PS_STOP]  = CreateBitmap(8, 7, 1, 1, bStop);
+	hBmp[PS_PLAY]  = ::CreateBitmap(56, 7, 1, 1, bPlay.data());
+	hBmp[PS_PAUSE] = ::CreateBitmap(14, 7, 1, 1, bPause.data());
+	hBmp[PS_STOP]  = ::CreateBitmap(8, 7, 1, 1, bStop.data());
 
 	// Initialize the text control (media)
 	m_Text1.Initialize();
@@ -449,8 +443,8 @@ HRESULT CLCDMyColorPage::Initialize()
 	m_Text[0].SetText(L"");
 	m_Text[0].SetFontPointSize(14);
 	hFont = m_Text[0].GetFont();
-	GetObjectW(hFont, sizeof(LOGFONTW), &lf);
-	wcscpy_s(lf.lfFaceName, LF_FACESIZE, L"Microsoft Sans Serif");
+	::GetObjectW(hFont, sizeof(LOGFONTW), &lf);
+	::wcscpy_s(lf.lfFaceName, LF_FACESIZE, L"Microsoft Sans Serif");
 	m_Text[0].SetFont(lf);
 
 	y += 22;
@@ -462,8 +456,8 @@ HRESULT CLCDMyColorPage::Initialize()
 	m_Text[1].SetText(L"");
 	m_Text[1].SetFontPointSize(14);
 	hFont = m_Text[1].GetFont();
-	GetObjectW(hFont, sizeof(LOGFONTW), &lf);
-	wcscpy_s(lf.lfFaceName, LF_FACESIZE, L"Microsoft Sans Serif");
+	::GetObjectW(hFont, sizeof(LOGFONTW), &lf);
+	::wcscpy_s(lf.lfFaceName, LF_FACESIZE, L"Microsoft Sans Serif");
 	m_Text[1].SetFont(lf);
 
 	// Initialize the progressbar control (volume)
@@ -484,8 +478,7 @@ HRESULT CLCDMyColorPage::Initialize()
 	return CLCDPage::Initialize();
 }
 
-void CLCDMyColorPage::OnLCDButtonUp(int nButton)
-{
+void CLCDMyColorPage::OnLCDButtonUp(const int nButton) {
 	switch (nButton) {
 		case LGLCDBUTTON_BUTTON0: {
 			/*LOGFONTW lf;
@@ -512,8 +505,7 @@ void CLCDMyColorPage::OnLCDButtonUp(int nButton)
 }
 
 /* update play state bitmap */
-void CLCDMyColorPage::SetPlayState(PlayState ps)
-{
+void CLCDMyColorPage::SetPlayState(const PlayState ps) {
 	switch (ps) {
 		case PS_PLAY:
 			m_PlayState.SetBitmap(hBmp[PS_PLAY]);
@@ -548,11 +540,11 @@ void CLCDMyColorPage::SetPlayState(PlayState ps)
 /* attach to an available lcd */
 CMPC_Lcd::CMPC_Lcd(void)
 {
-	InitializeCriticalSection(&cs);
+	::InitializeCriticalSection(&cs);
 	hLCD_UpdateThread = nullptr;
 
 	// lcd init
-	ZeroMemory(&m_ConnCtx, sizeof(m_ConnCtx));
+	std::memset(&m_ConnCtx, 0, sizeof(m_ConnCtx));
 
 	m_ConnCtx.appFriendlyName = MPC_WND_CLASS_NAMEW;
 	m_ConnCtx.dwAppletCapabilitiesSupported = LGLCD_APPLET_CAP_BW | LGLCD_APPLET_CAP_QVGA;
@@ -564,7 +556,7 @@ CMPC_Lcd::CMPC_Lcd(void)
 	m_ConnCtx.onNotify.notifyContext = nullptr;
 	m_ConnCtx.connection = LGLCD_INVALID_CONNECTION; // the "connection" member will be returned upon return
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 	if (!s.fLCDSupport) {
 		return;
 	}
@@ -587,7 +579,7 @@ CMPC_Lcd::CMPC_Lcd(void)
 	if (m_Connection.IsConnected()) {
 		Thread_Loop = true;
 		SetPlayState(PS_STOP);
-		hLCD_UpdateThread = (HANDLE) _beginthread(LCD_UpdateThread, 512 /* stack */, (void*) this /* arg */);
+		hLCD_UpdateThread = reinterpret_cast<HANDLE>(_beginthread(LCD_UpdateThread, 512 /* stack */, reinterpret_cast<void*>(const_cast<void*>(static_cast<const void*>(this))) /* arg */));
 	}
 }
 
@@ -596,29 +588,27 @@ CMPC_Lcd::~CMPC_Lcd(void)
 {
 	if (m_Connection.IsConnected()) {
 		Thread_Loop = false;
-		WaitForSingleObject(hLCD_UpdateThread, LCD_UPD_TIMER * 2 /* timeout */);
+		::WaitForSingleObject(hLCD_UpdateThread, LCD_UPD_TIMER * 2 /* timeout */);
 		hLCD_UpdateThread = nullptr;
 	}
 
-	DeleteCriticalSection(&cs);
+	::DeleteCriticalSection(&cs);
 
 	m_Connection.Shutdown();
 }
 
 /* update title name */
-void CMPC_Lcd::SetMediaTitle(const WCHAR* text)
-{
-	EnterCriticalSection(&cs);
+void CMPC_Lcd::SetMediaTitle(const WCHAR* const text){
+	::EnterCriticalSection(&cs);
 	m_MonoPage.m_Text1.SetText(text);
 	m_MonoPage.m_ProgBar[1].SetPos(0);
 	m_ColorPage.m_Text1.SetText(text);
 	m_ColorPage.m_ProgBar[1].SetPos(0);
-	LeaveCriticalSection(&cs);
+	::LeaveCriticalSection(&cs);
 }
 
 /* set volume min/max */
-void CMPC_Lcd::SetVolumeRange(__int64 nStart, __int64 nStop)
-{
+void CMPC_Lcd::SetVolumeRange(const __int64 nStart, const __int64 nStop) {
 	//handle 64bit integers LCDUI only supports int for Range
 	//Since it also supports floats for position,
 	//This will always work in percentage
@@ -627,22 +617,20 @@ void CMPC_Lcd::SetVolumeRange(__int64 nStart, __int64 nStop)
 }
 
 /* update volume */
-void CMPC_Lcd::SetVolume(__int64 nVol)
-{
+void CMPC_Lcd::SetVolume(const __int64 nVol) {
 	//handle 64bit integers LCDUI only supports int for Range
 	//Since it also supports floats for position,
 	//This will always work in percentage
-	float fVol = ((float)(nVol - m_nVolumeStart) * 100) / (float)(m_nVolumeStop - m_nVolumeStart);
+	const float fVol{ static_cast<float>((static_cast<float>((nVol - m_nVolumeStart))* 100) / static_cast<float>((m_nVolumeStop - m_nVolumeStart))) };
 
-	EnterCriticalSection(&cs);
+	::EnterCriticalSection(&cs);
 	m_MonoPage.m_ProgBar[0].SetPos(fVol);
 	m_ColorPage.m_ProgBar[0].SetPos(fVol);
-	LeaveCriticalSection(&cs);
+	::LeaveCriticalSection(&cs);
 }
 
 /* set media min/max */
-void CMPC_Lcd::SetMediaRange(__int64 nStart, __int64 nStop)
-{
+void CMPC_Lcd::SetMediaRange(const __int64 nStart, const __int64 nStop) {
 	//handle 64bit integers LCDUI only supports int for Range
 	//Since it also supports floats for position,
 	//This will always work in percentage
@@ -651,47 +639,45 @@ void CMPC_Lcd::SetMediaRange(__int64 nStart, __int64 nStop)
 }
 
 /* update media position */
-void CMPC_Lcd::SetMediaPos(__int64 nPos)
-{
+void CMPC_Lcd::SetMediaPos(const __int64 nPos) {
 	//handle 64bit integers LCDUI only supports int for Range
 	//Since it also supports floats for position,
 	//This will always work in percentage
-	float fPos = ((float)(nPos - m_nMediaStart) * 100) / (float)(m_nMediaStop - m_nMediaStart);
+	const float fPos{ static_cast<float>((static_cast<float>((nPos - m_nMediaStart))* 100) / static_cast<float>((m_nMediaStop - m_nMediaStart))) };
 
-	EnterCriticalSection(&cs);
+	::EnterCriticalSection(&cs);
 	m_MonoPage.m_ProgBar[1].SetPos(fPos);
 	m_ColorPage.m_ProgBar[1].SetPos(fPos);
-	LeaveCriticalSection(&cs);
+	::LeaveCriticalSection(&cs);
 }
 
 /* update status message (displayed for nTimeOut milliseconds) */
-void CMPC_Lcd::SetStatusMessage(const WCHAR* text, int nTimeOut)
-{
+void CMPC_Lcd::SetStatusMessage(const WCHAR* const text, const int nTimeOut){
+	int timeoutSec{ nTimeOut };
 	if (!m_Connection.IsConnected()) {
 		return;
 	}
 
 	__time64_t ltime;
 	_time64(&ltime);
-	if ((nTimeOut /= 1000) < 1) {
-		nTimeOut = 1;
+	if ((timeoutSec /= 1000) < 1) {
+		timeoutSec = 1;
 	}
 
-	EnterCriticalSection(&cs);
-	nThread_tTimeout = ltime + nTimeOut;
+	::EnterCriticalSection(&cs);
+	nThread_tTimeout = ltime + timeoutSec;
 	m_MonoPage.m_Text[0].SetText(text);
 	m_ColorPage.m_Text[0].SetText(text);
-	LeaveCriticalSection(&cs);
+	::LeaveCriticalSection(&cs);
 }
 
 /* update play state bitmap */
-void CMPC_Lcd::SetPlayState(CMPC_Lcd::PlayState ps)
-{
+void CMPC_Lcd::SetPlayState(const CMPC_Lcd::PlayState ps) {
 	if (!m_Connection.IsConnected()) {
 		return;
 	}
 
-	EnterCriticalSection(&cs);
+	::EnterCriticalSection(&cs);
 	switch (ps) {
 		case PS_PLAY:
 			SetAsForeground(true);
@@ -705,14 +691,13 @@ void CMPC_Lcd::SetPlayState(CMPC_Lcd::PlayState ps)
 			break;
 	}
 
-	m_MonoPage.SetPlayState((CLCDMyMonoPage::PlayState)ps);
-	m_ColorPage.SetPlayState((CLCDMyColorPage::PlayState)ps);
+	m_MonoPage.SetPlayState(static_cast<CLCDMyMonoPage::PlayState>(ps));
+	m_ColorPage.SetPlayState(static_cast<CLCDMyColorPage::PlayState>(ps));
 
-	LeaveCriticalSection(&cs);
+	::LeaveCriticalSection(&cs);
 }
 
-HRESULT CMPC_Lcd::SetAsForeground(BOOL setAsForeground)
-{
+[[nodiscard]] HRESULT CMPC_Lcd::SetAsForeground(const BOOL setAsForeground) {
 	if (nullptr != m_Connection.MonoOutput()) {
 		m_Connection.MonoOutput()->SetAsForeground(setAsForeground);
 	}

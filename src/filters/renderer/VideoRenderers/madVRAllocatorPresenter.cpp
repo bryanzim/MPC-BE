@@ -19,6 +19,8 @@
  */
 
 #include "stdafx.h"
+#include <cstddef>
+
 #include "madVRAllocatorPresenter.h"
 #include "SubPic/DX9SubPic.h"
 #include "SubPic/SubPicQueueImpl.h"
@@ -33,8 +35,8 @@ using namespace DSObjects;
 // CmadVRAllocatorPresenter
 //
 
-CmadVRAllocatorPresenter::CmadVRAllocatorPresenter(HWND hWnd, HRESULT& hr, CString &_Error)
-	: CAllocatorPresenterImpl(hWnd, hr, &_Error)
+CmadVRAllocatorPresenter::CmadVRAllocatorPresenter(const HWND hWnd, HRESULT& hr, CString &_Error)
+	: CAllocatorPresenterImpl{hWnd, hr, &_Error}
 {
 	if (FAILED(hr)) {
 		_Error += L"IAllocatorPresenterImpl failed\n";
@@ -52,13 +54,12 @@ CmadVRAllocatorPresenter::~CmadVRAllocatorPresenter()
 	m_pMVR.Release();
 }
 
-STDMETHODIMP CmadVRAllocatorPresenter::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CmadVRAllocatorPresenter::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	if (riid == __uuidof(IMediaSideData)) {
-		return GetInterface((IMediaSideData*)this, ppv);
+		return GetInterface(reinterpret_cast<IMediaSideData*>(const_cast<void*>(static_cast<const void*>(this))), ppv);
 	}
 
-	if (riid != IID_IUnknown && m_pMVR) {
+	if ((riid != IID_IUnknown) && m_pMVR) {
 		if (SUCCEEDED(m_pMVR->QueryInterface(riid, ppv))) {
 			return S_OK;
 		}
@@ -71,8 +72,7 @@ STDMETHODIMP CmadVRAllocatorPresenter::NonDelegatingQueryInterface(REFIID riid, 
 		   __super::NonDelegatingQueryInterface(riid, ppv);
 }
 
-HRESULT CmadVRAllocatorPresenter::SetDevice(IDirect3DDevice9* pD3DDev)
-{
+[[nodiscard]] HRESULT CmadVRAllocatorPresenter::SetDevice(IDirect3DDevice9* const pD3DDev){
 	if (!pD3DDev) {
 		// release all resources
 		m_pSubPicQueue.Release();
@@ -81,8 +81,8 @@ HRESULT CmadVRAllocatorPresenter::SetDevice(IDirect3DDevice9* pD3DDev)
 	}
 
 	CSize screenSize;
-	MONITORINFO mi = { sizeof(MONITORINFO) };
-	if (GetMonitorInfoW(MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST), &mi)) {
+	MONITORINFO mi { sizeof(MONITORINFO) };
+	if (::GetMonitorInfoW(::MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST), &mi)) {
 		screenSize.SetSize(mi.rcMonitor.right - mi.rcMonitor.left, mi.rcMonitor.bottom - mi.rcMonitor.top);
 	}
 	InitMaxSubtitleTextureSize(m_SubpicSets.iMaxTexWidth, screenSize);
@@ -96,12 +96,12 @@ HRESULT CmadVRAllocatorPresenter::SetDevice(IDirect3DDevice9* pD3DDev)
 		}
 	}
 
-	HRESULT hr = S_OK;
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 	if (!m_pSubPicQueue) {
 		CAutoLock cAutoLock(this);
 		m_pSubPicQueue = m_SubpicSets.nCount > 0
-						 ? (ISubPicQueue*)DNew CSubPicQueue(m_SubpicSets.nCount, !m_SubpicSets.bAnimationWhenBuffering, m_SubpicSets.bAllowDrop, m_pSubPicAllocator, &hr)
-						 : (ISubPicQueue*)DNew CSubPicQueueNoThread(!m_SubpicSets.bAnimationWhenBuffering, m_pSubPicAllocator, &hr);
+						 ? reinterpret_cast<ISubPicQueue*>(const_cast<void*>(static_cast<const void*>(DNew CSubPicQueue(m_SubpicSets.nCount, !m_SubpicSets.bAnimationWhenBuffering, m_SubpicSets.bAllowDrop, m_pSubPicAllocator, &hr))))
+						 : reinterpret_cast<ISubPicQueue*>(const_cast<void*>(static_cast<const void*>(DNew CSubPicQueueNoThread(!m_SubpicSets.bAnimationWhenBuffering, m_pSubPicAllocator, &hr))));
 	} else {
 		m_pSubPicQueue->Invalidate();
 	}
@@ -115,21 +115,17 @@ HRESULT CmadVRAllocatorPresenter::SetDevice(IDirect3DDevice9* pD3DDev)
 
 // ISubRenderCallback4
 
-HRESULT CmadVRAllocatorPresenter::RenderEx3(REFERENCE_TIME rtStart,
-											REFERENCE_TIME rtStop,
-											REFERENCE_TIME atpf,
-											RECT croppedVideoRect,
-											RECT originalVideoRect,
-											RECT viewportRect,
-											const double videoStretchFactor,
-											int xOffsetInPixels, DWORD flags)
-{
+[[nodiscard]] HRESULT CmadVRAllocatorPresenter::RenderEx3(const REFERENCE_TIME rtStart, [[maybe_unused]] const REFERENCE_TIME rtStop,
+											const REFERENCE_TIME atpf,
+											const RECT croppedVideoRect, [[maybe_unused]] const RECT originalVideoRect,
+											const RECT viewportRect, [[maybe_unused]] const double videoStretchFactor,
+											const int xOffsetInPixels, [[maybe_unused]] const DWORD flags) {
 	CheckPointer(m_pSubPicQueue, E_UNEXPECTED);
 
 	__super::SetPosition(viewportRect, croppedVideoRect);
 	if (!g_bExternalSubtitleTime) {
-		if (g_bExternalSubtitle && g_dRate != 0.0) {
-			const REFERENCE_TIME sampleTime = rtStart - g_tSegmentStart;
+		if (g_bExternalSubtitle && (g_dRate != 0.0)) {
+			const REFERENCE_TIME sampleTime{ rtStart - g_tSegmentStart };
 			SetTime(g_tSegmentStart + sampleTime * g_dRate);
 		} else {
 			SetTime(rtStart);
@@ -140,33 +136,32 @@ HRESULT CmadVRAllocatorPresenter::RenderEx3(REFERENCE_TIME rtStart,
 		m_pSubPicQueue->SetFPS(m_fps);
 	}
 
-	const int stereoOffset = GetStereoSubtitlesOffset(rtStart);
-	if (!xOffsetInPixels) {
-		xOffsetInPixels = stereoOffset;
+	int offset{ xOffsetInPixels };
+	const int stereoOffset{ static_cast<int>(GetStereoSubtitlesOffset(rtStart)) };
+	if (!offset) {
+		offset = stereoOffset;
 	}
 
-	AlphaBltSubPic(viewportRect, croppedVideoRect, xOffsetInPixels);
+	AlphaBltSubPic(viewportRect, croppedVideoRect, offset);
 	return S_OK;
 }
 
 // IMediaSideData
 
-STDMETHODIMP CmadVRAllocatorPresenter::SetSideData(GUID guidType, const BYTE* pData, size_t size)
-{
+[[nodiscard]] STDMETHODIMP CmadVRAllocatorPresenter::SetSideData(const GUID guidType, const BYTE* const pData, const std::size_t size){
 	if (guidType == IID_MediaOffset3D) {
 		return AddMediaOffset3D(pData, size);
 	}
 
-	if (CComQIPtr<IMediaSideData> pMediaSideData = m_pMVR.p) {
+	if (CComQIPtr<IMediaSideData> pMediaSideData{ m_pMVR.p }) {
 		return pMediaSideData->SetSideData(guidType, pData, size);
 	}
 
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CmadVRAllocatorPresenter::GetSideData(GUID guidType, const BYTE** pData, size_t* pSize)
-{
-	if (CComQIPtr<IMediaSideData> pMediaSideData = m_pMVR.p) {
+[[nodiscard]] STDMETHODIMP CmadVRAllocatorPresenter::GetSideData(const GUID guidType, const BYTE** const pData, std::size_t* const pSize){
+	if (CComQIPtr<IMediaSideData> pMediaSideData{ m_pMVR.p }) {
 		return pMediaSideData->GetSideData(guidType, pData, pSize);
 	}
 
@@ -175,29 +170,28 @@ STDMETHODIMP CmadVRAllocatorPresenter::GetSideData(GUID guidType, const BYTE** p
 
 // IAllocatorPresenter
 
-STDMETHODIMP_(void) CmadVRAllocatorPresenter::SetSubPicProvider(ISubPicProvider* pSubPicProvider)
+STDMETHODIMP_(void) CmadVRAllocatorPresenter::SetSubPicProvider(ISubPicProvider* const pSubPicProvider)
 {
 	__super::SetSubPicProvider(pSubPicProvider);
 
 	UpdateStereoProperties(CComQIPtr<IBaseFilter>(m_pMVR.p));
 }
 
-STDMETHODIMP CmadVRAllocatorPresenter::CreateRenderer(IUnknown** ppRenderer)
-{
+[[nodiscard]] STDMETHODIMP CmadVRAllocatorPresenter::CreateRenderer(IUnknown** const ppRenderer){
 	CheckPointer(ppRenderer, E_POINTER);
 	ASSERT(!m_pMVR);
 
-	HRESULT hr = S_FALSE;
+	HRESULT hr{ static_cast<HRESULT>(S_FALSE) };
 
 	CHECK_HR(m_pMVR.CoCreateInstance(CLSID_madVR, GetOwner()));
 
-	if (CComQIPtr<ISubRender> pSR = m_pMVR.p) {
+	if (CComQIPtr<ISubRender> pSR{ m_pMVR.p }) {
 		VERIFY(SUCCEEDED(pSR->SetCallback(this)));
 	}
 
-	(*ppRenderer = (IUnknown*)(INonDelegatingUnknown*)(this))->AddRef();
+	(*ppRenderer = reinterpret_cast<IUnknown*>(const_cast<void*>(static_cast<const void*>(reinterpret_cast<INonDelegatingUnknown*>(const_cast<void*>(static_cast<const void*>((this))))))))->AddRef();
 
-	CComQIPtr<IBaseFilter> pBF(m_pMVR);
+	const CComQIPtr<IBaseFilter> pBF{m_pMVR};
 	HookNewSegmentAndReceive(GetFirstPin(pBF), true);
 
 	return S_OK;
@@ -208,29 +202,29 @@ STDMETHODIMP_(CLSID) CmadVRAllocatorPresenter::GetAPCLSID()
 	return CLSID_madVRAllocatorPresenter;
 }
 
-STDMETHODIMP_(void) CmadVRAllocatorPresenter::SetPosition(RECT w, RECT v)
+STDMETHODIMP_(void) CmadVRAllocatorPresenter::SetPosition(const RECT w, const RECT v)
 {
-	if (CComQIPtr<IBasicVideo> pBV = m_pMVR.p) {
+	if (CComQIPtr<IBasicVideo> pBV{ m_pMVR.p }) {
 		pBV->SetDefaultSourcePosition();
 		pBV->SetDestinationPosition(v.left, v.top, v.right - v.left, v.bottom - v.top);
 	}
 
-	if (CComQIPtr<IVideoWindow> pVW = m_pMVR.p) {
+	if (CComQIPtr<IVideoWindow> pVW{ m_pMVR.p }) {
 		pVW->SetWindowPosition(w.left, w.top, w.right - w.left, w.bottom - w.top);
 	}
 }
 
-STDMETHODIMP CmadVRAllocatorPresenter::SetRotation(int rotation)
-{
-	if (AngleStep90(rotation)) {
-		HRESULT hr = E_NOTIMPL;
-		int curRotation = rotation;
-		if (CComQIPtr<IMadVRInfo> pMVRI = m_pMVR.p) {
+[[nodiscard]] STDMETHODIMP CmadVRAllocatorPresenter::SetRotation(const int rotation) {
+	int angle{ rotation };
+	if (AngleStep90(angle)) {
+		HRESULT hr{ static_cast<HRESULT>(E_NOTIMPL) };
+		int curRotation{ angle };
+		if (CComQIPtr<IMadVRInfo> pMVRI{ m_pMVR.p }) {
 			pMVRI->GetInt("rotation", &curRotation);
 		}
-		if (CComQIPtr<IMadVRCommand> pMVRC = m_pMVR.p) {
-			hr = pMVRC->SendCommandInt("rotate", rotation);
-			if (SUCCEEDED(hr) && curRotation != rotation) {
+		if (CComQIPtr<IMadVRCommand> pMVRC{ m_pMVR.p }) {
+			hr = pMVRC->SendCommandInt("rotate", angle);
+			if (SUCCEEDED(hr) && (curRotation != angle)) {
 				hr = pMVRC->SendCommand("redraw");
 			}
 		}
@@ -241,8 +235,8 @@ STDMETHODIMP CmadVRAllocatorPresenter::SetRotation(int rotation)
 
 STDMETHODIMP_(int) CmadVRAllocatorPresenter::GetRotation()
 {
-	if (CComQIPtr<IMadVRInfo> pMVRI = m_pMVR.p) {
-		int rotation = 0;
+	if (CComQIPtr<IMadVRInfo> pMVRI{ m_pMVR.p }) {
+		int rotation{ 0 };
 		if (SUCCEEDED(pMVRI->GetInt("rotation", &rotation))) {
 			return rotation;
 		}
@@ -252,13 +246,13 @@ STDMETHODIMP_(int) CmadVRAllocatorPresenter::GetRotation()
 
 STDMETHODIMP_(SIZE) CmadVRAllocatorPresenter::GetVideoSize()
 {
-	SIZE size = {};
-	if (CComQIPtr<IMadVRInfo> pMVRI = m_pMVR.p) {
+	SIZE size{};
+	if (CComQIPtr<IMadVRInfo> pMVRI{ m_pMVR.p }) {
 		if (SUCCEEDED(pMVRI->GetSize("originalVideoSize", &size))) {
 			return size;
 		}
 	}
-	if (CComQIPtr<IBasicVideo> pBV = m_pMVR.p) {
+	if (CComQIPtr<IBasicVideo> pBV{ m_pMVR.p }) {
 		// Final size of the video, after all scaling and cropping operations
 		// This is also aspect ratio adjusted
 		pBV->GetVideoSize(&size.cx, &size.cy);
@@ -268,34 +262,32 @@ STDMETHODIMP_(SIZE) CmadVRAllocatorPresenter::GetVideoSize()
 
 STDMETHODIMP_(SIZE) CmadVRAllocatorPresenter::GetVideoSizeAR()
 {
-	SIZE size = {0, 0};
-	if (CComQIPtr<IBasicVideo2> pBV2 = m_pMVR.p) {
+	SIZE size {0, 0};
+	if (CComQIPtr<IBasicVideo2> pBV2{ m_pMVR.p }) {
 		pBV2->GetPreferredAspectRatio(&size.cx, &size.cy);
 	}
 	return size;
 }
 
-STDMETHODIMP_(bool) CmadVRAllocatorPresenter::Paint(bool /*bAll*/)
+STDMETHODIMP_(bool) CmadVRAllocatorPresenter::Paint([[maybe_unused]] const bool bAll)
 {
-	if (CComQIPtr<IMadVRCommand> pMVRC = m_pMVR.p) {
+	if (CComQIPtr<IMadVRCommand> pMVRC{ m_pMVR.p }) {
 		return SUCCEEDED(pMVRC->SendCommand("redraw"));
 	}
 	return false;
 }
 
-STDMETHODIMP CmadVRAllocatorPresenter::GetDIB(BYTE* lpDib, DWORD* size)
-{
-	HRESULT hr = E_NOTIMPL;
-	if (CComQIPtr<IBasicVideo> pBV = m_pMVR.p) {
-		hr = pBV->GetCurrentImage((long*)size, (long*)lpDib);
+[[nodiscard]] STDMETHODIMP CmadVRAllocatorPresenter::GetDIB(BYTE* const lpDib, DWORD* const size){
+	HRESULT hr{ static_cast<HRESULT>(E_NOTIMPL) };
+	if (CComQIPtr<IBasicVideo> pBV{ m_pMVR.p }) {
+		hr = pBV->GetCurrentImage(reinterpret_cast<long*>(const_cast<void*>(static_cast<const void*>(size))), reinterpret_cast<long*>(const_cast<void*>(static_cast<const void*>(lpDib))));
 	}
 	return hr;
 }
 
-STDMETHODIMP CmadVRAllocatorPresenter::GetDisplayedImage(LPVOID* dibImage)
-{
-	if (CComQIPtr<IMadVRFrameGrabber> pMadVRFrameGrabber = m_pMVR.p) {
-		HRESULT hr = pMadVRFrameGrabber->GrabFrame(ZOOM_PLAYBACK_SIZE, 0, 0, 0, 0, 0, dibImage, 0);
+[[nodiscard]] STDMETHODIMP CmadVRAllocatorPresenter::GetDisplayedImage(LPVOID* const dibImage){
+	if (CComQIPtr<IMadVRFrameGrabber> pMadVRFrameGrabber{ m_pMVR.p }) {
+		const HRESULT hr{ static_cast<HRESULT>(pMadVRFrameGrabber->GrabFrame(ZOOM_PLAYBACK_SIZE, 0, 0, 0, 0, 0, dibImage, 0)) };
 
 		return hr;
 	}
@@ -303,23 +295,21 @@ STDMETHODIMP CmadVRAllocatorPresenter::GetDisplayedImage(LPVOID* dibImage)
 	return E_FAIL;
 }
 
-STDMETHODIMP CmadVRAllocatorPresenter::ClearPixelShaders(int target)
-{
-	ASSERT(TARGET_FRAME == ShaderStage_PreScale && TARGET_SCREEN == ShaderStage_PostScale);
-	HRESULT hr = E_NOTIMPL;
+[[nodiscard]] STDMETHODIMP CmadVRAllocatorPresenter::ClearPixelShaders(const int target) {
+	ASSERT((TARGET_FRAME == ShaderStage_PreScale) && (TARGET_SCREEN == ShaderStage_PostScale));
+	HRESULT hr{ static_cast<HRESULT>(E_NOTIMPL) };
 
-	if (CComQIPtr<IMadVRExternalPixelShaders> pMVREPS = m_pMVR.p) {
+	if (CComQIPtr<IMadVRExternalPixelShaders> pMVREPS{ m_pMVR.p }) {
 		hr = pMVREPS->ClearPixelShaders(target);
 	}
 	return hr;
 }
 
-STDMETHODIMP CmadVRAllocatorPresenter::AddPixelShader(int target, LPCWSTR name, LPCSTR profile, LPCSTR sourceCode)
-{
-	ASSERT(TARGET_FRAME == ShaderStage_PreScale && TARGET_SCREEN == ShaderStage_PostScale);
-	HRESULT hr = E_NOTIMPL;
+[[nodiscard]] STDMETHODIMP CmadVRAllocatorPresenter::AddPixelShader(const int target, [[maybe_unused]] const LPCWSTR name, const LPCSTR profile, const LPCSTR sourceCode) {
+	ASSERT((TARGET_FRAME == ShaderStage_PreScale) && (TARGET_SCREEN == ShaderStage_PostScale));
+	HRESULT hr{ static_cast<HRESULT>(E_NOTIMPL) };
 
-	if (CComQIPtr<IMadVRExternalPixelShaders> pMVREPS = m_pMVR.p) {
+	if (CComQIPtr<IMadVRExternalPixelShaders> pMVREPS{ m_pMVR.p }) {
 		hr = pMVREPS->AddPixelShader(sourceCode, profile, target, nullptr);
 	}
 	return hr;
@@ -329,7 +319,7 @@ STDMETHODIMP CmadVRAllocatorPresenter::AddPixelShader(int target, LPCWSTR name, 
 
 STDMETHODIMP_(bool) CmadVRAllocatorPresenter::IsRendering()
 {
-	if (CComQIPtr<IMadVRInfo> pMVRI = m_pMVR.p) {
+	if (CComQIPtr<IMadVRInfo> pMVRI{ m_pMVR.p }) {
 		int playbackState;
 		if (SUCCEEDED(pMVRI->GetInt("playbackState", &playbackState))) {
 			return playbackState == State_Running;

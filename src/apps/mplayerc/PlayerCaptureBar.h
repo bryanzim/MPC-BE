@@ -34,18 +34,18 @@ class CPlayerCaptureBar : public CPlayerBar
 public:
 	CPlayerCaptureDialog m_capdlg;
 
-	CPlayerCaptureBar(CMainFrame* pMainFrame);
+	explicit CPlayerCaptureBar(CMainFrame* const pMainFrame);
 	virtual ~CPlayerCaptureBar();
 
-	BOOL Create(CWnd* pParentWnd, UINT defDockBarID);
+	[[nodiscard]] BOOL Create(CWnd* const pParentWnd, const UINT defDockBarID);
 
 	virtual void ReloadTranslatableResources();
-	void RefreshDarkTheme() override { __super::RefreshDarkTheme(); DarkTheme::RefreshDialog(m_capdlg.GetSafeHwnd()); }
+	void RefreshDarkTheme()override   { __super::RefreshDarkTheme(); DarkTheme::RefreshDialog(m_capdlg.GetSafeHwnd()); }
 
 	void InitControls();
 
 protected:
-	virtual BOOL PreTranslateMessage(MSG* pMsg);
+	[[nodiscard]] virtual BOOL PreTranslateMessage(MSG* const pMsg);
 
 	DECLARE_MESSAGE_MAP()
 };

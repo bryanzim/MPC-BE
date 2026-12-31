@@ -39,14 +39,14 @@ class CWebClientSocket : public CAsyncSocket
 	void Header();
 
 protected:
-	void OnReceive(int nErrorCode);
-	void OnClose(int nErrorCode);
+	void OnReceive(const int nErrorCode);
+	void OnClose(const int nErrorCode);
 
 public:
-	CWebClientSocket(CWebServer* pWebServer, CMainFrame* pMainFrame);
+	CWebClientSocket(CWebServer* const pWebServer, CMainFrame* const pMainFrame);
 	virtual ~CWebClientSocket();
 
-	bool SetCookie(const CString& name, const CString& value = L"", __time64_t expire = -1, const CString& path = L"/", const CString& domain = L"");
+	[[nodiscard]] bool SetCookie(const CString& name, const CString& value = L"", const __time64_t expire = -1, const CString& path = L"/", const CString& domain = L"");
 
 	CString m_sessid;
 	CString m_cmd, m_path, m_query, m_ver;
@@ -57,14 +57,14 @@ public:
 	std::map<CString, CString, std::less<>> m_cookie;
 	std::map<CString, CString, std::less<>> m_request;
 
-	bool OnCommand     (CStringA& hdr, CStringA& body, CStringA& mime);
-	bool OnIndex       (CStringA& hdr, CStringA& body, CStringA& mime);
-	bool OnInfo        (CStringA& hdr, CStringA& body, CStringA& mime);
-	bool OnBrowser     (CStringA& hdr, CStringA& body, CStringA& mime);
-	bool OnControls    (CStringA& hdr, CStringA& body, CStringA& mime);
-	bool OnVariables   (CStringA& hdr, CStringA& body, CStringA& mime);
-	bool OnStatus      (CStringA& hdr, CStringA& body, CStringA& mime);
-	bool OnError404    (CStringA& hdr, CStringA& body, CStringA& mime);
-	bool OnPlayer      (CStringA& hdr, CStringA& body, CStringA& mime);
-	bool OnSnapShotJpeg(CStringA& hdr, CStringA& body, CStringA& mime);
+	[[nodiscard]] bool OnCommand(CStringA& hdr, CStringA& body, CStringA& mime);
+	[[nodiscard]] bool OnIndex(CStringA& hdr, CStringA& body, CStringA& mime);
+	[[nodiscard]] bool OnInfo(CStringA& hdr, CStringA& body, CStringA& mime);
+	[[nodiscard]] bool OnBrowser(CStringA& hdr, CStringA& body, CStringA& mime);
+	[[nodiscard]] bool OnControls(CStringA& hdr, CStringA& body, CStringA& mime);
+	[[nodiscard]] bool OnVariables(CStringA& hdr, CStringA& body, CStringA& mime);
+	[[nodiscard]] bool OnStatus(CStringA& hdr, CStringA& body, CStringA& mime);
+	[[nodiscard]] bool OnError404(CStringA& hdr, CStringA& body, CStringA& mime);
+	[[nodiscard]] bool OnPlayer(CStringA& hdr, CStringA& body, CStringA& mime);
+	[[nodiscard]] bool OnSnapShotJpeg(CStringA& hdr, CStringA& body, CStringA& mime);
 };

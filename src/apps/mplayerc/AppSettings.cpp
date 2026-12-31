@@ -20,6 +20,11 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cstddef>
+
 #include <d3d9types.h>
 #include "MiniDump.h"
 #include "Misc.h"
@@ -35,7 +40,7 @@
 
 #include "PPageExternalFilters.h"
 
-const LPCWSTR channel_mode_sets[] = {
+const std::array<LPCWSTR, 7U> channel_mode_sets{
 	//         ID          Name
 	L"1.0", // SPK_MONO   "Mono"
 	L"2.0", // SPK_STEREO "Stereo"
@@ -47,19 +52,17 @@ const LPCWSTR channel_mode_sets[] = {
 
 // CFiltersPrioritySettings
 
-void CFiltersPrioritySettings::SaveSettings()
-{
+void CFiltersPrioritySettings::SaveSettings() {
 	for (const auto& [format, guid] : values) {
 		AfxGetProfile().WriteString(IDS_R_FILTERS_PRIORITY, format, CStringFromGUID(guid));
 	}
 };
 
-void CFiltersPrioritySettings::LoadSettings()
-{
+void CFiltersPrioritySettings::LoadSettings() {
 	SetDefault();
 
 	for (auto& [format, guid] : values) {
-		CString str = CStringFromGUID(guid);
+		CString str{ CStringFromGUID(guid) };
 		AfxGetProfile().ReadString(IDS_R_FILTERS_PRIORITY, format, str);
 		guid = GUIDFromCString(str);
 	}
@@ -68,13 +71,13 @@ void CFiltersPrioritySettings::LoadSettings()
 // CAppSettings
 
 CAppSettings::CAppSettings()
-	: bInitialized(false)
-	, iRecentFilesNumber(20)
-	, hAccel(nullptr)
-	, nCmdlnWebServerPort(-1)
-	, bShowDebugInfo(false)
-	, bResetSettings(false)
-	, bSubSaveExternalStyleFile(false)
+	: bInitialized{false}
+	, iRecentFilesNumber{20}
+	, hAccel{nullptr}
+	, nCmdlnWebServerPort{-1}
+	, bShowDebugInfo{false}
+	, bResetSettings{false}
+	, bSubSaveExternalStyleFile{false}
 {
 	ResetSettings();
 
@@ -190,14 +193,13 @@ CAppSettings::CAppSettings()
 	AudioFiltersKeys[ADEC_PCM_ADPCM]		= L"adec_pcm_adpcm";
 }
 
-void CAppSettings::CreateCommands()
-{
+void CAppSettings::CreateCommands() {
 	wmcmds.clear();
 	wmcmds.reserve(189);
 
-	auto addcmd = [&](auto... args) {
+	auto addcmd { [&](auto... args) {
 		wmcmds.emplace_back(args...);
-	};
+	}};
 
 	addcmd(ID_FILE_OPENFILE,			IDS_AG_OPEN_FILE,			'Q', FCONTROL);
 	addcmd(ID_FILE_OPENFILEURL,			IDS_AG_OPEN_FILEURL,		'O', FCONTROL);
@@ -421,20 +423,18 @@ CAppSettings::~CAppSettings()
 	}
 }
 
-bool CAppSettings::ExclusiveFSAllowed() const
-{
-	if (m_VRSettings.iVideoRenderer == VIDRNDT_EVR_CP && (m_VRSettings.bExclusiveFullscreen || (nCLSwitches & CLSW_D3DFULLSCREEN))) {
+[[nodiscard]] bool CAppSettings::ExclusiveFSAllowed() const   {
+	if ((m_VRSettings.iVideoRenderer == VIDRNDT_EVR_CP) && (m_VRSettings.bExclusiveFullscreen || (nCLSwitches & CLSW_D3DFULLSCREEN))) {
 		return true;
 	}
-	if (m_VRSettings.iVideoRenderer == VIDRNDT_MPCVR && m_VRSettings.ExtraSets.bMPCVRFullscreenControl) {
+	if ((m_VRSettings.iVideoRenderer == VIDRNDT_MPCVR) && m_VRSettings.ExtraSets.bMPCVRFullscreenControl) {
 		return true;
 	}
 
 	return false;
 }
 
-CString CAppSettings::SelectedAudioRenderer() const
-{
+[[nodiscard]] CString CAppSettings::SelectedAudioRenderer() const   {
 	CString strResult;
 	if (AfxGetMyApp()->m_AudioRendererDisplayName_CL.GetLength() > 0) {
 		strResult = AfxGetMyApp()->m_AudioRendererDisplayName_CL;
@@ -445,8 +445,7 @@ CString CAppSettings::SelectedAudioRenderer() const
 	return strResult;
 }
 
-void CAppSettings::ResetSettings()
-{
+void CAppSettings::ResetSettings() {
 	iLanguage = -1;
 	iCurrentLanguage = CMPlayerCApp::GetLanguageIndex(ID_LANGUAGE_ENGLISH);
 
@@ -594,7 +593,7 @@ void CAppSettings::ResetSettings()
 	strDVDPath.Empty();
 	bUseDVDPath = false;
 
-	LANGID langID = GetUserDefaultUILanguage();
+	const LANGID langID{ ::GetUserDefaultUILanguage() };
 	idMenuLang = langID;
 	idAudioLang = langID;
 	idSubtitlesLang = langID;
@@ -648,7 +647,7 @@ void CAppSettings::ResetSettings()
 	strWinLircAddr = L"127.0.0.1:8765";
 	bWinLirc = false;
 	bGlobalMedia = false;
-	ZeroMemory(AccelTblColWidths, sizeof(AccelTblColWidths));
+	AccelTblColWidths.fill(0);
 
 	// Mouse
 	nMouseLeftClick     = ID_PLAY_PLAYPAUSE;
@@ -706,7 +705,7 @@ void CAppSettings::ResetSettings()
 	for (auto& item : SrcFilters) {
 		item = true;
 	}
-	for (int f = 0; f < VDEC_COUNT; f++) {
+	for (int f{ 0 }; f < VDEC_COUNT; ++f) {
 		VideoFilters[f] = (f == VDEC_H264_MVC) ? false : true;
 	}
 	for (auto& item : AudioFilters) {
@@ -730,11 +729,11 @@ void CAppSettings::ResetSettings()
 	strWebDefIndex = L"index.html;index.php";
 	strWebServerCGI.Empty();
 
-	PWSTR pathPictures = nullptr;
-	SHGetKnownFolderPath(FOLDERID_Pictures, 0, nullptr, &pathPictures);
+	PWSTR pathPictures{ nullptr };
+	::SHGetKnownFolderPath(FOLDERID_Pictures, 0, nullptr, &pathPictures);
 
 	strSnapShotPath = CString(pathPictures) + L"\\";
-	CoTaskMemFree(pathPictures);
+	::CoTaskMemFree(pathPictures);
 
 	strSnapShotExt = L".jpg";
 	bSnapShotSubtitles = false;
@@ -832,18 +831,18 @@ void CAppSettings::ResetSettings()
 
 	bPasteClipboardURL = false;
 
-	ZeroMemory(HistoryColWidths, sizeof(HistoryColWidths));
+	HistoryColWidths.fill(0);
 
 	nCmdVolume = 0;
 
 	strTabs.Empty();
 }
 
-void CAppSettings::LoadSettings(bool bForce/* = false*/)
+void CAppSettings::LoadSettings(const bool bForce/* = false*/)
 {
-	CMPlayerCApp* pApp = AfxGetMyApp();
+	[[maybe_unused]] CMPlayerCApp* const pApp{ AfxGetMyApp() };
 	ASSERT(pApp);
-	CProfile& profile = AfxGetProfile();
+	CProfile& profile{ AfxGetProfile() };
 
 	if (bInitialized && !bForce) {
 		return;
@@ -881,9 +880,9 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 
 	profile.ReadBool(IDS_RS_PLAYLIST, IDS_RS_PLAYLIST_REMEMBERMAIN, bRememberPlaylistItems);
 	if (profile.ReadString(IDS_R_SETTINGS, IDS_RS_PANSCANZOOM, str)
-		&& swscanf_s(str, L"%f,%f", &dZoomX, &dZoomY) == 2
-		&& dZoomX >= 0.2 && dZoomX <= 5.0
-		&& dZoomY >= 0.2 && dZoomY <= 5.0) {
+		&& (::swscanf_s(str, L"%f,%f", &dZoomX, &dZoomY) == 2)
+		&& (dZoomX >= 0.2) && (dZoomX <= 5.0)
+		&& (dZoomY >= 0.2) && (dZoomY <= 5.0)) {
 		bSavePnSZoom = true;
 	} else {
 		bSavePnSZoom = false;
@@ -892,7 +891,7 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 	}
 	profile.ReadBool(IDS_R_SETTINGS, IDS_RS_TRAYICON, bTrayIcon);
 	profile.ReadBool(IDS_R_SETTINGS, IDS_RS_HIDECDROMSSUBMENU, bHideCDROMsSubMenu);
-	profile.ReadUInt(IDS_R_SETTINGS, IDS_RS_PRIORITY, *(unsigned*)&dwPriority);
+	profile.ReadUInt(IDS_R_SETTINGS, IDS_RS_PRIORITY, *reinterpret_cast<unsigned*>(const_cast<void*>(static_cast<const void*>(&dwPriority))));
 	::SetPriorityClass(::GetCurrentProcess(), dwPriority);
 
 	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_NETWORKTIMEOUT, iNetworkTimeout, APP_NETTIMEOUT_MIN, APP_NETTIMEOUT_MAX);
@@ -967,19 +966,19 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_WINDOWMODESTARTUP, nStartupWindowMode, STARTUPWND_DEFAULT, STARTUPWND_SPECIFIED);
 	SIZE wndSize;
 	if (profile.ReadString(IDS_R_SETTINGS, IDS_RS_SPECIFIEDWINDOWSIZE, str)
-			&& swscanf_s(str, L"%d;%d", &wndSize.cx, &wndSize.cy) == 2) {
-		if (wndSize.cx >= 300 && wndSize.cx <= 3840 && wndSize.cy >= 200 && wndSize.cy <= 2160) {
+			&& (::swscanf_s(str, L"%d;%d", &wndSize.cx, &wndSize.cy) == 2)) {
+		if ((wndSize.cx >= 300) && (wndSize.cx <= 3840) && (wndSize.cy >= 200) && (wndSize.cy <= 2160)) {
 			szSpecifiedWndSize = wndSize;
 		}
 	}
 	if (profile.ReadString(IDS_R_SETTINGS, IDS_RS_LASTWINDOWSIZE, str)
-			&& swscanf_s(str, L"%d;%d", &wndSize.cx, &wndSize.cy) == 2) {
+			&& (::swscanf_s(str, L"%d;%d", &wndSize.cx, &wndSize.cy) == 2)) {
 		szLastWindowSize = wndSize;
 	}
 	profile.ReadBool(IDS_R_SETTINGS, IDS_RS_REMEMBERWINDOWPOS, bRememberWindowPos);
 	POINT point;
 	if (profile.ReadString(IDS_R_SETTINGS, IDS_RS_LASTWINDOWPOS, str)
-			&& swscanf_s(str, L"%d;%d", &point.x, &point.y) == 2) {
+			&& (::swscanf_s(str, L"%d;%d", &point.x, &point.y) == 2)) {
 		ptLastWindowPos  = point;
 	} else {
 		bRememberWindowPos = false; // Hmm
@@ -993,8 +992,8 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_AUTOFITFACTOR, nAutoFitFactor, 20, 80);
 	profile.ReadBool(IDS_R_SETTINGS, IDS_RS_RESETWINDOWAFTERCLOSINGFILE, bResetWindowAfterClosingFile);
 
-	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_ASPECTRATIO_X, *(int*)&sizeAspectRatio.cx);
-	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_ASPECTRATIO_Y, *(int*)&sizeAspectRatio.cy);
+	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_ASPECTRATIO_X, *reinterpret_cast<int*>(const_cast<void*>(static_cast<const void*>(&sizeAspectRatio.cx))));
+	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_ASPECTRATIO_Y, *reinterpret_cast<int*>(const_cast<void*>(static_cast<const void*>(&sizeAspectRatio.cy))));
 
 	profile.ReadBool(IDS_RS_PLAYLIST, IDS_RS_PLAYLIST_SHUFFLE, bShufflePlaylistItems);
 	profile.ReadBool(IDS_RS_PLAYLIST, IDS_RS_PLAYLIST_HIDEINFULLSCREEN, bHidePlaylistFullScreen);
@@ -1045,7 +1044,7 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 	profile.ReadBool(IDS_R_AUDIO, IDS_RS_AUDIOMIXER, bAudioMixer);
 	if (profile.ReadString(IDS_R_AUDIO, IDS_RS_AUDIOMIXERLAYOUT, str)) {
 		str.Trim();
-		for (int i = SPK_MONO; i <= SPK_7_1; i++) {
+		for (int i{ static_cast<int>(SPK_MONO) }; i <= SPK_7_1; ++i) {
 			if (str == channel_mode_sets[i]) {
 				nAudioMixerLayout = i;
 				break;
@@ -1080,17 +1079,17 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 		profile.EnumSectionNames(IDS_R_EXTERNAL_FILTERS, sectionnames);
 
 		for (const auto& section : sectionnames) {
-			const CStringW key = IDS_R_EXTERNAL_FILTERS L"\\" + section;
+			const CStringW key{ IDS_R_EXTERNAL_FILTERS L"\\" + section };
 
-			auto f = std::make_unique<FilterOverride>();
+			auto f{ std::make_unique<FilterOverride>() };
 
 			profile.ReadString(key, L"Name", f->name);
-			int sourceType = -1;
+			int sourceType{ -1 };
 			profile.ReadInt(key, L"SourceType", sourceType, FilterOverride::REGISTERED, FilterOverride::EXTERNAL);
 			f->iLoadType = -1;
 			profile.ReadInt(key, L"LoadType", f->iLoadType, FilterOverride::PREFERRED, FilterOverride::MERIT);
 
-			if (f->name.IsEmpty() || sourceType < 0 || f->iLoadType < 0) {
+			if ((f->name.IsEmpty()) || (sourceType < 0) || (f->iLoadType < 0)) {
 				continue;
 			}
 
@@ -1098,7 +1097,7 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 				f->clsid = GUIDFromCString(str);
 			}
 
-			bool enabled = false;
+			bool enabled{ false };
 			profile.ReadBool(key, L"Enabled", enabled);
 			f->fDisabled = !enabled;
 
@@ -1118,13 +1117,13 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 				profile.ReadString(key, L"Path", f->path);
 			}
 
-			if (f->clsid == CLSID_NULL || IsSupportedExternalVideoRenderer(f->clsid)) {
+			if ((f->clsid == CLSID_NULL) || (IsSupportedExternalVideoRenderer(f->clsid))) {
 				// supported external video renderers that must be selected in the "Video" settings
 				continue;
 			}
 
 			f->guids.clear();
-			for (unsigned int i = 0; ; i++) {
+			for (unsigned int i{ 0U }; ; ++i) {
 				CString entry;
 				entry.Format(L"MT_%03u", i);
 				CString value;
@@ -1132,7 +1131,7 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 					break;
 				}
 				GUID major, sub;
-				HRESULT hr = GUIDFromCString(value.Left(38), major);
+				HRESULT hr{ static_cast<HRESULT>(GUIDFromCString(value.Left(38), major)) };
 				if (SUCCEEDED(hr)) {
 					hr = GUIDFromCString(value.Mid(38), sub);
 					if (SUCCEEDED(hr)) {
@@ -1146,14 +1145,14 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 			}
 
 			f->dwMerit = MERIT_DO_NOT_USE + 1;
-			profile.ReadUInt(key, L"Merit", *(unsigned*)&f->dwMerit);
+			profile.ReadUInt(key, L"Merit", *reinterpret_cast<unsigned*>(const_cast<void*>(static_cast<const void*>(&f->dwMerit))));
 
 			m_ExternalFilters.emplace_back(std::move(f));
 		}
 	}
 
 	m_pnspresets.RemoveAll();
-	for (int i = 0; i < (ID_PANNSCAN_PRESETS_END - ID_PANNSCAN_PRESETS_START); i++) {
+	for (int i{ 0 }; i < (ID_PANNSCAN_PRESETS_END - ID_PANNSCAN_PRESETS_START); ++i) {
 		CString preset;
 		preset.Format(L"Preset%d", i);
 		if (!profile.ReadString(IDS_R_PNSPRESETS, preset, str) || str.IsEmpty()) {
@@ -1163,9 +1162,9 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 	}
 
 	if (m_pnspresets.IsEmpty()) {
-		double _4p3		= 4.0/3.0;
-		double _16p9	= 16.0/9.0;
-		double _235p1	= 2.35/1.0;
+		const double _4p3{ static_cast<double>(4.0/3.0) };
+		const double _16p9{ static_cast<double>(16.0/9.0) };
+		const double _235p1{ static_cast<double>(2.35/1.0) };
 		//double _185p1	= 1.85/1.0;
 		//UNREFERENCED_PARAMETER(_185p1);
 
@@ -1181,7 +1180,7 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 	// Keys
 	CreateCommands();
 
-	for (unsigned i = 0; i < wmcmds.size(); i++) {
+	for (unsigned i{ 0U }; i < wmcmds.size(); ++i) {
 		CString cmdmod;
 		cmdmod.Format(L"CommandMod%u", i);
 		if (!profile.ReadString(IDS_R_COMMANDS, cmdmod, str) || str.IsEmpty()) {
@@ -1189,9 +1188,9 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 		}
 		int cmd, fVirt, key, repcnt;
 		UINT mouse, mouseFS, appcmd;
-		WCHAR buff[128];
+		std::array<WCHAR, 128U> buff{};
 		int n;
-		if (5 > (n = swscanf_s(str, L"%d %x %x %s %d %u %u %u", &cmd, &fVirt, &key, buff, (unsigned)std::size(buff), &repcnt, &mouse, &appcmd, &mouseFS))) {
+		if (5 > (n = ::swscanf_s(str, L"%d %x %x %s %d %u %u %u", &cmd, &fVirt, &key, buff.data(), static_cast<unsigned>(std::size(buff)), &repcnt, &mouse, &appcmd, &mouseFS))) {
 			break;
 		}
 
@@ -1209,7 +1208,7 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 				// If there is no distinct bindings for windowed and
 				// fullscreen modes we use the same for both.
 				wc.mouseFS = (n >= 8) ? mouseFS : wc.mouse;
-				wc.rmcmd = CStringA(buff).Trim('\"');
+				wc.rmcmd = CStringA(buff.data()).Trim('\"');
 				wc.rmrepcnt = repcnt;
 
 				break;
@@ -1218,7 +1217,7 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 	}
 
 	std::vector<ACCEL> Accel(wmcmds.size());
-	for (size_t i = 0; i < Accel.size(); i++) {
+	for (std::size_t i{ 0U }; i < Accel.size(); ++i) {
 		Accel[i] = wmcmds[i];
 	}
 	hAccel = HandlerForCreateAcceleratorTable(Accel);
@@ -1229,40 +1228,40 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 
 	// Mouse
 	if (profile.ReadString(IDS_R_MOUSE, IDS_RS_MOUSE_BTN_LEFT, str)) {
-		swscanf_s(str, L"%u", &nMouseLeftClick);
-		if (nMouseLeftClick != 0 && nMouseLeftClick != ID_PLAY_PLAYPAUSE) {
+		::swscanf_s(str, L"%u", &nMouseLeftClick);
+		if ((nMouseLeftClick != 0) && (nMouseLeftClick != ID_PLAY_PLAYPAUSE)) {
 			nMouseLeftClick = ID_PLAY_PLAYPAUSE;
 		}
 	}
 	if (profile.ReadString(IDS_R_MOUSE, IDS_RS_MOUSE_BTN_LEFT_DBLCLICK, str)) {
-		swscanf_s(str, L"%u", &nMouseLeftDblClick);
+		::swscanf_s(str, L"%u", &nMouseLeftDblClick);
 	}
 	if (profile.ReadString(IDS_R_MOUSE, IDS_RS_MOUSE_BTN_RIGHT, str)) {
-		swscanf_s(str, L"%u", &nMouseRightClick);
-		if (nMouseRightClick != ID_MENU_PLAYER_SHORT && nMouseRightClick != ID_MENU_PLAYER_LONG) {
+		::swscanf_s(str, L"%u", &nMouseRightClick);
+		if ((nMouseRightClick != ID_MENU_PLAYER_SHORT) && (nMouseRightClick != ID_MENU_PLAYER_LONG)) {
 			nMouseRightClick = 0;
 		}
 	}
 	if (profile.ReadString(IDS_R_MOUSE, IDS_RS_MOUSE_BTN_MIDDLE, str)) {
-		swscanf_s(str, L"%u;%u;%u;%u", &MouseMiddleClick.normal, &MouseMiddleClick.ctrl, &MouseMiddleClick.shift, &MouseMiddleClick.rbtn);
+		::swscanf_s(str, L"%u;%u;%u;%u", &MouseMiddleClick.normal, &MouseMiddleClick.ctrl, &MouseMiddleClick.shift, &MouseMiddleClick.rbtn);
 	}
 	if (profile.ReadString(IDS_R_MOUSE, IDS_RS_MOUSE_BTN_X1, str)) {
-		swscanf_s(str, L"%u;%u;%u;%u", &MouseX1Click.normal, &MouseX1Click.ctrl, &MouseX1Click.shift, &MouseX1Click.rbtn);
+		::swscanf_s(str, L"%u;%u;%u;%u", &MouseX1Click.normal, &MouseX1Click.ctrl, &MouseX1Click.shift, &MouseX1Click.rbtn);
 	}
 	if (profile.ReadString(IDS_R_MOUSE, IDS_RS_MOUSE_BTN_X2, str)) {
-		swscanf_s(str, L"%u;%u;%u;%u", &MouseX2Click.normal, &MouseX2Click.ctrl, &MouseX2Click.shift, &MouseX2Click.rbtn);
+		::swscanf_s(str, L"%u;%u;%u;%u", &MouseX2Click.normal, &MouseX2Click.ctrl, &MouseX2Click.shift, &MouseX2Click.rbtn);
 	}
 	if (profile.ReadString(IDS_R_MOUSE, IDS_RS_MOUSE_WHEEL_UP, str)) {
-		swscanf_s(str, L"%u;%u;%u;%u", &MouseWheelUp.normal, &MouseWheelUp.ctrl, &MouseWheelUp.shift, &MouseWheelUp.rbtn);
+		::swscanf_s(str, L"%u;%u;%u;%u", &MouseWheelUp.normal, &MouseWheelUp.ctrl, &MouseWheelUp.shift, &MouseWheelUp.rbtn);
 	}
 	if (profile.ReadString(IDS_R_MOUSE, IDS_RS_MOUSE_WHEEL_DOWN, str)) {
-		swscanf_s(str, L"%u;%u;%u;%u", &MouseWheelDown.normal, &MouseWheelDown.ctrl, &MouseWheelDown.shift, &MouseWheelDown.rbtn);
+		::swscanf_s(str, L"%u;%u;%u;%u", &MouseWheelDown.normal, &MouseWheelDown.ctrl, &MouseWheelDown.shift, &MouseWheelDown.rbtn);
 	}
 	if (profile.ReadString(IDS_R_MOUSE, IDS_RS_MOUSE_WHEEL_LEFT, str)) {
-		swscanf_s(str, L"%u;%u;%u;%u", &MouseWheelLeft.normal, &MouseWheelLeft.ctrl, &MouseWheelLeft.shift, &MouseWheelLeft.rbtn);
+		::swscanf_s(str, L"%u;%u;%u;%u", &MouseWheelLeft.normal, &MouseWheelLeft.ctrl, &MouseWheelLeft.shift, &MouseWheelLeft.rbtn);
 	}
 	if (profile.ReadString(IDS_R_MOUSE, IDS_RS_MOUSE_WHEEL_RIGHT, str)) {
-		swscanf_s(str, L"%u;%u;%u;%u", &MouseWheelRight.normal, &MouseWheelRight.ctrl, &MouseWheelRight.shift, &MouseWheelRight.rbtn);
+		::swscanf_s(str, L"%u;%u;%u;%u", &MouseWheelRight.normal, &MouseWheelRight.ctrl, &MouseWheelRight.shift, &MouseWheelRight.rbtn);
 	}
 	profile.ReadBool(IDS_R_MOUSE, IDS_RS_MOUSE_BTN_LEFT_OPENRECENT, bMouseLeftClickOpenRecent);
 	profile.ReadBool(IDS_R_MOUSE, IDS_RS_MOUSE_EASYMOVE, bMouseEasyMove);
@@ -1278,9 +1277,9 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 	profile.ReadString(IDS_R_OSD, IDS_RS_OSD_FONT, strOSDFont);
 	profile.ReadBool(IDS_R_OSD, IDS_RS_OSD_FONTSHADOW, bOSDFontShadow);
 	profile.ReadBool(IDS_R_OSD, IDS_RS_OSD_FONTAA, bOSDFontAA);
-	profile.ReadHex32(IDS_R_OSD, IDS_RS_OSD_FONTCOLOR, *(unsigned*)&clrFontABGR);
-	profile.ReadHex32(IDS_R_OSD, IDS_RS_OSD_GRADCOLOR1, *(unsigned*)&clrGrad1ABGR);
-	profile.ReadHex32(IDS_R_OSD, IDS_RS_OSD_GRADCOLOR2, *(unsigned*)&clrGrad2ABGR);
+	profile.ReadHex32(IDS_R_OSD, IDS_RS_OSD_FONTCOLOR, *reinterpret_cast<unsigned*>(const_cast<void*>(static_cast<const void*>(&clrFontABGR))));
+	profile.ReadHex32(IDS_R_OSD, IDS_RS_OSD_GRADCOLOR1, *reinterpret_cast<unsigned*>(const_cast<void*>(static_cast<const void*>(&clrGrad1ABGR))));
+	profile.ReadHex32(IDS_R_OSD, IDS_RS_OSD_GRADCOLOR2, *reinterpret_cast<unsigned*>(const_cast<void*>(static_cast<const void*>(&clrGrad2ABGR))));
 	profile.ReadInt(IDS_R_OSD, IDS_RS_OSD_TRANSPARENT, nOSDTransparent);
 	profile.ReadInt(IDS_R_OSD, IDS_RS_OSD_BORDER, nOSDBorder);
 	profile.ReadBool(IDS_R_OSD, IDS_RS_OSD_REMAINING_TIME, bOSDRemainingTime);
@@ -1291,13 +1290,13 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 	profile.ReadBool(IDS_R_THEME, IDS_RS_USEDARKTHEME, bUseDarkTheme);
 	profile.ReadInt(IDS_R_THEME, IDS_RS_THEMEBRIGHTNESS, nThemeBrightness);
 	COLORREF themeColor;
-	if (profile.ReadHex32(IDS_R_THEME, IDS_RS_THEMECOLOR, *(unsigned*)&themeColor)) {
+	if (profile.ReadHex32(IDS_R_THEME, IDS_RS_THEMECOLOR, *reinterpret_cast<unsigned*>(const_cast<void*>(static_cast<const void*>(&themeColor))))) {
 		nThemeRed   = GetRValue(themeColor);
 		nThemeGreen = GetGValue(themeColor);
 		nThemeBlue  = GetBValue(themeColor);
 	}
-	profile.ReadHex32(IDS_R_THEME, IDS_RS_TOOLBARCOLORFACE, *(unsigned*)&clrFaceABGR);
-	profile.ReadHex32(IDS_R_THEME, IDS_RS_TOOLBARCOLOROUTLINE, *(unsigned*)&clrOutlineABGR);
+	profile.ReadHex32(IDS_R_THEME, IDS_RS_TOOLBARCOLORFACE, *reinterpret_cast<unsigned*>(const_cast<void*>(static_cast<const void*>(&clrFaceABGR))));
+	profile.ReadHex32(IDS_R_THEME, IDS_RS_TOOLBARCOLOROUTLINE, *reinterpret_cast<unsigned*>(const_cast<void*>(static_cast<const void*>(&clrOutlineABGR))));
 	profile.ReadBool(IDS_R_THEME, IDS_RS_DARKMENU, bDarkMenu);
 	profile.ReadBool(IDS_R_THEME, IDS_RS_DARKTITLE, bDarkTitle);
 	profile.ReadBool(IDS_R_THEME, IDS_RS_DARKDIALOGS, bDarkDialogs);
@@ -1316,7 +1315,7 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 	profile.ReadInt(IDS_RS_FULLSCREENRES, IDS_RS_FULLSCREENRES_ENABLE, fullScreenModes.bEnabled);
 	profile.ReadBool(IDS_RS_FULLSCREENRES, IDS_RS_FULLSCREENRES_APPLY_DEF, fullScreenModes.bApplyDefault);
 	fullScreenModes.res.clear();
-	for (unsigned cnt = 0; cnt < MaxMonitorId; cnt++) {
+	for (unsigned cnt{ 0U }; cnt < MaxMonitorId; ++cnt) {
 		fullScreenRes item;
 
 		CString entry;
@@ -1326,14 +1325,14 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 		}
 
 		entry.Format(L"Res%u", cnt);
-		BYTE* ptr = nullptr;
+		BYTE* ptr{ nullptr };
 		UINT len;
 		if (profile.ReadBinaryOld(IDS_RS_FULLSCREENRES, entry, &ptr, len)) {
 			if (len >= (sizeof(fpsmode) + 1)) {
-				BYTE size = ptr[0];
-				if (size && size <= MaxFullScreenModes && size * sizeof(fpsmode) == len - 1) {
+				const BYTE size{ static_cast<BYTE>(ptr[0]) };
+				if (size && (size <= MaxFullScreenModes) && (size * sizeof(fpsmode) == len - 1)) {
 					item.dmFullscreenRes.resize(size);
-					memcpy(item.dmFullscreenRes.data(), ptr + 1, len - 1);
+					std::memcpy(item.dmFullscreenRes.data(), ptr + 1, len - 1);
 
 					item.monitorId = str;
 					fullScreenModes.res.emplace_back(item);
@@ -1357,13 +1356,13 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_DLGPROPY, iDlgPropY);
 
 	// Internal filters
-	for (int f = 0; f < SRC_COUNT; f++) {
+	for (int f{ 0 }; f < SRC_COUNT; ++f) {
 		profile.ReadBool(IDS_R_INTERNAL_FILTERS, SrcFiltersKeys[f], SrcFilters[f]);
 	}
-	for (int f = 0; f < VDEC_COUNT; f++) {
+	for (int f{ 0 }; f < VDEC_COUNT; ++f) {
 		profile.ReadBool(IDS_R_INTERNAL_FILTERS, VideoFiltersKeys[f], VideoFilters[f]);
 	}
-	for (int f = 0; f < ADEC_COUNT; f++) {
+	for (int f{ 0 }; f < ADEC_COUNT; ++f) {
 		profile.ReadBool(IDS_R_INTERNAL_FILTERS, AudioFiltersKeys[f], AudioFilters[f]);
 	}
 
@@ -1385,9 +1384,9 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 	// DVD
 	profile.ReadBool(IDS_R_DVD, IDS_RS_DVD_USEPATH, bUseDVDPath);
 	profile.ReadString(IDS_R_DVD, IDS_RS_DVD_PATH, strDVDPath);
-	profile.ReadUInt(IDS_R_DVD, IDS_RS_DVD_MENULANG, *(unsigned*)&idMenuLang);
-	profile.ReadUInt(IDS_R_DVD, IDS_RS_DVD_AUDIOLANG, *(unsigned*)&idAudioLang);
-	profile.ReadUInt(IDS_R_DVD, IDS_RS_DVD_SUBTITLESLANG, *(unsigned*)&idSubtitlesLang);
+	profile.ReadUInt(IDS_R_DVD, IDS_RS_DVD_MENULANG, *reinterpret_cast<unsigned*>(const_cast<void*>(static_cast<const void*>(&idMenuLang))));
+	profile.ReadUInt(IDS_R_DVD, IDS_RS_DVD_AUDIOLANG, *reinterpret_cast<unsigned*>(const_cast<void*>(static_cast<const void*>(&idAudioLang))));
+	profile.ReadUInt(IDS_R_DVD, IDS_RS_DVD_SUBTITLESLANG, *reinterpret_cast<unsigned*>(const_cast<void*>(static_cast<const void*>(&idSubtitlesLang))));
 	profile.ReadBool(IDS_R_DVD, IDS_RS_DVD_CLOSEDCAPTIONS, bClosedCaptions);
 	profile.ReadBool(IDS_R_DVD, IDS_RS_DVD_STARTMAINTITLE, bStartMainTitle);
 	bNormalStartDVD = true;
@@ -1483,7 +1482,7 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 	profile.ReadBool(IDS_R_DVB, IDS_RS_BDA_IGNORE_ENCRYPTEDCHANNELS, fBDAIgnoreEncryptedChannels);
 
 	m_DVBChannels.clear();
-	for (int iChannel = 0; ; iChannel++) {
+	for (int iChannel{ 0 }; ; ++iChannel) {
 		CString strTemp;
 		CString strChannel;
 		CDVBChannel Channel;
@@ -1532,7 +1531,7 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 	profile.ReadString(IDS_R_SETTINGS, IDS_RS_USER_AGENT, strUserAgent);
 	http::userAgent = strUserAgent;
 
-	profile.ReadUInt(IDS_R_SETTINGS, IDS_RS_LASTFILEINFOPAGE, *(unsigned*)&nLastFileInfoPage);
+	profile.ReadUInt(IDS_R_SETTINGS, IDS_RS_LASTFILEINFOPAGE, *reinterpret_cast<unsigned*>(const_cast<void*>(static_cast<const void*>(&nLastFileInfoPage))));
 
 	profile.ReadBool(IDS_R_UPDATER, IDS_RS_UPDATER_AUTO_CHECK, bUpdaterAutoCheck);
 	profile.ReadInt(IDS_R_UPDATER, IDS_RS_UPDATER_DELAY, nUpdaterDelay, 1, 365);
@@ -1545,28 +1544,28 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 	// Option window
 	profile.ReadUInt(IDS_R_DLG_OPTIONS, IDS_RS_LASTUSEDPAGE, nLastUsedPage);
 	if (profile.ReadString(IDS_R_DLG_OPTIONS, IDS_R_ACCELCOLWIDTHS, str)) {
-		int ret = swscanf_s(str, L"%d;%d;%d;%d;%d;%d",
+		const int ret { ::swscanf_s(str, L"%d;%d;%d;%d;%d;%d",
 			&AccelTblColWidths[0],
 			&AccelTblColWidths[1],
 			&AccelTblColWidths[2],
 			&AccelTblColWidths[3],
 			&AccelTblColWidths[4],
 			&AccelTblColWidths[5]
-		);
+		)};
 		if (ret != std::size(AccelTblColWidths)) {
-			ZeroMemory(AccelTblColWidths, sizeof(AccelTblColWidths));
+			AccelTblColWidths.fill(0);
 		}
 	}
 
 	// History window
 	if (profile.ReadString(IDS_R_DLG_HISTORY, IDS_R_HISTORYCOLWIDTHS, str)) {
-		int ret = swscanf_s(str, L"%d;%d;%d",
+		const int ret { ::swscanf_s(str, L"%d;%d;%d",
 			&HistoryColWidths[0],
 			&HistoryColWidths[1],
 			&HistoryColWidths[2]
-		);
+		)};
 		if (ret != std::size(HistoryColWidths)) {
-			ZeroMemory(HistoryColWidths, sizeof(HistoryColWidths));
+			HistoryColWidths.fill(0);
 		}
 	}
 
@@ -1579,15 +1578,14 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 	bInitialized = true;
 }
 
-void CAppSettings::SaveSettings()
-{
+void CAppSettings::SaveSettings() {
 	if (!bInitialized) {
 		return;
 	}
 
-	CMPlayerCApp* pApp = AfxGetMyApp();
+	CMPlayerCApp* const pApp{ AfxGetMyApp() };
 	ASSERT(pApp);
-	CProfile& profile = AfxGetProfile();
+	CProfile& profile{ AfxGetProfile() };
 
 	{
 		// remove problematic obsolete parameters
@@ -1839,16 +1837,16 @@ void CAppSettings::SaveSettings()
 	profile.WriteBool(IDS_R_DVB, IDS_RS_BDA_IGNORE_ENCRYPTEDCHANNELS, fBDAIgnoreEncryptedChannels);
 	profile.WriteInt(IDS_R_DVB, IDS_RS_DVB_LAST_CHANNEL, nDVBLastChannel);
 
-	int iChannel = 0;
+	int iChannel{ 0 };
 	for (auto& Channel : m_DVBChannels) {
 		CString strTemp;
 		strTemp.Format(L"%d", iChannel);
 		profile.WriteString(IDS_R_DVB, strTemp, Channel.ToString());
-		iChannel++;
+		++iChannel;
 	}
 
 	profile.DeleteSection(IDS_R_PNSPRESETS);
-	for (int i = 0, j = m_pnspresets.GetCount(); i < j; i++) {
+	for (int i{ 0 }, j{ static_cast<int>(m_pnspresets.GetCount()) }; i < j; ++i) {
 		str.Format(L"Preset%d", i);
 		profile.WriteString(IDS_R_PNSPRESETS, str, m_pnspresets[i]);
 	}
@@ -1856,7 +1854,7 @@ void CAppSettings::SaveSettings()
 	// Keys
 
 	profile.DeleteSection(IDS_R_COMMANDS);
-	unsigned n = 0;
+	unsigned n{ 0U };
 	for (const auto& wc : wmcmds) {
 		if (wc.IsModified()) {
 			str.Format(L"CommandMod%u", n);
@@ -1866,7 +1864,7 @@ void CAppSettings::SaveSettings()
 						wc.rmcmd, wc.rmrepcnt,
 						wc.mouse, wc.appcmd, wc.mouseFS);
 			profile.WriteString(IDS_R_COMMANDS, str, str2);
-			n++;
+			++n;
 		}
 	}
 
@@ -1919,7 +1917,7 @@ void CAppSettings::SaveSettings()
 	// Theme
 	profile.WriteBool(IDS_R_THEME, IDS_RS_USEDARKTHEME, bUseDarkTheme);
 	profile.WriteInt(IDS_R_THEME, IDS_RS_THEMEBRIGHTNESS, nThemeBrightness);
-	COLORREF themeColor = RGB(nThemeRed, nThemeGreen, nThemeBlue);
+	const COLORREF themeColor{ static_cast<COLORREF>(RGB(nThemeRed, nThemeGreen, nThemeBlue)) };
 	profile.WriteHex32(IDS_R_THEME, IDS_RS_THEMECOLOR, themeColor);
 	profile.WriteHex32(IDS_R_THEME, IDS_RS_TOOLBARCOLORFACE, clrFaceABGR);
 	profile.WriteHex32(IDS_R_THEME, IDS_RS_TOOLBARCOLOROUTLINE, clrOutlineABGR);
@@ -1942,7 +1940,7 @@ void CAppSettings::SaveSettings()
 		profile.DeleteSection(IDS_RS_FULLSCREENRES);
 		profile.WriteInt(IDS_RS_FULLSCREENRES, IDS_RS_FULLSCREENRES_ENABLE, fullScreenModes.bEnabled);
 		profile.WriteBool(IDS_RS_FULLSCREENRES, IDS_RS_FULLSCREENRES_APPLY_DEF, fullScreenModes.bApplyDefault);
-		unsigned cnt = 0;
+		unsigned cnt{ 0U };
 		std::vector<BYTE> value;
 		for (const auto& item : fullScreenModes.res) {
 			if (!item.monitorId.IsEmpty()) {
@@ -1952,8 +1950,8 @@ void CAppSettings::SaveSettings()
 
 				entry.Format(L"Res%u", cnt++);
 				value.resize(1 + item.dmFullscreenRes.size() * sizeof(fpsmode));
-				value[0] = (BYTE)item.dmFullscreenRes.size();
-				memcpy(&value[1], item.dmFullscreenRes.data(), item.dmFullscreenRes.size() * sizeof(fpsmode));
+				value[0] = static_cast<BYTE>(item.dmFullscreenRes.size());
+				std::memcpy(&value[1], item.dmFullscreenRes.data(), item.dmFullscreenRes.size() * sizeof(fpsmode));
 				profile.WriteBinaryOld(IDS_RS_FULLSCREENRES, entry, value.data(), value.size());
 			}
 		}
@@ -1969,13 +1967,13 @@ void CAppSettings::SaveSettings()
 	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_DLGPROPY, iDlgPropY);
 
 	// Internal filters
-	for (int f = 0; f < SRC_COUNT; f++) {
+	for (int f{ 0 }; f < SRC_COUNT; ++f) {
 		profile.WriteBool(IDS_R_INTERNAL_FILTERS, SrcFiltersKeys[f], SrcFilters[f]);
 	}
-	for (int f = 0; f < VDEC_COUNT; f++) {
+	for (int f{ 0 }; f < VDEC_COUNT; ++f) {
 		profile.WriteBool(IDS_R_INTERNAL_FILTERS, VideoFiltersKeys[f], VideoFilters[f]);
 	}
-	for (int f = 0; f < ADEC_COUNT; f++) {
+	for (int f{ 0 }; f < ADEC_COUNT; ++f) {
 		profile.WriteBool(IDS_R_INTERNAL_FILTERS, AudioFiltersKeys[f], AudioFilters[f]);
 	}
 
@@ -2073,7 +2071,7 @@ void CAppSettings::SaveSettings()
 
 	if (pApp->m_pszRegistryKey) {
 		// WINBUG: on win2k this would crash WritePrivateProfileString
-		int v = 0;
+		int v{ 0 };
 		profile.ReadInt(L"", L"", v);
 		profile.WriteInt(L"", L"", v ? 0 : 1);
 	}
@@ -2081,18 +2079,17 @@ void CAppSettings::SaveSettings()
 	profile.Flush(true);
 }
 
-void CAppSettings::SaveExternalFilters()
-{
+void CAppSettings::SaveExternalFilters() {
 	if (!bInitialized) {
 		return;
 	}
 
 	// External Filter settings are saved for a long time. Use only when really necessary.
-	CProfile& profile = AfxGetProfile();
+	CProfile& profile{ AfxGetProfile() };
 
 	profile.DeleteSection(IDS_R_EXTERNAL_FILTERS);
 
-	unsigned int k = 0;
+	unsigned int k{ 0U };
 	for (const auto& f : m_ExternalFilters) {
 		if (f->fTemporary) {
 			continue;
@@ -2101,8 +2098,8 @@ void CAppSettings::SaveExternalFilters()
 		CString key;
 		key.Format(L"%s\\%03u", IDS_R_EXTERNAL_FILTERS, k);
 
-		profile.WriteInt(key, L"SourceType", (int)f->type);
-		profile.WriteInt(key, L"Enabled", (int)!f->fDisabled);
+		profile.WriteInt(key, L"SourceType", static_cast<int>(f->type));
+		profile.WriteInt(key, L"Enabled", static_cast<int>(!f->fDisabled));
 		if (f->type == FilterOverride::REGISTERED) {
 			profile.WriteString(key, L"DisplayName", CString(f->dispname));
 			profile.WriteString(key, L"Name", f->name);
@@ -2119,9 +2116,9 @@ void CAppSettings::SaveExternalFilters()
 			profile.WriteString(key, L"Name", f->name);
 			profile.WriteString(key, L"CLSID", CStringFromGUID(f->clsid));
 		}
-		unsigned i = 0;
-		for (auto it = f->guids.cbegin(); it != f->guids.cend(); ++it) {
-			CString value(CStringFromGUID(*it)); // majortype
+		unsigned i{ 0U };
+		for (auto it{ f->guids.cbegin() }; it != f->guids.cend(); ++it) {
+			CString value{CStringFromGUID(*it)}; // majortype
 			++it;
 			if (it != f->guids.cend()) {
 				value.Append(CStringFromGUID(*it)); // subtype
@@ -2133,24 +2130,22 @@ void CAppSettings::SaveExternalFilters()
 		profile.WriteInt(key, L"LoadType", f->iLoadType);
 		profile.WriteUInt(key, L"Merit", f->dwMerit);
 
-		k++;
+		++k;
 	}
 }
 
-int CAppSettings::GetMultiInst()
-{
-	int multiinst = 1;
+[[nodiscard]] int CAppSettings::GetMultiInst() const {
+	int multiinst{ 1 };
 	AfxGetProfile().ReadInt(IDS_R_SETTINGS, IDS_RS_MULTIINST, multiinst, 0, 2);
 
 	return multiinst;
 }
 
-engine_t CAppSettings::GetFileEngine(CString path)
-{
-	CStringW ext = GetFileExt(path).MakeLower();
+[[nodiscard]] engine_t CAppSettings::GetFileEngine(const CString path) const {
+	const CStringW ext{ GetFileExt(path).MakeLower() };
 
 	if (!ext.IsEmpty()) {
-		for (auto& mfc : m_Formats) {
+		for (const auto& mfc : m_Formats) {
 			if (mfc.GetLabel() == L"swf") {
 				if (mfc.FindExt(ext)) {
 					return ShockWave;
@@ -2163,62 +2158,59 @@ engine_t CAppSettings::GetFileEngine(CString path)
 	return DirectShow;
 }
 
-__int64 CAppSettings::ConvertTimeToMSec(CString& time) const
-{
-	__int64 Sec = 0;
-	__int64 mSec = 0;
-	__int64 mult = 1;
+[[nodiscard]] __int64 CAppSettings::ConvertTimeToMSec(const CString& time) const {
+	__int64 Sec{ 0 };
+	__int64 mSec{ 0 };
+	__int64 mult{ 1 };
 
-	int pos = time.GetLength() - 1;
+	int pos{ static_cast<int>(time.GetLength() - 1) };
 	if (pos < 3) {
 		return 0;
 	}
 
 	while (pos >= 0) {
-		WCHAR ch = time[pos];
+		const WCHAR ch{ static_cast<WCHAR>(time[pos]) };
 		if (ch == '.') {
 			mSec = Sec * 1000 / mult;
 			Sec = 0;
 			mult = 1;
 		} else if (ch == ':') {
 			mult = mult * 6 / 10;
-		} else if (ch >= '0' && ch <= '9') {
+		} else if ((ch >= '0') && (ch <= '9')) {
 			Sec += (ch - '0') * mult;
 			mult *= 10;
 		} else {
 			mSec = Sec = 0;
 			break;
 		}
-		pos--;
+		--pos;
 	}
 	return Sec*1000 + mSec;
 }
 
-void CAppSettings::ExtractDVDStartPos(CString& strParam)
-{
-	int i = 0, j = 0;
-	for (CString token = strParam.Tokenize(L"#", i);
-			j < 3 && !token.IsEmpty();
-			token = strParam.Tokenize(L"#", i), j++) {
+void CAppSettings::ExtractDVDStartPos(const CString& strParam) {
+	int i{ 0 }, j{ 0 };
+	for (CString token{ strParam.Tokenize(L"#", i) };
+			(j < 3) && !token.IsEmpty();
+			token = strParam.Tokenize(L"#", i), ++j) {
 		switch (j) {
 			case 0 :
-				lDVDTitle = token.IsEmpty() ? 0 : (ULONG)_wtol(token);
+				lDVDTitle = token.IsEmpty() ? 0 : static_cast<ULONG>(_wtol(token));
 				break;
 			case 1 :
 				if (token.Find(':') > 0) {
-					swscanf_s(token, L"%02hhu:%02hhu:%02hhu.%03hhu", &DVDPosition.bHours, &DVDPosition.bMinutes, &DVDPosition.bSeconds, &DVDPosition.bFrames);
+					::swscanf_s(token, L"%02hhu:%02hhu:%02hhu.%03hhu", &DVDPosition.bHours, &DVDPosition.bMinutes, &DVDPosition.bSeconds, &DVDPosition.bFrames);
 					/* Hack by Ron.  If bFrames >= 30, PlayTime commands fail due to invalid arg */
 					DVDPosition.bFrames = 0;
 				} else {
-					lDVDChapter = token.IsEmpty() ? 0 : (ULONG)_wtol(token);
+					lDVDChapter = token.IsEmpty() ? 0 : static_cast<ULONG>(_wtol(token));
 				}
 				break;
 		}
 	}
 }
 
-void CAppSettings::ParseCommandLine(cmdLine& cmdln)
-{
+void CAppSettings::ParseCommandLine(cmdLine& cmdln) {
 	nCLSwitches = 0;
 	slFilters.clear();
 	slFiles.clear();
@@ -2228,24 +2220,24 @@ void CAppSettings::ParseCommandLine(cmdLine& cmdln)
 	rtShift = 0;
 	lDVDTitle = 0;
 	lDVDChapter = 0;
-	DVDPosition = {};
+	DVDPosition = std::remove_reference_t<decltype(DVDPosition)>{};
 	iAdminOption = 0;
 	sizeFixedWindow.SetSize(0, 0);
 	iMonitor = 0;
 	hMasterWnd = 0;
 	strPnSPreset.Empty();
 
-	auto it = cmdln.begin();
+	auto it{ cmdln.begin() };
 
 	while (it != cmdln.end()) {
-		CString param = *it++;
+		const CString param{ *it++ };
 		if (param.IsEmpty()) {
 			continue;
 		}
 
-		if ((param[0] == '-' || param[0] == '/') && param.GetLength() > 1) {
-			CString sw = param.Mid(1).MakeLower();
-			bool next_available = (it != cmdln.end());
+		if (((param[0] == '-') || (param[0] == '/')) && (param.GetLength() > 1)) {
+			const CString sw{ param.Mid(1).MakeLower() };
+			const bool next_available{ static_cast<bool>((it != cmdln.end())) };
 
 			if (sw == L"open") {
 				nCLSwitches |= CLSW_OPEN;
@@ -2262,30 +2254,30 @@ void CAppSettings::ParseCommandLine(cmdLine& cmdln)
 			else if (sw == L"new") {
 				nCLSwitches |= CLSW_NEW;
 			}
-			else if (sw == L"help" || sw == L"h" || sw == L"?") {
+			else if ((sw == L"help") || (sw == L"h") || (sw == L"?")) {
 				nCLSwitches |= CLSW_HELP;
 			}
-			else if (sw == L"dub" && next_available) {
+			else if ((sw == L"dub") && next_available) {
 				slDubs.emplace_back(ParseFileName(*it++));
 			}
-			else if (sw == L"dubdelay" && next_available) {
-				CString strFile = ParseFileName(*it++);
-				int nPos = strFile.Find (L"DELAY");
+			else if ((sw == L"dubdelay") && next_available) {
+				const CString strFile{ ParseFileName(*it++) };
+				const int nPos{ static_cast<int>(strFile.Find (L"DELAY")) };
 				if (nPos != -1) {
 					rtShift = 10000 * _wtol(strFile.Mid(nPos + 6));
 				}
 				slDubs.emplace_back(strFile);
 			}
-			else if (sw == L"sub" && next_available) {
+			else if ((sw == L"sub") && next_available) {
 				slSubs.emplace_back(ParseFileName(*it++));
 			}
-			else if (sw == L"filter" && next_available) {
+			else if ((sw == L"filter") && next_available) {
 				slFilters.emplace_back(*it++);
 			}
 			else if (sw == L"dvd") {
 				nCLSwitches |= CLSW_DVD;
 			}
-			else if (sw == L"dvdpos" && next_available) {
+			else if ((sw == L"dvdpos") && next_available) {
 				ExtractDVDStartPos(*it++);
 			}
 			else if (sw == L"cd") {
@@ -2318,11 +2310,11 @@ void CAppSettings::ParseCommandLine(cmdLine& cmdln)
 			else if (sw == L"unregaud") {
 				nCLSwitches |= CLSW_UNREGEXT;    /* keep for compatibility with old versions */
 			}
-			else if (sw == L"start" && next_available) {
-				rtStart = 10000i64 * wcstol(*it++, nullptr, 10);
+			else if ((sw == L"start") && next_available) {
+				rtStart = 10000i64 * std::wcstol(*it++, nullptr, 10);
 				nCLSwitches |= CLSW_STARTVALID;
 			}
-			else if (sw == L"startpos" && next_available) {
+			else if ((sw == L"startpos") && next_available) {
 				rtStart = 10000i64 * ConvertTimeToMSec(*it++);
 				nCLSwitches |= CLSW_STARTVALID;
 			}
@@ -2350,34 +2342,34 @@ void CAppSettings::ParseCommandLine(cmdLine& cmdln)
 			else if (sw == L"d3dfs") {
 				nCLSwitches |= CLSW_D3DFULLSCREEN;
 			}
-			else if (sw == L"adminoption" && next_available) {
+			else if ((sw == L"adminoption") && next_available) {
 				nCLSwitches |= CLSW_ADMINOPTION;
 				iAdminOption = _wtoi(*it++);
 			}
-			else if (sw == L"slave" && next_available) {
+			else if ((sw == L"slave") && next_available) {
 				nCLSwitches |= CLSW_SLAVE;
-				hMasterWnd = (HWND)IntToPtr(_wtoi(*it++));
+				hMasterWnd = reinterpret_cast<HWND>(const_cast<void*>(static_cast<const void*>(IntToPtr(_wtoi(*it++)))));
 			}
-			else if (sw == L"fixedsize" && next_available) {
+			else if ((sw == L"fixedsize") && next_available) {
 				std::list<CString> sl;
 				Explode(*it++, sl, L',', 2);
-				if (sl.size() == 2) {
+				if (sl.size() == 2U) {
 					sizeFixedWindow.SetSize(_wtol(sl.front()), _wtol(sl.back()));
-					if (sizeFixedWindow.cx > 0 && sizeFixedWindow.cy > 0) {
+					if ((sizeFixedWindow.cx > 0) && (sizeFixedWindow.cy > 0)) {
 						nCLSwitches |= CLSW_FIXEDSIZE;
 					}
 				}
 			}
-			else if (sw == L"monitor" && next_available) {
-				iMonitor = wcstol(*it++, nullptr, 10);
+			else if ((sw == L"monitor") && next_available) {
+				iMonitor = std::wcstol(*it++, nullptr, 10);
 				nCLSwitches |= CLSW_MONITOR;
 			}
-			else if (sw == L"pns" && next_available) {
+			else if ((sw == L"pns") && next_available) {
 				strPnSPreset = *it++;
 			}
-			else if (sw == L"webport" && next_available) {
-				int tmpport = wcstol(*it++, nullptr, 10);
-				if ( tmpport >= 0 && tmpport <= 65535 ) {
+			else if ((sw == L"webport") && next_available) {
+				const int tmpport{ static_cast<int>(std::wcstol(*it++, nullptr, 10)) };
+				if ( (tmpport >= 0) && (tmpport <= 65535) ) {
 					nCmdlnWebServerPort = tmpport;
 				}
 			}
@@ -2387,7 +2379,7 @@ void CAppSettings::ParseCommandLine(cmdLine& cmdln)
 			else if (sw == L"nominidump") {
 				CMiniDump::SetState(false);
 			}
-			else if (sw == L"audiorenderer" && next_available) {
+			else if ((sw == L"audiorenderer") && next_available) {
 				SetAudioRenderer(*it++);
 			}
 			else if (sw == L"reset") {
@@ -2399,9 +2391,9 @@ void CAppSettings::ParseCommandLine(cmdLine& cmdln)
 			else if (sw == L"clipboard") {
 				nCLSwitches |= CLSW_CLIPBOARD;
 			}
-			else if (sw == L"volume" && next_available) {
-				auto volumeValue = _wtoi(*it++);
-				if (volumeValue >= 0 && volumeValue <= 100) {
+			else if ((sw == L"volume") && next_available) {
+				const auto volumeValue{ _wtoi(*it++) };
+				if ((volumeValue >= 0) && (volumeValue <= 100)) {
 					nCmdVolume = volumeValue;
 					nCLSwitches |= CLSW_VOLUME;
 				} else {
@@ -2420,8 +2412,7 @@ void CAppSettings::ParseCommandLine(cmdLine& cmdln)
 	}
 }
 
-CDVBChannel* CAppSettings::FindChannelByPref(int nPrefNumber)
-{
+[[nodiscard]] CDVBChannel* CAppSettings::FindChannelByPref(const int nPrefNumber) {
 	for (auto& Channel : m_DVBChannels) {
 		if (Channel.GetPrefNumber() == nPrefNumber) {
 			return &Channel;
@@ -2431,8 +2422,7 @@ CDVBChannel* CAppSettings::FindChannelByPref(int nPrefNumber)
 	return nullptr;
 }
 
-bool CAppSettings::IsISRSelect() const
-{
+[[nodiscard]] bool CAppSettings::IsISRSelect() const   {
 	switch (m_VRSettings.iVideoRenderer) {
 	case VIDRNDT_EVR_CP:
 	case VIDRNDT_SYNC:
@@ -2446,19 +2436,16 @@ bool CAppSettings::IsISRSelect() const
 	return false;
 }
 
-bool CAppSettings::IsISRAutoLoadEnabled() const
-{
-	return iSubtitleRenderer == SUBRNDT_ISR && IsISRSelect();
+[[nodiscard]] bool CAppSettings::IsISRAutoLoadEnabled() const   {
+	return (iSubtitleRenderer == SUBRNDT_ISR) && IsISRSelect();
 }
 
-void CAppSettings::SavePlaylistTabSetting()
-{
+void CAppSettings::SavePlaylistTabSetting() {
 	AfxGetProfile().WriteString(IDS_R_SETTINGS, IDS_RS_PLAYLISTTABSSETTINGS, strTabs);
 }
 
-void CAppSettings::LoadFormats(const bool bLoadLanguage)
-{
-	auto& profile = AfxGetProfile();
+void CAppSettings::LoadFormats(const bool bLoadLanguage) {
+	auto& profile{ AfxGetProfile() };
 
 	if (bLoadLanguage) {
 		// Set interface language first!
@@ -2480,9 +2467,8 @@ void CAppSettings::LoadFormats(const bool bLoadLanguage)
 	m_Formats.UpdateData(false);
 }
 
-void CAppSettings::SaveFormats()
-{
-	auto& profile = AfxGetProfile();
+void CAppSettings::SaveFormats() {
+	auto& profile{ AfxGetProfile() };
 
 	// Associated types with icon or not...
 	profile.WriteBool(IDS_R_SETTINGS, IDS_RS_ASSOCIATED_WITH_ICON, bAssociatedWithIcons);
@@ -2493,11 +2479,10 @@ void CAppSettings::SaveFormats()
 	m_Formats.UpdateData(true);
 }
 
-CStringW ParseFileName(const CStringW& param)
-{
+[[nodiscard]] CStringW ParseFileName(const CStringW& param) {
 	if (param.Find(L':') < 0) {
 		// try to convert relative path to full path
-		CStringW fullPathName = GetFullCannonFilePath(param);
+		const CStringW fullPathName{ GetFullCannonFilePath(param) };
 
 		if (::PathFileExistsW(fullPathName)) {
 			return fullPathName;

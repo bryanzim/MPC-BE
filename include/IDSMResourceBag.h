@@ -27,9 +27,9 @@ interface __declspec(uuid("EBAFBCBE-BDE0-489A-9789-05D5692E3A93")) IDSMResourceB
 	: public IUnknown
 {
 	STDMETHOD_(DWORD, ResGetCount) () PURE;
-	STDMETHOD(ResGet) (DWORD iIndex, BSTR* ppName, BSTR* ppDesc, BSTR* ppMime, BYTE** ppData, DWORD* pDataLen, DWORD_PTR* pTag) PURE;
-	STDMETHOD(ResSet) (DWORD iIndex, LPCWSTR pName, LPCWSTR pDesc, LPCWSTR pMime, BYTE* pData, DWORD len, DWORD_PTR tag) PURE;
-	STDMETHOD(ResAppend) (LPCWSTR pName, LPCWSTR pDesc, LPCWSTR pMime, BYTE* pData, DWORD len, DWORD_PTR tag) PURE;
-	STDMETHOD(ResRemoveAt) (DWORD iIndex) PURE;
-	STDMETHOD(ResRemoveAll) (DWORD_PTR tag) PURE;
+	STDMETHOD(ResGet) (const DWORD iIndex, BSTR* ppName, BSTR* ppDesc, BSTR* ppMime, BYTE** ppData, DWORD* pDataLen, DWORD_PTR* pTag) PURE;
+	STDMETHOD(ResSet) (const DWORD iIndex, const LPCWSTR pName, const LPCWSTR pDesc, const LPCWSTR pMime, BYTE* pData, const DWORD len, const DWORD_PTR tag) PURE;
+	STDMETHOD(ResAppend) (const LPCWSTR pName, const LPCWSTR pDesc, const LPCWSTR pMime, BYTE* pData, const DWORD len, const DWORD_PTR tag) PURE;
+	STDMETHOD(ResRemoveAt) (const DWORD iIndex) PURE;
+	STDMETHOD(ResRemoveAll) (const DWORD_PTR tag) PURE;
 };

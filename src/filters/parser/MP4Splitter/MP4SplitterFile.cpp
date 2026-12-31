@@ -23,9 +23,9 @@
 #include "MP4SplitterFile.h"
 #include "Ap4AsyncReaderStream.h"
 
-CMP4SplitterFile::CMP4SplitterFile(IAsyncReader* pReader, HRESULT& hr)
-	: CBaseSplitterFileEx(pReader, hr, FM_FILE | FM_FILE_DL | FM_STREAM)
-	, m_pPlayback(nullptr)
+CMP4SplitterFile::CMP4SplitterFile(IAsyncReader* const pReader, HRESULT& hr)
+	: CBaseSplitterFileEx{pReader, hr, FM_FILE | FM_FILE_DL | FM_STREAM}
+	, m_pPlayback{nullptr}
 {
 	if (FAILED(hr)) {
 		return;
@@ -40,34 +40,31 @@ CMP4SplitterFile::~CMP4SplitterFile()
 	delete m_pPlayback;
 }
 
-AP4_Movie* CMP4SplitterFile::GetMovie()
-{
+[[nodiscard]] AP4_Movie* CMP4SplitterFile::GetMovie() const {
 	ASSERT(m_pPlayback);
 	return m_pPlayback ? m_pPlayback->GetMovie() : nullptr;
 }
 
-HRESULT CMP4SplitterFile::Init()
-{
+[[nodiscard]] HRESULT CMP4SplitterFile::Init() {
 	Seek(0);
 
 	delete m_pPlayback;
 	m_pPlayback = nullptr;
 
-	AP4_ByteStream* stream = DNew AP4_AsyncReaderStream(this);
+	AP4_ByteStream* const stream{ DNew AP4_AsyncReaderStream(this) };
 
-	AP4_Offset pos = 0;
+	AP4_Offset pos{ 0 };
 	if (BitRead(24) == 'ID3') {
-		const BYTE major = (BYTE)BitRead(8);
-		const BYTE revision = (BYTE)BitRead(8);
-		UNREFERENCED_PARAMETER(revision);
+		const BYTE major{ static_cast<BYTE>(BitRead(8)) };
+		[[maybe_unused]] const BYTE revision{ static_cast<BYTE>(BitRead(8)) };
 
-		const BYTE flags = (BYTE)BitRead(8);
+		const BYTE flags{ static_cast<BYTE>(BitRead(8)) };
 
-		DWORD size = BitRead(32);
+		DWORD size{ static_cast<DWORD>(BitRead(32)) };
 		size = hexdec2uint(size);
 
 		if (major <= 4) {
-			BYTE* buf = DNew BYTE[size];
+			BYTE* const buf{ DNew BYTE[size] };
 			if (SUCCEEDED(ByteRead(buf, size))) {
 				m_pID3Tag = DNew CID3Tag(major, flags);
 				m_pID3Tag->ReadTagsV2(buf, size);
@@ -81,7 +78,7 @@ HRESULT CMP4SplitterFile::Init()
 	stream->Seek(pos);
 	m_pPlayback = DNew AP4_MpcPlayback(*stream, m_AtomFactory, IsURL(), pos);
 
-	AP4_Movie* movie = m_pPlayback->GetMovie();
+	AP4_Movie* const movie{ m_pPlayback->GetMovie() };
 
 	stream->Release();
 

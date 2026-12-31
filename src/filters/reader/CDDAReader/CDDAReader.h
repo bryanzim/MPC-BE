@@ -21,6 +21,9 @@
 
 #pragma once
 
+#include <cstddef>
+
+
 #include <qnetwork.h>
 #include <ExtLib/AsyncReader/asyncio.h>
 #include <ExtLib/AsyncReader/asyncrdr.h>
@@ -62,20 +65,20 @@ class CCDDAStream : public CAsyncStream
 private:
 	CCritSec m_csLock;
 
-	LONGLONG m_llPosition = 0;
-	LONGLONG m_llLength   = 0;
+	LONGLONG m_llPosition{ 0 };
+	LONGLONG m_llLength{ 0 };
 
-	HANDLE m_hDrive       = INVALID_HANDLE_VALUE;
-	UINT m_nStartSector   = 0;
-	UINT m_nStopSector    = 0;
+	HANDLE m_hDrive{ INVALID_HANDLE_VALUE };
+	UINT m_nStartSector{ 0U };
+	UINT m_nStopSector{ 0U };
 
 	WAVEChunck m_header;
 
 	std::vector<BYTE> m_buff;
-	size_t m_buff_pos     = 0;
+	std::size_t m_buff_pos{ 0U };
 
 public:
-	CCDDAStream();
+	explicit CCDDAStream();
 	virtual ~CCDDAStream();
 
 	CStringW m_discTitle;
@@ -83,13 +86,13 @@ public:
 	CStringW m_discArtist;
 	CStringW m_trackArtist;
 
-	bool Load(const WCHAR* fnw, bool bReadTextInfo);
+	[[nodiscard]] bool Load(const WCHAR* const fnw, const bool bReadTextInfo);
 
 	// overrides
-	HRESULT SetPointer(LONGLONG llPos);
-	HRESULT Read(PBYTE pbBuffer, DWORD dwBytesToRead, BOOL bAlign, LPDWORD pdwBytesRead);
-	LONGLONG Size(LONGLONG* pSizeAvailable);
-	DWORD Alignment();
+	[[nodiscard]] HRESULT SetPointer(const LONGLONG llPos);
+	[[nodiscard]] HRESULT Read(const PBYTE pbBuffer, const DWORD dwBytesToRead, const BOOL bAlign, LPDWORD const pdwBytesRead);
+	[[nodiscard]] LONGLONG Size(LONGLONG* const pSizeAvailable);
+	[[nodiscard]] DWORD Alignment();
 	void Lock();
 	void Unlock();
 };
@@ -109,45 +112,45 @@ class __declspec(uuid("54A35221-2C8D-4a31-A5DF-6D809847E393"))
 	CStringW m_fn;
 
 public:
-	CCDDAReader(IUnknown* pUnk, HRESULT* phr);
+	CCDDAReader(IUnknown* const pUnk, HRESULT* const phr);
 	~CCDDAReader();
 
 	DECLARE_IUNKNOWN;
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
 	// CBaseFilter
-	STDMETHODIMP QueryFilterInfo(FILTER_INFO* pInfo);
+	[[nodiscard]] STDMETHODIMP QueryFilterInfo(FILTER_INFO* const pInfo);
 
 	// IFileSourceFilter
-	STDMETHODIMP Load(LPCOLESTR pszFileName, const AM_MEDIA_TYPE* pmt);
-	STDMETHODIMP GetCurFile(LPOLESTR* ppszFileName, AM_MEDIA_TYPE* pmt);
+	[[nodiscard]] STDMETHODIMP Load(const LPCOLESTR pszFileName, const AM_MEDIA_TYPE* const pmt);
+	[[nodiscard]] STDMETHODIMP GetCurFile(LPOLESTR* const ppszFileName, AM_MEDIA_TYPE* const pmt);
 
 	// IAMMediaContent
-	STDMETHODIMP GetTypeInfoCount(UINT* pctinfo);
-	STDMETHODIMP GetTypeInfo(UINT itinfo, LCID lcid, ITypeInfo** pptinfo);
-	STDMETHODIMP GetIDsOfNames(REFIID riid, OLECHAR** rgszNames, UINT cNames, LCID lcid, DISPID* rgdispid);
-	STDMETHODIMP Invoke(DISPID dispidMember, REFIID riid, LCID lcid, WORD wFlags, DISPPARAMS* pdispparams, VARIANT* pvarResult, EXCEPINFO* pexcepinfo, UINT* puArgErr);
+	[[nodiscard]] STDMETHODIMP GetTypeInfoCount(UINT* const pctinfo);
+	[[nodiscard]] STDMETHODIMP GetTypeInfo(const UINT itinfo, const LCID lcid, ITypeInfo** const pptinfo);
+	[[nodiscard]] STDMETHODIMP GetIDsOfNames(REFIID riid, OLECHAR** const rgszNames, const UINT cNames, const LCID lcid, DISPID* const rgdispid);
+	[[nodiscard]] STDMETHODIMP Invoke(const DISPID dispidMember, REFIID riid, const LCID lcid, const WORD wFlags, DISPPARAMS* const pdispparams, VARIANT* const pvarResult, EXCEPINFO* const pexcepinfo, UINT* const puArgErr);
 
-	STDMETHODIMP get_AuthorName(BSTR* pbstrAuthorName);
-	STDMETHODIMP get_Title(BSTR* pbstrTitle);
-	STDMETHODIMP get_Rating(BSTR* pbstrRating);
-	STDMETHODIMP get_Description(BSTR* pbstrDescription);
-	STDMETHODIMP get_Copyright(BSTR* pbstrCopyright);
-	STDMETHODIMP get_BaseURL(BSTR* pbstrBaseURL);
-	STDMETHODIMP get_LogoURL(BSTR* pbstrLogoURL);
-	STDMETHODIMP get_LogoIconURL(BSTR* pbstrLogoURL);
-	STDMETHODIMP get_WatermarkURL(BSTR* pbstrWatermarkURL);
-	STDMETHODIMP get_MoreInfoURL(BSTR* pbstrMoreInfoURL);
-	STDMETHODIMP get_MoreInfoBannerImage(BSTR* pbstrMoreInfoBannerImage);
-	STDMETHODIMP get_MoreInfoBannerURL(BSTR* pbstrMoreInfoBannerURL);
-	STDMETHODIMP get_MoreInfoText(BSTR* pbstrMoreInfoText);
+	[[nodiscard]] STDMETHODIMP get_AuthorName(BSTR* const pbstrAuthorName);
+	[[nodiscard]] STDMETHODIMP get_Title(BSTR* const pbstrTitle);
+	[[nodiscard]] STDMETHODIMP get_Rating(BSTR* const pbstrRating);
+	[[nodiscard]] STDMETHODIMP get_Description(BSTR* const pbstrDescription);
+	[[nodiscard]] STDMETHODIMP get_Copyright(BSTR* const pbstrCopyright);
+	[[nodiscard]] STDMETHODIMP get_BaseURL(BSTR* const pbstrBaseURL);
+	[[nodiscard]] STDMETHODIMP get_LogoURL(BSTR* const pbstrLogoURL);
+	[[nodiscard]] STDMETHODIMP get_LogoIconURL(BSTR* const pbstrLogoURL);
+	[[nodiscard]] STDMETHODIMP get_WatermarkURL(BSTR* const pbstrWatermarkURL);
+	[[nodiscard]] STDMETHODIMP get_MoreInfoURL(BSTR* const pbstrMoreInfoURL);
+	[[nodiscard]] STDMETHODIMP get_MoreInfoBannerImage(BSTR* const pbstrMoreInfoBannerImage);
+	[[nodiscard]] STDMETHODIMP get_MoreInfoBannerURL(BSTR* const pbstrMoreInfoBannerURL);
+	[[nodiscard]] STDMETHODIMP get_MoreInfoText(BSTR* const pbstrMoreInfoText);
 
 	// ISpecifyPropertyPages2
-	STDMETHODIMP GetPages(CAUUID* pPages);
-	STDMETHODIMP CreatePage(const GUID& guid, IPropertyPage** ppPage);
+	[[nodiscard]] STDMETHODIMP GetPages(CAUUID* const pPages);
+	[[nodiscard]] STDMETHODIMP CreatePage(const GUID& guid, IPropertyPage** const ppPage);
 
 	// ICDDAReaderFilter
-	STDMETHODIMP Apply();
-	STDMETHODIMP SetReadTextInfo(BOOL nValue);
+	[[nodiscard]] STDMETHODIMP Apply();
+	[[nodiscard]] STDMETHODIMP SetReadTextInfo(const BOOL nValue);
 	STDMETHODIMP_(BOOL) GetReadTextInfo();
 };

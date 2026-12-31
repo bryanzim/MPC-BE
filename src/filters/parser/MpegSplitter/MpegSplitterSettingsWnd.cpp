@@ -41,23 +41,21 @@ bool CMpegSplitterSettingsWnd::OnConnect(const std::list<CComQIPtr<IUnknown, &II
 	return false;
 }
 
-void CMpegSplitterSettingsWnd::OnDisconnect()
-{
+void CMpegSplitterSettingsWnd::OnDisconnect() {
 	m_pMSF.Release();
 }
 
-bool CMpegSplitterSettingsWnd::OnActivate()
-{
-	DWORD dwStyle = WS_VISIBLE | WS_CHILD | WS_TABSTOP;
+[[nodiscard]] bool CMpegSplitterSettingsWnd::OnActivate() {
+	const DWORD dwStyle{ static_cast<DWORD>(WS_VISIBLE | WS_CHILD | WS_TABSTOP) };
 	CRect rect;
-	const long w1 = 305;
-	const long w2 = 200;
-	const long w3 = 60;
+	const long w1{ 305 };
+	[[maybe_unused]] const long w2{ 200 };
+	const long w3{ 60 };
 
-	const long x1 = 10;
-	const long x2 = 20;
-	const long x3 = 180;
-	long y = 10;
+	const long x1{ 10 };
+	const long x2{ 20 };
+	const long x3{ 180 };
+	long y{ 10 };
 
 	CalcTextRect(rect, x1, y, w1);
 	m_cbForcedSub.Create(ResStr(IDS_MPEGSPLITTER_SUB_FORCING), dwStyle | BS_AUTOCHECKBOX | BS_LEFTTEXT, rect, this, IDC_PP_SUBTITLE_FORCED);
@@ -73,14 +71,14 @@ bool CMpegSplitterSettingsWnd::OnActivate()
 
 #ifdef REGISTER_FILTER
 	CalcTextRect(rect, x1, y, w2);
-	m_txtAudioLanguageOrder.Create(ResStr(IDS_MPEGSPLITTER_LANG_ORDER), WS_VISIBLE | WS_CHILD, rect, this, (UINT)IDC_STATIC);
+	m_txtAudioLanguageOrder.Create(ResStr(IDS_MPEGSPLITTER_LANG_ORDER), WS_VISIBLE | WS_CHILD, rect, this, static_cast<UINT>(IDC_STATIC));
 	y += 20;
 	CalcTextRect(rect, x1, y, w1, 6);
 	m_edtAudioLanguageOrder.CreateEx(WS_EX_CLIENTEDGE, L"EDIT", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP, rect, this, IDC_PP_AUDIO_LANGUAGE_ORDER);
 	y += 25;
 
 	CalcTextRect(rect, x1, y, w2);
-	m_txtSubtitlesLanguageOrder.Create(ResStr(IDS_MPEGSPLITTER_SUB_ORDER), WS_VISIBLE | WS_CHILD, rect, this, (UINT)IDC_STATIC);
+	m_txtSubtitlesLanguageOrder.Create(ResStr(IDS_MPEGSPLITTER_SUB_ORDER), WS_VISIBLE | WS_CHILD, rect, this, static_cast<UINT>(IDC_STATIC));
 	y += 20;
 	CalcTextRect(rect, x1, y, w1, 6);
 	m_edtSubtitlesLanguageOrder.CreateEx(WS_EX_CLIENTEDGE, L"EDIT", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP, rect, this, IDC_PP_SUBTITLES_LANGUAGE_ORDER);
@@ -88,7 +86,7 @@ bool CMpegSplitterSettingsWnd::OnActivate()
 #endif
 
 	CalcRect(rect, x1, y, w1, 40);
-	m_grpTrueHD.Create(ResStr(IDS_MPEGSPLITTER_TRUEHD_OUTPUT), WS_VISIBLE | WS_CHILD | BS_GROUPBOX, rect, this, (UINT)IDC_STATIC);
+	m_grpTrueHD.Create(ResStr(IDS_MPEGSPLITTER_TRUEHD_OUTPUT), WS_VISIBLE | WS_CHILD | BS_GROUPBOX, rect, this, static_cast<UINT>(IDC_STATIC));
 	y += 20;
 	CalcTextRect(rect, x2, y, w3, 2);
 	m_cbTrueHD.Create(L"TrueHD", dwStyle | BS_AUTORADIOBUTTON | BS_TOP | BS_MULTILINE | WS_GROUP, rect, this, IDC_PP_TRUEHD);
@@ -107,7 +105,7 @@ bool CMpegSplitterSettingsWnd::OnActivate()
 		m_cbMVCExtension.SetCheck(m_pMSF->GetSupportMVCExtension());
 	}
 
-	for (CWnd* pWnd = GetWindow(GW_CHILD); pWnd; pWnd = pWnd->GetNextWindow()) {
+	for (CWnd* pWnd{ GetWindow(GW_CHILD) }; pWnd; pWnd = pWnd->GetNextWindow()) {
 		pWnd->SetFont(&m_font, FALSE);
 	}
 
@@ -119,12 +117,10 @@ bool CMpegSplitterSettingsWnd::OnActivate()
 	return true;
 }
 
-void CMpegSplitterSettingsWnd::OnDeactivate()
-{
+void CMpegSplitterSettingsWnd::OnDeactivate() {
 }
 
-bool CMpegSplitterSettingsWnd::OnApply()
-{
+[[nodiscard]] bool CMpegSplitterSettingsWnd::OnApply() {
 	OnDeactivate();
 
 	if (m_pMSF) {

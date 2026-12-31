@@ -30,29 +30,29 @@ class CPPageOSD : public CPPageBase
 	DECLARE_DYNAMIC(CPPageOSD)
 
 public:
-	CPPageOSD();
+	explicit CPPageOSD();
 	virtual ~CPPageOSD() = default;
 
 	enum { IDD = IDD_PPAGEOSD };
 
-	BOOL m_bShowOSD     = TRUE;
-	BOOL m_bOSDFileName = FALSE;
-	BOOL m_bOSDSeekTime = FALSE;
+	BOOL m_bShowOSD{ static_cast<BOOL>(TRUE) };
+	BOOL m_bOSDFileName{ static_cast<BOOL>(FALSE) };
+	BOOL m_bOSDSeekTime{ static_cast<BOOL>(FALSE) };
 
 	CString         m_FontName;
 	CComboBox       m_cbFontName;
 	CIntEdit        m_edFontSize;
 	CSpinButtonCtrl m_spFontSize;
-	BOOL m_bFontShadow  = FALSE;
-	BOOL m_bFontAA      = TRUE;
-	int  m_nTransparent = 0;
+	BOOL m_bFontShadow{ static_cast<BOOL>(FALSE) };
+	BOOL m_bFontAA{ static_cast<BOOL>(TRUE) };
+	int  m_nTransparent{ 0 };
 	CSliderCtrl m_TransparentCtrl;
-	int  m_nBorder      = 1;
+	int  m_nBorder{ 1 };
 	CSpinButtonCtrl m_BorderCtrl;
 
-	COLORREF m_colorFont  = RGB(224, 224, 224);
-	COLORREF m_colorGrad1 = RGB(32, 40, 48);
-	COLORREF m_colorGrad2 = RGB(32, 40, 48);
+	COLORREF m_colorFont{ static_cast<COLORREF>(RGB(224, 224, 224)) };
+	COLORREF m_colorGrad1{ static_cast<COLORREF>(RGB(32, 40, 48)) };
+	COLORREF m_colorGrad2{ static_cast<COLORREF>(RGB(32, 40, 48)) };
 
 	int m_nTransparent_Old;
 	int m_nBorder_Old;
@@ -64,26 +64,26 @@ public:
 	COLORREF m_colorGrad2_Old;
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL OnInitDialog();
-	virtual BOOL OnApply();
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL OnInitDialog();
+	[[nodiscard]] virtual BOOL OnApply();
 	void OnCancel();
 
 	DECLARE_MESSAGE_MAP()
 
 public:
-	afx_msg void OnUpdateOSD(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateOSD(CCmdUI* const pCmdUI);
 
 	afx_msg void OnChangeOSD();
-	afx_msg void OnUpdateOSDTransparent(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateOSDTransparent(CCmdUI* const pCmdUI);
 	afx_msg void OnCheckShadow();
 	afx_msg void OnCheckAA();
-	afx_msg void OnUpdateOSDBorder(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateOSDBorder(CCmdUI* const pCmdUI);
 	afx_msg void OnClickClrFont();
 	afx_msg void OnClickClrGrad1();
 	afx_msg void OnClickClrGrad2();
-	afx_msg void OnDeltaposSpin3(NMHDR* pNMHDR, LRESULT* pResult);
-	afx_msg void OnCustomDrawBtns(NMHDR* pNMHDR, LRESULT* pResult);
-	afx_msg void OnHScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar);
+	afx_msg void OnDeltaposSpin3(NMHDR* const pNMHDR, LRESULT* const pResult);
+	afx_msg void OnCustomDrawBtns(NMHDR* const pNMHDR, LRESULT* const pResult);
+	afx_msg void OnHScroll(const UINT nSBCode, const UINT nPos, CScrollBar* const pScrollBar);
 	afx_msg void OnBnClickedDefault();
 };

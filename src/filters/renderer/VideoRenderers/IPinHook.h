@@ -22,9 +22,9 @@
 #pragma once
 
 // IPin hooks
-bool HookNewSegmentAndReceive(IPin* pPin, const bool bMadVR = false);
+[[nodiscard]] bool HookNewSegmentAndReceive(IPin* const pPin, const bool bMadVR = false);
 void UnhookNewSegmentAndReceive();
 
 // DXVA2 hook
-void HookDirectXVideoDecoderService(void* pIDirectXVideoDecoderService);
+void HookDirectXVideoDecoderService(void* const pIDirectXVideoDecoderService);
 void UnHookDirectXVideoDecoderService();

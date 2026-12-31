@@ -21,6 +21,10 @@
 
 #pragma once
 
+#include <cstring>
+#include <cstdint>
+
+
 #include <dvdmedia.h>
 
 struct DIRACINFOHEADER {
@@ -32,8 +36,8 @@ struct DIRACINFOHEADER {
 struct WAVEFORMATEXPS2 : public WAVEFORMATEX {
 	DWORD dwInterleave;
 
-	WAVEFORMATEXPS2() {
-		memset(this, 0, sizeof(*this));
+	explicit WAVEFORMATEXPS2() {
+		std::memset(this, 0, sizeof(*this));
 		cbSize = sizeof(WAVEFORMATEXPS2) - sizeof(WAVEFORMATEX);
 	}
 };
@@ -57,8 +61,8 @@ struct VORBISFORMAT2 {
 struct WAVEFORMATEX_HDMV_LPCM : public WAVEFORMATEX {
 	BYTE channel_conf;
 
-	WAVEFORMATEX_HDMV_LPCM() {
-		memset(this, 0, sizeof(*this));
+	explicit WAVEFORMATEX_HDMV_LPCM() {
+		std::memset(this, 0, sizeof(*this));
 		cbSize = sizeof(WAVEFORMATEX_HDMV_LPCM) - sizeof(WAVEFORMATEX);
 	}
 };
@@ -78,8 +82,8 @@ struct WAVEFORMATEXFFMPEG
 	int nCodecId;
 	WAVEFORMATEX wfex;
 
-	WAVEFORMATEXFFMPEG() {
-		memset(this, 0, sizeof(*this));
+	explicit WAVEFORMATEXFFMPEG() {
+		std::memset(this, 0, sizeof(*this));
 	}
 };
 
@@ -98,18 +102,18 @@ struct fraction_t {
 };
 
 struct fraction64_t {
-	int64_t num;
-	int64_t den;
+	std::int64_t num;
+	std::int64_t den;
 };
 
 struct SyncPoint {
 	REFERENCE_TIME rt{};
 	__int64 fp{};
 
-	SyncPoint() = default;
-	explicit SyncPoint(REFERENCE_TIME _rt, __int64 _fp)
-		: rt(_rt)
-		, fp(_fp) {}
+	explicit SyncPoint() = default;
+	explicit SyncPoint(const REFERENCE_TIME _rt, const __int64 _fp)
+		: rt{_rt}
+		, fp{_fp} {}
 };
 
 struct ColorSpace {
@@ -126,8 +130,8 @@ struct PinType {
 };
 
 struct TimeCode_t {
-	int32_t Hours;
-	int8_t  Minutes;
-	int8_t  Seconds;
-	int16_t Milliseconds;
+	std::int32_t Hours;
+	std::int8_t  Minutes;
+	std::int8_t  Seconds;
+	std::int16_t Milliseconds;
 };

@@ -27,7 +27,7 @@
 interface __declspec(uuid("6DDB4EE7-45A0-4459-A508-BD77B32C91B2"))
 ISyncReader :
 public IUnknown {
-	STDMETHOD_(void, SetBreakEvent)(HANDLE hBreakEvent) PURE;
+	STDMETHOD_(void, SetBreakEvent)(const HANDLE hBreakEvent) PURE;
 	STDMETHOD_(bool, HasErrors)() PURE;
 	STDMETHOD_(void, ClearErrors)() PURE;
 	STDMETHOD_(void, SetPTSOffset)(REFERENCE_TIME* rtPTSOffset) PURE;
@@ -52,45 +52,45 @@ public:
 	};
 
 protected:
-	HANDLE m_hBreakEvent = nullptr;
-	LONG m_lOsError = 0; // CFileException::m_lOsError
+	HANDLE m_hBreakEvent{ nullptr };
+	LONG m_lOsError{ 0 }; // CFileException::m_lOsError
 
-	SourceType m_sourcetype = SourceType::LOCAL;
+	SourceType m_sourcetype{ SourceType::LOCAL };
 
-	BOOL m_bSupportURL = FALSE;
+	BOOL m_bSupportURL{ static_cast<BOOL>(FALSE) };
 	CHTTPAsync m_HTTPAsync;
-	ULONGLONG m_total = 0;
-	LONGLONG m_pos = 0;
+	ULONGLONG m_total{ 0U };
+	LONGLONG m_pos{ 0 };
 	CString m_url;
 
-	virtual BOOL Open(LPCWSTR lpszFileName) final;
-	virtual ULONGLONG GetLength() final;
+	[[nodiscard]] virtual BOOL Open(const LPCWSTR lpszFileName)final;
+	[[nodiscard]] virtual ULONGLONG GetLength()final;
 
 public:
 
-	CAsyncFileReader(CString fn, HRESULT& hr, BOOL bSupportURL);
+	CAsyncFileReader(const CString fn, HRESULT& hr, const BOOL bSupportURL);
 	CAsyncFileReader(CHdmvClipInfo::CPlaylist& Items, HRESULT& hr);
 
 	DECLARE_IUNKNOWN;
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
 	// IAsyncReader
-	STDMETHODIMP RequestAllocator(IMemAllocator* pPreferred, ALLOCATOR_PROPERTIES* pProps, IMemAllocator** ppActual) { return E_NOTIMPL; }
-	STDMETHODIMP Request(IMediaSample* pSample, DWORD_PTR dwUser) { return E_NOTIMPL; }
-	STDMETHODIMP WaitForNext(DWORD dwTimeout, IMediaSample** ppSample, DWORD_PTR* pdwUser) { return E_NOTIMPL; }
-	STDMETHODIMP SyncReadAligned(IMediaSample* pSample) { return E_NOTIMPL; }
-	STDMETHODIMP SyncRead(LONGLONG llPosition, LONG lLength, BYTE* pBuffer);
-	STDMETHODIMP Length(LONGLONG* pTotal, LONGLONG* pAvailable);
-	STDMETHODIMP BeginFlush() { return E_NOTIMPL; }
-	STDMETHODIMP EndFlush() { return E_NOTIMPL; }
+	[[nodiscard]] STDMETHODIMP RequestAllocator([[maybe_unused]] IMemAllocator* const pPreferred, [[maybe_unused]] ALLOCATOR_PROPERTIES* const pProps, [[maybe_unused]] IMemAllocator** const ppActual) { return E_NOTIMPL; }
+	[[nodiscard]] STDMETHODIMP Request([[maybe_unused]] IMediaSample* const pSample, [[maybe_unused]] const DWORD_PTR dwUser) { return E_NOTIMPL; }
+	[[nodiscard]] STDMETHODIMP WaitForNext([[maybe_unused]] const DWORD dwTimeout, [[maybe_unused]] IMediaSample** const ppSample, [[maybe_unused]] DWORD_PTR* const pdwUser) { return E_NOTIMPL; }
+	[[nodiscard]] STDMETHODIMP SyncReadAligned([[maybe_unused]] IMediaSample* const pSample) { return E_NOTIMPL; }
+	[[nodiscard]] STDMETHODIMP SyncRead(const LONGLONG llPosition, const LONG lLength, BYTE* const pBuffer);
+	[[nodiscard]] STDMETHODIMP Length(LONGLONG* const pTotal, LONGLONG* const pAvailable);
+	[[nodiscard]] STDMETHODIMP BeginFlush() { return E_NOTIMPL; }
+	[[nodiscard]] STDMETHODIMP EndFlush() { return E_NOTIMPL; }
 
 	// ISyncReader
-	STDMETHODIMP_(void) SetBreakEvent(HANDLE hBreakEvent) { m_hBreakEvent = hBreakEvent; }
+	STDMETHODIMP_(void) SetBreakEvent(const HANDLE hBreakEvent) { m_hBreakEvent = hBreakEvent; }
 	STDMETHODIMP_(bool) HasErrors() { return m_lOsError != 0; }
 	STDMETHODIMP_(void) ClearErrors() { m_lOsError = 0; }
-	STDMETHODIMP_(void) SetPTSOffset(REFERENCE_TIME* rtPTSOffset) { m_pCurrentPTSOffset = rtPTSOffset; };
-	STDMETHODIMP_(int) GetSourceType() { return (int)m_sourcetype; }
-	STDMETHODIMP ReOpen(CHdmvClipInfo::CPlaylist& Items) { return OpenFiles(Items) ? S_OK : E_FAIL; }
+	STDMETHODIMP_(void) SetPTSOffset(REFERENCE_TIME* const rtPTSOffset) { m_pCurrentPTSOffset = rtPTSOffset; };
+	STDMETHODIMP_(int) GetSourceType() { return static_cast<int>(m_sourcetype); }
+	[[nodiscard]] STDMETHODIMP ReOpen(CHdmvClipInfo::CPlaylist& Items) { return OpenFiles(Items) ? S_OK : E_FAIL; }
 
 	// IFileHandle
 	STDMETHODIMP_(HANDLE) GetFileHandle() { return m_hFile; }

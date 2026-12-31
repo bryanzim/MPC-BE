@@ -20,5 +20,7 @@
 
 #pragma once
 
-const int DITHER_MATRIX_SIZE = 32;
-extern const unsigned short DITHER_MATRIX[DITHER_MATRIX_SIZE][DITHER_MATRIX_SIZE];
+#include <array>
+
+const int DITHER_MATRIX_SIZE{ 32 };
+extern const std::array<std::array<unsigned short, DITHER_MATRIX_SIZE>, DITHER_MATRIX_SIZE> DITHER_MATRIX;

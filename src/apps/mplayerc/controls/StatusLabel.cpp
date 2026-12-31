@@ -27,14 +27,13 @@
 // CStatusLabel
 
 IMPLEMENT_DYNAMIC(CStatusLabel, CStatic)
-CStatusLabel::CStatusLabel(bool fRightAlign, bool fAddEllipses)
-	: m_fRightAlign(fRightAlign)
-	, m_fAddEllipses(fAddEllipses)
+CStatusLabel::CStatusLabel(const bool fRightAlign, const bool fAddEllipses)
+	: m_fRightAlign{fRightAlign}
+	, m_fAddEllipses{fAddEllipses}
 {
 }
 
-BOOL CStatusLabel::Create(LPCTSTR lpszText, DWORD dwStyle, const RECT& rect, CWnd* pParentWnd, UINT nID)
-{
+[[nodiscard]] BOOL CStatusLabel::Create(const LPCTSTR lpszText, const DWORD dwStyle, const RECT& rect, CWnd* const pParentWnd, const UINT nID){
 	if (!__super::Create(lpszText, dwStyle, rect, pParentWnd, nID)) {
 		return FALSE;
 	}
@@ -44,8 +43,7 @@ BOOL CStatusLabel::Create(LPCTSTR lpszText, DWORD dwStyle, const RECT& rect, CWn
 	return TRUE;
 }
 
-void CStatusLabel::ScaleFont()
-{
+void CStatusLabel::ScaleFont() {
 	m_font.DeleteObject();
 
 	if (AfxGetAppSettings().bUseDarkTheme) {
@@ -65,8 +63,7 @@ END_MESSAGE_MAP()
 
 // CStatusLabel message handlers
 
-BOOL CStatusLabel::PreTranslateMessage(MSG* pMsg)
-{
+[[nodiscard]] BOOL CStatusLabel::PreTranslateMessage(MSG* const pMsg){
 	if (pMsg->message == WM_LBUTTONDOWN) {
 		GetParent()->SendMessageW(pMsg->message, pMsg->wParam, pMsg->lParam);
 	}
@@ -74,17 +71,16 @@ BOOL CStatusLabel::PreTranslateMessage(MSG* pMsg)
 	return __super::PreTranslateMessage(pMsg);
 }
 
-void CStatusLabel::DrawItem(LPDRAWITEMSTRUCT lpDrawItemStruct)
-{
+void CStatusLabel::DrawItem(const LPDRAWITEMSTRUCT lpDrawItemStruct) {
 	CDC dc;
 	dc.Attach(lpDrawItemStruct->hDC);
 	CString str;
 	GetWindowTextW(str);
 	CRect rc;
 	GetClientRect(&rc);
-	CFont* old = dc.SelectObject(&m_font);
+	CFont* old{ dc.SelectObject(&m_font) };
 
-	const CAppSettings& s = AfxGetAppSettings();
+	const CAppSettings& s{ AfxGetAppSettings() };
 
 	if (s.bUseDarkTheme) {
 		dc.SetTextColor(ThemeRGB(165, 170, 175));
@@ -94,7 +90,7 @@ void CStatusLabel::DrawItem(LPDRAWITEMSTRUCT lpDrawItemStruct)
 		dc.SetBkColor(0);
 	}
 
-	UINT format = DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX;
+	UINT format{ static_cast<UINT>(DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX) };
 	if (m_fAddEllipses) {
 		format |= DT_END_ELLIPSIS;
 	}
@@ -111,8 +107,7 @@ void CStatusLabel::DrawItem(LPDRAWITEMSTRUCT lpDrawItemStruct)
 	dc.Detach();
 }
 
-BOOL CStatusLabel::OnEraseBkgnd(CDC* pDC)
-{
+[[nodiscard]] BOOL CStatusLabel::OnEraseBkgnd([[maybe_unused]] CDC* const pDC) {
 	/*
 	CRect r;
 	GetClientRect(&r);

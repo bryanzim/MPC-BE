@@ -20,6 +20,13 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cmath>
+#include <cstdint>
+#include <cstddef>
+
 #include <Ks.h>
 #include <KsMedia.h>
 #include <sys/timeb.h>
@@ -225,8 +232,8 @@ const AMOVIESETUP_MEDIATYPE sudPinTypesOut[] = {
 };
 
 const AMOVIESETUP_PIN sudpPins[] = {
-	{(LPWSTR)L"Input", FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn), sudPinTypesIn},
-	{(LPWSTR)L"Output", FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesOut), sudPinTypesOut}
+	{const_cast<LPWSTR>(L"Input"), FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn), sudPinTypesIn},
+	{const_cast<LPWSTR>(L"Output"), FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesOut), sudPinTypesOut}
 };
 
 const AMOVIESETUP_FILTER sudFilter[] = {
@@ -238,15 +245,13 @@ CFactoryTemplate g_Templates[] = {
 	{L"CMpaDecPropertyPage", &__uuidof(CMpaDecSettingsWnd), CreateInstance<CInternalPropertyPageTempl<CMpaDecSettingsWnd> >},
 };
 
-int g_cTemplates = std::size(g_Templates);
+int g_cTemplates{ static_cast<int>(std::size(g_Templates)) };
 
-STDAPI DllRegisterServer()
-{
+STDAPI DllRegisterServer() {
 	return AMovieDllRegisterServer2(TRUE);
 }
 
-STDAPI DllUnregisterServer()
-{
+STDAPI DllUnregisterServer() {
 	return AMovieDllRegisterServer2(FALSE);
 }
 
@@ -263,7 +268,7 @@ CFilterApp theApp;
 
 #endif
 
-static const MPCSampleFormat SamplefmtToMPC[SAMPLE_FMT_NB] = {
+static const std::array<MPCSampleFormat, SAMPLE_FMT_NB> SamplefmtToMPC{
 	SF_PCM16, // <-- SAMPLE_FMT_U8
 	SF_PCM16, // <-- SAMPLE_FMT_S16
 	SF_PCM32, // <-- SAMPLE_FMT_S32
@@ -280,24 +285,24 @@ static const MPCSampleFormat SamplefmtToMPC[SAMPLE_FMT_NB] = {
 	SF_PCM24, // <-- SAMPLE_FMT_S24
 };
 
-static const SampleFormat MPCtoSamplefmt[sfcount] = {
+static const std::array<SampleFormat, sfcount> MPCtoSamplefmt{
 	SAMPLE_FMT_S16, // <-- SF_PCM16
 	SAMPLE_FMT_S24, // <-- SF_PCM24
 	SAMPLE_FMT_S32, // <-- SF_PCM32
 	SAMPLE_FMT_FLT  // <-- SF_FLOAT
 };
 
-CMpaDecFilter::CMpaDecFilter(LPUNKNOWN lpunk, HRESULT* phr)
-	: CTransformFilter(L"CMpaDecFilter", lpunk, __uuidof(this))
-	, m_CodecId(AV_CODEC_ID_NONE)
-	, m_buff(AV_INPUT_BUFFER_PADDING_SIZE, 32)
-	, m_buffRA(AV_INPUT_BUFFER_PADDING_SIZE, 32)
-	, m_JitterLimit(MAX_JITTER)
-	, m_rtStartInput(INVALID_TIME)
-	, m_rtStopInput(INVALID_TIME)
-	, m_rtStartInputCache(INVALID_TIME)
-	, m_rtStopInputCache(INVALID_TIME)
-	, m_FFAudioDec(this)
+CMpaDecFilter::CMpaDecFilter(const LPUNKNOWN lpunk, HRESULT* const phr)
+	: CTransformFilter{L"CMpaDecFilter", lpunk, __uuidof(this)}
+	, m_CodecId{AV_CODEC_ID_NONE}
+	, m_buff{AV_INPUT_BUFFER_PADDING_SIZE, 32}
+	, m_buffRA{AV_INPUT_BUFFER_PADDING_SIZE, 32}
+	, m_JitterLimit{MAX_JITTER}
+	, m_rtStartInput{INVALID_TIME}
+	, m_rtStopInput{INVALID_TIME}
+	, m_rtStartInputCache{INVALID_TIME}
+	, m_rtStopInputCache{INVALID_TIME}
+	, m_FFAudioDec{this}
 {
 	ASSERT(phr);
 	*phr = S_OK;
@@ -319,7 +324,7 @@ CMpaDecFilter::CMpaDecFilter(LPUNKNOWN lpunk, HRESULT* phr)
 		return;
 	}
 
-	m_hdmi_bitstream.TrueHDMATState.packerMAT.SetCallback([this](uint8_t* data) {
+	m_hdmi_bitstream.TrueHDMATState.packerMAT.SetCallback([this](std::uint8_t* data) {
 		DeliverBitstream(data + BS_HEADER_SIZE, BS_MAT_FRAME_SIZE, m_rtStartInputCache, IEC61937_TRUEHD, 0, 0);
 	});
 
@@ -375,7 +380,7 @@ CMpaDecFilter::CMpaDecFilter(LPUNKNOWN lpunk, HRESULT* phr)
 		m_bSampleFmt[SF_PCM16] = true;
 	}
 #else
-	CProfile& profile = AfxGetProfile();
+	CProfile& profile{ AfxGetProfile() };
 	profile.ReadBool(OPT_SECTION_MpaDec, OPTION_AVSYNC, m_bAVSync);
 	profile.ReadBool(OPT_SECTION_MpaDec, OPTION_DRC, m_bDRC);
 	profile.ReadBool(OPT_SECTION_MpaDec, OPTION_SPDIF_ac3, m_bSPDIF[ac3]);
@@ -392,8 +397,7 @@ CMpaDecFilter::~CMpaDecFilter()
 	m_FFAudioDec.StreamFinish();
 }
 
-STDMETHODIMP CMpaDecFilter::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CMpaDecFilter::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	return
 		QI(IMpaDecFilter)
 		QI(IExFilterConfig)
@@ -402,13 +406,12 @@ STDMETHODIMP CMpaDecFilter::NonDelegatingQueryInterface(REFIID riid, void** ppv)
 		__super::NonDelegatingQueryInterface(riid, ppv);
 }
 
-HRESULT CMpaDecFilter::EndOfStream()
-{
+[[nodiscard]] HRESULT CMpaDecFilter::EndOfStream() {
 	CAutoLock cAutoLock(&m_csReceive);
 
-	enum AVCodecID nCodecId = m_FFAudioDec.GetCodecId();
+	enum AVCodecID nCodecId { m_FFAudioDec.GetCodecId() };
 	if (nCodecId != AV_CODEC_ID_NONE) {
-		HRESULT hr = S_OK;
+		HRESULT hr{ static_cast<HRESULT>(S_OK) };
 		if (!ProcessBitstream(nCodecId, hr, TRUE)) {
 			ProcessFFmpeg(nCodecId, TRUE);
 		}
@@ -417,27 +420,24 @@ HRESULT CMpaDecFilter::EndOfStream()
 	return __super::EndOfStream();
 }
 
-HRESULT CMpaDecFilter::BeginFlush()
-{
+[[nodiscard]] HRESULT CMpaDecFilter::BeginFlush() {
 	m_bFlushing = TRUE;
 	return __super::BeginFlush();
 }
 
-HRESULT CMpaDecFilter::EndFlush()
-{
+[[nodiscard]] HRESULT CMpaDecFilter::EndFlush() {
 	CAutoLock cAutoLock(&m_csReceive);
 	m_buff.Clear();
 	m_FFAudioDec.FlushBuffers();
 	m_Mixer.FlushBuffers();
 	m_encbuff.clear();
 
-	HRESULT hr = __super::EndFlush();
+	const HRESULT hr{ static_cast<HRESULT>(__super::EndFlush()) };
 	m_bFlushing = FALSE;
 	return hr;
 }
 
-HRESULT CMpaDecFilter::NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate)
-{
+[[nodiscard]] HRESULT CMpaDecFilter::NewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate) {
 	CAutoLock cAutoLock(&m_csReceive);
 	m_ps2_state.sync = false;
 	m_hdmi_bitstream.Clear();
@@ -459,8 +459,7 @@ HRESULT CMpaDecFilter::NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, d
 	return __super::NewSegment(tStart, tStop, dRate);
 }
 
-HRESULT CMpaDecFilter::Receive(IMediaSample* pIn)
-{
+[[nodiscard]] HRESULT CMpaDecFilter::Receive(IMediaSample* const pIn){
 	CAutoLock cAutoLock(&m_csReceive);
 
 	AM_SAMPLE2_PROPERTIES* const pProps = m_pInput->SampleProps();
@@ -469,7 +468,7 @@ HRESULT CMpaDecFilter::Receive(IMediaSample* pIn)
 	}
 
 	AM_MEDIA_TYPE* pmt;
-	if (SUCCEEDED(pIn->GetMediaType(&pmt)) && pmt) {
+	if ((SUCCEEDED(pIn->GetMediaType(&pmt))) && pmt) {
 		CMediaType mt(*pmt);
 		m_pInput->SetMediaType(&mt);
 		if (m_Subtype != pmt->subtype) {
@@ -485,20 +484,20 @@ HRESULT CMpaDecFilter::Receive(IMediaSample* pIn)
 		m_bNeedBitstreamCheck = FALSE;
 		m_bSPDIFForce48K = false;
 
-		const auto wfe = (WAVEFORMATEX*)m_pInput->CurrentMediaType().Format();
+		const auto wfe{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(m_pInput->CurrentMediaType().Format()))) };
 
-		if (m_CodecId == AV_CODEC_ID_AC3 || m_CodecId == AV_CODEC_ID_DTS || m_CodecId == AV_CODEC_ID_EAC3 || m_CodecId == AV_CODEC_ID_TRUEHD || wfe->nChannels > 2) {
+		if ((m_CodecId == AV_CODEC_ID_AC3) || (m_CodecId == AV_CODEC_ID_DTS) || (m_CodecId == AV_CODEC_ID_EAC3) || (m_CodecId == AV_CODEC_ID_TRUEHD) || (wfe->nChannels > 2)) {
 			CComPtr<IPin> pPinRenderer;
-			CComPtr<IPin> pPin = m_pOutput;
-			for (CComPtr<IBaseFilter> pBF = this; pBF = GetDownStreamFilter(pBF, pPin); pPin = GetFirstPin(pBF, PINDIR_OUTPUT)) {
-				if (IsAudioWaveRenderer(pBF) && SUCCEEDED(pPin->ConnectedTo(&pPinRenderer)) && pPinRenderer) {
+			CComPtr<IPin> pPin{ m_pOutput };
+			for (CComPtr<IBaseFilter> pBF{ this }; pBF = GetDownStreamFilter(pBF, pPin); pPin = GetFirstPin(pBF, PINDIR_OUTPUT)) {
+				if (IsAudioWaveRenderer(pBF) && (SUCCEEDED(pPin->ConnectedTo(&pPinRenderer))) && pPinRenderer) {
 					break;
 				}
 			}
 
 			if (pPinRenderer) {
 				CMediaType mtRenderer;
-				if (SUCCEEDED(pPinRenderer->ConnectionMediaType(&mtRenderer)) && mtRenderer.pbFormat) {
+				if ((SUCCEEDED(pPinRenderer->ConnectionMediaType(&mtRenderer))) && mtRenderer.pbFormat) {
 					CMediaType mtCheck;
 					switch (m_CodecId) {
 						case AV_CODEC_ID_AC3:
@@ -508,7 +507,7 @@ HRESULT CMpaDecFilter::Receive(IMediaSample* pIn)
 								m_bBitstreamSupported[SPDIF] = pPinRenderer->QueryAccept(&mtCheck) == S_OK;
 							}
 
-							if (m_CodecId == AV_CODEC_ID_DTS && !m_bBitstreamSupported[DTSHD]) {
+							if ((m_CodecId == AV_CODEC_ID_DTS) && !m_bBitstreamSupported[DTSHD]) {
 								mtCheck = CreateMediaTypeHDMI(IEC61937_DTSHD);
 								m_bBitstreamSupported[DTSHD] = pPinRenderer->QueryAccept(&mtCheck) == S_OK;
 							}
@@ -528,10 +527,10 @@ HRESULT CMpaDecFilter::Receive(IMediaSample* pIn)
 							break;
 					}
 
-					if (!m_bBitstreamSupported[SPDIF] && m_CodecId != AV_CODEC_ID_AC3 && m_CodecId != AV_CODEC_ID_DTS && wfe->nChannels > 2) {
+					if (!m_bBitstreamSupported[SPDIF] && (m_CodecId != AV_CODEC_ID_AC3) && (m_CodecId != AV_CODEC_ID_DTS) && (wfe->nChannels > 2)) {
 						mtCheck = CreateMediaTypeSPDIF(wfe->nSamplesPerSec);
 						m_bBitstreamSupported[SPDIF] = pPinRenderer->QueryAccept(&mtCheck) == S_OK;
-						if (!m_bBitstreamSupported[SPDIF] && wfe->nSamplesPerSec % 11025 == 0) {
+						if (!m_bBitstreamSupported[SPDIF] && (wfe->nSamplesPerSec % 11025 == 0)) {
 							mtCheck = CreateMediaTypeSPDIF(48000);
 							m_bSPDIFForce48K = m_bBitstreamSupported[SPDIF] = pPinRenderer->QueryAccept(&mtCheck) == S_OK;
 						}
@@ -543,13 +542,13 @@ HRESULT CMpaDecFilter::Receive(IMediaSample* pIn)
 		}
 	}
 
-	HRESULT hr = S_OK;
-	BYTE* pDataIn = nullptr;
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
+	BYTE* pDataIn{ nullptr };
 	if (FAILED(hr = pIn->GetPointer(&pDataIn))) {
 		return hr;
 	}
 
-	long len = pIn->GetActualDataLength();
+	long len{ static_cast<long>(pIn->GetActualDataLength()) };
 	// skip empty packet (StreamBufferSource can produce empty data)
 	if (len == 0) {
 		return S_OK;
@@ -557,7 +556,7 @@ HRESULT CMpaDecFilter::Receive(IMediaSample* pIn)
 
 	(static_cast<CDeCSSInputPin*>(m_pInput))->StripPacket(pDataIn, len);
 
-	REFERENCE_TIME rtStart = INVALID_TIME, rtStop = INVALID_TIME;
+	REFERENCE_TIME rtStart{ INVALID_TIME }, rtStop{ INVALID_TIME };
 	hr = pIn->GetTime(&rtStart, &rtStop);
 
 #if 0
@@ -568,8 +567,8 @@ HRESULT CMpaDecFilter::Receive(IMediaSample* pIn)
 	}
 #endif
 
-	if (pIn->IsDiscontinuity() == S_OK
-			|| (m_bNeedSyncPoint && S_OK == pIn->IsSyncPoint())) {
+	if ((pIn->IsDiscontinuity() == S_OK)
+			|| (m_bNeedSyncPoint && (S_OK == pIn->IsSyncPoint()))) {
 		DLog(L"CMpaDecFilter::Receive() : Discontinuity, flushing decoder");
 		m_buff.Clear();
 		m_FFAudioDec.FlushBuffers();
@@ -581,7 +580,7 @@ HRESULT CMpaDecFilter::Receive(IMediaSample* pIn)
 			DLog(L"    -> Discontinuity without timestamp");
 		}
 
-		if (m_bNeedSyncPoint && pIn->IsSyncPoint() == S_OK) {
+		if (m_bNeedSyncPoint && (pIn->IsSyncPoint() == S_OK)) {
 			DLog(L"    -> Got SyncPoint, resuming decoding");
 			m_bNeedSyncPoint = FALSE;
 		}
@@ -590,7 +589,7 @@ HRESULT CMpaDecFilter::Receive(IMediaSample* pIn)
 	if (m_bResync && SUCCEEDED(hr)) {
 		DLog(L"CMpaDecFilter::Receive() : Resync Request - [%I64d -> %I64d], buffer : %Iu", m_rtStart, rtStart, m_buff.Size());
 
-		if (m_rtStart != INVALID_TIME && rtStart != m_rtStart) {
+		if ((m_rtStart != INVALID_TIME) && (rtStart != m_rtStart)) {
 			m_bDiscontinuity = TRUE;
 		}
 
@@ -621,17 +620,17 @@ HRESULT CMpaDecFilter::Receive(IMediaSample* pIn)
 		hr = ProcessPS2PCM();
 	} else if (m_Subtype == MEDIASUBTYPE_PS2_ADPCM) {
 		hr = ProcessPS2ADPCM();
-	} else if (m_Subtype == MEDIASUBTYPE_PCM_NONE ||
-			   m_Subtype == MEDIASUBTYPE_PCM_RAW) {
+	} else if ((m_Subtype == MEDIASUBTYPE_PCM_NONE) ||
+			   (m_Subtype == MEDIASUBTYPE_PCM_RAW)) {
 		hr = ProcessPCMraw();
-	} else if (m_Subtype == MEDIASUBTYPE_PCM_TWOS ||
-			   m_Subtype == MEDIASUBTYPE_PCM_IN24 ||
-			   m_Subtype == MEDIASUBTYPE_PCM_IN32) {
+	} else if ((m_Subtype == MEDIASUBTYPE_PCM_TWOS) ||
+			   (m_Subtype == MEDIASUBTYPE_PCM_IN24) ||
+			   (m_Subtype == MEDIASUBTYPE_PCM_IN32)) {
 		hr = ProcessPCMintBE();
 	} else if (m_Subtype == MEDIASUBTYPE_PCM_SOWT) {
 		hr = ProcessPCMintLE();
-	} else if (m_Subtype == MEDIASUBTYPE_PCM_FL32 ||
-			   m_Subtype == MEDIASUBTYPE_PCM_FL64) {
+	} else if ((m_Subtype == MEDIASUBTYPE_PCM_FL32) ||
+			   (m_Subtype == MEDIASUBTYPE_PCM_FL64)) {
 		hr = ProcessPCMfloatBE();
 	} else if (m_Subtype == MEDIASUBTYPE_IEEE_FLOAT) {
 		hr = ProcessPCMfloatLE();
@@ -640,8 +639,7 @@ HRESULT CMpaDecFilter::Receive(IMediaSample* pIn)
 	return hr;
 }
 
-HRESULT CMpaDecFilter::CompleteConnect(PIN_DIRECTION direction, IPin *pReceivePin)
-{
+[[nodiscard]] HRESULT CMpaDecFilter::CompleteConnect(const PIN_DIRECTION direction, IPin * const pReceivePin){
 	if (direction == PINDIR_OUTPUT) {
 		m_bHasVideo = HasMediaType(m_pGraph, MEDIATYPE_Video) || HasMediaType(m_pGraph, MEDIASUBTYPE_MPEG2_VIDEO);
 	}
@@ -657,43 +655,41 @@ HRESULT CMpaDecFilter::CompleteConnect(PIN_DIRECTION direction, IPin *pReceivePi
 	return __super::CompleteConnect(direction, pReceivePin);
 }
 
-void CMpaDecFilter::UpdateCacheTimeStamp()
-{
+void CMpaDecFilter::UpdateCacheTimeStamp() {
 	m_rtStartInputCache = m_rtStartInput;
 	m_rtStopInputCache = m_rtStopInput;
 	m_rtStartInput = m_rtStopInput = INVALID_TIME;
 	m_bUpdateTimeCache = FALSE;
 }
 
-void CMpaDecFilter::ClearCacheTimeStamp()
-{
+void CMpaDecFilter::ClearCacheTimeStamp() {
 	m_rtStartInputCache = INVALID_TIME;
 	m_bUpdateTimeCache = TRUE;
 }
 
-BOOL CMpaDecFilter::ProcessBitstream(enum AVCodecID nCodecId, HRESULT& hr, BOOL bEOF/* = FALSE*/)
+BOOL CMpaDecFilter::ProcessBitstream(const enum AVCodecID nCodecId, HRESULT& hr, const BOOL bEOF/* = FALSE*/)
 {
 	if (m_bFallBackToPCM) {
 		return FALSE;
 	}
 
 	if (m_bBitstreamSupported[SPDIF]) {
-		if (GetSPDIF(ac3) && nCodecId == AV_CODEC_ID_AC3) {
+		if (GetSPDIF(ac3) && (nCodecId == AV_CODEC_ID_AC3)) {
 			hr = bEOF ? S_OK : ProcessAC3_SPDIF();
 			return TRUE;
 		}
-		if (GetSPDIF(dts) && nCodecId == AV_CODEC_ID_DTS) {
+		if (GetSPDIF(dts) && (nCodecId == AV_CODEC_ID_DTS)) {
 			hr = ProcessDTS_SPDIF(bEOF);
 			return m_bFallBackToPCM ? FALSE : TRUE;
 		}
 	}
 
-	if (m_bBitstreamSupported[EAC3] && GetSPDIF(eac3) && nCodecId == AV_CODEC_ID_EAC3) {
+	if (m_bBitstreamSupported[EAC3] && GetSPDIF(eac3) && (nCodecId == AV_CODEC_ID_EAC3)) {
 		hr = ProcessEAC3_SPDIF(bEOF);
 		return TRUE;
 	}
 
-	if (m_bBitstreamSupported[TRUEHD] && GetSPDIF(truehd) && (nCodecId == AV_CODEC_ID_TRUEHD || nCodecId == AV_CODEC_ID_MLP)) {
+	if (m_bBitstreamSupported[TRUEHD] && GetSPDIF(truehd) && ((nCodecId == AV_CODEC_ID_TRUEHD) || (nCodecId == AV_CODEC_ID_MLP))) {
 		hr = bEOF ? S_OK : (nCodecId == AV_CODEC_ID_TRUEHD ? ProcessTrueHD_SPDIF() : ProcessMLP_SPDIF());
 		return TRUE;
 	}
@@ -701,20 +697,19 @@ BOOL CMpaDecFilter::ProcessBitstream(enum AVCodecID nCodecId, HRESULT& hr, BOOL 
 	return FALSE;
 }
 
-HRESULT CMpaDecFilter::ProcessDvdLPCM()
-{
-	const WAVEFORMATEX* wfein = (WAVEFORMATEX*)m_pInput->CurrentMediaType().Format();
-	unsigned channels = wfein->nChannels;
-	if (channels < 1 || channels > 8) {
+[[nodiscard]] HRESULT CMpaDecFilter::ProcessDvdLPCM() {
+	WAVEFORMATEX* const wfein{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(m_pInput->CurrentMediaType().Format()))) };
+	const unsigned channels{ static_cast<unsigned>(wfein->nChannels) };
+	if ((channels < 1) || (channels > 8)) {
 		return E_FAIL;
 	}
 
-	unsigned src_size = m_buff.Size();
-	unsigned dst_size = 0;
-	SampleFormat out_sf = SAMPLE_FMT_NONE;
+	unsigned src_size{ static_cast<unsigned>(m_buff.Size()) };
+	unsigned dst_size{ 0U };
+	SampleFormat out_sf{ SAMPLE_FMT_NONE };
 
 	if (wfein->cbSize == 8) {
-		const DVDALPCMFORMAT* fmt = (DVDALPCMFORMAT*)wfein;
+		DVDALPCMFORMAT* const fmt{ reinterpret_cast<DVDALPCMFORMAT*>(const_cast<void*>(static_cast<const void*>(wfein))) };
 		if (fmt->GroupAssignment > 20) {
 			return E_FAIL;
 		}
@@ -727,9 +722,9 @@ HRESULT CMpaDecFilter::ProcessDvdLPCM()
 		a.samplerate2 = fmt->nSamplesPerSec2;
 		a.bitdepth2   = fmt->wBitsPerSample2;
 		ASSERT(a.channels1 + a.channels2 == channels);
-		DWORD layout = s_scmap_dvda[a.groupassign].layout1 | s_scmap_dvda[a.groupassign].layout2;
+		const DWORD layout{ static_cast<DWORD>(s_scmap_dvda[a.groupassign].layout1 | s_scmap_dvda[a.groupassign].layout2) };
 
-		auto dst = DecodeDvdaLPCM(dst_size, out_sf, m_buff.Data(), src_size, a);
+		const auto dst{ DecodeDvdaLPCM(dst_size, out_sf, m_buff.Data(), src_size, a) };
 		if (out_sf == SAMPLE_FMT_NONE) {
 			return E_FAIL;
 		}
@@ -743,7 +738,7 @@ HRESULT CMpaDecFilter::ProcessDvdLPCM()
 		return Deliver(dst.get(), dst_size, m_rtStartInput, out_sf, wfein->nSamplesPerSec, channels, layout);
 	}
 	else {
-		auto dst = DecodeDvdLPCM(dst_size, out_sf, m_buff.Data(), src_size, channels, wfein->wBitsPerSample);
+		const auto dst{ DecodeDvdLPCM(dst_size, out_sf, m_buff.Data(), src_size, channels, wfein->wBitsPerSample) };
 		if (out_sf == SAMPLE_FMT_NONE) {
 			return E_FAIL;
 		}
@@ -760,15 +755,15 @@ HRESULT CMpaDecFilter::ProcessDvdLPCM()
 
 HRESULT CMpaDecFilter::ProcessHdmvLPCM() // Blu ray LPCM
 {
-	WAVEFORMATEX_HDMV_LPCM* wfein = (WAVEFORMATEX_HDMV_LPCM*)m_pInput->CurrentMediaType().Format();
-	if (wfein->channel_conf >= std::size(s_scmap_hdmv) || !s_scmap_hdmv[wfein->channel_conf].layout) {
+	WAVEFORMATEX_HDMV_LPCM* const wfein{ reinterpret_cast<WAVEFORMATEX_HDMV_LPCM*>(const_cast<void*>(static_cast<const void*>(m_pInput->CurrentMediaType().Format()))) };
+	if ((wfein->channel_conf >= std::size(s_scmap_hdmv)) || (!s_scmap_hdmv[wfein->channel_conf].layout)) {
 		return E_FAIL;
 	}
 
-	unsigned src_size = m_buff.Size();
-	unsigned dst_size = 0;
-	SampleFormat out_sf = SAMPLE_FMT_NONE;
-	auto dst = DecodeHdmvLPCM(dst_size, out_sf, m_buff.Data(), src_size, wfein->nChannels, wfein->wBitsPerSample, wfein->channel_conf);
+	unsigned src_size{ static_cast<unsigned>(m_buff.Size()) };
+	unsigned dst_size{ 0U };
+	SampleFormat out_sf{ SAMPLE_FMT_NONE };
+	const auto dst{ DecodeHdmvLPCM(dst_size, out_sf, m_buff.Data(), src_size, wfein->nChannels, wfein->wBitsPerSample, wfein->channel_conf) };
 	if (out_sf == SAMPLE_FMT_NONE) {
 		return E_FAIL;
 	}
@@ -782,9 +777,9 @@ HRESULT CMpaDecFilter::ProcessHdmvLPCM() // Blu ray LPCM
 	return Deliver(dst.get(), dst_size, m_rtStartInput, out_sf, wfein->nSamplesPerSec, wfein->nChannels, s_scmap_hdmv[wfein->channel_conf].layout);
 }
 
-HRESULT CMpaDecFilter::ProcessFFmpeg(enum AVCodecID nCodecId, BOOL bEOF/* = FALSE*/)
+HRESULT CMpaDecFilter::ProcessFFmpeg(const enum AVCodecID nCodecId, const BOOL bEOF/* = FALSE*/)
 {
-	HRESULT hr = S_OK;
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 	if (m_FFAudioDec.GetCodecId() == AV_CODEC_ID_NONE) {
 		if (m_FFAudioDec.Init(nCodecId, &m_pInput->CurrentMediaType())) {
@@ -801,10 +796,10 @@ HRESULT CMpaDecFilter::ProcessFFmpeg(enum AVCodecID nCodecId, BOOL bEOF/* = FALS
 	if (bEOF) {
 		hr = m_FFAudioDec.SendData(nullptr, 0);
 		if (hr == S_OK) {
-			SampleFormat samplefmt = SAMPLE_FMT_NONE;
+			SampleFormat samplefmt{ SAMPLE_FMT_NONE };
 
-			REFERENCE_TIME rtStart = INVALID_TIME;
-			size_t decodedSize = 0;
+			REFERENCE_TIME rtStart{ INVALID_TIME };
+			std::size_t decodedSize{ 0U };
 			while (S_OK == (hr = m_FFAudioDec.ReceiveData(m_FFAudioDecodedBuffer, decodedSize, samplefmt, rtStart))) {
 				if (decodedSize) {
 					hr = Deliver(m_FFAudioDecodedBuffer.data(), decodedSize, rtStart, samplefmt,
@@ -817,13 +812,13 @@ HRESULT CMpaDecFilter::ProcessFFmpeg(enum AVCodecID nCodecId, BOOL bEOF/* = FALS
 	}
 
 	BYTE* const base = m_buff.Data();
-	BYTE* end = base + m_buff.Size();
-	BYTE* p = base;
+	BYTE* end{ base + m_buff.Size() };
+	BYTE* p{ base };
 
 	// RealAudio
-	bool isRA = false;
-	if (nCodecId == AV_CODEC_ID_ATRAC3 || nCodecId == AV_CODEC_ID_COOK || nCodecId == AV_CODEC_ID_SIPR) {
-		hr = m_FFAudioDec.RealPrepare(p, int(end - p), m_buffRA);
+	bool isRA{ false };
+	if ((nCodecId == AV_CODEC_ID_ATRAC3) || (nCodecId == AV_CODEC_ID_COOK) || (nCodecId == AV_CODEC_ID_SIPR)) {
+		hr = m_FFAudioDec.RealPrepare(p, static_cast<int>(end - p), m_buffRA);
 		if (hr == S_OK) {
 			p = m_buffRA.Data();
 			end = p + m_buffRA.Size();
@@ -842,14 +837,14 @@ HRESULT CMpaDecFilter::ProcessFFmpeg(enum AVCodecID nCodecId, BOOL bEOF/* = FALS
 	}
 
 	while (p < end) {
-		int out_size = 0;
+		int out_size{ 0 };
 
-		hr = m_FFAudioDec.SendData(p, int(end - p), &out_size);
+		hr = m_FFAudioDec.SendData(p, static_cast<int>(end - p), &out_size);
 		if (S_OK == hr) {
-			SampleFormat samplefmt = SAMPLE_FMT_NONE;
+			SampleFormat samplefmt{ SAMPLE_FMT_NONE };
 
-			REFERENCE_TIME rtStart = INVALID_TIME;
-			size_t decodedSize = 0;
+			REFERENCE_TIME rtStart{ INVALID_TIME };
+			std::size_t decodedSize{ 0U };
 			while (S_OK == (hr = m_FFAudioDec.ReceiveData(m_FFAudioDecodedBuffer, decodedSize, samplefmt, rtStart))) {
 				if (decodedSize) {
 					hr = Deliver(m_FFAudioDecodedBuffer.data(), decodedSize, rtStart, samplefmt,
@@ -858,7 +853,7 @@ HRESULT CMpaDecFilter::ProcessFFmpeg(enum AVCodecID nCodecId, BOOL bEOF/* = FALS
 			}
 		} else {
 			m_bResync = TRUE;
-			if (!out_size && hr == E_FAIL) {
+			if (!out_size && (hr == E_FAIL)) {
 				m_buff.Clear();
 				return S_OK;
 			}
@@ -877,20 +872,19 @@ HRESULT CMpaDecFilter::ProcessFFmpeg(enum AVCodecID nCodecId, BOOL bEOF/* = FALS
 	return S_OK;
 }
 
-HRESULT CMpaDecFilter::ProcessAC3_SPDIF()
-{
+[[nodiscard]] HRESULT CMpaDecFilter::ProcessAC3_SPDIF() {
 	HRESULT hr;
 
 	BYTE* const base = m_buff.Data();
-	BYTE* end = base + m_buff.Size();
-	BYTE* p = base;
+	BYTE* const end{ base + m_buff.Size() };
+	BYTE* p{ base };
 
 	while (p + 8 <= end) { // 8 =  AC3 header size + 1
 		audioframe_t aframe;
-		int size = ParseAC3Header(p, &aframe);
+		const int size{ static_cast<int>(ParseAC3Header(p, &aframe)) };
 
 		if (size == 0) {
-			p++;
+			++p;
 			continue;
 		}
 
@@ -914,12 +908,12 @@ HRESULT CMpaDecFilter::ProcessAC3_SPDIF()
 	return S_OK;
 }
 
-HRESULT CMpaDecFilter::ProcessEAC3_SPDIF(BOOL bEOF/* = FALSE*/)
+HRESULT CMpaDecFilter::ProcessEAC3_SPDIF(const BOOL bEOF/* = FALSE*/)
 {
-	HRESULT hr = S_OK;
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 	m_hdmi_bitstream.buf.resize(61440); // the first time the memory is allocated, then the size is only checked
 
-	auto DeliverPacket = [&] {
+	auto DeliverPacket { [&] {
 		hr = DeliverBitstream(m_hdmi_bitstream.buf.data(), m_hdmi_bitstream.size, m_rtStartInputCache, IEC61937_EAC3, m_hdmi_bitstream.EAC3State.samplerate, m_hdmi_bitstream.EAC3State.samples * m_hdmi_bitstream.EAC3State.repeat);
 		m_hdmi_bitstream.size = 0;
 
@@ -927,7 +921,7 @@ HRESULT CMpaDecFilter::ProcessEAC3_SPDIF(BOOL bEOF/* = FALSE*/)
 		m_hdmi_bitstream.EAC3State.repeat     = 0;
 		m_hdmi_bitstream.EAC3State.samples    = 0;
 		m_hdmi_bitstream.EAC3State.samplerate = 0;
-	};
+	}};
 
 	if (bEOF) {
 		if (m_hdmi_bitstream.EAC3State.Ready()) {
@@ -937,22 +931,22 @@ HRESULT CMpaDecFilter::ProcessEAC3_SPDIF(BOOL bEOF/* = FALSE*/)
 	}
 
 	BYTE* const base = m_buff.Data();
-	BYTE* end = base + m_buff.Size();
-	BYTE* p = base;
+	BYTE* const end{ base + m_buff.Size() };
+	BYTE* p{ base };
 
 	while (p + 8 <= end) {
 		audioframe_t aframe;
-		int size = ParseEAC3Header(p, &aframe, !m_hdmi_bitstream.EAC3State.sync ? end - p : 0);
+		int size{ static_cast<int>(ParseEAC3Header(p, &aframe, !m_hdmi_bitstream.EAC3State.sync ? end - p : 0)) };
 		if (size && !m_hdmi_bitstream.EAC3State.sync) {
 			m_hdmi_bitstream.EAC3State.sync = true;
 			m_bAtmos = aframe.param2 == 1;
 		}
 
-		bool bAC3Frame = false;
+		bool bAC3Frame{ false };
 		if (size == 0) {
 			size = ParseAC3Header(p, &aframe);
 			if (size == 0) {
-				p++;
+				++p;
 				continue;
 			}
 
@@ -960,14 +954,14 @@ HRESULT CMpaDecFilter::ProcessEAC3_SPDIF(BOOL bEOF/* = FALSE*/)
 			aframe.param1 = EAC3_FRAME_TYPE_INDEPENDENT;
 		}
 
-		if (aframe.param1 == EAC3_FRAME_TYPE_INDEPENDENT && m_hdmi_bitstream.EAC3State.Ready()) {
+		if ((aframe.param1 == EAC3_FRAME_TYPE_INDEPENDENT) && m_hdmi_bitstream.EAC3State.Ready()) {
 			DeliverPacket();
 			if (FAILED(hr)) {
 				return hr;
 			}
 		}
 
-		if (m_hdmi_bitstream.EAC3State.count == 0 && aframe.param1 == EAC3_FRAME_TYPE_DEPENDENT) {
+		if ((m_hdmi_bitstream.EAC3State.count == 0) && (aframe.param1 == EAC3_FRAME_TYPE_DEPENDENT)) {
 			DLog(L"CMpaDecFilter::ProcessEAC3_SPDIF() : Ignoring dependent frame without independent frame.");
 			p += size;
 			continue;
@@ -981,14 +975,14 @@ HRESULT CMpaDecFilter::ProcessEAC3_SPDIF(BOOL bEOF/* = FALSE*/)
 			break;
 		}
 
-		static const uint8_t eac3_repeat[4] = {6, 3, 2, 1};
-		int repeat = 1;
-		if (!bAC3Frame && (p[4] & 0xc0) != 0xc0) { /* fscod */
+		static const std::array<std::uint8_t, 4U> eac3_repeat{6, 3, 2, 1};
+		int repeat{ 1 };
+		if (!bAC3Frame && ((p[4] & 0xc0) != 0xc0)) { /* fscod */
 			repeat = eac3_repeat[(p[4] & 0x30) >> 4]; /* numblkscod */
 		}
 
 		if (aframe.param1 == EAC3_FRAME_TYPE_INDEPENDENT) {
-			m_hdmi_bitstream.EAC3State.count++;
+			++m_hdmi_bitstream.EAC3State.count;
 			if (!m_hdmi_bitstream.EAC3State.repeat) {
 				m_hdmi_bitstream.EAC3State.repeat = repeat;
 				m_hdmi_bitstream.EAC3State.samples = aframe.samples;
@@ -997,7 +991,7 @@ HRESULT CMpaDecFilter::ProcessEAC3_SPDIF(BOOL bEOF/* = FALSE*/)
 		}
 
 		if (m_hdmi_bitstream.size + size <= BS_EAC3_SIZE - BS_HEADER_SIZE) {
-			memcpy(m_hdmi_bitstream.buf.data() + m_hdmi_bitstream.size, p, size);
+			std::memcpy(m_hdmi_bitstream.buf.data() + m_hdmi_bitstream.size, p, size);
 			m_hdmi_bitstream.size += size;
 		} else {
 			ASSERT(0);
@@ -1010,13 +1004,12 @@ HRESULT CMpaDecFilter::ProcessEAC3_SPDIF(BOOL bEOF/* = FALSE*/)
 	return S_OK;
 }
 
-static const BYTE mat_start_code[20]  = { 0x07, 0x9E, 0x00, 0x03, 0x84, 0x01, 0x01, 0x01, 0x80, 0x00, 0x56, 0xA5, 0x3B, 0xF4, 0x81, 0x83, 0x49, 0x80, 0x77, 0xE0 };
-static const BYTE mat_middle_code[12] = { 0xC3, 0xC1, 0x42, 0x49, 0x3B, 0xFA, 0x82, 0x83, 0x49, 0x80, 0x77, 0xE0 };
-static const BYTE mat_end_code[24]    = { 0xC3, 0xC2, 0xC0, 0xC4, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x97, 0x11, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
+static const std::array<BYTE, 20U> mat_start_code{ 0x07, 0x9E, 0x00, 0x03, 0x84, 0x01, 0x01, 0x01, 0x80, 0x00, 0x56, 0xA5, 0x3B, 0xF4, 0x81, 0x83, 0x49, 0x80, 0x77, 0xE0 };
+static const std::array<BYTE, 12U> mat_middle_code{ 0xC3, 0xC1, 0x42, 0x49, 0x3B, 0xFA, 0x82, 0x83, 0x49, 0x80, 0x77, 0xE0 };
+static const std::array<BYTE, 24U> mat_end_code{ 0xC3, 0xC2, 0xC0, 0xC4, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x97, 0x11, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
 
-HRESULT CMpaDecFilter::MATDeliverPacket()
-{
-	HRESULT hr = S_OK;
+[[nodiscard]] HRESULT CMpaDecFilter::MATDeliverPacket() {
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 	if (m_hdmi_bitstream.size > 0) {
 		ASSERT(m_hdmi_bitstream.size == BS_MAT_TRUEHD_SIZE);
@@ -1029,24 +1022,23 @@ HRESULT CMpaDecFilter::MATDeliverPacket()
 	return hr;
 }
 
-HRESULT CMpaDecFilter::ProcessTrueHD_SPDIF()
-{
+[[nodiscard]] HRESULT CMpaDecFilter::ProcessTrueHD_SPDIF() {
 	m_hdmi_bitstream.buf.resize(61440); // the first time the memory is allocated, then the size is only checked
 
 	BYTE* const base = m_buff.Data();
-	BYTE* end = base + m_buff.Size();
-	BYTE* p = base;
+	BYTE* const end{ base + m_buff.Size() };
+	BYTE* p{ base };
 
 	while (p + 16 <= end) {
-		bool syncFrame = false;
+		bool syncFrame{ false };
 		audioframe_t aframe;
-		int size = ParseMLPHeader(p, &aframe);
+		int size{ static_cast<int>(ParseMLPHeader(p, &aframe)) };
 		if (size > 0) {
 			// sync frame
 			m_bAtmos = aframe.param3 == 1;
 			m_hdmi_bitstream.TrueHDMATState.sync = syncFrame = true;
 		} else {
-			int ac3size = ParseAC3Header(p);
+			int ac3size{ static_cast<int>(ParseAC3Header(p)) };
 			if (ac3size == 0) {
 				ac3size = ParseEAC3Header(p);
 			}
@@ -1059,13 +1051,13 @@ HRESULT CMpaDecFilter::ProcessTrueHD_SPDIF()
 			}
 		}
 
-		if (size == 0 && m_hdmi_bitstream.TrueHDMATState.sync) {
+		if ((size == 0) && m_hdmi_bitstream.TrueHDMATState.sync) {
 			// get not sync frame size
 			size = ((p[0] << 8 | p[1]) & 0xfff) * 2;
 		}
 
 		if (size < BS_HEADER_SIZE) {
-			p++;
+			++p;
 			continue;
 		}
 
@@ -1087,29 +1079,28 @@ HRESULT CMpaDecFilter::ProcessTrueHD_SPDIF()
 	return S_OK;
 }
 
-HRESULT CMpaDecFilter::ProcessMLP_SPDIF()
-{
+[[nodiscard]] HRESULT CMpaDecFilter::ProcessMLP_SPDIF() {
 	m_hdmi_bitstream.buf.resize(61440); // the first time the memory is allocated, then the size is only checked
 
 	BYTE* const base = m_buff.Data();
-	BYTE* end = base + m_buff.Size();
-	BYTE* p = base;
+	BYTE* const end{ base + m_buff.Size() };
+	BYTE* p{ base };
 
 	while (p + 16 <= end) {
 		audioframe_t aframe;
-		int size = ParseMLPHeader(p, &aframe);
+		int size{ static_cast<int>(ParseMLPHeader(p, &aframe)) };
 		if (size > 0) {
 			// sync frame
 			m_hdmi_bitstream.TrueHDMATState.sync = true;
 		}
 
-		if (size == 0 && m_hdmi_bitstream.TrueHDMATState.sync) {
+		if ((size == 0) && m_hdmi_bitstream.TrueHDMATState.sync) {
 			// get not sync frame size
 			size = ((p[0] << 8 | p[1]) & 0xfff) * 2;
 		}
 
 		if (size < BS_HEADER_SIZE) {
-			p++;
+			++p;
 			continue;
 		}
 
@@ -1121,21 +1112,21 @@ HRESULT CMpaDecFilter::ProcessMLP_SPDIF()
 			break;
 		}
 
-		m_hdmi_bitstream.count++;
+		++m_hdmi_bitstream.count;
 		if (m_hdmi_bitstream.count == 1) {
 			// skip 8 header bytes and write MAT start code
-			memcpy(m_hdmi_bitstream.buf.data() + BS_HEADER_SIZE, mat_start_code, sizeof(mat_start_code));
+			std::memcpy(m_hdmi_bitstream.buf.data() + BS_HEADER_SIZE, mat_start_code.data(), sizeof(mat_start_code));
 			m_hdmi_bitstream.size = BS_HEADER_SIZE + sizeof(mat_start_code);
 		} else if (m_hdmi_bitstream.count == 13) {
 			// write the MAT middle code
-			memcpy(m_hdmi_bitstream.buf.data() + (BS_HEADER_SIZE + BS_MAT_FRAME_SIZE) / 2, mat_middle_code, sizeof(mat_middle_code));
+			std::memcpy(m_hdmi_bitstream.buf.data() + (BS_HEADER_SIZE + BS_MAT_FRAME_SIZE) / 2, mat_middle_code.data(), sizeof(mat_middle_code));
 			m_hdmi_bitstream.size = (BS_HEADER_SIZE + BS_MAT_FRAME_SIZE) / 2 + sizeof(mat_middle_code);
 		}
 
 		if (m_hdmi_bitstream.size + size <= m_hdmi_bitstream.count * BS_MAT_OFFSET) {
-			memcpy(m_hdmi_bitstream.buf.data() + m_hdmi_bitstream.size, p, size);
+			std::memcpy(m_hdmi_bitstream.buf.data() + m_hdmi_bitstream.size, p, size);
 			m_hdmi_bitstream.size += size;
-			memset(m_hdmi_bitstream.buf.data() + m_hdmi_bitstream.size, 0, m_hdmi_bitstream.count * BS_MAT_OFFSET - m_hdmi_bitstream.size);
+			std::memset(m_hdmi_bitstream.buf.data() + m_hdmi_bitstream.size, 0, m_hdmi_bitstream.count * BS_MAT_OFFSET - m_hdmi_bitstream.size);
 			m_hdmi_bitstream.size = m_hdmi_bitstream.count * BS_MAT_OFFSET;
 		} else {
 			ASSERT(0);
@@ -1147,9 +1138,9 @@ HRESULT CMpaDecFilter::ProcessMLP_SPDIF()
 		}
 
 		// write the MAT end code
-		memcpy(m_hdmi_bitstream.buf.data() + BS_MAT_TRUEHD_LIMIT, mat_end_code, sizeof(mat_end_code));
+		std::memcpy(m_hdmi_bitstream.buf.data() + BS_MAT_TRUEHD_LIMIT, mat_end_code.data(), sizeof(mat_end_code));
 
-		HRESULT hr = MATDeliverPacket();
+		const HRESULT hr{ static_cast<HRESULT>(MATDeliverPacket()) };
 		m_hdmi_bitstream.count = 0;
 		if (FAILED(hr)) {
 			return hr;
@@ -1161,22 +1152,22 @@ HRESULT CMpaDecFilter::ProcessMLP_SPDIF()
 	return S_OK;
 }
 
-HRESULT CMpaDecFilter::ProcessDTS_SPDIF(BOOL bEOF/* = FALSE*/)
+HRESULT CMpaDecFilter::ProcessDTS_SPDIF(const BOOL bEOF/* = FALSE*/)
 {
 	HRESULT hr;
 
 	BYTE* const base = m_buff.Data();
-	BYTE* end = base + m_buff.Size();
-	BYTE* p = base;
+	BYTE* const end{ base + m_buff.Size() };
+	BYTE* p{ base };
 
-	BOOL bUseDTSHDBitstream = GetSPDIF(dtshd) && m_bBitstreamSupported[DTSHD];
+	const BOOL bUseDTSHDBitstream{ static_cast<BOOL>(GetSPDIF(dtshd) && m_bBitstreamSupported[DTSHD]) };
 
 	while (p + 16 <= end) {
 		audioframe_t aframe;
-		int size = ParseDTSHeader(p, &aframe);
+		const int size{ static_cast<int>(ParseDTSHeader(p, &aframe)) };
 		if (size == 0) {
 			if (!m_DTSHDProfile) {
-				const auto sizehd = ParseDTSHDHeader(p);
+				const auto sizehd{ ParseDTSHDHeader(p) };
 				if (sizehd) {
 					if (p + sizehd <= end) {
 						audioframe_t dtshdaframe;
@@ -1193,7 +1184,7 @@ HRESULT CMpaDecFilter::ProcessDTS_SPDIF(BOOL bEOF/* = FALSE*/)
 				}
 			}
 
-			p++;
+			++p;
 			continue;
 		}
 
@@ -1201,7 +1192,7 @@ HRESULT CMpaDecFilter::ProcessDTS_SPDIF(BOOL bEOF/* = FALSE*/)
 			UpdateCacheTimeStamp();
 		}
 
-		int sizehd = 0;
+		int sizehd{ 0 };
 		if (p + size + 16 <= end) {
 			sizehd = ParseDTSHDHeader(p + size);
 			if (sizehd
@@ -1216,14 +1207,14 @@ HRESULT CMpaDecFilter::ProcessDTS_SPDIF(BOOL bEOF/* = FALSE*/)
 		}
 
 		if (p + size + sizehd > end) {
-			if (bEOF && !bUseDTSHDBitstream && p + size <= end) {
+			if (bEOF && !bUseDTSHDBitstream && (p + size <= end)) {
 				sizehd = 0;
 			} else {
 				break;
 			}
 		}
 
-		bool usehdmi = sizehd && bUseDTSHDBitstream;
+		const bool usehdmi{ static_cast<bool>(sizehd && bUseDTSHDBitstream) };
 		if (usehdmi) {
 			if (FAILED(hr = DeliverBitstream(p, size + sizehd, m_rtStartInputCache, IEC61937_DTSHD, aframe.samplerate, aframe.samples))) {
 				return hr;
@@ -1265,24 +1256,24 @@ HRESULT CMpaDecFilter::ProcessDTS_SPDIF(BOOL bEOF/* = FALSE*/)
 
 HRESULT CMpaDecFilter::ProcessPCMraw() //'raw '
 {
-	WAVEFORMATEX* wfe = (WAVEFORMATEX*)m_pInput->CurrentMediaType().Format();
-	size_t size       = m_buff.Size();
-	size_t nSamples   = size * 8 / wfe->wBitsPerSample;
+	WAVEFORMATEX* const wfe{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(m_pInput->CurrentMediaType().Format()))) };
+	const std::size_t size{ static_cast<std::size_t>(m_buff.Size()) };
+	const std::size_t nSamples{ static_cast<std::size_t>(size * 8 / wfe->wBitsPerSample) };
 
-	SampleFormat out_sf = SAMPLE_FMT_NONE;
-	auto outBuff = std::make_unique<uint8_t[]>(size);
+	SampleFormat out_sf{ SAMPLE_FMT_NONE };
+	const auto outBuff{ std::make_unique<std::uint8_t[]>(size) };
 
 	switch (wfe->wBitsPerSample) {
 		case 8: // unsigned 8-bit
 			out_sf = SAMPLE_FMT_U8;
-			memcpy(outBuff.get(), m_buff.Data(), size);
+			std::memcpy(outBuff.get(), m_buff.Data(), size);
 		break;
 		case 16: { // signed big-endian 16-bit
 			out_sf = SAMPLE_FMT_S16;
-			uint16_t* pIn  = (uint16_t*)m_buff.Data();
-			uint16_t* pOut = (uint16_t*)outBuff.get();
+			std::uint16_t* const pIn{ reinterpret_cast<std::uint16_t*>(const_cast<void*>(static_cast<const void*>(m_buff.Data()))) };
+			std::uint16_t* const pOut{ reinterpret_cast<std::uint16_t*>(const_cast<void*>(static_cast<const void*>(outBuff.get()))) };
 
-			for (size_t i = 0; i < nSamples; i++) {
+			for (std::size_t i{ 0U }; i < nSamples; ++i) {
 				pOut[i] = _byteswap_ushort(pIn[i]);
 			}
 		}
@@ -1300,52 +1291,52 @@ HRESULT CMpaDecFilter::ProcessPCMraw() //'raw '
 
 HRESULT CMpaDecFilter::ProcessPCMintBE() // 'twos', big-endian 'in24' and 'in32'
 {
-	WAVEFORMATEX* wfe = (WAVEFORMATEX*)m_pInput->CurrentMediaType().Format();
-	size_t nSamples   = m_buff.Size() * 8 / wfe->wBitsPerSample;
+	WAVEFORMATEX* const wfe{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(m_pInput->CurrentMediaType().Format()))) };
+	const std::size_t nSamples{ static_cast<std::size_t>(m_buff.Size() * 8 / wfe->wBitsPerSample) };
 
-	SampleFormat out_sf = SAMPLE_FMT_NONE;
-	size_t outSize = nSamples * (wfe->wBitsPerSample <= 16 ? 2 : 4); // convert to 16 and 32-bit
-	auto outBuff = std::make_unique<uint8_t[]>(outSize);
+	SampleFormat out_sf{ SAMPLE_FMT_NONE };
+	const std::size_t outSize{ static_cast<std::size_t>(nSamples * (wfe->wBitsPerSample <= 16 ? 2 : 4)) }; // convert to 16 and 32-bit
+	const auto outBuff{ std::make_unique<std::uint8_t[]>(outSize) };
 
 	switch (wfe->wBitsPerSample) {
 		case 8: { //signed 8-bit
 			out_sf = SAMPLE_FMT_S16;
-			int8_t*  pIn  = (int8_t*)m_buff.Data();
-			int16_t* pOut = (int16_t*)outBuff.get();
+			std::int8_t* const pIn{ reinterpret_cast<std::int8_t*>(const_cast<void*>(static_cast<const void*>(m_buff.Data()))) };
+			std::int16_t* const pOut{ reinterpret_cast<std::int16_t*>(const_cast<void*>(static_cast<const void*>(outBuff.get()))) };
 
-			for (size_t i = 0; i < nSamples; i++) {
-				pOut[i] = (int16_t)pIn[i] << 8;
+			for (std::size_t i{ 0U }; i < nSamples; ++i) {
+				pOut[i] = static_cast<std::int16_t>(pIn[i]) << 8;
 			}
 		}
 		break;
 		case 16: { // signed big-endian 16-bit
 			out_sf = SAMPLE_FMT_S16;
-			uint16_t* pIn  = (uint16_t*)m_buff.Data(); // signed take as an unsigned to shift operations.
-			uint16_t* pOut = (uint16_t*)outBuff.get();
+			std::uint16_t* const pIn{ reinterpret_cast<std::uint16_t*>(const_cast<void*>(static_cast<const void*>(m_buff.Data()))) }; // signed take as an unsigned to shift operations.
+			std::uint16_t* const pOut{ reinterpret_cast<std::uint16_t*>(const_cast<void*>(static_cast<const void*>(outBuff.get()))) };
 
-			for (size_t i = 0; i < nSamples; i++) {
+			for (std::size_t i{ 0U }; i < nSamples; ++i) {
 				pOut[i] = _byteswap_ushort(pIn[i]);
 			}
 		}
 		break;
 		case 24: { // signed big-endian 24-bit
 			out_sf = SAMPLE_FMT_S32;
-			uint8_t*  pIn  = (uint8_t*)m_buff.Data();
-			uint32_t* pOut = (uint32_t*)outBuff.get();
+			std::uint8_t* const pIn{ reinterpret_cast<std::uint8_t*>(const_cast<void*>(static_cast<const void*>(m_buff.Data()))) };
+			std::uint32_t* const pOut{ reinterpret_cast<std::uint32_t*>(const_cast<void*>(static_cast<const void*>(outBuff.get()))) };
 
-			for (size_t i = 0; i < nSamples; i++) {
-				pOut[i] = (uint32_t)pIn[3 * i]     << 24 |
-						  (uint32_t)pIn[3 * i + 1] << 16 |
-						  (uint32_t)pIn[3 * i + 2] << 8;
+			for (std::size_t i{ 0U }; i < nSamples; ++i) {
+				pOut[i] = static_cast<std::uint32_t>(pIn[3 * i])     << 24 |
+						  static_cast<std::uint32_t>(pIn[3 * i + 1]) << 16 |
+						  static_cast<std::uint32_t>(pIn[3 * i + 2]) << 8;
 			}
 		}
 		break;
 		case 32: { // signed big-endian 32-bit
 			out_sf = SAMPLE_FMT_S32;
-			uint32_t* pIn  = (uint32_t*)m_buff.Data(); // signed take as an unsigned to shift operations.
-			uint32_t* pOut = (uint32_t*)outBuff.get();
+			std::uint32_t* const pIn{ reinterpret_cast<std::uint32_t*>(const_cast<void*>(static_cast<const void*>(m_buff.Data()))) }; // signed take as an unsigned to shift operations.
+			std::uint32_t* const pOut{ reinterpret_cast<std::uint32_t*>(const_cast<void*>(static_cast<const void*>(outBuff.get()))) };
 
-			for (size_t i = 0; i < nSamples; i++) {
+			for (std::size_t i{ 0U }; i < nSamples; ++i) {
 				pOut[i] = _byteswap_ulong(pIn[i]);
 			}
 		}
@@ -1363,35 +1354,35 @@ HRESULT CMpaDecFilter::ProcessPCMintBE() // 'twos', big-endian 'in24' and 'in32'
 
 HRESULT CMpaDecFilter::ProcessPCMintLE() // 'sowt', little-endian 'in24' and 'in32'
 {
-	WAVEFORMATEX* wfe = (WAVEFORMATEX*)m_pInput->CurrentMediaType().Format();
-	size_t nSamples   = m_buff.Size() * 8 / wfe->wBitsPerSample;
+	WAVEFORMATEX* const wfe{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(m_pInput->CurrentMediaType().Format()))) };
+	const std::size_t nSamples{ static_cast<std::size_t>(m_buff.Size() * 8 / wfe->wBitsPerSample) };
 
-	SampleFormat out_sf = SAMPLE_FMT_NONE;
-	size_t outSize = nSamples * (wfe->wBitsPerSample <= 16 ? 2 : 4); // convert to 16 and 32-bit
-	auto outBuff = std::make_unique<uint8_t[]>(outSize);
+	SampleFormat out_sf{ SAMPLE_FMT_NONE };
+	const std::size_t outSize{ static_cast<std::size_t>(nSamples * (wfe->wBitsPerSample <= 16 ? 2 : 4)) }; // convert to 16 and 32-bit
+	const auto outBuff{ std::make_unique<std::uint8_t[]>(outSize) };
 
 	switch (wfe->wBitsPerSample) {
 		case 8: { //signed 8-bit
 			out_sf = SAMPLE_FMT_S16;
-			int8_t*  pIn  = (int8_t*)m_buff.Data();
-			int16_t* pOut = (int16_t*)outBuff.get();
+			std::int8_t* const pIn{ reinterpret_cast<std::int8_t*>(const_cast<void*>(static_cast<const void*>(m_buff.Data()))) };
+			std::int16_t* const pOut{ reinterpret_cast<std::int16_t*>(const_cast<void*>(static_cast<const void*>(outBuff.get()))) };
 
-			for (size_t i = 0; i < nSamples; i++) {
-				pOut[i] = (int16_t)pIn[i] << 8;
+			for (std::size_t i{ 0U }; i < nSamples; ++i) {
+				pOut[i] = static_cast<std::int16_t>(pIn[i]) << 8;
 			}
 		}
 		break;
 		case 16: // signed little-endian 16-bit
 			out_sf = SAMPLE_FMT_S16;
-			memcpy(outBuff.get(), m_buff.Data(), outSize);
+			std::memcpy(outBuff.get(), m_buff.Data(), outSize);
 			break;
 		case 24: // signed little-endian 24-bit
 			out_sf = SAMPLE_FMT_S32;
-			convert_int24_to_int32((int32_t*)outBuff.get(), (uint8_t*)m_buff.Data(), nSamples);
+			convert_int24_to_int32(reinterpret_cast<std::int32_t*>(const_cast<void*>(static_cast<const void*>(outBuff.get()))), reinterpret_cast<std::uint8_t*>(const_cast<void*>(static_cast<const void*>(m_buff.Data()))), nSamples);
 			break;
 		case 32: // signed little-endian 32-bit
 			out_sf = SAMPLE_FMT_S32;
-			memcpy(outBuff.get(), m_buff.Data(), outSize);
+			std::memcpy(outBuff.get(), m_buff.Data(), outSize);
 			break;
 	}
 
@@ -1406,28 +1397,28 @@ HRESULT CMpaDecFilter::ProcessPCMintLE() // 'sowt', little-endian 'in24' and 'in
 
 HRESULT CMpaDecFilter::ProcessPCMfloatBE() // big-endian 'fl32' and 'fl64'
 {
-	WAVEFORMATEX* wfe = (WAVEFORMATEX*)m_pInput->CurrentMediaType().Format();
-	size_t size       = m_buff.Size();
-	size_t nSamples   = size * 8 / wfe->wBitsPerSample;
+	WAVEFORMATEX* const wfe{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(m_pInput->CurrentMediaType().Format()))) };
+	const std::size_t size{ static_cast<std::size_t>(m_buff.Size()) };
+	const std::size_t nSamples{ static_cast<std::size_t>(size * 8 / wfe->wBitsPerSample) };
 
-	SampleFormat out_sf = SAMPLE_FMT_NONE;
-	auto outBuff = std::make_unique<uint8_t[]>(size);
+	SampleFormat out_sf{ SAMPLE_FMT_NONE };
+	const auto outBuff{ std::make_unique<std::uint8_t[]>(size) };
 
 	switch (wfe->wBitsPerSample) {
 		case 32: {
 			out_sf = SAMPLE_FMT_FLT;
-			uint32_t* pIn  = (uint32_t*)m_buff.Data();
-			uint32_t* pOut = (uint32_t*)outBuff.get();
-			for (size_t i = 0; i < nSamples; i++) {
+			std::uint32_t* const pIn{ reinterpret_cast<std::uint32_t*>(const_cast<void*>(static_cast<const void*>(m_buff.Data()))) };
+			std::uint32_t* const pOut{ reinterpret_cast<std::uint32_t*>(const_cast<void*>(static_cast<const void*>(outBuff.get()))) };
+			for (std::size_t i{ 0U }; i < nSamples; ++i) {
 				pOut[i] = _byteswap_ulong(pIn[i]);
 			}
 		}
 		break;
 		case 64: {
 			out_sf = SAMPLE_FMT_DBL;
-			uint64_t* pIn  = (uint64_t*)m_buff.Data();
-			uint64_t* pOut = (uint64_t*)outBuff.get();
-			for (size_t i = 0; i < nSamples; i++) {
+			std::uint64_t* const pIn{ reinterpret_cast<std::uint64_t*>(const_cast<void*>(static_cast<const void*>(m_buff.Data()))) };
+			std::uint64_t* const pOut{ reinterpret_cast<std::uint64_t*>(const_cast<void*>(static_cast<const void*>(outBuff.get()))) };
+			for (std::size_t i{ 0U }; i < nSamples; ++i) {
 				pOut[i] = _byteswap_uint64(pIn[i]);
 			}
 		}
@@ -1445,11 +1436,11 @@ HRESULT CMpaDecFilter::ProcessPCMfloatBE() // big-endian 'fl32' and 'fl64'
 
 HRESULT CMpaDecFilter::ProcessPCMfloatLE() // little-endian 'fl32' and 'fl64'
 {
-	WAVEFORMATEX* wfe = (WAVEFORMATEX*)m_pInput->CurrentMediaType().Format();
-	size_t size = m_buff.Size();
+	WAVEFORMATEX* const wfe{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(m_pInput->CurrentMediaType().Format()))) };
+	const std::size_t size{ static_cast<std::size_t>(m_buff.Size()) };
 
-	SampleFormat out_sf = SAMPLE_FMT_NONE;
-	auto outBuff = std::make_unique<uint8_t[]>(size);
+	SampleFormat out_sf{ SAMPLE_FMT_NONE };
+	const auto outBuff{ std::make_unique<std::uint8_t[]>(size) };
 
 	switch (wfe->wBitsPerSample) {
 		case 32:
@@ -1459,7 +1450,7 @@ HRESULT CMpaDecFilter::ProcessPCMfloatLE() // little-endian 'fl32' and 'fl64'
 			out_sf = SAMPLE_FMT_DBL;
 			break;
 	}
-	memcpy(outBuff.get(), m_buff.Data(), size);
+	std::memcpy(outBuff.get(), m_buff.Data(), size);
 
 	HRESULT hr;
 	if (S_OK != (hr = Deliver(outBuff.get(), size, m_rtStartInput, out_sf, wfe->nSamplesPerSec, wfe->nChannels))) {
@@ -1470,20 +1461,19 @@ HRESULT CMpaDecFilter::ProcessPCMfloatLE() // little-endian 'fl32' and 'fl64'
 	return S_OK;
 }
 
-HRESULT CMpaDecFilter::ProcessPS2PCM()
-{
+[[nodiscard]] HRESULT CMpaDecFilter::ProcessPS2PCM() {
 	BYTE* const base = m_buff.Data();
-	BYTE* end = base + m_buff.Size();
-	BYTE* p = base;
+	BYTE* const end{ base + m_buff.Size() };
+	BYTE* p{ base };
 
-	WAVEFORMATEXPS2* wfe = (WAVEFORMATEXPS2*)m_pInput->CurrentMediaType().Format();
-	size_t size = wfe->dwInterleave * wfe->nChannels;
+	WAVEFORMATEXPS2* const wfe{ reinterpret_cast<WAVEFORMATEXPS2*>(const_cast<void*>(static_cast<const void*>(m_pInput->CurrentMediaType().Format()))) };
+	const std::size_t size{ static_cast<std::size_t>(wfe->dwInterleave * wfe->nChannels) };
 
-	SampleFormat out_sf = SAMPLE_FMT_S16P;
-	auto outBuff = std::make_unique<uint8_t[]>(size);
+	SampleFormat out_sf{ SAMPLE_FMT_S16P };
+	const auto outBuff{ std::make_unique<std::uint8_t[]>(size) };
 
 	while (p + size <= end) {
-		DWORD* dw = (DWORD*)p;
+		DWORD* const dw{ reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>(p))) };
 
 		if (dw[0] == FCC('SShd')) {
 			p += dw[1] + 8;
@@ -1492,9 +1482,9 @@ HRESULT CMpaDecFilter::ProcessPS2PCM()
 			m_ps2_state.sync = true;
 		} else {
 			if (m_ps2_state.sync) {
-				memcpy(outBuff.get(), p, size);
+				std::memcpy(outBuff.get(), p, size);
 			} else {
-				memset(outBuff.get(), 0, size);
+				std::memset(outBuff.get(), 0, size);
 			}
 
 			HRESULT hr;
@@ -1512,12 +1502,11 @@ HRESULT CMpaDecFilter::ProcessPS2PCM()
 	return S_OK;
 }
 
-static void decodeps2adpcm(ps2_state_t& s, int channel, BYTE* pin, int16_t* pout)
-{
-	int tbl_index = pin[0]>>4;
-	int shift     = pin[0]&0xf;
-	int unk       = pin[1]; // ?
-	UNREFERENCED_PARAMETER(unk);
+static void decodeps2adpcm(ps2_state_t& s, const int channel, BYTE* const pin, std::int16_t* const pout){
+	std::int16_t* poutPtr{ pout };
+	const int tbl_index{ static_cast<int>(pin[0]>>4) };
+	const int shift{ static_cast<int>(pin[0]&0xf) };
+	[[maybe_unused]] const int unk{ static_cast<int>(pin[1]) }; // ?
 
 	if (tbl_index >= 10) {
 		ASSERT(0);
@@ -1525,44 +1514,43 @@ static void decodeps2adpcm(ps2_state_t& s, int channel, BYTE* pin, int16_t* pout
 	}
 	// if (unk == 7) {ASSERT(0); return;} // ???
 
-	static int s_tbl[] = {
+	static std::array<int, 20U> s_tbl{
 		0, 0,  60, 0,  115, -52,  98, -55,  122, -60,
 		0, 0, -60, 0, -115,  52, -98,  55, -122,  60
 	};
 
-	int* tbl = &s_tbl[tbl_index*2];
-	int& a = s.a[channel];
-	int& b = s.b[channel];
+	int* const tbl{ &s_tbl[tbl_index*2] };
+	int& a{ s.a[channel] };
+	int& b{ s.b[channel] };
 
-	for (int i = 0; i < 28; i++) {
-		short input = (short)(((pin[2+i/2] >> ((i&1) << 2)) & 0xf) << 12) >> shift;
-		int output = (a * tbl[1] + b * tbl[0]) / 64 + input;
+	for (int i{ 0 }; i < 28; ++i) {
+		const short input{ static_cast<short>(static_cast<short>((((pin[2+i/2] >> ((i&1) << 2)) & 0xf) << 12))>> shift) };
+		const int output{ static_cast<int>((a * tbl[1] + b * tbl[0]) / 64 + input) };
 
 		a = b;
 		b = output;
 
-		*pout++ = (int16_t)std::clamp(output, INT16_MIN, (int)INT16_MAX);
+		*poutPtr++ = static_cast<std::int16_t>(std::clamp(output, INT16_MIN, static_cast<int>(INT16_MAX)));
 	}
 }
 
-HRESULT CMpaDecFilter::ProcessPS2ADPCM()
-{
+[[nodiscard]] HRESULT CMpaDecFilter::ProcessPS2ADPCM() {
 	BYTE* const base = m_buff.Data();
-	BYTE* end = base + m_buff.Size();
-	BYTE* p = base;
+	BYTE* const end{ base + m_buff.Size() };
+	BYTE* p{ base };
 
-	WAVEFORMATEXPS2* wfe = (WAVEFORMATEXPS2*)m_pInput->CurrentMediaType().Format();
-	size_t size  = wfe->dwInterleave * wfe->nChannels;
-	int samples = wfe->dwInterleave * 14 / 16 * 2;
-	int channels = wfe->nChannels;
+	WAVEFORMATEXPS2* const wfe{ reinterpret_cast<WAVEFORMATEXPS2*>(const_cast<void*>(static_cast<const void*>(m_pInput->CurrentMediaType().Format()))) };
+	const std::size_t size{ static_cast<std::size_t>(wfe->dwInterleave * wfe->nChannels) };
+	const int samples{ static_cast<int>(wfe->dwInterleave * 14 / 16 * 2) };
+	const int channels{ static_cast<int>(wfe->nChannels) };
 
-	SampleFormat out_sf = SAMPLE_FMT_S16P;
-	size_t outSize = samples * channels * sizeof(int16_t);
-	auto outBuff = std::make_unique<uint8_t[]>(outSize);
-	int16_t* pOut = (int16_t*)outBuff.get();
+	SampleFormat out_sf{ SAMPLE_FMT_S16P };
+	const std::size_t outSize{ static_cast<std::size_t>(samples * channels * sizeof(std::int16_t)) };
+	const auto outBuff{ std::make_unique<std::uint8_t[]>(outSize) };
+	std::int16_t* const pOut{ reinterpret_cast<std::int16_t*>(const_cast<void*>(static_cast<const void*>(outBuff.get()))) };
 
 	while (p + size <= end) {
-		DWORD* dw = (DWORD*)p;
+		DWORD* const dw{ reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>(p))) };
 
 		if (dw[0] == 'dhSS') {
 			p += dw[1] + 8;
@@ -1571,13 +1559,13 @@ HRESULT CMpaDecFilter::ProcessPS2ADPCM()
 			m_ps2_state.sync = true;
 		} else {
 			if (m_ps2_state.sync) {
-				for (int ch = 0, j = 0, k = 0; ch < channels; ch++, j += wfe->dwInterleave) {
-					for (DWORD i = 0; i < wfe->dwInterleave; i += 16, k += 28) {
+				for (int ch{ 0 }, j{ 0 }, k{ 0 }; ch < channels; ++ch, j += wfe->dwInterleave) {
+					for (DWORD i{ 0U }; i < wfe->dwInterleave; i += 16, k += 28) {
 						decodeps2adpcm(m_ps2_state, ch, p + i + j, pOut + k);
 					}
 				}
 			} else {
-				memset(outBuff.get(), 0, outSize);
+				std::memset(outBuff.get(), 0, outSize);
 			}
 
 			HRESULT hr;
@@ -1595,19 +1583,18 @@ HRESULT CMpaDecFilter::ProcessPS2ADPCM()
 	return S_OK;
 }
 
-HRESULT CMpaDecFilter::GetDeliveryBuffer(IMediaSample** pSample, BYTE** pData)
-{
+[[nodiscard]] HRESULT CMpaDecFilter::GetDeliveryBuffer(IMediaSample** const pSample, BYTE** const pData){
 	HRESULT hr;
 	*pData = nullptr;
 
-	if (FAILED(hr = m_pOutput->GetDeliveryBuffer(pSample, nullptr, nullptr, 0))
-			|| FAILED(hr = (*pSample)->GetPointer(pData))) {
+	if ((FAILED(hr = m_pOutput->GetDeliveryBuffer(pSample, nullptr, nullptr, 0)))
+			|| (FAILED(hr = (*pSample)->GetPointer(pData)))) {
 		return hr;
 	}
 
-	AM_MEDIA_TYPE* pmt = nullptr;
-	if (SUCCEEDED((*pSample)->GetMediaType(&pmt)) && pmt) {
-		CMediaType mt = *pmt;
+	AM_MEDIA_TYPE* pmt{ nullptr };
+	if ((SUCCEEDED((*pSample)->GetMediaType(&pmt))) && pmt) {
+		CMediaType mt{ *pmt };
 		m_pOutput->SetMediaType(&mt);
 		DeleteMediaType(pmt);
 		pmt = nullptr;
@@ -1616,35 +1603,36 @@ HRESULT CMpaDecFilter::GetDeliveryBuffer(IMediaSample** pSample, BYTE** pData)
 	return S_OK;
 }
 
-HRESULT CMpaDecFilter::Deliver(const BYTE* pBuff, const size_t size, const REFERENCE_TIME rtStartInput, const SampleFormat sfmt, const DWORD nSamplesPerSec, const WORD nChannels, DWORD dwChannelMask/* = 0*/)
+HRESULT CMpaDecFilter::Deliver(const BYTE* const pBuff, const std::size_t size, const REFERENCE_TIME rtStartInput, const SampleFormat sfmt, const DWORD nSamplesPerSec, const WORD nChannels, const DWORD dwChannelMask/* = 0*/)
 {
 	if (m_bFlushing) {
 		return S_FALSE;
 	}
 
-	if (dwChannelMask == 0) {
-		dwChannelMask = GetDefChannelMask(nChannels);
+	DWORD channelMask{ dwChannelMask };
+	if (channelMask == 0) {
+		channelMask = GetDefChannelMask(nChannels);
 	}
-	ASSERT(nChannels == av_popcount(dwChannelMask));
+	ASSERT(nChannels == av_popcount(channelMask));
 
 	m_InternalSampleFormat = sfmt;
 
-	if (m_bBitstreamSupported[SPDIF] && GetSPDIF(ac3enc) && nChannels > 2) { // do not encode mono and stereo
-		return AC3Encode(pBuff, size, rtStartInput, sfmt, nSamplesPerSec, nChannels, dwChannelMask);
+	if (m_bBitstreamSupported[SPDIF] && GetSPDIF(ac3enc) && (nChannels > 2)) { // do not encode mono and stereo
+		return AC3Encode(pBuff, size, rtStartInput, sfmt, nSamplesPerSec, nChannels, channelMask);
 	}
 
-	int nSamples = size / (nChannels * get_bytes_per_sample(sfmt));
+	const int nSamples{ static_cast<int>(size / (nChannels * get_bytes_per_sample(sfmt))) };
 
-	if (m_bResyncTimestamp && rtStartInput != INVALID_TIME) {
+	if (m_bResyncTimestamp && (rtStartInput != INVALID_TIME)) {
 		m_rtStart = rtStartInput;
 		m_bResyncTimestamp = FALSE;
 	}
 
 	if (rtStartInput != INVALID_TIME) {
-		const REFERENCE_TIME rtJitter = m_rtStart - rtStartInput;
+		const REFERENCE_TIME rtJitter{ m_rtStart - rtStartInput };
 		m_faJitter.Sample(rtJitter);
-		const REFERENCE_TIME rtJitterMin = m_faJitter.AbsMinimum();
-		if (m_bAVSync && m_bHasVideo && abs(rtJitterMin)> m_JitterLimit) {
+		const REFERENCE_TIME rtJitterMin{ m_faJitter.AbsMinimum() };
+		if (m_bAVSync && m_bHasVideo && (std::abs(rtJitterMin)> m_JitterLimit)) {
 			DLog(L"CMpaDecFilter::Deliver() : corrected A/V sync by %I64d", rtJitterMin);
 			m_rtStart -= rtJitterMin;
 			m_faJitter.OffsetValues(-rtJitterMin);
@@ -1658,11 +1646,11 @@ HRESULT CMpaDecFilter::Deliver(const BYTE* pBuff, const size_t size, const REFER
 		return S_OK;
 	}
 
-	MPCSampleFormat out_mpcsf = SelectOutputFormat(SamplefmtToMPC[sfmt]);
-	const SampleFormat out_sf = MPCtoSamplefmt[out_mpcsf];
+	MPCSampleFormat out_mpcsf{ SelectOutputFormat(SamplefmtToMPC[sfmt]) };
+	[[maybe_unused]] const SampleFormat out_sf{ MPCtoSamplefmt[out_mpcsf] };
 
-	CMediaType mt = CreateMediaType(out_mpcsf, nSamplesPerSec, nChannels, dwChannelMask);
-	WAVEFORMATEX* wfe = (WAVEFORMATEX*)mt.Format();
+	CMediaType mt{ CreateMediaType(out_mpcsf, nSamplesPerSec, nChannels, channelMask) };
+	WAVEFORMATEX* const wfe{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.Format()))) };
 
 	HRESULT hr;
 	if (FAILED(hr = ReconnectOutput(nSamples, mt))) {
@@ -1670,7 +1658,7 @@ HRESULT CMpaDecFilter::Deliver(const BYTE* pBuff, const size_t size, const REFER
 	}
 
 	CComPtr<IMediaSample> pOut;
-	BYTE* pDataOut = nullptr;
+	BYTE* pDataOut{ nullptr };
 	if (FAILED(GetDeliveryBuffer(&pOut, &pDataOut))) {
 		return E_FAIL;
 	}
@@ -1690,39 +1678,37 @@ HRESULT CMpaDecFilter::Deliver(const BYTE* pBuff, const size_t size, const REFER
 
 	pOut->SetActualDataLength(nSamples * nChannels * wfe->wBitsPerSample / 8);
 
-	WAVEFORMATEX* wfeout = (WAVEFORMATEX*)m_pOutput->CurrentMediaType().Format();
+	[[maybe_unused]] WAVEFORMATEX* const wfeout{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(m_pOutput->CurrentMediaType().Format()))) };
 	ASSERT(wfeout->nChannels == wfe->nChannels);
 	ASSERT(wfeout->nSamplesPerSec == wfe->nSamplesPerSec);
-	UNREFERENCED_PARAMETER(wfeout);
 
 	switch (out_mpcsf) {
 		case SF_PCM16:
-			convert_to_int16(sfmt, nChannels, nSamples, pBuff, (int16_t*)pDataOut);
+			convert_to_int16(sfmt, nChannels, nSamples, pBuff, reinterpret_cast<std::int16_t*>(const_cast<void*>(static_cast<const void*>(pDataOut))));
 			break;
 		case SF_PCM24:
 			convert_to_int24(sfmt, nChannels, nSamples, pBuff, pDataOut);
 			break;
 		case SF_PCM32:
-			convert_to_int32(sfmt, nChannels, nSamples, pBuff, (int32_t*)pDataOut);
+			convert_to_int32(sfmt, nChannels, nSamples, pBuff, reinterpret_cast<std::int32_t*>(const_cast<void*>(static_cast<const void*>(pDataOut))));
 			break;
 		case SF_FLOAT:
-			convert_to_float(sfmt, nChannels, nSamples, pBuff, (float*)pDataOut);
+			convert_to_float(sfmt, nChannels, nSamples, pBuff, reinterpret_cast<float*>(const_cast<void*>(static_cast<const void*>(pDataOut))));
 			break;
 	}
 
 	return m_pOutput->Deliver(pOut);
 }
 
-HRESULT CMpaDecFilter::DeliverBitstream(BYTE* pBuff, const int size, const REFERENCE_TIME rtStartInput, const WORD type, const int sample_rate, const int samples)
-{
+[[nodiscard]] HRESULT CMpaDecFilter::DeliverBitstream(BYTE* const pBuff, const int size, const REFERENCE_TIME rtStartInput, const WORD type, const int sample_rate, const int samples){
 	ClearCacheTimeStamp();
 
 	HRESULT hr;
-	WORD subtype   = 0;
-	bool isDTSWAV  = false;
-	bool isDTSFull = false;
-	bool isHDMI    = false;
-	int  length    = 0;
+	WORD subtype{ 0U };
+	bool isDTSWAV{ false };
+	bool isDTSFull{ false };
+	bool isHDMI{ false };
+	int  length{ 0 };
 
 	switch (type) {
 		case IEC61937_AC3:
@@ -1731,7 +1717,7 @@ HRESULT CMpaDecFilter::DeliverBitstream(BYTE* pBuff, const int size, const REFER
 		case IEC61937_DTS1:
 		case IEC61937_DTS2:
 		case IEC61937_DTS3:
-			if (sample_rate == 44100 && size == samples * 4) { // DTSWAV
+			if ((sample_rate == 44100) && (size == samples * 4)) { // DTSWAV
 				length = size;
 				isDTSWAV = true;
 			} else {
@@ -1741,7 +1727,7 @@ HRESULT CMpaDecFilter::DeliverBitstream(BYTE* pBuff, const int size, const REFER
 			break;
 		case IEC61937_DTSHD:
 			{
-				bool bIsDTSHDHRA = m_DTSHDProfile == DCA_PROFILE_HD_HRA || m_DTSHDProfile == DCA_PROFILE_HD_HRA_X || m_DTSHDProfile == DCA_PROFILE_HD_HRA_X_IMAX;
+				const bool bIsDTSHDHRA{ static_cast<bool>((m_DTSHDProfile == DCA_PROFILE_HD_HRA) || (m_DTSHDProfile == DCA_PROFILE_HD_HRA_X) || (m_DTSHDProfile == DCA_PROFILE_HD_HRA_X_IMAX)) };
 				length = bIsDTSHDHRA ? BS_DTSHD_SIZE / 4 : BS_DTSHD_SIZE;
 				subtype = bIsDTSHDHRA ? 2 : 4;
 				isHDMI = true;
@@ -1772,21 +1758,21 @@ HRESULT CMpaDecFilter::DeliverBitstream(BYTE* pBuff, const int size, const REFER
 	}
 
 	CComPtr<IMediaSample> pOut;
-	BYTE* pDataOut = nullptr;
+	BYTE* pDataOut{ nullptr };
 	if (FAILED(GetDeliveryBuffer(&pOut, &pDataOut))) {
 		return E_FAIL;
 	}
 
 	if (isDTSWAV) {
-		memcpy(pDataOut, pBuff, size);
+		std::memcpy(pDataOut, pBuff, size);
 	} else if (isDTSFull) {
-		_swab((char*)pBuff, (char*)pDataOut, size);
+		_swab(reinterpret_cast<char*>(const_cast<void*>(static_cast<const void*>(pBuff))), reinterpret_cast<char*>(const_cast<void*>(static_cast<const void*>(pDataOut))), size);
 	} else {
-		memset(pDataOut + BS_HEADER_SIZE + size, 0, length - (BS_HEADER_SIZE + size)); // Fill after the input buffer with zeros if any extra bytes
+		std::memset(pDataOut + BS_HEADER_SIZE + size, 0, length - (BS_HEADER_SIZE + size)); // Fill after the input buffer with zeros if any extra bytes
 
-		int index = 0;
+		int index{ 0 };
 		// Fill the 8 bytes (4 words) of IEC header
-		WORD* pDataOutW = (WORD*)pDataOut;
+		WORD* pDataOutW{ reinterpret_cast<WORD*>(const_cast<void*>(static_cast<const void*>(pDataOut))) };
 		pDataOutW[index++] = 0xf872;
 		pDataOutW[index++] = 0x4e1f;
 		pDataOutW[index++] = type | subtype << 8;
@@ -1800,28 +1786,28 @@ HRESULT CMpaDecFilter::DeliverBitstream(BYTE* pBuff, const int size, const REFER
 			pDataOutW[index++] = 0xfefe;
 			// end dts-hd start code
 			pDataOutW[index++] = size;
-		} else if (type == IEC61937_EAC3 || type == IEC61937_TRUEHD) {
+		} else if ((type == IEC61937_EAC3) || (type == IEC61937_TRUEHD)) {
 			pDataOutW[index++] = size;
 		} else {
 			pDataOutW[index++] = size * 8;
 		}
-		_swab((char*)pBuff, (char*)&pDataOutW[index], size & ~1);
+		_swab(reinterpret_cast<char*>(const_cast<void*>(static_cast<const void*>(pBuff))), reinterpret_cast<char*>(const_cast<void*>(static_cast<const void*>(&pDataOutW[index]))), size & ~1);
 		if (size & 1) { // _swab doesn't like odd number.
 			pDataOut[index * 2 + size - 1] = 0;
 			pDataOut[index * 2 + size] = pBuff[size - 1];
 		}
 	}
 
-	if (m_bResyncTimestamp && rtStartInput != INVALID_TIME) {
+	if (m_bResyncTimestamp && (rtStartInput != INVALID_TIME)) {
 		m_rtStart = rtStartInput;
 		m_bResyncTimestamp = FALSE;
 	}
 
 	if (rtStartInput != INVALID_TIME) {
-		const REFERENCE_TIME rtJitter = m_rtStart - rtStartInput;
+		const REFERENCE_TIME rtJitter{ m_rtStart - rtStartInput };
 		m_faJitter.Sample(rtJitter);
-		const REFERENCE_TIME rtJitterMin = m_faJitter.AbsMinimum();
-		if (m_bAVSync && m_bHasVideo && abs(rtJitterMin)> m_JitterLimit) {
+		const REFERENCE_TIME rtJitterMin{ m_faJitter.AbsMinimum() };
+		if (m_bAVSync && m_bHasVideo && (std::abs(rtJitterMin)> m_JitterLimit)) {
 			DLog(L"CMpaDecFilter::DeliverBitstream() : corrected A/V sync by %I64d", rtJitterMin);
 			m_rtStart -= rtJitterMin;
 			m_faJitter.OffsetValues(-rtJitterMin);
@@ -1853,24 +1839,24 @@ HRESULT CMpaDecFilter::DeliverBitstream(BYTE* pBuff, const int size, const REFER
 	return m_pOutput->Deliver(pOut);
 }
 
-HRESULT CMpaDecFilter::AC3Encode(const BYTE* pBuff, const size_t size, REFERENCE_TIME rtStartInput, const SampleFormat sfmt, const DWORD nSamplesPerSec, const WORD nChannels, const DWORD dwChannelMask)
-{
-	DWORD new_layout     = m_AC3Enc.SelectLayout(dwChannelMask);
-	WORD  new_channels   = av_popcount(new_layout);
-	DWORD new_samplerate = m_bSPDIFForce48K ? 48000 : m_AC3Enc.SelectSamplerate(nSamplesPerSec);
+[[nodiscard]] HRESULT CMpaDecFilter::AC3Encode(const BYTE* const pBuff, const std::size_t size, const REFERENCE_TIME rtStartInput, const SampleFormat sfmt, const DWORD nSamplesPerSec, const WORD nChannels, const DWORD dwChannelMask){
+	REFERENCE_TIME startTime{ rtStartInput };
+	const DWORD new_layout{ static_cast<DWORD>(m_AC3Enc.SelectLayout(dwChannelMask)) };
+	const WORD new_channels{ static_cast<WORD>(av_popcount(new_layout)) };
+	const DWORD new_samplerate{ static_cast<DWORD>(m_bSPDIFForce48K ? 48000 : m_AC3Enc.SelectSamplerate(nSamplesPerSec)) };
 
 	if (!m_AC3Enc.OK()) {
 		m_AC3Enc.Init(new_samplerate, new_layout);
 		m_encbuff.clear();
 	}
 
-	int nSamples = size / (nChannels * get_bytes_per_sample(sfmt));
+	const int nSamples{ static_cast<int>(size / (nChannels * get_bytes_per_sample(sfmt))) };
 
-	size_t remain = m_encbuff.size();
+	const std::size_t remain{ static_cast<std::size_t>(m_encbuff.size()) };
 	float* p;
 
-	if (new_layout == dwChannelMask && new_samplerate == nSamplesPerSec) {
-		int added  = size / get_bytes_per_sample(sfmt);
+	if ((new_layout == dwChannelMask) && (new_samplerate == nSamplesPerSec)) {
+		const int added{ static_cast<int>(size / get_bytes_per_sample(sfmt)) };
 		m_encbuff.resize(remain + added);
 		p = m_encbuff.data() + remain;
 
@@ -1878,14 +1864,14 @@ HRESULT CMpaDecFilter::AC3Encode(const BYTE* pBuff, const size_t size, REFERENCE
 	} else {
 		m_Mixer.UpdateInput(sfmt, dwChannelMask, nSamplesPerSec);
 		m_Mixer.UpdateOutput(SAMPLE_FMT_FLT, new_layout, new_samplerate);
-		int added = m_Mixer.CalcOutSamples(nSamples) * new_channels;
+		int added{ static_cast<int>(m_Mixer.CalcOutSamples(nSamples) * new_channels) };
 		if (added <= 0) {
 			return E_FAIL;
 		}
 		m_encbuff.resize(remain + added);
 		p = m_encbuff.data() + remain;
 
-		added = m_Mixer.Mixing((BYTE*)p, added, pBuff, nSamples) * new_channels;
+		added = m_Mixer.Mixing(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(p))), added, pBuff, nSamples) * new_channels;
 		if (!added) {
 			m_encbuff.resize(remain);
 			return S_OK;
@@ -1896,24 +1882,23 @@ HRESULT CMpaDecFilter::AC3Encode(const BYTE* pBuff, const size_t size, REFERENCE
 	std::vector<BYTE> output;
 
 	while (m_AC3Enc.Encode(m_encbuff, output) == S_OK) {
-		DeliverBitstream(output.data(), output.size(), rtStartInput, IEC61937_AC3, new_samplerate, 1536);
-		rtStartInput = INVALID_TIME;
+		DeliverBitstream(output.data(), output.size(), startTime, IEC61937_AC3, new_samplerate, 1536);
+		startTime = INVALID_TIME;
 	}
 
 	return S_OK;
 }
 
-HRESULT CMpaDecFilter::ReconnectOutput(int nSamples, CMediaType& mt)
-{
+[[nodiscard]] HRESULT CMpaDecFilter::ReconnectOutput(const int nSamples, CMediaType& mt) {
 	HRESULT hr;
 
-	CComQIPtr<IMemInputPin> pPin = m_pOutput->GetConnected();
+	const CComQIPtr<IMemInputPin> pPin{ m_pOutput->GetConnected() };
 	if (!pPin) {
 		return E_NOINTERFACE;
 	}
 
 	CComPtr<IMemAllocator> pAllocator;
-	if (FAILED(hr = pPin->GetAllocator(&pAllocator)) || !pAllocator) {
+	if ((FAILED(hr = pPin->GetAllocator(&pAllocator))) || !pAllocator) {
 		return hr;
 	}
 
@@ -1922,23 +1907,23 @@ HRESULT CMpaDecFilter::ReconnectOutput(int nSamples, CMediaType& mt)
 		return hr;
 	}
 
-	WAVEFORMATEX* wfe = (WAVEFORMATEX*)mt.Format();
-	long cbBuffer = nSamples * wfe->nBlockAlign;
+	WAVEFORMATEX* const wfe{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.Format()))) };
+	const long cbBuffer{ static_cast<long>(nSamples * wfe->nBlockAlign) };
 
-	if (mt != m_pOutput->CurrentMediaType() || cbBuffer > props.cbBuffer) {
+	if ((mt != m_pOutput->CurrentMediaType()) || (cbBuffer > props.cbBuffer)) {
 		if (cbBuffer > props.cbBuffer) {
 			props.cBuffers = 4;
 			props.cbBuffer = cbBuffer*3/2;
 
-			if (FAILED(hr = m_pOutput->DeliverBeginFlush())
-					|| FAILED(hr = m_pOutput->DeliverEndFlush())
-					|| FAILED(hr = pAllocator->Decommit())
-					|| FAILED(hr = pAllocator->SetProperties(&props, &actual))
-					|| FAILED(hr = pAllocator->Commit())) {
+			if ((FAILED(hr = m_pOutput->DeliverBeginFlush()))
+					|| (FAILED(hr = m_pOutput->DeliverEndFlush()))
+					|| (FAILED(hr = pAllocator->Decommit()))
+					|| (FAILED(hr = pAllocator->SetProperties(&props, &actual)))
+					|| (FAILED(hr = pAllocator->Commit()))) {
 				return hr;
 			}
 
-			if (props.cBuffers > actual.cBuffers || props.cbBuffer > actual.cbBuffer) {
+			if ((props.cBuffers > actual.cBuffers) || (props.cbBuffer > actual.cbBuffer)) {
 				NotifyEvent(EC_ERRORABORT, hr, 0);
 				return E_FAIL;
 			}
@@ -1950,8 +1935,8 @@ HRESULT CMpaDecFilter::ReconnectOutput(int nSamples, CMediaType& mt)
 	return S_FALSE;
 }
 
-CMediaType CMpaDecFilter::CreateMediaType(MPCSampleFormat mpcsf, DWORD nSamplesPerSec, WORD nChannels, DWORD dwChannelMask)
-{
+[[nodiscard]] CMediaType CMpaDecFilter::CreateMediaType(const MPCSampleFormat mpcsf, const DWORD nSamplesPerSec, const WORD nChannels, const DWORD dwChannelMask) const {
+	DWORD channelMask{ dwChannelMask };
 	CMediaType mt;
 
 	mt.majortype  = MEDIATYPE_Audio;
@@ -1961,7 +1946,7 @@ CMediaType CMpaDecFilter::CreateMediaType(MPCSampleFormat mpcsf, DWORD nSamplesP
 	WAVEFORMATEXTENSIBLE wfex;
 	//memset(&wfex, 0, sizeof(wfex));
 
-	WAVEFORMATEX& wfe  = wfex.Format;
+	WAVEFORMATEX& wfe{ wfex.Format };
 	wfe.nChannels      = nChannels;
 	wfe.nSamplesPerSec = nSamplesPerSec;
 	switch (mpcsf) {
@@ -1980,44 +1965,43 @@ CMediaType CMpaDecFilter::CreateMediaType(MPCSampleFormat mpcsf, DWORD nSamplesP
 	wfe.nBlockAlign     = nChannels * wfe.wBitsPerSample / 8;
 	wfe.nAvgBytesPerSec = nSamplesPerSec * wfe.nBlockAlign;
 
-	if (nChannels <= 2 && dwChannelMask <= 0x4 && (mpcsf == SF_PCM16 || mpcsf == SF_FLOAT)) {
+	if ((nChannels <= 2) && (channelMask <= 0x4) && ((mpcsf == SF_PCM16) || (mpcsf == SF_FLOAT))) {
 		// WAVEFORMATEX
 		wfe.wFormatTag = (mpcsf == SF_FLOAT) ? WAVE_FORMAT_IEEE_FLOAT : WAVE_FORMAT_PCM;
 		wfe.cbSize = 0;
 
-		mt.SetFormat((BYTE*)&wfe, sizeof(wfe));
+		mt.SetFormat(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&wfe))), sizeof(wfe));
 	} else {
 		// WAVEFORMATEXTENSIBLE
 		wfex.Format.wFormatTag = WAVE_FORMAT_EXTENSIBLE;
 		wfex.Format.cbSize = sizeof(wfex) - sizeof(wfex.Format); // 22
 		wfex.Samples.wValidBitsPerSample = wfex.Format.wBitsPerSample;
-		if (dwChannelMask == 0) {
-			dwChannelMask = GetDefChannelMask(nChannels);
+		if (channelMask == 0) {
+			channelMask = GetDefChannelMask(nChannels);
 		}
-		wfex.dwChannelMask = dwChannelMask;
+		wfex.dwChannelMask = channelMask;
 		wfex.SubFormat = mt.subtype;
 
-		mt.SetFormat((BYTE*)&wfex, sizeof(wfex));
+		mt.SetFormat(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&wfex))), sizeof(wfex));
 	}
 	mt.SetSampleSize(wfex.Format.nBlockAlign);
 
 	return mt;
 }
 
-CMediaType CMpaDecFilter::CreateMediaTypeSPDIF(DWORD nSamplesPerSec)
-{
-	if (nSamplesPerSec % 11025 == 0) {
-		nSamplesPerSec = 44100;
+[[nodiscard]] CMediaType CMpaDecFilter::CreateMediaTypeSPDIF(const DWORD nSamplesPerSec) const {
+	DWORD sampleRate{ nSamplesPerSec };
+	if (sampleRate % 11025 == 0) {
+		sampleRate = 44100;
 	} else {
-		nSamplesPerSec = 48000;
+		sampleRate = 48000;
 	}
-	CMediaType mt = CreateMediaType(SF_PCM16, nSamplesPerSec, 2, SPEAKER_FRONT_LEFT | SPEAKER_FRONT_RIGHT);
-	((WAVEFORMATEX*)mt.pbFormat)->wFormatTag = WAVE_FORMAT_DOLBY_AC3_SPDIF;
+	CMediaType mt{ CreateMediaType(SF_PCM16, sampleRate, 2, SPEAKER_FRONT_LEFT | SPEAKER_FRONT_RIGHT) };
+	(reinterpret_cast<WAVEFORMATEX*>(mt.pbFormat))->wFormatTag = WAVE_FORMAT_DOLBY_AC3_SPDIF;
 	return mt;
 }
 
-CMediaType CMpaDecFilter::CreateMediaTypeHDMI(WORD type)
-{
+[[nodiscard]] CMediaType CMpaDecFilter::CreateMediaTypeHDMI(const WORD type) const {
 	// some info here - http://msdn.microsoft.com/en-us/library/windows/desktop/dd316761%28v=vs.85%29.aspx
 	// but we use WAVEFORMATEXTENSIBLE structure
 	CMediaType mt;
@@ -2026,14 +2010,14 @@ CMediaType CMpaDecFilter::CreateMediaTypeHDMI(WORD type)
 	mt.formattype = FORMAT_WaveFormatEx;
 
 	WAVEFORMATEXTENSIBLE wfex;
-	memset(&wfex, 0, sizeof(wfex));
+	std::memset(&wfex, 0, sizeof(wfex));
 
-	GUID subtype = GUID_NULL;
+	GUID subtype{ GUID_NULL };
 
 	switch(type) {
 	case IEC61937_DTSHD:
 		{
-			bool bIsDTSHDHRA = m_DTSHDProfile == DCA_PROFILE_HD_HRA || m_DTSHDProfile == DCA_PROFILE_HD_HRA_X || m_DTSHDProfile == DCA_PROFILE_HD_HRA_X_IMAX;
+			const bool bIsDTSHDHRA{ static_cast<bool>((m_DTSHDProfile == DCA_PROFILE_HD_HRA) || (m_DTSHDProfile == DCA_PROFILE_HD_HRA_X) || (m_DTSHDProfile == DCA_PROFILE_HD_HRA_X_IMAX)) };
 			wfex.Format.nChannels = bIsDTSHDHRA ? 2 : 8;
 			wfex.dwChannelMask = bIsDTSHDHRA ? KSAUDIO_SPEAKER_STEREO : KSAUDIO_SPEAKER_7POINT1_SURROUND;
 			subtype = KSDATAFORMAT_SUBTYPE_IEC61937_DTS_HD;
@@ -2066,32 +2050,32 @@ CMediaType CMpaDecFilter::CreateMediaTypeHDMI(WORD type)
 	}
 
 	mt.SetSampleSize(1);
-	mt.SetFormat((BYTE*)&wfex, sizeof(wfex.Format) + wfex.Format.cbSize);
+	mt.SetFormat(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&wfex))), sizeof(wfex.Format) + wfex.Format.cbSize);
 
 	return mt;
 }
 
-void CMpaDecFilter::CalculateDuration(int samples, int sample_rate, REFERENCE_TIME& rtStart, REFERENCE_TIME& rtStop, BOOL bIsTrueHDBitstream/* = FALSE*/)
+void CMpaDecFilter::CalculateDuration(const int samples, const int sample_rate, REFERENCE_TIME& rtStart, REFERENCE_TIME& rtStop, const BOOL bIsTrueHDBitstream/* = FALSE*/)
 {
 	if (bIsTrueHDBitstream) {
 		// Delivery Timestamps
 		// TrueHD frame size, 24 * 0.83333ms
-		const REFERENCE_TIME duration = 200000i64;
+		const REFERENCE_TIME duration{ 200000i64 };
 		rtStart = m_rtStart, rtStop = m_rtStart + duration;
-		m_rtStart += (REFERENCE_TIME)(duration / m_dRate);
+		m_rtStart += static_cast<REFERENCE_TIME>((duration / m_dRate));
 	} else {
 		// Length of the sample
-		const double dDuration = (double)samples / sample_rate * 10000000.0;
-		m_dStartOffset += fmod(dDuration, 1.0);
+		const double dDuration{ static_cast<double>(static_cast<double>(samples) / sample_rate * 10000000.0) };
+		m_dStartOffset += std::fmod(dDuration, 1.0);
 
 		// Delivery Timestamps
-		rtStart = m_rtStart, rtStop = m_rtStart + (REFERENCE_TIME)(dDuration + 0.5);
+		rtStart = m_rtStart, rtStop = m_rtStart + static_cast<REFERENCE_TIME>((dDuration + 0.5));
 
 		// Compute next start time
-		m_rtStart += (REFERENCE_TIME)(dDuration / m_dRate);
+		m_rtStart += static_cast<REFERENCE_TIME>((dDuration / m_dRate));
 		// If the offset reaches one (100ns), add it to the next frame
 		if (m_dStartOffset > 0.5) {
-			m_rtStart++;
+			++m_rtStart;
 			m_dStartOffset -= 1.0;
 		}
 	}
@@ -2099,19 +2083,18 @@ void CMpaDecFilter::CalculateDuration(int samples, int sample_rate, REFERENCE_TI
 
 #ifdef REGISTER_FILTER
 
-const MPCSampleFormat SFmtPrority[sfcount][sfcount] = {
-	{ SF_PCM16, SF_PCM32, SF_PCM24, SF_FLOAT }, // int16
-	{ SF_PCM24, SF_PCM32, SF_FLOAT, SF_PCM16 }, // int24
-	{ SF_PCM32, SF_PCM24, SF_FLOAT, SF_PCM16 }, // int32
-	{ SF_FLOAT, SF_PCM32, SF_PCM24, SF_PCM16 }, // float
-};
+const std::array<std::array<MPCSampleFormat, sfcount>, sfcount> SFmtPrority{{
+	{{ SF_PCM16, SF_PCM32, SF_PCM24, SF_FLOAT }}, // int16
+	{{ SF_PCM24, SF_PCM32, SF_FLOAT, SF_PCM16 }}, // int24
+	{{ SF_PCM32, SF_PCM24, SF_FLOAT, SF_PCM16 }}, // int32
+	{{ SF_FLOAT, SF_PCM32, SF_PCM24, SF_PCM16 }}, // float
+}};
 
-MPCSampleFormat CMpaDecFilter::SelectOutputFormat(MPCSampleFormat mpcsf)
-{
+[[nodiscard]] MPCSampleFormat CMpaDecFilter::SelectOutputFormat(const MPCSampleFormat mpcsf) {
 	CAutoLock cAutoLock(&m_csProps);
 
-	if (mpcsf >= 0 && mpcsf < sfcount) {
-		for (int i = 0; i < sfcount; i++) {
+	if ((mpcsf >= 0) && (mpcsf < sfcount)) {
+		for (int i{ 0 }; i < sfcount; ++i) {
 			if (m_bSampleFmt[SFmtPrority[mpcsf][i]]) {
 				return SFmtPrority[mpcsf][i];
 			}
@@ -2123,9 +2106,8 @@ MPCSampleFormat CMpaDecFilter::SelectOutputFormat(MPCSampleFormat mpcsf)
 
 #else
 
-MPCSampleFormat CMpaDecFilter::SelectOutputFormat(MPCSampleFormat mpcsf)
-{
-	if (mpcsf >= 0 && mpcsf < sfcount) {
+[[nodiscard]] MPCSampleFormat CMpaDecFilter::SelectOutputFormat(const MPCSampleFormat mpcsf) {
+	if ((mpcsf >= 0) && (mpcsf < sfcount)) {
 		return mpcsf;
 	}
 
@@ -2134,17 +2116,16 @@ MPCSampleFormat CMpaDecFilter::SelectOutputFormat(MPCSampleFormat mpcsf)
 
 #endif
 
-HRESULT CMpaDecFilter::CheckInputType(const CMediaType* mtIn)
-{
+[[nodiscard]] HRESULT CMpaDecFilter::CheckInputType(const CMediaType* const mtIn) {
 	if (mtIn->subtype == MEDIASUBTYPE_DVD_LPCM_AUDIO) {
 		if (mtIn->FormatLength() >= sizeof(WAVEFORMATEX)) {
-			WAVEFORMATEX* wfe = (WAVEFORMATEX*)mtIn->Format();
-			if (wfe->nChannels < 1 || wfe->nChannels > 8
-				|| (wfe->wBitsPerSample != 16 && wfe->wBitsPerSample != 20 && wfe->wBitsPerSample != 24)) {
+			WAVEFORMATEX* const wfe{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mtIn->Format()))) };
+			if ((wfe->nChannels < 1) || (wfe->nChannels > 8)
+				|| ((wfe->wBitsPerSample != 16) && (wfe->wBitsPerSample != 20) && (wfe->wBitsPerSample != 24))) {
 				return VFW_E_TYPE_NOT_ACCEPTED;
 			}
 			if (mtIn->FormatLength() == sizeof(DVDALPCMFORMAT)) {
-				auto fmt = (DVDALPCMFORMAT*)mtIn->Format();
+				const auto fmt{ reinterpret_cast<DVDALPCMFORMAT*>(const_cast<void*>(static_cast<const void*>(mtIn->Format()))) };
 				if (fmt->GroupAssignment > 20) {
 					return VFW_E_TYPE_NOT_ACCEPTED;
 				}
@@ -2152,14 +2133,14 @@ HRESULT CMpaDecFilter::CheckInputType(const CMediaType* mtIn)
 		}
 	}
 	else {
-		DWORD fourcc = 0;
-		if (GetMediaSubtypeFourcc(mtIn->subtype, fourcc) && mtIn->FormatLength() >= sizeof(WAVEFORMATEX)) {
-			WAVEFORMATEX* wfe = (WAVEFORMATEX*)mtIn->Format();
+		DWORD fourcc{ 0U };
+		if ((GetMediaSubtypeFourcc(mtIn->subtype, fourcc)) && (mtIn->FormatLength() >= sizeof(WAVEFORMATEX))) {
+			WAVEFORMATEX* const wfe{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mtIn->Format()))) };
 
 			switch (fourcc) {
 			case WAVE_FORMAT_PS2_ADPCM:
-				if (mtIn->FormatLength() < sizeof(WAVEFORMATEXPS2)
-					|| ((WAVEFORMATEXPS2*)wfe)->dwInterleave & 0xf) // has to be a multiple of the block size (16 bytes)
+				if ((mtIn->FormatLength() < sizeof(WAVEFORMATEXPS2))
+					|| ((reinterpret_cast<WAVEFORMATEXPS2*>(const_cast<void*>(static_cast<const void*>(wfe))))->dwInterleave & 0xf)) // has to be a multiple of the block size (16 bytes)
 				{
 					return VFW_E_TYPE_NOT_ACCEPTED;
 				}
@@ -2172,7 +2153,7 @@ HRESULT CMpaDecFilter::CheckInputType(const CMediaType* mtIn)
 			case MAKEFOURCC('r','a','w',0x20):
 			case FCC('twos'):
 			case FCC('sowt'):
-				if (wfe->wBitsPerSample != 16 && wfe->wBitsPerSample != 8) {
+				if ((wfe->wBitsPerSample != 16) && (wfe->wBitsPerSample != 8)) {
 					return VFW_E_TYPE_NOT_ACCEPTED;
 				}
 				break;
@@ -2197,9 +2178,9 @@ HRESULT CMpaDecFilter::CheckInputType(const CMediaType* mtIn)
 		}
 	}
 
-	for (unsigned i = 0; i < std::size(sudPinTypesIn); i++) {
-		if (*sudPinTypesIn[i].clsMajorType == mtIn->majortype
-				&& *sudPinTypesIn[i].clsMinorType == mtIn->subtype) {
+	for (unsigned i{ 0U }; i < std::size(sudPinTypesIn); ++i) {
+		if ((*sudPinTypesIn[i].clsMajorType == mtIn->majortype)
+				&& (*sudPinTypesIn[i].clsMinorType == mtIn->subtype)) {
 			return S_OK;
 		}
 	}
@@ -2207,17 +2188,15 @@ HRESULT CMpaDecFilter::CheckInputType(const CMediaType* mtIn)
 	return VFW_E_TYPE_NOT_ACCEPTED;
 }
 
-HRESULT CMpaDecFilter::CheckTransform(const CMediaType* mtIn, const CMediaType* mtOut)
-{
-	return SUCCEEDED(CheckInputType(mtIn))
-		   && mtOut->majortype == MEDIATYPE_Audio && mtOut->subtype == MEDIASUBTYPE_PCM
-		   || mtOut->majortype == MEDIATYPE_Audio && mtOut->subtype == MEDIASUBTYPE_IEEE_FLOAT
+[[nodiscard]] HRESULT CMpaDecFilter::CheckTransform(const CMediaType* const mtIn, const CMediaType* const mtOut){
+	return (SUCCEEDED(CheckInputType(mtIn))
+		   && (mtOut->majortype == MEDIATYPE_Audio) && (mtOut->subtype == MEDIASUBTYPE_PCM))
+		   || ((mtOut->majortype == MEDIATYPE_Audio) && (mtOut->subtype == MEDIASUBTYPE_IEEE_FLOAT))
 		   ? S_OK
 		   : VFW_E_TYPE_NOT_ACCEPTED;
 }
 
-HRESULT CMpaDecFilter::DecideBufferSize(IMemAllocator* pAllocator, ALLOCATOR_PROPERTIES* pProperties)
-{
+[[nodiscard]] HRESULT CMpaDecFilter::DecideBufferSize(IMemAllocator* const pAllocator, ALLOCATOR_PROPERTIES* const pProperties){
 	if (m_pInput->IsConnected() == FALSE) {
 		return E_UNEXPECTED;
 	}
@@ -2239,13 +2218,12 @@ HRESULT CMpaDecFilter::DecideBufferSize(IMemAllocator* pAllocator, ALLOCATOR_PRO
 		return hr;
 	}
 
-	return pProperties->cBuffers > Actual.cBuffers || pProperties->cbBuffer > Actual.cbBuffer
+	return (pProperties->cBuffers > Actual.cBuffers) || (pProperties->cbBuffer > Actual.cbBuffer)
 		   ? E_FAIL
 		   : NOERROR;
 }
 
-HRESULT CMpaDecFilter::GetMediaType(int iPosition, CMediaType* pmt)
-{
+[[nodiscard]] HRESULT CMpaDecFilter::GetMediaType(const int iPosition, CMediaType* const pmt) {
 	if (m_pInput->IsConnected() == FALSE) {
 		return E_UNEXPECTED;
 	}
@@ -2257,25 +2235,25 @@ HRESULT CMpaDecFilter::GetMediaType(int iPosition, CMediaType* pmt)
 		return VFW_S_NO_MORE_ITEMS;
 	}
 
-	CMediaType mt = m_pInput->CurrentMediaType();
-	WAVEFORMATEX* wfe = (WAVEFORMATEX*)mt.Format();
+	CMediaType mt{ m_pInput->CurrentMediaType() };
+	WAVEFORMATEX* const wfe{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.Format()))) };
 	if (wfe == nullptr) {
 		return E_INVALIDARG;
 	}
 
 	if (iPosition == 0) {
-		const GUID& subtype = mt.subtype;
-		if (GetSPDIF(ac3) && (subtype == MEDIASUBTYPE_DOLBY_AC3 || subtype == MEDIASUBTYPE_WAVE_DOLBY_AC3)
-				|| GetSPDIF(dts) && (subtype == MEDIASUBTYPE_DTS || subtype == MEDIASUBTYPE_DTS2)
-				|| GetSPDIF(ac3enc) && wfe->nChannels > 2) { // do not encode mono and stereo
+		const GUID& subtype{ mt.subtype };
+		if ((GetSPDIF(ac3) && ((subtype == MEDIASUBTYPE_DOLBY_AC3) || (subtype == MEDIASUBTYPE_WAVE_DOLBY_AC3)))
+				|| (GetSPDIF(dts) && ((subtype == MEDIASUBTYPE_DTS) || (subtype == MEDIASUBTYPE_DTS2)))
+				|| (GetSPDIF(ac3enc) && (wfe->nChannels > 2))) { // do not encode mono and stereo
 			*pmt = CreateMediaTypeSPDIF(wfe->nSamplesPerSec);
 			return S_OK;
 		}
-		if (GetSPDIF(eac3) && subtype == MEDIASUBTYPE_DOLBY_DDPLUS) {
+		if (GetSPDIF(eac3) && (subtype == MEDIASUBTYPE_DOLBY_DDPLUS)) {
 			*pmt = CreateMediaTypeHDMI(IEC61937_EAC3);
 			return S_OK;
 		}
-		if (GetSPDIF(truehd) && (subtype == MEDIASUBTYPE_DOLBY_TRUEHD || subtype == MEDIASUBTYPE_MLP)) {
+		if (GetSPDIF(truehd) && ((subtype == MEDIASUBTYPE_DOLBY_TRUEHD) || (subtype == MEDIASUBTYPE_MLP))) {
 			*pmt = CreateMediaTypeHDMI(IEC61937_TRUEHD);
 			return S_OK;
 		}
@@ -2284,16 +2262,16 @@ HRESULT CMpaDecFilter::GetMediaType(int iPosition, CMediaType* pmt)
 	MPCSampleFormat out_mpcsf;
 	DWORD out_samplerate;
 	WORD  out_channels;
-	DWORD out_layout = 0;
+	DWORD out_layout{ 0U };
 
-	AVCodecID codecID = m_FFAudioDec.GetCodecId();
+	const AVCodecID codecID{ m_FFAudioDec.GetCodecId() };
 	if (codecID != AV_CODEC_ID_NONE) {
 		out_mpcsf      = SelectOutputFormat(SamplefmtToMPC[m_FFAudioDec.GetSampleFmt()]);
 		out_samplerate = m_FFAudioDec.GetSampleRate();
 		out_channels   = m_FFAudioDec.GetChannels();
 		out_layout     = m_FFAudioDec.GetChannelMask();
 	} else {
-		if (wfe->wFormatTag == WAVE_FORMAT_PCM && wfe->wBitsPerSample > 16) {
+		if ((wfe->wFormatTag == WAVE_FORMAT_PCM) && (wfe->wBitsPerSample > 16)) {
 			out_mpcsf = SF_PCM32;
 		} else if (wfe->wFormatTag == WAVE_FORMAT_IEEE_FLOAT) {
 			out_mpcsf = SF_FLOAT;
@@ -2305,8 +2283,8 @@ HRESULT CMpaDecFilter::GetMediaType(int iPosition, CMediaType* pmt)
 		out_samplerate = wfe->nSamplesPerSec;
 		out_channels   = wfe->nChannels;
 
-		if (mt.subtype == MEDIASUBTYPE_DVD_LPCM_AUDIO && wfe->cbSize == 8) {
-			const DVDALPCMFORMAT* fmt = (DVDALPCMFORMAT*)wfe;
+		if ((mt.subtype == MEDIASUBTYPE_DVD_LPCM_AUDIO) && (wfe->cbSize == 8)) {
+			DVDALPCMFORMAT* const fmt{ reinterpret_cast<DVDALPCMFORMAT*>(const_cast<void*>(static_cast<const void*>(wfe))) };
 			if (fmt->GroupAssignment > 20) {
 				return E_FAIL;
 			}
@@ -2314,7 +2292,7 @@ HRESULT CMpaDecFilter::GetMediaType(int iPosition, CMediaType* pmt)
 			out_channels = CountBits(out_layout);
 		}
 		else if (mt.subtype == MEDIASUBTYPE_HDMV_LPCM_AUDIO) {
-			WAVEFORMATEX_HDMV_LPCM* wfelpcm = (WAVEFORMATEX_HDMV_LPCM*)mt.Format();
+			WAVEFORMATEX_HDMV_LPCM* const wfelpcm{ reinterpret_cast<WAVEFORMATEX_HDMV_LPCM*>(const_cast<void*>(static_cast<const void*>(mt.Format()))) };
 			out_layout = s_scmap_hdmv[wfelpcm->channel_conf].layout;
 		}
 
@@ -2328,8 +2306,7 @@ HRESULT CMpaDecFilter::GetMediaType(int iPosition, CMediaType* pmt)
 	return S_OK;
 }
 
-HRESULT CMpaDecFilter::SetMediaType(PIN_DIRECTION dir, const CMediaType *pmt)
-{
+[[nodiscard]] HRESULT CMpaDecFilter::SetMediaType(const PIN_DIRECTION dir, const CMediaType * const pmt){
 	if (dir == PINDIR_INPUT) {
 		if (m_FFAudioDec.GetCodecId() != AV_CODEC_ID_NONE) {
 			m_FFAudioDec.StreamFinish();
@@ -2338,7 +2315,7 @@ HRESULT CMpaDecFilter::SetMediaType(PIN_DIRECTION dir, const CMediaType *pmt)
 			m_AC3Enc.StreamFinish();
 		}
 
-		enum AVCodecID nCodecId = FindCodec(pmt->subtype);
+		enum AVCodecID nCodecId { FindCodec(pmt->subtype) };
 		if (nCodecId != AV_CODEC_ID_NONE) {
 			if (m_FFAudioDec.Init(nCodecId, &m_pInput->CurrentMediaType())) {
 				m_FFAudioDec.SetDRC(GetDynamicRangeControl());
@@ -2346,7 +2323,7 @@ HRESULT CMpaDecFilter::SetMediaType(PIN_DIRECTION dir, const CMediaType *pmt)
 				return VFW_E_TYPE_NOT_ACCEPTED;
 			}
 
-			if (nCodecId == AV_CODEC_ID_DTS || nCodecId == AV_CODEC_ID_TRUEHD || nCodecId == AV_CODEC_ID_MLP) {
+			if ((nCodecId == AV_CODEC_ID_DTS) || (nCodecId == AV_CODEC_ID_TRUEHD) || (nCodecId == AV_CODEC_ID_MLP)) {
 				m_faJitter.SetNumSamples(200);
 				m_JitterLimit = MAX_JITTER * 10;
 			} else {
@@ -2366,8 +2343,7 @@ HRESULT CMpaDecFilter::SetMediaType(PIN_DIRECTION dir, const CMediaType *pmt)
 	return __super::SetMediaType(dir, pmt);
 }
 
-HRESULT CMpaDecFilter::BreakConnect(PIN_DIRECTION dir)
-{
+[[nodiscard]] HRESULT CMpaDecFilter::BreakConnect(const PIN_DIRECTION dir) {
 	DLog(L"CMpaDecFilter::BreakConnect()");
 
 	if (dir == PINDIR_INPUT) {
@@ -2382,10 +2358,9 @@ HRESULT CMpaDecFilter::BreakConnect(PIN_DIRECTION dir)
 
 #ifdef REGISTER_FILTER
 
-STDMETHODIMP CMpaDecFilter::SetOutputFormat(MPCSampleFormat mpcsf, bool bEnable)
-{
+[[nodiscard]] STDMETHODIMP CMpaDecFilter::SetOutputFormat(const MPCSampleFormat mpcsf, const bool bEnable) {
 	CAutoLock cAutoLock(&m_csProps);
-	if (mpcsf >= 0 && mpcsf < sfcount) {
+	if ((mpcsf >= 0) && (mpcsf < sfcount)) {
 		m_bSampleFmt[mpcsf] = bEnable;
 	} else {
 		return E_INVALIDARG;
@@ -2394,10 +2369,10 @@ STDMETHODIMP CMpaDecFilter::SetOutputFormat(MPCSampleFormat mpcsf, bool bEnable)
 	return S_OK;
 }
 
-STDMETHODIMP_(bool) CMpaDecFilter::GetOutputFormat(MPCSampleFormat mpcsf)
+STDMETHODIMP_(bool) CMpaDecFilter::GetOutputFormat(const MPCSampleFormat mpcsf)
 {
 	CAutoLock cAutoLock(&m_csProps);
-	if (mpcsf >= 0 && mpcsf < sfcount) {
+	if ((mpcsf >= 0) && (mpcsf < sfcount)) {
 		return m_bSampleFmt[mpcsf];
 	}
 	return false;
@@ -2405,20 +2380,18 @@ STDMETHODIMP_(bool) CMpaDecFilter::GetOutputFormat(MPCSampleFormat mpcsf)
 
 #else
 
-STDMETHODIMP CMpaDecFilter::SetOutputFormat(MPCSampleFormat mpcsf, bool bEnable)
-{
+[[nodiscard]] STDMETHODIMP CMpaDecFilter::SetOutputFormat([[maybe_unused]] const MPCSampleFormat mpcsf, [[maybe_unused]] const bool bEnable) {
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP_(bool) CMpaDecFilter::GetOutputFormat(MPCSampleFormat mpcsf)
+STDMETHODIMP_(bool) CMpaDecFilter::GetOutputFormat([[maybe_unused]] const MPCSampleFormat mpcsf)
 {
 	return true;
 }
 
 #endif
 
-STDMETHODIMP CMpaDecFilter::SetAVSyncCorrection(bool bAVSync)
-{
+[[nodiscard]] STDMETHODIMP CMpaDecFilter::SetAVSyncCorrection(const bool bAVSync) {
 	CAutoLock cAutoLock(&m_csProps);
 	m_bAVSync = bAVSync;
 
@@ -2432,8 +2405,7 @@ STDMETHODIMP_(bool) CMpaDecFilter::GetAVSyncCorrection()
 	return m_bAVSync;
 }
 
-STDMETHODIMP CMpaDecFilter::SetDynamicRangeControl(bool bDRC)
-{
+[[nodiscard]] STDMETHODIMP CMpaDecFilter::SetDynamicRangeControl(const bool bDRC) {
 	CAutoLock cAutoLock(&m_csProps);
 	m_bDRC = bDRC;
 
@@ -2449,10 +2421,10 @@ STDMETHODIMP_(bool) CMpaDecFilter::GetDynamicRangeControl()
 	return m_bDRC;
 }
 
-STDMETHODIMP CMpaDecFilter::SetSPDIF(enctype et, bool bSPDIF)
+STDMETHODIMP CMpaDecFilter::SetSPDIF(const enctype et, const bool bSPDIF)
 {
 	CAutoLock cAutoLock(&m_csProps);
-	if (et < 0 || et >= etcount) {
+	if ((et < 0) || (et >= etcount)) {
 		return E_INVALIDARG;
 	}
 
@@ -2460,21 +2432,20 @@ STDMETHODIMP CMpaDecFilter::SetSPDIF(enctype et, bool bSPDIF)
 	return S_OK;
 }
 
-STDMETHODIMP_(bool) CMpaDecFilter::GetSPDIF(enctype et)
+STDMETHODIMP_(bool) CMpaDecFilter::GetSPDIF(const enctype et)
 {
 	CAutoLock cAutoLock(&m_csProps);
-	if (et < 0 || et >= etcount) {
+	if ((et < 0) || (et >= etcount)) {
 		return false;
 	}
-	if (et == dtshd && !m_bSPDIF[dts]) {
+	if ((et == dtshd) && !m_bSPDIF[dts]) {
 		return false;
 	}
 
 	return m_bSPDIF[et];
 }
 
-STDMETHODIMP CMpaDecFilter::SaveSettings()
-{
+[[nodiscard]] STDMETHODIMP CMpaDecFilter::SaveSettings() {
 	CAutoLock cAutoLock(&m_csProps);
 
 #ifdef REGISTER_FILTER
@@ -2494,7 +2465,7 @@ STDMETHODIMP CMpaDecFilter::SaveSettings()
 		key.SetDWORDValue(OPTION_SPDIF_ac3enc, m_bSPDIF[ac3enc]);
 	}
 #else
-	CProfile& profile = AfxGetProfile();
+	CProfile& profile{ AfxGetProfile() };
 	profile.WriteBool(OPT_SECTION_MpaDec, OPTION_AVSYNC, m_bAVSync);
 	profile.WriteBool(OPT_SECTION_MpaDec, OPTION_DRC, m_bDRC);
 	profile.WriteBool(OPT_SECTION_MpaDec, OPTION_SPDIF_ac3, m_bSPDIF[ac3]);
@@ -2508,8 +2479,7 @@ STDMETHODIMP CMpaDecFilter::SaveSettings()
 	return S_OK;
 }
 
-static const char* SampleFormatToStringA(SampleFormat sf)
-{
+[[nodiscard]] static const char* SampleFormatToStringA(const SampleFormat sf) {
 	switch (sf) {
 		case SAMPLE_FMT_U8:
 		case SAMPLE_FMT_U8P:
@@ -2533,7 +2503,7 @@ static const char* SampleFormatToStringA(SampleFormat sf)
 	return nullptr;
 }
 
-STDMETHODIMP_(CString) CMpaDecFilter::GetInformation(MPCAInfo index)
+STDMETHODIMP_(CString) CMpaDecFilter::GetInformation(const MPCAInfo index)
 {
 	CAutoLock cAutoLock(&m_csProps);
 	CString infostr;
@@ -2546,14 +2516,14 @@ STDMETHODIMP_(CString) CMpaDecFilter::GetInformation(MPCAInfo index)
 
 	if (index == AINFO_DecoderInfo) {
 		// Input
-		DWORD samplerate = 0;
-		WORD channels = 0;
-		DWORD layout = 0;
+		DWORD samplerate{ 0U };
+		WORD channels{ 0U };
+		DWORD layout{ 0U };
 
-		const AVCodecID codecId = m_FFAudioDec.GetCodecId();
+		const AVCodecID codecId{ m_FFAudioDec.GetCodecId() };
 
 		if (codecId != AV_CODEC_ID_NONE) {
-			LPCSTR codecName = m_FFAudioDec.GetCodecName();
+			LPCSTR codecName{ m_FFAudioDec.GetCodecName() };
 
 			if (codecId == AV_CODEC_ID_DTS) {
 				if (m_DTSHDProfile != 0) {
@@ -2592,7 +2562,7 @@ STDMETHODIMP_(CString) CMpaDecFilter::GetInformation(MPCAInfo index)
 			}
 
 			infostr.Format(L"Codec: %hs", codecName);
-			const WORD bitdeph = m_FFAudioDec.GetCoddedBitdepth();
+			const WORD bitdeph{ static_cast<WORD>(m_FFAudioDec.GetCoddedBitdepth()) };
 			if (bitdeph) {
 				infostr.AppendFormat(L", %u-bit", bitdeph);
 			}
@@ -2602,9 +2572,9 @@ STDMETHODIMP_(CString) CMpaDecFilter::GetInformation(MPCAInfo index)
 			layout = m_FFAudioDec.GetChannelMask();
 		}
 		else if (m_pInput->CurrentMediaType().IsValid()) {
-			const GUID& subtype = m_pInput->CurrentMediaType().subtype;
+			const GUID& subtype{ m_pInput->CurrentMediaType().subtype };
 			infostr = L"Input: ";
-			bool enable_bitdeph = true;
+			bool enable_bitdeph{ true };
 			if (subtype == MEDIASUBTYPE_DVD_LPCM_AUDIO) {
 				infostr += L"DVD LPCM";
 			}
@@ -2617,15 +2587,15 @@ STDMETHODIMP_(CString) CMpaDecFilter::GetInformation(MPCAInfo index)
 			else if (subtype == MEDIASUBTYPE_PS2_ADPCM) {
 				infostr += L"PS2 ADPCM";
 			}
-			else if (subtype == MEDIASUBTYPE_PCM_NONE
-					|| subtype == MEDIASUBTYPE_PCM_RAW
-					|| subtype == MEDIASUBTYPE_PCM_TWOS
-					|| subtype == MEDIASUBTYPE_PCM_SOWT
-					|| subtype == MEDIASUBTYPE_PCM_IN24
-					|| subtype == MEDIASUBTYPE_PCM_IN32
-					|| subtype == MEDIASUBTYPE_PCM_FL32
-					|| subtype == MEDIASUBTYPE_PCM_FL64
-					|| subtype == MEDIASUBTYPE_IEEE_FLOAT) {
+			else if ((subtype == MEDIASUBTYPE_PCM_NONE)
+					|| (subtype == MEDIASUBTYPE_PCM_RAW)
+					|| (subtype == MEDIASUBTYPE_PCM_TWOS)
+					|| (subtype == MEDIASUBTYPE_PCM_SOWT)
+					|| (subtype == MEDIASUBTYPE_PCM_IN24)
+					|| (subtype == MEDIASUBTYPE_PCM_IN32)
+					|| (subtype == MEDIASUBTYPE_PCM_FL32)
+					|| (subtype == MEDIASUBTYPE_PCM_FL64)
+					|| (subtype == MEDIASUBTYPE_IEEE_FLOAT)) {
 				infostr += L"PCM";
 			}
 			else {
@@ -2634,12 +2604,12 @@ STDMETHODIMP_(CString) CMpaDecFilter::GetInformation(MPCAInfo index)
 				infostr += GetCodecDescriptorName(FindCodec(subtype));
 			}
 
-			if (WAVEFORMATEX* wfein = (WAVEFORMATEX*)m_pInput->CurrentMediaType().Format()) {
+			if (WAVEFORMATEX* wfein{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(m_pInput->CurrentMediaType().Format()))) }) {
 				if (enable_bitdeph) {
 					infostr.AppendFormat(L", %u-bit", wfein->wBitsPerSample);
-					if (subtype == MEDIASUBTYPE_PCM_FL32
-						|| subtype == MEDIASUBTYPE_PCM_FL64
-						|| subtype == MEDIASUBTYPE_IEEE_FLOAT) {
+					if ((subtype == MEDIASUBTYPE_PCM_FL32)
+						|| (subtype == MEDIASUBTYPE_PCM_FL64)
+						|| (subtype == MEDIASUBTYPE_IEEE_FLOAT)) {
 						infostr += L" float";
 					}
 				}
@@ -2656,10 +2626,10 @@ STDMETHODIMP_(CString) CMpaDecFilter::GetInformation(MPCAInfo index)
 			infostr.AppendFormat(L"Sample rate: %u Hz\r\n", samplerate);
 		}
 		if (channels) {
-			if (channels > 2 && layout) {
-				const char* spks[] = { "L", "R", "C", "LFE", "BL", "BR", "FLC", "FRC", "BC", "SL", "SR", "TC" };
+			if ((channels > 2) && layout) {
+				const std::array<const char*, 12U> spks{ "L", "R", "C", "LFE", "BL", "BR", "FLC", "FRC", "BC", "SL", "SR", "TC" };
 				CStringA str;
-				for (unsigned i = 0; i < std::size(spks); i++) {
+				for (unsigned i{ 0U }; i < std::size(spks); ++i) {
 					if (layout & (1 << i)) {
 						if (str.GetLength()) {
 							str.Append(",");
@@ -2667,9 +2637,9 @@ STDMETHODIMP_(CString) CMpaDecFilter::GetInformation(MPCAInfo index)
 						str.Append(spks[i]);
 					}
 				}
-				BYTE lfe = 0;
+				BYTE lfe{ 0U };
 				if (layout & SPEAKER_LOW_FREQUENCY) {
-					channels--;
+					--channels;
 					lfe = 1;
 				}
 				infostr.AppendFormat(L"Channels: %u.%u  [%hs]\r\n", channels, lfe, str);
@@ -2685,16 +2655,16 @@ STDMETHODIMP_(CString) CMpaDecFilter::GetInformation(MPCAInfo index)
 			infostr.AppendFormat(L" %hs", SampleFormatToStringA(m_InternalSampleFormat));
 		}
 
-		if (WAVEFORMATEX* wfeout = (WAVEFORMATEX*)m_pOutput->CurrentMediaType().Format()) {
-			const GUID& subtype = m_pOutput->CurrentMediaType().subtype;
-			bool outPCM = false;
+		if (WAVEFORMATEX* wfeout{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(m_pOutput->CurrentMediaType().Format()))) }) {
+			const GUID& subtype{ m_pOutput->CurrentMediaType().subtype };
+			bool outPCM{ false };
 
 			if (subtype == MEDIASUBTYPE_PCM) {
 				switch (wfeout->wFormatTag) {
 				case WAVE_FORMAT_DOLBY_AC3_SPDIF:
 					{
-						enum AVCodecID nCodecId = m_FFAudioDec.GetCodecId();
-						CString codec = L"AC3";
+						enum AVCodecID nCodecId { m_FFAudioDec.GetCodecId() };
+						CString codec{ L"AC3" };
 						if (nCodecId == AV_CODEC_ID_DTS) {
 							codec = L"DTS";
 						}
@@ -2703,7 +2673,7 @@ STDMETHODIMP_(CString) CMpaDecFilter::GetInformation(MPCAInfo index)
 					}
 					break;
 				case WAVE_FORMAT_EXTENSIBLE: {
-					WAVEFORMATEXTENSIBLE* wfexout = (WAVEFORMATEXTENSIBLE*)wfeout;
+					WAVEFORMATEXTENSIBLE* const wfexout{ reinterpret_cast<WAVEFORMATEXTENSIBLE*>(const_cast<void*>(static_cast<const void*>(wfeout))) };
 
 					if (wfexout->SubFormat == KSDATAFORMAT_SUBTYPE_PCM) {
 						outPCM = true;
@@ -2732,7 +2702,7 @@ STDMETHODIMP_(CString) CMpaDecFilter::GetInformation(MPCAInfo index)
 			}
 
 			if (outPCM) {
-				const char* outsf = SampleFormatToStringA(GetSampleFormat(wfeout));
+				const char* const outsf{ SampleFormatToStringA(GetSampleFormat(wfeout)) };
 				if (outsf != SampleFormatToStringA(m_InternalSampleFormat)) {
 					infostr.AppendFormat(L" -> %hs", outsf);
 				}
@@ -2748,22 +2718,20 @@ STDMETHODIMP_(CString) CMpaDecFilter::GetInformation(MPCAInfo index)
 
 // ISpecifyPropertyPages2
 
-STDMETHODIMP CMpaDecFilter::GetPages(CAUUID* pPages)
-{
+[[nodiscard]] STDMETHODIMP CMpaDecFilter::GetPages(CAUUID* const pPages){
 	CheckPointer(pPages, E_POINTER);
 
-	HRESULT hr = S_OK;
+	const HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 	pPages->cElems = 1;
-	pPages->pElems = (GUID*)CoTaskMemAlloc(sizeof(GUID) * pPages->cElems);
+	pPages->pElems = reinterpret_cast<GUID*>(const_cast<void*>(static_cast<const void*>(::CoTaskMemAlloc(sizeof(GUID) * pPages->cElems))));
 	CheckPointer(pPages->pElems, E_OUTOFMEMORY);
 	pPages->pElems[0] = __uuidof(CMpaDecSettingsWnd);
 
 	return hr;
 }
 
-STDMETHODIMP CMpaDecFilter::CreatePage(const GUID& guid, IPropertyPage** ppPage)
-{
+[[nodiscard]] STDMETHODIMP CMpaDecFilter::CreatePage(const GUID& guid, IPropertyPage** const ppPage){
 	CheckPointer(ppPage, E_POINTER);
 
 	if (*ppPage != nullptr) {
@@ -2781,34 +2749,32 @@ STDMETHODIMP CMpaDecFilter::CreatePage(const GUID& guid, IPropertyPage** ppPage)
 
 // IExFilterConfig
 
-STDMETHODIMP CMpaDecFilter::Flt_GetInt64(LPCSTR field, __int64 *value)
-{
+[[nodiscard]] STDMETHODIMP CMpaDecFilter::Flt_GetInt64(const LPCSTR field, __int64 * const value){
 	CheckPointer(value, E_POINTER);
 
-	if (!strcmp(field, "version")) {
-		*value  = ((uint64_t)MPC_VERSION_MAJOR << 48)
-			| ((uint64_t)MPC_VERSION_MINOR << 32)
-			| ((uint64_t)MPC_VERSION_PATCH << 16)
-			| ((uint64_t)MPC_VERSION_REV);
+	if (!std::strcmp(field, "version")) {
+		*value  = (static_cast<std::uint64_t>(MPC_VERSION_MAJOR) << 48)
+			| (static_cast<std::uint64_t>(MPC_VERSION_MINOR) << 32)
+			| (static_cast<std::uint64_t>(MPC_VERSION_PATCH) << 16)
+			| (static_cast<std::uint64_t>(MPC_VERSION_REV));
 		return S_OK;
 	}
 
 	return E_INVALIDARG;
 }
 
-STDMETHODIMP CMpaDecFilter::Flt_SetBool(LPCSTR field, bool value)
-{
-	if (strcmp(field, "stereodownmix") == 0) {
+[[nodiscard]] STDMETHODIMP CMpaDecFilter::Flt_SetBool(const LPCSTR field, const bool value) {
+	if (std::strcmp(field, "stereodownmix") == 0) {
 		m_FFAudioDec.SetStereoDownmix(value);
 		return S_OK;
 	}
 
-	if (strcmp(field, "check_bitstream") == 0) {
+	if (std::strcmp(field, "check_bitstream") == 0) {
 		if (value) {
 			CAutoLock cAutoLock(&m_csReceive);
 
 			m_bNeedBitstreamCheck = TRUE;
-			ZeroMemory(m_bBitstreamSupported, sizeof(m_bBitstreamSupported));
+			m_bBitstreamSupported.fill(false);
 		}
 
 		return S_OK;

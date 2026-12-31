@@ -19,38 +19,41 @@
  */
 
 #include "stdafx.h"
+#include <array>
+#include <cstdint>
+#include <cstddef>
+
 #include "MPC8File.h"
 #include "DSUtil/std_helper.h"
 
 #define MPCTAG(a, b) ((a) | ((b) << 8))
 
-static constexpr auto MPCTAG_STREAMHDR   = MPCTAG('S', 'H');
-static constexpr auto MPCTAG_STREAMEND   = MPCTAG('S', 'E');
+static constexpr auto MPCTAG_STREAMHDR{ MPCTAG('S', 'H') };
+static constexpr auto MPCTAG_STREAMEND{ MPCTAG('S', 'E') };
 
-static constexpr auto MPCTAG_SEEKTBLOFF  = MPCTAG('S', 'O');
-static constexpr auto MPCTAG_SEEKTABLE   = MPCTAG('S', 'T');
-static constexpr auto MPCTAG_CHAPTERS    = MPCTAG('C', 'T');
+static constexpr auto MPCTAG_SEEKTBLOFF{ MPCTAG('S', 'O') };
+static constexpr auto MPCTAG_SEEKTABLE{ MPCTAG('S', 'T') };
+static constexpr auto MPCTAG_CHAPTERS{ MPCTAG('C', 'T') };
 
-static constexpr auto MPCTAG_AUDIOPACKET = MPCTAG('A', 'P');
+static constexpr auto MPCTAG_AUDIOPACKET{ MPCTAG('A', 'P') };
 
 //
 // CMPC8File
 //
 
 CMPC8File::CMPC8File()
-	: CAudioFile()
+	: CAudioFile{}
 {
 	m_bitdepth = 16;
 	m_subtype = MEDIASUBTYPE_MPC8;
 	m_wFormatTag = 0x504D;
 }
 
-void CMPC8File::SetProperties(IBaseFilter* pBF)
-{
+void CMPC8File::SetProperties(IBaseFilter* const pBF){
 	__super::SetProperties(pBF);
 
 	if (!m_chapters.empty()) {
-		if (CComQIPtr<IDSMChapterBag> pCB = pBF) {
+		if (CComQIPtr<IDSMChapterBag> pCB{ pBF }) {
 			pCB->ChapRemoveAll();
 			for (const auto& chap : m_chapters) {
 				pCB->ChapAppend(chap.rt, chap.name);
@@ -59,20 +62,19 @@ void CMPC8File::SetProperties(IBaseFilter* pBF)
 	}
 }
 
-HRESULT CMPC8File::Open(CBaseSplitterFile* pFile, const int headerpos)
-{
+[[nodiscard]] HRESULT CMPC8File::Open(CBaseSplitterFile* const pFile, const int headerpos) {
 	m_pFile = pFile;
 	m_pFile->Seek(headerpos);
 	m_header_pos = headerpos;
 	m_startpos = -1;
 
-	DWORD id = 0;
-	if (m_pFile->ByteRead(&id, 4) != S_OK || id != FCC('MPCK')) {
+	DWORD id{ 0U };
+	if ((m_pFile->ByteRead(&id, 4) != S_OK) || (id != FCC('MPCK'))) {
 		return E_FAIL;
 	}
 
-	uint64_t seek_table_pos = 0;
-	uint64_t seek_table_size = 0;
+	std::uint64_t seek_table_pos{ 0U };
+	[[maybe_unused]] const std::uint64_t seek_table_size{ 0U };
 
 	for (;;) {
 		chunk_t chunk;
@@ -81,10 +83,10 @@ HRESULT CMPC8File::Open(CBaseSplitterFile* pFile, const int headerpos)
 		}
 
 		DLog(L"CMPC8File::Open() : read '%c%c' chunk",
-			WCHAR((chunk.id >> 0) & 0xff),
-			WCHAR((chunk.id >> 8) & 0xff));
+			static_cast<WCHAR>((chunk.id >> 0) & 0xff),
+			static_cast<WCHAR>((chunk.id >> 8) & 0xff));
 
-		const auto pos = m_pFile->GetPos();
+		const auto pos{ m_pFile->GetPos() };
 
 		switch (chunk.id) {
 			case MPCTAG_STREAMHDR:
@@ -109,13 +111,13 @@ HRESULT CMPC8File::Open(CBaseSplitterFile* pFile, const int headerpos)
 		m_pFile->Seek(pos + chunk.size);
 	}
 
-	if (!seek_table_pos || m_startpos < 0) {
+	if (!seek_table_pos || (m_startpos < 0)) {
 		return E_FAIL;
 	}
 
 	m_endpos = m_pFile->GetLength();
 
-	size_t tag_size;
+	std::size_t tag_size;
 	if (ReadApeTag(tag_size)) {
 		m_endpos -= tag_size;
 	}
@@ -130,10 +132,9 @@ HRESULT CMPC8File::Open(CBaseSplitterFile* pFile, const int headerpos)
 	return S_OK;
 }
 
-uint64_t CMPC8File::ReadVarLen()
-{
-	uint64_t ret = 0;
-	uint8_t tmp;
+[[nodiscard]] std::uint64_t CMPC8File::ReadVarLen() {
+	std::uint64_t ret{ 0U };
+	std::uint8_t tmp;
 	do {
 		tmp = m_pFile->BitRead(8);
 		ret = (ret << 7) + (tmp & 0x7f);
@@ -142,18 +143,16 @@ uint64_t CMPC8File::ReadVarLen()
 	return ret;
 }
 
-int32_t CMPC8File::ReadGolomb(const int bits)
-{
-	int32_t n = -1;
-	for (uint8_t b = 0; !b; n++) {
-		b = (uint8_t)m_pFile->BitRead(1);
+[[nodiscard]] std::int32_t CMPC8File::ReadGolomb(const int bits) {
+	std::int32_t n{ -1 };
+	for (std::uint8_t b{ 0U }; !b; ++n) {
+		b = static_cast<std::uint8_t>(m_pFile->BitRead(1));
 	}
 
 	return (n << bits) + m_pFile->BitRead(bits);
 }
 
-bool CMPC8File::ReadChunkHeader(chunk_t& chunk)
-{
+[[nodiscard]] bool CMPC8File::ReadChunkHeader(chunk_t& chunk) {
 	chunk.pos = m_pFile->GetPos();
 
 	if (m_pFile->ByteRead(&chunk.id, 2) != S_OK) {
@@ -162,7 +161,7 @@ bool CMPC8File::ReadChunkHeader(chunk_t& chunk)
 
 	chunk.size = ReadVarLen();
 
-	const uint64_t chunk_header_size = m_pFile->GetPos() - chunk.pos;
+	const std::uint64_t chunk_header_size{ static_cast<std::uint64_t>(m_pFile->GetPos() - chunk.pos) };
 	if (chunk.size < chunk_header_size) {
 		return false;
 	}
@@ -171,11 +170,10 @@ bool CMPC8File::ReadChunkHeader(chunk_t& chunk)
 	return true;
 }
 
-static const int freq[] = { 44100, 48000, 37800, 32000 };
-bool CMPC8File::ReadStreamHeader()
-{
+static const std::array<int, 4U> freq{ 44100, 48000, 37800, 32000 };
+[[nodiscard]] bool CMPC8File::ReadStreamHeader() {
 	m_pFile->Skip(4); // CRC
-	const uint8_t ver = m_pFile->BitRead(8);
+	const std::uint8_t ver{ static_cast<std::uint8_t>(m_pFile->BitRead(8)) };
 	if (ver != 8) {
 		DLog(L"CMPC8File::ReadStreamHeader() : wrong %u version", ver);
 		return false;
@@ -190,7 +188,7 @@ bool CMPC8File::ReadStreamHeader()
 	}
 
 	m_channels = (m_extradata[1] >> 4) + 1;
-	const unsigned samplerateidx = m_extradata[0] >> 5u;
+	const unsigned samplerateidx{ static_cast<unsigned>(m_extradata[0] >> 5u) };
 	if (samplerateidx >= std::size(freq)) {
 		return false;
 	}
@@ -203,25 +201,24 @@ bool CMPC8File::ReadStreamHeader()
 	return true;
 }
 
-bool CMPC8File::ReadSeekTable()
-{
+[[nodiscard]] bool CMPC8File::ReadSeekTable() {
 	chunk_t chunk;
-	if (!ReadChunkHeader(chunk) || chunk.id != MPCTAG_SEEKTABLE) {
+	if (!ReadChunkHeader(chunk) || (chunk.id != MPCTAG_SEEKTABLE)) {
 		return false;
 	}
-	const auto pos = m_pFile->GetPos();
+	const auto pos{ m_pFile->GetPos() };
 
-	uint64_t size = ReadVarLen();
+	const std::uint64_t size{ static_cast<std::uint64_t>(ReadVarLen()) };
 	m_seek_pwr = m_block_pwr + m_pFile->BitRead(4);
-	if (size < 2 || size > (1 + m_samples / (1152ull << m_seek_pwr))) {
+	if ((size < 2) || (size > (1 + m_samples / (1152ull << m_seek_pwr)))) {
 		return false;
 	}
 	m_index.resize(size);
 
 	m_index[0] = ReadVarLen() + m_header_pos;
 	m_index[1] = ReadVarLen() + m_header_pos;
-	for (unsigned i = 2; i < size; i++) {
-		int32_t code = ReadGolomb(12);
+	for (unsigned i{ 2U }; i < size; ++i) {
+		std::int32_t code{ static_cast<std::int32_t>(ReadGolomb(12)) };
 		if (code & 1) {
 			code = -(code & ~1);
 		}
@@ -232,7 +229,7 @@ bool CMPC8File::ReadSeekTable()
 
 	for (;;) {
 		chunk_t chunk;
-		if (!ReadChunkHeader(chunk) || chunk.id != MPCTAG_CHAPTERS) {
+		if (!ReadChunkHeader(chunk) || (chunk.id != MPCTAG_CHAPTERS)) {
 			break;
 		}
 
@@ -242,31 +239,30 @@ bool CMPC8File::ReadSeekTable()
 	return true;
 }
 
-void CMPC8File::ReadChapter(const uint64_t size)
-{
-	const auto pos = m_pFile->GetPos();
-	const auto end = m_pFile->GetPos() + size;
+void CMPC8File::ReadChapter(const std::uint64_t size) {
+	[[maybe_unused]] const auto pos{ m_pFile->GetPos() };
+	const auto end{ m_pFile->GetPos() + size };
 
-	auto offset = ReadVarLen();
+	const auto offset{ ReadVarLen() };
 	m_pFile->BitRead(16); m_pFile->BitRead(16);
 
-	const auto footer_size = APE_TAG_FOOTER_BYTES - 8;
-	if (uint64_t(m_pFile->GetPos() + footer_size) >= end) {
+	const auto footer_size{ APE_TAG_FOOTER_BYTES - 8 };
+	if (static_cast<std::uint64_t>(m_pFile->GetPos() + footer_size) >= end) {
 		m_pFile->Seek(end);
 		return;
 	}
-	const auto buf_size = end - m_pFile->GetPos();
-	std::unique_ptr<BYTE[]> ptr(new(std::nothrow) BYTE[buf_size]);
-	if (ptr && m_pFile->ByteRead(ptr.get(), buf_size) == S_OK) {
+	const auto buf_size{ end - m_pFile->GetPos() };
+	const std::unique_ptr<BYTE[]> ptr{new(std::nothrow) BYTE[buf_size]};
+	if (ptr && (m_pFile->ByteRead(ptr.get(), buf_size) == S_OK)) {
 		CAPEChapters APEChapters;
 		if (APEChapters.ReadFooter(ptr.get(), footer_size) && APEChapters.GetTagSize()) {
-			const auto tag_size = APEChapters.GetTagSize();
-			if (tag_size == (buf_size - footer_size) && APEChapters.ReadTags(ptr.get() + footer_size, tag_size)) {
+			const auto tag_size{ APEChapters.GetTagSize() };
+			if ((tag_size == (buf_size - footer_size)) && APEChapters.ReadTags(ptr.get() + footer_size, tag_size)) {
 				CStringW track, title;
 				for (const auto& [key, desc, value] : APEChapters.TagItems) {
 					std::visit(overloaded{
 						[&](const CStringW& tagValue) {
-							CStringW tagKey(key); tagKey.MakeLower();
+							CStringW tagKey{key}; tagKey.MakeLower();
 							if (tagKey == L"track") {
 								track = std::get<CStringW>(value);
 							} else if (tagKey == L"title") {
@@ -287,7 +283,7 @@ void CMPC8File::ReadChapter(const uint64_t size)
 				}
 
 				if (!chapterTitle.IsEmpty()) {
-					const auto rt = llMulDiv(UNITS, offset, m_samplerate, 0);
+					const auto rt{ llMulDiv(UNITS, offset, m_samplerate, 0) };
 					m_chapters.emplace_back(chapterTitle, rt);
 				}
 			}
@@ -297,45 +293,44 @@ void CMPC8File::ReadChapter(const uint64_t size)
 	m_pFile->Seek(end);
 }
 
-REFERENCE_TIME CMPC8File::Seek(REFERENCE_TIME rt)
-{
-	if (rt <= 0) {
+[[nodiscard]] REFERENCE_TIME CMPC8File::Seek(const REFERENCE_TIME rt) {
+	REFERENCE_TIME seekTime{ rt };
+	if (seekTime <= 0) {
 		m_currentframe = 0;
 		m_pFile->Seek(m_index.front());
 		return 0;
 	}
 
-	const auto pos = llMulDiv(rt, m_samplerate, UNITS, 0);
-	uint32_t index = (pos / m_framesamples) >> (m_seek_pwr - m_block_pwr);
+	const auto pos{ llMulDiv(seekTime, m_samplerate, UNITS, 0) };
+	std::uint32_t index{ static_cast<std::uint32_t>((pos / m_framesamples) >> (m_seek_pwr - m_block_pwr)) };
 	if (index >= m_index.size()) {
 		index = m_index.size() - 1;
 	}
 
 	m_pFile->Seek(m_index[index]);
 	m_currentframe = index << (m_seek_pwr - m_block_pwr);
-	rt = llMulDiv(UNITS, m_currentframe * m_framesamples, m_samplerate, 0);
+	seekTime = llMulDiv(UNITS, m_currentframe * m_framesamples, m_samplerate, 0);
 
-	return rt;
+	return seekTime;
 }
 
-int CMPC8File::GetAudioFrame(CPacket* packet, REFERENCE_TIME rtStart)
-{
+[[nodiscard]] int CMPC8File::GetAudioFrame(CPacket* const packet, const REFERENCE_TIME rtStart) {
 	for (;;) {
 		chunk_t chunk;
 		if (!ReadChunkHeader(chunk)) {
 			return 0;
 		}
 
-		const auto pos = m_pFile->GetPos();
+		const auto pos{ m_pFile->GetPos() };
 		switch (chunk.id) {
 			case MPCTAG_STREAMEND:
 				return 0;
 			case MPCTAG_AUDIOPACKET:
 				packet->rtStart = llMulDiv(UNITS, m_currentframe * m_framesamples, m_samplerate, 0);
-				m_currentframe++;
+				++m_currentframe;
 				packet->rtStop = llMulDiv(UNITS, m_currentframe * m_framesamples, m_samplerate, 0);
 
-				if (!packet->SetCount(chunk.size) || m_pFile->ByteRead(packet->data(), chunk.size) != S_OK) {
+				if ((!packet->SetCount(chunk.size)) || (m_pFile->ByteRead(packet->data(), chunk.size) != S_OK)) {
 					return 0;
 				}
 

@@ -20,21 +20,25 @@
 
 #pragma once
 
+#include <cstdint>
+#include <cstddef>
+
+
 #include <stdint.h>
 
 #define INT24_MAX       8388607
 #define INT24_MIN     (-8388608)
 
-void gain_uint8 (const double factor, const size_t allsamples, uint8_t* pData);
-void gain_int16 (const double factor, const size_t allsamples, int16_t* pData);
-void gain_int24 (const double factor, const size_t allsamples, BYTE*    pData);
-void gain_int32 (const double factor, const size_t allsamples, int32_t* pData);
-void gain_float (const double factor, const size_t allsamples, float*   pData);
-void gain_double(const double factor, const size_t allsamples, double*  pData);
+void gain_uint8(const double factor, const std::size_t allsamples, std::uint8_t* const pData);
+void gain_int16(const double factor, const std::size_t allsamples, std::int16_t* const pData);
+void gain_int24(const double factor, const std::size_t allsamples, BYTE* const pData);
+void gain_int32(const double factor, const std::size_t allsamples, std::int32_t* const pData);
+void gain_float(const double factor, const std::size_t allsamples, float* const pData);
+void gain_double(const double factor, const std::size_t allsamples, double* const pData);
 
-double get_max_peak_uint8 (uint8_t* pData, const size_t allsamples);
-double get_max_peak_int16 (int16_t* pData, const size_t allsamples);
-double get_max_peak_int24 (BYTE*    pData, const size_t allsamples);
-double get_max_peak_int32 (int32_t* pData, const size_t allsamples);
-double get_max_peak_float (float*   pData, const size_t allsamples);
-double get_max_peak_double(double*  pData, const size_t allsamples);
+[[nodiscard]] double get_max_peak_uint8(const std::uint8_t* const pData, const std::size_t allsamples);
+[[nodiscard]] double get_max_peak_int16(const std::int16_t* const pData, const std::size_t allsamples);
+[[nodiscard]] double get_max_peak_int24(const BYTE* const pData, const std::size_t allsamples);
+[[nodiscard]] double get_max_peak_int32(const std::int32_t* const pData, const std::size_t allsamples);
+[[nodiscard]] double get_max_peak_float(const float* const pData, const std::size_t allsamples);
+[[nodiscard]] double get_max_peak_double(const double* const pData, const std::size_t allsamples);

@@ -3,6 +3,10 @@
 */
 
 #include "stdafx.h"
+#include <array>
+#include <cstring>
+#include <cstddef>
+
 
 #include "entities.h"
 
@@ -13,7 +17,7 @@
 
 #define UNICODE_MAX 0x10FFFFul
 
-static const char *const NAMED_ENTITIES[][2] = {
+static const std::array<std::array<const char*, 2U>, 253U> NAMED_ENTITIES{{
 	{ "AElig;", "Æ" },
 	{ "Aacute;", "Á" },
 	{ "Acirc;", "Â" },
@@ -267,79 +271,76 @@ static const char *const NAMED_ENTITIES[][2] = {
 	{ "zeta;", "ζ" },
 	{ "zwj;", "\xE2\x80\x8D" },
 	{ "zwnj;", "\xE2\x80\x8C" }
-};
+}};
 
-static int cmp(const void *key, const void *value)
-{
-	return strncmp((const char *)key, *(const char *const *)value,
-		strlen(*(const char *const *)value));
+[[nodiscard]] static int cmp(const void * const key, const void * const value){
+	return std::strncmp(reinterpret_cast<const char *>(const_cast<void*>(static_cast<const void*>(key))), *(const char *const *)value,
+		std::strlen(*(const char *const *)value));
 }
 
-static const char *get_named_entity(const char *name)
+static const char *get_named_entity(const char * const name)
 {
-	const char *const *entity = (const char *const *)bsearch(name,
-		NAMED_ENTITIES, sizeof NAMED_ENTITIES / sizeof *NAMED_ENTITIES,
-		sizeof *NAMED_ENTITIES, cmp);
+	const char *const *entity = static_cast<const char *const *>(std::bsearch(name,
+		NAMED_ENTITIES.data(), NAMED_ENTITIES.size(),
+		sizeof(NAMED_ENTITIES[0]), cmp));
 
-	return entity ? entity[1] : NULL;
+	return entity ? entity[1] : nullptr;
 }
 
-static size_t putc_utf8(unsigned long cp, char *buffer)
-{
-	unsigned char *bytes = (unsigned char *)buffer;
+[[nodiscard]] static std::size_t putc_utf8(const unsigned long cp, char * const buffer){
+	unsigned char *bytes = reinterpret_cast<unsigned char *>(const_cast<void*>(static_cast<const void*>(buffer)));
 
 	if(cp <= 0x007Ful)
 	{
-		bytes[0] = (unsigned char)cp;
+		bytes[0] = static_cast<unsigned char>(cp);
 		return 1;
 	}
 
 	if(cp <= 0x07FFul)
 	{
-		bytes[1] = (unsigned char)((2 << 6) | (cp & 0x3F));
-		bytes[0] = (unsigned char)((6 << 5) | (cp >> 6));
+		bytes[1] = static_cast<unsigned char>(((2 << 6) | (cp & 0x3F)));
+		bytes[0] = static_cast<unsigned char>(((6 << 5) | (cp >> 6)));
 		return 2;
 	}
 
 	if(cp <= 0xFFFFul)
 	{
-		bytes[2] = (unsigned char)(( 2 << 6) | ( cp       & 0x3F));
-		bytes[1] = (unsigned char)(( 2 << 6) | ((cp >> 6) & 0x3F));
-		bytes[0] = (unsigned char)((14 << 4) |  (cp >> 12));
+		bytes[2] = static_cast<unsigned char>((( 2 << 6) | ( cp       & 0x3F)));
+		bytes[1] = static_cast<unsigned char>((( 2 << 6) | ((cp >> 6) & 0x3F)));
+		bytes[0] = static_cast<unsigned char>(((14 << 4) |  (cp >> 12)));
 		return 3;
 	}
 
 	if(cp <= 0x10FFFFul)
 	{
-		bytes[3] = (unsigned char)(( 2 << 6) | ( cp        & 0x3F));
-		bytes[2] = (unsigned char)(( 2 << 6) | ((cp >>  6) & 0x3F));
-		bytes[1] = (unsigned char)(( 2 << 6) | ((cp >> 12) & 0x3F));
-		bytes[0] = (unsigned char)((30 << 3) |  (cp >> 18));
+		bytes[3] = static_cast<unsigned char>((( 2 << 6) | ( cp        & 0x3F)));
+		bytes[2] = static_cast<unsigned char>((( 2 << 6) | ((cp >>  6) & 0x3F)));
+		bytes[1] = static_cast<unsigned char>((( 2 << 6) | ((cp >> 12) & 0x3F)));
+		bytes[0] = static_cast<unsigned char>(((30 << 3) |  (cp >> 18)));
 		return 4;
 	}
 
 	return 0;
 }
 
-static bool parse_entity(
-	const char *current, char **to, const char **from)
-{
-	const char *end = strchr(current, ';');
-	if(!end) return 0;
+[[nodiscard]] static bool parse_entity(
+	const char * const current, char ** const to, const char ** const from){
+	const char *end = std::strchr(current, ';');
+	if(!end) { return 0; }
 
 	if(current[1] == '#')
 	{
-		char *tail = NULL;
-		int errno_save = errno;
-		bool hex = current[2] == 'x' || current[2] == 'X';
+		char *tail = nullptr;
+		const int errno_save{ static_cast<int>(errno) };
+		const bool hex{ static_cast<bool>((current[2] == 'x') || (current[2] == 'X')) };
 
 		errno = 0;
-		unsigned long cp = strtoul(
-			current + (hex ? 3 : 2), &tail, hex ? 16 : 10);
+		const unsigned long cp { std::strtoul(
+			current + (hex ? 3 : 2), &tail, hex ? 16 : 10)};
 
-		bool fail = errno || tail != end || cp > UNICODE_MAX;
+		const bool fail{ static_cast<bool>(errno || (tail != end) || (cp > UNICODE_MAX)) };
 		errno = errno_save;
-		if(fail) return 0;
+		if(fail) { return 0; }
 
 		*to += putc_utf8(cp, *to);
 		*from = end + 1;
@@ -349,10 +350,10 @@ static bool parse_entity(
 	else
 	{
 		const char *entity = get_named_entity(&current[1]);
-		if(!entity) return 0;
+		if(!entity) { return 0; }
 
-		size_t len = strlen(entity);
-		memcpy(*to, entity, len);
+		const std::size_t len{ static_cast<std::size_t>(std::strlen(entity)) };
+		std::memcpy(*to, entity, len);
 
 		*to += len;
 		*from = end + 1;
@@ -361,30 +362,33 @@ static bool parse_entity(
 	}
 }
 
-size_t decode_html_entities_utf8(char *dest, const char *src)
+[[nodiscard]] std::size_t decode_html_entities_utf8(char* const dest, const char* const src)
 {
-	if(!src) src = dest;
+	const char* srcPtr{ src };
+	if (!srcPtr) {
+		srcPtr = dest;
+	}
 
-	char *to = dest;
-	const char *from = src;
+	char* to{ dest };
+	const char* from{ srcPtr };
 
-	for(const char *current; (current = strchr(from, '&'));)
-	{
-		memmove(to, from, (size_t)(current - from));
+	for (const char* current; (current = std::strchr(from, '&'));) {
+		std::memmove(to, from, static_cast<std::size_t>((current - from)));
 		to += current - from;
 
-		if(parse_entity(current, &to, &from))
+		if (parse_entity(current, &to, &from)) {
 			continue;
+		}
 
 		from = current;
 		*to++ = *from++;
 	}
 
-	size_t remaining = strlen(from);
+	const std::size_t remaining{ static_cast<std::size_t>(std::strlen(from)) };
 
-	memmove(to, from, remaining);
+	std::memmove(to, from, remaining);
 	to += remaining;
 	*to = 0;
 
-	return (size_t)(to - dest);
+	return static_cast<std::size_t>((to - dest));
 }

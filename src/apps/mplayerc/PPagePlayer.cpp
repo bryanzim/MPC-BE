@@ -28,12 +28,11 @@
 
 IMPLEMENT_DYNAMIC(CPPagePlayer, CPPageBase)
 CPPagePlayer::CPPagePlayer()
-	: CPPageBase(CPPagePlayer::IDD, CPPagePlayer::IDD)
+	: CPPageBase{CPPagePlayer::IDD, CPPagePlayer::IDD}
 {
 }
 
-void CPPagePlayer::DoDataExchange(CDataExchange* pDX)
-{
+void CPPagePlayer::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 
 	DDX_Radio(pDX, IDC_RADIO1,   m_iMultipleInst);
@@ -66,13 +65,12 @@ END_MESSAGE_MAP()
 
 // CPPagePlayer message handlers
 
-BOOL CPPagePlayer::OnInitDialog()
-{
+[[nodiscard]] BOOL CPPagePlayer::OnInitDialog() {
 	__super::OnInitDialog();
 
 	SetCursor(m_hWnd, IDC_COMBO1, IDC_HAND);
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	m_cbTitleBarPrefix.AddString(ResStr(IDS_TEXTBAR_NOTHING));
 	m_cbTitleBarPrefix.AddString(ResStr(IDS_TEXTBAR_FILENANE));
@@ -92,7 +90,7 @@ BOOL CPPagePlayer::OnInitDialog()
 		m_cbSeekBarText.SetCurSel(TEXTBAR_TITLE);
 	}
 
-	CProfile& profile = AfxGetProfile();
+	CProfile& profile{ AfxGetProfile() };
 	m_iCurSetsLocation = profile.GetSettingsLocation();
 	m_iSetsLocation = m_iCurSetsLocation;
 
@@ -133,9 +131,9 @@ BOOL CPPagePlayer::OnInitDialog()
 	GetDlgItem(IDC_DVD_POS)->EnableWindow(s.bKeepHistory);
 	m_spnRecentFiles.EnableWindow(s.bKeepHistory);
 
-	if (m_iSetsLocation != SETS_REGISTRY && ::PathFileExistsW(profile.GetIniPath())) {
-		HANDLE hDir = CreateFileW(profile.GetIniPath(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
-			OPEN_EXISTING, 0, nullptr);
+	if ((m_iSetsLocation != SETS_REGISTRY) && ::PathFileExistsW(profile.GetIniPath())) {
+		const HANDLE hDir { ::CreateFileW(profile.GetIniPath(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+			OPEN_EXISTING, 0, nullptr)};
 		if (hDir == INVALID_HANDLE_VALUE) {
 			GetDlgItem(IDC_RADIO4)->EnableWindow(FALSE);
 			if (m_iSetsLocation == SETS_PROGRAMDIR) {
@@ -144,31 +142,30 @@ BOOL CPPagePlayer::OnInitDialog()
 			}
 			return TRUE;
 		}
-		CloseHandle(hDir);
+		::CloseHandle(hDir);
 	}
 
 	{
-		CString iniDirPath = GetProgramDir();
-		HANDLE hDir = CreateFileW(iniDirPath, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
-			OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+		const CString iniDirPath{ GetProgramDir() };
+		const HANDLE hDir { ::CreateFileW(iniDirPath, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+			OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr)};
 		if (hDir == INVALID_HANDLE_VALUE) {
 			GetDlgItem(IDC_RADIO6)->EnableWindow(FALSE);
 		}
-		CloseHandle(hDir);
+		::CloseHandle(hDir);
 	}
 
 
 	return TRUE;
 }
 
-BOOL CPPagePlayer::OnApply()
-{
+[[nodiscard]] BOOL CPPagePlayer::OnApply() {
 	UpdateData();
 
-	CAppSettings& s = AfxGetAppSettings();
-	auto pFrame = AfxGetMainFrame();
+	CAppSettings& s{ AfxGetAppSettings() };
+	const auto pFrame{ AfxGetMainFrame() };
 
-	if (s.iMultipleInst != m_iMultipleInst && CPPageFormats::ShellExtExists()) {
+	if ((s.iMultipleInst != m_iMultipleInst) && CPPageFormats::ShellExtExists()) {
 		CRegKey key;
 		if (ERROR_SUCCESS == key.Create(HKEY_CURRENT_USER, shellExtKeyName)) {
 			key.SetDWORDValue(IDS_RS_MULTIINST, m_iMultipleInst);
@@ -183,7 +180,7 @@ BOOL CPPagePlayer::OnApply()
 
 	s.iMultipleInst = m_iMultipleInst;
 
-	int i = m_cbTitleBarPrefix.GetCurSel();
+	const int i{ static_cast<int>(m_cbTitleBarPrefix.GetCurSel()) };
 	if (s.iTitleBarTextStyle != i) {
 		s.iTitleBarTextStyle = i;
 		pFrame->UpdateWindowTitle();
@@ -205,7 +202,7 @@ BOOL CPPagePlayer::OnApply()
 	if (!m_bKeepHistory) {
 		// Empty the "Recent" jump list
 		CComPtr<IApplicationDestinations> pDests;
-		HRESULT hr = pDests.CoCreateInstance(CLSID_ApplicationDestinations, nullptr, CLSCTX_INPROC_SERVER);
+		HRESULT hr{ static_cast<HRESULT>(pDests.CoCreateInstance(CLSID_ApplicationDestinations, nullptr, CLSCTX_INPROC_SERVER)) };
 		if (SUCCEEDED(hr)) {
 			hr = pDests->RemoveAllDestinations();
 		}
@@ -214,10 +211,10 @@ BOOL CPPagePlayer::OnApply()
 		// Don't clear AfxGetMyApp()->m_HistoryFile here.
 	}
 
-	const unsigned hemax = std::clamp(RoundUp(m_edtHistoryEntriesMax, 100), 100u, 900u);
+	const unsigned hemax{ static_cast<unsigned>(std::clamp(RoundUp(m_edtHistoryEntriesMax, 100), 100u, 900u)) };
 	if (s.nHistoryEntriesMax != hemax) {
-		auto& historyFile = AfxGetMyApp()->m_HistoryFile;
-		const unsigned n = historyFile.GetSessionsCount();
+		auto& historyFile{ AfxGetMyApp()->m_HistoryFile };
+		const unsigned n{ static_cast<unsigned>(historyFile.GetSessionsCount()) };
 		if (hemax < n) {
 			CStringW message;
 			message.Format(IDS_HISTORY_REDUCE_QUESTION, n, hemax);
@@ -241,10 +238,10 @@ BOOL CPPagePlayer::OnApply()
 	s.iNetworkReceiveTimeout = m_edtNetworkReceiveTimeout;
 
 	// Check if the settings location needs to be changed
-	CProfile& profile = AfxGetProfile();
+	[[maybe_unused]] CProfile& profile{ AfxGetProfile() };
 	if (m_iSetsLocation != m_iCurSetsLocation) {
 		pFrame->m_wndPlaylistBar.TDeleteAllPlaylists();
-		AfxGetMyApp()->ChangeSettingsLocation((SettingsLocation)m_iSetsLocation);
+		AfxGetMyApp()->ChangeSettingsLocation(static_cast<SettingsLocation>(m_iSetsLocation));
 		pFrame->m_wndPlaylistBar.TSaveAllPlaylists();
 		m_iCurSetsLocation = m_iSetsLocation;
 	}
@@ -260,8 +257,7 @@ BOOL CPPagePlayer::OnApply()
 	return __super::OnApply();
 }
 
-void CPPagePlayer::OnUpdateKeepHistory(CCmdUI* pCmdUI)
-{
+void CPPagePlayer::OnUpdateKeepHistory(CCmdUI* const pCmdUI) {
 	UpdateData();
 
 	pCmdUI->Enable(!!m_bKeepHistory);

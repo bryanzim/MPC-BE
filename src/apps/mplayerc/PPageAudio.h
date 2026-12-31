@@ -32,54 +32,54 @@ class CPPageAudio : public CPPageBase
 private:
 	struct audioDeviceInfo_t {
 		CStringW friendlyName;
-		CLSID clsid = GUID_NULL;
-		GUID dsGuid = GUID_NULL;
+		CLSID clsid{ GUID_NULL };
+		GUID dsGuid{ GUID_NULL };
 		CStringW displayName;
 	};
 
 	std::vector<audioDeviceInfo_t> m_audioDevices;
-	int m_oldVolume = 0; //not very nice solution
+	int m_oldVolume{ 0 }; //not very nice solution
 
 public:
-	CPPageAudio();
+	explicit CPPageAudio();
 	virtual ~CPPageAudio();
 
 	enum { IDD = IDD_PPAGEAUDIO };
 
-	int			m_iAudioRenderer = 0;
-	int			m_iSecAudioRenderer = 1;
+	int		 m_iAudioRenderer{ 0 };
+	int		 m_iSecAudioRenderer{ 1 };
 
 	CComboBox	m_iAudioRendererCtrl;
 	CComboBox	m_iSecAudioRendererCtrl;
 	CButton		m_audRendPropButton;
 	CButton		m_DualAudioOutput;
 
-	int			m_nVolume = 0;
+	int		 m_nVolume{ 0 };
 	CSliderCtrl	m_volumectrl;
-	int			m_nBalance = 0;
+	int		 m_nBalance{ 0 };
 	CSliderCtrl	m_balancectrl;
 
-	BOOL		m_fAutoloadAudio = FALSE;
+	BOOL	 m_fAutoloadAudio{ static_cast<BOOL>(FALSE) };
 	CString		m_sAudioPaths;
-	BOOL		m_fPrioritizeExternalAudio = FALSE;
+	BOOL	 m_fPrioritizeExternalAudio{ static_cast<BOOL>(FALSE) };
 
-	void ShowPPage(CUnknown* (WINAPI * CreateInstance)(LPUNKNOWN lpunk, HRESULT* phr));
+	void ShowPPage(CUnknown* (WINAPI * const CreateInstance)(LPUNKNOWN lpunk, HRESULT* phr));
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL PreTranslateMessage(MSG* pMsg);
-	virtual BOOL OnInitDialog();
-	virtual BOOL OnApply();
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL PreTranslateMessage(MSG* const pMsg);
+	[[nodiscard]] virtual BOOL OnInitDialog();
+	[[nodiscard]] virtual BOOL OnApply();
 
 	DECLARE_MESSAGE_MAP()
 
 public:
-	afx_msg void OnHScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar);
+	afx_msg void OnHScroll(const UINT nSBCode, const UINT nPos, CScrollBar* const pScrollBar);
 	afx_msg void OnAudioRendererChange();
 	afx_msg void OnAudioRenderPropClick();
 	afx_msg void OnDualAudioOutputCheck();
 	afx_msg void OnBalanceTextDblClk();
 	afx_msg void OnBnClickedResetAudioPaths();
 	virtual void OnCancel();
-	afx_msg BOOL OnToolTipNotify(UINT id, NMHDR* pNMHDR, LRESULT* pResult);
+	afx_msg BOOL OnToolTipNotify(const UINT id, NMHDR* const pNMHDR, LRESULT* const pResult);
 };

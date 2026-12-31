@@ -1,4 +1,4 @@
-/*
+﻿/*
  * (C) 2020-2026 see Authors.txt
  *
  * This file is part of MPC-BE.
@@ -36,7 +36,7 @@ struct JsonMember;
 class JsonNode
 {
 public:
-	JsonNode() noexcept = default;
+	explicit JsonNode() noexcept = default;
 
 	explicit JsonNode(const simdjson::dom::element element) noexcept
 		: m_element(element)
@@ -78,20 +78,17 @@ public:
 		return text;
 	}
 
-	[[nodiscard]] simdjson::dom::element Element() const noexcept
-	{
-		return m_element;
-	}
+	[[nodiscard]] simdjson::dom::element Element() const noexcept { return m_element; }
 
 	[[nodiscard]] JsonNode operator[](const std::size_t index) const noexcept
 	{
 		simdjson::dom::array array;
 		if (!m_valid || m_element.get_array().get(array) || (index >= array.size())) {
-			return {};
+			return JsonNode();
 		}
 		simdjson::dom::element element;
 		if (array.at(index).get(element)) {
-			return {};
+			return JsonNode();
 		}
 		return JsonNode{ element };
 	}
@@ -105,7 +102,7 @@ public:
 		using pointer = void;
 		using reference = JsonNode;
 
-		ArrayIterator() noexcept = default;
+		explicit ArrayIterator()noexcept = default;
 
 		explicit ArrayIterator(const simdjson::dom::array::iterator iterator) noexcept
 			: m_iterator(iterator)
@@ -140,7 +137,7 @@ public:
 	class ArrayRange
 	{
 	public:
-		ArrayRange() noexcept = default;
+		explicit ArrayRange() noexcept = default;
 
 		explicit ArrayRange(const simdjson::dom::array array) noexcept
 			: m_array(array)
@@ -167,7 +164,7 @@ public:
 	{
 		simdjson::dom::array array;
 		if (!m_valid || m_element.get_array().get(array)) {
-			return {};
+			return ArrayRange();
 		}
 		return ArrayRange{ array };
 	}
@@ -179,7 +176,7 @@ public:
 		using difference_type = std::ptrdiff_t;
 		using pointer = void;
 
-		ObjectIterator() noexcept = default;
+		explicit ObjectIterator()noexcept = default;
 
 		explicit ObjectIterator(const simdjson::dom::object::iterator iterator) noexcept
 			: m_iterator(iterator)
@@ -211,7 +208,7 @@ public:
 	class ObjectRange
 	{
 	public:
-		ObjectRange() noexcept = default;
+		explicit ObjectRange() noexcept = default;
 
 		explicit ObjectRange(const simdjson::dom::object object) noexcept
 			: m_object(object)
@@ -238,7 +235,7 @@ public:
 	{
 		simdjson::dom::object object;
 		if (!m_valid || m_element.get_object().get(object)) {
-			return {};
+			return ObjectRange();
 		}
 		return ObjectRange{ object };
 	}
@@ -265,7 +262,7 @@ inline JsonMember JsonNode::ObjectIterator::operator*() const
 class JsonRef
 {
 public:
-	JsonRef() noexcept = default;
+	explicit JsonRef() noexcept = default;
 
 	explicit JsonRef(const JsonNode node) noexcept
 		: m_node(node)
@@ -295,10 +292,7 @@ struct JsonParseResult
 {
 	bool error{ true };
 
-	[[nodiscard]] bool HasParseError() const noexcept
-	{
-		return error;
-	}
+	[[nodiscard]] constexpr bool HasParseError() const noexcept { return error; }
 };
 
 class JsonDocument
@@ -309,8 +303,7 @@ public:
 	JsonDocument(const JsonDocument&) = delete;
 	JsonDocument& operator=(const JsonDocument&) = delete;
 
-	[[nodiscard]] JsonParseResult Parse(const char* json)
-	{
+	[[nodiscard]] JsonParseResult Parse(const char* const json){
 		if (json == nullptr) {
 			m_parsed = false;
 			return JsonParseResult{ true };
@@ -318,8 +311,7 @@ public:
 		return Parse(json, std::strlen(json));
 	}
 
-	[[nodiscard]] JsonParseResult Parse(const char* json, const int length)
-	{
+	[[nodiscard]] JsonParseResult Parse(const char* const json, const int length){
 		if ((json == nullptr) || (length < 0)) {
 			m_parsed = false;
 			return JsonParseResult{ true };
@@ -327,10 +319,9 @@ public:
 		return Parse(json, static_cast<std::size_t>(length));
 	}
 
-	[[nodiscard]] JsonParseResult Parse(const char* json, const std::size_t length)
-	{
+	[[nodiscard]] JsonParseResult Parse(const char* const json, const std::size_t length){
 		m_parsed = false;
-		m_root = {};
+		m_root = std::remove_reference_t<decltype(m_root)>{};
 		if (json == nullptr) {
 			return JsonParseResult{ true };
 		}
@@ -350,15 +341,9 @@ public:
 		return !m_parsed || m_root.IsNull();
 	}
 
-	[[nodiscard]] JsonNode Root() const noexcept
-	{
-		return m_root;
-	}
+	[[nodiscard]] JsonNode Root() const noexcept { return m_root; }
 
-	operator JsonNode() const noexcept
-	{
-		return m_root;
-	}
+	[[nodiscard]] operator JsonNode() const noexcept { return m_root; }
 
 private:
 	simdjson::dom::parser m_parser;
@@ -366,7 +351,7 @@ private:
 	bool m_parsed{ false };
 };
 
-[[nodiscard]] inline bool JsonHasMember(const JsonNode& jsonValue, const char* name) noexcept
+[[nodiscard]] inline bool JsonHasMember(const JsonNode& jsonValue, const char* const name) noexcept
 {
 	simdjson::dom::object object;
 	if (!jsonValue || jsonValue.Element().get_object().get(object)) {
@@ -377,8 +362,7 @@ private:
 }
 
 template <typename T>
-inline bool getJsonValue(const JsonNode& jsonValue, const char* name, T& value)
-{
+[[nodiscard]] inline bool getJsonValue(const JsonNode& jsonValue, const char* const name, T& value){
 	simdjson::dom::object object;
 	if (!jsonValue || jsonValue.Element().get_object().get(object)) {
 		return false;
@@ -453,50 +437,49 @@ inline bool getJsonValue(const JsonNode& jsonValue, const char* name, T& value)
 	return false;
 }
 
-[[nodiscard]] inline JsonRef GetJsonObject(const JsonNode& jsonValue, const char* name) noexcept
+[[nodiscard]] inline JsonRef GetJsonObject(const JsonNode& jsonValue, const char* const name) noexcept
 {
 	simdjson::dom::object object;
 	if (!jsonValue || jsonValue.Element().get_object().get(object)) {
-		return {};
+		return JsonRef();
 	}
 
 	simdjson::dom::element element;
 	if (object.at_key(name).get(element) || !element.is_object()) {
-		return {};
+		return JsonRef();
 	}
 	return JsonRef{ JsonNode{ element } };
 }
 
-[[nodiscard]] inline JsonRef GetJsonArray(const JsonNode& jsonValue, const char* name) noexcept
+[[nodiscard]] inline JsonRef GetJsonArray(const JsonNode& jsonValue, const char* const name) noexcept
 {
 	simdjson::dom::object object;
 	if (!jsonValue || jsonValue.Element().get_object().get(object)) {
-		return {};
+		return JsonRef();
 	}
 
 	simdjson::dom::element element;
 	simdjson::dom::array array;
 	if (object.at_key(name).get(element) || element.get_array().get(array) || (array.size() == 0U)) {
-		return {};
+		return JsonRef();
 	}
 	return JsonRef{ JsonNode{ element } };
 }
 
-[[nodiscard]] inline JsonRef GetValueByPointer(const JsonNode& jsonValue, const char* pointer) noexcept
+[[nodiscard]] inline JsonRef GetValueByPointer(const JsonNode& jsonValue, const char* const pointer) noexcept
 {
 	if (!jsonValue || (pointer == nullptr)) {
-		return {};
+		return JsonRef();
 	}
 
 	simdjson::dom::element element;
 	if (jsonValue.Element().at_pointer(pointer).get(element)) {
-		return {};
+		return JsonRef();
 	}
 	return JsonRef{ JsonNode{ element } };
 }
 
-inline void ApplyIcyJsonTitle(CStringW& title)
-{
+inline void ApplyIcyJsonTitle(CStringW& title) {
 	const CStringA utf8{ WStrToUTF8(title) };
 	JsonDocument document;
 	if (document.Parse(utf8.GetString(), utf8.GetLength()).HasParseError()) {

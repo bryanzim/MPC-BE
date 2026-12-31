@@ -39,72 +39,72 @@ private:
 	std::list<std::unique_ptr<CBaseMuxerRawOutputPin>> m_pRawOutputs;
 
 	enum { CMD_EXIT, CMD_RUN };
-	DWORD ThreadProc();
+	[[nodiscard]] DWORD ThreadProc();
 
 	REFERENCE_TIME m_rtCurrent;
 	std::list<CBaseMuxerInputPin*> m_pActivePins;
 
-	std::unique_ptr<MuxerPacket> GetPacket();
+	[[nodiscard]] std::unique_ptr<MuxerPacket> GetPacket();
 
 	void MuxHeaderInternal();
-	void MuxPacketInternal(const MuxerPacket* pPacket);
+	void MuxPacketInternal(const MuxerPacket* const pPacket);
 	void MuxFooterInternal();
 
 protected:
 	std::list<CBaseMuxerInputPin*> m_pPins;
-	CBaseMuxerOutputPin* GetOutputPin() { return m_pOutput.get(); }
+	[[nodiscard]] CBaseMuxerOutputPin* GetOutputPin() const { return m_pOutput.get(); }
 
 	virtual void MuxInit() = 0;
 
 	// only called when the output pin is connected
-	virtual void MuxHeader(IBitStream* pBS) {}
-	virtual void MuxPacket(IBitStream* pBS, const MuxerPacket* pPacket) {}
-	virtual void MuxFooter(IBitStream* pBS) {}
+	virtual void MuxHeader([[maybe_unused]] IBitStream* const pBS) {}
+	virtual void MuxPacket([[maybe_unused]] IBitStream* const pBS, [[maybe_unused]] const MuxerPacket* const pPacket) {}
+	virtual void MuxFooter([[maybe_unused]] IBitStream* const pBS) {}
 
 	// always called (useful if the derived class wants to write somewhere else than downstream)
 	virtual void MuxHeader() {}
-	virtual void MuxPacket(const MuxerPacket* pPacket) {}
+	virtual void MuxPacket([[maybe_unused]] const MuxerPacket* const pPacket) {}
 	virtual void MuxFooter() {}
 
 	// allows customized pins in derived classes
-	virtual HRESULT CreateInput(CStringW name, CBaseMuxerInputPin** ppPin);
-	virtual HRESULT CreateRawOutput(CStringW name, CBaseMuxerRawOutputPin** ppPin);
+	[[nodiscard]] virtual HRESULT CreateInput(const CStringW name, CBaseMuxerInputPin** const ppPin);
+	[[nodiscard]] virtual HRESULT CreateRawOutput(const CStringW name, CBaseMuxerRawOutputPin** const ppPin);
 
 public:
-	CBaseMuxerFilter(LPUNKNOWN pUnk, HRESULT* phr, const CLSID& clsid);
+	CBaseMuxerFilter(const LPUNKNOWN pUnk, HRESULT* const phr, const CLSID& clsid);
 	virtual ~CBaseMuxerFilter();
 
 	DECLARE_IUNKNOWN;
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
 	void AddInput();
 
-	int GetPinCount();
-	CBasePin* GetPin(int n);
+	[[nodiscard]] int GetPinCount();
+	[[nodiscard]] CBasePin* GetPin(const int n);
 
-	STDMETHODIMP Stop();
-	STDMETHODIMP Pause();
-	STDMETHODIMP Run(REFERENCE_TIME tStart);
+	[[nodiscard]] STDMETHODIMP Stop();
+	[[nodiscard]] STDMETHODIMP Pause();
+	[[nodiscard]] STDMETHODIMP Run(const REFERENCE_TIME tStart);
 
 	// IMediaSeeking
 
-	STDMETHODIMP GetCapabilities(DWORD* pCapabilities);
-	STDMETHODIMP CheckCapabilities(DWORD* pCapabilities);
-	STDMETHODIMP IsFormatSupported(const GUID* pFormat);
-	STDMETHODIMP QueryPreferredFormat(GUID* pFormat);
-	STDMETHODIMP GetTimeFormat(GUID* pFormat);
-	STDMETHODIMP IsUsingTimeFormat(const GUID* pFormat);
-	STDMETHODIMP SetTimeFormat(const GUID* pFormat);
-	STDMETHODIMP GetDuration(LONGLONG* pDuration);
-	STDMETHODIMP GetStopPosition(LONGLONG* pStop);
-	STDMETHODIMP GetCurrentPosition(LONGLONG* pCurrent);
-	STDMETHODIMP ConvertTimeFormat(LONGLONG* pTarget, const GUID* pTargetFormat,
-								   LONGLONG Source, const GUID* pSourceFormat);
-	STDMETHODIMP SetPositions(LONGLONG* pCurrent, DWORD dwCurrentFlags,
-							  LONGLONG* pStop, DWORD dwStopFlags);
-	STDMETHODIMP GetPositions(LONGLONG* pCurrent, LONGLONG* pStop);
-	STDMETHODIMP GetAvailable(LONGLONG* pEarliest, LONGLONG* pLatest);
-	STDMETHODIMP SetRate(double dRate);
-	STDMETHODIMP GetRate(double* pdRate);
-	STDMETHODIMP GetPreroll(LONGLONG* pllPreroll);
+	[[nodiscard]] STDMETHODIMP GetCapabilities(DWORD* const pCapabilities);
+	[[nodiscard]] STDMETHODIMP CheckCapabilities(DWORD* const pCapabilities);
+	[[nodiscard]] STDMETHODIMP IsFormatSupported(const GUID* const pFormat);
+	[[nodiscard]] STDMETHODIMP QueryPreferredFormat(GUID* const pFormat);
+	[[nodiscard]] STDMETHODIMP GetTimeFormat(GUID* const pFormat);
+	[[nodiscard]] STDMETHODIMP IsUsingTimeFormat(const GUID* const pFormat);
+	[[nodiscard]] STDMETHODIMP SetTimeFormat(const GUID* const pFormat);
+	[[nodiscard]] STDMETHODIMP GetDuration(LONGLONG* const pDuration);
+	[[nodiscard]] STDMETHODIMP GetStopPosition(LONGLONG* const pStop);
+	[[nodiscard]] STDMETHODIMP GetCurrentPosition(LONGLONG* const pCurrent);
+	[[nodiscard]] STDMETHODIMP ConvertTimeFormat(LONGLONG* const pTarget, const GUID* const pTargetFormat,
+								   const LONGLONG Source, const GUID* const pSourceFormat);
+	[[nodiscard]] STDMETHODIMP SetPositions(LONGLONG* const pCurrent, const DWORD dwCurrentFlags,
+							  LONGLONG* const pStop, const DWORD dwStopFlags);
+	[[nodiscard]] STDMETHODIMP GetPositions(LONGLONG* const pCurrent, LONGLONG* const pStop);
+	[[nodiscard]] STDMETHODIMP GetAvailable(LONGLONG* const pEarliest, LONGLONG* const pLatest);
+	[[nodiscard]] STDMETHODIMP SetRate(const double dRate);
+	[[nodiscard]] STDMETHODIMP GetRate(double* const pdRate);
+	[[nodiscard]] STDMETHODIMP GetPreroll(LONGLONG* const pllPreroll);
 };

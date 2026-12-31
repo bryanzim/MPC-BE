@@ -26,8 +26,8 @@
 // CFileDropTarget
 
 //IMPLEMENT_DYNAMIC(CFileDropTarget, COleDropTarget)
-CFileDropTarget::CFileDropTarget(CDropTarget* pDropTarget)
-	: m_pDropTarget(pDropTarget)
+CFileDropTarget::CFileDropTarget(CDropTarget* const pDropTarget)
+	: m_pDropTarget{pDropTarget}
 {
 	ASSERT(m_pDropTarget);
 }
@@ -36,35 +36,29 @@ CFileDropTarget::~CFileDropTarget()
 {
 }
 
-DROPEFFECT CFileDropTarget::OnDragEnter(CWnd* pWnd, COleDataObject* pDataObject, DWORD dwKeyState, CPoint point)
-{
+[[nodiscard]] DROPEFFECT CFileDropTarget::OnDragEnter([[maybe_unused]] CWnd* const pWnd, COleDataObject* const pDataObject, const DWORD dwKeyState, const CPoint point){
 	return m_pDropTarget ? m_pDropTarget->OnDragEnter(pDataObject, dwKeyState, point) : DROPEFFECT_NONE;
 }
 
-DROPEFFECT CFileDropTarget::OnDragOver(CWnd* pWnd, COleDataObject* pDataObject, DWORD dwKeyState, CPoint point)
-{
+[[nodiscard]] DROPEFFECT CFileDropTarget::OnDragOver([[maybe_unused]] CWnd* const pWnd, COleDataObject* const pDataObject, const DWORD dwKeyState, const CPoint point){
 	return m_pDropTarget ? m_pDropTarget->OnDragOver(pDataObject, dwKeyState, point) : DROPEFFECT_NONE;
 }
 
-BOOL CFileDropTarget::OnDrop(CWnd* pWnd, COleDataObject* pDataObject, DROPEFFECT dropEffect, CPoint point)
-{
+[[nodiscard]] BOOL CFileDropTarget::OnDrop([[maybe_unused]] CWnd* const pWnd, COleDataObject* const pDataObject, const DROPEFFECT dropEffect, const CPoint point){
 	return m_pDropTarget ? m_pDropTarget->OnDrop(pDataObject, dropEffect, point) : DROPEFFECT_NONE;
 }
 
-DROPEFFECT CFileDropTarget::OnDropEx(CWnd* pWnd, COleDataObject* pDataObject, DROPEFFECT dropDefault, DROPEFFECT dropList, CPoint point)
-{
+[[nodiscard]] DROPEFFECT CFileDropTarget::OnDropEx([[maybe_unused]] CWnd* const pWnd, COleDataObject* const pDataObject, const DROPEFFECT dropDefault, const DROPEFFECT dropList, const CPoint point){
 	return m_pDropTarget ? m_pDropTarget->OnDropEx(pDataObject, dropDefault, dropList, point) : DROPEFFECT_NONE;
 }
 
-void CFileDropTarget::OnDragLeave(CWnd* pWnd)
-{
+void CFileDropTarget::OnDragLeave([[maybe_unused]] CWnd* const pWnd) {
 	if (m_pDropTarget) {
 		m_pDropTarget->OnDragLeave();
 	}
 }
 
-DROPEFFECT CFileDropTarget::OnDragScroll(CWnd* pWnd, DWORD dwKeyState, CPoint point)
-{
+[[nodiscard]] DROPEFFECT CFileDropTarget::OnDragScroll([[maybe_unused]] CWnd* const pWnd, const DWORD dwKeyState, const CPoint point) {
 	return m_pDropTarget ? m_pDropTarget->OnDragScroll(dwKeyState, point) : DROPEFFECT_NONE;
 }
 

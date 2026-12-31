@@ -20,6 +20,9 @@
 
 #pragma once
 
+#include <cstddef>
+
+
 #include "../BaseSplitter/BaseSplitter.h"
 
 #define BinkSplitterName	L"MPC Bink Splitter"
@@ -30,10 +33,10 @@ CBinkSplitterFilter : public CBaseSplitterFilter
 {
 	std::unique_ptr<CBaseSplitterFile> m_pFile;
 
-	fraction_t m_fps = { 1, 1 };
-	UINT32 num_audio_tracks = 0;
+	fraction_t m_fps { 1, 1 };
+	UINT32 num_audio_tracks{ 0U };
 
-	size_t m_indexpos = 0;
+	std::size_t m_indexpos{ 0U };
 
 	struct frame_t {
 		UINT32 pos;
@@ -52,30 +55,30 @@ CBinkSplitterFilter : public CBaseSplitterFilter
 	std::vector<audiotrack_t> m_audiotracks;
 
 protected:
-	HRESULT CreateOutputs(IAsyncReader* pAsyncReader);
+	[[nodiscard]] HRESULT CreateOutputs(IAsyncReader* const pAsyncReader);
 
-	bool DemuxInit();
-	void DemuxSeek(REFERENCE_TIME rt);
-	bool DemuxLoop();
+	[[nodiscard]] bool DemuxInit();
+	void DemuxSeek(const REFERENCE_TIME rt);
+	[[nodiscard]] bool DemuxLoop();
 
 public:
-	CBinkSplitterFilter(LPUNKNOWN pUnk, HRESULT* phr);
+	CBinkSplitterFilter(const LPUNKNOWN pUnk, HRESULT* const phr);
 
 	// CBaseFilter
 
-	STDMETHODIMP_(HRESULT) QueryFilterInfo(FILTER_INFO* pInfo);
+	STDMETHODIMP_(HRESULT) QueryFilterInfo(FILTER_INFO* const pInfo);
 
 	// IKeyFrameInfo
 
-	STDMETHODIMP GetKeyFrameCount(UINT& nKFs);
-	STDMETHODIMP GetKeyFrames(const GUID* pFormat, REFERENCE_TIME* pKFs, UINT& nKFs);
+	[[nodiscard]] STDMETHODIMP GetKeyFrameCount(UINT& nKFs);
+	[[nodiscard]] STDMETHODIMP GetKeyFrames(const GUID* const pFormat, REFERENCE_TIME* const pKFs, UINT& nKFs);
 };
 
 class __declspec(uuid("1BB4BD04-D9D2-4136-A3B6-75B1A10E11BF"))
 CBinkSourceFilter : public CBinkSplitterFilter
 {
 public:
-	CBinkSourceFilter(LPUNKNOWN pUnk, HRESULT* phr);
+	CBinkSourceFilter(const LPUNKNOWN pUnk, HRESULT* const phr);
 
-	STDMETHODIMP_(HRESULT) QueryFilterInfo(FILTER_INFO* pInfo);
+	STDMETHODIMP_(HRESULT) QueryFilterInfo(FILTER_INFO* const pInfo);
 };

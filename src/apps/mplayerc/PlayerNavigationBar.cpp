@@ -37,8 +37,7 @@ CPlayerNavigationBar::~CPlayerNavigationBar()
 {
 }
 
-BOOL CPlayerNavigationBar::Create(CWnd* pParentWnd, UINT defDockBarID)
-{
+[[nodiscard]] BOOL CPlayerNavigationBar::Create(CWnd* const pParentWnd, const UINT defDockBarID){
 	if (!CPlayerBar::Create(ResStr(IDS_NAVIGATION_BAR), pParentWnd, ID_VIEW_NAVIGATION, defDockBarID, L"NavigationBar")) {
 		return FALSE;
 	}
@@ -58,14 +57,12 @@ BOOL CPlayerNavigationBar::Create(CWnd* pParentWnd, UINT defDockBarID)
 	return TRUE;
 }
 
-void CPlayerNavigationBar::ReloadTranslatableResources()
-{
+void CPlayerNavigationBar::ReloadTranslatableResources() {
 	SetWindowText(ResStr(IDS_NAVIGATION_BAR));
 }
 
-BOOL CPlayerNavigationBar::PreTranslateMessage(MSG* pMsg)
-{
-	if (IsWindow(pMsg->hwnd) && IsVisible() && pMsg->message >= WM_KEYFIRST && pMsg->message <= WM_KEYLAST) {
+[[nodiscard]] BOOL CPlayerNavigationBar::PreTranslateMessage(MSG* const pMsg){
+	if ((IsWindow(pMsg->hwnd)) && IsVisible() && (pMsg->message >= WM_KEYFIRST) && (pMsg->message <= WM_KEYLAST)) {
 		if (IsDialogMessageW(pMsg)) {
 			return TRUE;
 		}
@@ -81,8 +78,7 @@ END_MESSAGE_MAP()
 
 // CPlayerNavigationBar message handlers
 
-void CPlayerNavigationBar::OnSize(UINT nType, int cx, int cy)
-{
+void CPlayerNavigationBar::OnSize(const UINT nType, const int cx, const int cy) {
 	__super::OnSize(nType, cx, cy);
 
 	if (::IsWindow(m_navdlg.m_hWnd)) {
@@ -113,8 +109,7 @@ void CPlayerNavigationBar::OnSize(UINT nType, int cx, int cy)
 	}
 }
 
-void CPlayerNavigationBar::OnNcLButtonUp(UINT nHitTest, CPoint point)
-{
+void CPlayerNavigationBar::OnNcLButtonUp(const UINT nHitTest, const CPoint point) {
 	__super::OnNcLButtonUp(nHitTest, point);
 
 	if (nHitTest == HTCLOSE) {
@@ -122,15 +117,14 @@ void CPlayerNavigationBar::OnNcLButtonUp(UINT nHitTest, CPoint point)
 	}
 }
 
-void CPlayerNavigationBar::ShowControls(CWnd* pMainfrm, bool bShow)
-{
-	((CMainFrame*)pMainfrm)->ShowControlBarInternal(this, bShow);
+void CPlayerNavigationBar::ShowControls(CWnd* const pMainfrm, const bool bShow){
+	(reinterpret_cast<CMainFrame*>(const_cast<void*>(static_cast<const void*>(pMainfrm))))->ShowControlBarInternal(this, bShow);
 
 	WINDOWPLACEMENT wp;
 	wp.length = sizeof(wp);
 	GetWindowPlacement(&wp);
 
-	((CMainFrame*)pMainfrm)->RecalcLayout();
+	(reinterpret_cast<CMainFrame*>(const_cast<void*>(static_cast<const void*>(pMainfrm))))->RecalcLayout();
 }
 
 // CPlayerNavigationDialog dialog
@@ -138,7 +132,7 @@ void CPlayerNavigationBar::ShowControls(CWnd* pMainfrm, bool bShow)
 //IMPLEMENT_DYNAMIC(CPlayerNavigationDialog, CResizableDialog)
 
 CPlayerNavigationDialog::CPlayerNavigationDialog()
-	: CResizableDialog(CPlayerNavigationDialog::IDD, nullptr)
+	: CResizableDialog{CPlayerNavigationDialog::IDD, nullptr}
 {
 }
 
@@ -146,8 +140,7 @@ CPlayerNavigationDialog::~CPlayerNavigationDialog()
 {
 }
 
-BOOL CPlayerNavigationDialog::Create(CWnd* pParent)
-{
+[[nodiscard]] BOOL CPlayerNavigationDialog::Create(CWnd* const pParent){
 	if (!__super::Create(IDD, pParent)) {
 		return FALSE;
 	}
@@ -157,8 +150,7 @@ BOOL CPlayerNavigationDialog::Create(CWnd* pParent)
 	return TRUE;
 }
 
-void CPlayerNavigationDialog::DoDataExchange(CDataExchange* pDX)
-{
+void CPlayerNavigationDialog::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 
 	DDX_Control(pDX, IDC_LISTCHANNELS, m_ChannelList);
@@ -168,13 +160,12 @@ void CPlayerNavigationDialog::DoDataExchange(CDataExchange* pDX)
 	DDX_Control(pDX, IDC_NAVIGATION_FILTERSTATIONS, m_ButtonFilterStations);
 }
 
-BOOL CPlayerNavigationDialog::PreTranslateMessage(MSG* pMsg)
-{
+[[nodiscard]] BOOL CPlayerNavigationDialog::PreTranslateMessage(MSG* const pMsg){
 	if (pMsg->message == WM_KEYDOWN) {
 		if (pMsg->wParam == VK_RETURN) {
-			CWnd* pFocused = GetFocus();
+			CWnd* const pFocused{ GetFocus() };
 
-			if (pFocused && pFocused->m_hWnd == m_ChannelList.m_hWnd) {
+			if (pFocused && (pFocused->m_hWnd == m_ChannelList.m_hWnd)) {
 				return TRUE;
 			}
 		}
@@ -194,8 +185,7 @@ END_MESSAGE_MAP()
 
 // CPlayerNavigationDialog message handlers
 
-BOOL CPlayerNavigationDialog::OnInitDialog()
-{
+[[nodiscard]] BOOL CPlayerNavigationDialog::OnInitDialog() {
 	__super::OnInitDialog();
 
 	DarkTheme::ThemeDialog(GetSafeHwnd());
@@ -206,15 +196,13 @@ BOOL CPlayerNavigationDialog::OnInitDialog()
 	return TRUE;
 }
 
-void CPlayerNavigationDialog::OnDestroy()
-{
+void CPlayerNavigationDialog::OnDestroy() {
 	m_ChannelList.ResetContent();
 
 	__super::OnDestroy();
 }
 
-void CPlayerNavigationDialog::OnChangeChannel()
-{
+void CPlayerNavigationDialog::OnChangeChannel() {
 	CWnd* TempWnd;
 	int nItem;
 
@@ -225,19 +213,19 @@ void CPlayerNavigationDialog::OnChangeChannel()
 	SetupAudioSwitcherSubMenu();
 }
 
-void CPlayerNavigationDialog::SetupAudioSwitcherSubMenu(CDVBChannel* pChannel)
-{
-	bool bFound = (pChannel != nullptr);
+void CPlayerNavigationDialog::SetupAudioSwitcherSubMenu(CDVBChannel* const pChannel){
+	CDVBChannel* pChannelPtr{ pChannel };
+	bool bFound{ static_cast<bool>((pChannelPtr != nullptr)) };
 	int nCurrentChannel;
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	if (!bFound) {
 		nCurrentChannel = s.nDVBLastChannel;
 
 		for (auto& Channel : s.m_DVBChannels) {
-			pChannel = &Channel;
+			pChannelPtr = &Channel;
 
-			if (nCurrentChannel == pChannel->GetPrefNumber()) {
+			if (nCurrentChannel == pChannelPtr->GetPrefNumber()) {
 				bFound = true;
 				break;
 			}
@@ -245,11 +233,11 @@ void CPlayerNavigationDialog::SetupAudioSwitcherSubMenu(CDVBChannel* pChannel)
 	}
 
 	if (bFound) {
-		m_ButtonInfo.EnableWindow(pChannel->GetNowNextFlag());
+		m_ButtonInfo.EnableWindow(pChannelPtr->GetNowNextFlag());
 		m_ComboAudio.ResetContent();
 
-		for (int i=0; i < pChannel->GetAudioCount(); i++) {
-			const auto& audio = pChannel->GetAudio(i);
+		for (int i{ 0 }; i < pChannelPtr->GetAudioCount(); ++i) {
+			const auto& audio{ pChannelPtr->GetAudio(i) };
 			m_ComboAudio.AddString(audio->Language);
 			m_audios[i].PID =      audio-> PID;
 			m_audios[i].Type =     audio->Type;
@@ -257,24 +245,23 @@ void CPlayerNavigationDialog::SetupAudioSwitcherSubMenu(CDVBChannel* pChannel)
 			m_audios[i].Language = audio->Language;
 		}
 
-		m_ComboAudio.SetCurSel(pChannel->GetDefaultAudio());
+		m_ComboAudio.SetCurSel(pChannelPtr->GetDefaultAudio());
 	}
 }
 
-void CPlayerNavigationDialog::UpdateElementList()
-{
-	CAppSettings& s = AfxGetAppSettings();
+void CPlayerNavigationDialog::UpdateElementList() {
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	if (s.iDefaultCaptureDevice == 1) {
 		m_ChannelList.ResetContent();
 
-		int nCurrentChannel = s.nDVBLastChannel;
+		const int nCurrentChannel{ static_cast<int>(s.nDVBLastChannel) };
 
 		for (auto& Channel : s.m_DVBChannels) {
 
 			if ((m_bTVStations && (Channel.GetVideoPID() != 0)) ||
-					(!m_bTVStations && (Channel.GetAudioCount() > 0)) && (Channel.GetVideoPID() == 0)) {
-				int nItem = m_ChannelList.AddString (Channel.GetName());
+					((!m_bTVStations && (Channel.GetAudioCount() > 0)) && (Channel.GetVideoPID() == 0))) {
+				const int nItem{ static_cast<int>(m_ChannelList.AddString (Channel.GetName())) };
 
 				if (nItem < MAX_CHANNELS_ALLOWED) {
 					p_nItems [nItem] = Channel.GetPrefNumber();
@@ -289,9 +276,8 @@ void CPlayerNavigationDialog::UpdateElementList()
 	}
 }
 
-void CPlayerNavigationDialog::UpdatePos(int nID)
-{
-	for (int i=0; i < MAX_CHANNELS_ALLOWED; i++) {
+void CPlayerNavigationDialog::UpdatePos(const int nID) {
+	for (int i{ 0 }; i < MAX_CHANNELS_ALLOWED; ++i) {
 		if (p_nItems [i] == nID) {
 			m_ChannelList.SetCurSel(i);
 
@@ -300,8 +286,7 @@ void CPlayerNavigationDialog::UpdatePos(int nID)
 	}
 }
 
-void CPlayerNavigationDialog::OnTunerScan()
-{
+void CPlayerNavigationDialog::OnTunerScan() {
 	CWnd* TempWnd;
 
 	TempWnd = static_cast<CPlayerNavigationBar*> (m_pParent) -> m_pParent;
@@ -310,12 +295,11 @@ void CPlayerNavigationDialog::OnTunerScan()
 	UpdateElementList();
 }
 
-void CPlayerNavigationDialog::OnSelChangeComboAudio()
-{
+void CPlayerNavigationDialog::OnSelChangeComboAudio() {
 	UINT nID;
 	CWnd* TempWnd;
-	CAppSettings& s = AfxGetAppSettings();
-	CDVBChannel*	 pChannel = s.FindChannelByPref(s.nDVBLastChannel);
+	CAppSettings& s{ AfxGetAppSettings() };
+	CDVBChannel* const pChannel{ s.FindChannelByPref(s.nDVBLastChannel) };
 
 	nID = m_ComboAudio.GetCurSel() + ID_AUDIO_SUBITEM_START;
 
@@ -326,16 +310,14 @@ void CPlayerNavigationDialog::OnSelChangeComboAudio()
 	pChannel->ToString();
 }
 
-void CPlayerNavigationDialog::OnButtonInfo()
-{
+void CPlayerNavigationDialog::OnButtonInfo() {
 	CWnd* TempWnd;
 
 	TempWnd = static_cast<CPlayerNavigationBar*> (m_pParent) -> m_pParent;
 	static_cast<CMainFrame*> (TempWnd) -> DisplayCurrentChannelInfo();
 }
 
-void CPlayerNavigationDialog::OnTvRadioStations()
-{
+void CPlayerNavigationDialog::OnTvRadioStations() {
 	m_bTVStations = !m_bTVStations;
 	UpdateElementList();
 

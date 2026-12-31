@@ -23,41 +23,38 @@
 #include "MultiMonitor.h"
 #include "DSUtil/std_helper.h"
 
-CMonitor::CMonitor() : m_hMonitor( nullptr )
+CMonitor::CMonitor() : m_hMonitor{ nullptr }
 {
 }
 
 CMonitor::CMonitor( const CMonitor& monitor  )
 {
-	m_hMonitor = (HMONITOR)monitor;
+	m_hMonitor = reinterpret_cast<HMONITOR>(static_cast<void*>(monitor));
 }
 
 CMonitor::~CMonitor()
 {
 }
 
-void CMonitor::Attach( const HMONITOR hMonitor )
-{
+void CMonitor::Attach( const HMONITOR hMonitor ) {
 	ASSERT( CMonitors::IsMonitor( hMonitor ) );
 
 	m_hMonitor = hMonitor;
 }
 
-HMONITOR CMonitor::Detach()
-{
-	HMONITOR hMonitor = m_hMonitor;
+[[nodiscard]] HMONITOR CMonitor::Detach() {
+	const HMONITOR hMonitor{ m_hMonitor };
 	m_hMonitor = nullptr;
 	return hMonitor;
 }
 
-HDC CMonitor::CreateMonDC() const
-{
+[[nodiscard]] HDC CMonitor::CreateMonDC() const   {
 	ASSERT( IsMonitor() );
 
 	CString name;
 	GetName( name );
 
-	HDC hdc = ::CreateDCW( name, name, nullptr, nullptr );
+	const HDC hdc{ ::CreateDCW( name, name, nullptr, nullptr ) };
 	ASSERT( hdc != nullptr );
 
 	CRect rect;
@@ -69,17 +66,16 @@ HDC CMonitor::CreateMonDC() const
 	return hdc;
 }
 
-int CMonitor::GetBitsPerPixel() const
-{
-	HDC hdc = CreateMonDC();
-	int ret = ::GetDeviceCaps( hdc, BITSPIXEL ) * ::GetDeviceCaps( hdc, PLANES );
+[[nodiscard]] int CMonitor::GetBitsPerPixel() const   {
+	const HDC hdc{ CreateMonDC() };
+	const int ret{ static_cast<int>(::GetDeviceCaps( hdc, BITSPIXEL ) * ::GetDeviceCaps( hdc, PLANES )) };
 	VERIFY( ::DeleteDC( hdc ) );
 
 	return ret;
 }
 
 void CMonitor::GetName( CString& string ) const
-{
+  {
 	ASSERT( IsMonitor() );
 
 	MONITORINFOEXW mi;
@@ -90,34 +86,32 @@ void CMonitor::GetName( CString& string ) const
 }
 
 void CMonitor::GetDeviceId( CString& string ) const
-{
+  {
 	ASSERT( IsMonitor() );
 
 	MONITORINFOEXW mi;
 	mi.cbSize = sizeof( mi );
 	::GetMonitorInfoW( m_hMonitor, &mi );
 
-	DISPLAY_DEVICEW dd = { sizeof(dd) };
-	DWORD iDevNum = 0;
+	DISPLAY_DEVICEW dd { sizeof(dd) };
+	DWORD iDevNum{ 0U };
 	while (EnumDisplayDevicesW(mi.szDevice, iDevNum, &dd, 0)) {
 		if (dd.StateFlags & DISPLAY_DEVICE_ACTIVE && !(dd.StateFlags & DISPLAY_DEVICE_MIRRORING_DRIVER)) {
 			string = RegExpParse(dd.DeviceID, LR"(MONITOR\\(\S+\b)\\)");
 			return;
 		}
-		iDevNum++;
+		++iDevNum;
 	}
 }
 
-BOOL CMonitor::IsOnMonitor( const POINT pt ) const
-{
+[[nodiscard]] BOOL CMonitor::IsOnMonitor( const POINT pt ) const   {
 	CRect rect;
 	GetMonitorRect( rect );
 
 	return rect.PtInRect( pt );
 }
 
-BOOL CMonitor::IsOnMonitor( const CWnd* pWnd ) const
-{
+[[nodiscard]] BOOL CMonitor::IsOnMonitor( const CWnd* const pWnd ) const   {
 	CRect rect;
 	GetMonitorRect( rect );
 
@@ -128,16 +122,15 @@ BOOL CMonitor::IsOnMonitor( const CWnd* pWnd ) const
 	return rect.IntersectRect( rect, wndRect );
 }
 
-BOOL CMonitor::IsOnMonitor( const LPRECT lprc ) const
-{
+[[nodiscard]] BOOL CMonitor::IsOnMonitor( const LPRECT lprc ) const   {
 	CRect rect;
 	GetMonitorRect( rect );
 
 	return rect.IntersectRect( rect, lprc );
 }
 
-void CMonitor::GetMonitorRect( LPRECT lprc ) const
-{
+void CMonitor::GetMonitorRect( const LPRECT lprc ) const
+  {
 	ASSERT( IsMonitor() );
 
 	MONITORINFO mi;
@@ -147,8 +140,8 @@ void CMonitor::GetMonitorRect( LPRECT lprc ) const
 	::SetRect( lprc, mi.rcMonitor.left, mi.rcMonitor.top, mi.rcMonitor.right, mi.rcMonitor.bottom );
 }
 
-void CMonitor::GetWorkAreaRect( LPRECT lprc ) const
-{
+void CMonitor::GetWorkAreaRect( const LPRECT lprc ) const
+  {
 	ASSERT( IsMonitor() );
 
 	MONITORINFO mi;
@@ -158,10 +151,10 @@ void CMonitor::GetWorkAreaRect( LPRECT lprc ) const
 	::SetRect( lprc, mi.rcWork.left, mi.rcWork.top, mi.rcWork.right, mi.rcWork.bottom);
 }
 
-void CMonitor::CenterRectToMonitor( LPRECT lprc, const BOOL UseWorkAreaRect, const CRect& inflateRect) const
-{
-	int  w = lprc->right - lprc->left;
-	int  h = lprc->bottom - lprc->top;
+void CMonitor::CenterRectToMonitor( const LPRECT lprc, const BOOL UseWorkAreaRect, const CRect& inflateRect) const
+  {
+	const int w{ static_cast<int>(lprc->right - lprc->left) };
+	const int h{ static_cast<int>(lprc->bottom - lprc->top) };
 
 	CRect rect;
 	if ( UseWorkAreaRect ) {
@@ -180,7 +173,7 @@ void CMonitor::CenterRectToMonitor( LPRECT lprc, const BOOL UseWorkAreaRect, con
 }
 
 void CMonitor::CenterWindowToMonitor( CWnd* const pWnd, const BOOL UseWorkAreaRect ) const
-{
+  {
 	ASSERT( IsMonitor() );
 	ASSERT( pWnd );
 	ASSERT( ::IsWindow( pWnd->m_hWnd ) );
@@ -195,10 +188,10 @@ void CMonitor::CenterWindowToMonitor( CWnd* const pWnd, const BOOL UseWorkAreaRe
 	pWnd->SetWindowPos( nullptr, rect.left, rect.top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE );
 }
 
-void CMonitor::ClipRectToMonitor( LPRECT lprc, const BOOL UseWorkAreaRect ) const
-{
-	int w = lprc->right - lprc->left;
-	int h = lprc->bottom - lprc->top;
+void CMonitor::ClipRectToMonitor( const LPRECT lprc, const BOOL UseWorkAreaRect ) const
+  {
+	const int w{ static_cast<int>(lprc->right - lprc->left) };
+	const int h{ static_cast<int>(lprc->bottom - lprc->top) };
 
 	CRect rect;
 	if ( UseWorkAreaRect ) {
@@ -213,8 +206,7 @@ void CMonitor::ClipRectToMonitor( LPRECT lprc, const BOOL UseWorkAreaRect ) cons
 	lprc->bottom = lprc->top  + h;
 }
 
-BOOL CMonitor::IsPrimaryMonitor() const
-{
+[[nodiscard]] BOOL CMonitor::IsPrimaryMonitor() const   {
 	ASSERT( IsMonitor() );
 
 	MONITORINFO mi;
@@ -225,8 +217,7 @@ BOOL CMonitor::IsPrimaryMonitor() const
 	return mi.dwFlags == MONITORINFOF_PRIMARY;
 }
 
-BOOL CMonitor::IsMonitor() const
-{
+[[nodiscard]] BOOL CMonitor::IsMonitor() const   {
 	return CMonitors::IsMonitor( m_hMonitor );
 }
 
@@ -240,32 +231,31 @@ CMonitors::CMonitors()
 	addMonitor.pMonitors = &m_MonitorArray;
 	addMonitor.currentIndex = 0;
 
-	::EnumDisplayMonitors( nullptr, nullptr, AddMonitorsCallBack, (LPARAM)&addMonitor );
+	::EnumDisplayMonitors( nullptr, nullptr, AddMonitorsCallBack, reinterpret_cast<LPARAM>(&addMonitor) );
 }
 
 CMonitors::~CMonitors()
 {
-	for ( int i = 0; i < m_MonitorArray.GetSize(); i++ ) {
+	for (int i{ 0 }; i < m_MonitorArray.GetSize(); ++i ) {
 		delete m_MonitorArray.GetAt( i );
 	}
 }
 
-BOOL CALLBACK CMonitors::AddMonitorsCallBack( HMONITOR hMonitor, HDC hdcMonitor, LPRECT lprcMonitor, LPARAM dwData )
+BOOL CALLBACK CMonitors::AddMonitorsCallBack( const HMONITOR hMonitor, [[maybe_unused]] const HDC hdcMonitor, [[maybe_unused]] const LPRECT lprcMonitor, const LPARAM dwData )
 {
-	LPADDMONITOR pAddMonitor = (LPADDMONITOR)dwData;
+	LPADDMONITOR pAddMonitor{ reinterpret_cast<LPADDMONITOR>(dwData) };
 
-	CMonitor* pMonitor = DNew CMonitor;
+	CMonitor* const pMonitor{ DNew CMonitor };
 	pMonitor->Attach( hMonitor );
 
 	pAddMonitor->pMonitors->Add( pMonitor );
-	pAddMonitor->currentIndex++;
+	++pAddMonitor->currentIndex;
 
 	return TRUE;
 }
 
-CMonitor CMonitors::GetPrimaryMonitor()
-{
-	HMONITOR hMonitor = ::MonitorFromPoint( CPoint( 0,0 ), MONITOR_DEFAULTTOPRIMARY );
+[[nodiscard]] CMonitor CMonitors::GetPrimaryMonitor() {
+	HMONITOR hMonitor{ ::MonitorFromPoint( CPoint{ 0,0 }, MONITOR_DEFAULTTOPRIMARY ) };
 	ASSERT( IsMonitor( hMonitor ) );
 
 	CMonitor monitor;
@@ -275,8 +265,7 @@ CMonitor CMonitors::GetPrimaryMonitor()
 	return monitor;
 }
 
-BOOL CMonitors::IsMonitor( const HMONITOR hMonitor )
-{
+[[nodiscard]] BOOL CMonitors::IsMonitor( const HMONITOR hMonitor ) {
 	if ( hMonitor == nullptr ) {
 		return FALSE;
 	}
@@ -285,14 +274,14 @@ BOOL CMonitors::IsMonitor( const HMONITOR hMonitor )
 	match.target = hMonitor;
 	match.foundMatch = FALSE;
 
-	::EnumDisplayMonitors( nullptr, nullptr, FindMatchingMonitorHandle, (LPARAM)&match );
+	::EnumDisplayMonitors( nullptr, nullptr, FindMatchingMonitorHandle, reinterpret_cast<LPARAM>(&match) );
 
 	return match.foundMatch;
 }
 
-BOOL CALLBACK CMonitors::FindMatchingMonitorHandle( HMONITOR hMonitor, HDC hdcMonitor, LPRECT lprcMonitor, LPARAM dwData )
+BOOL CALLBACK CMonitors::FindMatchingMonitorHandle( const HMONITOR hMonitor, [[maybe_unused]] const HDC hdcMonitor, [[maybe_unused]] const LPRECT lprcMonitor, const LPARAM dwData )
 {
-	LPMATCHMONITOR pMatch = (LPMATCHMONITOR)dwData;
+	const LPMATCHMONITOR pMatch{ reinterpret_cast<LPMATCHMONITOR>(dwData) };
 
 	if ( hMonitor == pMatch->target ) {
 
@@ -304,27 +293,23 @@ BOOL CALLBACK CMonitors::FindMatchingMonitorHandle( HMONITOR hMonitor, HDC hdcMo
 	return TRUE;
 }
 
-BOOL CMonitors::AllMonitorsShareDisplayFormat()
-{
+[[nodiscard]] BOOL CMonitors::AllMonitorsShareDisplayFormat() {
 	return ::GetSystemMetrics( SM_SAMEDISPLAYFORMAT );
 }
 
-int CMonitors::GetMonitorCount()
-{
+[[nodiscard]] int CMonitors::GetMonitorCount() {
 	return ::GetSystemMetrics(SM_CMONITORS);
 }
 
-CMonitor CMonitors::GetMonitor( const int index ) const
-{
-	ASSERT( index >= 0 && index < m_MonitorArray.GetCount() );
+[[nodiscard]] CMonitor CMonitors::GetMonitor( const int index ) const   {
+	ASSERT( (index >= 0) && (index < m_MonitorArray.GetCount()) );
 
-	CMonitor* pMonitor = static_cast<CMonitor*>(m_MonitorArray.GetAt( index ));
+	CMonitor* const pMonitor{ static_cast<CMonitor*>(m_MonitorArray.GetAt( index )) };
 
 	return *pMonitor;
 }
 
-void CMonitors::GetVirtualDesktopRect( LPRECT lprc )
-{
+void CMonitors::GetVirtualDesktopRect( const LPRECT lprc ) {
 	::SetRect( lprc,
 			   ::GetSystemMetrics( SM_XVIRTUALSCREEN ),
 			   ::GetSystemMetrics( SM_YVIRTUALSCREEN ),
@@ -333,39 +318,33 @@ void CMonitors::GetVirtualDesktopRect( LPRECT lprc )
 
 }
 
-BOOL CMonitors::IsOnScreen( const LPRECT lprc )
-{
+[[nodiscard]] BOOL CMonitors::IsOnScreen( const LPRECT lprc ) {
 	return ::MonitorFromRect( lprc, MONITOR_DEFAULTTONULL ) != nullptr;
 }
 
-BOOL CMonitors::IsOnScreen( const POINT pt )
-{
+[[nodiscard]] BOOL CMonitors::IsOnScreen( const POINT pt ) {
 	return ::MonitorFromPoint( pt, MONITOR_DEFAULTTONULL ) != nullptr;
 }
 
-BOOL CMonitors::IsOnScreen( const CWnd* pWnd )
-{
+[[nodiscard]] BOOL CMonitors::IsOnScreen( const CWnd* const pWnd ) {
 	return ::MonitorFromWindow( pWnd->GetSafeHwnd(), MONITOR_DEFAULTTONULL ) != nullptr;
 }
 
-CMonitor CMonitors::GetNearestMonitor( const LPRECT lprc )
-{
+[[nodiscard]] CMonitor CMonitors::GetNearestMonitor( const LPRECT lprc ) {
 	CMonitor monitor;
 	monitor.Attach( ::MonitorFromRect( lprc, MONITOR_DEFAULTTONEAREST ) );
 
 	return monitor;
 }
 
-CMonitor CMonitors::GetNearestMonitor( const POINT pt )
-{
+[[nodiscard]] CMonitor CMonitors::GetNearestMonitor( const POINT pt ) {
 	CMonitor monitor;
 	monitor.Attach( ::MonitorFromPoint( pt, MONITOR_DEFAULTTONEAREST ) );
 
 	return monitor;
 }
 
-CMonitor CMonitors::GetNearestMonitor( const CWnd* pWnd )
-{
+[[nodiscard]] CMonitor CMonitors::GetNearestMonitor( const CWnd* const pWnd ){
 	ASSERT( pWnd );
 	ASSERT( ::IsWindow( pWnd->m_hWnd ) );
 

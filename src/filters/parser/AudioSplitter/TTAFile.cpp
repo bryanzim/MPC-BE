@@ -19,15 +19,19 @@
  */
 
 #include "stdafx.h"
+#include <cstring>
+#include <cstdint>
+#include <cstddef>
+
 #include "TTAFile.h"
 
 struct tta_header_t {
-	uint16_t flags;
-	uint16_t channels;
-	uint16_t bps;
-	uint32_t samplerate;
-	uint32_t nb_samples;
-	uint32_t crc;
+	std::uint16_t flags;
+	std::uint16_t channels;
+	std::uint16_t bps;
+	std::uint32_t samplerate;
+	std::uint32_t nb_samples;
+	std::uint32_t crc;
 };
 
 //
@@ -35,24 +39,23 @@ struct tta_header_t {
 //
 
 CTTAFile::CTTAFile()
-	: CAudioFile()
+	: CAudioFile{}
 {
 	m_subtype = MEDIASUBTYPE_TTA1;
 	m_wFormatTag = 0x77a1;
 }
 
-HRESULT CTTAFile::Open(CBaseSplitterFile* pFile, const int headerpos)
-{
+[[nodiscard]] HRESULT CTTAFile::Open(CBaseSplitterFile* const pFile, const int headerpos) {
 	m_pFile = pFile;
 	m_pFile->Seek(headerpos);
 
-	DWORD id = 0;
-	if (m_pFile->ByteRead(&id, 4) != S_OK || id != FCC('TTA1')) {
+	DWORD id{ 0U };
+	if ((m_pFile->ByteRead(&id, 4) != S_OK) || (id != FCC('TTA1'))) {
 		return E_FAIL;
 	}
 
 	tta_header_t tta;
-	memset(&tta, 0, sizeof(tta));
+	std::memset(&tta, 0, sizeof(tta));
 
 	m_pFile->ByteRead(&tta.flags,      2);
 	m_pFile->ByteRead(&tta.channels,   2);
@@ -61,7 +64,7 @@ HRESULT CTTAFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 	m_pFile->ByteRead(&tta.nb_samples, 4);
 	m_pFile->ByteRead(&tta.crc,        4);
 
-	if (tta.samplerate == 0 || tta.samplerate > 1000000 || !tta.nb_samples) {
+	if ((tta.samplerate == 0) || (tta.samplerate > 1000000) || !tta.nb_samples) {
 		return E_FAIL;
 	}
 
@@ -73,12 +76,12 @@ HRESULT CTTAFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 	m_totalframes		= tta.nb_samples / m_framesamples + (m_last_framesamples < m_framesamples);
 	m_currentframe		= 0;
 
-	if(m_totalframes >= UINT_MAX/sizeof(uint32_t) || m_totalframes <= 0) {
+	if((m_totalframes >= UINT_MAX/sizeof(std::uint32_t)) || (m_totalframes <= 0)) {
 		DLog(L"CTTAile::Open() : totalframes %d invalid", m_totalframes);
 		return E_FAIL;
 	}
 
-	__int64 framepos = m_pFile->GetPos() + 4 * m_totalframes + 4;
+	__int64 framepos{ static_cast<__int64>(m_pFile->GetPos() + 4 * m_totalframes + 4) };
 
 	m_extradata.SetSize(m_pFile->GetPos() - headerpos);
 	m_pFile->Seek(headerpos);
@@ -92,8 +95,8 @@ HRESULT CTTAFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 		return E_OUTOFMEMORY;
 	}
 
-	for (int i = 0; i < m_totalframes; i++) {
-		uint32_t size;
+	for (int i{ 0 }; i < m_totalframes; ++i) {
+		std::uint32_t size;
 		if (m_pFile->ByteRead(&size, 4) != S_OK) {
 			return E_FAIL;
 		}
@@ -105,7 +108,7 @@ HRESULT CTTAFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 	m_endpos   = std::min(m_index[m_totalframes - 1], m_pFile->GetLength());
 
 	if (m_endpos + APE_TAG_FOOTER_BYTES < m_pFile->GetLength()) {
-		size_t tag_size;
+		std::size_t tag_size;
 		ReadApeTag(tag_size);
 	}
 
@@ -125,15 +128,15 @@ HRESULT CTTAFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 	return S_OK;
 }
 
-REFERENCE_TIME CTTAFile::Seek(REFERENCE_TIME rt)
-{
-	if (rt <= 0) {
+[[nodiscard]] REFERENCE_TIME CTTAFile::Seek(const REFERENCE_TIME rt) {
+	REFERENCE_TIME seekTime{ rt };
+	if (seekTime <= 0) {
 		m_currentframe = 0;
 		m_pFile->Seek(m_index[0]);
 		return 0;
 	}
 
-	int64_t pts = rt * m_samplerate / 10000000;
+	std::int64_t pts{ static_cast<std::int64_t>(seekTime * m_samplerate / 10000000) };
 
 	m_currentframe = pts / m_framesamples;
 	if (m_currentframe >= m_totalframes) {
@@ -142,13 +145,12 @@ REFERENCE_TIME CTTAFile::Seek(REFERENCE_TIME rt)
 	pts = m_currentframe * m_framesamples;
 
 	m_pFile->Seek(m_index[m_currentframe]);
-	rt = pts * 10000000 / m_samplerate;
+	seekTime = pts * 10000000 / m_samplerate;
 
-	return rt;
+	return seekTime;
 }
 
-int CTTAFile::GetAudioFrame(CPacket* packet, REFERENCE_TIME rtStart)
-{
+[[nodiscard]] int CTTAFile::GetAudioFrame(CPacket* const packet, const REFERENCE_TIME rtStart) {
 	if (m_currentframe >= m_totalframes) {
 		return 0;
 	}
@@ -165,9 +167,9 @@ int CTTAFile::GetAudioFrame(CPacket* packet, REFERENCE_TIME rtStart)
 	}
 
 	m_pFile->Seek(m_index[m_currentframe]);
-	m_currentframe++;
+	++m_currentframe;
 
-	if (!packet->SetCount(size) || m_pFile->ByteRead(packet->data(), size) != S_OK) {
+	if ((!packet->SetCount(size)) || (m_pFile->ByteRead(packet->data(), size) != S_OK)) {
 		return 0;
 	}
 

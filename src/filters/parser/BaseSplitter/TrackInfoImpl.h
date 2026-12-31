@@ -33,14 +33,14 @@ public:
     STDMETHODIMP_(UINT) GetTrackCount() { return 0; }
 
     // \param aTrackIdx the track index (from 0 to GetTrackCount()-1)
-    STDMETHODIMP_(BOOL) GetTrackInfo(UINT aTrackIdx, struct TrackElement* pStructureToFill) { return FALSE; }
+    STDMETHODIMP_(BOOL) GetTrackInfo([[maybe_unused]] const UINT aTrackIdx, [[maybe_unused]] struct TrackElement* const pStructureToFill) { return FALSE; }
 
     // Get an extended information struct relative to the track type
-    STDMETHODIMP_(BOOL) GetTrackExtendedInfo(UINT aTrackIdx, void* pStructureToFill) { return FALSE; }
+    STDMETHODIMP_(BOOL) GetTrackExtendedInfo([[maybe_unused]] const UINT aTrackIdx, [[maybe_unused]] void* const pStructureToFill) { return FALSE; }
 
-    STDMETHODIMP_(BSTR) GetTrackCodecID(UINT aTrackIdx) { return nullptr; }
-    STDMETHODIMP_(BSTR) GetTrackName(UINT aTrackIdx) { return nullptr; }
-    STDMETHODIMP_(BSTR) GetTrackCodecName(UINT aTrackIdx) { return nullptr; }
-    STDMETHODIMP_(BSTR) GetTrackCodecInfoURL(UINT aTrackIdx) { return nullptr; }
-    STDMETHODIMP_(BSTR) GetTrackCodecDownloadURL(UINT aTrackIdx) { return nullptr; }
+    STDMETHODIMP_(BSTR) GetTrackCodecID([[maybe_unused]] const UINT aTrackIdx) { return nullptr; }
+    STDMETHODIMP_(BSTR) GetTrackName([[maybe_unused]] const UINT aTrackIdx) { return nullptr; }
+    STDMETHODIMP_(BSTR) GetTrackCodecName([[maybe_unused]] const UINT aTrackIdx) { return nullptr; }
+    STDMETHODIMP_(BSTR) GetTrackCodecInfoURL([[maybe_unused]] const UINT aTrackIdx) { return nullptr; }
+    STDMETHODIMP_(BSTR) GetTrackCodecDownloadURL([[maybe_unused]] const UINT aTrackIdx) { return nullptr; }
 };

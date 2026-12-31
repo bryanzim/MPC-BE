@@ -19,6 +19,8 @@
  */
 
 #include "stdafx.h"
+#include <cstddef>
+
 #include <mmdeviceapi.h>
 #include <FunctionDiscoveryKeys_devpkey.h>
 #include <ks.h>
@@ -51,56 +53,54 @@ bool CMpcAudioRendererSettingsWnd::OnConnect(const std::list<CComQIPtr<IUnknown,
 	return false;
 }
 
-void CMpcAudioRendererSettingsWnd::OnDisconnect()
-{
+void CMpcAudioRendererSettingsWnd::OnDisconnect() {
 	m_pMAR.Release();
 }
 
-bool CMpcAudioRendererSettingsWnd::OnActivate()
-{
-	const DWORD dwStyle = WS_VISIBLE | WS_CHILD | WS_TABSTOP;
-	const int h20 = ScaleY(20);
-	const int h25 = ScaleY(25);
-	const int h35 = ScaleY(35);
-	CPoint p(10, 10);
+[[nodiscard]] bool CMpcAudioRendererSettingsWnd::OnActivate() {
+	const DWORD dwStyle{ static_cast<DWORD>(WS_VISIBLE | WS_CHILD | WS_TABSTOP) };
+	const int h20{ static_cast<int>(ScaleY(20)) };
+	const int h25{ static_cast<int>(ScaleY(25)) };
+	const int h35{ static_cast<int>(ScaleY(35)) };
+	CPoint p{10, 10};
 
-	m_txtSoundDevice.Create(ResStr(IDS_ARS_SOUND_DEVICE), WS_VISIBLE | WS_CHILD, CRect(p, CSize(ScaleX(320), m_fontheight)), this, (UINT)IDC_STATIC);
+	m_txtSoundDevice.Create(ResStr(IDS_ARS_SOUND_DEVICE), WS_VISIBLE | WS_CHILD, CRect{p, CSize{ScaleX(320), m_fontheight}}, this, static_cast<UINT>(IDC_STATIC));
 	p.y += h20;
-	m_cbSoundDevice.Create(dwStyle | CBS_DROPDOWNLIST | WS_VSCROLL, CRect(p, CSize(ScaleX(320), 200)), this, IDC_PP_SOUND_DEVICE);
+	m_cbSoundDevice.Create(dwStyle | CBS_DROPDOWNLIST | WS_VSCROLL, CRect{p, CSize{ScaleX(320), 200}}, this, IDC_PP_SOUND_DEVICE);
 	p.y += h35;
 
-	m_txtWasapiMode.Create(ResStr(IDS_ARS_WASAPI_MODE), WS_VISIBLE | WS_CHILD, CRect(p, CSize(ScaleX(200), m_fontheight)), this, (UINT)IDC_STATIC);
-	m_cbWasapiMode.Create(dwStyle | CBS_DROPDOWNLIST | WS_VSCROLL, CRect(p + CPoint(ScaleX(200), -4), CSize(ScaleX(120), 200)), this, IDC_PP_WASAPI_MODE);
+	m_txtWasapiMode.Create(ResStr(IDS_ARS_WASAPI_MODE), WS_VISIBLE | WS_CHILD, CRect{p, CSize{ScaleX(200), m_fontheight}}, this, static_cast<UINT>(IDC_STATIC));
+	m_cbWasapiMode.Create(dwStyle | CBS_DROPDOWNLIST | WS_VSCROLL, CRect{p + CPoint{ScaleX(200), -4}, CSize{ScaleX(120), 200}}, this, IDC_PP_WASAPI_MODE);
 	m_cbWasapiMode.AddString(ResStr(IDS_ARS_SHARED));
 	m_cbWasapiMode.AddString(ResStr(IDS_ARS_EXCLUSIVE));
 	p.y += h25;
-	m_txtWasapiMethod.Create(ResStr(IDS_ARS_WASAPI_METHOD), WS_VISIBLE | WS_CHILD, CRect(p, CSize(ScaleX(200), m_fontheight)), this, (UINT)IDC_STATIC);
-	m_cbWasapiMethod.Create(dwStyle | CBS_DROPDOWNLIST | WS_VSCROLL, CRect(p + CPoint(ScaleX(200), -4), CSize(ScaleX(120), 200)), this, IDC_PP_WASAPI_METHOD);
+	m_txtWasapiMethod.Create(ResStr(IDS_ARS_WASAPI_METHOD), WS_VISIBLE | WS_CHILD, CRect{p, CSize{ScaleX(200), m_fontheight}}, this, static_cast<UINT>(IDC_STATIC));
+	m_cbWasapiMethod.Create(dwStyle | CBS_DROPDOWNLIST | WS_VSCROLL, CRect{p + CPoint{ScaleX(200), -4}, CSize{ScaleX(120), 200}}, this, IDC_PP_WASAPI_METHOD);
 	m_cbWasapiMethod.AddString(L"Event");
 	m_cbWasapiMethod.AddString(L"Push");
 	p.y += h25;
-	m_txtDevicePeriod.Create(ResStr(IDS_ARS_DEVICE_PERIOD), WS_VISIBLE | WS_CHILD, CRect(p, CSize(ScaleX(200), m_fontheight)), this, (UINT)IDC_STATIC);
-	m_cbDevicePeriod.Create(dwStyle | CBS_DROPDOWNLIST | WS_VSCROLL, CRect(p + CPoint(ScaleX(200), -4), CSize(ScaleX(120), 200)), this, IDC_PP_WASAPI_DEVICE_PERIOD);
+	m_txtDevicePeriod.Create(ResStr(IDS_ARS_DEVICE_PERIOD), WS_VISIBLE | WS_CHILD, CRect{p, CSize{ScaleX(200), m_fontheight}}, this, static_cast<UINT>(IDC_STATIC));
+	m_cbDevicePeriod.Create(dwStyle | CBS_DROPDOWNLIST | WS_VSCROLL, CRect{p + CPoint{ScaleX(200), -4}, CSize{ScaleX(120), 200}}, this, IDC_PP_WASAPI_DEVICE_PERIOD);
 	AddStringData(m_cbDevicePeriod, ResStr(IDS_AG_DEFAULT), 0);
 	AddStringData(m_cbDevicePeriod, L"50 ms", 50);
 	AddStringData(m_cbDevicePeriod, L"100 ms", 100);
 	p.y += h25;
-	m_cbUseBitExactOutput.Create(ResStr(IDS_ARS_BITEXACT_OUTPUT), dwStyle | BS_AUTOCHECKBOX | BS_LEFTTEXT, CRect(p, CSize(ScaleX(320), m_fontheight)), this, IDC_PP_USE_BITEXACT_OUTPUT);
+	m_cbUseBitExactOutput.Create(ResStr(IDS_ARS_BITEXACT_OUTPUT), dwStyle | BS_AUTOCHECKBOX | BS_LEFTTEXT, CRect{p, CSize{ScaleX(320), m_fontheight}}, this, IDC_PP_USE_BITEXACT_OUTPUT);
 	p.y += h20;
-	m_cbUseSystemLayoutChannels.Create(ResStr(IDS_ARS_SYSTEM_LAYOUT_CHANNELS), dwStyle | BS_AUTOCHECKBOX | BS_LEFTTEXT, CRect(p, CSize(ScaleX(320), m_fontheight)), this, IDC_PP_USE_SYSTEM_LAYOUT_CHANNELS);
+	m_cbUseSystemLayoutChannels.Create(ResStr(IDS_ARS_SYSTEM_LAYOUT_CHANNELS), dwStyle | BS_AUTOCHECKBOX | BS_LEFTTEXT, CRect{p, CSize{ScaleX(320), m_fontheight}}, this, IDC_PP_USE_SYSTEM_LAYOUT_CHANNELS);
 	p.y += h20;
-	m_cbAltCheckFormat.Create(ResStr(IDS_ARS_ALT_CHECK_FORMAT), dwStyle | BS_AUTOCHECKBOX | BS_LEFTTEXT, CRect(p, CSize(ScaleX(320), m_fontheight)), this, IDC_PP_ALT_FORMAT_CHECK);
+	m_cbAltCheckFormat.Create(ResStr(IDS_ARS_ALT_CHECK_FORMAT), dwStyle | BS_AUTOCHECKBOX | BS_LEFTTEXT, CRect{p, CSize{ScaleX(320), m_fontheight}}, this, IDC_PP_ALT_FORMAT_CHECK);
 	p.y += h20;
-	m_cbReleaseDeviceIdle.Create(ResStr(IDS_ARS_RELEASE_DEVICE_IDLE), dwStyle | BS_AUTOCHECKBOX | BS_LEFTTEXT, CRect(p, CSize(ScaleX(320), m_fontheight)), this, IDC_PP_FREE_DEVICE_INACTIVE);
+	m_cbReleaseDeviceIdle.Create(ResStr(IDS_ARS_RELEASE_DEVICE_IDLE), dwStyle | BS_AUTOCHECKBOX | BS_LEFTTEXT, CRect{p, CSize{ScaleX(320), m_fontheight}}, this, IDC_PP_FREE_DEVICE_INACTIVE);
 	p.y += h20;
-	m_cbUseCrossFeed.Create(ResStr(IDS_ARS_CROSSFEED), dwStyle | BS_AUTOCHECKBOX | BS_LEFTTEXT, CRect(p, CSize(ScaleX(320), m_fontheight)), this, IDC_PP_USE_CROSSFEED);
+	m_cbUseCrossFeed.Create(ResStr(IDS_ARS_CROSSFEED), dwStyle | BS_AUTOCHECKBOX | BS_LEFTTEXT, CRect{p, CSize{ScaleX(320), m_fontheight}}, this, IDC_PP_USE_CROSSFEED);
 	p.y += h20;
-	m_cbDummyChannels.Create(ResStr(IDS_ARS_DUMMY_CHANNELS), dwStyle | BS_AUTOCHECKBOX | BS_LEFTTEXT, CRect(p, CSize(ScaleX(320), m_fontheight)), this, IDC_PP_DUMMY_CHANNELS);
+	m_cbDummyChannels.Create(ResStr(IDS_ARS_DUMMY_CHANNELS), dwStyle | BS_AUTOCHECKBOX | BS_LEFTTEXT, CRect{p, CSize{ScaleX(320), m_fontheight}}, this, IDC_PP_DUMMY_CHANNELS);
 	p.y += h20;
-	m_cbPauseKeepActive.Create(ResStr(IDS_ARS_PAUSE_KEEP_ACTIVE), dwStyle | BS_AUTOCHECKBOX | BS_LEFTTEXT, CRect(p, CSize(ScaleX(320), m_fontheight)), this, IDC_PP_PAUSE_KEEP_ACTIVE);
+	m_cbPauseKeepActive.Create(ResStr(IDS_ARS_PAUSE_KEEP_ACTIVE), dwStyle | BS_AUTOCHECKBOX | BS_LEFTTEXT, CRect{p, CSize{ScaleX(320), m_fontheight}}, this, IDC_PP_PAUSE_KEEP_ACTIVE);
 	p.y += h20;
 	p.x += ScaleX(240);
-	m_btnReset.Create(ResStr(IDS_FILTER_RESET_SETTINGS), dwStyle | BS_MULTILINE, CRect(p, CSize(ScaleX(80), ScaleX(32))), this, IDC_PP_RESET);
+	m_btnReset.Create(ResStr(IDS_FILTER_RESET_SETTINGS), dwStyle | BS_MULTILINE, CRect{p, CSize{ScaleX(80), ScaleX(32)}}, this, IDC_PP_RESET);
 
 	AudioDevices::GetActiveAudioDevices(nullptr, &m_deviceList, nullptr, TRUE);
 	for (const auto& device : m_deviceList) {
@@ -108,12 +108,12 @@ bool CMpcAudioRendererSettingsWnd::OnActivate()
 	}
 
 	if (m_pMAR) {
-		if (m_cbSoundDevice.GetCount() > 0) {
-			int idx = 0;
-			bool bFound = false;
+		if (m_cbSoundDevice.GetCount() > 0U) {
+			int idx{ 0 };
+			bool bFound{ false };
 			CString deviceId, deviceName;
 			m_pMAR->GetDeviceId(deviceId, deviceName);
-			for (size_t i = 0; i < m_deviceList.size(); i++) {
+			for (std::size_t i{ 0U }; i < m_deviceList.size(); ++i) {
 				if (m_deviceList[i].deviceId == deviceId) {
 					idx = i;
 					bFound = true;
@@ -122,7 +122,7 @@ bool CMpcAudioRendererSettingsWnd::OnActivate()
 			}
 
 			if (!bFound && !deviceId.IsEmpty() && !deviceName.IsEmpty()) {
-				for (size_t i = 0; i < m_deviceList.size(); i++) {
+				for (std::size_t i{ 0U }; i < m_deviceList.size(); ++i) {
 					if (m_deviceList[i].deviceName == deviceName) {
 						idx = i;
 						break;
@@ -144,7 +144,7 @@ bool CMpcAudioRendererSettingsWnd::OnActivate()
 		m_cbPauseKeepActive.SetCheck(m_pMAR->GetPauseKeepActive());
 	}
 
-	for (CWnd* pWnd = GetWindow(GW_CHILD); pWnd; pWnd = pWnd->GetNextWindow()) {
+	for (CWnd* pWnd{ GetWindow(GW_CHILD) }; pWnd; pWnd = pWnd->GetNextWindow()) {
 		pWnd->SetFont(&m_font, FALSE);
 	}
 
@@ -163,12 +163,10 @@ bool CMpcAudioRendererSettingsWnd::OnActivate()
 	return true;
 }
 
-void CMpcAudioRendererSettingsWnd::OnDeactivate()
-{
+void CMpcAudioRendererSettingsWnd::OnDeactivate() {
 }
 
-bool CMpcAudioRendererSettingsWnd::OnApply()
-{
+[[nodiscard]] bool CMpcAudioRendererSettingsWnd::OnApply() {
 	OnDeactivate();
 
 	if (m_pMAR) {
@@ -182,7 +180,7 @@ bool CMpcAudioRendererSettingsWnd::OnApply()
 		m_pMAR->SetCrossFeed(m_cbUseCrossFeed.GetCheck());
 		m_pMAR->SetDummyChannels(m_cbDummyChannels.GetCheck());
 		m_pMAR->SetPauseKeepActive(m_cbPauseKeepActive.GetCheck());
-		int idx = m_cbSoundDevice.GetCurSel();
+		const int idx{ static_cast<int>(m_cbSoundDevice.GetCurSel()) };
 		if (idx >= 0) {
 			m_pMAR->SetDeviceId(m_deviceList[idx].deviceId, m_deviceList[idx].deviceName);
 		}
@@ -202,31 +200,26 @@ BEGIN_MESSAGE_MAP(CMpcAudioRendererSettingsWnd, CInternalPropertyPageWnd)
 END_MESSAGE_MAP()
 
 
-void CMpcAudioRendererSettingsWnd::OnClickedWasapiMode()
-{
-	int selected = m_cbWasapiMode.GetCurSel();
-	m_cbUseBitExactOutput.EnableWindow(selected == (int)MODE_WASAPI_EXCLUSIVE);
+void CMpcAudioRendererSettingsWnd::OnClickedWasapiMode() {
+	const int selected{ static_cast<int>(m_cbWasapiMode.GetCurSel()) };
+	m_cbUseBitExactOutput.EnableWindow(selected == static_cast<int>(MODE_WASAPI_EXCLUSIVE));
 	OnClickedBitExact();
 }
 
-void CMpcAudioRendererSettingsWnd::OnClickedBitExact()
-{
+void CMpcAudioRendererSettingsWnd::OnClickedBitExact() {
 	m_cbUseSystemLayoutChannels.EnableWindow(m_cbUseBitExactOutput.GetCheck() && m_cbUseBitExactOutput.IsWindowEnabled());
 	m_cbAltCheckFormat.EnableWindow(m_cbUseBitExactOutput.GetCheck() && m_cbUseBitExactOutput.IsWindowEnabled());
 }
 
-void CMpcAudioRendererSettingsWnd::OnClickedFreeDeviceInactive()
-{
+void CMpcAudioRendererSettingsWnd::OnClickedFreeDeviceInactive() {
 	m_cbPauseKeepActive.EnableWindow(!m_cbReleaseDeviceIdle.GetCheck());
 }
 
-void CMpcAudioRendererSettingsWnd::OnClickedPauseWhiteNoice()
-{
+void CMpcAudioRendererSettingsWnd::OnClickedPauseWhiteNoice() {
 	m_cbReleaseDeviceIdle.EnableWindow(!m_cbPauseKeepActive.GetCheck());
 }
 
-void CMpcAudioRendererSettingsWnd::OnBnClickedReset()
-{
+void CMpcAudioRendererSettingsWnd::OnBnClickedReset() {
 	m_cbWasapiMode.SetCurSel(MODE_WASAPI_SHARED);
 	m_cbWasapiMethod.SetCurSel(WASAPI_METHOD::EVENT);
 	SelectByItemData(m_cbDevicePeriod, 50);
@@ -245,20 +238,19 @@ void CMpcAudioRendererSettingsWnd::OnBnClickedReset()
 	OnClickedPauseWhiteNoice();
 }
 
-BOOL CMpcAudioRendererSettingsWnd::OnToolTipNotify(UINT id, NMHDR * pNMHDR, LRESULT * pResult)
-{
-	TOOLTIPTEXTW* pTTT = (TOOLTIPTEXTW*)pNMHDR;
+[[nodiscard]] BOOL CMpcAudioRendererSettingsWnd::OnToolTipNotify([[maybe_unused]] const UINT id, NMHDR * const pNMHDR, LRESULT * const pResult){
+	TOOLTIPTEXTW* const pTTT{ reinterpret_cast<TOOLTIPTEXTW*>(const_cast<void*>(static_cast<const void*>(pNMHDR))) };
 
-	if (pNMHDR->code == TTN_NEEDTEXTW && (pTTT->uFlags & TTF_IDISHWND)) {
+	if ((pNMHDR->code == TTN_NEEDTEXTW) && (pTTT->uFlags & TTF_IDISHWND)) {
 		static CString strTipText;
-		UINT_PTR nID = pNMHDR->idFrom;
+		UINT_PTR nID{ pNMHDR->idFrom };
 
-		CToolTipCtrl* pToolTip = AfxGetModuleThreadState()->m_pToolTip;
+		CToolTipCtrl* const pToolTip{ AfxGetModuleThreadState()->m_pToolTip };
 		if (pToolTip) {
 			pToolTip->SetMaxTipWidth(SHRT_MAX);
 		}
 
-		nID = ::GetDlgCtrlID((HWND)nID);
+		nID = ::GetDlgCtrlID(reinterpret_cast<HWND>(nID));
 		switch (nID) {
 		case IDC_PP_USE_BITEXACT_OUTPUT:
 			strTipText = ResStr(IDS_ARS_TIP_BITEXACT_OUTPUT);
@@ -286,14 +278,13 @@ BOOL CMpcAudioRendererSettingsWnd::OnToolTipNotify(UINT id, NMHDR * pNMHDR, LRES
 // CMpcAudioRendererStatusWnd
 //
 
-void CMpcAudioRendererStatusWnd::UpdateStatus()
-{
+void CMpcAudioRendererStatusWnd::UpdateStatus() {
 	DLog(L"CMpcAudioRendererStatusWnd: UpdateStatus");
 
 	if (m_pMAR) {
 		m_edtDevice.SetWindowTextW(m_pMAR->GetCurrentDeviceName());
 
-		UINT status = m_pMAR->GetMode();
+		const UINT status{ static_cast<UINT>(m_pMAR->GetMode()) };
 		CString modeStr;
 		switch (status) {
 			case MODE_WASAPI_SHARED:
@@ -304,7 +295,7 @@ void CMpcAudioRendererStatusWnd::UpdateStatus()
 				break;
 			case MODE_WASAPI_EXCLUSIVE_BITSTREAM:
 				CString btModeStr;
-				BITSTREAM_MODE btMode = m_pMAR->GetBitstreamMode();
+				BITSTREAM_MODE btMode{ m_pMAR->GetBitstreamMode() };
 				switch (btMode) {
 					case BITSTREAM_AC3:    btModeStr = L"AC-3";   break;
 					case BITSTREAM_DTS:    btModeStr = L"DTS";    break;
@@ -313,7 +304,7 @@ void CMpcAudioRendererStatusWnd::UpdateStatus()
 					case BITSTREAM_DTSHD:  btModeStr = L"DTS-HD"; break;
 				}
 
-				CString msg = L"WASAPI Exclusive, Bitstream";
+				CString msg{ L"WASAPI Exclusive, Bitstream" };
 				if (!btModeStr.IsEmpty()) {
 					msg.AppendFormat(L" [%s]", btModeStr);
 				}
@@ -322,7 +313,7 @@ void CMpcAudioRendererStatusWnd::UpdateStatus()
 		}
 
 		if (!modeStr.IsEmpty()) {
-			auto method = m_pMAR->GetWasapiMethod();
+			const auto method{ m_pMAR->GetWasapiMethod() };
 			CString method_str;
 			switch (method) {
 				case WASAPI_METHOD::EVENT: method_str = L"Event"; break;
@@ -332,7 +323,7 @@ void CMpcAudioRendererStatusWnd::UpdateStatus()
 				modeStr.AppendFormat(L", %s", method_str);
 			}
 
-			auto lowLatencyMS = m_pMAR->GetLowLatencyMS();
+			const auto lowLatencyMS{ m_pMAR->GetLowLatencyMS() };
 			if (lowLatencyMS > 0.1f) {
 				modeStr.AppendFormat(L", Low Latency (%.2f ms)", lowLatencyMS);
 			}
@@ -348,18 +339,18 @@ void CMpcAudioRendererStatusWnd::UpdateStatus()
 			WAVEFORMATEX *pWfxIn, *pWfxOut;
 			m_pMAR->GetStatus(&pWfxIn, &pWfxOut);
 			if (pWfxIn && pWfxOut) {
-				auto SetText = [](WAVEFORMATEX* pwfex, CStatic& formatText, CStatic& channelText, CStatic& rateText) {
-					bool bIsFloat = false;
-					bool m_b24PaddedTo32bit = false;
-					DWORD layout = 0;
+				auto SetText { [](WAVEFORMATEX* pwfex, CStatic& formatText, CStatic& channelText, CStatic& rateText) {
+					bool bIsFloat{ false };
+					bool m_b24PaddedTo32bit{ false };
+					DWORD layout{ 0U };
 					if (IsWaveFormatExtensible(pwfex)) {
-						WAVEFORMATEXTENSIBLE* wfex = (WAVEFORMATEXTENSIBLE*)pwfex;
+						WAVEFORMATEXTENSIBLE* const wfex{ reinterpret_cast<WAVEFORMATEXTENSIBLE*>(const_cast<void*>(static_cast<const void*>(pwfex))) };
 						layout = wfex->dwChannelMask;
 						if (wfex->SubFormat == MEDIASUBTYPE_IEEE_FLOAT) {
 							bIsFloat = true;
 						}
 						else {
-							m_b24PaddedTo32bit = wfex->Samples.wValidBitsPerSample == 24 && pwfex->wBitsPerSample == 32;
+							m_b24PaddedTo32bit = (wfex->Samples.wValidBitsPerSample == 24) && (pwfex->wBitsPerSample == 32);
 						}
 					}
 					else {
@@ -372,10 +363,10 @@ void CMpcAudioRendererStatusWnd::UpdateStatus()
 					CString sFormat;
 					sFormat.Format(L"%u-bit %s%s", m_b24PaddedTo32bit ? 24 : pwfex->wBitsPerSample, m_b24PaddedTo32bit ? L"[padded] " : L"", bIsFloat ? L"Float" : L"Integer");
 
-					BYTE lfe = 0;
-					WORD nChannels = pwfex->nChannels;
+					BYTE lfe{ 0U };
+					WORD nChannels{ static_cast<WORD>(pwfex->nChannels) };
 					if (layout & SPEAKER_LOW_FREQUENCY) {
-						nChannels--;
+						--nChannels;
 						lfe = 1;
 					}
 
@@ -388,7 +379,7 @@ void CMpcAudioRendererStatusWnd::UpdateStatus()
 					formatText.SetWindowTextW(sFormat);
 					channelText.SetWindowTextW(sChannel);
 					rateText.SetWindowTextW(sSampleRate);
-				};
+				}};
 
 				SetText(pWfxIn, m_InputFormatText, m_InputChannelText, m_InputRateText);
 				SetText(pWfxOut, m_OutputFormatText, m_OutputChannelText, m_OutputRateText);
@@ -397,8 +388,7 @@ void CMpcAudioRendererStatusWnd::UpdateStatus()
 	}
 }
 
-BOOL CMpcAudioRendererStatusWnd::OnWndMsg(UINT message, WPARAM wParam, LPARAM lParam, LRESULT* pResult)
-{
+[[nodiscard]] BOOL CMpcAudioRendererStatusWnd::OnWndMsg(const UINT message, const WPARAM wParam, const LPARAM lParam, LRESULT* const pResult){
 	// each page activation receives 3 unique messages:
 	// WM_WINDOWPOSCHANGING, WM_PAINT, WM_NCPAINT, which does not occur in other cases
 	if (message == WM_WINDOWPOSCHANGING) {
@@ -428,76 +418,74 @@ bool CMpcAudioRendererStatusWnd::OnConnect(const std::list<CComQIPtr<IUnknown, &
 	return false;
 }
 
-void CMpcAudioRendererStatusWnd::OnDisconnect()
-{
+void CMpcAudioRendererStatusWnd::OnDisconnect() {
 	m_pMAR.Release();
 }
 
-bool CMpcAudioRendererStatusWnd::OnActivate()
-{
+[[nodiscard]] bool CMpcAudioRendererStatusWnd::OnActivate() {
 	CRect rect;
-	const long w1 = 70;  // device, mode
-	const long w2 = 280; // values
-	const long w3 = 78;  // format, channels, samplerate
-	const long w4 = 110; // values
+	const long w1{ 70 };  // device, mode
+	const long w2{ 280 }; // values
+	const long w3{ 78 };  // format, channels, samplerate
+	const long w4{ 110 }; // values
 
-	const long x1 = 10;
-	const long x2 = x1 + w3;
-	const long x3 = x2 + w4 + 12;
-	const long x4 = x3 + w3;
-	long y = 10;
+	const long x1{ 10 };
+	const long x2{ static_cast<long>(x1 + w3) };
+	const long x3{ static_cast<long>(x2 + w4 + 12) };
+	const long x4{ static_cast<long>(x3 + w3) };
+	long y{ 10 };
 
 	CalcTextRect(rect, x1, y, w1);
-	m_txtDevice.Create(ResStr(IDS_ARS_DEVICE), WS_VISIBLE | WS_CHILD, rect, this, (UINT)IDC_STATIC);
+	m_txtDevice.Create(ResStr(IDS_ARS_DEVICE), WS_VISIBLE | WS_CHILD, rect, this, static_cast<UINT>(IDC_STATIC));
 	CalcTextRect(rect, x1+w1, y, w2);
-	m_edtDevice.Create(WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL | ES_READONLY, rect, this, (UINT)IDC_STATIC);
+	m_edtDevice.Create(WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL | ES_READONLY, rect, this, static_cast<UINT>(IDC_STATIC));
 
 	y += 20;
 	CalcTextRect(rect, x1, y, w1);
-	m_txtMode.Create(ResStr(IDS_ARS_MODE), WS_VISIBLE | WS_CHILD, rect, this, (UINT)IDC_STATIC);
+	m_txtMode.Create(ResStr(IDS_ARS_MODE), WS_VISIBLE | WS_CHILD, rect, this, static_cast<UINT>(IDC_STATIC));
 	CalcTextRect(rect, x1+w1, y, w2);
-	m_edtMode.Create(WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL | ES_READONLY, rect, this, (UINT)IDC_STATIC);
+	m_edtMode.Create(WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL | ES_READONLY, rect, this, static_cast<UINT>(IDC_STATIC));
 
 	y += 20;
 	CalcRect(rect, x1-5, y, w3+w4+7, 80);
-	m_grpInput.Create(ResStr(IDS_ARS_INPUT), WS_VISIBLE | WS_CHILD | BS_GROUPBOX, rect, this, (UINT)IDC_STATIC);
+	m_grpInput.Create(ResStr(IDS_ARS_INPUT), WS_VISIBLE | WS_CHILD | BS_GROUPBOX, rect, this, static_cast<UINT>(IDC_STATIC));
 	CalcRect(rect, x3-5, y, w3+w4+7, 80);
-	m_grpOutput.Create(ResStr(IDS_ARS_OUTPUT), WS_VISIBLE | WS_CHILD | BS_GROUPBOX, rect, this, (UINT)IDC_STATIC);
+	m_grpOutput.Create(ResStr(IDS_ARS_OUTPUT), WS_VISIBLE | WS_CHILD | BS_GROUPBOX, rect, this, static_cast<UINT>(IDC_STATIC));
 
 	// Format
 	y += 20;
 	CalcTextRect(rect, x1, y, w3);
-	m_InputFormatLabel.Create(ResStr(IDS_ARS_FORMAT), WS_VISIBLE | WS_CHILD, rect, this, (UINT)IDC_STATIC);
+	m_InputFormatLabel.Create(ResStr(IDS_ARS_FORMAT), WS_VISIBLE | WS_CHILD, rect, this, static_cast<UINT>(IDC_STATIC));
 	CalcTextRect(rect, x2, y, w4);
-	m_InputFormatText.Create(L"", WS_VISIBLE | WS_CHILD, rect, this, (UINT)IDC_STATIC);
+	m_InputFormatText.Create(L"", WS_VISIBLE | WS_CHILD, rect, this, static_cast<UINT>(IDC_STATIC));
 	CalcTextRect(rect, x3, y, w3);
-	m_OutputFormatLabel.Create(ResStr(IDS_ARS_FORMAT), WS_VISIBLE | WS_CHILD, rect, this, (UINT)IDC_STATIC);
+	m_OutputFormatLabel.Create(ResStr(IDS_ARS_FORMAT), WS_VISIBLE | WS_CHILD, rect, this, static_cast<UINT>(IDC_STATIC));
 	CalcTextRect(rect, x4, y, w4);
-	m_OutputFormatText.Create(L"", WS_VISIBLE | WS_CHILD, rect, this, (UINT)IDC_STATIC);
+	m_OutputFormatText.Create(L"", WS_VISIBLE | WS_CHILD, rect, this, static_cast<UINT>(IDC_STATIC));
 
 	// Sample Rate
 	y += 20;
 	CalcTextRect(rect, x1, y, w3);
-	m_InputRateLabel.Create(ResStr(IDS_ARS_SAMPLERATE), WS_VISIBLE | WS_CHILD, rect, this, (UINT)IDC_STATIC);
+	m_InputRateLabel.Create(ResStr(IDS_ARS_SAMPLERATE), WS_VISIBLE | WS_CHILD, rect, this, static_cast<UINT>(IDC_STATIC));
 	CalcTextRect(rect, x2, y, w4);
-	m_InputRateText.Create(L"", WS_VISIBLE | WS_CHILD, rect, this, (UINT)IDC_STATIC);
+	m_InputRateText.Create(L"", WS_VISIBLE | WS_CHILD, rect, this, static_cast<UINT>(IDC_STATIC));
 	CalcTextRect(rect, x3, y, w3);
-	m_OutputRateLabel.Create(ResStr(IDS_ARS_SAMPLERATE), WS_VISIBLE | WS_CHILD, rect, this, (UINT)IDC_STATIC);
+	m_OutputRateLabel.Create(ResStr(IDS_ARS_SAMPLERATE), WS_VISIBLE | WS_CHILD, rect, this, static_cast<UINT>(IDC_STATIC));
 	CalcTextRect(rect, x4, y, w4);
-	m_OutputRateText.Create(L"", WS_VISIBLE | WS_CHILD, rect, this, (UINT)IDC_STATIC);
+	m_OutputRateText.Create(L"", WS_VISIBLE | WS_CHILD, rect, this, static_cast<UINT>(IDC_STATIC));
 
 	// Channel
 	y += 20;
 	CalcTextRect(rect, x1, y, w3);
-	m_InputChannelLabel.Create(ResStr(IDS_ARS_CHANNELS), WS_VISIBLE | WS_CHILD, rect, this, (UINT)IDC_STATIC);
+	m_InputChannelLabel.Create(ResStr(IDS_ARS_CHANNELS), WS_VISIBLE | WS_CHILD, rect, this, static_cast<UINT>(IDC_STATIC));
 	CalcTextRect(rect, x2, y, w4);
-	m_InputChannelText.Create(L"", WS_VISIBLE | WS_CHILD, rect, this, (UINT)IDC_STATIC);
+	m_InputChannelText.Create(L"", WS_VISIBLE | WS_CHILD, rect, this, static_cast<UINT>(IDC_STATIC));
 	CalcTextRect(rect, x3, y, w3);
-	m_OutputChannelLabel.Create(ResStr(IDS_ARS_CHANNELS), WS_VISIBLE | WS_CHILD, rect, this, (UINT)IDC_STATIC);
+	m_OutputChannelLabel.Create(ResStr(IDS_ARS_CHANNELS), WS_VISIBLE | WS_CHILD, rect, this, static_cast<UINT>(IDC_STATIC));
 	CalcTextRect(rect, x4, y, w4);
-	m_OutputChannelText.Create(L"", WS_VISIBLE | WS_CHILD, rect, this, (UINT)IDC_STATIC);
+	m_OutputChannelText.Create(L"", WS_VISIBLE | WS_CHILD, rect, this, static_cast<UINT>(IDC_STATIC));
 
-	for (CWnd* pWnd = GetWindow(GW_CHILD); pWnd; pWnd = pWnd->GetNextWindow()) {
+	for (CWnd* pWnd{ GetWindow(GW_CHILD) }; pWnd; pWnd = pWnd->GetNextWindow()) {
 		pWnd->SetFont(&m_font, FALSE);
 	}
 
@@ -508,8 +496,7 @@ bool CMpcAudioRendererStatusWnd::OnActivate()
 	return true;
 }
 
-void CMpcAudioRendererStatusWnd::OnDeactivate()
-{
+void CMpcAudioRendererStatusWnd::OnDeactivate() {
 	m_edtDevice.SetSel(-1);
 	m_edtMode.SetSel(-1);
 }

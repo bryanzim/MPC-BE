@@ -30,20 +30,20 @@ class CComPropertyPage : public CPropertyPage
 	CComPtr<IPropertyPage> m_pPage;
 
 public:
-	CComPropertyPage(IPropertyPage* pPage);
+	explicit CComPropertyPage(IPropertyPage* const pPage);
 	virtual ~CComPropertyPage();
 
 	enum { IDD = IDD_COMPROPERTYPAGE };
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL OnSetActive();
-	virtual BOOL OnKillActive();
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL OnSetActive();
+	[[nodiscard]] virtual BOOL OnKillActive();
 
 	DECLARE_MESSAGE_MAP()
 
 public:
-	virtual BOOL OnInitDialog();
+	[[nodiscard]] virtual BOOL OnInitDialog();
 	afx_msg void OnDestroy();
 	virtual void OnOK();
 };

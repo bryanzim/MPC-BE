@@ -19,22 +19,24 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstddef>
+
 #include "MenuEx.h"
 #include "../MainFrm.h"
 #include "DSUtil/FileHandle.h"
 #include "DSUtil/SysVersion.h"
 
-void CMenuEx::SetMain(CMainFrame* pMainFrame)
-{
+void CMenuEx::SetMain(CMainFrame* const pMainFrame) {
 	m_pMainFrame = pMainFrame;
 }
 
-void CMenuEx::ScaleFont()
-{
+void CMenuEx::ScaleFont() {
 	m_font.DeleteObject();
 
-	NONCLIENTMETRICSW nm = { sizeof(nm) };
-	VERIFY(SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, nm.cbSize, &nm, 0));
+	NONCLIENTMETRICSW nm { sizeof(nm) };
+	VERIFY(::SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, nm.cbSize, &nm, 0));
 
 	if (SysVersion::IsWin8orLater()) {
 		nm.lfMenuFont.lfHeight = m_pMainFrame->ScaleSystemToMonitorY(nm.lfMenuFont.lfHeight);
@@ -52,26 +54,25 @@ void CMenuEx::ScaleFont()
 	}
 }
 
-void CMenuEx::DrawMenuElement(CDC* pDC, const CRect& rect, const UINT uState, const bool bGrayed, const bool bSelected, CRect* rcElement)
-{
+void CMenuEx::DrawMenuElement(CDC* const pDC, const CRect& rect, const UINT uState, const bool bGrayed, const bool bSelected, CRect* const rcElement){
 	if (rcElement) {
 		rcElement->SetRectEmpty();
 	}
 
-	HDC hdcMem = ::CreateCompatibleDC(pDC->GetSafeHdc());
-	HBITMAP hbmMono = ::CreateBitmap(m_CXMENUCHECK, m_CYMENUCHECK, 1, 1, nullptr);
+	const HDC hdcMem{ ::CreateCompatibleDC(pDC->GetSafeHdc()) };
+	const HBITMAP hbmMono{ ::CreateBitmap(m_CXMENUCHECK, m_CYMENUCHECK, 1, 1, nullptr) };
 	if (hbmMono) {
-		HBITMAP hbmPrev = (HBITMAP)::SelectObject(hdcMem, hbmMono);
+		const HBITMAP hbmPrev{ reinterpret_cast<HBITMAP>(::SelectObject(hdcMem, hbmMono)) };
 		if (hbmPrev) {
-			RECT rCheck = { 0, 0, m_CXMENUCHECK, m_CYMENUCHECK };
+			RECT rCheck { 0, 0, m_CXMENUCHECK, m_CYMENUCHECK };
 			::DrawFrameControl(hdcMem, &rCheck, DFC_MENU, uState);
 
 			// Draw a white check mark for a selected item.
-			HDC hdcMask = ::CreateCompatibleDC(pDC->GetSafeHdc());
+			const HDC hdcMask{ ::CreateCompatibleDC(pDC->GetSafeHdc()) };
 			if (hdcMask) {
-				HBITMAP hbmMask = ::CreateCompatibleBitmap(pDC->GetSafeHdc(), m_CXMENUCHECK, m_CYMENUCHECK);
+				const HBITMAP hbmMask{ ::CreateCompatibleBitmap(pDC->GetSafeHdc(), m_CXMENUCHECK, m_CYMENUCHECK) };
 				if (hbmMask) {
-					HBITMAP hbmPrevMask = (HBITMAP)::SelectObject(hdcMask, hbmMask);
+					const HBITMAP hbmPrevMask{ reinterpret_cast<HBITMAP>(::SelectObject(hdcMask, hbmMask)) };
 					if (hbmPrevMask) {
 						// Set the colour of the check mark to white
 						bGrayed ? SetBkColor(hdcMask, m_crTGL) : (bSelected ? SetBkColor(hdcMask, m_crTS) : SetBkColor(hdcMask, m_crTN));
@@ -83,14 +84,14 @@ void CMenuEx::DrawMenuElement(CDC* pDC, const CRect& rect, const UINT uState, co
 						// Use the mask to copy the check mark to Menu's device context
 						::BitBlt(hdcMask, 0, 0, m_CXMENUCHECK, m_CYMENUCHECK, hdcMem, 0, 0, SRCAND);
 
-						const int offset = (rect.Height() - m_CXMENUCHECK) / 2;
-						const int x = uState == DFCS_MENUARROW ? rect.right - m_CXMENUCHECK : rect.left + offset;
-						const int y = rect.top + offset;
+						const int offset{ static_cast<int>((rect.Height() - m_CXMENUCHECK) / 2) };
+						const int x{ static_cast<int>(uState == DFCS_MENUARROW ? rect.right - m_CXMENUCHECK : rect.left + offset) };
+						const int y{ static_cast<int>(rect.top + offset) };
 
 						::BitBlt(pDC->GetSafeHdc(), x, y, m_CXMENUCHECK, m_CYMENUCHECK, hdcMask, 0, 0, SRCPAINT);
 
 						if (rcElement) {
-							*rcElement = CRect(CPoint(x, y), CSize(m_CXMENUCHECK, m_CYMENUCHECK));
+							*rcElement = CRect{CPoint{x, y}, CSize{m_CXMENUCHECK, m_CYMENUCHECK}};
 						}
 					}
 				}
@@ -102,25 +103,24 @@ void CMenuEx::DrawMenuElement(CDC* pDC, const CRect& rect, const UINT uState, co
 	::DeleteDC(hdcMem);
 }
 
-void CMenuEx::DrawItem(LPDRAWITEMSTRUCT lpDIS)
-{
+void CMenuEx::DrawItem(const LPDRAWITEMSTRUCT lpDIS) {
 	CDC	dc;
-	CRect rect(lpDIS->rcItem);
+	CRect rect{lpDIS->rcItem};
 	dc.Attach(lpDIS->hDC);
-	CFont* pOldFont = dc.SelectObject(&m_font);
+	CFont* const pOldFont{ dc.SelectObject(&m_font) };
 
-	auto lpItem = reinterpret_cast<LPMENUITEM>(lpDIS->itemData);
+	const auto lpItem{ reinterpret_cast<LPMENUITEM>(lpDIS->itemData) };
 
-	const bool bSelected = lpDIS->itemState & ODS_SELECTED;
-	const bool bChecked = lpDIS->itemState & ODS_CHECKED;
-	const bool bGrayed = lpDIS->itemState & ODS_GRAYED;
-	const bool bHotlight = lpDIS->itemState & ODS_HOTLIGHT;
-	const bool bNoAccel = lpDIS->itemState & ODS_NOACCEL;
+	const bool bSelected{ static_cast<bool>(lpDIS->itemState & ODS_SELECTED) };
+	const bool bChecked{ static_cast<bool>(lpDIS->itemState & ODS_CHECKED) };
+	const bool bGrayed{ static_cast<bool>(lpDIS->itemState & ODS_GRAYED) };
+	const bool bHotlight{ static_cast<bool>(lpDIS->itemState & ODS_HOTLIGHT) };
+	const bool bNoAccel{ static_cast<bool>(lpDIS->itemState & ODS_NOACCEL) };
 
 	if (bSelected) {
 		dc.SetTextColor(m_crTNL);
 	}
-	else if (bGrayed || lpDIS->itemState & ODS_DISABLED) {
+	else if (bGrayed || (lpDIS->itemState & ODS_DISABLED)) {
 		dc.SetTextColor(m_crTG);
 	}
 	else {
@@ -134,7 +134,7 @@ void CMenuEx::DrawItem(LPDRAWITEMSTRUCT lpDIS)
 			CRect wndSize;
 			m_pMainFrame->GetClientRect(&wndSize);
 
-			const CRect rectBorder(rect.left, rect.bottom, rect.left + wndSize.Width(), rect.bottom + 1);
+			const CRect rectBorder{rect.left, rect.bottom, rect.left + wndSize.Width(), rect.bottom + 1};
 			dc.FillSolidRect(&rectBorder, m_crBkBar);
 			::ExcludeClipRect(dc.GetSafeHdc(), rectBorder.left, rectBorder.top, rectBorder.right, rectBorder.bottom);
 		}
@@ -144,13 +144,13 @@ void CMenuEx::DrawItem(LPDRAWITEMSTRUCT lpDIS)
 	}
 
 	dc.SetBkMode(TRANSPARENT);
-	if (bHotlight && lpItem->bMainMenu) {
+	if (bHotlight && (lpItem->bMainMenu)) {
 		dc.Draw3dRect(rect, m_crTG, m_crTG);
 		dc.SetTextColor(m_crTNL);
 	}
 
 	if (lpItem->uID == 0) { // SEPARATOR
-		const int offset = rect.Height() + m_CXMENUCHECK;
+		const int offset{ static_cast<int>(rect.Height() + m_CXMENUCHECK) };
 		rect.top += rect.Height() / 2 - 1;
 		rect.bottom = rect.top + 2;
 		rect.left += offset;
@@ -162,15 +162,15 @@ void CMenuEx::DrawItem(LPDRAWITEMSTRUCT lpDIS)
 			TextMenu(&dc, rect, rect, bSelected, bGrayed, bNoAccel, lpItem);
 		}
 		else {
-			const int offset = rect.Height() + m_CXMENUCHECK / 2;
-			CRect rcText(rect.left + offset, rect.top, rect.right, rect.bottom);
+			const int offset{ static_cast<int>(rect.Height() + m_CXMENUCHECK / 2) };
+			CRect rcText{rect.left + offset, rect.top, rect.right, rect.bottom};
 
 			TextMenu(&dc, rect, rcText, bSelected, bGrayed, bNoAccel, lpItem);
 		}
 
 		if (bChecked) {
-			MENUITEMINFO mii = { sizeof(mii), MIIM_TYPE };
-			::GetMenuItemInfoW(HMENU(lpDIS->hwndItem), lpDIS->itemID, MF_BYCOMMAND, &mii);
+			MENUITEMINFO mii { sizeof(mii), MIIM_TYPE };
+			::GetMenuItemInfoW(reinterpret_cast<HMENU>(lpDIS->hwndItem), lpDIS->itemID, MF_BYCOMMAND, &mii);
 
 			CRect rcMark;
 			DrawMenuElement(&dc, rect, (mii.fType & MFT_RADIOCHECK) ? DFCS_MENUBULLET : DFCS_MENUCHECK, bGrayed, bSelected, &rcMark);
@@ -179,29 +179,28 @@ void CMenuEx::DrawItem(LPDRAWITEMSTRUCT lpDIS)
 			rcMark.top -= 2;
 			rcMark.right += 2;
 			rcMark.bottom += 2;
-			if (bSelected && !(lpItem->bMainMenu) && !bGrayed) {
+			if (bSelected && (!(lpItem->bMainMenu)) && !bGrayed) {
 				dc.Draw3dRect(&rcMark, m_crBRD, m_crBRL);
 			} else if (bSelected && bGrayed) {
 				dc.Draw3dRect(&rcMark, m_crBSD, m_crBSL);
 			}
 		}
 
-		if (lpItem->bPopupMenu && !lpItem->bMainMenu) {
+		if ((lpItem->bPopupMenu) && (!lpItem->bMainMenu)) {
 			DrawMenuElement(&dc, rect, DFCS_MENUARROW, bGrayed, bSelected, nullptr);
 		}
 	}
 
-	const auto& rcItem = lpDIS->rcItem;
+	const auto& rcItem{ lpDIS->rcItem };
 	::ExcludeClipRect(dc.GetSafeHdc(), rcItem.left, rcItem.top, rcItem.right, rcItem.bottom);
 
 	dc.SelectObject(pOldFont);
 	dc.Detach();
 }
 
-void CMenuEx::TextMenu(CDC *pDC, const CRect &rect, CRect rtText, const bool bSelected, const bool bGrayed, const bool bNoAccel, const MENUITEM* lpItem)
-{
+void CMenuEx::TextMenu(CDC * const pDC, const CRect &rect, const CRect rtText, const bool bSelected, const bool bGrayed, const bool bNoAccel, const MENUITEM* const lpItem) {
 	if (bSelected) {
-		const CAppSettings& s = AfxGetAppSettings();
+		[[maybe_unused]] const CAppSettings& s{ AfxGetAppSettings() };
 
 		if (bGrayed) {
 			pDC->SetTextColor(m_crTGL);
@@ -217,12 +216,12 @@ void CMenuEx::TextMenu(CDC *pDC, const CRect &rect, CRect rtText, const bool bSe
 			if (bGrayed) {
 				pDC->FillSolidRect(rect.left, rect.top, rect.Width(), rect.Height(), m_crBS);
 			} else {
-				GRADIENT_RECT gr[1] = { { 0, 1 } };
-				TRIVERTEX tv[2] = {
+				std::array<GRADIENT_RECT, 1U> gr{{{ 0, 1 }}};
+				std::array<TRIVERTEX, 2U> tv{{
 					{ rect.left, rect.top, (GetRValue(m_crBR) + 5) * 256, (GetGValue(m_crBR) + 5) * 256, (GetBValue(m_crBR) + 5) * 256, 255 * 256 },
 					{ rect.right, rect.bottom, (GetRValue(m_crBR) - 5) * 256, (GetGValue(m_crBR) - 5) * 256, (GetBValue(m_crBR) - 5) * 256, 255 * 256 },
-				};
-				pDC->GradientFill(tv, 2, gr, 1, GRADIENT_FILL_RECT_V);
+				}};
+				pDC->GradientFill(tv.data(), 2, gr.data(), 1, GRADIENT_FILL_RECT_V);
 				pDC->Draw3dRect(rect.left, rect.top, rect.Width(), rect.Height(), m_crBRL, m_crBRD);
 			}
 		}
@@ -231,10 +230,10 @@ void CMenuEx::TextMenu(CDC *pDC, const CRect &rect, CRect rtText, const bool bSe
 	pDC->SetBkMode(TRANSPARENT);
 
 	CString strR;
-	CString str = lpItem->strText;
+	CString str{ lpItem->strText };
 	if (bNoAccel) {
 		// delete unpaired '&'
-		int pos = 0;
+		int pos{ 0 };
 		while ((pos = str.Find('&', pos)) >= 0) {
 			if (str.GetAt(pos + 1) != '&') {
 				str.SetAt(pos, 0x16); // empty symbol (SYN)
@@ -243,40 +242,41 @@ void CMenuEx::TextMenu(CDC *pDC, const CRect &rect, CRect rtText, const bool bSe
 		}
 		str.Remove(0x16);
 	}
-	const int pos = str.Find('\t');
+	const int pos{ static_cast<int>(str.Find('\t')) };
 	if (pos > 0) {
 		strR = str.Right(str.GetLength() - pos);
 		str = str.Left(pos);
 	}
 
+	CRect textRect{ rtText };
 	if (lpItem->bMainMenu) {
-		pDC->DrawTextW(str, &rtText, DT_SINGLELINE | DT_EXPANDTABS | DT_CENTER | DT_VCENTER);
+		pDC->DrawTextW(str, &textRect, DT_SINGLELINE | DT_EXPANDTABS | DT_CENTER | DT_VCENTER);
 	}
 	else {
-		pDC->DrawTextW(str, &rtText, DT_SINGLELINE | DT_EXPANDTABS | DT_LEFT | DT_VCENTER);
+		pDC->DrawTextW(str, &textRect, DT_SINGLELINE | DT_EXPANDTABS | DT_LEFT | DT_VCENTER);
 		if (!strR.IsEmpty()) {
-			rtText.right -= m_CXMENUCHECK;
-			pDC->DrawTextW(strR, &rtText, DT_SINGLELINE | DT_EXPANDTABS | DT_RIGHT | DT_VCENTER);
+			textRect.right -= m_CXMENUCHECK;
+			pDC->DrawTextW(strR, &textRect, DT_SINGLELINE | DT_EXPANDTABS | DT_RIGHT | DT_VCENTER);
 		}
 	}
 }
 
-void CMenuEx::ChangeStyle(CMenu *pMenu, const bool bMainMenu/* = false*/)
+void CMenuEx::ChangeStyle(CMenu * const pMenu, const bool bMainMenu/* = false*/)
 {
 	ASSERT(pMenu);
 	if (!::IsMenu(pMenu->m_hMenu)) {
 		return;
 	}
 
-	for (int i = 0; i < pMenu->GetMenuItemCount(); i++) {
-		MENUITEMINFOW mii = { sizeof(mii), MIIM_ID | MIIM_TYPE };
+	for (int i{ 0 }; i < pMenu->GetMenuItemCount(); ++i) {
+		MENUITEMINFOW mii { sizeof(mii), MIIM_ID | MIIM_TYPE };
 		pMenu->GetMenuItemInfoW(i, &mii, TRUE);
-		const auto uID = mii.wID;
+		const auto uID{ mii.wID };
 
-		LPMENUITEM lpItem = nullptr;
-		auto it = std::find_if(m_pMenuItems.begin(), m_pMenuItems.end(), [uID, bMainMenu](const MENUITEM& item) {
-			return item.uID == uID && item.bMainMenu == bMainMenu;
-		});
+		LPMENUITEM lpItem{ nullptr };
+		auto it { std::find_if(m_pMenuItems.begin(), m_pMenuItems.end(), [uID, bMainMenu](const MENUITEM& item) {
+			return (item.uID == uID) && (item.bMainMenu == bMainMenu);
+		})};
 
 		if (it != m_pMenuItems.end()) {
 			lpItem = &(*it);
@@ -293,7 +293,7 @@ void CMenuEx::ChangeStyle(CMenu *pMenu, const bool bMainMenu/* = false*/)
 		if (lpItem->uID > 0) {
 			pMenu->GetMenuStringW(i, lpItem->strText, MF_BYPOSITION);
 
-			auto pSubMenu = pMenu->GetSubMenu(i);
+			const auto pSubMenu{ pMenu->GetSubMenu(i) };
 			if (pSubMenu) {
 				lpItem->bPopupMenu = true;
 				ChangeStyle(pSubMenu);
@@ -307,14 +307,13 @@ void CMenuEx::ChangeStyle(CMenu *pMenu, const bool bMainMenu/* = false*/)
 
 		mii.fMask = MIIM_FTYPE | MIIM_DATA;
 		mii.fType |= MFT_OWNERDRAW;
-		mii.dwItemData = (ULONG_PTR)lpItem;
+		mii.dwItemData = reinterpret_cast<ULONG_PTR>(lpItem);
 		pMenu->SetMenuItemInfoW(i, &mii, TRUE);
 	}
 }
 
-void CMenuEx::MeasureItem(LPMEASUREITEMSTRUCT lpMIS)
-{
-	auto lpItem = reinterpret_cast<LPMENUITEM>(lpMIS->itemData);
+void CMenuEx::MeasureItem(const LPMEASUREITEMSTRUCT lpMIS) {
+	const auto lpItem{ reinterpret_cast<LPMENUITEM>(lpMIS->itemData) };
 
 	if (lpItem->uID > 0) {
 		CDC dcScreen;
@@ -325,10 +324,10 @@ void CMenuEx::MeasureItem(LPMEASUREITEMSTRUCT lpMIS)
 
 		CRect r;
 		dcScreen.DrawTextW(L"W", &r, DT_SINGLELINE | DT_CALCRECT);
-		CSize height(r.Size());
+		const CSize height{r.Size()};
 
 		dcScreen.DrawTextW(lpItem->strText, &r, DT_SINGLELINE | DT_CALCRECT);
-		CSize size(r.Size());
+		const CSize size{r.Size()};
 
 		dcScreen.RestoreDC(-1);
 		::ReleaseDC(nullptr, dcScreen.Detach());
@@ -357,8 +356,7 @@ void CMenuEx::SetColorMenu(
 	const COLORREF crBN, const COLORREF crBNL, const COLORREF crBND,
 	const COLORREF crBR, const COLORREF crBRL, const COLORREF crBRD,
 	const COLORREF crBS, const COLORREF crBSL, const COLORREF crBSD,
-	const COLORREF crTN, const COLORREF crTNL, const COLORREF crTG, const COLORREF crTGL, const COLORREF crTS)
-{
+	const COLORREF crTN, const COLORREF crTNL, const COLORREF crTG, const COLORREF crTGL, const COLORREF crTS) {
 	m_crBkBar = crBkBar;
 	m_crBN  = crBN;
 	m_crBNL = crBNL;
@@ -379,43 +377,40 @@ void CMenuEx::SetColorMenu(
 	m_crTS = crTS;
 }
 
-void CMenuEx::Hook()
-{
+void CMenuEx::Hook() {
 	m_hookCBT = ::SetWindowsHookExW(WH_CBT, CBTProc, nullptr, ::GetCurrentThreadId());
 	m_hookMSG = ::SetWindowsHookExW(WH_CALLWNDPROC, MSGProc, nullptr, ::GetCurrentThreadId());
 
 	m_strModuleName = GetProgramPath();
 }
 
-void CMenuEx::UnHook()
-{
+void CMenuEx::UnHook() {
 	m_strModuleName.Empty();
 
 	::UnhookWindowsHookEx(m_hookCBT);
 	::UnhookWindowsHookEx(m_hookMSG);
 }
 
-void CMenuEx::EnableHook(const bool bEnable)
-{
+void CMenuEx::EnableHook(const bool bEnable) {
 	m_bUseDrawHook = bEnable;
 }
 
-LPCWSTR g_pszOldMenuProc = L"OldPopupMenuProc";
+LPCWSTR g_pszOldMenuProc{ L"OldPopupMenuProc" };
 
-LRESULT CALLBACK CMenuEx::MenuWndProc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam)
+LRESULT CALLBACK CMenuEx::MenuWndProc(const HWND hWnd, const UINT Msg, const WPARAM wParam, const LPARAM lParam)
 {
-	WNDPROC pfnOldProc = (WNDPROC)::GetPropW(hWnd, g_pszOldMenuProc);
+	WNDPROC pfnOldProc{ reinterpret_cast<WNDPROC>(::GetPropW(hWnd, g_pszOldMenuProc)) };
 	switch (Msg) {
 		case WM_CREATE:
 			if (SysVersion::IsWin11orLater()) {
 				// Windows 10 SDK does not contain some parameters, so we set them with numbers.
-				int preference = 3; // DWMWCP_ROUNDSMALL
+				int preference{ 3 }; // DWMWCP_ROUNDSMALL
 				DwmSetWindowAttribute(hWnd, 33 /*DWMWA_WINDOW_CORNER_PREFERENCE*/, &preference, sizeof(preference));
 			}
 			break;
 		case WM_DESTROY:
 			{
-				::SetWindowLongPtrW(hWnd, GWLP_WNDPROC, (LONG_PTR)pfnOldProc);
+				::SetWindowLongPtrW(hWnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(pfnOldProc));
 				::RemovePropW(hWnd, g_pszOldMenuProc);
 				m_hMenuLast = nullptr;
 			}
@@ -425,7 +420,7 @@ LRESULT CALLBACK CMenuEx::MenuWndProc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM
 				if (!m_hMenuLast) {
 					break;
 				}
-				MENUINFO MenuInfo = { sizeof(MenuInfo), MIM_BACKGROUND };
+				MENUINFO MenuInfo { sizeof(MenuInfo), MIM_BACKGROUND };
 				GetMenuInfo(m_hMenuLast, &MenuInfo);
 				if (!MenuInfo.hbrBack) {
 					break;
@@ -435,14 +430,14 @@ LRESULT CALLBACK CMenuEx::MenuWndProc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM
 				::GetWindowRect(hWnd, &rc);
 				::OffsetRect(&rc, -rc.left, -rc.top);
 
-				HDC hDC = (HDC)wParam;
+				const HDC hDC{ reinterpret_cast<HDC>(wParam) };
 
-				FillRect(hDC, CRect(rc.left, rc.top, rc.right, rc.bottom), MenuInfo.hbrBack);
+				FillRect(hDC, CRect{rc.left, rc.top, rc.right, rc.bottom}, MenuInfo.hbrBack);
 
 				std::vector<int> menuBreaks;
-				const int num = ::GetMenuItemCount(m_hMenuLast);
-				for (int i = 0; i < num; i++) {
-					MENUITEMINFOW mii = { sizeof(mii), MIIM_TYPE };
+				const int num{ static_cast<int>(::GetMenuItemCount(m_hMenuLast)) };
+				for (int i{ 0 }; i < num; ++i) {
+					MENUITEMINFOW mii { sizeof(mii), MIIM_TYPE };
 					::GetMenuItemInfoW(m_hMenuLast, i, TRUE, &mii);
 
 					if (mii.fType & MF_MENUBREAK) {
@@ -455,21 +450,21 @@ LRESULT CALLBACK CMenuEx::MenuWndProc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM
 
 					CDC *pDC = CDC::FromHandle(hDC);
 
-					const LONG iVOffset = 3;
+					const LONG iVOffset{ 3 };
 					RECT rcVSeparator(rc);
 					rcVSeparator.top += iVOffset;
 					rcVSeparator.bottom -= iVOffset;
 
-					RECT rcFirstItem = {};
+					RECT rcFirstItem{};
 					::GetMenuItemRect(hWnd, m_hMenuLast, 0, &rcFirstItem);
 
-					for (size_t i = 0; i < menuBreaks.size() - 1; i++) {
-						auto& begin = menuBreaks[i];
-						auto& end = menuBreaks[i + 1];
+					for (std::size_t i{ 0U }; i < menuBreaks.size() - 1; ++i) {
+						auto& begin{ menuBreaks[i] };
+						auto& end{ menuBreaks[i + 1] };
 
-						LONG iMaxWidht = 0;
-						RECT rcItem = {};
-						for (int k = begin; k < end && ::GetMenuItemRect(hWnd, m_hMenuLast, k, &rcItem); k++) {
+						LONG iMaxWidht{ 0 };
+						RECT rcItem{};
+						for (int k{ static_cast<int>(begin) }; (k < end) && ::GetMenuItemRect(hWnd, m_hMenuLast, k, &rcItem); ++k) {
 							iMaxWidht = std::max(iMaxWidht, rcItem.right - rcItem.left);
 						}
 
@@ -486,7 +481,7 @@ LRESULT CALLBACK CMenuEx::MenuWndProc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM
 				if (!m_hMenuLast) {
 					break;
 				}
-				MENUINFO MenuInfo = { sizeof(MenuInfo), MIM_BACKGROUND };
+				MENUINFO MenuInfo { sizeof(MenuInfo), MIM_BACKGROUND };
 				GetMenuInfo(m_hMenuLast, &MenuInfo);
 				if (!MenuInfo.hbrBack) {
 					break;
@@ -498,13 +493,13 @@ LRESULT CALLBACK CMenuEx::MenuWndProc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM
 				::GetWindowRect(hWnd, &rc);
 				::OffsetRect(&rc, -rc.left, -rc.top);
 
-				HDC hDC = (HDC)wParam;
+				const HDC hDC{ reinterpret_cast<HDC>(wParam) };
 
-				HRGN hrgnPaint = ::CreateRectRgnIndirect(&rc);
+				const HRGN hrgnPaint{ ::CreateRectRgnIndirect(&rc) };
 				::FrameRgn(hDC, hrgnPaint, MenuInfo.hbrBack, ::GetSystemMetrics(SM_CXFRAME) - 1, ::GetSystemMetrics(SM_CYFRAME) - 1);
 				::DeleteObject(hrgnPaint);
 
-				::FillRect(hDC, CRect(rc.left, rc.top, rc.left + (::GetSystemMetrics(SM_CXFRAME) - 1), rc.bottom), MenuInfo.hbrBack);
+				::FillRect(hDC, CRect{rc.left, rc.top, rc.left + (::GetSystemMetrics(SM_CXFRAME) - 1), rc.bottom}, MenuInfo.hbrBack);
 
 				CDC *pDC = CDC::FromHandle(hDC);
 				pDC->Draw3dRect(&rc, m_crBNL, m_crBND);
@@ -518,8 +513,8 @@ LRESULT CALLBACK CMenuEx::MenuWndProc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM
 					break;
 				}
 
-				HDC hDC = ::GetWindowDC(hWnd);
-				::SendMessageW(hWnd, WM_PRINT, (WPARAM)hDC, PRF_NONCLIENT);
+				const HDC hDC{ ::GetWindowDC(hWnd) };
+				::SendMessageW(hWnd, WM_PRINT, reinterpret_cast<WPARAM>(hDC), PRF_NONCLIENT);
 				::ReleaseDC(hWnd, hDC);
 
 				return 0;
@@ -529,17 +524,17 @@ LRESULT CALLBACK CMenuEx::MenuWndProc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM
 	return ::CallWindowProcW(pfnOldProc, hWnd, Msg, wParam, lParam);
 }
 
-LRESULT CALLBACK CMenuEx::CBTProc(int nCode, WPARAM wParam, LPARAM lParam)
+LRESULT CALLBACK CMenuEx::CBTProc(const int nCode, const WPARAM wParam, const LPARAM lParam)
 {
-	if (nCode == HCBT_CREATEWND && m_bUseDrawHook) {
-		HWND hWnd = (HWND)wParam;
-		LPCBT_CREATEWNDW pS = (LPCBT_CREATEWNDW)lParam;
+	if ((nCode == HCBT_CREATEWND) && m_bUseDrawHook) {
+		const HWND hWnd{ reinterpret_cast<HWND>(wParam) };
+		const LPCBT_CREATEWNDW pS{ reinterpret_cast<LPCBT_CREATEWNDW>(lParam) };
 
-		wchar_t lpClassName[MAX_PATH] = {};
-		const int nLength = ::GetClassNameW(hWnd, lpClassName, MAX_PATH);
-		if (nLength == 6 && lstrcmpW(lpClassName, L"#32768") == 0) {
-			CString lpFileName = GetModulePath(pS->lpcs->hInstance);
-			bool bOurModule = (lpFileName == m_strModuleName);
+		std::array<wchar_t, MAX_PATH> lpClassName{};
+		const int nLength{ static_cast<int>(::GetClassNameW(hWnd, lpClassName.data(), MAX_PATH)) };
+		if ((nLength == 6) && (lstrcmpW(lpClassName.data(), L"#32768") == 0)) {
+			const CString lpFileName{ GetModulePath(pS->lpcs->hInstance) };
+			bool bOurModule{ static_cast<bool>((lpFileName == m_strModuleName)) };
 			if (!bOurModule) {
 				auto strModuleName(m_strModuleName);
 				RemoveFileSpec(strModuleName);
@@ -548,10 +543,10 @@ LRESULT CALLBACK CMenuEx::CBTProc(int nCode, WPARAM wParam, LPARAM lParam)
 				bOurModule = (lpFileName.Find(strModuleName) == 0);
 			}
 			if (bOurModule) {
-				WNDPROC pfnOldProc = (WNDPROC)::GetWindowLongPtrW(hWnd, GWLP_WNDPROC);
+				WNDPROC pfnOldProc{ reinterpret_cast<WNDPROC>(::GetWindowLongPtrW(hWnd, GWLP_WNDPROC)) };
 
-				::SetPropW(hWnd, g_pszOldMenuProc, (HANDLE)pfnOldProc);
-				::SetWindowLongPtrW(hWnd, GWLP_WNDPROC, (LONG_PTR)MenuWndProc);
+				::SetPropW(hWnd, g_pszOldMenuProc, reinterpret_cast<HANDLE>(const_cast<void*>(static_cast<const void*>(pfnOldProc))));
+				::SetWindowLongPtrW(hWnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(MenuWndProc));
 
 				// Force menu window to repaint frame.
 				::SetWindowPos(hWnd, nullptr, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
@@ -563,13 +558,13 @@ LRESULT CALLBACK CMenuEx::CBTProc(int nCode, WPARAM wParam, LPARAM lParam)
 	return ::CallNextHookEx(m_hookCBT, nCode, wParam, lParam);
 }
 
-LRESULT CALLBACK CMenuEx::MSGProc(int nCode, WPARAM wParam, LPARAM lParam)
+LRESULT CALLBACK CMenuEx::MSGProc(const int nCode, const WPARAM wParam, const LPARAM lParam)
 {
-	if (nCode == HC_ACTION && m_bUseDrawHook) {
-		PCWPSTRUCT pS = (PCWPSTRUCT)lParam;
+	if ((nCode == HC_ACTION) && m_bUseDrawHook) {
+		const PCWPSTRUCT pS{ reinterpret_cast<PCWPSTRUCT>(lParam) };
 		if (pS->message == WM_INITMENUPOPUP) {
-			m_hMenuLast = (HMENU)pS->wParam;
-		} else if (pS->message == WM_COMMAND && m_hMenuLast) {
+			m_hMenuLast = reinterpret_cast<HMENU>(pS->wParam);
+		} else if ((pS->message == WM_COMMAND) && m_hMenuLast) {
 			m_hMenuLast = nullptr;
 		}
 	}

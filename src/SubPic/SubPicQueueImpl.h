@@ -34,26 +34,26 @@ class CSubPicQueueImpl : public CUnknown, public ISubPicQueue
 protected:
 	struct SubPicProviderWithSharedLock {
 	private:
-		unsigned int m_nRef = 0;
+		unsigned int m_nRef{ 0U };
 		std::mutex m_mutex;
 
 	public:
 		const CComPtr<ISubPicProvider> pSubPicProvider;
 
-		SubPicProviderWithSharedLock(const CComPtr<ISubPicProvider>& pSubPicProvider)
-			: pSubPicProvider(pSubPicProvider) {
+		explicit SubPicProviderWithSharedLock(const CComPtr<ISubPicProvider>& pSubPicProvider)
+			: pSubPicProvider{pSubPicProvider} {
 		}
 
-		HRESULT Lock() {
+		[[nodiscard]] HRESULT Lock() {
 			HRESULT hr;
 
 			if (pSubPicProvider) {
 				std::lock_guard<std::mutex> lock(m_mutex);
 
 				hr = S_OK;
-				if ((m_nRef == 0 && SUCCEEDED(hr = pSubPicProvider->Lock()))
-						|| m_nRef > 0) {
-					m_nRef++;
+				if (((m_nRef == 0) && SUCCEEDED(hr = pSubPicProvider->Lock()))
+						|| (m_nRef > 0)) {
+					++m_nRef;
 				}
 			} else {
 				hr = E_POINTER;
@@ -62,16 +62,16 @@ protected:
 			return hr;
 		}
 
-		HRESULT Unlock() {
+		[[nodiscard]] HRESULT Unlock() {
 			HRESULT hr;
 
 			if (pSubPicProvider) {
 				std::lock_guard<std::mutex> lock(m_mutex);
 
 				hr = S_OK;
-				if ((m_nRef == 1 && SUCCEEDED(hr = pSubPicProvider->Unlock()))
-						|| m_nRef > 1) {
-					m_nRef--;
+				if (((m_nRef == 1) && SUCCEEDED(hr = pSubPicProvider->Unlock()))
+						|| (m_nRef > 1)) {
+					--m_nRef;
 				}
 			} else {
 				hr = E_POINTER;
@@ -86,33 +86,33 @@ private:
 	std::shared_ptr<SubPicProviderWithSharedLock> m_pSubPicProviderWithSharedLock;
 
 protected:
-	double m_fps = DEFAULT_FPS;
-	REFERENCE_TIME m_rtTimePerFrame = std::llround(10000000.0 / DEFAULT_FPS);
-	REFERENCE_TIME m_rtNow = 0;
+	double m_fps{ static_cast<double>(DEFAULT_FPS) };
+	REFERENCE_TIME m_rtTimePerFrame{ std::llround(10000000.0 / DEFAULT_FPS) };
+	REFERENCE_TIME m_rtNow{ 0 };
 
 	CComPtr<ISubPicAllocator> m_pAllocator;
 
-	std::shared_ptr<SubPicProviderWithSharedLock> GetSubPicProviderWithSharedLock() {
+	[[nodiscard]] std::shared_ptr<SubPicProviderWithSharedLock> GetSubPicProviderWithSharedLock() {
 		CAutoLock cAutoLock(&m_csSubPicProvider);
 		return m_pSubPicProviderWithSharedLock;
 	}
 
-	HRESULT RenderTo(ISubPic* pSubPic, REFERENCE_TIME rtStart, REFERENCE_TIME rtStop, double fps, BOOL bIsAnimated);
+	[[nodiscard]] HRESULT RenderTo(ISubPic* const pSubPic, const REFERENCE_TIME rtStart, const REFERENCE_TIME rtStop, const double fps, const BOOL bIsAnimated);
 
 public:
-	CSubPicQueueImpl(ISubPicAllocator* pAllocator, HRESULT* phr);
+	CSubPicQueueImpl(ISubPicAllocator* const pAllocator, HRESULT* const phr);
 	virtual ~CSubPicQueueImpl();
 
 	DECLARE_IUNKNOWN;
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
 	// ISubPicQueue
 
-	STDMETHODIMP SetSubPicProvider(ISubPicProvider* pSubPicProvider);
-	STDMETHODIMP GetSubPicProvider(ISubPicProvider** pSubPicProvider);
+	[[nodiscard]] STDMETHODIMP SetSubPicProvider(ISubPicProvider* const pSubPicProvider);
+	[[nodiscard]] STDMETHODIMP GetSubPicProvider(ISubPicProvider** const pSubPicProvider);
 
-	STDMETHODIMP SetFPS(double fps);
-	STDMETHODIMP SetTime(REFERENCE_TIME rtNow);
+	[[nodiscard]] STDMETHODIMP SetFPS(const double fps);
+	[[nodiscard]] STDMETHODIMP SetTime(const REFERENCE_TIME rtNow);
 
 	/*
 	STDMETHODIMP Invalidate(REFERENCE_TIME rtInvalidate = -1) PURE;
@@ -131,7 +131,7 @@ protected:
 	bool m_bDisableAnim;
 	bool m_bAllowDropSubPic;
 
-	bool m_bExitThread = false;
+	bool m_bExitThread{ false };
 
 	CComPtr<ISubPic> m_pSubPic;
 	std::deque<CComQIPtr<ISubPic>> m_queue;
@@ -143,32 +143,32 @@ protected:
 
 	CAMEvent m_runQueueEvent;
 
-	REFERENCE_TIME m_rtNowLast = LONGLONG_ERROR;
+	REFERENCE_TIME m_rtNowLast{ LONGLONG_ERROR };
 
-	bool m_bInvalidate = false;
-	REFERENCE_TIME m_rtInvalidate = 0;
+	bool m_bInvalidate{ false };
+	REFERENCE_TIME m_rtInvalidate{ 0 };
 
-	bool EnqueueSubPic(CComPtr<ISubPic>& pSubPic, bool bBlocking);
-	REFERENCE_TIME GetCurrentRenderingTime();
+	bool EnqueueSubPic(CComPtr<ISubPic>& pSubPic, const bool bBlocking);
+	[[nodiscard]] REFERENCE_TIME GetCurrentRenderingTime();
 
 	// CAMThread
-	virtual DWORD ThreadProc();
+	[[nodiscard]] virtual DWORD ThreadProc();
 
 public:
-	CSubPicQueue(int nMaxSubPic, bool bDisableAnim, bool bAllowDropSubPic, ISubPicAllocator* pAllocator, HRESULT* phr);
+	CSubPicQueue(const int nMaxSubPic, const bool bDisableAnim, const bool bAllowDropSubPic, ISubPicAllocator* const pAllocator, HRESULT* const phr);
 	virtual ~CSubPicQueue();
 
 	// ISubPicQueue
 
-	STDMETHODIMP SetFPS(double fps);
-	STDMETHODIMP SetTime(REFERENCE_TIME rtNow);
+	[[nodiscard]] STDMETHODIMP SetFPS(const double fps);
+	[[nodiscard]] STDMETHODIMP SetTime(const REFERENCE_TIME rtNow);
 
-	STDMETHODIMP Invalidate(REFERENCE_TIME rtInvalidate = -1);
-	STDMETHODIMP_(bool) LookupSubPic(REFERENCE_TIME rtNow, CComPtr<ISubPic> &pSubPic);
-	STDMETHODIMP_(bool) LookupSubPic(REFERENCE_TIME rtNow, bool bAdviseBlocking, CComPtr<ISubPic>& pSubPic);
+	[[nodiscard]] STDMETHODIMP Invalidate(const REFERENCE_TIME rtInvalidate = -1);
+	STDMETHODIMP_(bool) LookupSubPic(const REFERENCE_TIME rtNow, CComPtr<ISubPic> &pSubPic);
+	STDMETHODIMP_(bool) LookupSubPic(const REFERENCE_TIME rtNow, const bool bAdviseBlocking, CComPtr<ISubPic>& pSubPic);
 
-	STDMETHODIMP GetStats(int& nSubPics, REFERENCE_TIME& rtNow, REFERENCE_TIME& rtStart, REFERENCE_TIME& rtStop);
-	STDMETHODIMP GetStats(int nSubPic, REFERENCE_TIME& rtStart, REFERENCE_TIME& rtStop);
+	[[nodiscard]] STDMETHODIMP GetStats(int& nSubPics, REFERENCE_TIME& rtNow, REFERENCE_TIME& rtStart, REFERENCE_TIME& rtStop);
+	[[nodiscard]] STDMETHODIMP GetStats(const int nSubPic, REFERENCE_TIME& rtStart, REFERENCE_TIME& rtStop);
 };
 
 class CSubPicQueueNoThread : public CSubPicQueueImpl
@@ -180,15 +180,15 @@ protected:
 	CComPtr<ISubPic> m_pSubPic;
 
 public:
-	CSubPicQueueNoThread(bool bDisableAnim, ISubPicAllocator* pAllocator, HRESULT* phr);
+	CSubPicQueueNoThread(const bool bDisableAnim, ISubPicAllocator* const pAllocator, HRESULT* const phr);
 	virtual ~CSubPicQueueNoThread();
 
 	// ISubPicQueue
 
-	STDMETHODIMP Invalidate(REFERENCE_TIME rtInvalidate = -1);
-	STDMETHODIMP_(bool) LookupSubPic(REFERENCE_TIME rtNow, CComPtr<ISubPic> &pSubPic);
-	STDMETHODIMP_(bool) LookupSubPic(REFERENCE_TIME rtNow, bool bAdviseBlocking, CComPtr<ISubPic>& pSubPic);
+	[[nodiscard]] STDMETHODIMP Invalidate(const REFERENCE_TIME rtInvalidate = -1);
+	STDMETHODIMP_(bool) LookupSubPic(const REFERENCE_TIME rtNow, CComPtr<ISubPic> &pSubPic);
+	STDMETHODIMP_(bool) LookupSubPic(const REFERENCE_TIME rtNow, const bool bAdviseBlocking, CComPtr<ISubPic>& pSubPic);
 
-	STDMETHODIMP GetStats(int& nSubPics, REFERENCE_TIME& rtNow, REFERENCE_TIME& rtStart, REFERENCE_TIME& rtStop);
-	STDMETHODIMP GetStats(int nSubPic, REFERENCE_TIME& rtStart, REFERENCE_TIME& rtStop);
+	[[nodiscard]] STDMETHODIMP GetStats(int& nSubPics, REFERENCE_TIME& rtNow, REFERENCE_TIME& rtStart, REFERENCE_TIME& rtStop);
+	[[nodiscard]] STDMETHODIMP GetStats(const int nSubPic, REFERENCE_TIME& rtStart, REFERENCE_TIME& rtStop);
 };

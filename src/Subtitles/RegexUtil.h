@@ -1,5 +1,8 @@
 #pragma once
 
+#include <cstddef>
+
+
 #include <regex>
 #include <vector>
 
@@ -10,18 +13,18 @@ namespace RegexUtil { //taken from SubtitlesProvidersUtils and extended for wstr
     using wregexResult = std::vector<std::wstring>;
     using wregexResults = std::vector<wregexResult>;
 
-    size_t wstringMatch(const std::wstring& pattern, const std::wstring& text, wregexResults& results);
-    size_t wstringMatch(const std::wstring& pattern, const std::wstring& text, wregexResult& result);
-    size_t wstringMatch(const std::wregex& pattern, const std::wstring& text, wregexResults& results);
-    size_t wstringMatch(const std::wregex& pattern, const std::wstring& text, wregexResult& result);
+    [[nodiscard]] std::size_t wstringMatch(const std::wstring& pattern, const std::wstring& text, wregexResults& results);
+    [[nodiscard]] std::size_t wstringMatch(const std::wstring& pattern, const std::wstring& text, wregexResult& result);
+    [[nodiscard]] std::size_t wstringMatch(const std::wregex& pattern, const std::wstring& text, wregexResults& results);
+    [[nodiscard]] std::size_t wstringMatch(const std::wregex& pattern, const std::wstring& text, wregexResult& result);
 
     using regexResult = std::vector<std::string>;
     using regexResults = std::vector<regexResult>;
 
-    size_t stringMatch(const std::string& pattern, const std::string& text, regexResults& results);
-    size_t stringMatch(const std::string& pattern, const std::string& text, regexResult& result);
-    size_t stringMatch(const std::regex& pattern, const std::string& text, regexResults& results);
-    size_t stringMatch(const std::regex& pattern, const std::string& text, regexResult& result);
+    [[nodiscard]] std::size_t stringMatch(const std::string& pattern, const std::string& text, regexResults& results);
+    [[nodiscard]] std::size_t stringMatch(const std::string& pattern, const std::string& text, regexResult& result);
+    [[nodiscard]] std::size_t stringMatch(const std::regex& pattern, const std::string& text, regexResults& results);
+    [[nodiscard]] std::size_t stringMatch(const std::regex& pattern, const std::string& text, regexResult& result);
 
 };
 

@@ -26,7 +26,7 @@ class CHScrollListBox : public CListBox
 {
 	// Construction
 public:
-	CHScrollListBox();
+	explicit CHScrollListBox();
 
 	// Attributes
 public:
@@ -51,16 +51,16 @@ protected:
 	// NOTE - the ClassWizard will add and remove member functions here.
 	//}}AFX_MSG
 
-	afx_msg LRESULT OnAddString(WPARAM wParam, LPARAM lParam); // wParam - none, lParam - string, returns - int
-	afx_msg LRESULT OnInsertString(WPARAM wParam, LPARAM lParam); // wParam - index, lParam - string, returns - int
-	afx_msg LRESULT OnDeleteString(WPARAM wParam, LPARAM lParam); // wParam - index, lParam - none, returns - int
-	afx_msg LRESULT OnResetContent(WPARAM wParam, LPARAM lParam); // wParam - none, lParam - none, returns - int
-	afx_msg LRESULT OnDir(WPARAM wParam, LPARAM lParam); // wParam - attr, lParam - wildcard, returns - int
+	[[nodiscard]] afx_msg LRESULT OnAddString([[maybe_unused]] const WPARAM wParam, const LPARAM lParam); // wParam - none, lParam - string, returns - int
+	[[nodiscard]] afx_msg LRESULT OnInsertString([[maybe_unused]] const WPARAM wParam, const LPARAM lParam); // wParam - index, lParam - string, returns - int
+	[[nodiscard]] afx_msg LRESULT OnDeleteString([[maybe_unused]] const WPARAM wParam, [[maybe_unused]] const LPARAM lParam); // wParam - index, lParam - none, returns - int
+	[[nodiscard]] afx_msg LRESULT OnResetContent([[maybe_unused]] const WPARAM wParam, [[maybe_unused]] const LPARAM lParam); // wParam - none, lParam - none, returns - int
+	[[nodiscard]] afx_msg LRESULT OnDir([[maybe_unused]] const WPARAM wParam, [[maybe_unused]] const LPARAM lParam); // wParam - attr, lParam - wildcard, returns - int
 
 	DECLARE_MESSAGE_MAP()
 
 private:
 	void ResetHExtent();
-	void SetNewHExtent(LPCWSTR lpszNewString);
-	int GetTextLen(LPCWSTR lpszText);
+	void SetNewHExtent(const LPCWSTR lpszNewString);
+	[[nodiscard]] int GetTextLen(const LPCWSTR lpszText);
 };

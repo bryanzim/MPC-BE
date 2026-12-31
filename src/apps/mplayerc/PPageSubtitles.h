@@ -30,32 +30,32 @@ class CPPageSubtitles : public CPPageBase
 	DECLARE_DYNAMIC(CPPageSubtitles)
 
 public:
-	CPPageSubtitles();
+	explicit CPPageSubtitles();
 	virtual ~CPPageSubtitles();
 
 	enum { IDD = IDD_PPAGESUBTITLES };
 	CComboBox m_cbSubtitleRenderer;
-	BOOL m_fPrioritizeExternalSubtitles = FALSE;
-	BOOL m_fDisableInternalSubtitles    = FALSE;
-	BOOL m_fAutoReloadExtSubtitles      = FALSE;
-	BOOL m_fUseSybresync                = FALSE;
+	BOOL m_fPrioritizeExternalSubtitles{ static_cast<BOOL>(FALSE) };
+	BOOL m_fDisableInternalSubtitles{ static_cast<BOOL>(FALSE) };
+	BOOL m_fAutoReloadExtSubtitles{ static_cast<BOOL>(FALSE) };
+	BOOL m_fUseSybresync{ static_cast<BOOL>(FALSE) };
 	CString m_szAutoloadPaths;
 	CComboBox m_cbDefaultEncoding;
-	BOOL m_bAutoDetectCodePage          = FALSE;
+	BOOL m_bAutoDetectCodePage{ static_cast<BOOL>(FALSE) };
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL OnInitDialog();
-	virtual BOOL OnApply();
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL OnInitDialog();
+	[[nodiscard]] virtual BOOL OnApply();
 
-	virtual BOOL OnSetActive();
+	[[nodiscard]] virtual BOOL OnSetActive();
 
-	void UpdateSubRenderersList(int select);
+	void UpdateSubRenderersList(const int select);
 
 	DECLARE_MESSAGE_MAP()
 public:
 	afx_msg void OnBnClickedButton1();
 	afx_msg void OnSubtitleRendererChange();
 	afx_msg void OnSubRendPropClick();
-	afx_msg void OnUpdateISRSelect(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateISRSelect(CCmdUI* const pCmdUI);
 };

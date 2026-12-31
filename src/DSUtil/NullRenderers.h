@@ -26,21 +26,21 @@
 class CNullRenderer : public CBaseRenderer
 {
 protected:
-	virtual HRESULT DoRenderSample(IMediaSample* pSample) { return S_OK; }
+	[[nodiscard]] virtual HRESULT DoRenderSample([[maybe_unused]] IMediaSample* const pSample) { return S_OK; }
 
 public:
-	CNullRenderer(REFCLSID clsid, LPCWSTR pName, LPUNKNOWN pUnk, HRESULT* phr);
+	CNullRenderer(REFCLSID clsid, const LPCWSTR pName, const LPUNKNOWN pUnk, HRESULT* const phr);
 };
 
 class __declspec(uuid("579883A0-4E2D-481F-9436-467AAFAB7DE8"))
 	CNullVideoRenderer : public CNullRenderer
 {
 protected:
-	HRESULT CheckMediaType(const CMediaType* pmt);
+	[[nodiscard]] HRESULT CheckMediaType(const CMediaType* const pmt);
 
 public:
-	CNullVideoRenderer(LPUNKNOWN pUnk, HRESULT* phr);
-	virtual HRESULT DoRenderSample(IMediaSample* pSample);
+	CNullVideoRenderer(const LPUNKNOWN pUnk, HRESULT* const phr);
+	[[nodiscard]] virtual HRESULT DoRenderSample(IMediaSample * const pSample);
 };
 
 class __declspec(uuid("DD9ED57D-6ABF-42E8-89A2-11D04798DC58"))
@@ -49,33 +49,33 @@ class __declspec(uuid("DD9ED57D-6ABF-42E8-89A2-11D04798DC58"))
 	CMediaType m_mt;
 
 protected:
-	HRESULT SetMediaType(const CMediaType *pmt) override;
-	HRESULT CheckMediaType(const CMediaType* pmt);
+	[[nodiscard]] HRESULT SetMediaType(const CMediaType* const pmt)override;
+	[[nodiscard]] HRESULT CheckMediaType(const CMediaType* const pmt);
 
 public:
-	CNullUVideoRenderer(LPUNKNOWN pUnk, HRESULT* phr);
-	virtual HRESULT DoRenderSample(IMediaSample* pSample);
+	CNullUVideoRenderer(const LPUNKNOWN pUnk, HRESULT* const phr);
+	[[nodiscard]] virtual HRESULT DoRenderSample(IMediaSample * const pSample);
 };
 
 class __declspec(uuid("0C38BDFD-8C17-4E00-A344-F89397D3E22A"))
 	CNullAudioRenderer : public CNullRenderer
 {
 protected:
-	HRESULT CheckMediaType(const CMediaType* pmt);
+	[[nodiscard]] HRESULT CheckMediaType(const CMediaType* const pmt);
 
 public:
-	CNullAudioRenderer(LPUNKNOWN pUnk, HRESULT* phr);
+	CNullAudioRenderer(const LPUNKNOWN pUnk, HRESULT* const phr);
 };
 
 class __declspec(uuid("64A45125-7343-4772-9DA4-179FAC9D462C"))
 	CNullUAudioRenderer : public CNullRenderer
 {
 protected:
-	HRESULT CheckMediaType(const CMediaType* pmt);
-	virtual HRESULT DoRenderSample(IMediaSample* pSample);
+	[[nodiscard]] HRESULT CheckMediaType(const CMediaType* const pmt);
+	[[nodiscard]] virtual HRESULT DoRenderSample(IMediaSample * const pSample);
 
 public:
-	CNullUAudioRenderer(LPUNKNOWN pUnk, HRESULT* phr);
+	CNullUAudioRenderer(const LPUNKNOWN pUnk, HRESULT* const phr);
 };
 
 class __declspec(uuid("655D7613-C26C-4A25-BBBD-3C9C516122CC"))
@@ -84,15 +84,15 @@ class __declspec(uuid("655D7613-C26C-4A25-BBBD-3C9C516122CC"))
 	class CTextInputPin : public CBaseInputPin
 	{
 	public:
-		CTextInputPin(CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr)
-			: CBaseInputPin(L"CTextInputPin", pFilter, pLock, phr, L"In") {}
-		HRESULT CheckMediaType(const CMediaType* pmt);
+		CTextInputPin(CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr)
+			: CBaseInputPin{L"CTextInputPin", pFilter, pLock, phr, L"In"} {}
+		[[nodiscard]] HRESULT CheckMediaType(const CMediaType* const pmt);
 	};
 
 	std::unique_ptr<CTextInputPin> m_pInput;
 
 public:
-	CNullTextRenderer(LPUNKNOWN pUnk, HRESULT* phr);
-	int GetPinCount() { return m_pInput.get() ? 1 : 0; }
-	CBasePin* GetPin(int n) { return n == 0 ? (CBasePin*)m_pInput.get() : nullptr; }
+	CNullTextRenderer(const LPUNKNOWN pUnk, HRESULT* const phr);
+	[[nodiscard]] int GetPinCount() { return m_pInput.get() ? 1 : 0; }
+	[[nodiscard]] CBasePin* GetPin(const int n) { return n == 0 ? reinterpret_cast<CBasePin*>(const_cast<void*>(static_cast<const void*>(m_pInput.get()))) : nullptr; }
 };

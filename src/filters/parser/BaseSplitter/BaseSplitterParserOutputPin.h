@@ -21,13 +21,16 @@
 
 #pragma once
 
+#include <cstddef>
+
+
 #include "DSUtil/Packet.h"
 #include "BaseSplitterOutputPin.h"
 #include "Teletext.h"
 
 struct MpegParseContext {
-	bool   bFrameStartFound = false;
-	UINT64 state64          = 0;
+	bool   bFrameStartFound{ false };
+	UINT64 state64{ 0U };
 };
 
 class CBaseSplitterParserOutputPin : public CBaseSplitterOutputPin, protected CCritSec
@@ -35,7 +38,7 @@ class CBaseSplitterParserOutputPin : public CBaseSplitterOutputPin, protected CC
 	class CH264Packet : public CPacket
 	{
 		public:
-			BOOL bDataExists = FALSE;
+			BOOL bDataExists{ static_cast<BOOL>(FALSE) };
 	};
 
 	std::unique_ptr<CPacket> m_p;
@@ -44,41 +47,41 @@ class CBaseSplitterParserOutputPin : public CBaseSplitterOutputPin, protected CC
 	MpegParseContext m_ParseContext;
 	CTeletext        m_teletext;
 
-	bool  m_bHasAccessUnitDelimiters = false;
-	bool  m_bFlushed                 = false;
-	bool  m_bEndOfStream             = false;
-	int   m_truehd_framelength       = 0;
+	bool  m_bHasAccessUnitDelimiters{ false };
+	bool  m_bFlushed{ false };
+	bool  m_bEndOfStream{ false };
+	int   m_truehd_framelength{ 0 };
 
-	WORD  m_nChannels      = 0;
-	DWORD m_nSamplesPerSec = 0;
-	WORD  m_wBitsPerSample = 0;
+	WORD  m_nChannels{ 0U };
+	DWORD m_nSamplesPerSec{ 0U };
+	WORD  m_wBitsPerSample{ 0U };
 
-	int   m_adx_block_size = 0;
+	int   m_adx_block_size{ 0 };
 
-	UINT32 m_packetFlag     = 0;
-	BYTE  m_DTSHDProfile   = 0;
+	UINT32 m_packetFlag{ 0U };
+	BYTE  m_DTSHDProfile{ 0U };
 
-	HRESULT DeliverParsed(const BYTE* start, const size_t size);
+	[[nodiscard]] HRESULT DeliverParsed(const BYTE* const start, const std::size_t size);
 	void HandlePacket(std::unique_ptr<CPacket>& p);
 
 protected:
-	HRESULT DeliverNewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate);
+	[[nodiscard]] HRESULT DeliverNewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate);
 	HRESULT DeliverPacket(std::unique_ptr<CPacket> p);
 
-	HRESULT Flush();
+	[[nodiscard]] HRESULT Flush();
 
 private:
-	void InitPacket(CPacket* pSource);
+	void InitPacket(CPacket* const pSource);
 
 	HRESULT ParseAAC(std::unique_ptr<CPacket>& p);
 	HRESULT ParseAACLATM(std::unique_ptr<CPacket>& p);
-	HRESULT ParseAnnexB(std::unique_ptr<CPacket>& p, bool bConvertToAVCC);
+	HRESULT ParseAnnexB(std::unique_ptr<CPacket>& p, const bool bConvertToAVCC);
 	HRESULT ParseHEVC(std::unique_ptr<CPacket>& p);
 	HRESULT ParseVVC(std::unique_ptr<CPacket>& p);
 	HRESULT ParseVC1(std::unique_ptr<CPacket>& p);
 	HRESULT ParseHDMVLPCM(std::unique_ptr<CPacket>& p);
 	HRESULT ParseAC3(std::unique_ptr<CPacket>& p);
-	HRESULT ParseTrueHD(std::unique_ptr<CPacket>& p, BOOL bCheckAC3 = TRUE);
+	HRESULT ParseTrueHD(std::unique_ptr<CPacket>& p, const BOOL bCheckAC3 = TRUE);
 	HRESULT ParseDirac(std::unique_ptr<CPacket>& p);
 	HRESULT ParseVobSub(std::unique_ptr<CPacket>& p);
 	HRESULT ParseAdxADPCM(std::unique_ptr<CPacket>& p);
@@ -87,8 +90,8 @@ private:
 	HRESULT ParseMpegVideo(std::unique_ptr<CPacket>& p);
 
 public:
-	CBaseSplitterParserOutputPin(std::vector<CMediaType>& mts, LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr);
+	CBaseSplitterParserOutputPin(std::vector<CMediaType>& mts, LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr);
 	virtual ~CBaseSplitterParserOutputPin();
 
-	HRESULT DeliverEndOfStream();
+	[[nodiscard]] HRESULT DeliverEndOfStream();
 };

@@ -20,6 +20,11 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cstddef>
+
 #include <winddk/ntddcdrm.h>
 #include "CDDAReader.h"
 #include "DSUtil/DSUtil.h"
@@ -39,7 +44,7 @@ const AMOVIESETUP_MEDIATYPE sudPinTypesOut[] = {
 };
 
 const AMOVIESETUP_PIN sudOpPin[] = {
-	{(LPWSTR)L"Output", FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesOut), sudPinTypesOut},
+	{const_cast<LPWSTR>(L"Output"), FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesOut), sudPinTypesOut},
 };
 
 const AMOVIESETUP_FILTER sudFilter[] = {
@@ -50,10 +55,9 @@ CFactoryTemplate g_Templates[] = {
 	{sudFilter[0].strName, sudFilter[0].clsID, CreateInstance<CCDDAReader>, nullptr, &sudFilter[0]}
 };
 
-int g_cTemplates = std::size(g_Templates);
+int g_cTemplates{ static_cast<int>(std::size(g_Templates)) };
 
-STDAPI DllRegisterServer()
-{
+STDAPI DllRegisterServer() {
 	SetRegKeyValue(
 		L"Media Type\\{e436eb83-524f-11ce-9f53-0020af0ba770}", L"{54A35221-2C8D-4a31-A5DF-6D809847E393}",
 		L"0", L"0,4,,52494646,8,4,,43444441"); // "RIFFxxxxCDDA"
@@ -69,8 +73,7 @@ STDAPI DllRegisterServer()
 	return AMovieDllRegisterServer2(TRUE);
 }
 
-STDAPI DllUnregisterServer()
-{
+STDAPI DllUnregisterServer() {
 	DeleteRegKey(L"Media Type\\{e436eb83-524f-11ce-9f53-0020af0ba770}", L"{54A35221-2C8D-4a31-A5DF-6D809847E393}");
 	DeleteRegKey(L"Media Type\\Extensions", L".cda");
 
@@ -91,9 +94,9 @@ CFilterApp theApp;
 // CCDDAReader
 //
 
-CCDDAReader::CCDDAReader(IUnknown* pUnk, HRESULT* phr)
-	: CAsyncReader(L"CCDDAReader", pUnk, &m_stream, phr, __uuidof(this))
-	, m_bReadTextInfo(true)
+CCDDAReader::CCDDAReader(IUnknown* const pUnk, HRESULT* const phr)
+	: CAsyncReader{L"CCDDAReader", pUnk, &m_stream, phr, __uuidof(this)}
+	, m_bReadTextInfo{true}
 {
 	if (phr) {
 		*phr = S_OK;
@@ -118,8 +121,7 @@ CCDDAReader::~CCDDAReader()
 {
 }
 
-STDMETHODIMP CCDDAReader::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CCDDAReader::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	CheckPointer(ppv, E_POINTER);
 
 	return
@@ -131,12 +133,11 @@ STDMETHODIMP CCDDAReader::NonDelegatingQueryInterface(REFIID riid, void** ppv)
 		__super::NonDelegatingQueryInterface(riid, ppv);
 }
 
-STDMETHODIMP CCDDAReader::QueryFilterInfo(FILTER_INFO* pInfo)
-{
+[[nodiscard]] STDMETHODIMP CCDDAReader::QueryFilterInfo(FILTER_INFO* const pInfo){
 	CheckPointer(pInfo, E_POINTER);
 	ValidateReadWritePtr(pInfo, sizeof(FILTER_INFO));
 
-	wcscpy_s(pInfo->achName, CCDDAReaderName);
+	::wcscpy_s(pInfo->achName, CCDDAReaderName);
 	pInfo->pGraph = m_pGraph;
 	if (m_pGraph) {
 		m_pGraph->AddRef();
@@ -147,8 +148,7 @@ STDMETHODIMP CCDDAReader::QueryFilterInfo(FILTER_INFO* pInfo)
 
 // IFileSourceFilter
 
-STDMETHODIMP CCDDAReader::Load(LPCOLESTR pszFileName, const AM_MEDIA_TYPE* pmt)
-{
+[[nodiscard]] STDMETHODIMP CCDDAReader::Load(const LPCOLESTR pszFileName, [[maybe_unused]] const AM_MEDIA_TYPE* const pmt) {
 	if (!m_stream.Load(pszFileName, m_bReadTextInfo)) {
 		return E_FAIL;
 	}
@@ -163,44 +163,38 @@ STDMETHODIMP CCDDAReader::Load(LPCOLESTR pszFileName, const AM_MEDIA_TYPE* pmt)
 	return S_OK;
 }
 
-STDMETHODIMP CCDDAReader::GetCurFile(LPOLESTR* ppszFileName, AM_MEDIA_TYPE* pmt)
-{
+[[nodiscard]] STDMETHODIMP CCDDAReader::GetCurFile(LPOLESTR* const ppszFileName, [[maybe_unused]] AM_MEDIA_TYPE* const pmt){
 	CheckPointer(ppszFileName, E_POINTER);
 
-	size_t nCount = m_fn.GetLength() + 1;
-	*ppszFileName = (LPOLESTR)CoTaskMemAlloc(nCount * sizeof(WCHAR));
+	const std::size_t nCount{ static_cast<std::size_t>(m_fn.GetLength() + 1) };
+	*ppszFileName = reinterpret_cast<LPOLESTR>(const_cast<void*>(static_cast<const void*>(::CoTaskMemAlloc(nCount * sizeof(WCHAR)))));
 	CheckPointer(*ppszFileName, E_OUTOFMEMORY);
 
-	wcscpy_s(*ppszFileName, nCount, m_fn);
+	::wcscpy_s(*ppszFileName, nCount, m_fn);
 	return S_OK;
 }
 
 // IAMMediaContent
 
-STDMETHODIMP CCDDAReader::GetTypeInfoCount(UINT* pctinfo)
-{
+[[nodiscard]] STDMETHODIMP CCDDAReader::GetTypeInfoCount([[maybe_unused]] UINT* const pctinfo) {
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CCDDAReader::GetTypeInfo(UINT itinfo, LCID lcid, ITypeInfo** pptinfo)
-{
+[[nodiscard]] STDMETHODIMP CCDDAReader::GetTypeInfo([[maybe_unused]] const UINT itinfo, [[maybe_unused]] const LCID lcid, [[maybe_unused]] ITypeInfo** const pptinfo) {
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CCDDAReader::GetIDsOfNames(REFIID riid, OLECHAR** rgszNames, UINT cNames, LCID lcid, DISPID* rgdispid)
-{
+[[nodiscard]] STDMETHODIMP CCDDAReader::GetIDsOfNames([[maybe_unused]] REFIID riid, [[maybe_unused]] OLECHAR** const rgszNames, [[maybe_unused]] const UINT cNames, [[maybe_unused]] const LCID lcid, [[maybe_unused]] DISPID* const rgdispid) {
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CCDDAReader::Invoke(DISPID dispidMember, REFIID riid, LCID lcid, WORD wFlags, DISPPARAMS* pdispparams, VARIANT* pvarResult, EXCEPINFO* pexcepinfo, UINT* puArgErr)
-{
+[[nodiscard]] STDMETHODIMP CCDDAReader::Invoke([[maybe_unused]] const DISPID dispidMember, [[maybe_unused]] REFIID riid, [[maybe_unused]] const LCID lcid, [[maybe_unused]] const WORD wFlags, [[maybe_unused]] DISPPARAMS* const pdispparams, [[maybe_unused]] VARIANT* const pvarResult, [[maybe_unused]] EXCEPINFO* const pexcepinfo, [[maybe_unused]] UINT* const puArgErr) {
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CCDDAReader::get_AuthorName(BSTR* pbstrAuthorName)
-{
+[[nodiscard]] STDMETHODIMP CCDDAReader::get_AuthorName(BSTR* const pbstrAuthorName){
 	CheckPointer(pbstrAuthorName, E_POINTER);
-	CStringW str = m_stream.m_trackArtist;
+	CStringW str{ m_stream.m_trackArtist };
 	if (str.IsEmpty()) {
 		str = m_stream.m_discArtist;
 	}
@@ -208,10 +202,9 @@ STDMETHODIMP CCDDAReader::get_AuthorName(BSTR* pbstrAuthorName)
 	return S_OK;
 }
 
-STDMETHODIMP CCDDAReader::get_Title(BSTR* pbstrTitle)
-{
+[[nodiscard]] STDMETHODIMP CCDDAReader::get_Title(BSTR* const pbstrTitle){
 	CheckPointer(pbstrTitle, E_POINTER);
-	CStringW str = m_stream.m_trackTitle;
+	CStringW str{ m_stream.m_trackTitle };
 	if (str.IsEmpty()) {
 		str = m_stream.m_discTitle;
 	}
@@ -219,76 +212,63 @@ STDMETHODIMP CCDDAReader::get_Title(BSTR* pbstrTitle)
 	return S_OK;
 }
 
-STDMETHODIMP CCDDAReader::get_Rating(BSTR* pbstrRating)
-{
+[[nodiscard]] STDMETHODIMP CCDDAReader::get_Rating([[maybe_unused]] BSTR* const pbstrRating) {
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CCDDAReader::get_Description(BSTR* pbstrDescription)
-{
+[[nodiscard]] STDMETHODIMP CCDDAReader::get_Description([[maybe_unused]] BSTR* const pbstrDescription) {
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CCDDAReader::get_Copyright(BSTR* pbstrCopyright)
-{
+[[nodiscard]] STDMETHODIMP CCDDAReader::get_Copyright([[maybe_unused]] BSTR* const pbstrCopyright) {
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CCDDAReader::get_BaseURL(BSTR* pbstrBaseURL)
-{
+[[nodiscard]] STDMETHODIMP CCDDAReader::get_BaseURL([[maybe_unused]] BSTR* const pbstrBaseURL) {
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CCDDAReader::get_LogoURL(BSTR* pbstrLogoURL)
-{
+[[nodiscard]] STDMETHODIMP CCDDAReader::get_LogoURL([[maybe_unused]] BSTR* const pbstrLogoURL) {
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CCDDAReader::get_LogoIconURL(BSTR* pbstrLogoURL)
-{
+[[nodiscard]] STDMETHODIMP CCDDAReader::get_LogoIconURL([[maybe_unused]] BSTR* const pbstrLogoURL) {
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CCDDAReader::get_WatermarkURL(BSTR* pbstrWatermarkURL)
-{
+[[nodiscard]] STDMETHODIMP CCDDAReader::get_WatermarkURL([[maybe_unused]] BSTR* const pbstrWatermarkURL) {
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CCDDAReader::get_MoreInfoURL(BSTR* pbstrMoreInfoURL)
-{
+[[nodiscard]] STDMETHODIMP CCDDAReader::get_MoreInfoURL([[maybe_unused]] BSTR* const pbstrMoreInfoURL) {
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CCDDAReader::get_MoreInfoBannerImage(BSTR* pbstrMoreInfoBannerImage)
-{
+[[nodiscard]] STDMETHODIMP CCDDAReader::get_MoreInfoBannerImage([[maybe_unused]] BSTR* const pbstrMoreInfoBannerImage) {
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CCDDAReader::get_MoreInfoBannerURL(BSTR* pbstrMoreInfoBannerURL)
-{
+[[nodiscard]] STDMETHODIMP CCDDAReader::get_MoreInfoBannerURL([[maybe_unused]] BSTR* const pbstrMoreInfoBannerURL) {
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CCDDAReader::get_MoreInfoText(BSTR* pbstrMoreInfoText)
-{
+[[nodiscard]] STDMETHODIMP CCDDAReader::get_MoreInfoText([[maybe_unused]] BSTR* const pbstrMoreInfoText) {
 	return E_NOTIMPL;
 }
 
 // ISpecifyPropertyPages2
 
-STDMETHODIMP CCDDAReader::GetPages(CAUUID* pPages)
-{
+[[nodiscard]] STDMETHODIMP CCDDAReader::GetPages(CAUUID* const pPages){
 	CheckPointer(pPages, E_POINTER);
 
 	pPages->cElems = 1;
-	pPages->pElems = (GUID*)CoTaskMemAlloc(sizeof(GUID) * pPages->cElems);
+	pPages->pElems = reinterpret_cast<GUID*>(const_cast<void*>(static_cast<const void*>(::CoTaskMemAlloc(sizeof(GUID) * pPages->cElems))));
 	pPages->pElems[0] = __uuidof(CCDDAReaderSettingsWnd);
 
 	return S_OK;
 }
 
-STDMETHODIMP CCDDAReader::CreatePage(const GUID& guid, IPropertyPage** ppPage)
-{
+[[nodiscard]] STDMETHODIMP CCDDAReader::CreatePage(const GUID& guid, IPropertyPage** const ppPage){
 	CheckPointer(ppPage, E_POINTER);
 
 	if (*ppPage != nullptr) {
@@ -306,8 +286,7 @@ STDMETHODIMP CCDDAReader::CreatePage(const GUID& guid, IPropertyPage** ppPage)
 
 // ICDDAReaderFilter
 
-STDMETHODIMP CCDDAReader::Apply()
-{
+[[nodiscard]] STDMETHODIMP CCDDAReader::Apply() {
 #ifdef REGISTER_FILTER
 	CRegKey key;
 	if (ERROR_SUCCESS == key.Create(HKEY_CURRENT_USER, OPT_REGKEY_CDDAReader)) {
@@ -320,8 +299,7 @@ STDMETHODIMP CCDDAReader::Apply()
 	return S_OK;
 }
 
-STDMETHODIMP CCDDAReader::SetReadTextInfo(BOOL nValue)
-{
+[[nodiscard]] STDMETHODIMP CCDDAReader::SetReadTextInfo(const BOOL nValue) {
 	CAutoLock cAutoLock(&m_csProps);
 	m_bReadTextInfo = !!nValue;
 	return S_OK;
@@ -337,7 +315,7 @@ STDMETHODIMP_(BOOL) CCDDAReader::GetReadTextInfo()
 
 CCDDAStream::CCDDAStream()
 {
-	ZeroMemory(&m_header, sizeof(m_header));
+	std::memset(&m_header, 0, sizeof(m_header));
 	m_header.riff.hdr.chunkID = RIFFID;
 	m_header.riff.WAVE = WAVEID;
 	m_header.frm.hdr.chunkID = FormatID;
@@ -354,7 +332,7 @@ CCDDAStream::CCDDAStream()
 CCDDAStream::~CCDDAStream()
 {
 	if (m_hDrive != INVALID_HANDLE_VALUE) {
-		CloseHandle(m_hDrive);
+		::CloseHandle(m_hDrive);
 		m_hDrive = INVALID_HANDLE_VALUE;
 	}
 }
@@ -382,49 +360,48 @@ enum PacketTypes {
 #define CD_TEXT_FIELD_LENGTH         12
 #define CD_TEXT_FIELD_LENGTH_UNICODE  6
 
-bool CCDDAStream::Load(const WCHAR* fnw, bool bReadTextInfo)
-{
-	const CStringW path(fnw);
+[[nodiscard]] bool CCDDAStream::Load(const WCHAR* const fnw, const bool bReadTextInfo){
+	const CStringW path{fnw};
 
-	int iDriveLetter = path.Find(L":\\") - 1;
-	int iTrackIndex = CStringW(path).MakeLower().Find(L".cda") - 1;
-	if (iDriveLetter < 0 || iTrackIndex <= iDriveLetter) {
+	const int iDriveLetter{ static_cast<int>(path.Find(L":\\") - 1) };
+	int iTrackIndex{ static_cast<int>(CStringW(path).MakeLower().Find(L".cda") - 1) };
+	if ((iDriveLetter < 0) || (iTrackIndex <= iDriveLetter)) {
 		return false;
 	}
 
-	while (iTrackIndex > 0 && _istdigit(path[iTrackIndex - 1])) {
-		iTrackIndex--;
+	while ((iTrackIndex > 0) && _istdigit(path[iTrackIndex - 1])) {
+		--iTrackIndex;
 	}
-	if (1 != swscanf_s(path.Mid(iTrackIndex), L"%d", &iTrackIndex)) {
+	if (1 != ::swscanf_s(path.Mid(iTrackIndex), L"%d", &iTrackIndex)) {
 		return false;
 	}
 
 	if (m_hDrive != INVALID_HANDLE_VALUE) {
-		CloseHandle(m_hDrive);
+		::CloseHandle(m_hDrive);
 		m_hDrive = INVALID_HANDLE_VALUE;
 	}
 
-	CStringW drive = CStringW(L"\\\\.\\") + path[iDriveLetter] + L":";
+	const CStringW drive{ CStringW(L"\\\\.\\") + path[iDriveLetter] + L":" };
 
-	m_hDrive = CreateFileW(drive, GENERIC_READ, FILE_SHARE_READ, nullptr,
+	m_hDrive = ::CreateFileW(drive, GENERIC_READ, FILE_SHARE_READ, nullptr,
 						  OPEN_EXISTING, FILE_ATTRIBUTE_READONLY | FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
 	if (m_hDrive == INVALID_HANDLE_VALUE) {
 		return false;
 	}
 
-	CDROM_TOC cdrom_TOC = { 0 };
+	CDROM_TOC cdrom_TOC { 0 };
 	DWORD BytesReturned;
-	if (!DeviceIoControl(m_hDrive, IOCTL_CDROM_READ_TOC, nullptr, 0, &cdrom_TOC, sizeof(cdrom_TOC), &BytesReturned, 0)
-			|| !(cdrom_TOC.FirstTrack <= iTrackIndex && iTrackIndex <= cdrom_TOC.LastTrack)) {
-		CloseHandle(m_hDrive);
+	if (!::DeviceIoControl(m_hDrive, IOCTL_CDROM_READ_TOC, nullptr, 0, &cdrom_TOC, sizeof(cdrom_TOC), &BytesReturned, 0)
+			|| (!((cdrom_TOC.FirstTrack <= iTrackIndex) && (iTrackIndex <= cdrom_TOC.LastTrack)))) {
+		::CloseHandle(m_hDrive);
 		m_hDrive = INVALID_HANDLE_VALUE;
 		return false;
 	}
 
 	// MMC-3 Draft Revision 10g: Table 222 - Q Sub-channel control field
 	cdrom_TOC.TrackData[iTrackIndex - 1].Control &= 5;
-	if (!(cdrom_TOC.TrackData[iTrackIndex - 1].Control == 0 || cdrom_TOC.TrackData[iTrackIndex - 1].Control == 1)) {
-		CloseHandle(m_hDrive);
+	if (!((cdrom_TOC.TrackData[iTrackIndex - 1].Control == 0) || (cdrom_TOC.TrackData[iTrackIndex - 1].Control == 1))) {
+		::CloseHandle(m_hDrive);
 		m_hDrive = INVALID_HANDLE_VALUE;
 		return false;
 	}
@@ -436,19 +413,19 @@ bool CCDDAStream::Load(const WCHAR* fnw, bool bReadTextInfo)
 	m_nStartSector = MSF2UINT(cdrom_TOC.TrackData[iTrackIndex - 1].Address) - 150;
 	m_nStopSector = MSF2UINT(cdrom_TOC.TrackData[iTrackIndex].Address) - 150;
 
-	m_llLength = LONGLONG(m_nStopSector - m_nStartSector) * RAW_SECTOR_SIZE;
+	m_llLength = static_cast<LONGLONG>(m_nStopSector - m_nStartSector) * RAW_SECTOR_SIZE;
 
-	m_header.riff.hdr.chunkSize = (long)(m_llLength + sizeof(m_header) - 8);
-	m_header.data.hdr.chunkSize = (long)(m_llLength);
+	m_header.riff.hdr.chunkSize = static_cast<long>((m_llLength + sizeof(m_header) - 8));
+	m_header.data.hdr.chunkSize = static_cast<long>((m_llLength));
 
 	if (bReadTextInfo) {
 		do {
-			CDROM_READ_TOC_EX TOCEx = { 0 };
+			CDROM_READ_TOC_EX TOCEx { 0 };
 			TOCEx.Format = CDROM_READ_TOC_EX_FORMAT_CDTEXT;
 			TOCEx.SessionTrack = iTrackIndex;
-			WORD size = 0;
+			WORD size{ 0U };
 			ASSERT(MINIMUM_CDROM_READ_TOC_EX_SIZE == sizeof(size));
-			if (!DeviceIoControl(m_hDrive, IOCTL_CDROM_READ_TOC_EX, &TOCEx, sizeof(TOCEx), &size, sizeof(size), &BytesReturned, 0)) {
+			if (!::DeviceIoControl(m_hDrive, IOCTL_CDROM_READ_TOC_EX, &TOCEx, sizeof(TOCEx), &size, sizeof(size), &BytesReturned, 0)) {
 				break;
 			}
 
@@ -461,36 +438,36 @@ bool CCDDAStream::Load(const WCHAR* fnw, bool bReadTextInfo)
 
 			std::vector<BYTE> pCDTextData(size);
 
-			if (!DeviceIoControl(m_hDrive, IOCTL_CDROM_READ_TOC_EX, &TOCEx, sizeof(TOCEx), pCDTextData.data(), size, &BytesReturned, 0)) {
+			if (!::DeviceIoControl(m_hDrive, IOCTL_CDROM_READ_TOC_EX, &TOCEx, sizeof(TOCEx), pCDTextData.data(), size, &BytesReturned, 0)) {
 				break;
 			}
 
-			size = (WORD)(BytesReturned - sizeof(CDROM_TOC_CD_TEXT_DATA));
-			CDROM_TOC_CD_TEXT_DATA_BLOCK* pCDTextBlock = ((CDROM_TOC_CD_TEXT_DATA*)pCDTextData.data())->Descriptors;
+			size = static_cast<WORD>((BytesReturned - sizeof(CDROM_TOC_CD_TEXT_DATA)));
+			CDROM_TOC_CD_TEXT_DATA_BLOCK* pCDTextBlock{ (reinterpret_cast<CDROM_TOC_CD_TEXT_DATA*>(const_cast<void*>(static_cast<const void*>(pCDTextData.data()))))->Descriptors };
 
-			CStringArray CDTextStrings[CD_TEXT_NUM_PACKS];
-			for (int i = 0; i < CD_TEXT_NUM_PACKS; i++) {
+			std::array<CStringArray, CD_TEXT_NUM_PACKS> CDTextStrings{};
+			for (int i{ 0 }; i < CD_TEXT_NUM_PACKS; ++i) {
 				CDTextStrings[i].SetSize(1 + cdrom_TOC.LastTrack);
 			}
 
-			for (; size >= sizeof(CDROM_TOC_CD_TEXT_DATA_BLOCK); size -= sizeof(CDROM_TOC_CD_TEXT_DATA_BLOCK), pCDTextBlock++) {
+			for (; size >= sizeof(CDROM_TOC_CD_TEXT_DATA_BLOCK); size -= sizeof(CDROM_TOC_CD_TEXT_DATA_BLOCK), ++pCDTextBlock) {
 				if (pCDTextBlock->TrackNumber > cdrom_TOC.LastTrack) {
 					continue;
 				}
 
-				if (pCDTextBlock->PackType < 0x80 || pCDTextBlock->PackType >= 0x80 + 0x10) {
+				if ((pCDTextBlock->PackType < 0x80) || (pCDTextBlock->PackType >= 0x80 + 0x10)) {
 					continue;
 				}
 				pCDTextBlock->PackType -= 0x80;
 
-				int nLengthRemaining = pCDTextBlock->Unicode ? CD_TEXT_FIELD_LENGTH_UNICODE : CD_TEXT_FIELD_LENGTH;
-				UINT nMaxLength = nLengthRemaining;
-				UINT nOffset = 0;
-				UCHAR nTrack = pCDTextBlock->TrackNumber;
-				while (nTrack <= cdrom_TOC.LastTrack && nLengthRemaining > 0 && nOffset < nMaxLength) {
-					CStringW Text = pCDTextBlock->Unicode
-						? CStringW((WCHAR*)pCDTextBlock->WText + nOffset, nLengthRemaining)
-						: CStringW(CStringA((CHAR*)pCDTextBlock->Text + nOffset, nLengthRemaining));
+				int nLengthRemaining{ static_cast<int>(pCDTextBlock->Unicode ? CD_TEXT_FIELD_LENGTH_UNICODE : CD_TEXT_FIELD_LENGTH) };
+				const UINT nMaxLength{ static_cast<UINT>(nLengthRemaining) };
+				UINT nOffset{ 0U };
+				UCHAR nTrack{ pCDTextBlock->TrackNumber };
+				while ((nTrack <= cdrom_TOC.LastTrack) && (nLengthRemaining > 0) && (nOffset < nMaxLength)) {
+					const CStringW Text { pCDTextBlock->Unicode
+						? CStringW(reinterpret_cast<WCHAR*>(const_cast<void*>(static_cast<const void*>(pCDTextBlock->WText))) + nOffset, nLengthRemaining)
+						: CStringW(CStringA(reinterpret_cast<CHAR*>(const_cast<void*>(static_cast<const void*>(pCDTextBlock->Text))) + nOffset, nLengthRemaining))};
 					CDTextStrings[pCDTextBlock->PackType][nTrack] += Text;
 					nOffset += Text.GetLength() + 1;
 					nLengthRemaining -= (Text.GetLength() + 1);
@@ -508,9 +485,8 @@ bool CCDDAStream::Load(const WCHAR* fnw, bool bReadTextInfo)
 	return true;
 }
 
-HRESULT CCDDAStream::SetPointer(LONGLONG llPos)
-{
-	if (llPos < 0 || llPos > m_llLength) {
+[[nodiscard]] HRESULT CCDDAStream::SetPointer(const LONGLONG llPos) {
+	if ((llPos < 0) || (llPos > m_llLength)) {
 		return S_FALSE;
 	}
 
@@ -522,39 +498,39 @@ HRESULT CCDDAStream::SetPointer(LONGLONG llPos)
 	return S_OK;
 }
 
-HRESULT CCDDAStream::Read(PBYTE pbBuffer, DWORD dwBytesToRead, BOOL bAlign, LPDWORD pdwBytesRead)
-{
+[[nodiscard]] HRESULT CCDDAStream::Read(const PBYTE pbBuffer, const DWORD dwBytesToRead, [[maybe_unused]] const BOOL bAlign, LPDWORD const pdwBytesRead) {
 	CAutoLock lck(&m_csLock);
 
-	const PBYTE pbBufferOrg = pbBuffer;
-	LONGLONG pos = m_llPosition;
-	DWORD len = dwBytesToRead;
+	const PBYTE pbBufferOrg{ pbBuffer };
+	PBYTE pbBufferPtr{ pbBuffer };
+	LONGLONG pos{ static_cast<LONGLONG>(m_llPosition) };
+	DWORD len{ static_cast<DWORD>(dwBytesToRead) };
 
-	if (pos < sizeof(m_header) && len > 0) {
-		const DWORD size = std::min(len, (DWORD)(sizeof(m_header) - pos));
-		memcpy(pbBuffer, &((BYTE*)&m_header)[pos], size);
-		pbBuffer += size;
+	if ((pos < sizeof(m_header)) && (len > 0)) {
+		const DWORD size{ static_cast<DWORD>(std::min(len, static_cast<DWORD>((sizeof(m_header) - pos)))) };
+		std::memcpy(pbBufferPtr, &(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&m_header))))[pos], size);
+		pbBufferPtr += size;
 		pos += size;
 		len -= size;
 	}
 	pos -= sizeof(m_header);
 
-	if (m_buff_pos && m_buff_pos < m_buff.size()) {
-		const DWORD size = std::min(len, (DWORD)(m_buff.size() - m_buff_pos));
-		memcpy(pbBuffer, &m_buff[m_buff_pos], size);
+	if (m_buff_pos && (m_buff_pos < m_buff.size())) {
+		const DWORD size{ static_cast<DWORD>(std::min(len, static_cast<DWORD>((m_buff.size() - m_buff_pos)))) };
+		std::memcpy(pbBufferPtr, &m_buff[m_buff_pos], size);
 
 		m_buff_pos += size;
-		pbBuffer += size;
+		pbBufferPtr += size;
 		pos += size;
 		len -= size;
 	}
 
-	while (pos >= 0 && pos < m_llLength && len > 0) {
+	while ((pos >= 0) && (pos < m_llLength) && (len > 0)) {
 		RAW_READ_INFO rawreadinfo;
 		rawreadinfo.TrackMode = CDDA;
 
-		const UINT sector = m_nStartSector + UINT(pos / RAW_SECTOR_SIZE);
-		const UINT offset = pos % RAW_SECTOR_SIZE;
+		const UINT sector{ static_cast<UINT>(m_nStartSector + static_cast<UINT>(pos / RAW_SECTOR_SIZE)) };
+		const UINT offset{ static_cast<UINT>(pos % RAW_SECTOR_SIZE) };
 
 		// Reading 20 sectors at once seems to be a good trade-off between performance and compatibility
 		rawreadinfo.SectorCount = std::min(20u, m_nStopSector - sector);
@@ -564,16 +540,16 @@ HRESULT CCDDAStream::Read(PBYTE pbBuffer, DWORD dwBytesToRead, BOOL bAlign, LPDW
 		}
 
 		rawreadinfo.DiskOffset.QuadPart = sector * 2048;
-		DWORD dwBytesReturned = 0;
-		VERIFY(DeviceIoControl(m_hDrive, IOCTL_CDROM_RAW_READ,
+		DWORD dwBytesReturned{ 0U };
+		VERIFY(::DeviceIoControl(m_hDrive, IOCTL_CDROM_RAW_READ,
 							   &rawreadinfo, sizeof(rawreadinfo),
 							   m_buff.data(), m_buff.size(),
 							   &dwBytesReturned, 0));
 
-		const DWORD size = (DWORD)std::min((LONGLONG)std::min(len, (dwBytesReturned - offset)), m_llLength - pos);
-		memcpy(pbBuffer, &m_buff[offset], size);
+		const DWORD size{ static_cast<DWORD>(std::min(static_cast<LONGLONG>(std::min(len, (dwBytesReturned - offset))), m_llLength - pos)) };
+		std::memcpy(pbBufferPtr, &m_buff[offset], size);
 
-		pbBuffer += size;
+		pbBufferPtr += size;
 		pos += size;
 		len -= size;
 
@@ -581,33 +557,29 @@ HRESULT CCDDAStream::Read(PBYTE pbBuffer, DWORD dwBytesToRead, BOOL bAlign, LPDW
 	}
 
 	if (pdwBytesRead) {
-		*pdwBytesRead = pbBuffer - pbBufferOrg;
+		*pdwBytesRead = pbBufferPtr - pbBufferOrg;
 	}
-	m_llPosition += pbBuffer - pbBufferOrg;
+	m_llPosition += pbBufferPtr - pbBufferOrg;
 
 	return S_OK;
 }
 
-LONGLONG CCDDAStream::Size(LONGLONG* pSizeAvailable)
-{
-	const LONGLONG size = sizeof(m_header) + m_llLength;
+[[nodiscard]] LONGLONG CCDDAStream::Size(LONGLONG* const pSizeAvailable) {
+	const LONGLONG size{ static_cast<LONGLONG>(sizeof(m_header) + m_llLength) };
 	if (pSizeAvailable) {
 		*pSizeAvailable = size;
 	}
 	return size;
 }
 
-DWORD CCDDAStream::Alignment()
-{
+[[nodiscard]] DWORD CCDDAStream::Alignment() {
 	return 1;
 }
 
-void CCDDAStream::Lock()
-{
+void CCDDAStream::Lock() {
 	m_csLock.Lock();
 }
 
-void CCDDAStream::Unlock()
-{
+void CCDDAStream::Unlock() {
 	m_csLock.Unlock();
 }

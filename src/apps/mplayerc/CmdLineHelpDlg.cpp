@@ -25,8 +25,8 @@
 #include "controls/DarkTheme.h"
 
 CmdLineHelpDlg::CmdLineHelpDlg(const CStringW& cmdLine)
-	: CResizableDialog(CmdLineHelpDlg::IDD)
-	, m_cmdLine(cmdLine)
+	: CResizableDialog{CmdLineHelpDlg::IDD}
+	, m_cmdLine{cmdLine}
 {
 	m_cmdLine.Replace(L"\n", L"\r\n");
 }
@@ -35,8 +35,7 @@ CmdLineHelpDlg::~CmdLineHelpDlg()
 {
 }
 
-void CmdLineHelpDlg::DoDataExchange(CDataExchange* pDX)
-{
+void CmdLineHelpDlg::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 	DDX_Control(pDX, IDC_STATIC1, m_icon);
 	DDX_Text(pDX, IDC_EDIT1, m_text);
@@ -46,25 +45,24 @@ void CmdLineHelpDlg::DoDataExchange(CDataExchange* pDX)
 BEGIN_MESSAGE_MAP(CmdLineHelpDlg, CResizableDialog)
 END_MESSAGE_MAP()
 
-BOOL CmdLineHelpDlg::OnInitDialog()
-{
+[[nodiscard]] BOOL CmdLineHelpDlg::OnInitDialog() {
 	__super::OnInitDialog();
 
-	LOGFONTW lf = {};
+	LOGFONTW lf{};
 	lf.lfPitchAndFamily = DEFAULT_PITCH | FF_MODERN;
 	lf.lfHeight = -ScaleY(12);
 
-	UINT i = 0;
+	UINT i{ 0U };
 	bool success;
 	do {
-		wcscpy_s(lf.lfFaceName, LF_FACESIZE, MonospaceFonts[i]);
+		::wcscpy_s(lf.lfFaceName, LF_FACESIZE, MonospaceFonts[i]);
 		success = IsFontInstalled(MonospaceFonts[i]) && m_font.CreateFontIndirectW(&lf);
-		i++;
-	} while (!success && i < std::size(MonospaceFonts));
+		++i;
+	} while (!success && (i < std::size(MonospaceFonts)));
 
 	GetDlgItem(IDC_EDIT1)->SetFont(&m_font);
 
-	m_icon.SetIcon(LoadIconW(nullptr, IDI_INFORMATION));
+	m_icon.SetIcon(::LoadIconW(nullptr, IDI_INFORMATION));
 
 	m_text = m_cmdLine;
 	m_text.Append(ResStr(IDS_CMD_USAGE));
@@ -73,11 +71,11 @@ BOOL CmdLineHelpDlg::OnInitDialog()
 	std::vector<std::pair<CStringW, CStringW>> commands;
 
 	commands.reserve(IDS_CMD_RESET - IDS_CMD_PATHNAME + 1);
-	int maxcmdlen = 0;
+	int maxcmdlen{ 0 };
 
-	for (int i = IDS_CMD_PATHNAME; i <= IDS_CMD_RESET; i++) {
-		CStringW s = ResStr(i);
-		const int cmdlen = s.Find('\t');
+	for (int i{ static_cast<int>(IDS_CMD_PATHNAME) }; i <= IDS_CMD_RESET; ++i) {
+		const CStringW s{ ResStr(i) };
+		const int cmdlen{ static_cast<int>(s.Find('\t')) };
 		if (cmdlen > 0) {
 			commands.emplace_back(s.Left(cmdlen), s.Mid(cmdlen + 1));
 			if (cmdlen > maxcmdlen) {
@@ -85,17 +83,17 @@ BOOL CmdLineHelpDlg::OnInitDialog()
 			}
 		}
 	}
-	maxcmdlen++;
+	++maxcmdlen;
 
-	std::vector<wchar_t> spaces(maxcmdlen, L' ');
+	const std::vector<wchar_t> spaces(maxcmdlen, L' ');
 
 	for (const auto& [name, desc] : commands) {
 		m_text.Append(name);
 		m_text.Append(spaces.data(), maxcmdlen - name.GetLength());
 
-		auto delims = L"\n\r";
-		int k = 0;
-		CStringW token = desc.Tokenize(delims, k);
+		const auto delims{ L"\n\r" };
+		int k{ 0 };
+		CStringW token{ desc.Tokenize(delims, k) };
 		m_text.Append(token);
 		m_text.Append(L"\r\n");
 

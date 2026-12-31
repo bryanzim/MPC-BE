@@ -36,25 +36,26 @@ class CMPCPropertySheet: public CPropertySheet
 	DECLARE_DYNAMIC(CMPCPropertySheet)
 
 public:
-	CMPCPropertySheet(LPCWSTR pszCaption, CWnd* pParentWnd = nullptr, UINT iSelectPage = 0);
+	explicit CMPCPropertySheet(const LPCWSTR pszCaption, CWnd* const pParentWnd = nullptr, const UINT iSelectPage = 0U);
 
 	template <class T>
-	void AddPage(T* pPage) {
+	void AddPage(T* const pPage){
 		CPropertySheet::AddPage(pPage);
 		m_IdMap[GetPageIndex(pPage)] = T::IDD;
 	}
 
-	void RemovePage(CPropertyPage* pPage) {
+	void RemovePage(CPropertyPage* const pPage){
 		m_IdMap.erase(GetPageIndex(pPage));
 		CPropertySheet::RemovePage(pPage);
 	}
-	void RemovePage(int nPage) {
+	void RemovePage(const int nPage) {
 		m_IdMap.erase(nPage);
 		CPropertySheet::RemovePage(nPage);
 	}
 
-	DWORD GetResourceId(int nPage) {
-		return m_IdMap[nPage];
+	[[nodiscard]] DWORD GetResourceId(const int nPage) const {
+		const auto it{ m_IdMap.find(nPage) };
+		return (it != m_IdMap.end()) ? it->second : 0U;
 	}
 
 protected:
@@ -78,27 +79,27 @@ private:
 
 	CDarkTabCtrl m_dark_tab; // owner-drawn dark tab attached in OnInitDialog when the dark theme is on
 
-	BOOL    m_bNeedInit = TRUE;
+	BOOL    m_bNeedInit{ static_cast<BOOL>(TRUE) };
 	CRect   m_rCrt;
 	CRect   m_rWnd;
-	int     m_nMinCX = 0;
-	int     m_nMinCY = 0;
+	int     m_nMinCX{ 0 };
+	int     m_nMinCY{ 0 };
 
 public:
-	CPPageFileInfoSheet(const std::list<CStringW>& files, CMainFrame* pMainFrame, CWnd* pParentWnd, const bool bOnlyMI = false);
+	CPPageFileInfoSheet(const std::list<CStringW>& files, CMainFrame* const pMainFrame, CWnd* const pParentWnd, const bool bOnlyMI = false);
 	virtual ~CPPageFileInfoSheet();
 
 	afx_msg void OnSaveAs();
 	afx_msg void OnCopyToClipboard();
-	INT_PTR DoModal();
+	[[nodiscard]] INT_PTR DoModal();
 
 protected:
-	virtual BOOL OnInitDialog();
-	static int CALLBACK XmnPropSheetCallback(HWND hWnd, UINT message, LPARAM lParam);
-	afx_msg void OnSize(UINT nType, int cx, int cy);
-	afx_msg void OnGetMinMaxInfo(MINMAXINFO FAR* lpMMI);
+	[[nodiscard]] virtual BOOL OnInitDialog();
+	static int CALLBACK XmnPropSheetCallback(const HWND hWnd, const UINT message, const LPARAM lParam);
+	afx_msg void OnSize(const UINT nType, const int cx, const int cy);
+	afx_msg void OnGetMinMaxInfo(MINMAXINFO FAR* const lpMMI);
 	afx_msg void OnDestroy();
-	LRESULT OnDpiChanged(WPARAM wParam, LPARAM lParam);
+	[[nodiscard]] LRESULT OnDpiChanged(const WPARAM wParam, const LPARAM lParam);
 
 	DECLARE_MESSAGE_MAP()
 };

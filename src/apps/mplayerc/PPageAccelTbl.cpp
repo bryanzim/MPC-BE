@@ -20,6 +20,9 @@
  */
 
 #include "stdafx.h"
+#include <array>
+#include <cstddef>
+
 #include "PPageAccelTbl.h"
 #include "controls/DarkTheme.h"
 #include "Misc.h"
@@ -37,7 +40,7 @@ struct APP_COMMAND {
 	LPCWSTR		cmdname;
 };
 
-const APP_COMMAND g_CommandList[] = {
+const std::array<APP_COMMAND, 76U> g_CommandList{{
 	{0,									L""},
 	{APPCOMMAND_BROWSER_BACKWARD,		L"BROWSER_BACKWARD"},
 	{APPCOMMAND_BROWSER_FORWARD,		L"BROWSER_FORWARD"},
@@ -114,21 +117,20 @@ const APP_COMMAND g_CommandList[] = {
 	{MCE_BLUE,							L"MCE_BLUE"},
 	{MCE_MEDIA_NEXTTRACK,				L"MCE_MEDIA_NEXTTRACK"},
 	{MCE_MEDIA_PREVIOUSTRACK,			L"MCE_MEDIA_PREVIOUSTRACK"}
-};
+}};
 
 // CPPageAccelTbl dialog
 
 IMPLEMENT_DYNAMIC(CPPageAccelTbl, CPPageBase)
 CPPageAccelTbl::CPPageAccelTbl()
-	: CPPageBase(CPPageAccelTbl::IDD, CPPageAccelTbl::IDD)
-	, m_list(0)
-	, m_WinLircLink(L"http://winlirc.sourceforge.net/")
+	: CPPageBase{CPPageAccelTbl::IDD, CPPageAccelTbl::IDD}
+	, m_list{0}
+	, m_WinLircLink{L"http://winlirc.sourceforge.net/"}
 {
 }
 
-BOOL CPPageAccelTbl::PreTranslateMessage(MSG* pMsg)
-{
-	if (pMsg->message == WM_KEYDOWN && pMsg->wParam == VK_RETURN
+[[nodiscard]] BOOL CPPageAccelTbl::PreTranslateMessage(MSG* const pMsg){
+	if ((pMsg->message == WM_KEYDOWN) && (pMsg->wParam == VK_RETURN)
 			&& (pMsg->hwnd == m_WinLircEdit.m_hWnd)) {
 		OnApply();
 		return TRUE;
@@ -137,19 +139,18 @@ BOOL CPPageAccelTbl::PreTranslateMessage(MSG* pMsg)
 	return __super::PreTranslateMessage(pMsg);
 }
 
-void CPPageAccelTbl::UpdateKeyDupFlags()
-{
-	for (int row = 0; row < m_list.GetItemCount(); row++) {
-		auto itemData = (ITEMDATA*)m_list.GetItemData(row);
-		const wmcmd& wc = m_wmcmds[itemData->index];
+void CPPageAccelTbl::UpdateKeyDupFlags() {
+	for (int row{ 0 }; row < m_list.GetItemCount(); ++row) {
+		const auto itemData{ reinterpret_cast<ITEMDATA*>(m_list.GetItemData(row)) };
+		const wmcmd& wc{ m_wmcmds[itemData->index] };
 
 		itemData->flag &= ~DUP_KEY;
 
 		if (wc.key) {
-			for (size_t j = 0; j < m_wmcmds.size(); j++) {
+			for (std::size_t j{ 0U }; j < m_wmcmds.size(); ++j) {
 				if (itemData->index == j) { continue; }
 
-				if (wc.key == m_wmcmds[j].key && (wc.fVirt & (FCONTROL | FALT | FSHIFT)) == (m_wmcmds[j].fVirt & (FCONTROL | FALT | FSHIFT))) {
+				if ((wc.key == m_wmcmds[j].key) && ((wc.fVirt & (FCONTROL | FALT | FSHIFT)) == (m_wmcmds[j].fVirt & (FCONTROL | FALT | FSHIFT)))) {
 					itemData->flag |= DUP_KEY;
 					break;
 				}
@@ -158,16 +159,15 @@ void CPPageAccelTbl::UpdateKeyDupFlags()
 	}
 }
 
-void CPPageAccelTbl::UpdateAppcmdDupFlags()
-{
-	for (int row = 0; row < m_list.GetItemCount(); row++) {
-		auto itemData = (ITEMDATA*)m_list.GetItemData(row);
-		const wmcmd& wc = m_wmcmds[itemData->index];
+void CPPageAccelTbl::UpdateAppcmdDupFlags() {
+	for (int row{ 0 }; row < m_list.GetItemCount(); ++row) {
+		const auto itemData{ reinterpret_cast<ITEMDATA*>(m_list.GetItemData(row)) };
+		const wmcmd& wc{ m_wmcmds[itemData->index] };
 
 		itemData->flag &= ~DUP_APPCMD;
 
 		if (wc.appcmd) {
-			for (size_t j = 0; j < m_wmcmds.size(); j++) {
+			for (std::size_t j{ 0U }; j < m_wmcmds.size(); ++j) {
 				if (itemData->index == j) { continue; }
 
 				if (wc.appcmd == m_wmcmds[j].appcmd) {
@@ -179,16 +179,15 @@ void CPPageAccelTbl::UpdateAppcmdDupFlags()
 	}
 }
 
-void CPPageAccelTbl::UpdateRmcmdDupFlags()
-{
-	for (int row = 0; row < m_list.GetItemCount(); row++) {
-		auto itemData = (ITEMDATA*)m_list.GetItemData(row);
-		const wmcmd& wc = m_wmcmds[itemData->index];
+void CPPageAccelTbl::UpdateRmcmdDupFlags() {
+	for (int row{ 0 }; row < m_list.GetItemCount(); ++row) {
+		const auto itemData{ reinterpret_cast<ITEMDATA*>(m_list.GetItemData(row)) };
+		const wmcmd& wc{ m_wmcmds[itemData->index] };
 
 		itemData->flag &= ~DUP_RMCMD;
 
 		if (wc.rmcmd.GetLength()) {
-			for (size_t j = 0; j < m_wmcmds.size(); j++) {
+			for (std::size_t j{ 0U }; j < m_wmcmds.size(); ++j) {
 				if (itemData->index == j) { continue; }
 
 				if (wc.rmcmd.CompareNoCase(m_wmcmds[j].rmcmd) == 0) {
@@ -200,15 +199,13 @@ void CPPageAccelTbl::UpdateRmcmdDupFlags()
 	}
 }
 
-void CPPageAccelTbl::UpdateAllDupFlags()
-{
+void CPPageAccelTbl::UpdateAllDupFlags() {
 	UpdateKeyDupFlags();
 	UpdateAppcmdDupFlags();
 	UpdateRmcmdDupFlags();
 }
 
-CString CPPageAccelTbl::MakeAccelModLabel(BYTE fVirt)
-{
+[[nodiscard]] CString CPPageAccelTbl::MakeAccelModLabel(const BYTE fVirt) {
 	CString str;
 	if (fVirt & FCONTROL) {
 		str += L"Ctrl";
@@ -232,11 +229,10 @@ CString CPPageAccelTbl::MakeAccelModLabel(BYTE fVirt)
 	return str;
 }
 
-CString CPPageAccelTbl::MakeAccelShortcutLabel(UINT id)
-{
-	auto& wmcmds = AfxGetAppSettings().wmcmds;
+[[nodiscard]] CString CPPageAccelTbl::MakeAccelShortcutLabel(const UINT id) {
+	auto& wmcmds{ AfxGetAppSettings().wmcmds };
 	for (auto& wc : wmcmds) {
-		ACCEL& a = wc;
+		ACCEL& a{ wc };
 		if (a.cmd == id) {
 			return(MakeAccelShortcutLabel(a));
 		}
@@ -245,8 +241,7 @@ CString CPPageAccelTbl::MakeAccelShortcutLabel(UINT id)
 	return(L"");
 }
 
-CString CPPageAccelTbl::MakeAccelShortcutLabel(ACCEL& a)
-{
+[[nodiscard]] CString CPPageAccelTbl::MakeAccelShortcutLabel(const ACCEL& a) {
 	// Reference page for Virtual-Key Codes: http://msdn.microsoft.com/en-us/library/windows/desktop/dd375731%28v=vs.100%29.aspx
 	CString str;
 
@@ -453,7 +448,7 @@ CString CPPageAccelTbl::MakeAccelShortcutLabel(ACCEL& a)
 		case VK_GAMEPAD_RIGHT_THUMBSTICK_RIGHT:
 		case VK_GAMEPAD_RIGHT_THUMBSTICK_LEFT:
 		case 0xE0:
-			str.Format(L"Reserved (0x%02x)", (WCHAR)a.key);
+			str.Format(L"Reserved (0x%02x)", static_cast<WCHAR>(a.key));
 			break;
 		case 0x0E:
 		case 0x0F:
@@ -474,14 +469,14 @@ CString CPPageAccelTbl::MakeAccelShortcutLabel(ACCEL& a)
 		case 0x9E:
 		case 0x9F:
 		case 0xE8:
-			str.Format(L"Unassigned (0x%02x)", (WCHAR)a.key);
+			str.Format(L"Unassigned (0x%02x)", static_cast<WCHAR>(a.key));
 			break;
 		case 0xFF:
 			str = L"Multimedia keys";
 			break;
 		default:
 			//	if ('0' <= a.key && a.key <= '9' || 'A' <= a.key && a.key <= 'Z')
-			str.Format(L"%c", (WCHAR)a.key);
+			str.Format(L"%c", static_cast<WCHAR>(a.key));
 			break;
 	}
 
@@ -494,8 +489,7 @@ CString CPPageAccelTbl::MakeAccelShortcutLabel(ACCEL& a)
 	return(str);
 }
 
-CString CPPageAccelTbl::MakeAppCommandLabel(UINT id)
-{
+[[nodiscard]] CString CPPageAccelTbl::MakeAppCommandLabel(const UINT id) {
 	for (auto& command : g_CommandList) {
 		if (command.appcmd == id) {
 			return CString(command.cmdname);
@@ -504,8 +498,7 @@ CString CPPageAccelTbl::MakeAppCommandLabel(UINT id)
 	return CString("");
 }
 
-void CPPageAccelTbl::DoDataExchange(CDataExchange* pDX)
-{
+void CPPageAccelTbl::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 	DDX_Text(pDX, IDC_EDIT1, m_WinLircAddr);
 	DDX_Control(pDX, IDC_EDIT1, m_WinLircEdit);
@@ -531,13 +524,13 @@ END_MESSAGE_MAP()
 
 static WNDPROC OldControlProc;
 
-static LRESULT CALLBACK ControlProc(HWND control, UINT message, WPARAM wParam, LPARAM lParam)
+static LRESULT CALLBACK ControlProc(const HWND control, const UINT message, const WPARAM wParam, const LPARAM lParam)
 {
 	if (message == WM_KEYDOWN) {
-		if ((LOWORD(wParam)== 'A' || LOWORD(wParam) == 'a')	&&(GetKeyState(VK_CONTROL) < 0)) {
-			CPlayerListCtrl *pList = (CPlayerListCtrl*)CWnd::FromHandle(control);
+		if (((LOWORD(wParam)== 'A') || (LOWORD(wParam) == 'a'))	&&(::GetKeyState(VK_CONTROL) < 0)) {
+			CPlayerListCtrl *pList = reinterpret_cast<CPlayerListCtrl*>(const_cast<void*>(static_cast<const void*>(CWnd::FromHandle(control))));
 
-			for (int i = 0, j = pList->GetItemCount(); i < j; i++) {
+			for (int i{ 0 }, j{ pList->GetItemCount() }; i < j; ++i) {
 				pList->SetItemState(i, LVIS_SELECTED, LVIS_SELECTED);
 			}
 
@@ -548,11 +541,10 @@ static LRESULT CALLBACK ControlProc(HWND control, UINT message, WPARAM wParam, L
 	return CallWindowProcW(OldControlProc, control, message, wParam, lParam); // call control's own windowproc
 }
 
-BOOL CPPageAccelTbl::OnInitDialog()
-{
+[[nodiscard]] BOOL CPPageAccelTbl::OnInitDialog() {
 	__super::OnInitDialog();
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	m_wmcmds = s.wmcmds;
 	m_bWinLirc = s.bWinLirc;
@@ -580,7 +572,7 @@ BOOL CPPageAccelTbl::OnInitDialog()
 		m_list.SetExtendedStyle(m_list.GetExtendedStyle() | LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER | LVS_EX_GRIDLINES);
 
 		m_list.DeleteAllItems();
-		for (int i = 0, n = m_list.GetHeaderCtrl()->GetItemCount(); i < n; i++) {
+		for (int i{ 0 }, n{ m_list.GetHeaderCtrl()->GetItemCount() }; i < n; ++i) {
 			m_list.DeleteColumn(0);
 		}
 
@@ -591,17 +583,17 @@ BOOL CPPageAccelTbl::OnInitDialog()
 		m_list.InsertColumn(COL_RMCMD, L"RemoteCmd", LVCFMT_LEFT);
 		m_list.InsertColumn(COL_RMREPCNT, L"RepCnt", LVCFMT_LEFT);
 
-		for (int i = 0; i < COL_COUNT; i++) {
+		for (int i{ 0 }; i < COL_COUNT; ++i) {
 			m_list.SetColumnWidth(i, LVSCW_AUTOSIZE_USEHEADER);
 			m_headerColWidths[i] = m_list.GetColumnWidth(i);
 		}
 
-		for (size_t i = 0; i < m_wmcmds.size(); i++) {
-			const wmcmd& wc = m_wmcmds[i];
-			int row = m_list.InsertItem(m_list.GetItemCount(), wc.GetName(), COL_CMD);
-			auto itemData = std::make_unique<ITEMDATA>();
+		for (std::size_t i{ 0U }; i < m_wmcmds.size(); ++i) {
+			const wmcmd& wc{ m_wmcmds[i] };
+			const int row{ static_cast<int>(m_list.InsertItem(m_list.GetItemCount(), wc.GetName(), COL_CMD)) };
+			auto itemData{ std::make_unique<ITEMDATA>() };
 			itemData->index = i;
-			m_list.SetItemData(row, (DWORD_PTR)itemData.get());
+			m_list.SetItemData(row, reinterpret_cast<DWORD_PTR>(itemData.get()));
 			m_pItemsData.emplace_back(std::move(itemData));
 		}
 
@@ -612,23 +604,23 @@ BOOL CPPageAccelTbl::OnInitDialog()
 	SHAutoComplete(m_FilterEdit, SHACF_AUTOAPPEND_FORCE_OFF | SHACF_AUTOSUGGEST_FORCE_OFF);
 
 	// subclass the keylist control
-	OldControlProc = (WNDPROC) SetWindowLongPtrW(m_list.m_hWnd, GWLP_WNDPROC, (LONG_PTR) ControlProc);
+	OldControlProc = reinterpret_cast<WNDPROC>(SetWindowLongPtrW(m_list.m_hWnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(ControlProc)));
 
 	return TRUE;  // return TRUE unless you set the focus to a control
 	// EXCEPTION: OCX Property Pages should return FALSE
 }
 
-BOOL CPPageAccelTbl::OnApply()
-{
+
+[[nodiscard]] BOOL CPPageAccelTbl::OnApply() {
 	AfxGetMyApp()->UnregisterHotkeys();
 	UpdateData();
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	s.wmcmds = m_wmcmds;
 
 	std::vector<ACCEL> Accel(m_wmcmds.size());
-	for (size_t i = 0; i < Accel.size(); i++) {
+	for (std::size_t i{ 0U }; i < Accel.size(); ++i) {
 		Accel[i] = m_wmcmds[i];
 	}
 	if (s.hAccel) {
@@ -647,36 +639,34 @@ BOOL CPPageAccelTbl::OnApply()
 
 	AfxGetMyApp()->RegisterHotkeys();
 
-	for (int i = 0; i < COL_COUNT; i++) {
+	for (int i{ 0 }; i < COL_COUNT; ++i) {
 		s.AccelTblColWidths[i] = m_list.GetColumnWidth(i);
 	}
 
 	return __super::OnApply();
 }
 
-void CPPageAccelTbl::OnBnClickedSelectAll()
-{
+void CPPageAccelTbl::OnBnClickedSelectAll() {
 	m_list.SetFocus();
 
-	for (int i = 0, j = m_list.GetItemCount(); i < j; i++) {
+	for (int i{ 0 }, j{ m_list.GetItemCount() }; i < j; ++i) {
 		m_list.SetItemState(i, LVIS_SELECTED, LVIS_SELECTED);
 	}
 }
 
-void CPPageAccelTbl::OnBnClickedResetSelected()
-{
+void CPPageAccelTbl::OnBnClickedResetSelected() {
 	m_list.SetFocus();
 
-	POSITION pos = m_list.GetFirstSelectedItemPosition();
+	POSITION pos{ m_list.GetFirstSelectedItemPosition() };
 	if (!pos) {
 		return;
 	}
 
 	while (pos) {
-		int ni = m_list.GetNextSelectedItem(pos);
-		auto itemData = (ITEMDATA*)m_list.GetItemData(ni);
+		const int ni{ static_cast<int>(m_list.GetNextSelectedItem(pos)) };
+		const auto itemData{ reinterpret_cast<ITEMDATA*>(m_list.GetItemData(ni)) };
 
-		wmcmd& wc = m_wmcmds[itemData->index];
+		wmcmd& wc{ m_wmcmds[itemData->index] };
 		wc.Restore();
 	}
 
@@ -686,10 +676,9 @@ void CPPageAccelTbl::OnBnClickedResetSelected()
 	SetModified();
 }
 
-void CPPageAccelTbl::OnBeginlabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
-{
-	NMLVDISPINFOW* pDispInfo = (NMLVDISPINFOW*)pNMHDR;
-	LVITEMW* pItem = &pDispInfo->item;
+void CPPageAccelTbl::OnBeginlabeleditList(NMHDR* const pNMHDR, LRESULT* const pResult){
+	NMLVDISPINFOW* pDispInfo{ reinterpret_cast<NMLVDISPINFOW*>(const_cast<void*>(static_cast<const void*>(pNMHDR))) };
+	LVITEMW* const pItem{ &pDispInfo->item };
 
 	*pResult = FALSE;
 
@@ -697,37 +686,36 @@ void CPPageAccelTbl::OnBeginlabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
 		return;
 	}
 
-	if (pItem->iSubItem == COL_KEY || pItem->iSubItem == COL_APPCMD
-			|| pItem->iSubItem == COL_RMCMD || pItem->iSubItem == COL_RMREPCNT) {
+	if ((pItem->iSubItem == COL_KEY) || (pItem->iSubItem == COL_APPCMD)
+			|| (pItem->iSubItem == COL_RMCMD) || (pItem->iSubItem == COL_RMREPCNT)) {
 		*pResult = TRUE;
 	}
 }
 
-static BYTE s_mods[] = {0,FALT,FCONTROL,FSHIFT,FCONTROL|FALT,FCONTROL|FSHIFT,FALT|FSHIFT,FCONTROL|FALT|FSHIFT};
+[[maybe_unused]] static std::array<BYTE, 8U> s_mods{0,FALT,FCONTROL,FSHIFT,FCONTROL|FALT,FCONTROL|FSHIFT,FALT|FSHIFT,FCONTROL|FALT|FSHIFT};
 
-void CPPageAccelTbl::OnDolabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
-{
-	NMLVDISPINFOW* pDispInfo = (NMLVDISPINFOW*)pNMHDR;
-	LVITEMW* pItem = &pDispInfo->item;
+void CPPageAccelTbl::OnDolabeleditList(NMHDR* const pNMHDR, LRESULT* const pResult){
+	NMLVDISPINFOW* pDispInfo{ reinterpret_cast<NMLVDISPINFOW*>(const_cast<void*>(static_cast<const void*>(pNMHDR))) };
+	LVITEMW* const pItem{ &pDispInfo->item };
 
-	if (pItem->iItem < 0 || pItem->iItem >= (int)m_wmcmds.size()) {
+	if ((pItem->iItem < 0) || (pItem->iItem >= static_cast<int>(m_wmcmds.size()))) {
 		*pResult = FALSE;
 		return;
 	}
 
 	*pResult = TRUE;
 
-	auto itemData = (ITEMDATA*)m_list.GetItemData(pItem->iItem);
-	const wmcmd& wc = m_wmcmds[itemData->index];
+	const auto itemData{ reinterpret_cast<ITEMDATA*>(m_list.GetItemData(pItem->iItem)) };
+	const wmcmd& wc{ m_wmcmds[itemData->index] };
 
 	std::list<CString> sl;
-	int nSel = -1;
+	int nSel{ -1 };
 
 	switch (pItem->iSubItem) {
 		case COL_KEY: {
 			m_list.ShowInPlaceWinHotkey(pItem->iItem, pItem->iSubItem);
-			CWinHotkeyCtrl* pWinHotkey = (CWinHotkeyCtrl*)m_list.GetDlgItem(IDC_WINHOTKEY1);
-			UINT cod = 0, mod = 0;
+			CWinHotkeyCtrl* const pWinHotkey{ reinterpret_cast<CWinHotkeyCtrl*>(const_cast<void*>(static_cast<const void*>(m_list.GetDlgItem(IDC_WINHOTKEY1)))) };
+			UINT cod{ 0U }, mod{ 0U };
 
 			if (wc.fVirt & FALT) {
 				mod |= MOD_ALT;
@@ -743,7 +731,7 @@ void CPPageAccelTbl::OnDolabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
 			break;
 		}
 		case COL_APPCMD:
-			for (unsigned i = 0; i < std::size(g_CommandList); i++) {
+			for (unsigned i{ 0U }; i < std::size(g_CommandList); ++i) {
 				sl.emplace_back(g_CommandList[i].cmdname);
 				if (wc.appcmd == g_CommandList[i].appcmd) {
 					nSel = i;
@@ -762,24 +750,23 @@ void CPPageAccelTbl::OnDolabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
 	}
 }
 
-void CPPageAccelTbl::OnEndlabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
-{
-	NMLVDISPINFOW* pDispInfo = (NMLVDISPINFOW*)pNMHDR;
-	LVITEMW* pItem = &pDispInfo->item;
+void CPPageAccelTbl::OnEndlabeleditList(NMHDR* const pNMHDR, LRESULT* const pResult){
+	NMLVDISPINFOW* pDispInfo{ reinterpret_cast<NMLVDISPINFOW*>(const_cast<void*>(static_cast<const void*>(pNMHDR))) };
+	LVITEMW* const pItem{ &pDispInfo->item };
 
 	*pResult = FALSE;
 
-	if (!m_list.m_fInPlaceDirty || pItem->iItem < 0 || pItem->iItem >= (int)m_wmcmds.size()) {
+	if (!m_list.m_fInPlaceDirty || (pItem->iItem < 0) || (pItem->iItem >= static_cast<int>(m_wmcmds.size()))) {
 		return;
 	}
 
-	auto itemData = (ITEMDATA*)m_list.GetItemData(pItem->iItem);
-	wmcmd& wc = m_wmcmds[itemData->index];
+	const auto itemData{ reinterpret_cast<ITEMDATA*>(m_list.GetItemData(pItem->iItem)) };
+	wmcmd& wc{ m_wmcmds[itemData->index] };
 
 	switch (pItem->iSubItem) {
 		case COL_KEY: {
 			UINT cod, mod;
-			CWinHotkeyCtrl* pWinHotkey = (CWinHotkeyCtrl*)m_list.GetDlgItem(IDC_WINHOTKEY1);
+			CWinHotkeyCtrl* const pWinHotkey{ reinterpret_cast<CWinHotkeyCtrl*>(const_cast<void*>(static_cast<const void*>(m_list.GetDlgItem(IDC_WINHOTKEY1)))) };
 			pWinHotkey->GetWinHotkey(&cod, &mod);
 			wc.fVirt = 0;
 			if (mod & MOD_ALT)     { wc.fVirt |= FALT; }
@@ -795,7 +782,7 @@ void CPPageAccelTbl::OnEndlabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
 		}
 		break;
 		case COL_APPCMD: {
-			unsigned k = pItem->lParam;
+			const unsigned k{ static_cast<unsigned>(pItem->lParam) };
 			if (k >= std::size(g_CommandList)) {
 				break;
 			}
@@ -813,8 +800,8 @@ void CPPageAccelTbl::OnEndlabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
 			UpdateRmcmdDupFlags();
 			break;
 		case COL_RMREPCNT:
-			CString str = CString(pItem->pszText).Trim();
-			wc.rmrepcnt = wcstol(str, nullptr, 10);
+			CString str{ CString(pItem->pszText).Trim() };
+			wc.rmrepcnt = std::wcstol(str, nullptr, 10);
 			str.Format(L"%d", wc.rmrepcnt);
 			m_list.SetItemText(pItem->iItem, COL_RMREPCNT, str);
 			*pResult = TRUE;
@@ -827,10 +814,9 @@ void CPPageAccelTbl::OnEndlabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
 	}
 }
 
-void CPPageAccelTbl::OnCustomdrawList( NMHDR* pNMHDR, LRESULT* pResult )
-{
+void CPPageAccelTbl::OnCustomdrawList( NMHDR* const pNMHDR, LRESULT* const pResult ){
 	// https://www.codeproject.com/Articles/79/Neat-Stuff-to-Do-in-List-Controls-Using-Custom-Dra
-	NMLVCUSTOMDRAW* pLVCD = reinterpret_cast<NMLVCUSTOMDRAW*>( pNMHDR );
+	NMLVCUSTOMDRAW* const pLVCD{ reinterpret_cast<NMLVCUSTOMDRAW*>( pNMHDR ) };
 	*pResult = CDRF_DODEFAULT;
 
 	if (CDDS_PREPAINT == pLVCD->nmcd.dwDrawStage) {
@@ -840,13 +826,13 @@ void CPPageAccelTbl::OnCustomdrawList( NMHDR* pNMHDR, LRESULT* pResult )
 		*pResult = CDRF_NOTIFYSUBITEMDRAW;
 	}
 	else if ((CDDS_ITEMPREPAINT | CDDS_SUBITEM) == pLVCD->nmcd.dwDrawStage) {
-		auto itemData = (ITEMDATA*)m_list.GetItemData(pLVCD->nmcd.dwItemSpec);
-		auto dup = itemData->flag;
+		const auto itemData{ reinterpret_cast<ITEMDATA*>(m_list.GetItemData(pLVCD->nmcd.dwItemSpec)) };
+		const auto dup{ itemData->flag };
 
-		const bool isDup = (pLVCD->iSubItem == COL_CMD && dup
-				|| pLVCD->iSubItem == COL_KEY && (dup & DUP_KEY)
-				|| pLVCD->iSubItem == COL_APPCMD && (dup & DUP_APPCMD)
-				|| pLVCD->iSubItem == COL_RMCMD && (dup & DUP_RMCMD));
+		const bool isDup { (((pLVCD->iSubItem == COL_CMD) && dup)
+				|| ((pLVCD->iSubItem == COL_KEY) && (dup & DUP_KEY))
+				|| ((pLVCD->iSubItem == COL_APPCMD) && (dup & DUP_APPCMD))
+				|| ((pLVCD->iSubItem == COL_RMCMD) && (dup & DUP_RMCMD)))};
 
 		if (isDup) {
 			pLVCD->clrTextBk = RGB(255, 130, 120);
@@ -859,15 +845,14 @@ void CPPageAccelTbl::OnCustomdrawList( NMHDR* pNMHDR, LRESULT* pResult )
 			pLVCD->clrText   = DarkTheme::TextColor();
 		}
 		else {
-			pLVCD->clrTextBk = GetSysColor(COLOR_WINDOW);
+			pLVCD->clrTextBk = ::GetSysColor(COLOR_WINDOW);
 		}
 
 		*pResult = CDRF_DODEFAULT;
 	}
 }
 
-void CPPageAccelTbl::OnTimer(UINT_PTR nIDEvent)
-{
+void CPPageAccelTbl::OnTimer(const UINT_PTR nIDEvent) {
 	if (nIDEvent == m_nStatusTimerID) {
 		UpdateData();
 
@@ -879,7 +864,7 @@ void CPPageAccelTbl::OnTimer(UINT_PTR nIDEvent)
 
 		m_WinLircEdit.Invalidate();
 
-		m_counter++;
+		++m_counter;
 	} else if (nIDEvent == m_nFilterTimerID) {
 		KillTimer(m_nFilterTimerID);
 		FilterList();
@@ -888,23 +873,21 @@ void CPPageAccelTbl::OnTimer(UINT_PTR nIDEvent)
 	}
 }
 
-void CPPageAccelTbl::OnChangeFilterEdit()
-{
+void CPPageAccelTbl::OnChangeFilterEdit() {
 	KillTimer(m_nFilterTimerID);
 	m_nFilterTimerID = SetTimer(2, 100, nullptr);
 }
 
-HBRUSH CPPageAccelTbl::OnCtlColor(CDC* pDC, CWnd* pWnd, UINT nCtlColor)
-{
-	HBRUSH hbr = __super::OnCtlColor(pDC, pWnd, nCtlColor);
+[[nodiscard]] HBRUSH CPPageAccelTbl::OnCtlColor(CDC* const pDC, CWnd* const pWnd, const UINT nCtlColor){
+	const HBRUSH hbr{ __super::OnCtlColor(pDC, pWnd, nCtlColor) };
 
-	int status = -1;
+	int status{ -1 };
 
 	if (*pWnd == m_WinLircEdit) {
 		status = AfxGetAppSettings().WinLircClient.GetStatus();
 	}
 
-	if (status == 0 || (status == 2 && (m_counter&1))) {
+	if ((status == 0) || ((status == 2) && (m_counter&1))) {
 		pDC->SetTextColor(RGB(255,0,0));
 	} else if (status == 1) {
 		pDC->SetTextColor(RGB(0,128,0));
@@ -913,23 +896,20 @@ HBRUSH CPPageAccelTbl::OnCtlColor(CDC* pDC, CWnd* pWnd, UINT nCtlColor)
 	return hbr;
 }
 
-BOOL CPPageAccelTbl::OnSetActive()
-{
+[[nodiscard]] BOOL CPPageAccelTbl::OnSetActive() {
 	m_nStatusTimerID = SetTimer(1, 1000, nullptr);
 
 	return CPPageBase::OnSetActive();
 }
 
-BOOL CPPageAccelTbl::OnKillActive()
-{
+[[nodiscard]] BOOL CPPageAccelTbl::OnKillActive() {
 	KillTimer(1);
 
 	return CPPageBase::OnKillActive();
 }
 
-void CPPageAccelTbl::OnCancel()
-{
-	CAppSettings& s = AfxGetAppSettings();
+void CPPageAccelTbl::OnCancel() {
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	if (!s.bWinLirc) {
 		s.WinLircClient.DisConnect();
@@ -938,11 +918,10 @@ void CPPageAccelTbl::OnCancel()
 	__super::OnCancel();
 }
 
-void CPPageAccelTbl::SetupList()
-{
-	for (int row = 0; row < m_list.GetItemCount(); row++) {
-		auto itemData = (ITEMDATA*)m_list.GetItemData(row);
-		const wmcmd& wc = m_wmcmds[itemData->index];
+void CPPageAccelTbl::SetupList() {
+	for (int row{ 0 }; row < m_list.GetItemCount(); ++row) {
+		const auto itemData{ reinterpret_cast<ITEMDATA*>(m_list.GetItemData(row)) };
+		const wmcmd& wc{ m_wmcmds[itemData->index] };
 
 		CString hotkey;
 		HotkeyModToString(wc.key, wc.fVirt, hotkey);
@@ -961,15 +940,14 @@ void CPPageAccelTbl::SetupList()
 	UpdateAllDupFlags();
 }
 
-void CPPageAccelTbl::SetupColWidths(bool bUserValue)
-{
-	CAppSettings& s = AfxGetAppSettings();
+void CPPageAccelTbl::SetupColWidths(const bool bUserValue) {
+	CAppSettings& s{ AfxGetAppSettings() };
 
-	for (int i = COL_CMD; i < COL_COUNT; i++) {
-		int width = bUserValue ? s.AccelTblColWidths[i] : 0;
-		auto& headerW = m_headerColWidths[i];
+	for (int i{ static_cast<int>(COL_CMD) }; i < COL_COUNT; ++i) {
+		int width{ static_cast<int>(bUserValue ? s.AccelTblColWidths[i] : 0) };
+		auto& headerW{ m_headerColWidths[i] };
 
-		if (width <= 0 || width > 2000) {
+		if ((width <= 0) || (width > 2000)) {
 			m_list.SetColumnWidth(i, LVSCW_AUTOSIZE);
 			width = m_list.GetColumnWidth(i);
 			if (headerW > width) {
@@ -987,8 +965,7 @@ void CPPageAccelTbl::SetupColWidths(bool bUserValue)
 	}
 }
 
-void CPPageAccelTbl::FilterList()
-{
+void CPPageAccelTbl::FilterList() {
 	CString filter;
 	m_FilterEdit.GetWindowText(filter);
 
@@ -997,25 +974,25 @@ void CPPageAccelTbl::FilterList()
 	m_pItemsData.clear();
 
 	if (filter.IsEmpty()) {
-		for (size_t i = 0; i < m_wmcmds.size(); i++) {
-			const wmcmd& wc = m_wmcmds[i];
-			int row = m_list.InsertItem(m_list.GetItemCount(), wc.GetName(), COL_CMD);
-			auto itemData = std::make_unique<ITEMDATA>();
+		for (std::size_t i{ 0U }; i < m_wmcmds.size(); ++i) {
+			const wmcmd& wc{ m_wmcmds[i] };
+			const int row{ static_cast<int>(m_list.InsertItem(m_list.GetItemCount(), wc.GetName(), COL_CMD)) };
+			auto itemData{ std::make_unique<ITEMDATA>() };
 			itemData->index = i;
-			m_list.SetItemData(row, (DWORD_PTR)itemData.get());
+			m_list.SetItemData(row, reinterpret_cast<DWORD_PTR>(itemData.get()));
 			m_pItemsData.emplace_back(std::move(itemData));
 		}
 	} else {
-		auto LowerCase = [](CString& str) {
+		auto LowerCase { [](CString& str) {
 			if (!str.IsEmpty()) {
 				::CharLowerBuffW(str.GetBuffer(), str.GetLength());
 			}
-		};
+		}};
 
 		LowerCase(filter);
 
-		for (size_t i = 0; i < m_wmcmds.size(); i++) {
-			const wmcmd& wc = m_wmcmds[i];
+		for (std::size_t i{ 0U }; i < m_wmcmds.size(); ++i) {
+			const wmcmd& wc{ m_wmcmds[i] };
 
 			CString hotkey, id, name;
 
@@ -1023,11 +1000,11 @@ void CPPageAccelTbl::FilterList()
 			id.Format(L"%d", wc.cmd);
 			name = wc.GetName(); LowerCase(name);
 
-			if (name.Find(filter) != -1 || hotkey.Find(filter) != -1 || id.Find(filter) != -1) {
-				int row = m_list.InsertItem(m_list.GetItemCount(), wc.GetName(), COL_CMD);
-				auto itemData = std::make_unique<ITEMDATA>();
+			if ((name.Find(filter) != -1) || (hotkey.Find(filter) != -1) || (id.Find(filter) != -1)) {
+				const int row{ static_cast<int>(m_list.InsertItem(m_list.GetItemCount(), wc.GetName(), COL_CMD)) };
+				auto itemData{ std::make_unique<ITEMDATA>() };
 				itemData->index = i;
-				m_list.SetItemData(row, (DWORD_PTR)itemData.get());
+				m_list.SetItemData(row, reinterpret_cast<DWORD_PTR>(itemData.get()));
 				m_pItemsData.emplace_back(std::move(itemData));
 			}
 		}

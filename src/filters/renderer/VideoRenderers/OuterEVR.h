@@ -32,24 +32,24 @@ namespace DSObjects
 		CEVRAllocatorPresenter* m_pAllocatorPresenter;
 
 	public:
-		COuterEVR(LPCWSTR pName, LPUNKNOWN pUnk, HRESULT& hr, CEVRAllocatorPresenter* pAllocatorPresenter);
+		COuterEVR(const LPCWSTR pName, const LPUNKNOWN pUnk, HRESULT& hr, CEVRAllocatorPresenter* const pAllocatorPresenter);
 		~COuterEVR();
 
 		DECLARE_IUNKNOWN;
-		STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+		[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
 		// IBaseFilter
-		STDMETHODIMP EnumPins(__out  IEnumPins** ppEnum);
-		STDMETHODIMP FindPin(LPCWSTR Id, __out  IPin** ppPin);
-		STDMETHODIMP QueryFilterInfo(__out  FILTER_INFO* pInfo);
-		STDMETHODIMP JoinFilterGraph(__in_opt  IFilterGraph* pGraph, __in_opt  LPCWSTR pName);
-		STDMETHODIMP QueryVendorInfo(__out  LPWSTR* pVendorInfo);
-		STDMETHODIMP Stop();
-		STDMETHODIMP Pause();
-		STDMETHODIMP Run(REFERENCE_TIME tStart);
-		STDMETHODIMP GetState(DWORD dwMilliSecsTimeout, __out  FILTER_STATE* State);
-		STDMETHODIMP SetSyncSource(__in_opt  IReferenceClock* pClock);
-		STDMETHODIMP GetSyncSource(__deref_out_opt  IReferenceClock** pClock);
-		STDMETHODIMP GetClassID(__RPC__out CLSID* pClassID);
+		[[nodiscard]] STDMETHODIMP EnumPins(__out IEnumPins ** const ppEnum);
+		[[nodiscard]] STDMETHODIMP FindPin(const LPCWSTR Id, __out  IPin ** const ppPin);
+		[[nodiscard]] STDMETHODIMP QueryFilterInfo(__out  FILTER_INFO * const pInfo);
+		[[nodiscard]] STDMETHODIMP JoinFilterGraph(__in_opt  IFilterGraph * const pGraph, const __in_opt  LPCWSTR pName);
+		[[nodiscard]] STDMETHODIMP QueryVendorInfo(__out  LPWSTR * const pVendorInfo);
+		[[nodiscard]] STDMETHODIMP Stop();
+		[[nodiscard]] STDMETHODIMP Pause();
+		[[nodiscard]] STDMETHODIMP Run(const REFERENCE_TIME tStart);
+		[[nodiscard]] STDMETHODIMP GetState(const DWORD dwMilliSecsTimeout, __out  FILTER_STATE * const State);
+		[[nodiscard]] STDMETHODIMP SetSyncSource(__in_opt IReferenceClock * const pClock);
+		[[nodiscard]] STDMETHODIMP GetSyncSource(__deref_out_opt IReferenceClock ** const pClock);
+		[[nodiscard]] STDMETHODIMP GetClassID(__RPC__out CLSID * const pClassID);
 	};
 }

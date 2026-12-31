@@ -20,8 +20,8 @@
 
 #pragma once
 
-CStringW BynaryToBase64W(const BYTE* bytes, DWORD bytesLen);
+[[nodiscard]] CStringW BynaryToBase64W(const BYTE* const bytes, const DWORD bytesLen);
 
-unsigned Base64ToBynary(CStringW base64, BYTE** ppBytes);
-unsigned Base64ToBynary(CStringW base64, std::unique_ptr<BYTE[]>& pBytes);
-unsigned Base64ToBynary(CStringW base64, std::vector<BYTE>& bytes);
+[[nodiscard]] unsigned Base64ToBynary(const CStringW base64, BYTE** const ppBytes);
+unsigned Base64ToBynary(const CStringW base64, std::unique_ptr<BYTE[]>& pBytes);
+unsigned Base64ToBynary(const CStringW base64, std::vector<BYTE>& bytes);

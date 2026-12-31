@@ -30,7 +30,7 @@
 
 IMPLEMENT_DYNAMIC(CPPageWebServer, CPPageBase)
 CPPageWebServer::CPPageWebServer()
-	: CPPageBase(CPPageWebServer::IDD, CPPageWebServer::IDD)
+	: CPPageBase{CPPageWebServer::IDD, CPPageWebServer::IDD}
 {
 }
 
@@ -38,8 +38,7 @@ CPPageWebServer::~CPPageWebServer()
 {
 }
 
-void CPPageWebServer::DoDataExchange(CDataExchange* pDX)
-{
+void CPPageWebServer::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 
 	DDX_Check(pDX, IDC_CHECK1, m_fEnableWebServer);
@@ -60,12 +59,11 @@ void CPPageWebServer::DoDataExchange(CDataExchange* pDX)
 	m_nWebServerQuality = std::clamp(m_nWebServerQuality, APP_WEBSRVQUALITY_MIN, APP_WEBSRVQUALITY_MAX);
 }
 
-BOOL CPPageWebServer::PreTranslateMessage(MSG* pMsg)
-{
-	if (pMsg->message == WM_LBUTTONDOWN && pMsg->hwnd == m_launch.m_hWnd) {
+[[nodiscard]] BOOL CPPageWebServer::PreTranslateMessage(MSG* const pMsg){
+	if ((pMsg->message == WM_LBUTTONDOWN) && (pMsg->hwnd == m_launch.m_hWnd)) {
 		UpdateData();
 
-		CAppSettings& s = AfxGetAppSettings();
+		CAppSettings& s{ AfxGetAppSettings() };
 
 		if (m_fEnableWebServer) {
 			if (s.nWebServerPort != m_nWebServerPort) {
@@ -79,11 +77,10 @@ BOOL CPPageWebServer::PreTranslateMessage(MSG* pMsg)
 	return CPPageBase::PreTranslateMessage(pMsg);
 }
 
-BOOL CPPageWebServer::OnInitDialog()
-{
+[[nodiscard]] BOOL CPPageWebServer::OnInitDialog() {
 	__super::OnInitDialog();
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	m_fEnableWebServer = s.fEnableWebServer;
 	m_nWebServerPort = s.nWebServerPort;
@@ -110,20 +107,19 @@ BOOL CPPageWebServer::OnInitDialog()
 	return TRUE;
 }
 
-BOOL CPPageWebServer::OnApply()
-{
+[[nodiscard]] BOOL CPPageWebServer::OnApply() {
 	UpdateData();
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
-	CString NewWebRoot = m_WebRoot;
+	CString NewWebRoot{ m_WebRoot };
 
 	if (!m_fWebRoot) {
 		NewWebRoot = L"*" + NewWebRoot;
 	}
 
-	bool fRestart = s.nWebServerPort != m_nWebServerPort
-					|| s.strWebRoot != NewWebRoot || s.strWebServerCGI != m_WebServerCGI;
+	const bool fRestart { (s.nWebServerPort != m_nWebServerPort)
+					|| (s.strWebRoot != NewWebRoot) || (s.strWebServerCGI != m_WebServerCGI)};
 
 	s.fEnableWebServer = !!m_fEnableWebServer;
 	s.nWebServerPort = m_nWebServerPort;
@@ -136,7 +132,7 @@ BOOL CPPageWebServer::OnApply()
 	s.strWebDefIndex = m_WebDefIndex;
 	s.strWebServerCGI = m_WebServerCGI;
 
-	CMainFrame* pWnd = AfxGetMainFrame();
+	CMainFrame* const pWnd{ AfxGetMainFrame() };
 	if (m_fEnableWebServer) {
 		if (fRestart) {
 			pWnd->StopWebServer();
@@ -152,13 +148,12 @@ BOOL CPPageWebServer::OnApply()
 	return __super::OnApply();
 }
 
-CString CPPageWebServer::GetCurWebRoot()
-{
+[[nodiscard]] CString CPPageWebServer::GetCurWebRoot() const {
 	CString WebRoot;
 	GetDlgItem(IDC_EDIT2)->GetWindowTextW(WebRoot);
 	WebRoot.Replace('/', '\\');
 
-	CStringW path = GetCombineFilePath(GetProgramDir(), WebRoot);
+	CStringW path{ GetCombineFilePath(GetProgramDir(), WebRoot) };
 	if (!::PathIsDirectoryW(path)) {
 		path.Empty();
 	}
@@ -166,19 +161,18 @@ CString CPPageWebServer::GetCurWebRoot()
 	return path;
 }
 
-static int __stdcall BrowseCtrlCallback(HWND hwnd, UINT uMsg, LPARAM lParam, LPARAM lpData)
+static int __stdcall BrowseCtrlCallback(const HWND hwnd, const UINT uMsg, [[maybe_unused]] const LPARAM lParam, const LPARAM lpData)
 {
-	if (uMsg == BFFM_INITIALIZED && lpData) {
+	if ((uMsg == BFFM_INITIALIZED) && lpData) {
 		::SendMessageW(hwnd, BFFM_SETSELECTION, TRUE, lpData);
 	}
 
 	return 0;
 }
 
-bool CPPageWebServer::PickDir(CString& dir)
-{
-	CString strTitle = ResStr(IDS_PPAGEWEBSERVER_0);
-	bool success = false;
+[[nodiscard]] bool CPPageWebServer::PickDir(CString& dir) {
+	const CString strTitle{ ResStr(IDS_PPAGEWEBSERVER_0) };
+	bool success{ false };
 
 	{
 		CFileDialog dlg(TRUE);
@@ -216,8 +210,7 @@ END_MESSAGE_MAP()
 
 // CPPageWebServer message handlers
 
-void CPPageWebServer::OnEnChangeEdit1()
-{
+void CPPageWebServer::OnEnChangeEdit1() {
 	UpdateData();
 
 	CString link;
@@ -227,13 +220,12 @@ void CPPageWebServer::OnEnChangeEdit1()
 	SetModified();
 }
 
-void CPPageWebServer::OnBnClickedButton1()
-{
-	CString dir = GetCurWebRoot();
+void CPPageWebServer::OnBnClickedButton1() {
+	CString dir{ GetCurWebRoot() };
 
 	if (PickDir(dir)) {
 		CStringW path;
-		BOOL ret = ::PathRelativePathToW(path.GetBuffer(MAX_PATH), GetProgramDir(), FILE_ATTRIBUTE_DIRECTORY, dir, FILE_ATTRIBUTE_DIRECTORY);
+		const BOOL ret{ static_cast<BOOL>(::PathRelativePathToW(path.GetBuffer(MAX_PATH), GetProgramDir(), FILE_ATTRIBUTE_DIRECTORY, dir, FILE_ATTRIBUTE_DIRECTORY)) };
 		if (ret) {
 			m_WebRoot = path;
 		}
@@ -246,8 +238,7 @@ void CPPageWebServer::OnBnClickedButton1()
 	}
 }
 
-void CPPageWebServer::OnBnClickedButton2()
-{
+void CPPageWebServer::OnBnClickedButton2() {
 	CString dir;
 
 	if (PickDir(dir)) {
@@ -256,13 +247,11 @@ void CPPageWebServer::OnBnClickedButton2()
 	}
 }
 
-void CPPageWebServer::OnUpdateButton2(CCmdUI* pCmdUI)
-{
+void CPPageWebServer::OnUpdateButton2(CCmdUI* const pCmdUI) {
 	pCmdUI->Enable(GetDlgItem(IDC_EDIT2)->GetWindowTextLength() > 0);
 }
 
-void CPPageWebServer::OnKillFocusEdit1()
-{
+void CPPageWebServer::OnKillFocusEdit1() {
 	m_nWebServerPort = std::clamp(m_nWebServerPort, APP_WEBSRVPORT_MIN, APP_WEBSRVPORT_MAX);
 
 	UpdateData(FALSE);

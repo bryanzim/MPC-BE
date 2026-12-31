@@ -20,6 +20,9 @@
 
 #pragma once
 
+#include <cstddef>
+
+
 #include "DSUtil/HdmvClipInfo.h"
 
 class CMultiFiles
@@ -29,27 +32,27 @@ protected:
 	std::vector<LONGLONG>       m_FilesSize;
 	std::vector<REFERENCE_TIME> m_rtPtsOffsets;
 
-	LONGLONG                    m_llTotalLength     = 0;
-	HANDLE                      m_hFile             = INVALID_HANDLE_VALUE;
-	size_t                      m_nCurPart          = SIZE_T_MAX;
-	REFERENCE_TIME*             m_pCurrentPTSOffset = nullptr;
+	LONGLONG                    m_llTotalLength{ 0 };
+	HANDLE                      m_hFile{ INVALID_HANDLE_VALUE };
+	std::size_t m_nCurPart{ static_cast<std::size_t>(SIZE_T_MAX) };
+	REFERENCE_TIME* m_pCurrentPTSOffset{ nullptr };
 
 public:
-	CMultiFiles();
+	explicit CMultiFiles();
 	virtual ~CMultiFiles();
 
-	virtual BOOL Open(LPCWSTR lpszFileName);
-	virtual BOOL OpenFiles(CHdmvClipInfo::CPlaylist& files);
+	[[nodiscard]] virtual BOOL Open(const LPCWSTR lpszFileName);
+	[[nodiscard]] virtual BOOL OpenFiles(CHdmvClipInfo::CPlaylist& files);
 
-	virtual ULONGLONG Seek(LONGLONG lOff, UINT nFrom);
-	virtual ULONGLONG GetLength();
-	virtual UINT Read(BYTE* lpBuf, UINT nCount, DWORD& dwError);
+	[[nodiscard]] virtual ULONGLONG Seek(const LONGLONG lOff, const UINT nFrom);
+	[[nodiscard]] virtual ULONGLONG GetLength();
+	[[nodiscard]] virtual UINT Read(BYTE* const lpBuf, const UINT nCount, DWORD& dwError);
 	virtual void Close();
 
 private:
-	BOOL     OpenPart(size_t nPart);
-	void     ClosePart();
-	void     Reset();
-	BOOL     Reopen(DWORD* dwError = nullptr);
-	LONGLONG GetAbsolutePosition(LONGLONG lOff, UINT nFrom);
+	[[nodiscard]] BOOL OpenPart(const std::size_t nPart);
+	void ClosePart();
+	void Reset();
+	[[nodiscard]] BOOL Reopen(DWORD* const dwError = nullptr);
+	[[nodiscard]] LONGLONG GetAbsolutePosition(const LONGLONG lOff, const UINT nFrom);
 };

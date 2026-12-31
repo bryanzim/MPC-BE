@@ -43,27 +43,27 @@ private:
 	void Relayout(const bool bForce = true);
 
 public:
-	CPlayerInfoBar(CMainFrame* pMainFrame, int nFirstColWidth = 100);
+	explicit CPlayerInfoBar(CMainFrame* const pMainFrame, const int nFirstColWidth = 100);
 	virtual ~CPlayerInfoBar() = default;
 
-	BOOL Create(CWnd* pParentWnd);
+	[[nodiscard]] BOOL Create(CWnd* const pParentWnd);
 
 	void SetLine(const CString& label, const CString& info);
-	void GetLine(const CString& label, CString& info);
+	void GetLine(const CString& label, CString& info) const;
 	void RemoveLine(const CString& label);
 	void RemoveAllLines();
 
 	void ScaleFont();
 
 protected:
-	virtual BOOL PreCreateWindow(CREATESTRUCT& cs);
-	virtual CSize CalcFixedLayout(BOOL bStretch, BOOL bHorz) override;
+	[[nodiscard]] virtual BOOL PreCreateWindow(CREATESTRUCT& cs);
+	[[nodiscard]] virtual CSize CalcFixedLayout(const BOOL bStretch, const BOOL bHorz)override;
 
 public:
-	afx_msg BOOL OnEraseBkgnd(CDC* pDC);
-	afx_msg void OnSize(UINT nType, int cx, int cy);
-	afx_msg void OnLButtonDown(UINT nFlags, CPoint point);
-	afx_msg void OnWindowPosChanged(WINDOWPOS* lpwndpos);
+	afx_msg BOOL OnEraseBkgnd(CDC* const pDC);
+	afx_msg void OnSize(const UINT nType, const int cx, const int cy);
+	afx_msg void OnLButtonDown(const UINT nFlags, CPoint point);
+	afx_msg void OnWindowPosChanged(WINDOWPOS* const lpwndpos);
 
 	DECLARE_MESSAGE_MAP()
 };

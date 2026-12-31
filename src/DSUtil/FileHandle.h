@@ -20,70 +20,70 @@
 
 #pragma once
 
-CStringW GetFileName(LPCWSTR Path);
+[[nodiscard]] CStringW GetFileName(const LPCWSTR Path);
 
 void AddSlash(CStringW& path);
-CStringW GetAddSlash(LPCWSTR path);
+[[nodiscard]] CStringW GetAddSlash(const LPCWSTR path);
 
 void RemoveSlash(CStringW& path);
-CStringW GetRemoveSlash(LPCWSTR path);
+[[nodiscard]] CStringW GetRemoveSlash(const LPCWSTR path);
 
 void RemoveFileSpec(CStringW& path);
-CStringW GetFolderPath(LPCWSTR path);
+[[nodiscard]] CStringW GetFolderPath(const LPCWSTR path);
 
  // gets the file extension with a dot. can also work for URLs
-CStringW GetFileExt(LPCWSTR Path);
+[[nodiscard]] CStringW GetFileExt(const LPCWSTR Path);
 
 // removes file extension from path
-void     RemoveFileExt(CStringW& Path);
+void RemoveFileExt(CStringW& Path);
 // creates a new path without file extension
-CStringW GetRemoveFileExt(LPCWSTR Path);
+[[nodiscard]] CStringW GetRemoveFileExt(const LPCWSTR Path);
 
 // replaces the extension of a file path
-void     RenameFileExt(CStringW& Path, LPCWSTR newExt);
+void RenameFileExt(CStringW& Path, const LPCWSTR newExt);
 // creates a new path with a new file extension
-CStringW GetRenameFileExt(LPCWSTR Path, LPCWSTR newExt);
+[[nodiscard]] CStringW GetRenameFileExt(const LPCWSTR Path, const LPCWSTR newExt);
 
-void CombineFilePath(CStringW& path, LPCWSTR file);
-CStringW GetCombineFilePath(LPCWSTR dir, LPCWSTR file);
+void CombineFilePath(CStringW& path, const LPCWSTR file);
+[[nodiscard]] CStringW GetCombineFilePath(const LPCWSTR dir, const LPCWSTR file);
 
 // creates a full and canonical path
-CStringW GetFullCannonFilePath(LPCWSTR path);
+[[nodiscard]] CStringW GetFullCannonFilePath(const LPCWSTR path);
 
-bool ConvertFileUriToPath(CStringW& uri);
+[[nodiscard]] bool ConvertFileUriToPath(CStringW& uri);
 
 void StripToRoot(CStringW& path);
-CStringW GetStripToRoot(LPCWSTR path);
+[[nodiscard]] CStringW GetStripToRoot(const LPCWSTR path);
 
-CStringW GetCurrentDir();
+[[nodiscard]] CStringW GetCurrentDir();
 
-BOOL     GetTemporaryFilePath(CStringW strExtension, CStringW& strFileName);
-CStringW CompactPath(LPCWSTR Path, UINT cchMax);
+[[nodiscard]] BOOL GetTemporaryFilePath(const CStringW strExtension, CStringW& strFileName);
+[[nodiscard]] CStringW CompactPath(const LPCWSTR Path, const UINT cchMax);
 
 // Get path of specified module
-CStringW GetModulePath(HMODULE hModule);
+[[nodiscard]] CStringW GetModulePath(const HMODULE hModule);
 
 // Get path of the executable file of the current process
-CStringW GetProgramPath();
+[[nodiscard]] CStringW GetProgramPath();
 
 // Get programm directory with slash
-CStringW GetProgramDir();
+[[nodiscard]] CStringW GetProgramDir();
 
 // Get application path from "App Paths" subkey
-CStringW GetRegAppPath(LPCWSTR appFileName, const bool bUser);
+[[nodiscard]] CStringW GetRegAppPath(const LPCWSTR appFileName, const bool bUser);
 
 // Searches and checks for the presence of an executable file
 // in the application folder,
 // in the folders described in the PATH environment variable,
 // in "App paths" (if bLookAppPaths is true).
 // Returns the full path to the existing executable file, otherwise an empty string.
-CStringW GetFullExePath(const CStringW exePath, const bool bLookAppPaths);
+[[nodiscard]] CStringW GetFullExePath(const CStringW exePath, const bool bLookAppPaths);
 
 void CleanPath(CStringW& path);
 
-bool CFileGetStatus(LPCWSTR lpszFileName, CFileStatus& status);
+[[nodiscard]] bool CFileGetStatus(const LPCWSTR lpszFileName, CFileStatus& status);
 
-CStringW GetDriveLabel(WCHAR drive);
+[[nodiscard]] CStringW GetDriveLabel(const WCHAR drive);
 
 // Converts a relative directory path to an existing absolute directory path and appends it to the set.
 // The '*' wildcard character is allowed in the last folder.
@@ -91,13 +91,13 @@ void AddExistDirPaths(const CStringW& curentdir, const CStringW& str, std::vecto
 
 /////
 
-HRESULT FileOperationDelete(const CStringW& path);
+[[nodiscard]] HRESULT FileOperationDelete(const CStringW& path);
 
 // Copy or move file.
 // 'func' can be FO_MOVE or FO_COPY
-HRESULT ShellFileOperation(LPCWSTR source, LPCWSTR target, const UINT func, const DWORD flags);
+[[nodiscard]] HRESULT ShellFileOperation(const LPCWSTR source, const LPCWSTR target, const UINT func, const DWORD flags);
 
 // Copy or move file or folder.
 // If 'newName' is nullptr then the original name does not change
 // func can be FO_MOVE or FO_COPY
-HRESULT ShellFileOperation(LPCWSTR source, LPCWSTR destFolder, LPCWSTR newName, const UINT func, const DWORD flags);
+[[nodiscard]] HRESULT ShellFileOperation(const LPCWSTR source, const LPCWSTR destFolder, const LPCWSTR newName, const UINT func, const DWORD flags);

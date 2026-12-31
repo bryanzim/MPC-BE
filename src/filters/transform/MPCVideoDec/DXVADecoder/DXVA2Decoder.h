@@ -20,6 +20,10 @@
 
 #pragma once
 
+#include <array>
+#include <cstdint>
+
+
 #include <d3d9.h>
 #include <dxva2api.h>
 
@@ -34,16 +38,16 @@ class CDXVA2Decoder
 	CMPCVideoDecFilter*           m_pFilter;
 	DXVA2_ConfigPictureDecode     m_DXVA2Config;
 	CComPtr<IDirectXVideoDecoder> m_pDirectXVideoDec;
-	LPDIRECT3DSURFACE9            m_pD3DSurface[DXVA2_MAX_SURFACES];
+	std::array<LPDIRECT3DSURFACE9, DXVA2_MAX_SURFACES> m_pD3DSurface{};
 	UINT                          m_nNumSurfaces;
 
 public :
-	CDXVA2Decoder(CMPCVideoDecFilter* pFilter, IDirectXVideoDecoder* pDirectXVideoDec, const GUID* guidDecoder, DXVA2_ConfigPictureDecode* pDXVA2Config, LPDIRECT3DSURFACE9* ppD3DSurface, UINT numSurfaces);
-	virtual                       ~CDXVA2Decoder() {}
+	CDXVA2Decoder(CMPCVideoDecFilter* const pFilter, IDirectXVideoDecoder* const pDirectXVideoDec, const GUID* const guidDecoder, DXVA2_ConfigPictureDecode* const pDXVA2Config, LPDIRECT3DSURFACE9* const ppD3DSurface, const UINT numSurfaces);
+	virtual ~CDXVA2Decoder() {}
 
-	HRESULT                       DeliverFrame();
-	void                          FillHWContext();
+	[[nodiscard]] HRESULT DeliverFrame();
+	void FillHWContext();
 
-	int                           get_buffer_dxva(struct AVFrame *pic);
-	static void                   release_buffer_dxva(void *opaque, uint8_t *data);
+	[[nodiscard]] int get_buffer_dxva(struct AVFrame * const pic);
+	static void release_buffer_dxva(void * const opaque, std::uint8_t * const data);
 };

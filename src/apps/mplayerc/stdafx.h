@@ -42,7 +42,17 @@
 #include "stdafx_common_dshow.h"
 #include <qnetwork.h>
 
+#include <array>
+#include <cctype>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <cmath>
+#include <cwchar>
+#include <cwctype>
+#include <type_traits>
 #include <algorithm>
 #include <memory>
 #include <vector>

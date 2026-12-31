@@ -21,6 +21,7 @@
 #pragma once
 
 #include <afxtaskdialog.h>
+#include <cstring>
 #include "DSUtil/HTTPAsync.h"
 
 // CSaveTaskDlg dialog
@@ -30,7 +31,7 @@ class CSaveTaskDlg : public CTaskDialog
 	DECLARE_DYNAMIC(CSaveTaskDlg)
 private:
 	struct SaveItem_t {
-		char type = 0;
+		char type{ 0 };
 		CStringW path; // file path or url
 		CStringA lang;
 		CStringA ext;
@@ -39,11 +40,11 @@ private:
 		SaveItem_t(const char _type, const CStringW& _path,
 			const CStringA& _lang, const CStringA& _ext,
 			const CStringW& _dstPath)
-			: type(_type)
-			, path(_path)
-			, lang(_lang)
-			, ext(_ext)
-			, dstPath(_dstPath)
+			: type{_type}
+			, path{_path}
+			, lang{_lang}
+			, ext{_ext}
+			, dstPath{_dstPath}
 		{}
 	};
 
@@ -51,75 +52,74 @@ private:
 	std::vector<SaveItem_t> m_saveItems;
 	CStringW m_ffmpegPath;
 	CStringW m_mergedFile;
-	int m_iSubLangDefault = -1;
+	int m_iSubLangDefault{ -1 };
 
-	HICON m_hIcon = nullptr;
+	HICON m_hIcon{ nullptr };
 
 	CComPtr<IGraphBuilder>   m_pGB;
 	CComQIPtr<IMediaControl> m_pMC;
 	CComQIPtr<IMediaSeeking> m_pMS;
 
-	bool m_bProtocolUDP = false;
+	bool m_bProtocolUDP{ false };
 
 	struct {
 		struct {
 			UINT64 len;
 			clock_t time;
 		} LenTimes[40] = {}; // about 8 seconds
-		unsigned idx = 0;
+		unsigned idx{ 0U };
 
-		long AddValuesGetSpeed(const UINT64 len, const long time)
-		{
+		[[nodiscard]] long AddValuesGetSpeed(const UINT64 len, const long time) {
 			LenTimes[idx] = { len, time };
 
-			idx++;
+			++idx;
 			if (idx >= std::size(LenTimes)) {
 				idx = 0;
 			}
 
-			const auto start_idx = LenTimes[idx].time ? idx : 0;
+			const auto start_idx{ LenTimes[idx].time ? idx : 0 };
 
-			long time_interval = time - LenTimes[start_idx].time;
-			UINT64 len_increment = len - LenTimes[start_idx].len;
+			const long time_interval{ static_cast<long>(time - LenTimes[start_idx].time) };
+			const UINT64 len_increment{ static_cast<UINT64>(len - LenTimes[start_idx].len) };
 
-			long speed = time_interval ? (long)(len_increment * 1000 / time_interval) : 0;
+			const long speed{ static_cast<long>(time_interval ? static_cast<long>((len_increment * 1000 / time_interval)): 0) };
 
 			return speed;
 		}
 
 		void Reset() {
-			ZeroMemory(LenTimes, sizeof(LenTimes));
+			std::memset(LenTimes, 0, sizeof(LenTimes));
 			idx = 0;
 		}
 	} m_SaveStats;
 
 	std::thread        m_SaveThread;
-	std::atomic_ullong m_length    = 0;
-	std::atomic_ullong m_written   = 0;
-	std::atomic_int    m_iProgress = -1;
-	std::atomic_bool   m_bAbort    = false;
+	std::atomic_ullong m_length{ 0 };
+	std::atomic_ullong m_written{ 0 };
+	std::atomic_int m_iProgress{ -1 };
+	std::atomic_bool   m_bAbort{ false };
 
-	int m_iPrevState = -1;
+	int m_iPrevState{ -1 };
 
 	void SaveUDP();
 	void SaveHTTP();
-	HRESULT DownloadHTTP(const CStringW url, const CStringW filepath);
+	[[nodiscard]] HRESULT DownloadHTTP(const CStringW url, const CStringW filepath);
 
-	SOCKET m_UdpSocket = INVALID_SOCKET;
-	WSAEVENT m_WSAEvent = nullptr;
-	sockaddr_in m_addr = {};
+	SOCKET m_UdpSocket{ INVALID_SOCKET };
+	WSAEVENT m_WSAEvent{ nullptr };
+	sockaddr_in m_addr{};
 
 public:
 	CSaveTaskDlg(const CStringW& srcPath, const CStringW& dstPath, const YT_DLP& ytdlp, HRESULT& hr);
 
 	void SetFFmpegPath(const CStringW& ffmpegpath);
 	void SetLangDefault(const CStringA& langDefault);
-	bool IsCompleteOk();
+	[[nodiscard]] bool IsCompleteOk() const;
 
 private:
-	HRESULT OnDestroy() override;
-	HRESULT OnTimer(_In_ long lTime) override;
-	HRESULT OnCommandControlClick(_In_ int nCommandControlID) override;
+	[[nodiscard]] HRESULT OnDestroy()override;
+	[[nodiscard]] HRESULT OnTimer(const _In_ long lTime)override;
+	[[nodiscard]] HRESULT OnCommandControlClick(const _In_ int nCommandControlID)override;
 
-	HRESULT InitFileCopy();
+	[[nodiscard]] HRESULT InitFileCopy();
 };

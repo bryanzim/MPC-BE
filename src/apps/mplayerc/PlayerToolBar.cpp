@@ -20,28 +20,32 @@
  */
 
 #include "stdafx.h"
+#include <array>
+#include <cmath>
+#include <cstddef>
+
 #include "MainFrm.h"
 #include "DSUtil/DXVAState.h"
 #include "DSUtil/FileHandle.h"
 #include "WicUtils.h"
 #include "PlayerToolBar.h"
 
-constexpr auto ID_GPU = 99999999;
+constexpr auto ID_GPU{ 99999999 };
 
 // CPlayerToolBar
 
-typedef HRESULT (__stdcall * SetWindowThemeFunct)(HWND hwnd, LPCWSTR pszSubAppName, LPCWSTR pszSubIdList);
+using SetWindowThemeFunct = HRESULT (__stdcall *)(HWND hwnd, LPCWSTR pszSubAppName, LPCWSTR pszSubIdList);
 
 IMPLEMENT_DYNAMIC(CPlayerToolBar, CToolBar)
 
-CPlayerToolBar::CPlayerToolBar(CMainFrame* pMainFrame)
-	: m_pMainFrame(pMainFrame)
+CPlayerToolBar::CPlayerToolBar(CMainFrame* const pMainFrame)
+	: m_pMainFrame{pMainFrame}
 {
-	bool ok = m_svgToolbar.Load(::GetProgramDir() + L"toolbar.svg");
+	bool ok{ static_cast<bool>(m_svgToolbar.Load(::GetProgramDir() + L"toolbar.svg")) };
 	if (ok) {
 		int w, h;
 		ok = m_svgToolbar.GetOriginalSize(w, h);
-		if (!ok || (w != h * 15 && w != h * 16)) {
+		if (!ok || ((w != h * 15) && (w != h * 16))) {
 			DLog(L"CPlayerToolBar::CPlayerToolBar() Incorrect toolbar.svg");
 			m_svgToolbar.Clear();
 		}
@@ -51,26 +55,26 @@ CPlayerToolBar::CPlayerToolBar(CMainFrame* pMainFrame)
 CPlayerToolBar::~CPlayerToolBar()
 {
 	if (m_hGPUIcon) {
-		DestroyIcon(m_hGPUIcon);
+		::DestroyIcon(m_hGPUIcon);
 	}
 }
 
 struct HLS {
 	double H, L, S;
 
-	HLS(const RGBQUAD& rgb) {
-		double R = rgb.rgbRed / 255.0;
-		double G = rgb.rgbGreen / 255.0;
-		double B = rgb.rgbBlue / 255.0;
-		double max = std::max({ R, G, B });
-		double min = std::min({ R, G, B });
+	explicit HLS(const RGBQUAD& rgb) {
+		const double R{ static_cast<double>(rgb.rgbRed / 255.0) };
+		const double G{ static_cast<double>(rgb.rgbGreen / 255.0) };
+		const double B{ static_cast<double>(rgb.rgbBlue / 255.0) };
+		const double max{ static_cast<double>(std::max({ R, G, B })) };
+		const double min{ static_cast<double>(std::min({ R, G, B })) };
 
 		L = (max + min) / 2.0;
 
 		if (max == min) {
 			S = H = 0.0;
 		} else {
-			double d = max - min;
+			const double d{ static_cast<double>(max - min) };
 
 			S = (L < 0.5) ? (d / (max + min)) : (d / (2.0 - max - min));
 
@@ -88,14 +92,14 @@ struct HLS {
 		}
 	}
 
-	RGBQUAD toRGBQUAD() {
+	[[nodiscard]] RGBQUAD toRGBQUAD() {
 		RGBQUAD rgb;
 		rgb.rgbReserved = 255;
 
 		if (S == 0.0) {
-			rgb.rgbRed = rgb.rgbGreen = rgb.rgbBlue = BYTE(L * 255);
+			rgb.rgbRed = rgb.rgbGreen = rgb.rgbBlue = static_cast<BYTE>(L * 255);
 		} else {
-			auto hue2rgb = [](double p, double q, double h) {
+			auto hue2rgb { [](double p, double q, double h) {
 				if (h < 0.0) {
 					h += 1.0;
 				} else if (h > 1.0) {
@@ -110,25 +114,24 @@ struct HLS {
 					return p + (q - p) * (2.0 / 3.0 - h) * 6.0;
 				}
 				return p;
-			};
+			}};
 
-			double q = (L < 0.5) ? (L * (1 + S)) : (L + S - L * S);
-			double p = 2 * L - q;
+			const double q{ static_cast<double>((L < 0.5) ? (L * (1 + S)) : (L + S - L * S)) };
+			const double p{ static_cast<double>(2 * L - q) };
 
-			rgb.rgbRed = BYTE(hue2rgb(p, q, H + 1.0 / 3.0) * 255);
-			rgb.rgbGreen = BYTE(hue2rgb(p, q, H) * 255);
-			rgb.rgbBlue = BYTE(hue2rgb(p, q, H - 1.0 / 3.0) * 255);
+			rgb.rgbRed = static_cast<BYTE>(hue2rgb(p, q, H + 1.0 / 3.0) * 255);
+			rgb.rgbGreen = static_cast<BYTE>(hue2rgb(p, q, H) * 255);
+			rgb.rgbBlue = static_cast<BYTE>(hue2rgb(p, q, H - 1.0 / 3.0) * 255);
 		}
 
 		return rgb;
 	}
 };
 
-void CPlayerToolBar::SwitchTheme()
-{
-	CAppSettings& s = AfxGetAppSettings();
+void CPlayerToolBar::SwitchTheme() {
+	CAppSettings& s{ AfxGetAppSettings() };
 
-	CToolBarCtrl& tb = GetToolBarCtrl();
+	CToolBarCtrl& tb{ GetToolBarCtrl() };
 	m_nButtonHeight = 16;
 
 	if (m_imgListActive.GetSafeHandle()) {
@@ -139,7 +142,7 @@ void CPlayerToolBar::SwitchTheme()
 		m_imgListDisabled.DeleteImageList();
 	}
 
-	if (m_nUseDarkTheme != (int)s.bUseDarkTheme) {
+	if (m_nUseDarkTheme != static_cast<int>(s.bUseDarkTheme)) {
 		VERIFY(LoadToolBar(IDB_PLAYERTOOLBAR));
 
 		ModifyStyleEx(WS_EX_LAYOUTRTL, WS_EX_NOINHERITLAYOUT);
@@ -151,7 +154,7 @@ void CPlayerToolBar::SwitchTheme()
 
 		SetMute(s.fMute);
 
-		UINT styles[] = {
+		const std::array<UINT, 13U> styles{
 			TBBS_CHECKGROUP, TBBS_CHECKGROUP,
 			TBBS_SEPARATOR,
 			TBBS_BUTTON, TBBS_BUTTON, TBBS_BUTTON, TBBS_BUTTON,
@@ -163,15 +166,15 @@ void CPlayerToolBar::SwitchTheme()
 			TBBS_CHECKBOX,
 		};
 
-		for (unsigned i = 0; i < std::size(styles); i++) {
+		for (unsigned i{ 0U }; i < std::size(styles); ++i) {
 			SetButtonStyle(i, styles[i] | TBBS_DISABLED);
 		}
 
-		m_nUseDarkTheme = (int)s.bUseDarkTheme;
+		m_nUseDarkTheme = static_cast<int>(s.bUseDarkTheme);
 	}
 
-	if (HMODULE h = LoadLibraryW(L"uxtheme.dll")) {
-		SetWindowThemeFunct pfSetWindowTheme = (SetWindowThemeFunct)GetProcAddress(h, "SetWindowTheme");
+	if (HMODULE h{ ::LoadLibraryW(L"uxtheme.dll") }) {
+		SetWindowThemeFunct pfSetWindowTheme{ reinterpret_cast<SetWindowThemeFunct>(::GetProcAddress(h, "SetWindowTheme")) };
 
 		if (pfSetWindowTheme) {
 			if (s.bUseDarkTheme) {
@@ -181,33 +184,33 @@ void CPlayerToolBar::SwitchTheme()
 			}
 		}
 
-		FreeLibrary(h);
+		::FreeLibrary(h);
 	}
 
 	if (s.bUseDarkTheme) {
-		COLORSCHEME cs = { sizeof(COLORSCHEME) };
+		COLORSCHEME cs { sizeof(COLORSCHEME) };
 		cs.clrBtnHighlight = 0x0046413c;
 		cs.clrBtnShadow    = 0x0037322d;
 
 		tb.SetColorScheme(&cs);
 		tb.SetIndent(5);
 	} else {
-		COLORSCHEME cs = { sizeof(COLORSCHEME) };
-		cs.clrBtnHighlight = GetSysColor(COLOR_BTNFACE);
-		cs.clrBtnShadow    = GetSysColor(COLOR_BTNSHADOW);
+		COLORSCHEME cs { sizeof(COLORSCHEME) };
+		cs.clrBtnHighlight = ::GetSysColor(COLOR_BTNFACE);
+		cs.clrBtnShadow    = ::GetSysColor(COLOR_BTNSHADOW);
 
 		tb.SetColorScheme(&cs);
 		tb.SetIndent(0);
 	}
 
-	HRESULT hr = E_FAIL;
-	HBITMAP hBitmap = nullptr;
+	HRESULT hr{ static_cast<HRESULT>(E_FAIL) };
+	HBITMAP hBitmap{ nullptr };
 	UINT width, height;
 
 	// load toolbar image
 	if (s.bUseDarkTheme && m_svgToolbar.IsLoad()) {
-		int w = 0;
-		int h = m_pMainFrame->ScaleY(s.iToolbarSize);
+		int w{ 0 };
+		int h{ static_cast<int>(m_pMainFrame->ScaleY(s.iToolbarSize)) };
 		hBitmap = m_svgToolbar.Rasterize(w, h);
 		if (hBitmap) {
 			hr = S_OK;
@@ -222,7 +225,7 @@ void CPlayerToolBar::SwitchTheme()
 		hr = WicLoadImage(&pBitmap, false, (::GetProgramDir() + L"toolbar.png").GetString());
 		if (SUCCEEDED(hr)) {
 			hr = pBitmap->GetSize(&width, &height);
-			if (width != height * 15 && width != height * 16) {
+			if ((width != height * 15) && (width != height * 16)) {
 				hr = E_INVALIDARG;
 			}
 		}
@@ -232,10 +235,10 @@ void CPlayerToolBar::SwitchTheme()
 		pBitmap.Release();
 
 		if (FAILED(hr) && s.bUseDarkTheme) {
-			bool ok = m_svgToolbar.Load(IDF_SVG_TOOLBAR);
+			const bool ok{ static_cast<bool>(m_svgToolbar.Load(IDF_SVG_TOOLBAR)) };
 			if (ok) {
-				int w = 0;
-				int h = m_pMainFrame->ScaleY(s.iToolbarSize);
+				int w{ 0 };
+				int h{ static_cast<int>(m_pMainFrame->ScaleY(s.iToolbarSize)) };
 				hBitmap = m_svgToolbar.Rasterize(w, h);
 				if (hBitmap) {
 					hr = S_OK;
@@ -250,40 +253,40 @@ void CPlayerToolBar::SwitchTheme()
 		CBitmap bmp;
 		bmp.Attach(hBitmap);
 
-		SetSizes({ (LONG)height + 7, (LONG)height + 6 }, SIZE{ (LONG)height, (LONG)height });
+		SetSizes({ static_cast<LONG>(height) + 7, static_cast<LONG>(height) + 6 }, SIZE{ static_cast<LONG>(height), static_cast<LONG>(height) });
 		VERIFY(m_imgListActive.Create(height, height, ILC_COLOR32 | ILC_MASK, 1, 0));
 		VERIFY(m_imgListActive.Add(&bmp, nullptr) != -1);
 
 		m_nButtonHeight = height;
 
-		const UINT bitmapsize = width * height * 4;
+		const UINT bitmapsize{ static_cast<UINT>(width * height * 4) };
 
-		BYTE* bmpBuffer = (BYTE*)GlobalAlloc(GMEM_FIXED, bitmapsize);
+		BYTE* const bmpBuffer{ reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(::GlobalAlloc(GMEM_FIXED, bitmapsize)))) };
 		if (bmpBuffer) {
-			DWORD dwValue = bmp.GetBitmapBits(bitmapsize, bmpBuffer);
+			const DWORD dwValue{ static_cast<DWORD>(bmp.GetBitmapBits(bitmapsize, bmpBuffer)) };
 			if (dwValue) {
-				auto adjustBrightness = [](BYTE c, double p) {
+				auto adjustBrightness { [](BYTE c, double p) {
 					int cAdjusted;
-					if (c == 0 && p > 1.0) {
+					if ((c == 0) && (p > 1.0)) {
 						cAdjusted = std::lround((p - 1.0) * 255);
 					} else {
 						cAdjusted = std::lround(c * p);
 					}
 
-					return BYTE(std::min(cAdjusted, 255));
-				};
+					return static_cast<BYTE>(std::min(cAdjusted, 255));
+				}};
 
-				BYTE* bits = bmpBuffer;
-				for (UINT y = 0; y < height; y++, bits += width*4) {
-					RGBQUAD* p = reinterpret_cast<RGBQUAD*>(bits);
-					for (UINT x = 0; x < width; x++) {
+				BYTE* bits{ bmpBuffer };
+				for (UINT y{ 0U }; y < height; ++y, bits += width*4) {
+					RGBQUAD* const p{ reinterpret_cast<RGBQUAD*>(bits) };
+					for (UINT x{ 0U }; x < width; ++x) {
 						HLS hls(p[x]);
 						hls.S = 0.0; // Make the color gray
 
-						RGBQUAD rgb = hls.toRGBQUAD();
-						p[x].rgbRed = BYTE(adjustBrightness(rgb.rgbRed, 0.55) * p[x].rgbReserved / 255);
-						p[x].rgbGreen = BYTE(adjustBrightness(rgb.rgbGreen, 0.55) * p[x].rgbReserved / 255);
-						p[x].rgbBlue = BYTE(adjustBrightness(rgb.rgbBlue, 0.55) * p[x].rgbReserved / 255);
+						const RGBQUAD rgb{ hls.toRGBQUAD() };
+						p[x].rgbRed = static_cast<BYTE>(adjustBrightness(rgb.rgbRed, 0.55) * p[x].rgbReserved / 255);
+						p[x].rgbGreen = static_cast<BYTE>(adjustBrightness(rgb.rgbGreen, 0.55) * p[x].rgbReserved / 255);
+						p[x].rgbBlue = static_cast<BYTE>(adjustBrightness(rgb.rgbBlue, 0.55) * p[x].rgbReserved / 255);
 					}
 				}
 
@@ -294,7 +297,7 @@ void CPlayerToolBar::SwitchTheme()
 				VERIFY(m_imgListDisabled.Add(&bmpDisabled, nullptr) != 1);
 			}
 
-			GlobalFree((HGLOBAL)bmpBuffer);
+			::GlobalFree(static_cast<HGLOBAL>(bmpBuffer));
 		}
 
 		DeleteObject(hBitmap);
@@ -304,7 +307,7 @@ void CPlayerToolBar::SwitchTheme()
 	// load GPU/DXVA indicator
 	if (s.bUseDarkTheme) {
 		if (m_hGPUIcon) {
-			DestroyIcon(m_hGPUIcon);
+			::DestroyIcon(m_hGPUIcon);
 			m_hGPUIcon = nullptr;
 		}
 		m_nGPUIconWidth = m_nGPUIconHeight = 0;
@@ -317,8 +320,8 @@ void CPlayerToolBar::SwitchTheme()
 		else {
 			CSvgImage svgImage;
 			if (svgImage.Load(IDF_SVG_GPU_INDICATOR)) {
-				int w = 0;
-				int h = height;
+				int w{ 0 };
+				int h{ static_cast<int>(height) };
 				hBitmap = svgImage.Rasterize(w, h);
 				if (hBitmap) {
 					CImageList imgListDXVAIcon;
@@ -336,26 +339,26 @@ void CPlayerToolBar::SwitchTheme()
 	}
 
 	if (!s.bUseDarkTheme && !m_imgListActive.GetSafeHandle()) {
-		static COLORMAP cmActive[] = {
-			0x00c0c0c0, 0x00ff00ff //background = transparency mask
-		};
+		static std::array<COLORMAP, 1U> cmActive{{
+			{ 0x00c0c0c0, 0x00ff00ff } //background = transparency mask
+		}};
 
-		static COLORMAP cmDisabled[] = {
-			0x00000000, 0x00A0A0A0, //button_face -> black to gray
-			0x00c0c0c0, 0x00ff00ff  //background = transparency mask
-		};
+		static std::array<COLORMAP, 2U> cmDisabled{{
+			{ 0x00000000, 0x00A0A0A0 }, //button_face -> black to gray
+			{ 0x00c0c0c0, 0x00ff00ff }  //background = transparency mask
+		}};
 
-		auto CreateImageList = [](CImageList& imageList, LPCOLORMAP colorMap, const int mapSize) {
+		auto CreateImageList { [](CImageList& imageList, LPCOLORMAP colorMap, const int mapSize) {
 			CBitmap bm;
 			VERIFY(bm.LoadMappedBitmap(IDB_PLAYERTOOLBAR, CMB_MASKED, colorMap, mapSize));
 			BITMAP bmInfo;
 			VERIFY(bm.GetBitmap(&bmInfo));
 			VERIFY(imageList.Create(bmInfo.bmHeight, bmInfo.bmHeight, bmInfo.bmBitsPixel | ILC_MASK, 1, 0));
 			VERIFY(imageList.Add(&bm, RGB(255, 0, 255)) != -1);
-		};
+		}};
 
-		CreateImageList(m_imgListActive, cmActive, std::size(cmActive));
-		CreateImageList(m_imgListDisabled, cmDisabled, std::size(cmDisabled));
+		CreateImageList(m_imgListActive, cmActive.data(), std::size(cmActive));
+		CreateImageList(m_imgListDisabled, cmDisabled.data(), std::size(cmDisabled));
 	}
 
 	tb.SetImageList(&m_imgListActive);
@@ -365,7 +368,7 @@ void CPlayerToolBar::SwitchTheme()
 		m_volctrl.Invalidate();
 	}
 
-	OAFilterState fs = m_pMainFrame->GetMediaState();
+	const OAFilterState fs{ m_pMainFrame->GetMediaState() };
 
 	TBBUTTONINFOW bi;
 	bi.cbSize = sizeof(bi);
@@ -380,8 +383,7 @@ void CPlayerToolBar::SwitchTheme()
 	tb.SetButtonInfo(ID_PLAY_PLAY, &bi);
 }
 
-BOOL CPlayerToolBar::Create(CWnd* pParentWnd)
-{
+[[nodiscard]] BOOL CPlayerToolBar::Create(CWnd* const pParentWnd){
 	VERIFY(__super::CreateEx(pParentWnd,
 		   TBSTYLE_FLAT | TBSTYLE_TRANSPARENT | TBSTYLE_AUTOSIZE | TBSTYLE_CUSTOMERASE,
 		   WS_CHILD | WS_VISIBLE | CBRS_ALIGN_BOTTOM | CBRS_TOOLTIPS));
@@ -398,8 +400,7 @@ BOOL CPlayerToolBar::Create(CWnd* pParentWnd)
 	return TRUE;
 }
 
-BOOL CPlayerToolBar::PreCreateWindow(CREATESTRUCT& cs)
-{
+[[nodiscard]] BOOL CPlayerToolBar::PreCreateWindow(CREATESTRUCT& cs) {
 	VERIFY(__super::PreCreateWindow(cs));
 
 	m_dwStyle &= ~CBRS_BORDER_TOP;
@@ -408,8 +409,7 @@ BOOL CPlayerToolBar::PreCreateWindow(CREATESTRUCT& cs)
 	return TRUE;
 }
 
-void CPlayerToolBar::SetMute(bool fMute)
-{
+void CPlayerToolBar::SetMute(const bool fMute) {
 	TBBUTTONINFOW bi;
 	bi.cbSize = sizeof(bi);
 	bi.dwMask = TBIF_IMAGE;
@@ -420,8 +420,7 @@ void CPlayerToolBar::SetMute(bool fMute)
 	AfxGetAppSettings().fMute = fMute;
 }
 
-bool CPlayerToolBar::IsMuted()
-{
+[[nodiscard]] bool CPlayerToolBar::IsMuted() const {
 	TBBUTTONINFOW bi;
 	bi.cbSize = sizeof(bi);
 	bi.dwMask = TBIF_IMAGE;
@@ -431,17 +430,16 @@ bool CPlayerToolBar::IsMuted()
 	return (bi.iImage == 13);
 }
 
-int CPlayerToolBar::GetVolume()
-{
-	int volume = m_volctrl.GetPos(), type = 0;
+[[nodiscard]] int CPlayerToolBar::GetVolume() {
+	int volume{ m_volctrl.GetPos() }, type{ 0 };
 
-	if (volume < 1 && !m_bMute) {
+	if ((volume < 1) && !m_bMute) {
 		if (!IsMuted()) {
-			type++;
+			++type;
 		}
 		m_bMute = true;
-	} else if (IsMuted() && volume > 0 && m_bMute) {
-		type++;
+	} else if (IsMuted() && (volume > 0) && m_bMute) {
+		++type;
 		m_bMute = false;
 	}
 
@@ -452,27 +450,20 @@ int CPlayerToolBar::GetVolume()
 	}
 	*/
 
-	if (IsMuted() || volume < 1) {
+	if (IsMuted() || (volume < 1)) {
 		volume = -10000;
 	} else {
-		volume = std::min((int)(4000 * log10(volume / 100.0f)), 0);
+		volume = std::min(static_cast<int>((4000 * std::log10(volume / 100.0f))), 0);
 	}
 
 	return volume;
 }
 
-int CPlayerToolBar::GetMinWidth()
-{
-	return m_nButtonHeight * 12 + 155 + m_nWidthIncrease;
-}
-
-void CPlayerToolBar::SetVolume(int volume)
-{
+void CPlayerToolBar::SetVolume(const int volume) {
 	m_volctrl.SetPosInternal(volume);
 }
 
-void CPlayerToolBar::ScaleToolbar()
-{
+void CPlayerToolBar::ScaleToolbar() {
 	if (AfxGetAppSettings().bUseDarkTheme) {
 		m_volctrl.m_nUseDarkTheme = 1;
 
@@ -483,9 +474,8 @@ void CPlayerToolBar::ScaleToolbar()
 	}
 }
 
-void CPlayerToolBar::SetColor()
-{
-	const auto& s = AfxGetAppSettings();
+void CPlayerToolBar::SetColor() {
+	const auto& s{ AfxGetAppSettings() };
 	if (s.bUseDarkTheme) {
 		int R, G, B;
 
@@ -493,9 +483,9 @@ void CPlayerToolBar::SetColor()
 			ThemeRGB(s.nThemeRed, s.nThemeGreen, s.nThemeBlue, m_crBackground.R, m_crBackground.G, m_crBackground.B);
 		} else {
 			ThemeRGB(50, 55, 60, R, G, B);
-			tvBackground[0] = { 0, 0, COLOR16(R * 256), COLOR16(G * 256), COLOR16(B * 256), 255 * 256 };
+			tvBackground[0] = { 0, 0, static_cast<COLOR16>(R * 256), static_cast<COLOR16>(G * 256), static_cast<COLOR16>(B * 256), 255 * 256 };
 			ThemeRGB(20, 25, 30, R, G, B);
-			tvBackground[1] = { 0, 0, COLOR16(R * 256), COLOR16(G * 256), COLOR16(B * 256), 255 * 256 };
+			tvBackground[1] = { 0, 0, static_cast<COLOR16>(R * 256), static_cast<COLOR16>(G * 256), static_cast<COLOR16>(B * 256), 255 * 256 };
 		}
 
 		m_penFrHot.DeleteObject();
@@ -530,31 +520,28 @@ END_MESSAGE_MAP()
 
 // CPlayerToolBar message handlers
 
-void CPlayerToolBar::OnUpdateAudio(CCmdUI* pCmdUI)
-{
+void CPlayerToolBar::OnUpdateAudio(CCmdUI* const pCmdUI) {
 	pCmdUI->Enable(m_bAudioEnable);
 }
 
-void CPlayerToolBar::OnUpdateSubtitle(CCmdUI* pCmdUI)
-{
+void CPlayerToolBar::OnUpdateSubtitle(CCmdUI* const pCmdUI) {
 	pCmdUI->Enable(m_bSubtitleEnable);
 }
 
-void CPlayerToolBar::OnCustomDraw(NMHDR *pNMHDR, LRESULT *pResult)
-{
-	LPNMTBCUSTOMDRAW pTBCD = reinterpret_cast<LPNMTBCUSTOMDRAW>(pNMHDR);
-	LRESULT lr = CDRF_DODEFAULT;
+void CPlayerToolBar::OnCustomDraw(NMHDR * const pNMHDR, LRESULT * const pResult){
+	const LPNMTBCUSTOMDRAW pTBCD{ reinterpret_cast<LPNMTBCUSTOMDRAW>(pNMHDR) };
+	LRESULT lr{ CDRF_DODEFAULT };
 
-	const auto& s = AfxGetAppSettings();
-	const auto bGPUIconShow = (m_pMainFrame->GetMediaState() != -1) && DXVAState::GetState() && m_hGPUIcon;
+	const auto& s{ AfxGetAppSettings() };
+	const auto bGPUIconShow{ (m_pMainFrame->GetMediaState() != -1) && DXVAState::GetState() && m_hGPUIcon };
 	if (!bGPUIconShow) {
 		m_bGPUIconShow = false;
 	}
 
-	static const int sep[] = {2, 7, 10, 11};
+	static const std::array<int, 4U> sep{2, 7, 10, 11};
 
 	if (s.bUseDarkTheme) {
-		GRADIENT_RECT gr = { 0, 1 };
+		GRADIENT_RECT gr { 0, 1 };
 
 		switch(pTBCD->nmcd.dwDrawStage)
 		{
@@ -574,7 +561,7 @@ void CPlayerToolBar::OnCustomDraw(NMHDR *pNMHDR, LRESULT *pResult)
 				} else {
 					tvBackground[0].x = r.left; tvBackground[0].y = r.top;
 					tvBackground[1].x = r.right; tvBackground[1].y = r.bottom;
-					dc.GradientFill(tvBackground, 2, &gr, 1, GRADIENT_FILL_RECT_V);
+					dc.GradientFill(tvBackground.data(), 2, &gr, 1, GRADIENT_FILL_RECT_V);
 				}
 
 				dc.Detach();
@@ -594,11 +581,11 @@ void CPlayerToolBar::OnCustomDraw(NMHDR *pNMHDR, LRESULT *pResult)
 			CDC dc;
 			dc.Attach(pTBCD->nmcd.hdc);
 
-			CRect r(pTBCD->nmcd.rc);
+			CRect r{pTBCD->nmcd.rc};
 
-			if (CDIS_HOT == pTBCD->nmcd.uItemState || CDIS_CHECKED + CDIS_HOT == pTBCD->nmcd.uItemState) {
-				const int gWidth  = 8;
-				const int gHeight = 8;
+			if ((CDIS_HOT == pTBCD->nmcd.uItemState) || (CDIS_CHECKED + CDIS_HOT == pTBCD->nmcd.uItemState)) {
+				const int gWidth{ 8 };
+				const int gHeight{ 8 };
 
 				CDC memdc;
 				memdc.CreateCompatibleDC(&dc);
@@ -607,11 +594,11 @@ void CPlayerToolBar::OnCustomDraw(NMHDR *pNMHDR, LRESULT *pResult)
 				bmGlassLike.CreateCompatibleBitmap(&dc, gWidth, gHeight);
 				bmOld = memdc.SelectObject(&bmGlassLike);
 
-				TRIVERTEX tv[2] = {
+				std::array<TRIVERTEX, 2U> tv{{
 					{0, 0, 255 * 256, 255 * 256, 255 * 256, 255 * 256},
 					{gWidth, gHeight, 0, 0, 0, 0},
-				};
-				memdc.GradientFill(tv, 2, &gr, 1, GRADIENT_FILL_RECT_V);
+				}};
+				memdc.GradientFill(tv.data(), 2, &gr, 1, GRADIENT_FILL_RECT_V);
 
 				BLENDFUNCTION bf;
 				bf.AlphaFormat         = AC_SRC_ALPHA;
@@ -619,8 +606,8 @@ void CPlayerToolBar::OnCustomDraw(NMHDR *pNMHDR, LRESULT *pResult)
 				bf.BlendOp             = AC_SRC_OVER;
 				bf.SourceConstantAlpha = 90;
 
-				CBrush* brushSaved = (CBrush*)dc.SelectStockObject(NULL_BRUSH);
-				CPen* penSaved = dc.SelectObject(&m_penFrHot);
+				CBrush* brushSaved{ reinterpret_cast<CBrush*>(const_cast<void*>(static_cast<const void*>(dc.SelectStockObject(NULL_BRUSH)))) };
+				CPen* penSaved{ dc.SelectObject(&m_penFrHot) };
 
 				dc.RoundRect(r.left + 1, r.top + 1, r.right - 2, r.bottom - 1, 6, 4);
 				AlphaBlend(dc.m_hDC, r.left + 2, r.top + 2, r.Width() - 4, 0.7 * r.Height() - 2, memdc, 0, 0, gWidth, gHeight, bf);
@@ -632,7 +619,7 @@ void CPlayerToolBar::OnCustomDraw(NMHDR *pNMHDR, LRESULT *pResult)
 				memdc.DeleteDC();
 			}
 
-			for (size_t j = 0; j < std::size(sep); j++) {
+			for (std::size_t j{ 0U }; j < std::size(sep); ++j) {
 				GetItemRect(sep[j], &r);
 
 				if (m_pMainFrame->m_BackGroundGradient.Size()) {
@@ -640,7 +627,7 @@ void CPlayerToolBar::OnCustomDraw(NMHDR *pNMHDR, LRESULT *pResult)
 				} else {
 					tvBackground[0].x = r.left; tvBackground[0].y = r.top;
 					tvBackground[1].x = r.right; tvBackground[1].y = r.bottom;
-					dc.GradientFill(tvBackground, 2, &gr, 1, GRADIENT_FILL_RECT_V);
+					dc.GradientFill(tvBackground.data(), 2, &gr, 1, GRADIENT_FILL_RECT_V);
 				}
 			}
 
@@ -657,11 +644,11 @@ void CPlayerToolBar::OnCustomDraw(NMHDR *pNMHDR, LRESULT *pResult)
 				if (rSub.right < rVolume.left - m_nGPUIconWidth) {
 					m_bGPUIconShow = true;
 
-					const int xLeft = rVolume.left - 8 - m_nGPUIconWidth;
-					const int yTop  = r.CenterPoint().y - (m_nGPUIconHeight / 2);
+					const int xLeft{ static_cast<int>(rVolume.left - 8 - m_nGPUIconWidth) };
+					const int yTop{ static_cast<int>(r.CenterPoint().y - (m_nGPUIconHeight / 2)) };
 					m_GPUIconRect.SetRect(xLeft, yTop, xLeft + m_nGPUIconWidth, yTop + m_nGPUIconHeight);
 
-					DrawIconEx(dc.m_hDC, xLeft, yTop, m_hGPUIcon, 0, 0, 0, nullptr, DI_NORMAL);
+					::DrawIconEx(dc.m_hDC, xLeft, yTop, m_hGPUIcon, 0, 0, 0, nullptr, DI_NORMAL);
 				}
 			}
 
@@ -682,7 +669,7 @@ void CPlayerToolBar::OnCustomDraw(NMHDR *pNMHDR, LRESULT *pResult)
 				dc.Attach(pTBCD->nmcd.hdc);
 				CRect r;
 				GetClientRect(&r);
-				dc.FillSolidRect(r, GetSysColor(COLOR_BTNFACE));
+				dc.FillSolidRect(r, ::GetSysColor(COLOR_BTNFACE));
 				dc.Detach();
 			}
 			lr |= CDRF_NOTIFYITEMDRAW;
@@ -696,9 +683,9 @@ void CPlayerToolBar::OnCustomDraw(NMHDR *pNMHDR, LRESULT *pResult)
 			dc.Attach(pTBCD->nmcd.hdc);
 			CRect r;
 
-			for (size_t j = 0; j < std::size(sep); j++) {
+			for (std::size_t j{ 0U }; j < std::size(sep); ++j) {
 				GetItemRect(sep[j], &r);
-				dc.FillSolidRect(r, GetSysColor(COLOR_BTNFACE));
+				dc.FillSolidRect(r, ::GetSysColor(COLOR_BTNFACE));
 			}
 
 			dc.Detach();
@@ -711,15 +698,13 @@ void CPlayerToolBar::OnCustomDraw(NMHDR *pNMHDR, LRESULT *pResult)
 	*pResult = lr;
 }
 
-void CPlayerToolBar::OnSize(UINT nType, int cx, int cy)
-{
+void CPlayerToolBar::OnSize(const UINT nType, const int cx, const int cy) {
 	__super::OnSize(nType, cx, cy);
 
 	OnInitialUpdate();
 }
 
-void CPlayerToolBar::OnInitialUpdate()
-{
+void CPlayerToolBar::OnInitialUpdate() {
 	if (!::IsWindow(m_volctrl.m_hWnd)) {
 		return;
 	}
@@ -731,8 +716,8 @@ void CPlayerToolBar::OnInitialUpdate()
 	GetClientRect(&r);
 	br = GetBorders();
 
-	const int offset_right = 6;
-	int offset = 60;
+	const int offset_right{ 6 };
+	int offset{ 60 };
 	if (AfxGetAppSettings().bUseDarkTheme) {
 		if (r.Height() > 30) {
 			offset = (60 + offset_right) * r.Height() / 30 - offset_right;
@@ -743,7 +728,7 @@ void CPlayerToolBar::OnInitialUpdate()
 		vr2.SetRect(r.right + br.right - offset, r.bottom - 25, r.right + br.right + offset_right, r.bottom);
 	}
 
-	if (m_nUseDarkTheme != (int)AfxGetAppSettings().bUseDarkTheme) {
+	if (m_nUseDarkTheme != static_cast<int>(AfxGetAppSettings().bUseDarkTheme)) {
 		SwitchTheme();
 	}
 
@@ -756,8 +741,7 @@ void CPlayerToolBar::OnInitialUpdate()
 	SetButtonInfo(11, GetItemID(11), TBBS_SEPARATOR | TBBS_DISABLED, vr2.left - r10.right - r12.Width());
 }
 
-BOOL CPlayerToolBar::OnVolumeMute(UINT nID)
-{
+[[nodiscard]] BOOL CPlayerToolBar::OnVolumeMute([[maybe_unused]] const UINT nID) {
 	SetMute(!IsMuted());
 
 	if (::IsWindow(m_volctrl.GetSafeHwnd())) {
@@ -767,30 +751,26 @@ BOOL CPlayerToolBar::OnVolumeMute(UINT nID)
 	return FALSE;
 }
 
-void CPlayerToolBar::OnUpdateVolumeMute(CCmdUI* pCmdUI)
-{
+void CPlayerToolBar::OnUpdateVolumeMute(CCmdUI* const pCmdUI) {
 	pCmdUI->Enable(true);
 	pCmdUI->SetCheck(IsMuted());
 }
 
-BOOL CPlayerToolBar::OnVolumeUp(UINT nID)
-{
+[[nodiscard]] BOOL CPlayerToolBar::OnVolumeUp([[maybe_unused]] const UINT nID) {
 	m_volctrl.IncreaseVolume();
 
 	return FALSE;
 }
 
-BOOL CPlayerToolBar::OnVolumeDown(UINT nID)
-{
+[[nodiscard]] BOOL CPlayerToolBar::OnVolumeDown([[maybe_unused]] const UINT nID) {
 	m_volctrl.DecreaseVolume();
 
 	return FALSE;
 }
 
-void CPlayerToolBar::OnNcPaint()
-{
+void CPlayerToolBar::OnNcPaint() {
 	CRect	wr, cr;
-	CDC*	pDC = CDC::FromHandle(::GetWindowDC(m_hWnd));
+	CDC* const pDC{ CDC::FromHandle(::GetWindowDC(m_hWnd)) };
 
 	GetClientRect(&cr);
 	ClientToScreen(&cr);
@@ -802,19 +782,18 @@ void CPlayerToolBar::OnNcPaint()
 	pDC->ExcludeClipRect(&cr);
 
 	if (!AfxGetAppSettings().bUseDarkTheme) {
-		pDC->FillSolidRect(wr, GetSysColor(COLOR_BTNFACE));
+		pDC->FillSolidRect(wr, ::GetSysColor(COLOR_BTNFACE));
 	}
 
 	::ReleaseDC(m_hWnd, pDC->m_hDC);
 }
 
-void CPlayerToolBar::OnMouseMove(UINT nFlags, CPoint point)
-{
-	int i = getHitButtonIdx(point);
+void CPlayerToolBar::OnMouseMove(const UINT nFlags, const CPoint point) {
+	const int i{ static_cast<int>(getHitButtonIdx(point)) };
 
-	if (i == -1 || (GetButtonStyle(i) & (TBBS_SEPARATOR | TBBS_DISABLED))) {
+	if ((i == -1) || (GetButtonStyle(i) & (TBBS_SEPARATOR | TBBS_DISABLED))) {
 	} else {
-		if (i > 10 || i < 2 || i == 6 || (i < 10 && (m_pMainFrame->IsSomethingLoaded() || m_pMainFrame->IsD3DFullScreenMode()))) {
+		if ((i > 10) || (i < 2) || (i == 6) || ((i < 10) && (m_pMainFrame->IsSomethingLoaded() || m_pMainFrame->IsD3DFullScreenMode()))) {
 			::SetCursor(AfxGetApp()->LoadStandardCursor(IDC_HAND));
 		}
 	}
@@ -822,10 +801,9 @@ void CPlayerToolBar::OnMouseMove(UINT nFlags, CPoint point)
 	__super::OnMouseMove(nFlags, point);
 }
 
-BOOL CPlayerToolBar::OnPlay(UINT nID)
-{
-	OAFilterState fs	= m_pMainFrame->GetMediaState();
-	CToolBarCtrl& tb	= GetToolBarCtrl();
+[[nodiscard]] BOOL CPlayerToolBar::OnPlay([[maybe_unused]] const UINT nID) {
+	const OAFilterState fs{ m_pMainFrame->GetMediaState() };
+	CToolBarCtrl& tb{ GetToolBarCtrl() };
 
 	TBBUTTONINFOW bi;
 	bi.cbSize = sizeof(bi);
@@ -836,7 +814,7 @@ BOOL CPlayerToolBar::OnPlay(UINT nID)
 	if (!bi.iImage) {
 		bi.iImage = 1;
 	} else {
-		bi.iImage = (fs == State_Paused || fs == State_Stopped) ? 1 : 0;
+		bi.iImage = ((fs == State_Paused) || (fs == State_Stopped)) ? 1 : 0;
 	}
 
 	tb.SetButtonInfo(ID_PLAY_PLAY, &bi);
@@ -844,8 +822,7 @@ BOOL CPlayerToolBar::OnPlay(UINT nID)
 	return FALSE;
 }
 
-BOOL CPlayerToolBar::OnStop(UINT nID)
-{
+[[nodiscard]] BOOL CPlayerToolBar::OnStop([[maybe_unused]] const UINT nID) {
 	TBBUTTONINFOW bi;
 	bi.cbSize = sizeof(bi);
 	bi.dwMask = TBIF_IMAGE;
@@ -856,9 +833,8 @@ BOOL CPlayerToolBar::OnStop(UINT nID)
 	return FALSE;
 }
 
-BOOL CPlayerToolBar::OnPause(UINT nID)
-{
-	OAFilterState fs = m_pMainFrame->GetMediaState();
+[[nodiscard]] BOOL CPlayerToolBar::OnPause([[maybe_unused]] const UINT nID) {
+	const OAFilterState fs{ m_pMainFrame->GetMediaState() };
 
 	TBBUTTONINFOW bi;
 	bi.cbSize = sizeof(bi);
@@ -870,20 +846,19 @@ BOOL CPlayerToolBar::OnPause(UINT nID)
 	return FALSE;
 }
 
-void CPlayerToolBar::OnLButtonDown(UINT nFlags, CPoint point)
-{
-	OAFilterState fs = m_pMainFrame->GetMediaState();
-	int i = getHitButtonIdx(point);
+void CPlayerToolBar::OnLButtonDown(const UINT nFlags, CPoint point) {
+	const OAFilterState fs{ m_pMainFrame->GetMediaState() };
+	const int i{ static_cast<int>(getHitButtonIdx(point)) };
 
-	if (i == 0 && fs != -1) {
+	if ((i == 0) && (fs != -1)) {
 		m_pMainFrame->PostMessageW(WM_COMMAND, ID_PLAY_PLAYPAUSE);
-	} else if (i == -1 || (GetButtonStyle(i) & (TBBS_SEPARATOR | TBBS_DISABLED))) {
-		if (!m_pMainFrame->m_bFullScreen && !m_pMainFrame->IsZoomed()) {
+	} else if ((i == -1) || (GetButtonStyle(i) & (TBBS_SEPARATOR | TBBS_DISABLED))) {
+		if ((!m_pMainFrame->m_bFullScreen) && (!m_pMainFrame->IsZoomed())) {
 			MapWindowPoints(m_pMainFrame, &point, 1);
 			m_pMainFrame->PostMessageW(WM_NCLBUTTONDOWN, HTCAPTION, MAKELPARAM(point.x, point.y));
 		}
 	} else {
-		if (i > 10 || (i < 10 && (m_pMainFrame->IsSomethingLoaded() || m_pMainFrame->IsD3DFullScreenMode()))) {
+		if ((i > 10) || ((i < 10) && (m_pMainFrame->IsSomethingLoaded() || m_pMainFrame->IsD3DFullScreenMode()))) {
 			::SetCursor(AfxGetApp()->LoadStandardCursor(IDC_HAND));
 		}
 
@@ -891,12 +866,11 @@ void CPlayerToolBar::OnLButtonDown(UINT nFlags, CPoint point)
 	}
 }
 
-int CPlayerToolBar::getHitButtonIdx(CPoint point)
-{
-	int hit = -1;
+[[nodiscard]] int CPlayerToolBar::getHitButtonIdx(const CPoint point) {
+	int hit{ -1 };
 	CRect r;
 
-	for (int i = 0, j = GetToolBarCtrl().GetButtonCount(); i < j; i++) {
+	for (int i{ 0 }, j{ GetToolBarCtrl().GetButtonCount() }; i < j; ++i) {
 		GetItemRect(i, r);
 
 		if (r.PtInRect(point)) {
@@ -908,9 +882,8 @@ int CPlayerToolBar::getHitButtonIdx(CPoint point)
 	return hit;
 }
 
-BOOL CPlayerToolBar::OnToolTipNotify(UINT id, NMHDR* pNMHDR, LRESULT* pResult)
-{
-	TOOLTIPTEXTW* pTTT = (TOOLTIPTEXTW*)pNMHDR;
+[[nodiscard]] BOOL CPlayerToolBar::OnToolTipNotify([[maybe_unused]] const UINT id, NMHDR* const pNMHDR, LRESULT* const pResult){
+	TOOLTIPTEXTW* const pTTT{ reinterpret_cast<TOOLTIPTEXTW*>(const_cast<void*>(static_cast<const void*>(pNMHDR))) };
 	static CString s_strTipText;
 
 	switch (pNMHDR->idFrom) {
@@ -925,7 +898,7 @@ BOOL CPlayerToolBar::OnToolTipNotify(UINT id, NMHDR* pNMHDR, LRESULT* pResult)
 		break;
 	case ID_VOLUME_MUTE:
 		{
-			TBBUTTONINFOW bi = { sizeof(bi), TBIF_IMAGE };
+			TBBUTTONINFOW bi { sizeof(bi), TBIF_IMAGE };
 			GetToolBarCtrl().GetButtonInfo(ID_VOLUME_MUTE, &bi);
 
 			if (bi.iImage == 12) {
@@ -938,7 +911,7 @@ BOOL CPlayerToolBar::OnToolTipNotify(UINT id, NMHDR* pNMHDR, LRESULT* pResult)
 				s_strTipText = ResStr(ID_VOLUME_MUTE_DISABLED);
 			}
 
-			int i = s_strTipText.Find('\n'); // TODO: remove it
+			const int i{ static_cast<int>(s_strTipText.Find('\n')) }; // TODO: remove it
 			if (i > 0) {
 				s_strTipText = s_strTipText.Left(i);
 			}
@@ -972,9 +945,8 @@ BOOL CPlayerToolBar::OnToolTipNotify(UINT id, NMHDR* pNMHDR, LRESULT* pResult)
 	return TRUE;
 }
 
-void CPlayerToolBar::OnRButtonDown(UINT nFlags, CPoint point)
-{
-	int Idx = getHitButtonIdx(point);
+void CPlayerToolBar::OnRButtonDown(const UINT nFlags, const CPoint point) {
+	const int Idx{ static_cast<int>(getHitButtonIdx(point)) };
 
 	if (Idx == 1) {
 		m_pMainFrame->PostMessageW(WM_COMMAND, ID_FILE_CLOSEPLAYLIST);
@@ -995,10 +967,9 @@ void CPlayerToolBar::OnRButtonDown(UINT nFlags, CPoint point)
 	__super::OnRButtonDown(nFlags, point);
 }
 
-INT_PTR CPlayerToolBar::OnToolHitTest(CPoint point, TOOLINFO* pTI) const
-{
-	auto id = __super::OnToolHitTest(point, pTI);
-	if (id == -1 && pTI) {
+[[nodiscard]] INT_PTR CPlayerToolBar::OnToolHitTest(const CPoint point, TOOLINFO* const pTI) const   {
+	auto id{ __super::OnToolHitTest(point, pTI) };
+	if ((id == -1) && pTI) {
 		if (m_bGPUIconShow && m_GPUIconRect.PtInRect(point)) {
 			id = ID_GPU;
 

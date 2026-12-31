@@ -22,9 +22,9 @@
 #include "stdafx.h"
 #include "Ap4AsyncReaderStream.h"
 
-AP4_AsyncReaderStream::AP4_AsyncReaderStream(CBaseSplitterFile* pFile)
-	: m_refs(1)
-	, m_pFile(pFile)
+AP4_AsyncReaderStream::AP4_AsyncReaderStream(CBaseSplitterFile* const pFile)
+	: m_refs{1}
+	, m_pFile{pFile}
 {
 	ASSERT(pFile);
 }
@@ -34,22 +34,19 @@ AP4_AsyncReaderStream::~AP4_AsyncReaderStream()
 	ASSERT(m_refs == 0);
 }
 
-void AP4_AsyncReaderStream::AddReference()
-{
+void AP4_AsyncReaderStream::AddReference() {
 	ASSERT(m_refs > 0);
 	++m_refs;
 }
 
-void AP4_AsyncReaderStream::Release()
-{
+void AP4_AsyncReaderStream::Release() {
 	ASSERT(m_refs > 0);
 	if (--m_refs == 0) {
 		delete this;
 	}
 }
 
-AP4_Result AP4_AsyncReaderStream::ReadPartial(void* buffer, const AP4_Size bytesToRead, AP4_Size& bytesRead)
-{
+[[nodiscard]] AP4_Result AP4_AsyncReaderStream::ReadPartial(void* const buffer, const AP4_Size bytesToRead, AP4_Size& bytesRead){
 	if (FAILED(m_pFile->ByteRead(buffer, bytesToRead))) {
 		bytesRead = 0;
 		return AP4_ERROR_READ_FAILED;
@@ -59,26 +56,22 @@ AP4_Result AP4_AsyncReaderStream::ReadPartial(void* buffer, const AP4_Size bytes
 	return AP4_SUCCESS;
 }
 
-AP4_Result AP4_AsyncReaderStream::WritePartial([[maybe_unused]] const void* buffer, [[maybe_unused]] const AP4_Size bytesToWrite, AP4_Size& bytesWritten)
-{
+[[nodiscard]] AP4_Result AP4_AsyncReaderStream::WritePartial([[maybe_unused]] const void* const buffer, [[maybe_unused]] const AP4_Size bytesToWrite, AP4_Size& bytesWritten) {
 	bytesWritten = 0;
 	return AP4_ERROR_WRITE_FAILED;
 }
 
-AP4_Result AP4_AsyncReaderStream::Seek(const AP4_Position position)
-{
+[[nodiscard]] AP4_Result AP4_AsyncReaderStream::Seek(const AP4_Position position) {
 	m_pFile->Seek(position);
 	return (m_pFile->GetPos() == position) ? AP4_SUCCESS : AP4_FAILURE;
 }
 
-AP4_Result AP4_AsyncReaderStream::Tell(AP4_Position& position)
-{
+[[nodiscard]] AP4_Result AP4_AsyncReaderStream::Tell(AP4_Position& position) {
 	position = static_cast<AP4_Position>(m_pFile->GetPos());
 	return AP4_SUCCESS;
 }
 
-AP4_Result AP4_AsyncReaderStream::GetSize(AP4_LargeSize& size)
-{
+[[nodiscard]] AP4_Result AP4_AsyncReaderStream::GetSize(AP4_LargeSize& size) {
 	size = m_pFile->IsStreaming() ? static_cast<AP4_LargeSize>(m_pFile->GetAvailable()) : static_cast<AP4_LargeSize>(m_pFile->GetLength());
 	return AP4_SUCCESS;
 }

@@ -1,4 +1,4 @@
-/*
+﻿/*
  * (C) 2003-2006 Gabest
  * (C) 2006-2025 see Authors.txt
  *
@@ -21,6 +21,10 @@
 
 #pragma once
 
+#include <array>
+#include <cstddef>
+
+
 #include "PlayerBar.h"
 #include "PlayerListCtrl.h"
 #include "controls/ColorEdit.h"
@@ -28,12 +32,12 @@
 
 class CPlaylistItem
 {
-	static inline UINT m_globalid = 0;
+	static inline UINT m_globalid{ 0U };
 
 public:
 	UINT m_id;
 	CString m_label;
-	bool m_autolabel = false;
+	bool m_autolabel{ false };
 
 	CFileItem         m_fi;
 	CAudioItemList    m_auds;
@@ -43,28 +47,28 @@ public:
 		file,
 		device
 	} m_type = file;
-	REFERENCE_TIME m_duration = 0;
-	int m_vinput   = -1;
-	int m_vchannel = -1;
-	int m_ainput   = -1;
-	long m_country = 0;
+	REFERENCE_TIME m_duration{ 0 };
+	int m_vinput{ -1 };
+	int m_vchannel{ -1 };
+	int m_ainput{ -1 };
+	long m_country{ 0 };
 
-	bool m_bInvalid   = false;
-	bool m_bDirectory = false;
+	bool m_bInvalid{ false };
+	bool m_bDirectory{ false };
 
 public:
-	CPlaylistItem();
+	explicit CPlaylistItem();
 	~CPlaylistItem() = default;
 
 	CPlaylistItem& operator = (const CPlaylistItem& pli);
 
-	bool FindFile(LPCWSTR path);
-	bool FindFolder(LPCWSTR path) const;
+	[[nodiscard]] bool FindFile(const LPCWSTR path) const;
+	[[nodiscard]] bool FindFolder(const LPCWSTR path) const;
 	void AutoLoadFiles();
 
-	CString GetLabel(int i = 0) const;
+	[[nodiscard]] CString GetLabel(const int i = 0) const;
 
-	const bool MustBeSkipped() const {
+	[[nodiscard]] const bool MustBeSkipped() const   {
 		if (m_bInvalid) {
 			return AfxGetAppSettings().bPlaylistSkipInvalid;
 		}
@@ -76,38 +80,38 @@ public:
 class CPlaylist : public CList<CPlaylistItem>
 {
 protected:
-	POSITION m_pos = nullptr;
+	POSITION m_pos{ nullptr };
 
 public:
-	CPlaylist() = default;
+	explicit CPlaylist() = default;
 	~CPlaylist() = default;
 
-	POSITION Append(CPlaylistItem& item, const bool bParseDuration);
+	[[nodiscard]] POSITION Append(CPlaylistItem& item, const bool bParseDuration);
 
-	bool RemoveAll();
-	bool RemoveAt(POSITION pos);
+	[[nodiscard]] bool RemoveAll();
+	[[nodiscard]] bool RemoveAt(const POSITION pos);
 
 	void SortByName();
 	void SortByPath();
 	void SortById();
 	void Randomize();
 	void ReverseSort();
-	POSITION GetPos() const;
-	void SetPos(POSITION pos);
-	CPlaylistItem& GetNextWrap(POSITION& pos);
-	CPlaylistItem& GetPrevWrap(POSITION& pos);
+	[[nodiscard]] constexpr POSITION GetPos() const noexcept { return m_pos; }
+	void SetPos(const POSITION pos);
+	[[nodiscard]] CPlaylistItem& GetNextWrap(POSITION& pos);
+	[[nodiscard]] CPlaylistItem& GetPrevWrap(POSITION& pos);
 
 	void CalcCountFiles();
-	INT_PTR GetCountInternal();
-	POSITION Shuffle();
+	[[nodiscard]] INT_PTR GetCountInternal() const;
+	[[nodiscard]] POSITION Shuffle();
 
-	INT_PTR m_nFilesCount = -1;
+	INT_PTR m_nFilesCount{ -1 };
 
-	int m_nSelected_idx = INT_MAX;
-	int m_nFocused_idx = 0;
+	int m_nSelected_idx{ static_cast<int>(INT_MAX) };
+	int m_nFocused_idx{ 0 };
 
-	int m_nSelectedAudioTrack = -1;
-	int m_nSelectedSubtitleTrack = -1;
+	int m_nSelectedAudioTrack{ -1 };
+	int m_nSelectedSubtitleTrack{ -1 };
 };
 
 class OpenMediaData;
@@ -120,35 +124,35 @@ class CPlayerPlaylistBar : public CPlayerBar
 private:
 	enum {COL_NAME, COL_TIME};
 
-	CMainFrame* m_pMainFrame = nullptr;
+	CMainFrame* m_pMainFrame{ nullptr };
 
 	CImageList m_fakeImageList;
 	CPlayerListCtrl m_list;
 
-	int m_nTimeColWidth = 0;
+	int m_nTimeColWidth{ 0 };
 	void ResizeListColumn();
 
-	void AddItem(std::list<CString>& fns, CSubtitleItemList* subs);
-	void ParsePlayList(CString fn, CSubtitleItemList* subs, bool bCheck = true);
-	void ParsePlayList(std::list<CString>& fns, CSubtitleItemList* subs, bool bCheck = true);
+	void AddItem(std::list<CString>& fns, CSubtitleItemList* const subs);
+	void ParsePlayList(const CString fn, CSubtitleItemList* const subs, const bool bCheck = true);
+	void ParsePlayList(std::list<CString>& fns, CSubtitleItemList* const subs, const bool bCheck = true);
 	void ResolveLinkFiles(std::list<CString> &fns);
 
-	bool ParseMPCPlayList(const CString& fn);
-	bool SaveMPCPlayList(const CString& fn, const UINT e, const bool bRemovePath);
+	[[nodiscard]] bool ParseMPCPlayList(const CString& fn);
+	[[nodiscard]] bool SaveMPCPlayList(const CString& fn, const UINT e, const bool bRemovePath);
 
-	bool ParseM3UPlayList(CString fn);
-	bool ParseCUEPlayList(CString fn);
-	bool ParseASXPlayList(CString fn);
-	bool ParseDplPlayList(CString fn);
+	[[nodiscard]] bool ParseM3UPlayList(const CString fn);
+	[[nodiscard]] bool ParseCUEPlayList(const CString fn);
+	[[nodiscard]] bool ParseASXPlayList(const CString fn);
+	[[nodiscard]] bool ParseDplPlayList(const CString fn);
 
 	void SetupList();
 	void UpdateList();
-	void EnsureVisible(POSITION pos, bool bMatchPos = true);
-	int FindItem(POSITION pos);
-	POSITION FindPos(int i);
+	void EnsureVisible(const POSITION pos, const bool bMatchPos = true);
+	[[nodiscard]] int FindItem(const POSITION pos) const;
+	[[nodiscard]] POSITION FindPos(const int i) const;
 
 	CImageList* m_pDragImage;
-	BOOL m_bDragging = FALSE;
+	BOOL m_bDragging{ static_cast<BOOL>(FALSE) };
 	int m_nDragIndex;               // dragged item for which the mouse is dragged
 	std::vector<int> m_DragIndexes; // all selected dragged items
 	int m_nDropIndex;               // the position where dragged items will be moved
@@ -157,17 +161,17 @@ private:
 
 	void DropItemOnList();
 
-	bool m_bHiddenDueToFullscreen = false;
+	bool m_bHiddenDueToFullscreen{ false };
 
-	bool m_bVisible = false;
+	bool m_bVisible{ false };
 
 	CFont m_font;
 	void ScaleFontInternal();
 
-	bool m_bSingleElement = false;
+	bool m_bSingleElement{ false };
 
-	int m_tab_idx = -1;
-	int m_button_idx = -1;
+	int m_tab_idx{ -1 };
+	int m_button_idx{ -1 };
 
 #define WIDTH_TABBUTTON 20
 	enum PLAYLIST_TYPE : int {
@@ -200,18 +204,21 @@ private:
 	};
 
 	struct tab_t {
-		PLAYLIST_TYPE type = PL_BASIC; // playlist type
+		PLAYLIST_TYPE type{ PL_BASIC }; // playlist type
 		CString name;                  // playlist label
 		CString mpcpl_fn;              // playlist file name
 		CRect r;                       // layout
-		unsigned id = 0;               // unique id
-		WORD sort = 0;                 // sorted flag
+		unsigned id{ 0U };               // unique id
+		WORD sort{ 0U };                 // sorted flag
 
 		std::vector<file_data_t> directory;
 		std::vector<file_data_t> files;
 	};
 	std::vector<tab_t> m_tabs;
-	inline tab_t& GetCurTab() {
+	[[nodiscard]] inline tab_t& GetCurTab() {
+		return m_tabs[m_nCurPlayListIndex];
+	}
+	[[nodiscard]] inline const tab_t& GetCurTab() const {
 		return m_tabs[m_nCurPlayListIndex];
 	}
 
@@ -223,18 +230,18 @@ private:
 	struct tab_button_t {
 		CString name;
 		CRect r;
-		bool bVisible = false;
+		bool bVisible{ false };
 	};
-	tab_button_t m_tab_buttons[3] = {
+	std::array<tab_button_t, 3U> m_tab_buttons{{
 		{L"<"},
 		{L">"},
 		{L"::", {}, true}
-	};
+	}};
 
 	struct HICONDeleter {
 		void operator()(HICON icon) const noexcept {
 			if (icon) {
-				DestroyIcon(icon);
+				::DestroyIcon(icon);
 			}
 		}
 	};
@@ -248,33 +255,33 @@ private:
 	void TCalcLayout();
 	void TCalcREdit();
 	void TIndexHighighted();
-	void TTokenizer(const CString& strFields, LPCWSTR strDelimiters, std::vector<CString>& arFields);
+	void TTokenizer(const CString& strFields, const LPCWSTR strDelimiters, std::vector<CString>& arFields);
 	void TParseFolder(const CString& path);
 	void TFillPlaylist(const bool bFirst = false);
 	void TGetSettings();
 	void TSaveSettings();
 	void TSelectTab();
-	void TOnMenu(bool bUnderCurcor = false);
-	void TSetOffset(bool toRight = false);
-	void TEnsureVisible(int idx);
+	void TOnMenu(const bool bUnderCurcor = false);
+	void TSetOffset(const bool toRight = false);
+	void TEnsureVisible(const int idx);
 
-	bool bTMenuPopup = false;
+	bool bTMenuPopup{ false };
 
 	CRect m_rcTPage;
-	size_t m_cntOffset = 0;
+	std::size_t m_cntOffset{ 0U };
 
-	int m_nSearchBarHeight = 20;
+	int m_nSearchBarHeight{ 20 };
 	CColorEdit m_FilterEdit;
 
-	int TGetFirstVisible();
-	int TGetOffset();
-	int TGetPathType(const CString& path) const;
-	bool TNavigate();
-	bool TSelectFolder(const CString& path);
-	int TGetFocusedElement() const;
-	int m_iTFontSize = 0;
+	[[nodiscard]] int TGetFirstVisible();
+	[[nodiscard]] int TGetOffset();
+	[[nodiscard]] int TGetPathType(const CString& path) const;
+	[[nodiscard]] bool TNavigate();
+	[[nodiscard]] bool TSelectFolder(const CString& path);
+	[[nodiscard]] int TGetFocusedElement() const;
+	int m_iTFontSize{ 0 };
 
-	unsigned m_nCurPlaybackListId = 0;
+	unsigned m_nCurPlaybackListId{ 0U };
 	void CloseMedia() const;
 
 	COLORREF m_crBkBar;
@@ -308,26 +315,26 @@ private:
 	COLORREF m_crAvtiveItem3dRectTopLeft;
 	COLORREF m_crAvtiveItem3dRectBottomRight;
 
-	TRIVERTEX tvSelected[2];
-	TRIVERTEX tvNormal[2];
+	std::array<TRIVERTEX, 2U> tvSelected{};
+	std::array<TRIVERTEX, 2U> tvNormal{};
 
 public:
-	CPlayerPlaylistBar(CMainFrame* pMainFrame);
+	explicit CPlayerPlaylistBar(CMainFrame* const pMainFrame);
 	~CPlayerPlaylistBar();
 
-	BOOL Create(CWnd* pParentWnd, UINT defDockBarID);
+	[[nodiscard]] BOOL Create(CWnd* const pParentWnd, const UINT defDockBarID);
 
 	virtual void ReloadTranslatableResources();
 
-	virtual void LoadState(CFrameWnd *pParent);
+	virtual void LoadState(CFrameWnd * const pParent);
 	virtual void SaveState();
 
-	bool IsHiddenDueToFullscreen() const;
-	void SetHiddenDueToFullscreen(bool bHidenDueToFullscreen);
+	[[nodiscard]] constexpr bool IsHiddenDueToFullscreen() const noexcept { return m_bHiddenDueToFullscreen; }
+	void SetHiddenDueToFullscreen(const bool bHidenDueToFullscreen);
 
 	std::vector<CPlaylist*> m_pls;
-	size_t m_nCurPlayListIndex = 0;
-	CPlaylist& GetCurPlayList() const {
+	std::size_t m_nCurPlayListIndex{ 0U };
+	[[nodiscard]] CPlaylist& GetCurPlayList() const   {
 		return *m_pls[m_nCurPlayListIndex];
 	}
 #define curPlayList GetCurPlayList()
@@ -337,92 +344,92 @@ public:
 	void TDeleteAllPlaylists();
 	void TSaveAllPlaylists();
 
-	int GetCount(const bool bOnlyFiles = false);
-	int GetSelIdx();
-	void SetSelIdx(int i, bool bUpdatePos = false);
-	bool IsAtEnd();
-	bool GetCur(CPlaylistItem& pli);
-	CPlaylistItem* GetCur();
-	CString GetCurFileName();
-	bool SetNext();
-	bool SetPrev();
+	[[nodiscard]] int GetCount(const bool bOnlyFiles = false) const;
+	[[nodiscard]] int GetSelIdx() const;
+	void SetSelIdx(const int i, const bool bUpdatePos = false);
+	[[nodiscard]] bool IsAtEnd() const;
+	[[nodiscard]] bool GetCur(CPlaylistItem& pli) const;
+	[[nodiscard]] CPlaylistItem* GetCur();
+	[[nodiscard]] CString GetCurFileName() const;
+	[[nodiscard]] bool SetNext();
+	[[nodiscard]] bool SetPrev();
 	void SetFirstSelected();
 	void SetFirst();
 	void SetLast();
 	void SetCurValid(const bool bValid);
-	void SetCurTime(REFERENCE_TIME rt);
+	void SetCurTime(const REFERENCE_TIME rt);
 	void SetCurLabel(const CString& label);
 	void Randomize();
 
 	void Refresh();
-	bool Empty();
+	[[nodiscard]] bool Empty();
 	void RemoveMissingFiles();
 	void Remove(const std::vector<int>& items, const bool bDelete);
 
 	void Open(const CString& fn);
-	void Open(std::list<CString>& fns, const bool bMulti, CSubtitleItemList* subs = nullptr, bool bCheck = true);
+	void Open(std::list<CString>& fns, const bool bMulti, CSubtitleItemList* const subs = nullptr, const bool bCheck = true);
 	void Append(const CString& fn);
-	void Append(std::list<CString>& fns, const bool bMulti, CSubtitleItemList* subs = nullptr, bool bCheck = true);
+	void Append(std::list<CString>& fns, const bool bMulti, CSubtitleItemList* const subs = nullptr, const bool bCheck = true);
 	void Append(const CFileItemList& fis);
 
 	void Open(const CStringW& vdn, const CStringW& adn, const int vinput, const int vchannel, const int ainput);
 	void Append(const CStringW& vdn, const CStringW& adn, const int vinput, const int vchannel, const int ainput);
 
-	OpenMediaData* GetCurOMD(REFERENCE_TIME rtStart = INVALID_TIME);
+	[[nodiscard]] OpenMediaData* GetCurOMD(const REFERENCE_TIME rtStart = INVALID_TIME);
 
 	void LoadPlaylist(const CString& filename);
 	void SavePlaylist();
 
-	bool SelectFileInPlaylist(const CString& filename);
+	[[nodiscard]] bool SelectFileInPlaylist(const CString& filename);
 
 	void DropFiles(std::list<CString>& slFiles);
 
-	bool IsPlaylistVisible() const { return IsWindowVisible() || m_bVisible; }
-	CSize GetMinSize() const { return m_szFixedFloat; }
+	[[nodiscard]] bool IsPlaylistVisible() const   { return IsWindowVisible() || m_bVisible; }
+	[[nodiscard]] CSize GetMinSize() const noexcept { return m_szFixedFloat; }
 
 	void ScaleFont();
 
-	bool IsShuffle() const;
+	[[nodiscard]] bool IsShuffle() const;
 
 	void SelectDefaultPlaylist();
 
-	bool CheckAudioInCurrent(const CString& fn);
+	[[nodiscard]] bool CheckAudioInCurrent(const CString& fn);
 	void AddAudioToCurrent(const CString& fn);
 	void AddSubtitleToCurrent(const CString& fn);
 
 protected:
-	virtual BOOL PreCreateWindow(CREATESTRUCT& cs);
-	virtual BOOL PreTranslateMessage(MSG* pMsg);
+	[[nodiscard]] virtual BOOL PreCreateWindow(CREATESTRUCT& cs);
+	[[nodiscard]] virtual BOOL PreTranslateMessage(MSG* const pMsg);
 
-	virtual COLORREF ColorThemeRGB(const int iR, const int iG, const int iB) const;
-	virtual int ScaleX(const int x) const;
-	virtual int ScaleY(const int y) const;
+	[[nodiscard]] virtual COLORREF ColorThemeRGB(const int iR, const int iG, const int iB) const;
+	[[nodiscard]] virtual int ScaleX(const int x) const;
+	[[nodiscard]] virtual int ScaleY(const int y) const;
 
 	DECLARE_MESSAGE_MAP()
 
 public:
-	afx_msg void OnWindowPosChanged(WINDOWPOS* lpwndpos);
-	afx_msg void OnSize(UINT nType, int cx, int cy);
-	afx_msg void OnLvnKeyDown(NMHDR* pNMHDR, LRESULT* pResult);
-	afx_msg void OnNMDblclkList(NMHDR* pNMHDR, LRESULT* pResult);
+	afx_msg void OnWindowPosChanged(WINDOWPOS* const lpwndpos);
+	afx_msg void OnSize(const UINT nType, const int cx, const int cy);
+	afx_msg void OnLvnKeyDown(NMHDR* const pNMHDR, LRESULT* const pResult);
+	afx_msg void OnNMDblclkList(NMHDR* const pNMHDR, LRESULT* const pResult);
 	//afx_msg void OnLvnKeydownList(NMHDR* pNMHDR, LRESULT* pResult);
-	afx_msg void OnCustomdrawList(NMHDR* pNMHDR, LRESULT* pResult);
-	afx_msg void OnDrawItem(int nIDCtl, LPDRAWITEMSTRUCT lpDrawItemStruct);
-	afx_msg BOOL OnPlayPlay(UINT nID);
-	afx_msg void OnBeginDrag(NMHDR* pNMHDR, LRESULT* pResult);
-	afx_msg void OnMouseMove(UINT nFlags, CPoint point);
+	afx_msg void OnCustomdrawList(NMHDR* const pNMHDR, LRESULT* const pResult);
+	afx_msg void OnDrawItem(const int nIDCtl, const LPDRAWITEMSTRUCT lpDrawItemStruct);
+	afx_msg BOOL OnPlayPlay(const UINT nID);
+	afx_msg void OnBeginDrag(NMHDR* const pNMHDR, LRESULT* const pResult);
+	afx_msg void OnMouseMove(const UINT nFlags, const CPoint point);
 	afx_msg void OnMouseLeave();
 	afx_msg void OnPaint();
-	afx_msg void OnLButtonDblClk(UINT nFlags, CPoint point);
-	afx_msg void OnLButtonDown(UINT nFlags, CPoint point);
-	afx_msg void OnLButtonUp(UINT nFlags, CPoint point);
-	afx_msg BOOL OnToolTipNotify(UINT id, NMHDR* pNMHDR, LRESULT* pResult);
-	afx_msg void OnTimer(UINT_PTR nIDEvent);
-	afx_msg void OnContextMenu(CWnd* /*pWnd*/, CPoint /*point*/);
-	afx_msg void OnLvnBeginlabeleditList(NMHDR* pNMHDR, LRESULT* pResult);
-	afx_msg void OnLvnEndlabeleditList(NMHDR* pNMHDR, LRESULT* pResult);
-	afx_msg void OnMeasureItem(int nIDCtl, LPMEASUREITEMSTRUCT lpMeasureItemStruct);
-	afx_msg void OnSetFocus(CWnd* pOldWnd);
+	afx_msg void OnLButtonDblClk(const UINT nFlags, const CPoint point);
+	afx_msg void OnLButtonDown(const UINT nFlags, const CPoint point);
+	afx_msg void OnLButtonUp(const UINT nFlags, const CPoint point);
+	afx_msg BOOL OnToolTipNotify(const UINT id, NMHDR* const pNMHDR, LRESULT* const pResult);
+	afx_msg void OnTimer(const UINT_PTR nIDEvent);
+	afx_msg void OnContextMenu([[maybe_unused]] CWnd* const pWnd, [[maybe_unused]] CPoint point);
+	afx_msg void OnLvnBeginlabeleditList(NMHDR* const pNMHDR, LRESULT* const pResult);
+	afx_msg void OnLvnEndlabeleditList(NMHDR* const pNMHDR, LRESULT* const pResult);
+	afx_msg void OnMeasureItem(const int nIDCtl, const LPMEASUREITEMSTRUCT lpMeasureItemStruct);
+	afx_msg void OnSetFocus(CWnd* const pOldWnd);
 
 	virtual void Invalidate() { m_list.Invalidate(); }
 
@@ -430,6 +437,6 @@ public:
 protected:
 	void CopyToClipboard();
 
-	bool m_bDrawDragImage = false;
-	bool m_bEdit = false;
+	bool m_bDrawDragImage{ false };
+	bool m_bEdit{ false };
 };

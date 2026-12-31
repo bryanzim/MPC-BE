@@ -40,25 +40,25 @@ private:
 	CComboBox m_cbDigitalNetworkProvider;
 	CComboBox m_cbDigitalTuner;
 	CComboBox m_cbDigitalReceiver;
-	int m_iDefaultDevice = 0;
+	int m_iDefaultDevice{ 0 };
 
 public:
-	CPPageCapture();
+	explicit CPPageCapture();
 	virtual ~CPPageCapture();
 
 	enum { IDD = IDD_PPAGECAPTURE };
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL OnInitDialog();
-	virtual BOOL OnApply();
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL OnInitDialog();
+	[[nodiscard]] virtual BOOL OnApply();
 
 	void FindAnalogDevices();
 	void FindDigitalDevices();
 
 	DECLARE_MESSAGE_MAP()
 
-	afx_msg void OnUpdateAnalog(CCmdUI* pCmdUI);
-	afx_msg void OnUpdateDigital(CCmdUI* pCmdUI);
-	afx_msg void OnUpdateDigitalReciver(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateAnalog(CCmdUI* const pCmdUI);
+	afx_msg void OnUpdateDigital(CCmdUI* const pCmdUI);
+	afx_msg void OnUpdateDigitalReciver(CCmdUI* const pCmdUI);
 };

@@ -21,6 +21,9 @@
 
 #pragma once
 
+#include <cstddef>
+
+
 #include "FGFilter.h"
 #include "BaseGraph.h"
 
@@ -43,8 +46,8 @@ public:
 	class CStreamPath : public std::list<path_t>
 	{
 	public:
-		void Append(IBaseFilter* pBF, IPin* pPin);
-		bool Compare(const CStreamPath& path);
+		void Append(IBaseFilter* const pBF, IPin* const pPin);
+		[[nodiscard]] bool Compare(const CStreamPath& path);
 	};
 
 	class CStreamDeadEnd : public CStreamPath
@@ -55,7 +58,7 @@ public:
 
 private:
 	CComPtr<IUnknown> m_pUnkInner;
-	DWORD m_dwRegister = 0;
+	DWORD m_dwRegister{ 0U };
 
 	CStreamPath m_streampath;
 	std::vector<std::unique_ptr<CStreamDeadEnd>> m_deadends;
@@ -65,65 +68,65 @@ protected:
 	std::list<CComQIPtr<IUnknown, &IID_IUnknown>> m_pUnks;
 	std::list<CFGFilter*> m_source, m_transform, m_override;
 
-	bool CheckBytes(HANDLE hFile, CString chkbytes);
-	bool CheckBytes(PBYTE buf, DWORD size, CString chkbytes);
+	[[nodiscard]] bool CheckBytes(const HANDLE hFile, const CString chkbytes);
+	[[nodiscard]] bool CheckBytes(const PBYTE buf, const DWORD size, const CString chkbytes);
 
-	HRESULT EnumSourceFilters(LPCWSTR lpcwstrFileName, CFGFilterList& fl);
-	HRESULT AddSourceFilterInternal(CFGFilter* pFGF, LPCWSTR lpcwstrFileName, LPCWSTR lpcwstrFilterName, IBaseFilter** ppBF);
-	HRESULT ConnectInternal(IPin* pPinOut, IPin* pPinIn, bool bContinueRender);
+	[[nodiscard]] HRESULT EnumSourceFilters(const LPCWSTR lpcwstrFileName, CFGFilterList& fl);
+	[[nodiscard]] HRESULT AddSourceFilterInternal(CFGFilter* const pFGF, const LPCWSTR lpcwstrFileName, const LPCWSTR lpcwstrFilterName, IBaseFilter** const ppBF);
+	[[nodiscard]] HRESULT ConnectInternal(IPin* const pPinOut, IPin* const pPinIn, const bool bContinueRender);
 
 	// IFilterGraph
 
-	STDMETHODIMP AddFilter(IBaseFilter* pFilter, LPCWSTR pName);
-	STDMETHODIMP RemoveFilter(IBaseFilter* pFilter);
-	STDMETHODIMP EnumFilters(IEnumFilters** ppEnum);
-	STDMETHODIMP FindFilterByName(LPCWSTR pName, IBaseFilter** ppFilter);
-	STDMETHODIMP ConnectDirect(IPin* pPinOut, IPin* pPinIn, const AM_MEDIA_TYPE* pmt);
-	STDMETHODIMP Reconnect(IPin* ppin);
-	STDMETHODIMP Disconnect(IPin* ppin);
-	STDMETHODIMP SetDefaultSyncSource();
+	[[nodiscard]] STDMETHODIMP AddFilter(IBaseFilter* const pFilter, const LPCWSTR pName);
+	[[nodiscard]] STDMETHODIMP RemoveFilter(IBaseFilter* const pFilter);
+	[[nodiscard]] STDMETHODIMP EnumFilters(IEnumFilters** const ppEnum);
+	[[nodiscard]] STDMETHODIMP FindFilterByName(const LPCWSTR pName, IBaseFilter** const ppFilter);
+	[[nodiscard]] STDMETHODIMP ConnectDirect(IPin* const pPinOut, IPin* const pPinIn, const AM_MEDIA_TYPE* const pmt);
+	[[nodiscard]] STDMETHODIMP Reconnect(IPin* const ppin);
+	[[nodiscard]] STDMETHODIMP Disconnect(IPin* const ppin);
+	[[nodiscard]] STDMETHODIMP SetDefaultSyncSource();
 
 	// IGraphBuilder
 
-	STDMETHODIMP Connect(IPin* pPinOut, IPin* pPinIn);
-	STDMETHODIMP Render(IPin* pPinOut);
-	STDMETHODIMP RenderFile(LPCWSTR lpcwstrFile, LPCWSTR lpcwstrPlayList);
-	STDMETHODIMP AddSourceFilter(LPCWSTR lpcwstrFileName, LPCWSTR lpcwstrFilterName, IBaseFilter** ppFilter);
-	STDMETHODIMP SetLogFile(DWORD_PTR hFile);
-	STDMETHODIMP Abort();
-	STDMETHODIMP ShouldOperationContinue();
+	[[nodiscard]] STDMETHODIMP Connect(IPin* const pPinOut, IPin* const pPinIn);
+	[[nodiscard]] STDMETHODIMP Render(IPin* const pPinOut);
+	[[nodiscard]] STDMETHODIMP RenderFile(const LPCWSTR lpcwstrFile, const LPCWSTR lpcwstrPlayList);
+	[[nodiscard]] STDMETHODIMP AddSourceFilter(const LPCWSTR lpcwstrFileName, const LPCWSTR lpcwstrFilterName, IBaseFilter** const ppFilter);
+	[[nodiscard]] STDMETHODIMP SetLogFile(const DWORD_PTR hFile);
+	[[nodiscard]] STDMETHODIMP Abort();
+	[[nodiscard]] STDMETHODIMP ShouldOperationContinue();
 
 	// IFilterGraph2
 
-	STDMETHODIMP AddSourceFilterForMoniker(IMoniker* pMoniker, IBindCtx* pCtx, LPCWSTR lpcwstrFilterName, IBaseFilter** ppFilter);
-	STDMETHODIMP ReconnectEx(IPin* ppin, const AM_MEDIA_TYPE* pmt);
-	STDMETHODIMP RenderEx(IPin* pPinOut, DWORD dwFlags, DWORD* pvContext);
+	[[nodiscard]] STDMETHODIMP AddSourceFilterForMoniker(IMoniker* const pMoniker, IBindCtx* const pCtx, const LPCWSTR lpcwstrFilterName, IBaseFilter** const ppFilter);
+	[[nodiscard]] STDMETHODIMP ReconnectEx(IPin* const ppin, const AM_MEDIA_TYPE* const pmt);
+	[[nodiscard]] STDMETHODIMP RenderEx(IPin* const pPinOut, const DWORD dwFlags, DWORD* const pvContext);
 
 	// IGraphBuilder2
 
-	STDMETHODIMP IsPinDirection(IPin* pPin, PIN_DIRECTION dir);
-	STDMETHODIMP IsPinConnected(IPin* pPin);
-	STDMETHODIMP ConnectFilter(IBaseFilter* pBF, IPin* pPinIn);
-	STDMETHODIMP ConnectFilter(IPin* pPinOut, IBaseFilter* pBF);
-	STDMETHODIMP ConnectFilterDirect(IPin* pPinOut, IBaseFilter* pBF, const AM_MEDIA_TYPE* pmt);
-	STDMETHODIMP NukeDownstream(IUnknown* pUnk);
-	STDMETHODIMP FindInterface(REFIID iid, void** ppv, BOOL bRemove);
-	STDMETHODIMP AddToROT();
-	STDMETHODIMP RemoveFromROT();
+	[[nodiscard]] STDMETHODIMP IsPinDirection(IPin* const pPin, const PIN_DIRECTION dir);
+	[[nodiscard]] STDMETHODIMP IsPinConnected(IPin* const pPin);
+	[[nodiscard]] STDMETHODIMP ConnectFilter(IBaseFilter* const pBF, IPin* const pPinIn);
+	[[nodiscard]] STDMETHODIMP ConnectFilter(IPin* const pPinOut, IBaseFilter* const pBF);
+	[[nodiscard]] STDMETHODIMP ConnectFilterDirect(IPin* const pPinOut, IBaseFilter* const pBF, const AM_MEDIA_TYPE* const pmt);
+	[[nodiscard]] STDMETHODIMP NukeDownstream(IUnknown* const pUnk);
+	[[nodiscard]] STDMETHODIMP FindInterface(REFIID iid, void** const ppv, const BOOL bRemove);
+	[[nodiscard]] STDMETHODIMP AddToROT();
+	[[nodiscard]] STDMETHODIMP RemoveFromROT();
 
 	// IGraphBuilderDeadEnd
 
-	STDMETHODIMP_(size_t) GetCount();
-	STDMETHODIMP GetDeadEnd(int iIndex, std::list<CStringW>& path, std::list<CMediaType>& mts);
+	[[nodiscard]] STDMETHODIMP_(std::size_t) GetCount();
+	[[nodiscard]] STDMETHODIMP GetDeadEnd(const int iIndex, std::list<CStringW>& path, std::list<CMediaType>& mts);
 
 	// IGraphBuilderSub
-	STDMETHODIMP RenderSubFile(LPCWSTR lpcwstrFile);
+	[[nodiscard]] STDMETHODIMP RenderSubFile(const LPCWSTR lpcwstrFile);
 
 	// IGraphBuilderAudio
-	STDMETHODIMP RenderAudioFile(LPCWSTR lpcwstrFile);
+	[[nodiscard]] STDMETHODIMP RenderAudioFile(const LPCWSTR lpcwstrFile);
 
-	BOOL m_bOnlySub = FALSE;
-	BOOL m_bOnlyAudio = FALSE;
+	BOOL m_bOnlySub{ static_cast<BOOL>(FALSE) };
+	BOOL m_bOnlyAudio{ static_cast<BOOL>(FALSE) };
 	CStringW m_userAgent;
 	CStringW m_referrer; // not used
 
@@ -131,20 +134,20 @@ protected:
 	HWND m_hWnd;
 
 	//
-	HRESULT ConnectFilterDirect(IPin* pPinOut, CFGFilter* pFGF);
+	[[nodiscard]] HRESULT ConnectFilterDirect(IPin* const pPinOut, CFGFilter* const pFGF);
 
 	bool m_bIsPreview;
 	std::vector<CStringW> m_AudioRenderers;
 
-	bool m_bOpeningAborted = false;
+	bool m_bOpeningAborted{ false };
 	std::mutex m_mutexRender;
 
 public:
-	CFGManager(LPCWSTR pName, LPUNKNOWN pUnk, HWND hWnd = 0, bool IsPreview = false);
+	CFGManager(const LPCWSTR pName, const LPUNKNOWN pUnk, const HWND hWnd = 0, const bool IsPreview = false);
 	virtual ~CFGManager();
 
 	DECLARE_IUNKNOWN;
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 };
 
 class CFGManagerCustom : public CFGManager
@@ -152,10 +155,10 @@ class CFGManagerCustom : public CFGManager
 public:
 	// IFilterGraph
 
-	STDMETHODIMP AddFilter(IBaseFilter* pFilter, LPCWSTR pName) override;
+	[[nodiscard]] STDMETHODIMP AddFilter(IBaseFilter* const pFilter, const LPCWSTR pName)override;
 
 public:
-	CFGManagerCustom(LPCWSTR pName, LPUNKNOWN pUnk, HWND hWnd = 0, bool IsPreview = false);
+	CFGManagerCustom(const LPCWSTR pName, const LPUNKNOWN pUnk, const HWND hWnd = 0, const bool IsPreview = false);
 };
 
 class CFGManagerPlayer : public CFGManagerCustom
@@ -163,13 +166,13 @@ class CFGManagerPlayer : public CFGManagerCustom
 protected:
 	// IFilterGraph
 
-	STDMETHODIMP ConnectDirect(IPin* pPinOut, IPin* pPinIn, const AM_MEDIA_TYPE* pmt) override;
+	[[nodiscard]] STDMETHODIMP ConnectDirect(IPin* const pPinOut, IPin* const pPinIn, const AM_MEDIA_TYPE* const pmt)override;
 
 public:
-	CFGManagerPlayer(LPCWSTR pName, LPUNKNOWN pUnk, HWND hWnd, int preview = 0);
+	CFGManagerPlayer(const LPCWSTR pName, const LPUNKNOWN pUnk, const HWND hWnd, const int preview = 0);
 
-	void SetUserAgent(CStringW useragent) { m_userAgent = useragent; };
-	void SetReferrer(CStringW referrer) { m_referrer = referrer; };
+	void SetUserAgent(const CStringW useragent) { m_userAgent = useragent; };
+	void SetReferrer(const CStringW referrer) { m_referrer = referrer; };
 };
 
 class CFGManagerDVD : public CFGManagerPlayer
@@ -177,23 +180,23 @@ class CFGManagerDVD : public CFGManagerPlayer
 protected:
 	// IGraphBuilder
 
-	STDMETHODIMP RenderFile(LPCWSTR lpcwstrFile, LPCWSTR lpcwstrPlayList) override;
-	STDMETHODIMP AddSourceFilter(LPCWSTR lpcwstrFileName, LPCWSTR lpcwstrFilterName, IBaseFilter** ppFilter) override;
+	[[nodiscard]] STDMETHODIMP RenderFile(const LPCWSTR lpcwstrFile, const LPCWSTR lpcwstrPlayList)override;
+	[[nodiscard]] STDMETHODIMP AddSourceFilter(const LPCWSTR lpcwstrFileName, const LPCWSTR lpcwstrFilterName, IBaseFilter** const ppFilter)override;
 
 public:
-	CFGManagerDVD(LPCWSTR pName, LPUNKNOWN pUnk, HWND hWnd, bool IsPreview = false);
+	CFGManagerDVD(const LPCWSTR pName, const LPUNKNOWN pUnk, const HWND hWnd, const bool IsPreview = false);
 };
 
 class CFGManagerCapture : public CFGManagerPlayer
 {
 public:
-	CFGManagerCapture(LPCWSTR pName, LPUNKNOWN pUnk, HWND hWnd);
+	CFGManagerCapture(const LPCWSTR pName, const LPUNKNOWN pUnk, const HWND hWnd);
 };
 
 class CFGManagerMuxer : public CFGManagerCustom
 {
 public:
-	CFGManagerMuxer(LPCWSTR pName, LPUNKNOWN pUnk);
+	CFGManagerMuxer(const LPCWSTR pName, const LPUNKNOWN pUnk);
 };
 
 //
@@ -204,9 +207,9 @@ protected:
 	CComPtr<IUnknown> m_pUnkInner;
 
 public:
-	CFGAggregator(const CLSID& clsid, LPCWSTR pName, LPUNKNOWN pUnk, HRESULT& hr);
+	CFGAggregator(const CLSID& clsid, const LPCWSTR pName, const LPUNKNOWN pUnk, HRESULT& hr);
 	virtual ~CFGAggregator();
 
 	DECLARE_IUNKNOWN;
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 };

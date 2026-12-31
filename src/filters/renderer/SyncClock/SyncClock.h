@@ -28,10 +28,10 @@ class CSyncClock: public CBaseReferenceClock
 {
 	friend class CSyncClockFilter;
 public:
-	CSyncClock(LPUNKNOWN pUnk, HRESULT *phr);
+	CSyncClock(const LPUNKNOWN pUnk, HRESULT * const phr);
 
-	REFERENCE_TIME GetPrivateTime();
-	IUnknown * pUnk() {
+	[[nodiscard]] REFERENCE_TIME GetPrivateTime();
+	[[nodiscard]] IUnknown * pUnk() {
 		return static_cast<IUnknown*>(static_cast<IReferenceClock*>(this));
 	}
 	DOUBLE adjustment; // For adjusting speed temporarily
@@ -44,28 +44,28 @@ private:
 	CCritSec m_csClock;
 	IReferenceClock * m_pCurrentRefClock;
 	IReferenceClock * m_pPrevRefClock;
-	REFERENCE_TIME GetTicks100ns();
+	[[nodiscard]] REFERENCE_TIME GetTicks100ns() const;
 };
 
 class __declspec(uuid("57797fe5-ee9b-4408-98a9-20b134e7e8f0"))
 	CSyncClockFilter: public ISyncClock, public CBaseFilter
 {
 public:
-	CSyncClockFilter(LPUNKNOWN pUnk, HRESULT *phr);
+	CSyncClockFilter(const LPUNKNOWN pUnk, HRESULT * const phr);
 	virtual ~CSyncClockFilter();
 
 	DECLARE_IUNKNOWN
-	STDMETHODIMP NonDelegatingQueryInterface( REFIID riid, void ** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface( REFIID riid, void** const ppv);
 
 	// ISyncClock
-	STDMETHODIMP AdjustClock(DOUBLE adjustment);
-	STDMETHODIMP SetBias(DOUBLE bias);
-	STDMETHODIMP GetBias(DOUBLE *bias);
-	STDMETHODIMP GetStartTime(REFERENCE_TIME *startTime);
+	[[nodiscard]] STDMETHODIMP AdjustClock(const DOUBLE adjustment);
+	[[nodiscard]] STDMETHODIMP SetBias(const DOUBLE bias);
+	[[nodiscard]] STDMETHODIMP GetBias(DOUBLE * const bias);
+	[[nodiscard]] STDMETHODIMP GetStartTime(REFERENCE_TIME * const startTime);
 
 	//  CBaseFilter methods
-	int GetPinCount();
-	CBasePin* GetPin(int iPin);
+	[[nodiscard]] int GetPinCount();
+	[[nodiscard]] CBasePin* GetPin(const int iPin);
 
 private:
 	CSyncClock m_Clock;

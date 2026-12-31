@@ -19,6 +19,12 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cstdint>
+#include <cstddef>
+
 #include "AudioFile.h"
 #include "AIFFFile.h"
 #include "AMRFile.h"
@@ -45,9 +51,8 @@ CAudioFile::~CAudioFile()
 	m_pFile = nullptr;
 }
 
-CAudioFile* CAudioFile::CreateFilter(CBaseSplitterFile* pFile)
-{
-	CAudioFile* pAudioFile = nullptr;
+[[nodiscard]] CAudioFile* CAudioFile::CreateFilter(CBaseSplitterFile* const pFile){
+	CAudioFile* pAudioFile{ nullptr };
 	pFile->Seek(0);
 
 	union {
@@ -58,7 +63,7 @@ CAudioFile* CAudioFile::CreateFilter(CBaseSplitterFile* pFile)
 		return nullptr;
 	}
 
-	const int id3v2_size = id3v2_match_len(data.b);
+	const int id3v2_size{ static_cast<int>(id3v2_match_len(data.b)) };
 	if (id3v2_size) {
 		// skip ID3V2 metadata
 		pFile->Seek(id3v2_size);
@@ -67,7 +72,7 @@ CAudioFile* CAudioFile::CreateFilter(CBaseSplitterFile* pFile)
 		}
 	}
 
-	const DWORD& id = data.dw[0];
+	const DWORD& id{ data.dw[0] };
 
 	if (id == FCC('MAC ')) {
 		pAudioFile = DNew CAPEFile();
@@ -81,25 +86,25 @@ CAudioFile* CAudioFile::CreateFilter(CBaseSplitterFile* pFile)
 	else if (id == FCC('wvpk')) {
 		pAudioFile = DNew CWavPackFile();
 	}
-	else if (memcmp(&data, AMR_header, 6) == 0 || memcmp(&data, AMRWB_header, 9) == 0) {
+	else if ((std::memcmp(&data, AMR_header.data(), AMR_header.size()) == 0) || (std::memcmp(&data, AMRWB_header.data(), AMRWB_header.size()) == 0)) {
 		pAudioFile = DNew CAMRFile();
 	}
-	else if (id == FCC('RIFF') && data.dw[2] == FCC('WAVE')) {
+	else if ((id == FCC('RIFF')) && (data.dw[2] == FCC('WAVE'))) {
 		pAudioFile = DNew CWAVFile();
 	}
-	else if (memcmp(&data, w64_guid_riff, 16) == 0 && memcmp(&data.b[24], w64_guid_wave, 16) == 0) {
+	else if ((std::memcmp(&data, w64_guid_riff.data(), w64_guid_riff.size()) == 0) && (std::memcmp(&data.b[24], w64_guid_wave.data(), w64_guid_wave.size()) == 0)) {
 		pAudioFile = DNew CWave64File();
 	}
-	else if (id == FCC('RF64') && data.dw[2] == FCC('WAVE') && data.dw[3] == FCC('ds64')) {
+	else if ((id == FCC('RF64')) && (data.dw[2] == FCC('WAVE')) && (data.dw[3] == FCC('ds64'))) {
 		pAudioFile = DNew CRF64File();
 	}
-	else if (memcmp(&data, chk_DTSHDHDR, 8) == 0) {
+	else if (std::memcmp(&data, chk_DTSHDHDR.data(), chk_DTSHDHDR.size()) == 0) {
 		pAudioFile = DNew CDTSHDFile();
 	}
-	else if (id == FCC('FRM8') && data.dw[3] == FCC('DSD ')) {
+	else if ((id == FCC('FRM8')) && (data.dw[3] == FCC('DSD '))) {
 		pAudioFile = DNew CDFFFile();
 	}
-	else if (id == FCC('DSD ') && data.b[4] == 0x1C) {
+	else if ((id == FCC('DSD ')) && (data.b[4] == 0x1C)) {
 		pAudioFile = DNew CDSFFile();
 	}
 	else if (id == FCC('MPCK')) {
@@ -111,7 +116,7 @@ CAudioFile* CAudioFile::CreateFilter(CBaseSplitterFile* pFile)
 	else if (id == FCC('fLaC')) {
 		pAudioFile = DNew CFLACFile();
 	}
-	else if (id == FCC('FORM') && (data.dw[2] == FCC('AIFF') || data.dw[2] == FCC('AIFC'))) {
+	else if ((id == FCC('FORM')) && ((data.dw[2] == FCC('AIFF')) || (data.dw[2] == FCC('AIFC')))) {
 		pAudioFile = DNew CAIFFFile();
 	}
 	else {
@@ -124,14 +129,14 @@ CAudioFile* CAudioFile::CreateFilter(CBaseSplitterFile* pFile)
 	}
 
 	if (pFile->IsStreaming()) {
-		auto wavFile = dynamic_cast<CWAVFile*>(pAudioFile);
+		const auto wavFile{ dynamic_cast<CWAVFile*>(pAudioFile) };
 		if (!wavFile) {
 			SAFE_DELETE(pAudioFile);
 			return nullptr;
 		}
 	}
 
-	if (id3v2_size && pFile->IsRandomAccess()) {
+	if (id3v2_size && (pFile->IsRandomAccess())) {
 		pFile->Seek(0);
 		pAudioFile->ReadID3Tag(id3v2_size);
 	}
@@ -139,8 +144,7 @@ CAudioFile* CAudioFile::CreateFilter(CBaseSplitterFile* pFile)
 	return pAudioFile;
 }
 
-bool CAudioFile::SetMediaType(CMediaType& mt)
-{
+[[nodiscard]] bool CAudioFile::SetMediaType(CMediaType& mt) {
 	mt.majortype			= MEDIATYPE_Audio;
 	mt.formattype			= FORMAT_WaveFormatEx;
 	mt.subtype				= m_subtype;
@@ -151,7 +155,7 @@ bool CAudioFile::SetMediaType(CMediaType& mt)
 		m_block_align_samples = 1;
 	}
 
-	WAVEFORMATEX* wfe		= (WAVEFORMATEX*)mt.AllocFormatBuffer(sizeof(WAVEFORMATEX) + m_extradata.Bytes());
+	WAVEFORMATEX* const wfe{ reinterpret_cast<WAVEFORMATEX*>(mt.AllocFormatBuffer(sizeof(WAVEFORMATEX) + m_extradata.Bytes())) };
 	wfe->wFormatTag			= m_wFormatTag;
 	wfe->nChannels			= m_channels;
 	wfe->nSamplesPerSec		= m_samplerate;
@@ -159,7 +163,7 @@ bool CAudioFile::SetMediaType(CMediaType& mt)
 	wfe->nBlockAlign		= m_block_align;
 	wfe->nAvgBytesPerSec	= m_block_align * m_samplerate / m_block_align_samples;
 	wfe->cbSize				= static_cast<WORD>(m_extradata.Bytes());
-	memcpy(wfe + 1, m_extradata.Data(), m_extradata.Bytes());
+	std::memcpy(wfe + 1, m_extradata.Data(), m_extradata.Bytes());
 
 	if (!m_nAvgBytesPerSec) {
 		m_nAvgBytesPerSec	= wfe->nAvgBytesPerSec;
@@ -168,8 +172,7 @@ bool CAudioFile::SetMediaType(CMediaType& mt)
 	return true;
 }
 
-void CAudioFile::SetProperties(IBaseFilter* pBF)
-{
+void CAudioFile::SetProperties(IBaseFilter* const pBF){
 	if (m_pAPETag) {
 		SetAPETagProperties(pBF, m_pAPETag.get());
 	}
@@ -179,23 +182,22 @@ void CAudioFile::SetProperties(IBaseFilter* pBF)
 	}
 }
 
-bool CAudioFile::ReadApeTag(size_t& size)
-{
+[[nodiscard]] bool CAudioFile::ReadApeTag(std::size_t& size) {
 	size = 0;
-	const auto end_pos = m_endpos ? m_endpos : m_pFile->GetLength();
+	const auto end_pos{ m_endpos ? m_endpos : m_pFile->GetLength() };
 
 	if (end_pos > APE_TAG_FOOTER_BYTES) {
-		BYTE buf[APE_TAG_FOOTER_BYTES] = {};
+		std::array<BYTE, APE_TAG_FOOTER_BYTES> buf{};
 		m_pFile->Seek(end_pos - APE_TAG_FOOTER_BYTES);
-		if (m_pFile->ByteRead(buf, APE_TAG_FOOTER_BYTES) == S_OK) {
+		if (m_pFile->ByteRead(buf.data(), APE_TAG_FOOTER_BYTES) == S_OK) {
 			m_pAPETag.reset(DNew CAPETag);
 
-			if (m_pAPETag->ReadFooter(buf, APE_TAG_FOOTER_BYTES) && m_pAPETag->GetTagSize()) {
+			if ((m_pAPETag->ReadFooter(buf.data(), APE_TAG_FOOTER_BYTES)) && (m_pAPETag->GetTagSize())) {
 				size = m_pAPETag->GetTagSize();
-				if (size < (size_t)end_pos) {
+				if (size < static_cast<std::size_t>(end_pos)) {
 					m_pFile->Seek(end_pos - size);
-					std::unique_ptr<BYTE[]> ptr(new(std::nothrow) BYTE[size]);
-					if (ptr && m_pFile->ByteRead(ptr.get(), size) == S_OK) {
+					const std::unique_ptr<BYTE[]> ptr{new(std::nothrow) BYTE[size]};
+					if (ptr && (m_pFile->ByteRead(ptr.get(), size) == S_OK)) {
 						m_pAPETag->ReadTags(ptr.get(), size);
 					}
 				}
@@ -212,30 +214,29 @@ bool CAudioFile::ReadApeTag(size_t& size)
 	return false;
 }
 
-bool CAudioFile::ReadID3Tag(const int64_t size)
-{
+[[nodiscard]] bool CAudioFile::ReadID3Tag(const std::int64_t size) {
 	if (size < 10) {
 		return false;
 	}
 
 	struct {
 		char tag[3];
-		uint8_t major;
-		uint8_t revision;
-		uint8_t flags;
-		uint8_t tagsize[4];
+		std::uint8_t major;
+		std::uint8_t revision;
+		std::uint8_t flags;
+		std::uint8_t tagsize[4];
 	} h;
 
 	if (m_pFile->ByteRead(&h, sizeof(h)) != S_OK) {
 		return false;
 	}
 
-	if (h.tag[0] == 'I' && h.tag[1] == 'D' && h.tag[2] == '3' && h.major <= 4) {
-		int tagsize = hexdec2uint(_byteswap_ulong(GETU32(h.tagsize)));
+	if ((h.tag[0] == 'I') && (h.tag[1] == 'D') && (h.tag[2] == '3') && (h.major <= 4)) {
+		const int tagsize{ static_cast<int>(hexdec2uint(_byteswap_ulong(GETU32(h.tagsize)))) };
 
 		if (size >= tagsize + 10) {
-			std::unique_ptr<BYTE[]> ptr(new(std::nothrow) BYTE[tagsize]);
-			if (ptr && m_pFile->ByteRead(ptr.get(), tagsize) == S_OK) {
+			const std::unique_ptr<BYTE[]> ptr{new(std::nothrow) BYTE[tagsize]};
+			if (ptr && (m_pFile->ByteRead(ptr.get(), tagsize) == S_OK)) {
 				m_pID3Tag.reset(DNew CID3Tag(h.major, h.flags));
 				m_pID3Tag->ReadTagsV2(ptr.get(), tagsize);
 

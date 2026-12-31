@@ -24,10 +24,10 @@
 class CFilterApp : public CWinApp
 {
 public:
-	CFilterApp();
+	explicit CFilterApp();
 
-	BOOL InitInstance();
-	BOOL ExitInstance();
+	[[nodiscard]] BOOL InitInstance();
+	[[nodiscard]] BOOL ExitInstance();
 
 	DECLARE_MESSAGE_MAP()
 };

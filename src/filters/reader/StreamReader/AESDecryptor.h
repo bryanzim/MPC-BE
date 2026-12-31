@@ -1,3 +1,5 @@
+#include <cstddef>
+
 /*
  * (C) 2022 see Authors.txt
  *
@@ -28,31 +30,31 @@ class CAESDecryptor final
 {
 	struct HeapAllocDeleter {
 		void operator()(LPVOID lpMem) {
-			HeapFree(GetProcessHeap(), 0, lpMem);
+			::HeapFree(::GetProcessHeap(), 0, lpMem);
 		}
 	};
 	using uniqueHeapPtr = std::unique_ptr<UCHAR, HeapAllocDeleter>;
 
-	bool m_bReadyDecrypt = {};
-	BCRYPT_ALG_HANDLE m_hAesAlg = nullptr;
+	bool m_bReadyDecrypt{};
+	BCRYPT_ALG_HANDLE m_hAesAlg{ nullptr };
 
 	uniqueHeapPtr m_pKeyObject;
 	uniqueHeapPtr m_pIV;
 
-	ULONG m_BlockLen = {};
-	BCRYPT_KEY_HANDLE m_hKey = nullptr;
+	ULONG m_BlockLen{};
+	BCRYPT_KEY_HANDLE m_hKey{ nullptr };
 
 public:
-	constexpr static size_t AESBLOCKSIZE = 16;
+	static constexpr std::size_t AESBLOCKSIZE{ 16U };
 
-	CAESDecryptor();
+	explicit CAESDecryptor();
 	~CAESDecryptor();
 
-	[[nodiscard]] bool SetKey(const BYTE* key, size_t keySize, const BYTE* iv, size_t ivSize);
-	[[nodiscard]] bool Decrypt(const BYTE* encryptedData, size_t encryptedSize, BYTE* decryptedData, size_t& decryptedSize, bool bPadding);
+	[[nodiscard]] bool SetKey(const BYTE* const key, const std::size_t keySize, const BYTE* const iv, const std::size_t ivSize);
+	[[nodiscard]] bool Decrypt(const BYTE* const encryptedData, const std::size_t encryptedSize, BYTE* const decryptedData, std::size_t& decryptedSize, const bool bPadding);
 
-	[[nodiscard]] bool IsInitialized() const { return m_hAesAlg != nullptr; }
-	[[nodiscard]] bool IsReadyDecrypt() const { return m_bReadyDecrypt; }
+	[[nodiscard]] constexpr bool IsInitialized() const   noexcept { return m_hAesAlg != nullptr; }
+	[[nodiscard]] constexpr bool IsReadyDecrypt() const noexcept { return m_bReadyDecrypt; }
 };
 
 #endif

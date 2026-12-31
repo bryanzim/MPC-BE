@@ -20,17 +20,20 @@
 
 #pragma once
 
+#include <cstddef>
+
+
 class CMemUsage
 {
 public:
-	CMemUsage() { GetUsage(); };
+	explicit CMemUsage() { GetUsage(); };
 
-	const size_t GetUsage();
+	[[nodiscard]] const std::size_t GetUsage();
 private:
-	const bool EnoughTimePassed();
+	[[nodiscard]] const bool EnoughTimePassed();
 
-	size_t m_szMemUsage = 0;
-	ULONGLONG m_LastRun = 0;
+	std::size_t m_szMemUsage{ 0U };
+	ULONGLONG m_LastRun{ 0U };
 
-	volatile LONG m_lRunCount = 0;
+	volatile LONG m_lRunCount{ 0 };
 };

@@ -30,35 +30,33 @@
 
 // CRegFilterChooserDlg dialog
 
-CRegFilterChooserDlg::CRegFilterChooserDlg(CWnd* pParent)
-	: CResizableDialog(CRegFilterChooserDlg::IDD, pParent)
+CRegFilterChooserDlg::CRegFilterChooserDlg(CWnd* const pParent)
+	: CResizableDialog{CRegFilterChooserDlg::IDD, pParent}
 {
 }
 
-void CRegFilterChooserDlg::DoDataExchange(CDataExchange* pDX)
-{
+void CRegFilterChooserDlg::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 
 	DDX_Control(pDX, IDC_LIST2, m_list);
 }
 
-void CRegFilterChooserDlg::AddToList(IMoniker* pMoniker)
-{
+void CRegFilterChooserDlg::AddToList(IMoniker* const pMoniker){
 	CComPtr<IPropertyBag> pPB;
 	if (SUCCEEDED(pMoniker->BindToStorage(0, 0, IID_PPV_ARGS(&pPB)))) {
 		CComVariant var;
 		if (SUCCEEDED(pPB->Read(CComBSTR(L"FriendlyName"), &var, nullptr))) {
 			CComVariant var2;
 			if (SUCCEEDED(pPB->Read(L"CLSID", &var2, nullptr))) {
-				CStringW clsid(var2.bstrVal);
+				const CStringW clsid{var2.bstrVal};
 				if (!clsid.IsEmpty() && IsSupportedExternalVideoRenderer(GUIDFromCString(clsid))) {
 					return;
 				}
 			}
 
 			m_monikers.emplace_back(pMoniker);
-			int iItem = m_list.InsertItem(m_list.GetItemCount(), CStringW(var.bstrVal));
-			m_list.SetItemData(iItem, (DWORD_PTR)pMoniker);
+			const int iItem{ static_cast<int>(m_list.InsertItem(m_list.GetItemCount(), CStringW(var.bstrVal))) };
+			m_list.SetItemData(iItem, reinterpret_cast<DWORD_PTR>(pMoniker));
 		}
 	}
 
@@ -74,8 +72,7 @@ END_MESSAGE_MAP()
 
 // CRegFilterChooserDlg message handlers
 
-BOOL CRegFilterChooserDlg::OnInitDialog()
-{
+[[nodiscard]] BOOL CRegFilterChooserDlg::OnInitDialog() {
 	__super::OnInitDialog();
 
 	BeginEnumSysDev(CLSID_LegacyAmFilterCategory, pMoniker) {
@@ -98,38 +95,35 @@ BOOL CRegFilterChooserDlg::OnInitDialog()
 	AddAnchor(IDOK, BOTTOM_RIGHT);
 	AddAnchor(IDCANCEL, BOTTOM_RIGHT);
 
-	SetMinTrackSize(CSize(300,100));
+	SetMinTrackSize(CSize{300,100});
 
 	DarkTheme::ThemeDialog(GetSafeHwnd());
 
 	return TRUE;
 }
 
-void CRegFilterChooserDlg::OnLbnDblclkList1()
-{
+void CRegFilterChooserDlg::OnLbnDblclkList1() {
 	SendMessageW(WM_COMMAND, IDOK);
 }
 
-void CRegFilterChooserDlg::OnUpdateOK(CCmdUI* pCmdUI)
-{
+void CRegFilterChooserDlg::OnUpdateOK(CCmdUI* const pCmdUI) {
 	pCmdUI->Enable(!!m_list.GetFirstSelectedItemPosition());
 }
 
-void CRegFilterChooserDlg::OnBnClickedOk()
-{
+void CRegFilterChooserDlg::OnBnClickedOk() {
 	CComPtr<IMoniker> pMoniker;
 
-	POSITION pos = m_list.GetFirstSelectedItemPosition();
+	POSITION pos{ m_list.GetFirstSelectedItemPosition() };
 	if (pos) {
-		const IMoniker* ptr = (IMoniker*)m_list.GetItemData(m_list.GetNextSelectedItem(pos));
-		auto it = FindInListByPointer(m_monikers, ptr);
+		const IMoniker* const ptr{ reinterpret_cast<IMoniker*>(m_list.GetItemData(m_list.GetNextSelectedItem(pos))) };
+		const auto it{ FindInListByPointer(m_monikers, ptr) };
 		if (it != m_monikers.end()) {
 			pMoniker = *it;
 		}
 	}
 	if (pMoniker) {
 		CFGFilterRegistry fgf(pMoniker);
-		auto& f = m_filters.emplace_back(DNew FilterOverride);
+		auto& f{ m_filters.emplace_back(DNew FilterOverride) };
 		f->type      = FilterOverride::REGISTERED;
 		f->name      = fgf.GetName();
 		f->dispname  = fgf.GetDisplayName();
@@ -142,9 +136,8 @@ void CRegFilterChooserDlg::OnBnClickedOk()
 	__super::OnOK();
 }
 
-void CRegFilterChooserDlg::OnBnClickedButton1()
-{
-	CAppSettings& s = AfxGetAppSettings();
+void CRegFilterChooserDlg::OnBnClickedButton1() {
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	CFileDialog dlg(TRUE, nullptr, nullptr,
 					OFN_EXPLORER|OFN_ENABLESIZING|OFN_HIDEREADONLY|OFN_NOCHANGEDIR,
@@ -152,7 +145,7 @@ void CRegFilterChooserDlg::OnBnClickedButton1()
 	dlg.m_ofn.lpstrInitialDir = s.strLastOpenFilterDir;
 
 	if (dlg.DoModal() == IDOK) {
-		CStringW fname = dlg.GetPathName();
+		const CStringW fname{ dlg.GetPathName() };
 		s.strLastOpenFilterDir = GetAddSlash(GetFolderPath(fname));
 
 		CFilterMapper2 fm2(false);
@@ -163,8 +156,7 @@ void CRegFilterChooserDlg::OnBnClickedButton1()
 	}
 }
 
-void CRegFilterChooserDlg::OnNMDblclkList2(NMHDR *pNMHDR, LRESULT *pResult)
-{
+void CRegFilterChooserDlg::OnNMDblclkList2([[maybe_unused]] NMHDR * const pNMHDR, LRESULT * const pResult) {
 	if (m_list.GetFirstSelectedItemPosition()) {
 		OnBnClickedOk();
 	}

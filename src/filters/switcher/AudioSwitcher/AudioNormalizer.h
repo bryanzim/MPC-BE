@@ -20,6 +20,8 @@
 
 #pragma once
 
+#include <array>
+
 //
 // CAudioNormalizer
 //
@@ -27,25 +29,25 @@
 class CAudioNormalizer
 {
 protected:
-	int  m_level = 75;
-	bool m_boost =true;
-	int  m_stepping = 8;
-	int  m_stepping_vol = 1 << m_stepping;
-	int  m_rising = 0;
+	int  m_level{ 75 };
+	bool m_boost{ true };
+	int  m_stepping{ 8 };
+	int m_stepping_vol{ static_cast<int>(1 << m_stepping) };
+	int  m_rising{ 0 };
 
-	int m_vol = m_stepping_vol;
+	int m_vol{ static_cast<int>(m_stepping_vol) };
 
-	unsigned m_predictor = 0;
-	BYTE m_prediction[4096];
+	unsigned m_predictor{ 0U };
+	std::array<BYTE, 4096U> m_prediction{};
 
-	int ProcessInternal(float *samples, unsigned numsamples, unsigned nch);
+	[[nodiscard]] int ProcessInternal(float * const samples, const unsigned numsamples, const unsigned nch);
 
 public:
-	CAudioNormalizer();
+	explicit CAudioNormalizer();
 	virtual ~CAudioNormalizer();
 
-	void SetParam(int Level, bool Boost, int Steping);
-	int Process(float *samples, unsigned numsamples, unsigned nch);
+	void SetParam(const int Level, const bool Boost, const int Steping);
+	[[nodiscard]] int Process(float* const samples, const unsigned numsamples, const unsigned nch);
 };
 
 //
@@ -64,24 +66,24 @@ protected:
 	};
 
 	smooth_t *m_smooth[10] = {};
-	const double m_normalize_level = 0.25;
-	const double m_silence_level = 0.01;
-	const double m_max_mult = 5.0;
+	const double m_normalize_level{ 0.25 };
+	const double m_silence_level{ 0.01 };
+	const double m_max_mult{ 5.0 };
 
-	const bool   m_do_compress = false;
-	const double m_cutoff = 13000.0;
-	const double m_degree = 2.0;
+	const bool   m_do_compress{ false };
+	const double m_cutoff{ 13000.0 };
+	const double m_degree{ 2.0 };
 
-	void calc_power_level(float *samples, int numsamples, int nch);
-	void adjust_gain(float *samples, int numsamples, int nch, double gain);
-	smooth_t *SmoothNew(int size);
-	void SmoothDelete(smooth_t *del);
-	void SmoothAddSample(smooth_t *sm, double sample);
-	double SmoothGetMax(smooth_t *sm);
+	void calc_power_level(float * const samples, const int numsamples, const int nch);
+	void adjust_gain(float * const samples, const int numsamples, const int nch, const double gain);
+	smooth_t *SmoothNew(const int size);
+	void SmoothDelete(smooth_t * const del);
+	void SmoothAddSample(smooth_t* const sm, const double sample);
+	[[nodiscard]] double SmoothGetMax(smooth_t * const sm);
 
 public:
-	CAudioAutoVolume();
+	explicit CAudioAutoVolume();
 	virtual ~CAudioAutoVolume();
 
-	int Process(float *samples, int numsamples, int nch);
+	[[nodiscard]] int Process(float* const samples, const int numsamples, const int nch);
 };

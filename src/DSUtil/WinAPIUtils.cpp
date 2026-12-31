@@ -19,11 +19,16 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cstddef>
+
 #include "WinAPIUtils.h"
 
 // retrieves the monitor EDID info
 // thanks to JanWillem32 for this code
-static UINT16 const gk_au16CodePage437ForEDIDLookup[256] = {
+static const std::array<UINT16, 256U> gk_au16CodePage437ForEDIDLookup{
 	0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000,// first 32 control characters taken out, to prevent them from printing
 	0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000,
 	0x0020, 0x0021, 0x0022, 0x0023, 0x0024, 0x0025, 0x0026, 0x0027, 0x0028, 0x0029, 0x002A, 0x002B, 0x002C, 0x002D, 0x002E, 0x002F,
@@ -42,11 +47,10 @@ static UINT16 const gk_au16CodePage437ForEDIDLookup[256] = {
 	0x2261, 0x00B1, 0x2265, 0x2264, 0x2320, 0x2321, 0x00F7, 0x2248, 0x00B0, 0x2219, 0x00B7, 0x221A, 0x207F, 0x00B2, 0x25A0, 0x00A0
 };
 
-bool ReadDisplay(CStringW szDevice, CStringW* MonitorName, UINT16* MonitorHorRes, UINT16* MonitorVerRes)
-{
-	wchar_t szMonitorName[14] = { 0 };
-	UINT16 nMonitorHorRes = 0;
-	UINT16 nMonitorVerRes = 0;
+[[nodiscard]] bool ReadDisplay(const CStringW szDevice, CStringW* const MonitorName, UINT16* const MonitorHorRes, UINT16* const MonitorVerRes){
+	std::array<wchar_t, 14U> szMonitorName{};
+	UINT16 nMonitorHorRes{ 0U };
+	UINT16 nMonitorVerRes{ 0U };
 
 	if (MonitorHorRes) {
 		*MonitorHorRes = 0;
@@ -59,111 +63,111 @@ bool ReadDisplay(CStringW szDevice, CStringW* MonitorName, UINT16* MonitorHorRes
 	DISPLAY_DEVICE DisplayDevice;
 	DisplayDevice.cb = sizeof(DISPLAY_DEVICEW);
 
-	DWORD dwDevNum = 0;
+	DWORD dwDevNum{ 0U };
 	while (EnumDisplayDevicesW(nullptr, dwDevNum++, &DisplayDevice, 0)) {
 
 		if ((DisplayDevice.StateFlags & DISPLAY_DEVICE_ACTIVE)
 			&& !(DisplayDevice.StateFlags & DISPLAY_DEVICE_MIRRORING_DRIVER)
 			&& !_wcsicmp(DisplayDevice.DeviceName, szDevice)) {
 
-			DWORD dwMonNum = 0;
+			DWORD dwMonNum{ 0U };
 			while (EnumDisplayDevicesW(szDevice, dwMonNum++, &DisplayDevice, 0)) {
 				if (DisplayDevice.StateFlags & DISPLAY_DEVICE_ACTIVE) {
-					size_t len = wcslen(DisplayDevice.DeviceID);
-					wchar_t* szDeviceIDshort = DisplayDevice.DeviceID + len - 43;// fixed at 43 characters
+					const std::size_t len{ static_cast<std::size_t>(std::wcslen(DisplayDevice.DeviceID)) };
+					wchar_t* const szDeviceIDshort{ DisplayDevice.DeviceID + len - 43 };// fixed at 43 characters
 
 					HKEY hKey0;
-					static wchar_t const gk_szRegCcsEnumDisplay[] = L"SYSTEM\\CurrentControlSet\\Enum\\DISPLAY\\";
-					LSTATUS ls = RegOpenKeyExW(HKEY_LOCAL_MACHINE, gk_szRegCcsEnumDisplay, 0, KEY_ENUMERATE_SUB_KEYS | KEY_READ, &hKey0);
+					static const wchar_t gk_szRegCcsEnumDisplay[] = L"SYSTEM\\CurrentControlSet\\Enum\\DISPLAY\\";
+					LSTATUS ls{ ::RegOpenKeyExW(HKEY_LOCAL_MACHINE, gk_szRegCcsEnumDisplay, 0, KEY_ENUMERATE_SUB_KEYS | KEY_READ, &hKey0) };
 					if (ls == ERROR_SUCCESS) {
-						DWORD i = 0;
+						DWORD i{ 0U };
 						for (;;) {// iterate over the child keys
-							DWORD cbName = std::size(DisplayDevice.DeviceKey);
-							ls = RegEnumKeyExW(hKey0, i, DisplayDevice.DeviceKey, &cbName, nullptr, nullptr, nullptr, nullptr);
+							DWORD cbName{ static_cast<DWORD>(std::size(DisplayDevice.DeviceKey)) };
+							ls = ::RegEnumKeyExW(hKey0, i, DisplayDevice.DeviceKey, &cbName, nullptr, nullptr, nullptr, nullptr);
 							if (ls == ERROR_NO_MORE_ITEMS) {
 								break;
 							}
 
 							if (ls == ERROR_SUCCESS) {
-								static wchar_t DeviceName[MAX_PATH] = { 0 };
-								memcpy(DeviceName, gk_szRegCcsEnumDisplay, sizeof(gk_szRegCcsEnumDisplay) - 2);// chop off null character
-								memcpy(DeviceName + std::size(gk_szRegCcsEnumDisplay) - 1, DisplayDevice.DeviceKey, (cbName << 1) + 2);
-								wchar_t* pEnd0 = DeviceName + std::size(gk_szRegCcsEnumDisplay) - 1 + cbName;
+								static std::array<wchar_t, MAX_PATH> DeviceName{};
+								std::memcpy(DeviceName.data(), gk_szRegCcsEnumDisplay, sizeof(gk_szRegCcsEnumDisplay) - 2);// chop off null character
+								std::memcpy(DeviceName.data() + std::size(gk_szRegCcsEnumDisplay) - 1, DisplayDevice.DeviceKey, (cbName << 1) + 2);
+								wchar_t* pEnd0{ DeviceName.data() + std::size(gk_szRegCcsEnumDisplay) - 1 + cbName };
 								HKEY hKey1;
-								ls = RegOpenKeyExW(HKEY_LOCAL_MACHINE, DeviceName, 0, KEY_ENUMERATE_SUB_KEYS | KEY_READ, &hKey1);
+								ls = ::RegOpenKeyExW(HKEY_LOCAL_MACHINE, DeviceName.data(), 0, KEY_ENUMERATE_SUB_KEYS | KEY_READ, &hKey1);
 
 								if (ls == ERROR_SUCCESS) {
-									DWORD j = 0;
+									DWORD j{ 0U };
 									for (;;) {// iterate over the grandchild keys
 										cbName = std::size(DisplayDevice.DeviceKey);
-										ls = RegEnumKeyExW(hKey1, j, DisplayDevice.DeviceKey, &cbName, nullptr, nullptr, nullptr, nullptr);
+										ls = ::RegEnumKeyExW(hKey1, j, DisplayDevice.DeviceKey, &cbName, nullptr, nullptr, nullptr, nullptr);
 										if (ls == ERROR_NO_MORE_ITEMS) {
 											break;
 										}
 
 										if (ls == ERROR_SUCCESS) {
 											*pEnd0 = L'\\';
-											memcpy(pEnd0 + 1, DisplayDevice.DeviceKey, (cbName << 1) + 2);
-											wchar_t* pEnd1 = pEnd0 + 1 + cbName;
+											std::memcpy(pEnd0 + 1, DisplayDevice.DeviceKey, (cbName << 1) + 2);
+											wchar_t* const pEnd1{ pEnd0 + 1 + cbName };
 
 											HKEY hKey2;
-											ls = RegOpenKeyExW(HKEY_LOCAL_MACHINE, DeviceName, 0, KEY_ENUMERATE_SUB_KEYS | KEY_READ, &hKey2);
+											ls = ::RegOpenKeyExW(HKEY_LOCAL_MACHINE, DeviceName.data(), 0, KEY_ENUMERATE_SUB_KEYS | KEY_READ, &hKey2);
 											if (ls == ERROR_SUCCESS) {
 
-												static wchar_t const szTDriverKeyN[] = L"Driver";
+												static const wchar_t szTDriverKeyN[] = L"Driver";
 												cbName = sizeof(DisplayDevice.DeviceKey);// re-use it here
-												ls = RegQueryValueExW(hKey2, szTDriverKeyN, nullptr, nullptr, (LPBYTE)DisplayDevice.DeviceKey, &cbName);
+												ls = ::RegQueryValueExW(hKey2, szTDriverKeyN, nullptr, nullptr, reinterpret_cast<LPBYTE>(DisplayDevice.DeviceKey), &cbName);
 												if (ls == ERROR_SUCCESS) {
-													if (!wcscmp(szDeviceIDshort, DisplayDevice.DeviceKey)) {
-														static wchar_t const szTDevParKeyN[] = L"\\Device Parameters";
-														memcpy(pEnd1, szTDevParKeyN, sizeof(szTDevParKeyN));
-														static wchar_t const szkEDIDKeyN[] = L"EDID";
+													if (!std::wcscmp(szDeviceIDshort, DisplayDevice.DeviceKey)) {
+														static const wchar_t szTDevParKeyN[] = L"\\Device Parameters";
+														std::memcpy(pEnd1, szTDevParKeyN, sizeof(szTDevParKeyN));
+														static const wchar_t szkEDIDKeyN[] = L"EDID";
 														cbName = sizeof(DisplayDevice.DeviceKey);// 256, perfectly suited to receive a copy of the 128 or 256 bytes of EDID data
 
 														HKEY hKey3;
-														ls = RegOpenKeyExW(HKEY_LOCAL_MACHINE, DeviceName, 0, KEY_ENUMERATE_SUB_KEYS | KEY_READ, &hKey3);
+														ls = ::RegOpenKeyExW(HKEY_LOCAL_MACHINE, DeviceName.data(), 0, KEY_ENUMERATE_SUB_KEYS | KEY_READ, &hKey3);
 														if (ls == ERROR_SUCCESS) {
 
-															ls = RegQueryValueExW(hKey3, szkEDIDKeyN, nullptr, nullptr, (LPBYTE)DisplayDevice.DeviceKey, &cbName);
+															ls = ::RegQueryValueExW(hKey3, szkEDIDKeyN, nullptr, nullptr, reinterpret_cast<LPBYTE>(DisplayDevice.DeviceKey), &cbName);
 															if ((ls == ERROR_SUCCESS) && (cbName > 127)) {
-																UINT8* EDIDdata = (UINT8*)DisplayDevice.DeviceKey;
+																UINT8* const EDIDdata{ reinterpret_cast<UINT8*>(DisplayDevice.DeviceKey) };
 																// memo: bytes 25 to 34 contain the default chromaticity coordinates
 
 																// pixel clock in 10 kHz units (0.01–655.35 MHz)
-																UINT16 u16PixelClock = *(UINT16*)(EDIDdata + 54);
+																UINT16 u16PixelClock{ static_cast<UINT16>(*reinterpret_cast<UINT16*>(const_cast<void*>(static_cast<const void*>((EDIDdata + 54))))) };
 																if (u16PixelClock) {// if the descriptor for pixel clock is 0, the descriptor block is invalid
 																	// horizontal active pixels
-																	nMonitorHorRes = (UINT16(EDIDdata[58] & 0xF0) << 4) | EDIDdata[56];
+																	nMonitorHorRes = (static_cast<UINT16>(EDIDdata[58] & 0xF0) << 4) | EDIDdata[56];
 																	// vertical active pixels
-																	nMonitorVerRes = (UINT16(EDIDdata[61] & 0xF0) << 4) | EDIDdata[59];
+																	nMonitorVerRes = (static_cast<UINT16>(EDIDdata[61] & 0xF0) << 4) | EDIDdata[59];
 
 																	// validate and identify extra descriptor blocks
 																	// memo: descriptor block identifier 0xFB is used for additional white point data
-																	ptrdiff_t k = 12;
-																	if (!*(UINT16*)(EDIDdata + 72) && (EDIDdata[75] == 0xFC)) {// descriptor block 2, the first 16 bits must be zero, else the descriptor contains detailed timing data, identifier 0xFC is used for monitor name
+																	std::ptrdiff_t k{ 12 };
+																	if ((!*reinterpret_cast<UINT16*>(const_cast<void*>(static_cast<const void*>((EDIDdata + 72)))))&& (EDIDdata[75] == 0xFC)) {// descriptor block 2, the first 16 bits must be zero, else the descriptor contains detailed timing data, identifier 0xFC is used for monitor name
 																		do {
 																			szMonitorName[k] = gk_au16CodePage437ForEDIDLookup[EDIDdata[77 + k]];
 																		} while (--k >= 0);
 																	}
-																	else if (!*(UINT16*)(EDIDdata + 90) && (EDIDdata[93] == 0xFC)) {// descriptor block 3
+																	else if ((!*reinterpret_cast<UINT16*>(const_cast<void*>(static_cast<const void*>((EDIDdata + 90)))))&& (EDIDdata[93] == 0xFC)) {// descriptor block 3
 																		do {
 																			szMonitorName[k] = gk_au16CodePage437ForEDIDLookup[EDIDdata[95 + k]];
 																		} while (--k >= 0);
 																	}
-																	else if (!*(UINT16*)(EDIDdata + 108) && (EDIDdata[111] == 0xFC)) {// descriptor block 4
+																	else if ((!*reinterpret_cast<UINT16*>(const_cast<void*>(static_cast<const void*>((EDIDdata + 108)))))&& (EDIDdata[111] == 0xFC)) {// descriptor block 4
 																		do {
 																			szMonitorName[k] = gk_au16CodePage437ForEDIDLookup[EDIDdata[113 + k]];
 																		} while (--k >= 0);
 																	}
 																}
-																RegCloseKey(hKey3);
-																RegCloseKey(hKey2);
-																RegCloseKey(hKey1);
-																RegCloseKey(hKey0);
+																::RegCloseKey(hKey3);
+																::RegCloseKey(hKey2);
+																::RegCloseKey(hKey1);
+																::RegCloseKey(hKey0);
 
-																if (wcslen(szMonitorName) && nMonitorHorRes && nMonitorVerRes) {
+																if (std::wcslen(szMonitorName.data()) && nMonitorHorRes && nMonitorVerRes) {
 																	if (MonitorName) {
-																		*MonitorName = szMonitorName;
+																		*MonitorName = szMonitorName.data();
 																	}
 																	if (MonitorHorRes) {
 																		*MonitorHorRes = nMonitorHorRes;
@@ -176,21 +180,21 @@ bool ReadDisplay(CStringW szDevice, CStringW* MonitorName, UINT16* MonitorHorRes
 																}
 																return false;
 															}
-															RegCloseKey(hKey3);
+															::RegCloseKey(hKey3);
 														}
 													}
 												}
-												RegCloseKey(hKey2);
+												::RegCloseKey(hKey2);
 											}
 										}
 										++j;
 									}
-									RegCloseKey(hKey1);
+									::RegCloseKey(hKey1);
 								}
 							}
 							++i;
 						}
-						RegCloseKey(hKey0);
+						::RegCloseKey(hKey0);
 					}
 					break;
 				}

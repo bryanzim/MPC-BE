@@ -25,46 +25,46 @@
 class CWAVFile : public CAudioFile
 {
 protected:
-	__int64  m_length      = 0;
+	__int64  m_length{ 0 };
 
 	std::unique_ptr<BYTE[]> m_fmtdata;
-	DWORD    m_fmtsize     = 0;
+	DWORD    m_fmtsize{ 0U };
 
-	WORD     m_nBlockAlign = 0;
-	int      m_blocksize   = 0;
+	WORD     m_nBlockAlign{ 0U };
+	int      m_blocksize{ 0 };
 
-	REFERENCE_TIME m_rtPrev        = 0;
-	REFERENCE_TIME m_frameDuration = 0;
+	REFERENCE_TIME m_rtPrev{ 0 };
+	REFERENCE_TIME m_frameDuration{ 0 };
 
 	std::map<DWORD, CStringA> m_info;
 
 	struct RiffChapters : public Chapters {
-		DWORD id = 0;
+		DWORD id{ 0U };
 
-		RiffChapters(const CStringW& _name, const REFERENCE_TIME _rt, DWORD _id)
-			: Chapters(_name, _rt)
-			, id(_id)
+		RiffChapters(const CStringW& _name, const REFERENCE_TIME _rt, const DWORD _id)
+			: Chapters{_name, _rt}
+			, id{_id}
 		{}
 	};
 	std::vector<RiffChapters> m_chapters;
 
-	bool ProcessWAVEFORMATEX();
-	HRESULT ReadRIFFINFO(const DWORD chunk_size);
+	[[nodiscard]] bool ProcessWAVEFORMATEX();
+	[[nodiscard]] HRESULT ReadRIFFINFO(const DWORD chunk_size);
 
-	HRESULT ReadADTLTag(const DWORD chunk_size);
-	HRESULT ReadCueTag(const DWORD chunk_size);
+	[[nodiscard]] HRESULT ReadADTLTag(const DWORD chunk_size);
+	[[nodiscard]] HRESULT ReadCueTag(const DWORD chunk_size);
 
-	bool CheckDTSAC3CD();
+	[[nodiscard]] bool CheckDTSAC3CD();
 
 public:
-	CWAVFile() = default;
+	explicit CWAVFile() = default;
 	virtual ~CWAVFile();
 
-	bool SetMediaType(CMediaType& mt) override;
-	void SetProperties(IBaseFilter* pBF) override;
+	[[nodiscard]] bool SetMediaType(CMediaType& mt)override;
+	void SetProperties(IBaseFilter* const pBF)override;
 
-	HRESULT Open(CBaseSplitterFile* pFile, const int headerpos) override;
-	REFERENCE_TIME Seek(REFERENCE_TIME rt) override;
-	int GetAudioFrame(CPacket* packet, REFERENCE_TIME rtStart) override;
-	LPCWSTR GetName() const override { return L"WAVE"; };
+	[[nodiscard]] HRESULT Open(CBaseSplitterFile* const pFile, const int headerpos)override;
+	[[nodiscard]] REFERENCE_TIME Seek(const REFERENCE_TIME rt)override;
+	[[nodiscard]] int GetAudioFrame(CPacket* const packet, const REFERENCE_TIME rtStart)override;
+	[[nodiscard]] LPCWSTR GetName() const override   { return L"WAVE"; };
 };

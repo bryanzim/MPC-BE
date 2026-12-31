@@ -21,6 +21,10 @@
  */
 
 #include "stdafx.h"
+#include <array>
+#include <cstdint>
+#include <cstddef>
+
 #include "FormatConverter.h"
 #include "pixconv_internal.h"
 #include "DSUtil/pixconv/pixconv_sse2_templates.h"
@@ -44,10 +48,10 @@ extern "C" {
 
 // This function converts 4x2 pixels from the source into 4x2 RGB pixels in the destination
 template <MPCPixFmtType inputFormat, int shift, int outFmt, int right_edge, int ycgco>
-__forceinline static int yuv2rgb_convert_pixels(const uint8_t* &srcY, const uint8_t* &srcU, const uint8_t* &srcV,
-                                                uint8_t* &dst, ptrdiff_t srcStrideY, ptrdiff_t srcStrideUV,
-                                                ptrdiff_t dstStride, ptrdiff_t line, const RGBCoeffs *coeffs,
-                                                const uint16_t* &dithers, ptrdiff_t pos)
+__forceinline static int yuv2rgb_convert_pixels(const std::uint8_t* &srcY, const std::uint8_t* &srcU, const std::uint8_t* &srcV,
+                                                std::uint8_t* &dst, const std::ptrdiff_t srcStrideY, const std::ptrdiff_t srcStrideUV,
+                                                const std::ptrdiff_t dstStride, const std::ptrdiff_t line, const RGBCoeffs * const coeffs,
+                                                [[maybe_unused]] const std::uint16_t* &dithers, [[maybe_unused]] const std::ptrdiff_t pos)
 {
     __m128i xmm0, xmm1, xmm2, xmm3, xmm4, xmm5, xmm6, xmm7;
     xmm7 = _mm_setzero_si128();
@@ -101,15 +105,15 @@ __forceinline static int yuv2rgb_convert_pixels(const uint8_t* &srcY, const uint
     // bitdepth
 
     // Chroma upsampling required
-    if (inputFormat == PFType_YUV420 || inputFormat == PFType_NV12 || inputFormat == PFType_YUV422 ||
-        inputFormat == PFType_P01x)
+    if ((inputFormat == PFType_YUV420) || (inputFormat == PFType_NV12) || (inputFormat == PFType_YUV422) ||
+        (inputFormat == PFType_P01x))
     {
         if (inputFormat == PFType_P01x)
         {
             srcU += 8;
             srcV += 8;
         }
-        else if (shift > 0 || inputFormat == PFType_NV12)
+        else if ((shift > 0) || (inputFormat == PFType_NV12))
         {
             srcU += 4;
             srcV += 4;
@@ -141,7 +145,7 @@ __forceinline static int yuv2rgb_convert_pixels(const uint8_t* &srcY, const uint
         }
 
         // 4:2:0 - upsample to 4:2:2 using 75:25
-        if (inputFormat == PFType_YUV420 || inputFormat == PFType_NV12 || inputFormat == PFType_P01x)
+        if ((inputFormat == PFType_YUV420) || (inputFormat == PFType_NV12) || (inputFormat == PFType_P01x))
         {
             // Too high bitdepth, shift down to 14-bit
             if (shift >= 7)
@@ -211,7 +215,7 @@ __forceinline static int yuv2rgb_convert_pixels(const uint8_t* &srcY, const uint
         // Shift the result to 12 bit
         // For 10-bit input, we need to shift one bit off, or we exceed the allowed processing depth
         // For 8-bit, we need to add one bit
-        if ((inputFormat == PFType_YUV420 && shift > 1) || inputFormat == PFType_P01x)
+        if (((inputFormat == PFType_YUV420) && (shift > 1)) || (inputFormat == PFType_P01x))
         {
             if (shift >= 5)
             {
@@ -242,7 +246,7 @@ __forceinline static int yuv2rgb_convert_pixels(const uint8_t* &srcY, const uint
                 xmm3 = _mm_slli_epi16(xmm3, 3 - shift);
             }
         }
-        else if ((inputFormat == PFType_YUV420 && shift == 0) || inputFormat == PFType_NV12)
+        else if (((inputFormat == PFType_YUV420) && (shift == 0)) || (inputFormat == PFType_NV12))
         {
             xmm1 = _mm_slli_epi16(xmm1, 1);
             xmm3 = _mm_slli_epi16(xmm3, 1);
@@ -393,10 +397,10 @@ __forceinline static int yuv2rgb_convert_pixels(const uint8_t* &srcY, const uint
     // Dithering
     {
         /* Load dithering coeffs and combine them for two lines */
-        const uint16_t *d1 = dither_8x8_256[line % 8];
-        xmm2 = _mm_load_si128((const __m128i *)d1);
-        const uint16_t *d2 = dither_8x8_256[(line + 1) % 8];
-        xmm3 = _mm_load_si128((const __m128i *)d2);
+        const std::uint16_t *d1 = dither_8x8_256[line % 8].data();
+        xmm2 = _mm_load_si128(reinterpret_cast<const __m128i *>(const_cast<void*>(static_cast<const void*>(d1))));
+        const std::uint16_t *d2 = dither_8x8_256[(line + 1) % 8].data();
+        xmm3 = _mm_load_si128(reinterpret_cast<const __m128i *>(const_cast<void*>(static_cast<const void*>(d2))));
 
         xmm4 = xmm2;
         xmm2 = _mm_unpacklo_epi64(xmm2, xmm3);
@@ -431,41 +435,41 @@ __forceinline static int yuv2rgb_convert_pixels(const uint8_t* &srcY, const uint
 
     if (outFmt == 1)
     {
-        _mm_stream_si128((__m128i *)(dst), xmm1);
-        _mm_stream_si128((__m128i *)(dst + dstStride), xmm2);
+        _mm_stream_si128(reinterpret_cast<__m128i *>(const_cast<void*>(static_cast<const void*>((dst)))), xmm1);
+        _mm_stream_si128(reinterpret_cast<__m128i *>(const_cast<void*>(static_cast<const void*>((dst + dstStride)))), xmm2);
         dst += 16;
     }
     else
     {
         // RGB 24 output is terribly inefficient due to the un-aligned size of 3 bytes per pixel
-        uint32_t eax;
-        __declspec(align(16)) uint8_t rgbbuf[32];
-        *(uint32_t *)rgbbuf = _mm_cvtsi128_si32(xmm1);
+        std::uint32_t eax;
+        alignas(16) std::array<std::uint8_t, 32U> rgbbuf{};
+        *reinterpret_cast<std::uint32_t *>(const_cast<void*>(static_cast<const void*>(rgbbuf.data()))) = _mm_cvtsi128_si32(xmm1);
         xmm1 = _mm_srli_si128(xmm1, 4);
-        *(uint32_t *)(rgbbuf + 3) = _mm_cvtsi128_si32(xmm1);
+        *reinterpret_cast<std::uint32_t *>(const_cast<void*>(static_cast<const void*>((rgbbuf.data() + 3))))= _mm_cvtsi128_si32(xmm1);
         xmm1 = _mm_srli_si128(xmm1, 4);
-        *(uint32_t *)(rgbbuf + 6) = _mm_cvtsi128_si32(xmm1);
+        *reinterpret_cast<std::uint32_t *>(const_cast<void*>(static_cast<const void*>((rgbbuf.data() + 6))))= _mm_cvtsi128_si32(xmm1);
         xmm1 = _mm_srli_si128(xmm1, 4);
-        *(uint32_t *)(rgbbuf + 9) = _mm_cvtsi128_si32(xmm1);
+        *reinterpret_cast<std::uint32_t *>(const_cast<void*>(static_cast<const void*>((rgbbuf.data() + 9))))= _mm_cvtsi128_si32(xmm1);
 
-        *(uint32_t *)(rgbbuf + 16) = _mm_cvtsi128_si32(xmm2);
+        *reinterpret_cast<std::uint32_t *>(const_cast<void*>(static_cast<const void*>((rgbbuf.data() + 16))))= _mm_cvtsi128_si32(xmm2);
         xmm2 = _mm_srli_si128(xmm2, 4);
-        *(uint32_t *)(rgbbuf + 19) = _mm_cvtsi128_si32(xmm2);
+        *reinterpret_cast<std::uint32_t *>(const_cast<void*>(static_cast<const void*>((rgbbuf.data() + 19))))= _mm_cvtsi128_si32(xmm2);
         xmm2 = _mm_srli_si128(xmm2, 4);
-        *(uint32_t *)(rgbbuf + 22) = _mm_cvtsi128_si32(xmm2);
+        *reinterpret_cast<std::uint32_t *>(const_cast<void*>(static_cast<const void*>((rgbbuf.data() + 22))))= _mm_cvtsi128_si32(xmm2);
         xmm2 = _mm_srli_si128(xmm2, 4);
-        *(uint32_t *)(rgbbuf + 25) = _mm_cvtsi128_si32(xmm2);
+        *reinterpret_cast<std::uint32_t *>(const_cast<void*>(static_cast<const void*>((rgbbuf.data() + 25))))= _mm_cvtsi128_si32(xmm2);
 
-        xmm1 = _mm_loadl_epi64((const __m128i *)(rgbbuf));
-        xmm2 = _mm_loadl_epi64((const __m128i *)(rgbbuf + 16));
+        xmm1 = _mm_loadl_epi64(reinterpret_cast<const __m128i *>(const_cast<void*>(static_cast<const void*>((rgbbuf.data())))));
+        xmm2 = _mm_loadl_epi64(reinterpret_cast<const __m128i *>(const_cast<void*>(static_cast<const void*>((rgbbuf.data() + 16)))));
 
-        _mm_storel_epi64((__m128i *)(dst), xmm1);
-        eax = *(uint32_t *)(rgbbuf + 8);
-        *(uint32_t *)(dst + 8) = eax;
+        _mm_storel_epi64(reinterpret_cast<__m128i *>(const_cast<void*>(static_cast<const void*>((dst)))), xmm1);
+        eax = *reinterpret_cast<std::uint32_t *>(const_cast<void*>(static_cast<const void*>((rgbbuf.data() + 8))));
+        *reinterpret_cast<std::uint32_t *>(const_cast<void*>(static_cast<const void*>((dst + 8))))= eax;
 
-        _mm_storel_epi64((__m128i *)(dst + dstStride), xmm2);
-        eax = *(uint32_t *)(rgbbuf + 24);
-        *(uint32_t *)(dst + dstStride + 8) = eax;
+        _mm_storel_epi64(reinterpret_cast<__m128i *>(const_cast<void*>(static_cast<const void*>((dst + dstStride)))), xmm2);
+        eax = *reinterpret_cast<std::uint32_t *>(const_cast<void*>(static_cast<const void*>((rgbbuf.data() + 24))));
+        *reinterpret_cast<std::uint32_t *>(const_cast<void*>(static_cast<const void*>((dst + dstStride + 8))))= eax;
 
         dst += 12;
     }
@@ -474,32 +478,32 @@ __forceinline static int yuv2rgb_convert_pixels(const uint8_t* &srcY, const uint
 }
 
 template <MPCPixFmtType inputFormat, int shift, int outFmt, int ycgco>
-static int __stdcall yuv2rgb_convert(const uint8_t *srcY, const uint8_t *srcU, const uint8_t *srcV, uint8_t *dst,
-                                     int width, int height, ptrdiff_t srcStrideY, ptrdiff_t srcStrideUV,
-                                     ptrdiff_t dstStride, ptrdiff_t sliceYStart, ptrdiff_t sliceYEnd,
-                                     const RGBCoeffs *coeffs, const uint16_t *dithers)
+static int __stdcall yuv2rgb_convert(const std::uint8_t * const srcY, const std::uint8_t * const srcU, const std::uint8_t * const srcV, std::uint8_t * const dst,
+                                     const int width, const int height, const std::ptrdiff_t srcStrideY, const std::ptrdiff_t srcStrideUV,
+                                     const std::ptrdiff_t dstStride, const std::ptrdiff_t sliceYStart, const std::ptrdiff_t sliceYEnd,
+                                     const RGBCoeffs * const coeffs, const std::uint16_t * const dithers)
 {
-    const uint8_t *y = srcY;
-    const uint8_t *u = srcU;
-    const uint8_t *v = srcV;
-    uint8_t *rgb = dst;
+    const std::uint8_t *y = srcY;
+    const std::uint8_t *u = srcU;
+    const std::uint8_t *v = srcV;
+    std::uint8_t *rgb = dst;
 
-    ptrdiff_t line = sliceYStart;
-    ptrdiff_t lastLine = sliceYEnd;
-    bool lastLineInOddHeight = false;
+    std::ptrdiff_t line{ static_cast<std::ptrdiff_t>(sliceYStart) };
+    std::ptrdiff_t lastLine{ static_cast<std::ptrdiff_t>(sliceYEnd) };
+    bool lastLineInOddHeight{ false };
 
-    const ptrdiff_t endx = width - 4;
+    const std::ptrdiff_t endx{ static_cast<std::ptrdiff_t>(width - 4) };
 
-    const uint16_t *lineDither = dithers;
+    const std::uint16_t *lineDither = dithers;
 
     _mm_sfence();
 
     // 4:2:0 needs special handling for the first and the last line
-    if (inputFormat == PFType_YUV420 || inputFormat == PFType_NV12 || inputFormat == PFType_P01x)
+    if ((inputFormat == PFType_YUV420) || (inputFormat == PFType_NV12) || (inputFormat == PFType_P01x))
     {
         if (line == 0)
         {
-            for (ptrdiff_t i = 0; i < endx; i += 4)
+            for (std::ptrdiff_t i{ 0 }; i < endx; i += 4)
             {
                 yuv2rgb_convert_pixels<inputFormat, shift, outFmt, 0, ycgco>(y, u, v, rgb, 0, 0, 0, line,
                                                                                          coeffs, lineDither, i);
@@ -510,11 +514,11 @@ static int __stdcall yuv2rgb_convert(const uint8_t *srcY, const uint8_t *srcU, c
             line = 1;
         }
         if (lastLine == height)
-            lastLine--;
+            { --lastLine; }
     }
-    else if (lastLine == height && (lastLine & 1))
+    else if ((lastLine == height) && (lastLine & 1))
     {
-        lastLine--;
+        --lastLine;
         lastLineInOddHeight = true;
     }
 
@@ -522,7 +526,7 @@ static int __stdcall yuv2rgb_convert(const uint8_t *srcY, const uint8_t *srcU, c
     {
         y = srcY + line * srcStrideY;
 
-        if (inputFormat == PFType_YUV420 || inputFormat == PFType_NV12 || inputFormat == PFType_P01x)
+        if ((inputFormat == PFType_YUV420) || (inputFormat == PFType_NV12) || (inputFormat == PFType_P01x))
         {
             u = srcU + (line >> 1) * srcStrideUV;
             v = srcV + (line >> 1) * srcStrideUV;
@@ -535,7 +539,7 @@ static int __stdcall yuv2rgb_convert(const uint8_t *srcY, const uint8_t *srcU, c
 
         rgb = dst + line * dstStride;
 
-        for (ptrdiff_t i = 0; i < endx; i += 4)
+        for (std::ptrdiff_t i{ 0 }; i < endx; i += 4)
         {
             yuv2rgb_convert_pixels<inputFormat, shift, outFmt, 0, ycgco>(
                 y, u, v, rgb, srcStrideY, srcStrideUV, dstStride, line, coeffs, lineDither, i);
@@ -544,13 +548,13 @@ static int __stdcall yuv2rgb_convert(const uint8_t *srcY, const uint8_t *srcU, c
             y, u, v, rgb, srcStrideY, srcStrideUV, dstStride, line, coeffs, lineDither, 0);
     }
 
-    if (inputFormat == PFType_YUV420 || inputFormat == PFType_NV12 || inputFormat == PFType_P01x  ||
+    if ((inputFormat == PFType_YUV420) || (inputFormat == PFType_NV12) || (inputFormat == PFType_P01x)  ||
         lastLineInOddHeight)
     {
         if (sliceYEnd == height)
         {
             y = srcY + (height - 1) * srcStrideY;
-            if (inputFormat == PFType_YUV420 || inputFormat == PFType_NV12 || inputFormat == PFType_P01x)
+            if ((inputFormat == PFType_YUV420) || (inputFormat == PFType_NV12) || (inputFormat == PFType_P01x))
             {
                 u = srcU + ((height >> 1) - 1) * srcStrideUV;
                 v = srcV + ((height >> 1) - 1) * srcStrideUV;
@@ -562,7 +566,7 @@ static int __stdcall yuv2rgb_convert(const uint8_t *srcY, const uint8_t *srcU, c
             }
             rgb = dst + (height - 1) * dstStride;
 
-            for (ptrdiff_t i = 0; i < endx; i += 4)
+            for (std::ptrdiff_t i{ 0 }; i < endx; i += 4)
             {
                 yuv2rgb_convert_pixels<inputFormat, shift, outFmt, 0, ycgco>(y, u, v, rgb, 0, 0, 0, line,
                                                                                          coeffs, lineDither, i);
@@ -574,11 +578,10 @@ static int __stdcall yuv2rgb_convert(const uint8_t *srcY, const uint8_t *srcU, c
     return 0;
 }
 
-HRESULT CFormatConverter::convert_yuv_rgb(CONV_FUNC_PARAMS)
-{
+[[nodiscard]] HRESULT CFormatConverter::convert_yuv_rgb(const CONV_FUNC_PARAMS) {
     const RGBCoeffs *coeffs = getRGBCoeffs(width, height);
     if (coeffs == nullptr)
-        return E_OUTOFMEMORY;
+        { return E_OUTOFMEMORY; }
 
     if (!m_bRGBConvInit)
     {
@@ -586,15 +589,15 @@ HRESULT CFormatConverter::convert_yuv_rgb(CONV_FUNC_PARAMS)
         InitRGBConvDispatcher();
     }
 
-    BOOL bYCgCo = (m_FProps.colorspace == AVCOL_SPC_YCGCO);
-    int shift = std::max(m_FProps.lumabits - 8, 0);
-    ASSERT(shift >= 0 && shift <= 8);
+    const BOOL bYCgCo{ static_cast<BOOL>((m_FProps.colorspace == AVCOL_SPC_YCGCO)) };
+    int shift{ static_cast<int>(std::max(m_FProps.lumabits - 8, 0)) };
+    ASSERT((shift >= 0) && (shift <= 8));
 
-    int outFmt = 1; // RGB32
-    const uint16_t *dithers = nullptr; // LAVDither_Ordered
+    const int outFmt{ 1 }; // RGB32
+    const std::uint16_t *dithers = nullptr; // LAVDither_Ordered
 
     // Map the bX formats to their normal counter part, the shift parameter controls this now
-    MPCPixFmtType inputFormat = m_FProps.pftype;
+    MPCPixFmtType inputFormat{ m_FProps.pftype };
     switch (inputFormat) {
     case PFType_YUV420Px: inputFormat = PFType_YUV420; break;
     case PFType_YUV422Px: inputFormat = PFType_YUV422; break;
@@ -603,16 +606,16 @@ HRESULT CFormatConverter::convert_yuv_rgb(CONV_FUNC_PARAMS)
 
     // P010 has the data in the high bits, so set shift appropriately
     if (inputFormat == PFType_P01x)
-        shift = 8;
+        { shift = 8; }
 
-    YUVRGBConversionFunc convFn = m_RGBConvFuncs[outFmt][0][bYCgCo][inputFormat][shift];
+    const YUVRGBConversionFunc convFn{ m_RGBConvFuncs[outFmt][0][bYCgCo][inputFormat][shift] };
     if (convFn == nullptr)
     {
         ASSERT(0);
         return E_FAIL;
     }
 
-  ptrdiff_t dstStride0 = dstStride[0];
+  std::ptrdiff_t dstStride0{ static_cast<std::ptrdiff_t>(dstStride[0]) };
   if (m_dstBottomUp) {
     // flip the image, if necessary
     dst[0] += dstStride0 * (height - 1);
@@ -627,13 +630,13 @@ HRESULT CFormatConverter::convert_yuv_rgb(CONV_FUNC_PARAMS)
     }
     else
     {
-        const int is_odd =
-            (inputFormat == PFType_YUV420 || inputFormat == PFType_NV12 || inputFormat == PFType_P01x);
-        const ptrdiff_t lines_per_thread = (height / m_NumThreads) & ~1;
+        const int is_odd {
+            ((inputFormat == PFType_YUV420) || (inputFormat == PFType_NV12) || (inputFormat == PFType_P01x))};
+        const std::ptrdiff_t lines_per_thread{ static_cast<std::ptrdiff_t>((height / m_NumThreads) & ~1) };
 
         Concurrency::parallel_for(0, m_NumThreads, [&](int i) {
-            const ptrdiff_t starty = (i * lines_per_thread);
-            const ptrdiff_t endy = (i == (m_NumThreads - 1)) ? height : starty + lines_per_thread + is_odd;
+            const std::ptrdiff_t starty{ static_cast<std::ptrdiff_t>((i * lines_per_thread)) };
+            const std::ptrdiff_t endy{ static_cast<std::ptrdiff_t>((i == (m_NumThreads - 1)) ? height : starty + lines_per_thread + is_odd) };
             convFn(src[0], src[1], src[2], dst[0], width, height, srcStride[0], srcStride[1], dstStride0,
                    starty + (i ? is_odd : 0), endy, coeffs, dithers);
         });
@@ -664,9 +667,8 @@ HRESULT CFormatConverter::convert_yuv_rgb(CONV_FUNC_PARAMS)
     /* CONV_FUNC(format, 7) */ \
     CONV_FUNC(format, 8)
 
-void CFormatConverter::InitRGBConvDispatcher()
-{
-    ZeroMemory(&m_RGBConvFuncs, sizeof(m_RGBConvFuncs));
+void CFormatConverter::InitRGBConvDispatcher() {
+    std::memset(&m_RGBConvFuncs, 0, sizeof(m_RGBConvFuncs));
 
     CONV_FUNC(PFType_NV12, 0);
     CONV_FUNC(PFType_P01x, 8);
@@ -676,31 +678,30 @@ void CFormatConverter::InitRGBConvDispatcher()
     CONV_FUNCX(PFType_YUV444);
 }
 
-const RGBCoeffs* CFormatConverter::getRGBCoeffs(int width, int height)
-{
-    if (!m_rgbCoeffs || width != m_swsWidth || height != m_swsHeight)
+[[nodiscard]] const RGBCoeffs* CFormatConverter::getRGBCoeffs(const int width, const int height) {
+    if (!m_rgbCoeffs || (width != m_swsWidth) || (height != m_swsHeight))
     {
         m_swsWidth = width;
         m_swsHeight = height;
 
         if (!m_rgbCoeffs)
         {
-            m_rgbCoeffs = (RGBCoeffs *)_aligned_malloc(sizeof(RGBCoeffs), 16);
+            m_rgbCoeffs = reinterpret_cast<RGBCoeffs *>(const_cast<void*>(static_cast<const void*>(::_aligned_malloc(sizeof(RGBCoeffs), 16))));
             if (m_rgbCoeffs == nullptr)
-                return nullptr;
+                { return nullptr; }
         }
 
-        AVColorSpace colorspace = m_FProps.colorspace;
+        AVColorSpace colorspace{ m_FProps.colorspace };
         if (colorspace == AVCOL_SPC_UNSPECIFIED) {
-            if (width <= 1024 && height <= 576) { // SD
+            if ((width <= 1024) && (height <= 576)) { // SD
                 colorspace = AVCOL_SPC_BT470BG;
             } else {
                 colorspace = AVCOL_SPC_BT709;
             }
         }
 
-        BOOL inFullRange = (m_FProps.colorrange == AVCOL_RANGE_JPEG);
-        BOOL outFullRange = m_dstRGBRange;
+        const BOOL inFullRange{ static_cast<BOOL>((m_FProps.colorrange == AVCOL_RANGE_JPEG)) };
+        const BOOL outFullRange{ static_cast<BOOL>(m_dstRGBRange) };
 
         int inputWhite, inputBlack, inputChroma, outputWhite, outputBlack;
         if (inFullRange)
@@ -766,10 +767,10 @@ const RGBCoeffs* CFormatConverter::getRGBCoeffs(int width, int height)
             break;
         }
 
-        double in_y_range = inputWhite - inputBlack;
-        double chr_range = 128 - inputChroma;
+        const double in_y_range{ static_cast<double>(inputWhite - inputBlack) };
+        const double chr_range{ static_cast<double>(128 - inputChroma) };
 
-        double cspOptionsRGBrange = outputWhite - outputBlack;
+        const double cspOptionsRGBrange{ static_cast<double>(outputWhite - outputBlack) };
 
         double y_mul, vr_mul, ug_mul, vg_mul, ub_mul;
         y_mul = cspOptionsRGBrange / in_y_range;
@@ -777,15 +778,15 @@ const RGBCoeffs* CFormatConverter::getRGBCoeffs(int width, int height)
         ug_mul = (cspOptionsRGBrange / chr_range) * (1.0 - Kb) * Kb / Kg;
         vg_mul = (cspOptionsRGBrange / chr_range) * (1.0 - Kr) * Kr / Kg;
         ub_mul = (cspOptionsRGBrange / chr_range) * (1.0 - Kb);
-        short sub = std::min(outputBlack, inputBlack);
-        short Ysub = inputBlack - sub;
-        short RGB_add1 = outputBlack - sub;
+        const short sub{ static_cast<short>(std::min(outputBlack, inputBlack)) };
+        const short Ysub{ static_cast<short>(inputBlack - sub) };
+        const short RGB_add1{ static_cast<short>(outputBlack - sub) };
 
-        short cy = short(y_mul * 16384 + 0.5);
-        short crv = short(vr_mul * 8192 + 0.5);
-        short cgu = short(-ug_mul * 8192 - 0.5);
-        short cgv = short(-vg_mul * 8192 - 0.5);
-        short cbu = short(ub_mul * 8192 + 0.5);
+        short cy{ static_cast<short>(y_mul * 16384 + 0.5) };
+        const short crv{ static_cast<short>(vr_mul * 8192 + 0.5) };
+        const short cgu{ static_cast<short>(-ug_mul * 8192 - 0.5) };
+        const short cgv{ static_cast<short>(-vg_mul * 8192 - 0.5) };
+        const short cbu{ static_cast<short>(ub_mul * 8192 + 0.5) };
 
         m_rgbCoeffs->Ysub = _mm_set1_epi16(Ysub << 6);
         m_rgbCoeffs->cy = _mm_set1_epi16(cy);

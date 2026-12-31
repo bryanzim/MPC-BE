@@ -29,16 +29,14 @@
 
 IMPLEMENT_DYNCREATE(CGraphThread, CWinThread)
 
-BOOL CGraphThread::InitInstance()
-{
-	SetThreadName((DWORD)-1, "GraphThread");
+[[nodiscard]] BOOL CGraphThread::InitInstance() {
+	SetThreadName(static_cast<DWORD>(-1), "GraphThread");
 	AfxSocketInit();
-	return SUCCEEDED(CoInitialize(0)) ? TRUE : FALSE;
+	return SUCCEEDED(::CoInitialize(0)) ? TRUE : FALSE;
 }
 
-int CGraphThread::ExitInstance()
-{
-	CoUninitialize();
+[[nodiscard]] int CGraphThread::ExitInstance() {
+	::CoUninitialize();
 	return __super::ExitInstance();
 }
 
@@ -52,30 +50,27 @@ BEGIN_MESSAGE_MAP(CGraphThread, CWinThread)
 	ON_THREAD_MESSAGE(TM_DISPLAY_CHANGE, OnDisplayChange)
 END_MESSAGE_MAP()
 
-void CGraphThread::OnExit(WPARAM wParam, LPARAM lParam)
-{
-	PostQuitMessage(0);
-	if (CAMEvent* e = (CAMEvent*)lParam) {
+void CGraphThread::OnExit([[maybe_unused]] const WPARAM wParam, const LPARAM lParam) {
+	::PostQuitMessage(0);
+	if (CAMEvent* e{ reinterpret_cast<CAMEvent*>(lParam) }) {
 		e->Set();
 	}
 }
 
-void CGraphThread::OnOpen(WPARAM wParam, LPARAM lParam)
-{
+void CGraphThread::OnOpen([[maybe_unused]] const WPARAM wParam, const LPARAM lParam) {
 	if (m_pMainFrame) {
-		ASSERT(WaitForSingleObject(m_pMainFrame->m_hGraphThreadEventOpen, 0) == WAIT_TIMEOUT);
+		ASSERT(::WaitForSingleObject(m_pMainFrame->m_hGraphThreadEventOpen, 0) == WAIT_TIMEOUT);
 		if (m_pMainFrame->m_eMediaLoadState == MLS_LOADING) {
-			std::unique_ptr<OpenMediaData> pOMD((OpenMediaData*)lParam);
+			std::unique_ptr<OpenMediaData> pOMD{reinterpret_cast<OpenMediaData*>(lParam)};
 			m_pMainFrame->OpenMediaPrivate(pOMD);
 		}
 		m_pMainFrame->m_hGraphThreadEventOpen.SetEvent();
 	}
 }
 
-void CGraphThread::OnClose(WPARAM wParam, LPARAM lParam)
-{
+void CGraphThread::OnClose([[maybe_unused]] const WPARAM wParam, [[maybe_unused]] const LPARAM lParam) {
 	if (m_pMainFrame) {
-		ASSERT(WaitForSingleObject(m_pMainFrame->m_hGraphThreadEventClose, 0) == WAIT_TIMEOUT);
+		ASSERT(::WaitForSingleObject(m_pMainFrame->m_hGraphThreadEventClose, 0) == WAIT_TIMEOUT);
 		if (m_pMainFrame->m_eMediaLoadState == MLS_CLOSING) {
 			m_pMainFrame->CloseMediaPrivate();
 		}
@@ -83,48 +78,44 @@ void CGraphThread::OnClose(WPARAM wParam, LPARAM lParam)
 	}
 }
 
-void CGraphThread::OnResize(WPARAM wParam, LPARAM lParam)
-{
+void CGraphThread::OnResize(const WPARAM wParam, const LPARAM lParam) {
 	if (m_pMainFrame) {
-		BOOL* b = (BOOL*)wParam;
-		BOOL bResult = m_pMainFrame->ResizeDevice();
+		BOOL* b{ reinterpret_cast<BOOL*>(wParam) };
+		const BOOL bResult{ static_cast<BOOL>(m_pMainFrame->ResizeDevice()) };
 		if (b) {
 			*b = bResult;
 		}
 	}
-	if (CAMEvent* e = (CAMEvent*)lParam) {
+	if (CAMEvent* e{ reinterpret_cast<CAMEvent*>(lParam) }) {
 		e->Set();
 	}
 }
 
-void CGraphThread::OnReset(WPARAM wParam, LPARAM lParam)
-{
+void CGraphThread::OnReset(const WPARAM wParam, const LPARAM lParam) {
 	if (m_pMainFrame) {
-		BOOL* b = (BOOL*)wParam;
-		BOOL bResult = m_pMainFrame->ResetDevice();
+		BOOL* b{ reinterpret_cast<BOOL*>(wParam) };
+		const BOOL bResult{ static_cast<BOOL>(m_pMainFrame->ResetDevice()) };
 		if (b) {
 			*b = bResult;
 		}
 	}
-	if (CAMEvent* e = (CAMEvent*)lParam) {
+	if (CAMEvent* e{ reinterpret_cast<CAMEvent*>(lParam) }) {
 		e->Set();
 	}
 }
 
-void CGraphThread::OnTunerScan(WPARAM wParam, LPARAM lParam)
-{
+void CGraphThread::OnTunerScan([[maybe_unused]] const WPARAM wParam, const LPARAM lParam) {
 	if (m_pMainFrame) {
-		std::unique_ptr<TunerScanData> pTSD((TunerScanData*)lParam);
+		const std::unique_ptr<TunerScanData> pTSD{reinterpret_cast<TunerScanData*>(lParam)};
 		m_pMainFrame->DoTunerScan(pTSD.get());
 	}
 }
 
-void CGraphThread::OnDisplayChange(WPARAM wParam, LPARAM lParam)
-{
+void CGraphThread::OnDisplayChange([[maybe_unused]] const WPARAM wParam, const LPARAM lParam) {
 	if (m_pMainFrame) {
 		m_pMainFrame->DisplayChange();
 	}
-	if (CAMEvent* e = (CAMEvent*)lParam) {
+	if (CAMEvent* e{ reinterpret_cast<CAMEvent*>(lParam) }) {
 		e->Set();
 	}
 }

@@ -26,8 +26,8 @@
 
 // CInPlaceHotKey
 
-CInPlaceWinHotkey::CInPlaceWinHotkey(int iItem, int iSubItem, CString sInitText)
-	: m_sInitText( sInitText )
+CInPlaceWinHotkey::CInPlaceWinHotkey(const int iItem, const int iSubItem, const CString sInitText)
+	: m_sInitText{ sInitText }
 {
 	m_iItem = iItem;
 	m_iSubItem = iSubItem;
@@ -48,13 +48,12 @@ END_MESSAGE_MAP()
 /////////////////////////////////////////////////////////////////////////////
 // CInPlaceHotKey message handlers
 
-BOOL CInPlaceWinHotkey::PreTranslateMessage(MSG* pMsg)
-{
+[[nodiscard]] BOOL CInPlaceWinHotkey::PreTranslateMessage(MSG* const pMsg){
 	if (pMsg->message == WM_KEYDOWN) {
-		if (pMsg->wParam == VK_RETURN
-				|| pMsg->wParam == VK_DELETE
-				|| pMsg->wParam == VK_ESCAPE
-				|| GetKeyState(VK_CONTROL)) {
+		if ((pMsg->wParam == VK_RETURN)
+				|| (pMsg->wParam == VK_DELETE)
+				|| (pMsg->wParam == VK_ESCAPE)
+				|| ::GetKeyState(VK_CONTROL)) {
 			::TranslateMessage(pMsg);
 			::DispatchMessageW(pMsg);
 			return TRUE;				// DO NOT process further
@@ -64,8 +63,7 @@ BOOL CInPlaceWinHotkey::PreTranslateMessage(MSG* pMsg)
 	return CWinHotkeyCtrl::PreTranslateMessage(pMsg);
 }
 
-void CInPlaceWinHotkey::OnKillFocus(CWnd* pNewWnd)
-{
+void CInPlaceWinHotkey::OnKillFocus(CWnd* const pNewWnd){
 	CWinHotkeyCtrl::OnKillFocus(pNewWnd);
 
 	CString str;
@@ -78,23 +76,21 @@ void CInPlaceWinHotkey::OnKillFocus(CWnd* pNewWnd)
 	dispinfo.item.mask = LVIF_TEXT;
 	dispinfo.item.iItem = m_iItem;
 	dispinfo.item.iSubItem = m_iSubItem;
-	dispinfo.item.pszText = m_bESC ? nullptr : LPWSTR((LPCWSTR)str);
+	dispinfo.item.pszText = m_bESC ? nullptr : const_cast<LPWSTR>(static_cast<LPCWSTR>(str));
 	dispinfo.item.cchTextMax = str.GetLength();
-	GetParent()->GetParent()->SendMessageW(WM_NOTIFY, GetParent()->GetDlgCtrlID(), (LPARAM)&dispinfo);
+	GetParent()->GetParent()->SendMessageW(WM_NOTIFY, GetParent()->GetDlgCtrlID(), reinterpret_cast<LPARAM>(&dispinfo));
 
 	DestroyWindow();
 }
 
-void CInPlaceWinHotkey::OnNcDestroy()
-{
+void CInPlaceWinHotkey::OnNcDestroy() {
 	CWinHotkeyCtrl::OnNcDestroy();
 
 	delete this;
 }
 
-void CInPlaceWinHotkey::OnChar(UINT nChar, UINT nRepCnt, UINT nFlags)
-{
-	if (nChar == VK_ESCAPE || nChar == VK_RETURN) {
+void CInPlaceWinHotkey::OnChar(const UINT nChar, const UINT nRepCnt, const UINT nFlags) {
+	if ((nChar == VK_ESCAPE) || (nChar == VK_RETURN)) {
 		if (nChar == VK_ESCAPE) {
 			m_bESC = TRUE;
 		}
@@ -105,14 +101,13 @@ void CInPlaceWinHotkey::OnChar(UINT nChar, UINT nRepCnt, UINT nFlags)
 	CWinHotkeyCtrl::OnChar(nChar, nRepCnt, nFlags);
 }
 
-int CInPlaceWinHotkey::OnCreate(LPCREATESTRUCT lpCreateStruct)
-{
+[[nodiscard]] int CInPlaceWinHotkey::OnCreate(const LPCREATESTRUCT lpCreateStruct) {
 	if (CWinHotkeyCtrl::OnCreate(lpCreateStruct) == -1) {
 		return -1;
 	}
 
 	// Set the proper font
-	CFont* font = GetParent()->GetFont();
+	CFont* const font{ GetParent()->GetFont() };
 	SetFont(font);
 
 	SetWindowTextW(m_sInitText);
@@ -123,8 +118,8 @@ int CInPlaceWinHotkey::OnCreate(LPCREATESTRUCT lpCreateStruct)
 
 // CInPlaceEdit
 
-CInPlaceEdit::CInPlaceEdit(int iItem, int iSubItem, CString sInitText)
-	: m_sInitText( sInitText )
+CInPlaceEdit::CInPlaceEdit(const int iItem, const int iSubItem, const CString sInitText)
+	: m_sInitText{ sInitText }
 {
 	m_iItem = iItem;
 	m_iSubItem = iSubItem;
@@ -147,13 +142,12 @@ END_MESSAGE_MAP()
 /////////////////////////////////////////////////////////////////////////////
 // CInPlaceEdit message handlers
 
-BOOL CInPlaceEdit::PreTranslateMessage(MSG* pMsg)
-{
+[[nodiscard]] BOOL CInPlaceEdit::PreTranslateMessage(MSG* const pMsg){
 	if (pMsg->message == WM_KEYDOWN) {
-		if (pMsg->wParam == VK_RETURN
-				|| pMsg->wParam == VK_DELETE
-				|| pMsg->wParam == VK_ESCAPE
-				|| GetKeyState(VK_CONTROL)) {
+		if ((pMsg->wParam == VK_RETURN)
+				|| (pMsg->wParam == VK_DELETE)
+				|| (pMsg->wParam == VK_ESCAPE)
+				|| ::GetKeyState(VK_CONTROL)) {
 			::TranslateMessage(pMsg);
 			::DispatchMessageW(pMsg);
 			return TRUE;				// DO NOT process further
@@ -163,8 +157,7 @@ BOOL CInPlaceEdit::PreTranslateMessage(MSG* pMsg)
 	return CEdit::PreTranslateMessage(pMsg);
 }
 
-void CInPlaceEdit::OnKillFocus(CWnd* pNewWnd)
-{
+void CInPlaceEdit::OnKillFocus(CWnd* const pNewWnd){
 	CEdit::OnKillFocus(pNewWnd);
 
 	CString str;
@@ -177,23 +170,21 @@ void CInPlaceEdit::OnKillFocus(CWnd* pNewWnd)
 	dispinfo.item.mask = LVIF_TEXT;
 	dispinfo.item.iItem = m_iItem;
 	dispinfo.item.iSubItem = m_iSubItem;
-	dispinfo.item.pszText = m_bESC ? nullptr : LPWSTR((LPCWSTR)str);
+	dispinfo.item.pszText = m_bESC ? nullptr : const_cast<LPWSTR>(static_cast<LPCWSTR>(str));
 	dispinfo.item.cchTextMax = str.GetLength();
-	GetParent()->GetParent()->SendMessageW(WM_NOTIFY, GetParent()->GetDlgCtrlID(), (LPARAM)&dispinfo);
+	GetParent()->GetParent()->SendMessageW(WM_NOTIFY, GetParent()->GetDlgCtrlID(), reinterpret_cast<LPARAM>(&dispinfo));
 
 	DestroyWindow();
 }
 
-void CInPlaceEdit::OnNcDestroy()
-{
+void CInPlaceEdit::OnNcDestroy() {
 	CEdit::OnNcDestroy();
 
 	delete this;
 }
 
-void CInPlaceEdit::OnChar(UINT nChar, UINT nRepCnt, UINT nFlags)
-{
-	if (nChar == VK_ESCAPE || nChar == VK_RETURN) {
+void CInPlaceEdit::OnChar(const UINT nChar, const UINT nRepCnt, const UINT nFlags) {
+	if ((nChar == VK_ESCAPE) || (nChar == VK_RETURN)) {
 		if (nChar == VK_ESCAPE) {
 			m_bESC = TRUE;
 		}
@@ -204,14 +195,13 @@ void CInPlaceEdit::OnChar(UINT nChar, UINT nRepCnt, UINT nFlags)
 	CEdit::OnChar(nChar, nRepCnt, nFlags);
 }
 
-int CInPlaceEdit::OnCreate(LPCREATESTRUCT lpCreateStruct)
-{
+[[nodiscard]] int CInPlaceEdit::OnCreate(const LPCREATESTRUCT lpCreateStruct) {
 	if (CEdit::OnCreate(lpCreateStruct) == -1) {
 		return -1;
 	}
 
 	// Set the proper font
-	CFont* font = GetParent()->GetFont();
+	CFont* const font{ GetParent()->GetFont() };
 	SetFont(font);
 
 	SetWindowTextW(m_sInitText);
@@ -222,8 +212,8 @@ int CInPlaceEdit::OnCreate(LPCREATESTRUCT lpCreateStruct)
 
 // CInPlaceFloatEdit
 
-CInPlaceFloatEdit::CInPlaceFloatEdit(int iItem, int iSubItem, CString sInitText)
-	: CInPlaceEdit (iItem, iSubItem, sInitText) {}
+CInPlaceFloatEdit::CInPlaceFloatEdit(const int iItem, const int iSubItem, const CString sInitText)
+	: CInPlaceEdit {iItem, iSubItem, sInitText} {}
 
 CInPlaceFloatEdit::~CInPlaceFloatEdit()
 {
@@ -236,9 +226,8 @@ END_MESSAGE_MAP()
 /////////////////////////////////////////////////////////////////////////////
 // CInPlaceFloatEdit message handlers
 
-void CInPlaceFloatEdit::OnChar(UINT nChar, UINT nRepCnt, UINT nFlags)
-{
-	if (nChar == VK_ESCAPE || nChar == VK_RETURN) {
+void CInPlaceFloatEdit::OnChar(UINT nChar, const UINT nRepCnt, const UINT nFlags) {
+	if ((nChar == VK_ESCAPE) || (nChar == VK_RETURN)) {
 		if (nChar == VK_ESCAPE) {
 			m_bESC = TRUE;
 		}
@@ -250,17 +239,17 @@ void CInPlaceFloatEdit::OnChar(UINT nChar, UINT nRepCnt, UINT nFlags)
 		nChar = '.';
 	}
 
-	if (!(nChar >= '0' && nChar <= '9' || nChar == '.' || nChar == '\b')) {
+	if (!(((nChar >= '0') && (nChar <= '9')) || (nChar == '.') || (nChar == '\b'))) {
 		return;
 	}
 
 	CString str;
 	GetWindowTextW(str);
 
-	if ((nChar == '.')  && str.Find('.') >= 0) {
+	if ((nChar == '.')  && (str.Find('.') >= 0)) {
 		int nStartChar, nEndChar;
 		GetSel(nStartChar, nEndChar);
-		if (!(nStartChar < nEndChar && str.Mid(nStartChar, nEndChar-nStartChar).Find('.') >= 0)) {
+		if (!((nStartChar < nEndChar) && (str.Mid(nStartChar, nEndChar-nStartChar).Find('.') >= 0))) {
 			return;
 		}
 	}
@@ -271,7 +260,7 @@ void CInPlaceFloatEdit::OnChar(UINT nChar, UINT nRepCnt, UINT nFlags)
 
 // CInPlaceComboBox
 
-CInPlaceComboBox::CInPlaceComboBox(int iItem, int iSubItem, std::list<CString>& lstItems, int nSel)
+CInPlaceComboBox::CInPlaceComboBox(const int iItem, const int iSubItem, const std::list<CString>& lstItems, const int nSel)
 {
 	m_iItem = iItem;
 	m_iSubItem = iSubItem;
@@ -298,9 +287,8 @@ END_MESSAGE_MAP()
 
 // The drop-down list sends WM_CTLCOLORLISTBOX to the combo (its parent); paint it with
 // the dark palette so the list items match the rest of the dark Options dialog.
-HBRUSH CInPlaceComboBox::OnCtlColor(CDC* pDC, CWnd* pWnd, UINT nCtlColor)
-{
-	if (HBRUSH hbr = DarkTheme::OnCtlColor(pDC, nCtlColor)) {
+[[nodiscard]] HBRUSH CInPlaceComboBox::OnCtlColor(CDC* const pDC, CWnd* const pWnd, const UINT nCtlColor){
+	if (HBRUSH hbr{ DarkTheme::OnCtlColor(pDC, nCtlColor) }) {
 		return hbr;
 	}
 	return CComboBox::OnCtlColor(pDC, pWnd, nCtlColor);
@@ -309,14 +297,13 @@ HBRUSH CInPlaceComboBox::OnCtlColor(CDC* pDC, CWnd* pWnd, UINT nCtlColor)
 /////////////////////////////////////////////////////////////////////////////
 // CInPlaceComboBox message handlers
 
-int CInPlaceComboBox::OnCreate(LPCREATESTRUCT lpCreateStruct)
-{
+[[nodiscard]] int CInPlaceComboBox::OnCreate(const LPCREATESTRUCT lpCreateStruct) {
 	if (CComboBox::OnCreate(lpCreateStruct) == -1) {
 		return -1;
 	}
 
 	// Set the proper font
-	CFont* font = GetParent()->GetFont();
+	CFont* const font{ GetParent()->GetFont() };
 	SetFont(font);
 
 	// Match the rest of the dark Options dialog: theme the in-place combo (and its
@@ -332,11 +319,10 @@ int CInPlaceComboBox::OnCreate(LPCREATESTRUCT lpCreateStruct)
 	return 0;
 }
 
-BOOL CInPlaceComboBox::PreTranslateMessage(MSG* pMsg)
-{
+[[nodiscard]] BOOL CInPlaceComboBox::PreTranslateMessage(MSG* const pMsg){
 	if (pMsg->message == WM_KEYDOWN) {
-		if (pMsg->wParam == VK_RETURN
-				|| pMsg->wParam == VK_ESCAPE) {
+		if ((pMsg->wParam == VK_RETURN)
+				|| (pMsg->wParam == VK_ESCAPE)) {
 			::TranslateMessage(pMsg);
 			::DispatchMessageW(pMsg);
 			return TRUE;				// DO NOT process further
@@ -346,8 +332,7 @@ BOOL CInPlaceComboBox::PreTranslateMessage(MSG* pMsg)
 	return CComboBox::PreTranslateMessage(pMsg);
 }
 
-void CInPlaceComboBox::OnKillFocus(CWnd* pNewWnd)
-{
+void CInPlaceComboBox::OnKillFocus(CWnd* const pNewWnd){
 	CComboBox::OnKillFocus(pNewWnd);
 
 	CString str;
@@ -360,17 +345,16 @@ void CInPlaceComboBox::OnKillFocus(CWnd* pNewWnd)
 	dispinfo.item.mask = LVIF_TEXT|LVIF_PARAM;
 	dispinfo.item.iItem = m_iItem;
 	dispinfo.item.iSubItem = m_iSubItem;
-	dispinfo.item.pszText = m_bESC ? nullptr : LPWSTR((LPCWSTR)str);
+	dispinfo.item.pszText = m_bESC ? nullptr : const_cast<LPWSTR>(static_cast<LPCWSTR>(str));
 	dispinfo.item.cchTextMax = str.GetLength();
 	dispinfo.item.lParam = GetCurSel();
-	GetParent()->GetParent()->SendMessageW(WM_NOTIFY, GetParent()->GetDlgCtrlID(), (LPARAM)&dispinfo);
+	GetParent()->GetParent()->SendMessageW(WM_NOTIFY, GetParent()->GetDlgCtrlID(), reinterpret_cast<LPARAM>(&dispinfo));
 
 	PostMessageW(WM_CLOSE);
 }
 
-void CInPlaceComboBox::OnChar(UINT nChar, UINT nRepCnt, UINT nFlags)
-{
-	if (nChar == VK_ESCAPE || nChar == VK_RETURN) {
+void CInPlaceComboBox::OnChar(const UINT nChar, const UINT nRepCnt, const UINT nFlags) {
+	if ((nChar == VK_ESCAPE) || (nChar == VK_RETURN)) {
 		if (nChar == VK_ESCAPE) {
 			m_bESC = TRUE;
 		}
@@ -381,21 +365,19 @@ void CInPlaceComboBox::OnChar(UINT nChar, UINT nRepCnt, UINT nFlags)
 	CComboBox::OnChar(nChar, nRepCnt, nFlags);
 }
 
-void CInPlaceComboBox::OnNcDestroy()
-{
+void CInPlaceComboBox::OnNcDestroy() {
 	CComboBox::OnNcDestroy();
 
 	delete this;
 }
 
-void CInPlaceComboBox::OnCloseup()
-{
+void CInPlaceComboBox::OnCloseup() {
 	GetParent()->SetFocus();
 }
 
 // CInPlaceListBox
 
-CInPlaceListBox::CInPlaceListBox(int iItem, int iSubItem, std::list<CString>& lstItems, int nSel)
+CInPlaceListBox::CInPlaceListBox(const int iItem, const int iSubItem, const std::list<CString>& lstItems, const int nSel)
 {
 	m_iItem = iItem;
 	m_iSubItem = iSubItem;
@@ -421,14 +403,13 @@ END_MESSAGE_MAP()
 /////////////////////////////////////////////////////////////////////////////
 // CInPlaceListBox message handlers
 
-int CInPlaceListBox::OnCreate(LPCREATESTRUCT lpCreateStruct)
-{
+[[nodiscard]] int CInPlaceListBox::OnCreate(const LPCREATESTRUCT lpCreateStruct) {
 	if (CListBox::OnCreate(lpCreateStruct) == -1) {
 		return -1;
 	}
 
 	// Set the proper font
-	CFont* font = GetParent()->GetFont();
+	CFont* const font{ GetParent()->GetFont() };
 	SetFont(font);
 
 	for (const auto& lstItem : m_lstItems) {
@@ -439,11 +420,10 @@ int CInPlaceListBox::OnCreate(LPCREATESTRUCT lpCreateStruct)
 	return 0;
 }
 
-BOOL CInPlaceListBox::PreTranslateMessage(MSG* pMsg)
-{
+[[nodiscard]] BOOL CInPlaceListBox::PreTranslateMessage(MSG* const pMsg){
 	if (pMsg->message == WM_KEYDOWN) {
-		if (pMsg->wParam == VK_RETURN
-				|| pMsg->wParam == VK_ESCAPE) {
+		if ((pMsg->wParam == VK_RETURN)
+				|| (pMsg->wParam == VK_ESCAPE)) {
 			::TranslateMessage(pMsg);
 			::DispatchMessageW(pMsg);
 			return TRUE;				// DO NOT process further
@@ -453,8 +433,7 @@ BOOL CInPlaceListBox::PreTranslateMessage(MSG* pMsg)
 	return CListBox::PreTranslateMessage(pMsg);
 }
 
-void CInPlaceListBox::OnKillFocus(CWnd* pNewWnd)
-{
+void CInPlaceListBox::OnKillFocus(CWnd* const pNewWnd){
 	CListBox::OnKillFocus(pNewWnd);
 
 	CString str;
@@ -467,17 +446,16 @@ void CInPlaceListBox::OnKillFocus(CWnd* pNewWnd)
 	dispinfo.item.mask = LVIF_TEXT|LVIF_PARAM;
 	dispinfo.item.iItem = m_iItem;
 	dispinfo.item.iSubItem = m_iSubItem;
-	dispinfo.item.pszText = m_bESC ? nullptr : LPWSTR((LPCWSTR)str);
+	dispinfo.item.pszText = m_bESC ? nullptr : const_cast<LPWSTR>(static_cast<LPCWSTR>(str));
 	dispinfo.item.cchTextMax = str.GetLength();
 	dispinfo.item.lParam = GetCurSel();
-	GetParent()->GetParent()->SendMessageW(WM_NOTIFY, GetParent()->GetDlgCtrlID(), (LPARAM)&dispinfo);
+	GetParent()->GetParent()->SendMessageW(WM_NOTIFY, GetParent()->GetDlgCtrlID(), reinterpret_cast<LPARAM>(&dispinfo));
 
 	PostMessageW(WM_CLOSE);
 }
 
-void CInPlaceListBox::OnChar(UINT nChar, UINT nRepCnt, UINT nFlags)
-{
-	if (nChar == VK_ESCAPE || nChar == VK_RETURN) {
+void CInPlaceListBox::OnChar(const UINT nChar, const UINT nRepCnt, const UINT nFlags) {
+	if ((nChar == VK_ESCAPE) || (nChar == VK_RETURN)) {
 		if (nChar == VK_ESCAPE) {
 			m_bESC = TRUE;
 		}
@@ -488,8 +466,7 @@ void CInPlaceListBox::OnChar(UINT nChar, UINT nRepCnt, UINT nFlags)
 	CListBox::OnChar(nChar, nRepCnt, nFlags);
 }
 
-void CInPlaceListBox::OnNcDestroy()
-{
+void CInPlaceListBox::OnNcDestroy() {
 	CListBox::OnNcDestroy();
 
 	delete this;
@@ -499,8 +476,8 @@ void CInPlaceListBox::OnNcDestroy()
 // CPlayerListCtrl
 
 IMPLEMENT_DYNAMIC(CPlayerListCtrl, CListCtrl)
-CPlayerListCtrl::CPlayerListCtrl(int tStartEditingDelay)
-	: m_tStartEditingDelay(tStartEditingDelay)
+CPlayerListCtrl::CPlayerListCtrl(const int tStartEditingDelay)
+	: m_tStartEditingDelay{tStartEditingDelay}
 {
 }
 
@@ -508,36 +485,34 @@ CPlayerListCtrl::~CPlayerListCtrl()
 {
 }
 
-void CPlayerListCtrl::PreSubclassWindow()
-{
+void CPlayerListCtrl::PreSubclassWindow() {
 	EnableToolTips(TRUE);
 
 	CListCtrl::PreSubclassWindow();
 }
 
-int CPlayerListCtrl::HitTestEx(CPoint& point, int* col) const
-{
+[[nodiscard]] int CPlayerListCtrl::HitTestEx(CPoint& point, int* const col) const  {
 	if (col) {
 		*col = 0;
 	}
 
-	int row = HitTest(CPoint(0, point.y), nullptr);
+	const int row{ static_cast<int>(HitTest(CPoint{0, point.y}, nullptr)) };
 
 	if ((GetWindowLongPtrW(m_hWnd, GWL_STYLE) & LVS_TYPEMASK) != LVS_REPORT) {
 		return row;
 	}
 
-	int nColumnCount = ((CHeaderCtrl*)GetDlgItem(0))->GetItemCount();
+	const int nColumnCount{ static_cast<int>((reinterpret_cast<CHeaderCtrl*>(const_cast<void*>(static_cast<const void*>(GetDlgItem(0)))))->GetItemCount()) };
 
-	for (int top = GetTopIndex(), bottom = GetBottomIndex(); top <= bottom; top++) {
+	for (int top{ GetTopIndex() }, bottom{ GetBottomIndex() }; top <= bottom; ++top) {
 		CRect r;
 		GetItemRect(top, &r, LVIR_BOUNDS);
 
-		if (r.top <= point.y && point.y < r.bottom) {
-			for (int colnum = 0; colnum < nColumnCount; colnum++) {
-				int colwidth = GetColumnWidth(colnum);
+		if ((r.top <= point.y) && (point.y < r.bottom)) {
+			for (int colnum{ 0 }; colnum < nColumnCount; ++colnum) {
+				const int colwidth{ static_cast<int>(GetColumnWidth(colnum)) };
 
-				if (point.x >= r.left && point.x <= (r.left + colwidth)) {
+				if ((point.x >= r.left) && (point.x <= (r.left + colwidth))) {
 					if (col) {
 						*col = colnum;
 					}
@@ -552,12 +527,11 @@ int CPlayerListCtrl::HitTestEx(CPoint& point, int* col) const
 	return -1;
 }
 
-int CPlayerListCtrl::GetBottomIndex() const
-{
+[[nodiscard]] int CPlayerListCtrl::GetBottomIndex() const   {
 	CRect r;
 	GetClientRect(r);
 
-	int nBottomIndex = GetTopIndex() + GetCountPerPage() - 1;
+	int nBottomIndex{ static_cast<int>(GetTopIndex() + GetCountPerPage() - 1) };
 
 	if (nBottomIndex >= GetItemCount()) {
 		nBottomIndex = GetItemCount() - 1;
@@ -566,15 +540,14 @@ int CPlayerListCtrl::GetBottomIndex() const
 		GetItemRect(nBottomIndex, br, LVIR_BOUNDS);
 
 		if (br.bottom < r.bottom) {
-			nBottomIndex++;
+			++nBottomIndex;
 		}
 	}
 
 	return(nBottomIndex);
 }
 
-CImageList* CPlayerListCtrl::CreateDragImageEx(LPPOINT lpPoint)
-{
+[[nodiscard]] CImageList* CPlayerListCtrl::CreateDragImageEx(const LPPOINT lpPoint) {
 	if (GetSelectedCount() <= 0) {
 		return nullptr;
 	}
@@ -583,15 +556,15 @@ CImageList* CPlayerListCtrl::CreateDragImageEx(LPPOINT lpPoint)
 	CRect cCompleteRect;
 
 	GetClientRect(cSingleRect);
-	int nWidth = cSingleRect.Width();
+	const int nWidth{ static_cast<int>(cSingleRect.Width()) };
 
 	// Start and Stop index in view area
-	int nIndex = GetTopIndex() - 1;
-	int nBottomIndex = GetBottomIndex();
+	int nIndex{ static_cast<int>(GetTopIndex() - 1) };
+	const int nBottomIndex{ static_cast<int>(GetBottomIndex()) };
 
 	// Determine the size of the drag image (limited for
 	// rows visible and Client width)
-	while ((nIndex = GetNextItem(nIndex, LVNI_SELECTED)) != -1 && nIndex <= nBottomIndex) {
+	while (((nIndex = GetNextItem(nIndex, LVNI_SELECTED)) != -1) && (nIndex <= nBottomIndex)) {
 		GetItemRect(nIndex, cSingleRect, LVIR_BOUNDS);
 		/*
 				CRect r;
@@ -623,15 +596,15 @@ CImageList* CPlayerListCtrl::CreateDragImageEx(LPPOINT lpPoint)
 		return nullptr;
 	}
 
-	CBitmap* pOldMemDCBitmap = cMemDC.SelectObject(&cBitmap);
+	CBitmap* const pOldMemDCBitmap{ cMemDC.SelectObject(&cBitmap) };
 	// Here green is used as mask color
 	cMemDC.FillSolidRect(0, 0, cCompleteRect.Width(), cCompleteRect.Height(), RGB(0, 255, 0));
 
 	// Paint each DragImage in the DC
 	nIndex = GetTopIndex() - 1;
-	while ((nIndex = GetNextItem(nIndex, LVNI_SELECTED)) != -1 && nIndex <= nBottomIndex) {
+	while (((nIndex = GetNextItem(nIndex, LVNI_SELECTED)) != -1) && (nIndex <= nBottomIndex)) {
 		CPoint pt;
-		CImageList* pSingleImageList = CreateDragImage(nIndex, &pt);
+		CImageList* const pSingleImageList{ CreateDragImage(nIndex, &pt) };
 
 		if (pSingleImageList) {
 			GetItemRect(nIndex, cSingleRect, LVIR_BOUNDS);
@@ -651,7 +624,7 @@ CImageList* CPlayerListCtrl::CreateDragImageEx(LPPOINT lpPoint)
 	//
 	// Create the image list with the merged drag images
 	//
-	CImageList* pCompleteImageList = DNew CImageList;
+	CImageList* const pCompleteImageList{ DNew CImageList };
 
 	pCompleteImageList->Create(cCompleteRect.Width(),
 							   cCompleteRect.Height(),
@@ -673,19 +646,18 @@ CImageList* CPlayerListCtrl::CreateDragImageEx(LPPOINT lpPoint)
 	return(pCompleteImageList);
 }
 
-bool CPlayerListCtrl::PrepareInPlaceControl(int nRow, int nCol, CRect& rect)
-{
+[[nodiscard]] bool CPlayerListCtrl::PrepareInPlaceControl(const int nRow, const int nCol, CRect& rect) {
 	if (!EnsureVisible(nRow, TRUE)) {
 		return false;
 	}
 
-	int nColumnCount = ((CHeaderCtrl*)GetDlgItem(0))->GetItemCount();
-	if (nCol >= nColumnCount || GetColumnWidth(nCol) < 5) {
+	const int nColumnCount{ static_cast<int>((reinterpret_cast<CHeaderCtrl*>(const_cast<void*>(static_cast<const void*>(GetDlgItem(0)))))->GetItemCount()) };
+	if ((nCol >= nColumnCount) || (GetColumnWidth(nCol) < 5)) {
 		return false;
 	}
 
-	int offset = 0;
-	for (int i = 0; i < nCol; i++) {
+	int offset{ 0 };
+	for (int i{ 0 }; i < nCol; ++i) {
 		offset += GetColumnWidth(i);
 	}
 
@@ -693,8 +665,8 @@ bool CPlayerListCtrl::PrepareInPlaceControl(int nRow, int nCol, CRect& rect)
 
 	CRect rcClient;
 	GetClientRect(&rcClient);
-	if (offset + rect.left < 0 || offset + rect.left > rcClient.right) {
-		CSize size(offset + rect.left, 0);
+	if ((offset + rect.left < 0) || (offset + rect.left > rcClient.right)) {
+		CSize size{offset + rect.left, 0};
 		Scroll(size);
 		rect.left -= size.cx;
 	}
@@ -716,16 +688,15 @@ bool CPlayerListCtrl::PrepareInPlaceControl(int nRow, int nCol, CRect& rect)
 	return true;
 }
 
-CWinHotkeyCtrl* CPlayerListCtrl::ShowInPlaceWinHotkey(int nItem, int nCol)
-{
+[[nodiscard]] CWinHotkeyCtrl* CPlayerListCtrl::ShowInPlaceWinHotkey(const int nItem, const int nCol) {
 	CRect rect;
 	if (!PrepareInPlaceControl(nItem, nCol, rect)) {
 		return(nullptr);
 	}
 
-	DWORD dwStyle = /*WS_BORDER|*/WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL | ES_LEFT;
+	const DWORD dwStyle{ static_cast<DWORD>(/*WS_BORDER|*/WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL | ES_LEFT) };
 
-	CWinHotkeyCtrl* pWinHotkey = DNew CInPlaceWinHotkey(nItem, nCol, GetItemText(nItem, nCol));
+	CWinHotkeyCtrl* const pWinHotkey{ DNew CInPlaceWinHotkey(nItem, nCol, GetItemText(nItem, nCol)) };
 	pWinHotkey->Create(dwStyle, rect, this, IDC_WINHOTKEY1);
 
 	m_fInPlaceDirty = false;
@@ -733,19 +704,17 @@ CWinHotkeyCtrl* CPlayerListCtrl::ShowInPlaceWinHotkey(int nItem, int nCol)
 	return pWinHotkey;
 }
 
-void CPlayerListCtrl::OnEnChangeWinHotkey1()
-{
+void CPlayerListCtrl::OnEnChangeWinHotkey1() {
 	m_fInPlaceDirty = true;
 }
 
-CEdit* CPlayerListCtrl::ShowInPlaceEdit(int nItem, int nCol)
-{
+[[nodiscard]] CEdit* CPlayerListCtrl::ShowInPlaceEdit(const int nItem, const int nCol) {
 	CRect rect;
 	if (!PrepareInPlaceControl(nItem, nCol, rect)) {
 		return(nullptr);
 	}
 
-	DWORD dwStyle = /*WS_BORDER|*/WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL;
+	DWORD dwStyle{ static_cast<DWORD>(/*WS_BORDER|*/WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL) };
 
 	LV_COLUMN lvcol;
 	lvcol.mask = LVCF_FMT;
@@ -754,7 +723,7 @@ CEdit* CPlayerListCtrl::ShowInPlaceEdit(int nItem, int nCol)
 			   : (lvcol.fmt&LVCFMT_JUSTIFYMASK) == LVCFMT_RIGHT ? ES_RIGHT
 			   : ES_CENTER;
 
-	CEdit* pEdit = DNew CInPlaceEdit(nItem, nCol, GetItemText(nItem, nCol));
+	CEdit* const pEdit{ DNew CInPlaceEdit(nItem, nCol, GetItemText(nItem, nCol)) };
 	pEdit->Create(dwStyle, rect, this, IDC_EDIT1);
 
 	m_fInPlaceDirty = false;
@@ -762,16 +731,15 @@ CEdit* CPlayerListCtrl::ShowInPlaceEdit(int nItem, int nCol)
 	return pEdit;
 }
 
-CEdit* CPlayerListCtrl::ShowInPlaceFloatEdit(int nItem, int nCol)
-{
+[[nodiscard]] CEdit* CPlayerListCtrl::ShowInPlaceFloatEdit(const int nItem, const int nCol) {
 	CRect rect;
 	if (!PrepareInPlaceControl(nItem, nCol, rect)) {
 		return(nullptr);
 	}
 
-	DWORD dwStyle = /*WS_BORDER|*/WS_CHILD | WS_VISIBLE|ES_AUTOHSCROLL|ES_RIGHT;
+	const DWORD dwStyle{ static_cast<DWORD>(/*WS_BORDER|*/WS_CHILD | WS_VISIBLE|ES_AUTOHSCROLL|ES_RIGHT) };
 
-	CEdit* pFloatEdit = DNew CInPlaceFloatEdit(nItem, nCol, GetItemText(nItem, nCol));
+	CEdit* const pFloatEdit{ DNew CInPlaceFloatEdit(nItem, nCol, GetItemText(nItem, nCol)) };
 	pFloatEdit->Create(dwStyle, rect, this, IDC_EDIT1);
 
 	m_fInPlaceDirty = false;
@@ -779,21 +747,21 @@ CEdit* CPlayerListCtrl::ShowInPlaceFloatEdit(int nItem, int nCol)
 	return pFloatEdit;
 }
 
-CComboBox* CPlayerListCtrl::ShowInPlaceComboBox(int nItem, int nCol, std::list<CString>& lstItems, int nSel, bool bShowDropDown)
+CComboBox* CPlayerListCtrl::ShowInPlaceComboBox(const int nItem, const int nCol, const std::list<CString>& lstItems, const int nSel, const bool bShowDropDown)
 {
 	CRect rect;
 	if (!PrepareInPlaceControl(nItem, nCol, rect)) {
 		return(nullptr);
 	}
 
-	DWORD dwStyle = /*WS_BORDER|*/WS_CHILD | WS_VISIBLE | WS_VSCROLL /*| WS_HSCROLL*/
-					| CBS_DROPDOWNLIST /*|CBS_NOINTEGRALHEIGHT*/;
-	CComboBox* pComboBox = DNew CInPlaceComboBox(nItem, nCol, lstItems, nSel);
+	const DWORD dwStyle { /*WS_BORDER|*/WS_CHILD | WS_VISIBLE | WS_VSCROLL /*| WS_HSCROLL*/
+					| CBS_DROPDOWNLIST /*|CBS_NOINTEGRALHEIGHT*/};
+	CComboBox* const pComboBox{ DNew CInPlaceComboBox(nItem, nCol, lstItems, nSel) };
 	pComboBox->Create(dwStyle, rect, this, IDC_COMBO1);
 
 	CorrectComboListWidth(*pComboBox);
 
-	int width = GetColumnWidth(nCol);
+	const int width{ static_cast<int>(GetColumnWidth(nCol)) };
 	if (pComboBox->GetDroppedWidth() < width) {
 		pComboBox->SetDroppedWidth(width);
 	}
@@ -807,15 +775,15 @@ CComboBox* CPlayerListCtrl::ShowInPlaceComboBox(int nItem, int nCol, std::list<C
 	return pComboBox;
 }
 
-CListBox* CPlayerListCtrl::ShowInPlaceListBox(int nItem, int nCol, std::list<CString>& lstItems, int nSel)
+CListBox* CPlayerListCtrl::ShowInPlaceListBox(const int nItem, const int nCol, const std::list<CString>& lstItems, const int nSel)
 {
 	CRect rect;
 	if (!PrepareInPlaceControl(nItem, nCol, rect)) {
 		return(nullptr);
 	}
 
-	DWORD dwStyle = WS_BORDER | WS_CHILD | WS_VISIBLE | WS_VSCROLL/* | WS_HSCROLL*/ | LBS_NOTIFY;
-	CListBox* pListBox = DNew CInPlaceListBox(nItem, nCol, lstItems, nSel);
+	const DWORD dwStyle{ static_cast<DWORD>(WS_BORDER | WS_CHILD | WS_VISIBLE | WS_VSCROLL/* | WS_HSCROLL*/ | LBS_NOTIFY) };
+	CListBox* const pListBox{ DNew CInPlaceListBox(nItem, nCol, lstItems, nSel) };
 	pListBox->Create(dwStyle, rect, this, IDC_LIST1);
 
 	CRect ir;
@@ -823,13 +791,13 @@ CListBox* CPlayerListCtrl::ShowInPlaceListBox(int nItem, int nCol, std::list<CSt
 
 	pListBox->SetItemHeight(-1, ir.Height());
 
-	CDC* pDC = pListBox->GetDC();
-	CFont* pWndFont = GetFont();
+	CDC* const pDC{ pListBox->GetDC() };
+	CFont* const pWndFont{ GetFont() };
 	pDC->SelectObject(pWndFont);
-	int width = GetColumnWidth(nCol);
+	int width{ static_cast<int>(GetColumnWidth(nCol)) };
 
 	for (const auto& lstItem : lstItems) {
-		int w = pDC->GetTextExtent(lstItem).cx + 16;
+		const int w{ static_cast<int>(pDC->GetTextExtent(lstItem).cx + 16) };
 		if (width < w) {
 			width = w;
 		}
@@ -872,20 +840,18 @@ END_MESSAGE_MAP()
 // The in-place editors (edit / hotkey / float edit) are children of this list control,
 // so their WM_CTLCOLOR* messages arrive here. Paint them with the dark palette so the
 // edit field matches the rest of the dark Options dialog instead of showing up white.
-HBRUSH CPlayerListCtrl::OnCtlColor(CDC* pDC, CWnd* pWnd, UINT nCtlColor)
-{
-	if (HBRUSH hbr = DarkTheme::OnCtlColor(pDC, nCtlColor)) {
+[[nodiscard]] HBRUSH CPlayerListCtrl::OnCtlColor(CDC* const pDC, CWnd* const pWnd, const UINT nCtlColor){
+	if (HBRUSH hbr{ DarkTheme::OnCtlColor(pDC, nCtlColor) }) {
 		return hbr;
 	}
 	return CListCtrl::OnCtlColor(pDC, pWnd, nCtlColor);
 }
 
-BOOL CPlayerListCtrl::PreTranslateMessage(MSG* pMsg)
-{
+[[nodiscard]] BOOL CPlayerListCtrl::PreTranslateMessage(MSG* const pMsg){
 	// When "locked" the control stays enabled (so it keeps its dark appearance) but must
 	// behave as if disabled: swallow all mouse/keyboard input so nothing can be clicked,
 	// toggled, hovered or edited.
-	if (m_bLocked && pMsg->hwnd == m_hWnd) {
+	if (m_bLocked && (pMsg->hwnd == m_hWnd)) {
 		switch (pMsg->message) {
 			case WM_LBUTTONDOWN:   case WM_LBUTTONUP:   case WM_LBUTTONDBLCLK:
 			case WM_RBUTTONDOWN:   case WM_RBUTTONUP:   case WM_RBUTTONDBLCLK:
@@ -902,22 +868,21 @@ BOOL CPlayerListCtrl::PreTranslateMessage(MSG* pMsg)
 
 // CPlayerListCtrl message handlers
 
-void CPlayerListCtrl::OnVScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar)
-{
+void CPlayerListCtrl::OnVScroll(const UINT nSBCode, const UINT nPos, CScrollBar* const pScrollBar){
 	if (GetFocus() != this) {
 		SetFocus();
 	}
 
 	if (nSBCode == SB_THUMBTRACK) {
-		SCROLLINFO si = { sizeof(SCROLLINFO), SIF_ALL };
+		SCROLLINFO si { sizeof(SCROLLINFO), SIF_ALL };
 		GetScrollInfo(SB_VERT, &si);
 
-		const auto newPos = (int)nPos;
+		const auto newPos{ static_cast<int>(nPos) };
 		if (newPos != si.nTrackPos) {
 			CRect rc;
 			GetClientRect(&rc);
-			const int cy = si.nPage == 0 ? rc.bottom : rc.bottom * (si.nMax + 1) / si.nPage;
-			const CSize size(0, cy * (newPos - si.nPos) / (si.nMax + 1));
+			const int cy{ static_cast<int>(si.nPage == 0 ? rc.bottom : rc.bottom * (si.nMax + 1) / si.nPage) };
+			const CSize size{0, cy * (newPos - si.nPos) / (si.nMax + 1)};
 			Scroll(size);
 		}
 	}
@@ -925,24 +890,21 @@ void CPlayerListCtrl::OnVScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar)
 	CListCtrl::OnVScroll(nSBCode, nPos, pScrollBar);
 }
 
-void CPlayerListCtrl::OnHScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar)
-{
+void CPlayerListCtrl::OnHScroll(const UINT nSBCode, const UINT nPos, CScrollBar* const pScrollBar){
 	if (GetFocus() != this) {
 		SetFocus();
 	}
 	CListCtrl::OnHScroll(nSBCode, nPos, pScrollBar);
 }
 
-BOOL CPlayerListCtrl::OnMouseWheel(UINT nFlags, short zDelta, CPoint pt)
-{
+[[nodiscard]] BOOL CPlayerListCtrl::OnMouseWheel(const UINT nFlags, const short zDelta, const CPoint pt) {
 	if (GetFocus() != this) {
 		SetFocus();
 	}
 	return CListCtrl::OnMouseWheel(nFlags, zDelta, pt);
 }
 
-void CPlayerListCtrl::OnLButtonDown(UINT nFlags, CPoint point)
-{
+void CPlayerListCtrl::OnLButtonDown(const UINT nFlags, const CPoint point) {
 	CListCtrl::OnLButtonDown(nFlags, point);
 
 	if (GetFocus() != this) {
@@ -956,7 +918,8 @@ void CPlayerListCtrl::OnLButtonDown(UINT nFlags, CPoint point)
 
 	int nItemClickedNow, nSubItemClickedNow;
 
-	if ((nItemClickedNow = HitTestEx(point, &nSubItemClickedNow)) < 0) {
+	CPoint hitPoint{ point };
+	if ((nItemClickedNow = HitTestEx(hitPoint, &nSubItemClickedNow)) < 0) {
 		m_nItemClicked = -1;
 	} else if (m_nItemClicked == nItemClickedNow /*&& m_nSubItemClicked == m_nSubItemClickedNow*/) {
 		m_nSubItemClicked = nSubItemClickedNow;
@@ -968,12 +931,12 @@ void CPlayerListCtrl::OnLButtonDown(UINT nFlags, CPoint point)
 		dispinfo.item.mask = 0;
 		dispinfo.item.iItem = m_nItemClicked;
 		dispinfo.item.iSubItem = m_nSubItemClicked;
-		if (GetParent()->SendMessageW(WM_NOTIFY, GetDlgCtrlID(), (LPARAM)&dispinfo)) {
+		if (GetParent()->SendMessageW(WM_NOTIFY, GetDlgCtrlID(), reinterpret_cast<LPARAM>(&dispinfo))) {
 			if (m_tStartEditingDelay > 0) {
-				m_nTimerID = SetTimer(1, m_tStartEditingDelay, nullptr);
+				m_nTimerID = SetTimer(1, m_tStartEditingDelay, 0);
 			} else {
 				dispinfo.hdr.code = LVN_DOLABELEDIT;
-				GetParent()->SendMessageW(WM_NOTIFY, GetDlgCtrlID(), (LPARAM)&dispinfo);
+				GetParent()->SendMessageW(WM_NOTIFY, GetDlgCtrlID(), reinterpret_cast<LPARAM>(&dispinfo));
 			}
 		}
 	} else {
@@ -984,14 +947,13 @@ void CPlayerListCtrl::OnLButtonDown(UINT nFlags, CPoint point)
 	}
 }
 
-void CPlayerListCtrl::OnTimer(UINT_PTR nIDEvent)
-{
+void CPlayerListCtrl::OnTimer(const UINT_PTR nIDEvent) {
 	if (nIDEvent == m_nTimerID) {
 		KillTimer(m_nTimerID);
 		m_nTimerID = 0;
 
-		UINT flag = LVIS_FOCUSED;
-		if ((GetItemState(m_nItemClicked, flag) & flag) == flag && m_nSubItemClicked >= 0) {
+		const UINT flag{ static_cast<UINT>(LVIS_FOCUSED) };
+		if (((GetItemState(m_nItemClicked, flag) & flag) == flag) && (m_nSubItemClicked >= 0)) {
 			NMLVDISPINFOW dispinfo;
 			dispinfo.hdr.hwndFrom = m_hWnd;
 			dispinfo.hdr.idFrom = GetDlgCtrlID();
@@ -999,7 +961,7 @@ void CPlayerListCtrl::OnTimer(UINT_PTR nIDEvent)
 			dispinfo.item.mask = 0;
 			dispinfo.item.iItem = m_nItemClicked;
 			dispinfo.item.iSubItem = m_nSubItemClicked;
-			GetParent()->SendMessageW(WM_NOTIFY, GetDlgCtrlID(), (LPARAM)&dispinfo);
+			GetParent()->SendMessageW(WM_NOTIFY, GetDlgCtrlID(), reinterpret_cast<LPARAM>(&dispinfo));
 		}
 	} else if (nIDEvent == 43) {
 		// CListCtrl does really strange things on this timer.
@@ -1012,44 +974,35 @@ void CPlayerListCtrl::OnTimer(UINT_PTR nIDEvent)
 	}
 }
 
-void CPlayerListCtrl::OnLButtonDblClk(UINT nFlags, CPoint point)
-{
+void CPlayerListCtrl::OnLButtonDblClk(const UINT nFlags, const CPoint point) {
 	KillTimer(1);
 
 	CListCtrl::OnLButtonDblClk(nFlags, point);
 }
 
-void CPlayerListCtrl::OnLvnMarqueeBegin(NMHDR* pNMHDR, LRESULT* pResult)
-{
-	LPNMLISTVIEW pNMLV = reinterpret_cast<LPNMLISTVIEW>(pNMHDR);
-	UNREFERENCED_PARAMETER(pNMLV);
+void CPlayerListCtrl::OnLvnMarqueeBegin(NMHDR* const pNMHDR, LRESULT* const pResult){
+	[[maybe_unused]] LPNMLISTVIEW pNMLV{ reinterpret_cast<LPNMLISTVIEW>(pNMHDR) };
 	*pResult = 1;
 }
 
-void CPlayerListCtrl::OnLvnInsertitem(NMHDR* pNMHDR, LRESULT* pResult)
-{
-	LPNMLISTVIEW pNMLV = reinterpret_cast<LPNMLISTVIEW>(pNMHDR);
-	UNREFERENCED_PARAMETER(pNMLV);
+void CPlayerListCtrl::OnLvnInsertitem(NMHDR* const pNMHDR, LRESULT* const pResult){
+	[[maybe_unused]] LPNMLISTVIEW pNMLV{ reinterpret_cast<LPNMLISTVIEW>(pNMHDR) };
 	m_nItemClicked = -1;
 	*pResult = 0;
 }
 
-void CPlayerListCtrl::OnLvnDeleteitem(NMHDR* pNMHDR, LRESULT* pResult)
-{
-	LPNMLISTVIEW pNMLV = reinterpret_cast<LPNMLISTVIEW>(pNMHDR);
-	UNREFERENCED_PARAMETER(pNMLV);
+void CPlayerListCtrl::OnLvnDeleteitem(NMHDR* const pNMHDR, LRESULT* const pResult){
+	[[maybe_unused]] LPNMLISTVIEW pNMLV{ reinterpret_cast<LPNMLISTVIEW>(pNMHDR) };
 	m_nItemClicked = -1;
 	*pResult = 0;
 }
 
-void CPlayerListCtrl::OnEnChangeEdit1()
-{
+void CPlayerListCtrl::OnEnChangeEdit1() {
 	m_fInPlaceDirty = true;
 }
 
-void CPlayerListCtrl::OnCbnDropdownCombo1()
-{
-	CComboBox* pCombo = (CComboBox*)GetDlgItem(IDC_COMBO1);
+void CPlayerListCtrl::OnCbnDropdownCombo1() {
+	CComboBox* const pCombo{ reinterpret_cast<CComboBox*>(const_cast<void*>(static_cast<const void*>(GetDlgItem(IDC_COMBO1)))) };
 
 	CRect ir;
 	GetItemRect(m_nItemClicked, &ir, LVIR_BOUNDS);
@@ -1061,42 +1014,38 @@ void CPlayerListCtrl::OnCbnDropdownCombo1()
 	pCombo->MoveWindow(r);
 }
 
-void CPlayerListCtrl::OnCbnSelendokCombo1()
-{
+void CPlayerListCtrl::OnCbnSelendokCombo1() {
 	m_fInPlaceDirty = true;
 }
 
-void CPlayerListCtrl::OnLbnSelChangeList1()
-{
+void CPlayerListCtrl::OnLbnSelChangeList1() {
 	m_fInPlaceDirty = true;
 	SetFocus();
 }
 
-BOOL CPlayerListCtrl::OnHdnItemchanging(UINT id, NMHDR* pNMHDR, LRESULT* pResult)
-{
-	LPNMHEADERW phdr = reinterpret_cast<LPNMHEADERW>(pNMHDR);
-	UNREFERENCED_PARAMETER(phdr);
+[[nodiscard]] BOOL CPlayerListCtrl::OnHdnItemchanging([[maybe_unused]] const UINT id, NMHDR* const pNMHDR, LRESULT* const pResult){
+	[[maybe_unused]] LPNMHEADERW phdr{ reinterpret_cast<LPNMHEADERW>(pNMHDR) };
 	//SetFocus();
 	*pResult = 0;
 	return FALSE;
 }
 
-INT_PTR CPlayerListCtrl::OnToolHitTest(CPoint point, TOOLINFO* pTI) const
-{
+[[nodiscard]] INT_PTR CPlayerListCtrl::OnToolHitTest(const CPoint point, TOOLINFO* const pTI) const   {
 	int col;
-	int row = HitTestEx(point, &col);
+	CPoint hitPoint{ point };
+	const int row{ static_cast<int>(HitTestEx(hitPoint, &col)) };
 	if (row == -1) {
 		return -1;
 	}
 
-	CHeaderCtrl* pHeader = (CHeaderCtrl*)GetDlgItem(0);
-	int nColumnCount = pHeader->GetItemCount();
+	CHeaderCtrl* const pHeader{ reinterpret_cast<CHeaderCtrl*>(const_cast<void*>(static_cast<const void*>(GetDlgItem(0)))) };
+	const int nColumnCount{ static_cast<int>(pHeader->GetItemCount()) };
 
 	CRect rect;
 	GetItemRect(row, &rect, LVIR_BOUNDS);
 
-	for (int colnum = 0; colnum < nColumnCount; colnum++) {
-		int colwidth = GetColumnWidth(colnum);
+	for (int colnum{ 0 }; colnum < nColumnCount; ++colnum) {
+		const int colwidth{ static_cast<int>(GetColumnWidth(colnum)) };
 
 		if (colnum == col) {
 			rect.right = rect.left + colwidth;
@@ -1107,40 +1056,38 @@ INT_PTR CPlayerListCtrl::OnToolHitTest(CPoint point, TOOLINFO* pTI) const
 	}
 
 	pTI->hwnd = m_hWnd;
-	pTI->uId = (UINT_PTR)((row<<10)+(col&0x3ff)+1);
+	pTI->uId = static_cast<UINT_PTR>(((row<<10)+(col&0x3ff)+1));
 	pTI->lpszText = LPSTR_TEXTCALLBACKW;
 	pTI->rect = rect;
 
 	return pTI->uId;
 }
 
-BOOL CPlayerListCtrl::OnToolTipNotify(UINT id, NMHDR* pNMHDR, LRESULT* pResult)
-{
-	TOOLTIPTEXTW* pTTT = (TOOLTIPTEXTW*)pNMHDR;
+[[nodiscard]] BOOL CPlayerListCtrl::OnToolTipNotify(const UINT id, NMHDR* const pNMHDR, LRESULT* const pResult){
+	TOOLTIPTEXTW* const pTTT{ reinterpret_cast<TOOLTIPTEXTW*>(const_cast<void*>(static_cast<const void*>(pNMHDR))) };
 
-	UINT_PTR nID = pNMHDR->idFrom;
+	UINT_PTR nID{ pNMHDR->idFrom };
 
 	if (pTTT->uFlags & TTF_IDISHWND) {
 		// idFrom is actually the HWND of the tool
-		nID = ::GetDlgCtrlID((HWND)nID);
+		nID = ::GetDlgCtrlID(reinterpret_cast<HWND>(nID));
 	}
 
 	if (nID == 0) {   // Notification in NT from automatically
 		return FALSE; // created tooltip
 	}
 
-	pTTT->lParam = (LPARAM)m_hWnd;
+	pTTT->lParam = reinterpret_cast<LPARAM>(m_hWnd);
 
 	*pResult = 0;
 
-	return GetParent()->SendMessageW(WM_NOTIFY, id, (LPARAM)pNMHDR);
+	return GetParent()->SendMessageW(WM_NOTIFY, id, reinterpret_cast<LPARAM>(pNMHDR));
 }
 
-int CPlayerListCtrl::InsertColumn(_In_ int nCol, _In_z_ LPCWSTR lpszColumnHeading,
-		_In_ int nFormat, _In_ int nWidth, _In_ int nSubItem, _In_ int nMinWidth)
-{
+[[nodiscard]] int CPlayerListCtrl::InsertColumn(_In_ int nCol, const _In_z_ LPCWSTR lpszColumnHeading,
+		const _In_ int nFormat, const _In_ int nWidth, const _In_ int nSubItem, const _In_ int nMinWidth) {
 	nCol = __super::InsertColumn(nCol, lpszColumnHeading, nFormat, nWidth, nSubItem);
-	if (nCol != -1 && nMinWidth > 0) {
+	if ((nCol != -1) && (nMinWidth > 0)) {
 		LVCOLUMNW col;
 		col.mask = LVCF_MINWIDTH;
 		col.cxMin = nMinWidth;

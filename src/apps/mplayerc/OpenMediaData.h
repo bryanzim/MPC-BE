@@ -20,6 +20,8 @@
 
 #pragma once
 
+#include <array>
+
 class OpenMediaData
 {
 public:
@@ -28,7 +30,7 @@ public:
 	CStringW title;
 	CSubtitleItemList subs;
 
-	BOOL bAddRecent = TRUE;
+	BOOL bAddRecent{ static_cast<BOOL>(TRUE) };
 };
 
 class OpenFileData : public OpenMediaData
@@ -37,7 +39,7 @@ public:
 	//OpenFileData() {}
 	CFileItem fi;
 	CAudioItemList auds;
-	REFERENCE_TIME rtStart = INVALID_TIME;
+	REFERENCE_TIME rtStart{ INVALID_TIME };
 
 	void Clear() {
 		title.Empty();
@@ -61,8 +63,8 @@ class OpenDeviceData : public OpenMediaData
 {
 public:
 	//OpenDeviceData() {}
-	CStringW DisplayName[2];
-	int vinput   = -1;
-	int vchannel = -1;
-	int ainput   = -1;
+	std::array<CStringW, 2U> DisplayName;
+	int vinput{ -1 };
+	int vchannel{ -1 };
+	int ainput{ -1 };
 };

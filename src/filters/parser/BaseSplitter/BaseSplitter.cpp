@@ -20,6 +20,10 @@
  */
 
 #include "stdafx.h"
+#include <cstring>
+#include <cstdint>
+#include <cstddef>
+
 #include <moreuuids.h>
 #include "DSUtil/std_helper.h"
 #include "Version.h"
@@ -29,8 +33,8 @@
 // CBaseSplitterFilter
 //
 
-CBaseSplitterFilter::CBaseSplitterFilter(LPCWSTR pName, LPUNKNOWN pUnk, HRESULT* phr, const CLSID& clsid)
-	: CBaseFilter(pName, pUnk, this, clsid)
+CBaseSplitterFilter::CBaseSplitterFilter(const LPCWSTR pName, const LPUNKNOWN pUnk, HRESULT* const phr, const CLSID& clsid)
+	: CBaseFilter{pName, pUnk, this, clsid}
 {
 	if (phr) {
 		*phr = S_OK;
@@ -47,10 +51,9 @@ CBaseSplitterFilter::~CBaseSplitterFilter()
 	CAMThread::Close();
 }
 
-bool CBaseSplitterFilter::IsSomePinDrying()
-{
+[[nodiscard]] bool CBaseSplitterFilter::IsSomePinDrying() const {
 	for (const auto pPin: m_pActivePins) {
-		if (!pPin->IsDiscontinuous() && pPin->QueueCount() == 0) {
+		if ((!pPin->IsDiscontinuous()) && (pPin->QueueCount() == 0)) {
 			return true;
 		}
 	}
@@ -58,13 +61,12 @@ bool CBaseSplitterFilter::IsSomePinDrying()
 	return false;
 }
 
-STDMETHODIMP CBaseSplitterFilter::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterFilter::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	CheckPointer(ppv, E_POINTER);
 
 	*ppv = nullptr;
 
-	if (m_pInput && riid == __uuidof(IFileSourceFilter)) {
+	if (m_pInput && (riid == __uuidof(IFileSourceFilter))) {
 		return E_NOINTERFACE;
 	}
 
@@ -85,11 +87,10 @@ STDMETHODIMP CBaseSplitterFilter::NonDelegatingQueryInterface(REFIID riid, void*
 		__super::NonDelegatingQueryInterface(riid, ppv);
 }
 
-CBaseSplitterOutputPin* CBaseSplitterFilter::GetOutputPin(DWORD TrackNum)
-{
+[[nodiscard]] CBaseSplitterOutputPin* CBaseSplitterFilter::GetOutputPin(const DWORD TrackNum) {
 	CAutoLock cAutoLock(&m_csPinMap);
 
-	auto it = m_pPinMap.find(TrackNum);
+	const auto it{ m_pPinMap.find(TrackNum) };
 	if (it != m_pPinMap.end()) {
 		return (*it).second;
 	}
@@ -97,8 +98,7 @@ CBaseSplitterOutputPin* CBaseSplitterFilter::GetOutputPin(DWORD TrackNum)
 	return nullptr;
 }
 
-DWORD CBaseSplitterFilter::GetOutputTrackNum(CBaseSplitterOutputPin* pPin)
-{
+[[nodiscard]] DWORD CBaseSplitterFilter::GetOutputTrackNum(CBaseSplitterOutputPin* const pPin) {
 	CAutoLock cAutoLock(&m_csPinMap);
 
 	for (const auto& [TrackNum, pPinTmp] : m_pPinMap) {
@@ -107,29 +107,30 @@ DWORD CBaseSplitterFilter::GetOutputTrackNum(CBaseSplitterOutputPin* pPin)
 		}
 	}
 
-	return (DWORD)-1;
+	return static_cast<DWORD>(-1);
 }
 
-HRESULT CBaseSplitterFilter::RenameOutputPin(DWORD TrackNumSrc, DWORD TrackNumDst, std::vector<CMediaType> mts, BOOL bNeedReconnect /*= FALSE*/)
+HRESULT CBaseSplitterFilter::RenameOutputPin(const DWORD TrackNumSrc, const DWORD TrackNumDst, const std::vector<CMediaType> mts, const BOOL bNeedReconnect /*= FALSE*/)
 {
 	CAutoLock cAutoLock(&m_csPinMap);
 
-	auto it = m_pPinMap.find(TrackNumSrc);
+	const auto it{ m_pPinMap.find(TrackNumSrc) };
 	if (it != m_pPinMap.end()) {
-		CBaseSplitterOutputPin* pPin = (*it).second;
-		AM_MEDIA_TYPE* pmt = nullptr;
-		HRESULT hr = S_OK;
+		CBaseSplitterOutputPin* const pPin{ (*it).second };
+		AM_MEDIA_TYPE* pmt{ nullptr };
+		HRESULT hr{ static_cast<HRESULT>(S_OK) };
+		std::vector<CMediaType> mediaTypes{ mts };
 
-		if (CComQIPtr<IPin> pPinTo = pPin->GetConnected()) {
-			for (size_t i = 0; i < mts.size(); i++) {
-				if (S_OK == pPinTo->QueryAccept(&mts[i])) {
-					pmt = &mts[i];
+		if (CComQIPtr<IPin> pPinTo{ pPin->GetConnected() }) {
+			for (std::size_t i{ 0U }; i < mediaTypes.size(); ++i) {
+				if (S_OK == pPinTo->QueryAccept(&mediaTypes[i])) {
+					pmt = &mediaTypes[i];
 					break;
 				}
 			}
 
 			if (!pmt) {
-				pmt = &mts[0];
+				pmt = &mediaTypes[0];
 			}
 
 			if (bNeedReconnect) {
@@ -151,7 +152,7 @@ HRESULT CBaseSplitterFilter::RenameOutputPin(DWORD TrackNumSrc, DWORD TrackNumDs
 	return E_FAIL;
 }
 
-HRESULT CBaseSplitterFilter::AddOutputPin(DWORD TrackNum, std::unique_ptr<CBaseSplitterOutputPin>& pPin)
+HRESULT CBaseSplitterFilter::AddOutputPin(const DWORD TrackNum, std::unique_ptr<CBaseSplitterOutputPin>& pPin)
 {
 	CAutoLock cAutoLock(&m_csPinMap);
 
@@ -163,8 +164,7 @@ HRESULT CBaseSplitterFilter::AddOutputPin(DWORD TrackNum, std::unique_ptr<CBaseS
 	return S_OK;
 }
 
-HRESULT CBaseSplitterFilter::DeleteOutputs()
-{
+[[nodiscard]] HRESULT CBaseSplitterFilter::DeleteOutputs() {
 	m_rtDuration = 0;
 
 	m_pRetiredOutputs.clear();
@@ -175,10 +175,10 @@ HRESULT CBaseSplitterFilter::DeleteOutputs()
 	}
 
 	while (m_pOutputs.size()) {
-		std::unique_ptr<CBaseSplitterOutputPin> pPin = std::move(m_pOutputs.front());
+		std::unique_ptr<CBaseSplitterOutputPin> pPin{ std::move(m_pOutputs.front()) };
 		m_pOutputs.pop_front();
 
-		if (IPin* pPinTo = pPin->GetConnected()) {
+		if (IPin* pPinTo{ pPin->GetConnected() }) {
 			pPinTo->Disconnect();
 		}
 		pPin->Disconnect();
@@ -203,16 +203,14 @@ HRESULT CBaseSplitterFilter::DeleteOutputs()
 	return S_OK;
 }
 
-void CBaseSplitterFilter::DeliverBeginFlush()
-{
+void CBaseSplitterFilter::DeliverBeginFlush() {
 	m_fFlushing = true;
 	for (auto& pPin : m_pOutputs) {
 		pPin->DeliverBeginFlush();
 	}
 }
 
-void CBaseSplitterFilter::DeliverEndFlush()
-{
+void CBaseSplitterFilter::DeliverEndFlush() {
 	for (auto& pPin : m_pOutputs) {
 		pPin->DeliverEndFlush();
 	}
@@ -220,15 +218,14 @@ void CBaseSplitterFilter::DeliverEndFlush()
 	m_eEndFlush.Set();
 }
 
-DWORD CBaseSplitterFilter::ThreadProc()
-{
+[[nodiscard]] DWORD CBaseSplitterFilter::ThreadProc() {
 	if (m_pSyncReader) {
 		m_pSyncReader->SetBreakEvent(GetRequestHandle());
 	}
 
 	if (!DemuxInit()) {
 		for (;;) {
-			DWORD cmd = GetRequest();
+			const DWORD cmd{ static_cast<DWORD>(GetRequest()) };
 			if (cmd == CMD_EXIT) {
 				CAMThread::m_hThread = nullptr;
 			}
@@ -242,21 +239,21 @@ DWORD CBaseSplitterFilter::ThreadProc()
 	m_eEndFlush.Set();
 	m_fFlushing = false;
 
-	for (DWORD cmd = (DWORD)-1; ; cmd = GetRequest()) {
+	for (DWORD cmd{ static_cast<DWORD>(-1) }; ; cmd = GetRequest()) {
 		if (cmd == CMD_EXIT) {
 			m_hThread = nullptr;
 			Reply(S_OK);
 			return 0;
 		}
 
-		SetThreadPriority(m_hThread, m_priority);
+		::SetThreadPriority(m_hThread, m_priority);
 
 		m_rtStart = m_rtNewStart;
 		m_rtStop = m_rtNewStop;
 
 		DemuxSeek(m_rtStart);
 
-		if (cmd != (DWORD)-1) {
+		if (cmd != static_cast<DWORD>(-1)) {
 			Reply(S_OK);
 		}
 
@@ -268,7 +265,7 @@ DWORD CBaseSplitterFilter::ThreadProc()
 			if (m_fFlushing) {
 				break;
 			}
-			if (pPin->IsConnected() && pPin->IsActive()) {
+			if ((pPin->IsConnected()) && (pPin->IsActive())) {
 				m_pActivePins.push_back(pPin.get());
 				pPin->DeliverNewSegment(m_rtStart, m_rtStop, m_dRate);
 			}
@@ -296,10 +293,10 @@ DWORD CBaseSplitterFilter::ThreadProc()
 
 HRESULT CBaseSplitterFilter::DeliverPacket(std::unique_ptr<CPacket> p)
 {
-	HRESULT hr = S_FALSE;
+	HRESULT hr{ static_cast<HRESULT>(S_FALSE) };
 
-	CBaseSplitterOutputPin* pPin = GetOutputPin(p->TrackNumber);
-	if (!pPin || !pPin->IsConnected() || !Contains(m_pActivePins, pPin)) {
+	CBaseSplitterOutputPin* const pPin{ GetOutputPin(p->TrackNumber) };
+	if (!pPin || (!pPin->IsConnected()) || !Contains(m_pActivePins, pPin)) {
 		return S_FALSE;
 	}
 
@@ -315,7 +312,7 @@ HRESULT CBaseSplitterFilter::DeliverPacket(std::unique_ptr<CPacket> p)
 	{
 		CAutoLock cAutoLock(&m_csmtnew);
 
-		auto it = m_mtnew.find(p->TrackNumber);
+		const auto it{ m_mtnew.find(p->TrackNumber) };
 		if (it != m_mtnew.end()) {
 			p->pmt = CreateMediaType(&(*it).second);
 			m_mtnew.erase(it);
@@ -326,20 +323,20 @@ HRESULT CBaseSplitterFilter::DeliverPacket(std::unique_ptr<CPacket> p)
 		p->bDiscontinuity = TRUE;
 	}
 
-	DWORD TrackNumber = p->TrackNumber;
-	BOOL bDiscontinuity = p->bDiscontinuity;
+	const DWORD TrackNumber{ static_cast<DWORD>(p->TrackNumber) };
+	const BOOL bDiscontinuity{ static_cast<BOOL>(p->bDiscontinuity) };
 
 #if defined(DEBUG_OR_LOG) && 0
 	DLog(L"[%u]: d%d s%d p%d, b=%Iu, [%20I64d - %20I64d]",
 		  p->TrackNumber,
-		  p->bDiscontinuity, p->bSyncPoint, p->rtStart != INVALID_TIME && p->rtStart < 0,
+		  p->bDiscontinuity, p->bSyncPoint, (p->rtStart != INVALID_TIME) && (p->rtStart < 0),
 		  p->GetCount(), p->rtStart, p->rtStop);
 #endif
 
 	hr = pPin->QueuePacket(std::move(p));
 
 	if (S_OK != hr) {
-		auto it = std::find(m_pActivePins.begin(), m_pActivePins.end(), pPin);
+		const auto it{ std::find(m_pActivePins.begin(), m_pActivePins.end(), pPin) };
 		if (it != m_pActivePins.end()) {
 			m_pActivePins.erase(it);
 		}
@@ -358,8 +355,7 @@ HRESULT CBaseSplitterFilter::DeliverPacket(std::unique_ptr<CPacket> p)
 	return hr;
 }
 
-HRESULT CBaseSplitterFilter::BreakConnect(PIN_DIRECTION dir, CBasePin* pPin)
-{
+[[nodiscard]] HRESULT CBaseSplitterFilter::BreakConnect(const PIN_DIRECTION dir, CBasePin* const pPin){
 	CheckPointer(pPin, E_POINTER);
 
 	if (dir == PINDIR_INPUT) {
@@ -372,17 +368,16 @@ HRESULT CBaseSplitterFilter::BreakConnect(PIN_DIRECTION dir, CBasePin* pPin)
 	return S_OK;
 }
 
-HRESULT CBaseSplitterFilter::CompleteConnect(PIN_DIRECTION dir, CBasePin* pPin)
-{
+[[nodiscard]] HRESULT CBaseSplitterFilter::CompleteConnect(const PIN_DIRECTION dir, CBasePin* const pPin){
 	CheckPointer(pPin, E_POINTER);
 
 	if (dir == PINDIR_INPUT) {
-		CBaseSplitterInputPin* pIn = static_cast<CBaseSplitterInputPin*>(pPin);
+		CBaseSplitterInputPin* const pIn{ static_cast<CBaseSplitterInputPin*>(pPin) };
 
 		HRESULT hr;
 
 		CComPtr<IAsyncReader> pAsyncReader;
-		if (FAILED(hr = pIn->GetAsyncReader(&pAsyncReader))
+		if ((FAILED(hr = pIn->GetAsyncReader(&pAsyncReader)))
 				|| FAILED(hr = DeleteOutputs())
 				|| FAILED(hr = CreateOutputs(pAsyncReader))) {
 			return hr;
@@ -401,31 +396,28 @@ HRESULT CBaseSplitterFilter::CompleteConnect(PIN_DIRECTION dir, CBasePin* pPin)
 	return S_OK;
 }
 
-int CBaseSplitterFilter::GetPinCount()
-{
-	return (m_pInput ? 1 : 0) + (int)m_pOutputs.size();
+[[nodiscard]] int CBaseSplitterFilter::GetPinCount() {
+	return (m_pInput ? 1 : 0) + static_cast<int>(m_pOutputs.size());
 }
 
-CBasePin* CBaseSplitterFilter::GetPin(int n)
-{
+[[nodiscard]] CBasePin* CBaseSplitterFilter::GetPin(const int n) {
 	CAutoLock cAutoLock(this);
 
-	if (n >= 0 && n < (int)m_pOutputs.size()) {
-		auto it = m_pOutputs.begin();
+	if ((n >= 0) && (n < static_cast<int>(m_pOutputs.size()))) {
+		auto it{ m_pOutputs.begin() };
 		std::advance(it, n);
 
 		return (*it).get();
 	}
 
-	if (n == (int)m_pOutputs.size() && m_pInput) {
+	if ((n == static_cast<int>(m_pOutputs.size())) && m_pInput) {
 		return m_pInput.get();
 	}
 
 	return nullptr;
 }
 
-STDMETHODIMP CBaseSplitterFilter::Stop()
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterFilter::Stop() {
 	CAutoLock cAutoLock(this);
 
 	DeliverBeginFlush();
@@ -440,11 +432,10 @@ STDMETHODIMP CBaseSplitterFilter::Stop()
 	return S_OK;
 }
 
-STDMETHODIMP CBaseSplitterFilter::Pause()
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterFilter::Pause() {
 	CAutoLock cAutoLock(this);
 
-	FILTER_STATE fs = m_State;
+	const FILTER_STATE fs{ m_State };
 
 	HRESULT hr;
 	if (FAILED(hr = __super::Pause())) {
@@ -458,8 +449,7 @@ STDMETHODIMP CBaseSplitterFilter::Pause()
 	return S_OK;
 }
 
-STDMETHODIMP CBaseSplitterFilter::Run(REFERENCE_TIME tStart)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterFilter::Run(const REFERENCE_TIME tStart) {
 	CAutoLock cAutoLock(this);
 
 	HRESULT hr;
@@ -472,18 +462,17 @@ STDMETHODIMP CBaseSplitterFilter::Run(REFERENCE_TIME tStart)
 
 // IFileSourceFilter
 
-STDMETHODIMP CBaseSplitterFilter::Load(LPCOLESTR pszFileName, const AM_MEDIA_TYPE* pmt)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterFilter::Load(const LPCOLESTR pszFileName, [[maybe_unused]] const AM_MEDIA_TYPE* const pmt) {
 	CheckPointer(pszFileName, E_POINTER);
 
 	m_fn = pszFileName;
-	HRESULT hr = E_FAIL;
+	HRESULT hr{ static_cast<HRESULT>(E_FAIL) };
 	CComPtr<IAsyncReader> pAsyncReader;
 
 	if (BuildPlaylist(pszFileName, m_Items)) {
-		pAsyncReader = (IAsyncReader*)DNew CAsyncFileReader(m_Items, hr);
+		pAsyncReader = reinterpret_cast<IAsyncReader*>(const_cast<void*>(static_cast<const void*>(DNew CAsyncFileReader(m_Items, hr))));
 	} else {
-		pAsyncReader = (IAsyncReader*)DNew CAsyncFileReader(pszFileName, hr, m_nFlag & SOURCE_SUPPORT_URL);
+		pAsyncReader = reinterpret_cast<IAsyncReader*>(const_cast<void*>(static_cast<const void*>(DNew CAsyncFileReader(pszFileName, hr, m_nFlag & SOURCE_SUPPORT_URL))));
 	}
 
 	if (FAILED(hr)
@@ -497,7 +486,7 @@ STDMETHODIMP CBaseSplitterFilter::Load(LPCOLESTR pszFileName, const AM_MEDIA_TYP
 
 	CHdmvClipInfo::CPlaylistChapter Chapters;
 	if (BuildChapters(pszFileName, m_Items, Chapters)) {
-		int i = 1;
+		int i{ 1 };
 		for (const auto& chap : Chapters) {
 			CString str;
 			if (chap.m_nMarkType == CHdmvClipInfo::EntryMark) {
@@ -507,7 +496,7 @@ STDMETHODIMP CBaseSplitterFilter::Load(LPCOLESTR pszFileName, const AM_MEDIA_TYP
 					str.Format(L"Chapter %d", i);
 				}
 				ChapAppend(chap.m_rtTimestamp, str);
-				i++;
+				++i;
 			}
 		}
 	}
@@ -519,28 +508,25 @@ STDMETHODIMP CBaseSplitterFilter::Load(LPCOLESTR pszFileName, const AM_MEDIA_TYP
 	return S_OK;
 }
 
-STDMETHODIMP CBaseSplitterFilter::GetCurFile(LPOLESTR* ppszFileName, AM_MEDIA_TYPE* pmt)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterFilter::GetCurFile(LPOLESTR* const ppszFileName, [[maybe_unused]] AM_MEDIA_TYPE* const pmt){
 	CheckPointer(ppszFileName, E_POINTER);
 
-	size_t nCount = m_fn.GetLength() + 1;
-	*ppszFileName = (LPOLESTR)CoTaskMemAlloc(nCount * sizeof(WCHAR));
+	const std::size_t nCount{ static_cast<std::size_t>(m_fn.GetLength() + 1) };
+	*ppszFileName = reinterpret_cast<LPOLESTR>(const_cast<void*>(static_cast<const void*>(::CoTaskMemAlloc(nCount * sizeof(WCHAR)))));
 	CheckPointer(*ppszFileName, E_OUTOFMEMORY);
 
-	wcscpy_s(*ppszFileName, nCount, m_fn);
+	::wcscpy_s(*ppszFileName, nCount, m_fn);
 	return S_OK;
 }
 
-LPCWSTR CBaseSplitterFilter::GetPartFilename(IAsyncReader* pAsyncReader)
-{
-	CComQIPtr<IFileHandle> pFH = pAsyncReader;
+[[nodiscard]] LPCWSTR CBaseSplitterFilter::GetPartFilename(IAsyncReader* const pAsyncReader) const {
+	const CComQIPtr<IFileHandle> pFH{ pAsyncReader };
 	return pFH && pFH->IsValidFileName() ? pFH->GetFileName() : m_fn.GetString();
 }
 
 // IMediaSeeking
 
-STDMETHODIMP CBaseSplitterFilter::GetCapabilities(DWORD* pCapabilities)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterFilter::GetCapabilities(DWORD* const pCapabilities) {
 	return pCapabilities ? *pCapabilities =
 			   AM_SEEKING_CanGetStopPos|
 			   AM_SEEKING_CanGetDuration|
@@ -549,8 +535,7 @@ STDMETHODIMP CBaseSplitterFilter::GetCapabilities(DWORD* pCapabilities)
 			   AM_SEEKING_CanSeekBackwards, S_OK : E_POINTER;
 }
 
-STDMETHODIMP CBaseSplitterFilter::CheckCapabilities(DWORD* pCapabilities)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterFilter::CheckCapabilities(DWORD* const pCapabilities){
 	CheckPointer(pCapabilities, E_POINTER);
 	if (*pCapabilities == 0) {
 		return S_OK;
@@ -566,33 +551,27 @@ STDMETHODIMP CBaseSplitterFilter::CheckCapabilities(DWORD* pCapabilities)
 	return S_FALSE;
 }
 
-STDMETHODIMP CBaseSplitterFilter::IsFormatSupported(const GUID* pFormat)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterFilter::IsFormatSupported(const GUID* const pFormat) {
 	return !pFormat ? E_POINTER : *pFormat == TIME_FORMAT_MEDIA_TIME ? S_OK : S_FALSE;
 }
 
-STDMETHODIMP CBaseSplitterFilter::QueryPreferredFormat(GUID* pFormat)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterFilter::QueryPreferredFormat(GUID* const pFormat){
 	return GetTimeFormat(pFormat);
 }
 
-STDMETHODIMP CBaseSplitterFilter::GetTimeFormat(GUID* pFormat)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterFilter::GetTimeFormat(GUID* const pFormat) {
 	return pFormat ? *pFormat = TIME_FORMAT_MEDIA_TIME, S_OK : E_POINTER;
 }
 
-STDMETHODIMP CBaseSplitterFilter::IsUsingTimeFormat(const GUID* pFormat)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterFilter::IsUsingTimeFormat(const GUID* const pFormat){
 	return IsFormatSupported(pFormat);
 }
 
-STDMETHODIMP CBaseSplitterFilter::SetTimeFormat(const GUID* pFormat)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterFilter::SetTimeFormat(const GUID* const pFormat){
 	return S_OK == IsFormatSupported(pFormat) ? S_OK : E_INVALIDARG;
 }
 
-STDMETHODIMP CBaseSplitterFilter::GetDuration(LONGLONG* pDuration)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterFilter::GetDuration(LONGLONG* const pDuration){
 	CheckPointer(pDuration, E_POINTER);
 
 	if (m_rtDuration <= 0) {
@@ -603,28 +582,23 @@ STDMETHODIMP CBaseSplitterFilter::GetDuration(LONGLONG* pDuration)
 	return S_OK;
 }
 
-STDMETHODIMP CBaseSplitterFilter::GetStopPosition(LONGLONG* pStop)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterFilter::GetStopPosition(LONGLONG* const pStop){
 	return GetDuration(pStop);
 }
 
-STDMETHODIMP CBaseSplitterFilter::GetCurrentPosition(LONGLONG* pCurrent)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterFilter::GetCurrentPosition([[maybe_unused]] LONGLONG* const pCurrent) {
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CBaseSplitterFilter::ConvertTimeFormat(LONGLONG* pTarget, const GUID* pTargetFormat, LONGLONG Source, const GUID* pSourceFormat)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterFilter::ConvertTimeFormat([[maybe_unused]] LONGLONG* const pTarget, [[maybe_unused]] const GUID* const pTargetFormat, [[maybe_unused]] const LONGLONG Source, [[maybe_unused]] const GUID* const pSourceFormat) {
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CBaseSplitterFilter::SetPositions(LONGLONG* pCurrent, DWORD dwCurrentFlags, LONGLONG* pStop, DWORD dwStopFlags)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterFilter::SetPositions(LONGLONG* const pCurrent, const DWORD dwCurrentFlags, LONGLONG* const pStop, const DWORD dwStopFlags){
 	return SetPositionsInternal(this, pCurrent, dwCurrentFlags, pStop, dwStopFlags);
 }
 
-STDMETHODIMP CBaseSplitterFilter::GetPositions(LONGLONG* pCurrent, LONGLONG* pStop)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterFilter::GetPositions(LONGLONG* const pCurrent, LONGLONG* const pStop){
 	if (pCurrent) {
 		*pCurrent = m_rtCurrent;
 	}
@@ -634,36 +608,31 @@ STDMETHODIMP CBaseSplitterFilter::GetPositions(LONGLONG* pCurrent, LONGLONG* pSt
 	return S_OK;
 }
 
-STDMETHODIMP CBaseSplitterFilter::GetAvailable(LONGLONG* pEarliest, LONGLONG* pLatest)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterFilter::GetAvailable(LONGLONG* const pEarliest, LONGLONG* const pLatest){
 	if (pEarliest) {
 		*pEarliest = 0;
 	}
 	return GetDuration(pLatest);
 }
 
-STDMETHODIMP CBaseSplitterFilter::SetRate(double dRate)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterFilter::SetRate(const double dRate) {
 	return dRate > 0 ? m_dRate = dRate, S_OK : E_INVALIDARG;
 }
 
-STDMETHODIMP CBaseSplitterFilter::GetRate(double* pdRate)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterFilter::GetRate(double* const pdRate) {
 	return pdRate ? *pdRate = m_dRate, S_OK : E_POINTER;
 }
 
-STDMETHODIMP CBaseSplitterFilter::GetPreroll(LONGLONG* pllPreroll)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterFilter::GetPreroll(LONGLONG* const pllPreroll) {
 	return pllPreroll ? *pllPreroll = 0, S_OK : E_POINTER;
 }
 
-HRESULT CBaseSplitterFilter::SetPositionsInternal(void* id, LONGLONG* pCurrent, DWORD dwCurrentFlags, LONGLONG* pStop, DWORD dwStopFlags)
-{
+[[nodiscard]] HRESULT CBaseSplitterFilter::SetPositionsInternal(void* const id, LONGLONG* const pCurrent, const DWORD dwCurrentFlags, LONGLONG* const pStop, const DWORD dwStopFlags){
 	CAutoLock cAutoLock(this);
 
-	if (!pCurrent && !pStop
-			|| (dwCurrentFlags&AM_SEEKING_PositioningBitsMask) == AM_SEEKING_NoPositioning
-			&& (dwStopFlags&AM_SEEKING_PositioningBitsMask) == AM_SEEKING_NoPositioning) {
+	if ((!pCurrent && !pStop)
+			|| (((dwCurrentFlags&AM_SEEKING_PositioningBitsMask) == AM_SEEKING_NoPositioning)
+			&& ((dwStopFlags&AM_SEEKING_PositioningBitsMask) == AM_SEEKING_NoPositioning))) {
 		return S_OK;
 	}
 
@@ -672,7 +641,7 @@ HRESULT CBaseSplitterFilter::SetPositionsInternal(void* id, LONGLONG* pCurrent, 
 	rtStop = m_rtStop;
 
 	if (pCurrent)
-		switch (dwCurrentFlags&AM_SEEKING_PositioningBitsMask) {
+		{ switch (dwCurrentFlags&AM_SEEKING_PositioningBitsMask) {
 			case AM_SEEKING_NoPositioning:
 				break;
 			case AM_SEEKING_AbsolutePositioning:
@@ -682,10 +651,10 @@ HRESULT CBaseSplitterFilter::SetPositionsInternal(void* id, LONGLONG* pCurrent, 
 			case AM_SEEKING_IncrementalPositioning:
 				rtCurrent = rtCurrent + *pCurrent;
 				break;
-		}
+		} }
 
 	if (pStop)
-		switch (dwStopFlags&AM_SEEKING_PositioningBitsMask) {
+		{ switch (dwStopFlags&AM_SEEKING_PositioningBitsMask) {
 			case AM_SEEKING_NoPositioning:
 				break;
 			case AM_SEEKING_AbsolutePositioning:
@@ -697,13 +666,13 @@ HRESULT CBaseSplitterFilter::SetPositionsInternal(void* id, LONGLONG* pCurrent, 
 			case AM_SEEKING_IncrementalPositioning:
 				rtStop = rtCurrent + *pStop;
 				break;
-		}
+		} }
 
-	if (m_rtCurrent == rtCurrent && m_rtStop == rtStop) {
+	if ((m_rtCurrent == rtCurrent) && (m_rtStop == rtStop)) {
 		return S_OK;
 	}
 
-	if (m_rtLastStart == rtCurrent && m_rtLastStop == rtStop && !Contains(m_LastSeekers, id)) {
+	if ((m_rtLastStart == rtCurrent) && (m_rtLastStop == rtStop) && !Contains(m_LastSeekers, id)) {
 		m_LastSeekers.push_back(id);
 		return S_OK;
 	}
@@ -731,8 +700,7 @@ HRESULT CBaseSplitterFilter::SetPositionsInternal(void* id, LONGLONG* pCurrent, 
 
 // IAMOpenProgress
 
-STDMETHODIMP CBaseSplitterFilter::QueryProgress(LONGLONG* pllTotal, LONGLONG* pllCurrent)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterFilter::QueryProgress(LONGLONG* const pllTotal, LONGLONG* const pllCurrent){
 	CheckPointer(pllTotal, E_POINTER);
 	CheckPointer(pllCurrent, E_POINTER);
 
@@ -742,43 +710,36 @@ STDMETHODIMP CBaseSplitterFilter::QueryProgress(LONGLONG* pllTotal, LONGLONG* pl
 	return S_OK;
 }
 
-STDMETHODIMP CBaseSplitterFilter::AbortOperation()
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterFilter::AbortOperation() {
 	m_fAbort = true;
 	return S_OK;
 }
 
 // IAMMediaContent
 
-STDMETHODIMP CBaseSplitterFilter::get_AuthorName(BSTR* pbstrAuthorName)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterFilter::get_AuthorName(BSTR* const pbstrAuthorName){
 	return GetProperty(L"AUTH", pbstrAuthorName);
 }
 
-STDMETHODIMP CBaseSplitterFilter::get_Title(BSTR* pbstrTitle)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterFilter::get_Title(BSTR* const pbstrTitle){
 	return GetProperty(L"TITL", pbstrTitle);
 }
 
-STDMETHODIMP CBaseSplitterFilter::get_Rating(BSTR* pbstrRating)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterFilter::get_Rating(BSTR* const pbstrRating){
 	return GetProperty(L"RTNG", pbstrRating);
 }
 
-STDMETHODIMP CBaseSplitterFilter::get_Description(BSTR* pbstrDescription)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterFilter::get_Description(BSTR* const pbstrDescription){
 	return GetProperty(L"DESC", pbstrDescription);
 }
 
-STDMETHODIMP CBaseSplitterFilter::get_Copyright(BSTR* pbstrCopyright)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterFilter::get_Copyright(BSTR* const pbstrCopyright){
 	return GetProperty(L"CPYR", pbstrCopyright);
 }
 
 // IAMExtendedSeeking
 
-STDMETHODIMP CBaseSplitterFilter::get_ExSeekCapabilities(long* pExCapabilities)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterFilter::get_ExSeekCapabilities(long* const pExCapabilities){
 	CheckPointer(pExCapabilities, E_POINTER);
 	*pExCapabilities = AM_EXSEEK_CANSEEK;
 	if (ChapGetCount()) {
@@ -787,18 +748,16 @@ STDMETHODIMP CBaseSplitterFilter::get_ExSeekCapabilities(long* pExCapabilities)
 	return S_OK;
 }
 
-STDMETHODIMP CBaseSplitterFilter::get_MarkerCount(long* pMarkerCount)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterFilter::get_MarkerCount(long* const pMarkerCount){
 	CheckPointer(pMarkerCount, E_POINTER);
-	*pMarkerCount = (long)ChapGetCount();
+	*pMarkerCount = static_cast<long>(ChapGetCount());
 	return S_OK;
 }
 
-STDMETHODIMP CBaseSplitterFilter::get_CurrentMarker(long* pCurrentMarker)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterFilter::get_CurrentMarker(long* const pCurrentMarker){
 	CheckPointer(pCurrentMarker, E_POINTER);
-	REFERENCE_TIME rt = m_rtCurrent;
-	long i = ChapLookup(&rt);
+	REFERENCE_TIME rt{ m_rtCurrent };
+	const long i{ static_cast<long>(ChapLookup(&rt)) };
 	if (i < 0) {
 		return E_FAIL;
 	}
@@ -806,31 +765,27 @@ STDMETHODIMP CBaseSplitterFilter::get_CurrentMarker(long* pCurrentMarker)
 	return S_OK;
 }
 
-STDMETHODIMP CBaseSplitterFilter::GetMarkerTime(long MarkerNum, double* pMarkerTime)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterFilter::GetMarkerTime(const long MarkerNum, double* const pMarkerTime){
 	CheckPointer(pMarkerTime, E_POINTER);
 	REFERENCE_TIME rt;
-	if (FAILED(ChapGet((int)MarkerNum-1, &rt))) {
+	if (FAILED(ChapGet(static_cast<int>(MarkerNum)-1, &rt))) {
 		return E_FAIL;
 	}
-	*pMarkerTime = (double)rt / 10000000;
+	*pMarkerTime = static_cast<double>(rt) / 10000000;
 	return S_OK;
 }
 
-STDMETHODIMP CBaseSplitterFilter::GetMarkerName(long MarkerNum, BSTR* pbstrMarkerName)
-{
-	return ChapGet((int)MarkerNum-1, nullptr, pbstrMarkerName);
+[[nodiscard]] STDMETHODIMP CBaseSplitterFilter::GetMarkerName(const long MarkerNum, BSTR* const pbstrMarkerName){
+	return ChapGet(static_cast<int>(MarkerNum)-1, nullptr, pbstrMarkerName);
 }
 
 // IKeyFrameInfo
 
-STDMETHODIMP CBaseSplitterFilter::GetKeyFrameCount(UINT& nKFs)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterFilter::GetKeyFrameCount([[maybe_unused]] UINT& nKFs) {
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CBaseSplitterFilter::GetKeyFrames(const GUID* pFormat, REFERENCE_TIME* pKFs, UINT& nKFs)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterFilter::GetKeyFrames([[maybe_unused]] const GUID* const pFormat, [[maybe_unused]] REFERENCE_TIME* const pKFs, [[maybe_unused]] UINT& nKFs) {
 	return E_NOTIMPL;
 }
 
@@ -840,18 +795,17 @@ STDMETHODIMP_(int) CBaseSplitterFilter::GetCount()
 {
 	CAutoLock cAutoLock(m_pLock);
 
-	return (int)m_pOutputs.size();
+	return static_cast<int>(m_pOutputs.size());
 }
 
-STDMETHODIMP CBaseSplitterFilter::GetStatus(int i, int& samples, int& size)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterFilter::GetStatus(const int i, int& samples, int& size) {
 	CAutoLock cAutoLock(m_pLock);
 
-	if (i >= 0 && i < static_cast<int>(m_pOutputs.size())) {
-		auto it = m_pOutputs.begin();
+	if ((i >= 0) && (i < static_cast<int>(m_pOutputs.size()))) {
+		auto it{ m_pOutputs.begin() };
 		std::advance(it, i);
 
-		auto& pPin = *it;
+		auto& pPin{ *it };
 		samples = pPin->QueueCount();
 		size = pPin->QueueSize();
 		return pPin->IsConnected() ? S_OK : S_FALSE;
@@ -867,11 +821,10 @@ STDMETHODIMP_(DWORD) CBaseSplitterFilter::GetPriority()
 
 // CExFilterConfig
 
-STDMETHODIMP CBaseSplitterFilter::Flt_GetInt(LPCSTR field, int *value)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterFilter::Flt_GetInt(const LPCSTR field, int * const value){
 	CheckPointer(value, E_POINTER);
 
-	if (strcmp(field, "queueDuration") == 0) {
+	if (std::strcmp(field, "queueDuration") == 0) {
 		*value = m_iQueueDuration;
 		return S_OK;
 	}
@@ -884,25 +837,23 @@ STDMETHODIMP CBaseSplitterFilter::Flt_GetInt(LPCSTR field, int *value)
 	return E_INVALIDARG;
 }
 
-STDMETHODIMP CBaseSplitterFilter::Flt_GetInt64(LPCSTR field, __int64 *value)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterFilter::Flt_GetInt64(const LPCSTR field, __int64 * const value){
 	CheckPointer(value, E_POINTER);
 
-	if (!strcmp(field, "version")) {
-		*value  = ((uint64_t)MPC_VERSION_MAJOR << 48)
-			| ((uint64_t)MPC_VERSION_MINOR << 32)
-			| ((uint64_t)MPC_VERSION_PATCH << 16)
-			| ((uint64_t)MPC_VERSION_REV);
+	if (!std::strcmp(field, "version")) {
+		*value  = (static_cast<std::uint64_t>(MPC_VERSION_MAJOR) << 48)
+			| (static_cast<std::uint64_t>(MPC_VERSION_MINOR) << 32)
+			| (static_cast<std::uint64_t>(MPC_VERSION_PATCH) << 16)
+			| (static_cast<std::uint64_t>(MPC_VERSION_REV));
 		return S_OK;
 	}
 
 	return E_INVALIDARG;
 }
 
-STDMETHODIMP CBaseSplitterFilter::Flt_SetInt(LPCSTR field, int value)
-{
-	if (strcmp(field, "queueDuration") == 0) {
-		if (value < QUEUE_DURATION_MIN || value > QUEUE_DURATION_MAX) {
+[[nodiscard]] STDMETHODIMP CBaseSplitterFilter::Flt_SetInt(const LPCSTR field, const int value) {
+	if (std::strcmp(field, "queueDuration") == 0) {
+		if ((value < QUEUE_DURATION_MIN) || (value > QUEUE_DURATION_MAX)) {
 			return E_INVALIDARG;
 		}
 		m_iQueueDuration = value;
@@ -920,8 +871,7 @@ STDMETHODIMP CBaseSplitterFilter::Flt_SetInt(LPCSTR field, int value)
 	return E_INVALIDARG;
 }
 
-void CBaseSplitterFilter::SortOutputPin()
-{
+void CBaseSplitterFilter::SortOutputPin() {
 	// Sorting output pin - video at the beginning of the list.
 
 	std::list<std::unique_ptr<CBaseSplitterOutputPin>> pVideoOutputs;

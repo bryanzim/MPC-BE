@@ -22,23 +22,23 @@
 
 class CSvgImage
 {
-	void* m_pSvgImage = nullptr;
-	void* m_pRasterizer = nullptr;
+	void* m_pSvgImage{ nullptr };
+	void* m_pRasterizer{ nullptr };
 
 public:
 	~CSvgImage();
 
 private:
-	float CalcScale(int& w, int& h);
+	[[nodiscard]] float CalcScale(int& w, int& h);
 
 public:
 	void Clear();
-	bool Load(char* svgData);
-	bool Load(const wchar_t* filename);
-	bool Load(UINT resid);
-	bool GetOriginalSize(int& w, int& h);
-	HBITMAP Rasterize(int& w, int& h); // if the dimension is zero, then it will be set automatically
-	bool Rasterize(CBitmap& bitmap, int& w, int& h); // if the dimension is zero, then it will be set automatically
+	[[nodiscard]] bool Load(char* const svgData);
+	[[nodiscard]] bool Load(const wchar_t* const filename);
+	[[nodiscard]] bool Load(const UINT resid);
+	[[nodiscard]] bool GetOriginalSize(int& w, int& h) const;
+	[[nodiscard]] HBITMAP Rasterize(int& w, int& h); // if the dimension is zero, then it will be set automatically
+	[[nodiscard]] bool Rasterize(CBitmap& bitmap, int& w, int& h); // if the dimension is zero, then it will be set automatically
 
-	bool IsLoad() { return m_pSvgImage && m_pRasterizer; }
+	[[nodiscard]] const constexpr bool IsLoad() const noexcept { return m_pSvgImage && m_pRasterizer; }
 };

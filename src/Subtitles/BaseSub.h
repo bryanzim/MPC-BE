@@ -28,39 +28,39 @@ class CBaseSub
 	CResampleRGB32 m_resample;
 
 public:
-	CBaseSub(SUBTITLE_TYPE nType);
+	explicit CBaseSub(const SUBTITLE_TYPE nType);
 	virtual ~CBaseSub();
 
-	virtual HRESULT			ParseSample(BYTE* pData, long nLen, REFERENCE_TIME rtStart, REFERENCE_TIME rtStop) PURE;
+	virtual HRESULT			ParseSample(BYTE* const pData, const long nLen, const REFERENCE_TIME rtStart, const REFERENCE_TIME rtStop) PURE;
 	virtual void			Reset() PURE;
-	virtual POSITION		GetStartPosition(REFERENCE_TIME rt, double fps, bool CleanOld = false) PURE;
-	virtual POSITION		GetNext(POSITION pos) PURE;
-	virtual REFERENCE_TIME	GetStart(POSITION nPos) PURE;
-	virtual REFERENCE_TIME	GetStop(POSITION nPos)  PURE;
-	virtual HRESULT			Render(SubPicDesc& spd, REFERENCE_TIME rt, RECT& bbox) PURE;
-	virtual HRESULT			GetTextureSize (POSITION pos, SIZE& MaxTextureSize, SIZE& VideoSize, POINT& VideoTopLeft) PURE;
-	virtual void			CleanOld(REFERENCE_TIME rt) PURE;
-	virtual HRESULT			EndOfStream() { return S_OK; }
+	virtual POSITION		GetStartPosition(const REFERENCE_TIME rt, const double fps, const bool CleanOld = false) PURE;
+	virtual POSITION		GetNext(const POSITION pos) const PURE;
+	virtual REFERENCE_TIME	GetStart(const POSITION nPos) const PURE;
+	virtual REFERENCE_TIME	GetStop(const POSITION nPos) const PURE;
+	virtual HRESULT			Render(SubPicDesc& spd, const REFERENCE_TIME rt, RECT& bbox) PURE;
+	virtual HRESULT			GetTextureSize (const POSITION pos, SIZE& MaxTextureSize, SIZE& VideoSize, POINT& VideoTopLeft) const PURE;
+	virtual void			CleanOld(const REFERENCE_TIME rt) PURE;
+	[[nodiscard]] virtual HRESULT EndOfStream() { return S_OK; }
 
-	HRESULT					SetConvertType(LPCWSTR _yuvMatrix, ColorConvert::ConvertType _convertType);
-	ColorConvert::ColorSpace ResolveColorSpace(SHORT width) const;
+	[[nodiscard]] HRESULT SetConvertType(const LPCWSTR _yuvMatrix, const ColorConvert::ConvertType _convertType);
+	[[nodiscard]] ColorConvert::ColorSpace ResolveColorSpace(const SHORT width) const;
 
-	void					SetForced(bool bForced) { m_bForced = bForced; }
+	void SetForced(const bool bForced) noexcept { m_bForced = bForced; }
 
 protected :
 	SUBTITLE_TYPE			m_nType;
 
 	// PGS/DVB
-	BOOL					m_bResizedRender = FALSE;
+	BOOL				 m_bResizedRender{ static_cast<BOOL>(FALSE) };
 	SubPicDesc				m_spd;
 	std::unique_ptr<BYTE[]>	m_pTempSpdBuff;
 
-	void					InitSpd(SubPicDesc& spd, int nWidth, int nHeight);
-	void					FinalizeRender(SubPicDesc& spd);
+	void InitSpd(SubPicDesc& spd, const int nWidth, const int nHeight);
+	void FinalizeRender(SubPicDesc& spd);
 
-	ColorConvert::ColorSpace	colorSpace = {};
-	ColorConvert::ConvertType	convertType = {};
-	ColorConvert::Converter		m_conv = {};
+	ColorConvert::ColorSpace colorSpace{};
+	ColorConvert::ConvertType convertType{};
+	ColorConvert::Converter m_conv{};
 
-	bool m_bForced = false;
+	bool m_bForced{ false };
 };

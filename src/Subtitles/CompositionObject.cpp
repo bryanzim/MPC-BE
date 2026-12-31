@@ -19,6 +19,8 @@
  */
 
 #include "stdafx.h"
+#include <cstring>
+
 #include "CompositionObject.h"
 #include "ColorConvert.h"
 #include "DSUtil/GolombBuffer.h"
@@ -26,7 +28,7 @@
 
 CompositionObject::CompositionObject()
 {
-	fill_u32(m_Colors, 0, std::size(m_Colors));
+	fill_u32(m_Colors.data(), 0, m_Colors.size());
 }
 
 CompositionObject::~CompositionObject()
@@ -34,44 +36,39 @@ CompositionObject::~CompositionObject()
 	SAFE_DELETE_ARRAY(m_pRLEData);
 }
 
-void CompositionObject::SetPalette(int nNbEntry, HDMV_PALETTE* pPalette, const ColorConvert::Converter& conv)
-{
+void CompositionObject::SetPalette(const int nNbEntry, HDMV_PALETTE* const pPalette, const ColorConvert::Converter& conv) {
 	m_nColorNumber = nNbEntry;
-	for (int i = 0; i < nNbEntry; i++) {
+	for (int i{ 0 }; i < nNbEntry; ++i) {
 		m_Colors[pPalette[i].entry_id] = conv.YCrCbToRGB(pPalette[i].T, pPalette[i].Y, pPalette[i].Cr, pPalette[i].Cb);
 	}
 }
 
-void CompositionObject::SetPaletteRGBA(int nNbEntry, HDMV_PALETTE* pPalette)
-{
+void CompositionObject::SetPaletteRGBA(const int nNbEntry, HDMV_PALETTE* const pPalette){
 	m_nColorNumber = nNbEntry;
-	for (int i = 0; i < nNbEntry; i++) {
+	for (int i{ 0 }; i < nNbEntry; ++i) {
 		m_Colors[pPalette[i].entry_id] = D3DCOLOR_ARGB(pPalette[i].T, pPalette[i].Y, pPalette[i].Cr, pPalette[i].Cb);
 	}
 }
 
-void CompositionObject::SetRLEData(const BYTE* pBuffer, int nSize, int nTotalSize)
-{
+void CompositionObject::SetRLEData(const BYTE* const pBuffer, const int nSize, const int nTotalSize){
 	SAFE_DELETE_ARRAY(m_pRLEData);
 
 	m_pRLEData		= DNew BYTE[nTotalSize];
 	m_nRLEDataSize	= nTotalSize;
 	m_nRLEPos		= std::min(nSize, nTotalSize);
 
-	memcpy(m_pRLEData, pBuffer, std::min(nSize, nTotalSize));
+	std::memcpy(m_pRLEData, pBuffer, std::min(nSize, nTotalSize));
 }
 
-void CompositionObject::AppendRLEData(const BYTE* pBuffer, int nSize)
-{
+void CompositionObject::AppendRLEData(const BYTE* const pBuffer, const int nSize){
 	//ASSERT (m_nRLEPos+nSize <= m_nRLEDataSize);
 	if (m_nRLEPos + nSize <= m_nRLEDataSize) {
-		memcpy(m_pRLEData + m_nRLEPos, pBuffer, nSize);
+		std::memcpy(m_pRLEData + m_nRLEPos, pBuffer, nSize);
 		m_nRLEPos += nSize;
 	}
 }
 
-void CompositionObject::RenderHdmv(SubPicDesc& spd, SubPicDesc* spdResized)
-{
+void CompositionObject::RenderHdmv(SubPicDesc& spd, SubPicDesc* const spdResized) {
 	if (!m_pRLEData || !m_nColorNumber) {
 		return;
 	}
@@ -80,10 +77,10 @@ void CompositionObject::RenderHdmv(SubPicDesc& spd, SubPicDesc* spdResized)
 	BYTE			bTemp;
 	BYTE			bSwitch;
 
-	BYTE			nPaletteIndex = 0;
+	BYTE		 nPaletteIndex{ 0U };
 	SHORT			nCount;
-	SHORT			nX	= m_horizontal_position;
-	SHORT			nY	= m_vertical_position;
+	SHORT nX{ static_cast<SHORT>(m_horizontal_position) };
+	SHORT nY{ static_cast<SHORT>(m_vertical_position) };
 
 	while ((nY < (m_vertical_position + m_height)) && !GBuffer.IsEOF()) {
 		bTemp = GBuffer.ReadByte();
@@ -106,14 +103,13 @@ void CompositionObject::RenderHdmv(SubPicDesc& spd, SubPicDesc* spdResized)
 			}
 			nX += nCount;
 		} else {
-			nY++;
+			++nY;
 			nX = m_horizontal_position;
 		}
 	}
 }
 
-void CompositionObject::RenderDvb(SubPicDesc& spd, SHORT nX, SHORT nY, SubPicDesc* spdResized)
-{
+void CompositionObject::RenderDvb(SubPicDesc& spd, const SHORT nX, const SHORT nY, SubPicDesc* const spdResized) {
 	if (!m_pRLEData) {
 		return;
 	}
@@ -129,17 +125,16 @@ void CompositionObject::RenderDvb(SubPicDesc& spd, SHORT nX, SHORT nY, SubPicDes
 	DvbRenderField(spdResized ? *spdResized : spd, gb, nX, nY+1, sBottomFieldLength);
 }
 
-void CompositionObject::DvbRenderField(SubPicDesc& spd, CGolombBuffer& gb, SHORT nXStart, SHORT nYStart, SHORT nLength)
-{
+void CompositionObject::DvbRenderField(SubPicDesc& spd, CGolombBuffer& gb, const SHORT nXStart, const SHORT nYStart, const SHORT nLength) {
 	//FillSolidRect (spd, 0,  0, 300, 10, 0xFFFF0000);	// Red opaque
 	//FillSolidRect (spd, 0, 10, 300, 10, 0xCC00FF00);	// Green 80%
 	//FillSolidRect (spd, 0, 20, 300, 10, 0x100000FF);	// Blue 60%
 	//return;
-	SHORT	nX		= nXStart;
-	SHORT	nY		= nYStart;
-	int		nEnd	= std::min(gb.GetPos()+nLength, gb.GetSize());
+	SHORT nX{ static_cast<SHORT>(nXStart) };
+	SHORT nY{ static_cast<SHORT>(nYStart) };
+	const int nEnd{ static_cast<int>(std::min(gb.GetPos()+nLength, gb.GetSize())) };
 	while (gb.GetPos() < nEnd) {
-		BYTE bType = gb.ReadByte();
+		const BYTE bType{ static_cast<BYTE>(gb.ReadByte()) };
 		switch (bType) {
 			case 0x10 :
 				Dvb2PixelsCodeString(spd, gb, nX, nY);
@@ -170,24 +165,23 @@ void CompositionObject::DvbRenderField(SubPicDesc& spd, CGolombBuffer& gb, SHORT
 	}
 }
 
-void CompositionObject::Dvb2PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb, SHORT& nX, SHORT& nY)
-{
+void CompositionObject::Dvb2PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb, SHORT& nX, SHORT& nY) {
 	BYTE	bTemp;
-	BYTE	nPaletteIndex = 0;
+	BYTE nPaletteIndex{ 0U };
 	SHORT	nCount;
-	bool	bQuit = false;
+	bool bQuit{ false };
 
 	while (!bQuit && !gb.IsEOF()) {
 		nCount			= 0;
 		nPaletteIndex	= 0;
-		bTemp			= (BYTE)gb.BitRead(2);
+		bTemp			= static_cast<BYTE>(gb.BitRead(2));
 		if (bTemp != 0) {
 			nPaletteIndex = bTemp;
 			nCount		  = 1;
 		} else {
 			if (gb.BitRead(1) == 1) {							// switch_1
-				nCount		  = 3 + (SHORT)gb.BitRead(3);		// run_length_3-9
-				nPaletteIndex = (BYTE)gb.BitRead(2);
+				nCount		  = 3 + static_cast<SHORT>(gb.BitRead(3));		// run_length_3-9
+				nPaletteIndex = static_cast<BYTE>(gb.BitRead(2));
 			} else {
 				if (gb.BitRead(1) == 0) {						// switch_2
 					switch (gb.BitRead(2)) {					// switch_3
@@ -198,12 +192,12 @@ void CompositionObject::Dvb2PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb,
 							nCount		  = 2;
 							break;
 						case 2 :										// if (switch_3 == '10')
-							nCount		  = 12 + (SHORT)gb.BitRead(4);	// run_length_12-27
-							nPaletteIndex = (BYTE)gb.BitRead(2);		// 4-bit_pixel-code
+							nCount		  = 12 + static_cast<SHORT>(gb.BitRead(4));	// run_length_12-27
+							nPaletteIndex = static_cast<BYTE>(gb.BitRead(2));		// 4-bit_pixel-code
 							break;
 						case 3 :
 							nCount		  = 29 + gb.ReadByte();			// run_length_29-284
-							nPaletteIndex = (BYTE)gb.BitRead(2);		// 4-bit_pixel-code
+							nPaletteIndex = static_cast<BYTE>(gb.BitRead(2));		// 4-bit_pixel-code
 							break;
 					}
 				} else {
@@ -226,23 +220,22 @@ void CompositionObject::Dvb2PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb,
 	gb.BitByteAlign();
 }
 
-void CompositionObject::Dvb4PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb, SHORT& nX, SHORT& nY)
-{
+void CompositionObject::Dvb4PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb, SHORT& nX, SHORT& nY) {
 	BYTE	bTemp;
-	BYTE	nPaletteIndex = 0;
+	BYTE nPaletteIndex{ 0U };
 	SHORT	nCount;
-	bool	bQuit = false;
+	bool bQuit{ false };
 
 	while (!bQuit && !gb.IsEOF()) {
 		nCount			= 0;
 		nPaletteIndex	= 0;
-		bTemp			= (BYTE)gb.BitRead(4);
+		bTemp			= static_cast<BYTE>(gb.BitRead(4));
 		if (bTemp != 0) {
 			nPaletteIndex = bTemp;
 			nCount		  = 1;
 		} else {
 			if (gb.BitRead(1) == 0) {							// switch_1
-				nCount = (SHORT)gb.BitRead(3);					// run_length_3-9
+				nCount = static_cast<SHORT>(gb.BitRead(3));					// run_length_3-9
 				if (nCount != 0) {
 					nCount += 2;
 				} else {
@@ -250,8 +243,8 @@ void CompositionObject::Dvb4PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb,
 				}
 			} else {
 				if (gb.BitRead(1) == 0) {						// switch_2
-					nCount		  = 4 + (SHORT)gb.BitRead(2);	// run_length_4-7
-					nPaletteIndex = (BYTE)gb.BitRead(4);		// 4-bit_pixel-code
+					nCount		  = 4 + static_cast<SHORT>(gb.BitRead(2));	// run_length_4-7
+					nPaletteIndex = static_cast<BYTE>(gb.BitRead(4));		// 4-bit_pixel-code
 				} else {
 					switch (gb.BitRead(2)) {					// switch_3
 						case 0 :
@@ -261,12 +254,12 @@ void CompositionObject::Dvb4PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb,
 							nCount		  = 2;
 							break;
 						case 2 :										// if (switch_3 == '10')
-							nCount		  = 9 + (SHORT)gb.BitRead(4);	// run_length_9-24
-							nPaletteIndex = (BYTE)gb.BitRead(4);		// 4-bit_pixel-code
+							nCount		  = 9 + static_cast<SHORT>(gb.BitRead(4));	// run_length_9-24
+							nPaletteIndex = static_cast<BYTE>(gb.BitRead(4));		// 4-bit_pixel-code
 							break;
 						case 3 :
 							nCount		  = 25 + gb.ReadByte();			// run_length_25-280
-							nPaletteIndex = (BYTE)gb.BitRead(4);		// 4-bit_pixel-code
+							nPaletteIndex = static_cast<BYTE>(gb.BitRead(4));		// 4-bit_pixel-code
 							break;
 					}
 				}
@@ -289,12 +282,11 @@ void CompositionObject::Dvb4PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb,
 	gb.BitByteAlign();
 }
 
-void CompositionObject::Dvb8PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb, SHORT& nX, SHORT& nY)
-{
+void CompositionObject::Dvb8PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb, SHORT& nX, SHORT& nY) {
 	BYTE	bTemp;
-	BYTE	nPaletteIndex = 0;
+	BYTE nPaletteIndex{ 0U };
 	SHORT	nCount;
-	bool	bQuit = false;
+	bool bQuit{ false };
 
 	while (!bQuit && !gb.IsEOF()) {
 		nCount			= 0;
@@ -305,12 +297,12 @@ void CompositionObject::Dvb8PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb,
 			nCount		  = 1;
 		} else {
 			if (gb.BitRead(1) == 0) {							// switch_1
-				nCount = (SHORT)gb.BitRead(7);					// run_length_1-127
+				nCount = static_cast<SHORT>(gb.BitRead(7));					// run_length_1-127
 				if (nCount == 0) {
 					bQuit = true;
 				}
 			} else {
-				nCount			= (SHORT)gb.BitRead(7);			// run_length_3-127
+				nCount			= static_cast<SHORT>(gb.BitRead(7));			// run_length_3-127
 				nPaletteIndex	= gb.ReadByte();
 			}
 		}
@@ -330,7 +322,7 @@ void CompositionObject::Dvb8PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb,
 }
 
 // from ffmpeg
-const BYTE ff_log2_tab[256] = {
+const std::array<BYTE, 256U> ff_log2_tab{
 	0,0,1,1,2,2,2,2,3,3,3,3,3,3,3,3,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,
 	5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,
 	6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,
@@ -341,19 +333,18 @@ const BYTE ff_log2_tab[256] = {
 	7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7
 };
 
-void CompositionObject::RenderXSUB(SubPicDesc& spd)
-{
+void CompositionObject::RenderXSUB(SubPicDesc& spd) {
 	if (!m_pRLEData) {
 		return;
 	}
 
 	CGolombBuffer gb(m_pRLEData, m_nRLEDataSize);
-	BYTE nPaletteIndex = 0;
+	BYTE nPaletteIndex{ 0U };
 	int  nCount;
-	int  nX = m_horizontal_position;
-	int  nY = m_vertical_position;
+	int nX{ static_cast<int>(m_horizontal_position) };
+	int nY{ static_cast<int>(m_vertical_position) };
 
-	for (SHORT y = 0; y < m_height; y++) {
+	for (SHORT y{ 0 }; y < m_height; ++y) {
 		if (gb.IsEOF()) {
 			break;
 		}
@@ -363,7 +354,7 @@ void CompositionObject::RenderXSUB(SubPicDesc& spd)
 		}
 		nX = m_horizontal_position;
 		while (nX < (m_horizontal_position + m_width)) {
-			int log2		= ff_log2_tab[gb.BitPeak(8)];
+			const int log2{ static_cast<int>(ff_log2_tab[gb.BitPeak(8)]) };
 			nCount			= gb.BitRead(14 - 4 * (log2 >> 1));
 			nCount			= std::min(nCount, m_width - (nX - m_horizontal_position));
 			nPaletteIndex	= gb.BitRead(2);

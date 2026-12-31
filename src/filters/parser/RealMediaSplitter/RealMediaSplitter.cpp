@@ -20,6 +20,11 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cstddef>
+
 #include <Shlwapi.h>
 #include <ks.h>
 #include <ksmedia.h>
@@ -31,16 +36,14 @@
 #include "RealMediaSplitter.h"
 
 template<typename T>
-static void bswap(T& var)
-{
-	BYTE* s = (BYTE*)&var;
-	for (BYTE* d = s + sizeof(var)-1; s < d; s++, d--) {
+static void bswap(T& var) {
+	BYTE* s{ reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&var))) };
+	for (BYTE* d{ s + sizeof(var)-1 }; s < d; ++s, --d) {
 		*s ^= *d, *d ^= *s, *s ^= *d;
 	}
 }
 
-void rvinfo::bswap()
-{
+void rvinfo::bswap() {
 	::bswap(dwSize);
 	::bswap(w);
 	::bswap(h);
@@ -51,16 +54,14 @@ void rvinfo::bswap()
 	::bswap(type2);
 }
 
-void rainfo3::bswap()
-{
+void rainfo3::bswap() {
 	::bswap(fourcc);
 	::bswap(version);
 	::bswap(header_size);
 	::bswap(data_size);
 }
 
-void rainfo::bswap()
-{
+void rainfo::bswap() {
 	::bswap(version1);
 	::bswap(version2);
 	::bswap(header_size);
@@ -71,16 +72,14 @@ void rainfo::bswap()
 	::bswap(sub_packet_size);
 }
 
-void rainfo4::bswap()
-{
+void rainfo4::bswap() {
 	__super::bswap();
 	::bswap(sample_rate);
 	::bswap(sample_size);
 	::bswap(channels);
 }
 
-void rainfo5::bswap()
-{
+void rainfo5::bswap() {
 	__super::bswap();
 	::bswap(sample_rate);
 	::bswap(sample_size);
@@ -96,8 +95,8 @@ const AMOVIESETUP_MEDIATYPE sudPinTypesIn[] = {
 };
 
 const AMOVIESETUP_PIN sudpPins[] = {
-	{(LPWSTR)L"Input", FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn), sudPinTypesIn},
-	{(LPWSTR)L"Output", FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, 0, nullptr}
+	{const_cast<LPWSTR>(L"Input"), FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn), sudPinTypesIn},
+	{const_cast<LPWSTR>(L"Output"), FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, 0, nullptr}
 };
 
 const AMOVIESETUP_MEDIATYPE sudPinTypesIn2[] = {
@@ -112,8 +111,8 @@ const AMOVIESETUP_MEDIATYPE sudPinTypesOut2[] = {
 };
 
 const AMOVIESETUP_PIN sudpPins2[] = {
-	{(LPWSTR)L"Input", FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn2), sudPinTypesIn2},
-	{(LPWSTR)L"Output", FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesOut2), sudPinTypesOut2}
+	{const_cast<LPWSTR>(L"Input"), FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn2), sudPinTypesIn2},
+	{const_cast<LPWSTR>(L"Output"), FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesOut2), sudPinTypesOut2}
 };
 
 const AMOVIESETUP_MEDIATYPE sudPinTypesIn3[] = {
@@ -134,8 +133,8 @@ const AMOVIESETUP_MEDIATYPE sudPinTypesOut3[] = {
 };
 
 const AMOVIESETUP_PIN sudpPins3[] = {
-	{(LPWSTR)L"Input", FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn3), sudPinTypesIn3},
-	{(LPWSTR)L"Output", FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesOut3), sudPinTypesOut3}
+	{const_cast<LPWSTR>(L"Input"), FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn3), sudPinTypesIn3},
+	{const_cast<LPWSTR>(L"Output"), FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesOut3), sudPinTypesOut3}
 };
 
 const AMOVIESETUP_FILTER sudFilter[] = {
@@ -148,17 +147,15 @@ CFactoryTemplate g_Templates[] = {
 	{sudFilter[1].strName, sudFilter[1].clsID, CreateInstance<CRealMediaSourceFilter>, nullptr, &sudFilter[1]},
 };
 
-int g_cTemplates = std::size(g_Templates);
+int g_cTemplates{ static_cast<int>(std::size(g_Templates)) };
 
-STDAPI DllRegisterServer()
-{
+STDAPI DllRegisterServer() {
 	RegisterSourceFilter(CLSID_AsyncReader, MEDIASUBTYPE_RealMedia, L"0,4,,2E524D46", L".rm", L".rmvb", L".ram", nullptr);
 
 	return AMovieDllRegisterServer2(TRUE);
 }
 
-STDAPI DllUnregisterServer()
-{
+STDAPI DllUnregisterServer() {
 	UnRegisterSourceFilter(MEDIASUBTYPE_RealMedia);
 
 	return AMovieDllRegisterServer2(FALSE);
@@ -174,8 +171,8 @@ CFilterApp theApp;
 // CRealMediaSplitterFilter
 //
 
-CRealMediaSplitterFilter::CRealMediaSplitterFilter(LPUNKNOWN pUnk, HRESULT* phr)
-	: CBaseSplitterFilter(L"CRealMediaSplitterFilter", pUnk, phr, __uuidof(this))
+CRealMediaSplitterFilter::CRealMediaSplitterFilter(const LPUNKNOWN pUnk, HRESULT* const phr)
+	: CBaseSplitterFilter{L"CRealMediaSplitterFilter", pUnk, phr, __uuidof(this)}
 {
 	m_nFlag |= SOURCE_SUPPORT_URL;
 }
@@ -184,15 +181,14 @@ CRealMediaSplitterFilter::~CRealMediaSplitterFilter()
 {
 }
 
-STDMETHODIMP CRealMediaSplitterFilter::QueryFilterInfo(FILTER_INFO* pInfo)
-{
+[[nodiscard]] STDMETHODIMP CRealMediaSplitterFilter::QueryFilterInfo(FILTER_INFO* const pInfo){
 	CheckPointer(pInfo, E_POINTER);
 	ValidateReadWritePtr(pInfo, sizeof(FILTER_INFO));
 
-	if (m_pName && m_pName[0]==L'M' && m_pName[1]==L'P' && m_pName[2]==L'C') {
-		(void)StringCchCopyW(pInfo->achName, NUMELMS(pInfo->achName), m_pName);
+	if (m_pName && (m_pName[0]==L'M') && (m_pName[1]==L'P') && (m_pName[2]==L'C')) {
+		static_cast<void>(StringCchCopyW(pInfo->achName, NUMELMS(pInfo->achName), m_pName));
 	} else {
-		wcscpy_s(pInfo->achName, RMSourceName);
+		::wcscpy_s(pInfo->achName, RMSourceName);
 	}
 	pInfo->pGraph = m_pGraph;
 	if (m_pGraph) {
@@ -202,18 +198,17 @@ STDMETHODIMP CRealMediaSplitterFilter::QueryFilterInfo(FILTER_INFO* pInfo)
 	return S_OK;
 }
 
-HRESULT CRealMediaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
-{
+[[nodiscard]] HRESULT CRealMediaSplitterFilter::CreateOutputs(IAsyncReader* const pAsyncReader){
 	CheckPointer(pAsyncReader, E_POINTER);
 
 	{
 		DWORD dw;
-		if (FAILED(pAsyncReader->SyncRead(0, 4, (BYTE*)&dw)) || dw != 'FMR.') {
+		if ((FAILED(pAsyncReader->SyncRead(0, 4, reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&dw)))))) || (dw != 'FMR.')) {
 			return E_FAIL;
 		}
 	}
 
-	HRESULT hr = E_FAIL;
+	HRESULT hr{ static_cast<HRESULT>(E_FAIL) };
 
 	m_pFile.reset(DNew CRMFile(pAsyncReader, hr));
 	if (!m_pFile) {
@@ -245,11 +240,11 @@ HRESULT CRealMediaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 			mt.majortype = MEDIATYPE_Video;
 			mt.formattype = FORMAT_VideoInfo;
 
-			VIDEOINFOHEADER* pvih = (VIDEOINFOHEADER*)mt.AllocFormatBuffer(sizeof(VIDEOINFOHEADER) + pmp->typeSpecData.size());
-			memset(mt.Format(), 0, mt.FormatLength());
-			memcpy(pvih + 1, pmp->typeSpecData.data(), pmp->typeSpecData.size());
+			VIDEOINFOHEADER* const pvih{ reinterpret_cast<VIDEOINFOHEADER*>(const_cast<void*>(static_cast<const void*>(mt.AllocFormatBuffer(sizeof(VIDEOINFOHEADER) + pmp->typeSpecData.size())))) };
+			std::memset(mt.Format(), 0, mt.FormatLength());
+			std::memcpy(pvih + 1, pmp->typeSpecData.data(), pmp->typeSpecData.size());
 
-			rvinfo rvi = *(rvinfo*)pmp->typeSpecData.data();
+			rvinfo rvi{ *reinterpret_cast<rvinfo*>(const_cast<void*>(static_cast<const void*>(pmp->typeSpecData.data()))) };
 			rvi.bswap();
 
 			ASSERT(rvi.dwSize >= FIELD_OFFSET(rvinfo, morewh));
@@ -257,7 +252,7 @@ HRESULT CRealMediaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 			mt.subtype = FOURCCMap(rvi.fcc2);
 			if (rvi.fps > 0x10000) {
-				pvih->AvgTimePerFrame = REFERENCE_TIME(10000000i64 / ((float)rvi.fps/0x10000));
+				pvih->AvgTimePerFrame = static_cast<REFERENCE_TIME>(10000000i64 / (static_cast<float>(rvi.fps)/0x10000));
 			}
 			pvih->dwBitRate = pmp->avgBitRate;
 			pvih->bmiHeader.biSize = sizeof(pvih->bmiHeader);
@@ -269,26 +264,26 @@ HRESULT CRealMediaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 			pvih->bmiHeader.biSizeImage = rvi.w*rvi.h*3/2;
 			mts.push_back(mt);
 
-			BYTE* extra		= pmp->typeSpecData.data();
-			int extralen	= pmp->typeSpecData.size();
+			BYTE* extra{ pmp->typeSpecData.data() };
+			int extralen{ static_cast<int>(pmp->typeSpecData.size()) };
 
 			if (extralen > 26) {
 				extra		+= 26;
 				extralen	-= 26;
-				VIDEOINFOHEADER* pvih2 = (VIDEOINFOHEADER*)mt.ReallocFormatBuffer(sizeof(VIDEOINFOHEADER) + extralen);
-				memcpy(pvih2 + 1, extra, extralen);
+				VIDEOINFOHEADER* const pvih2{ reinterpret_cast<VIDEOINFOHEADER*>(mt.ReallocFormatBuffer(sizeof(VIDEOINFOHEADER) + extralen)) };
+				std::memcpy(pvih2 + 1, extra, extralen);
 				mts.insert(mts.cbegin(), mt);
 			}
 
-			if (pmp->width > 0 && pmp->height > 0) {
-				BITMAPINFOHEADER bmi = pvih->bmiHeader;
+			if ((pmp->width > 0) && (pmp->height > 0)) {
+				const BITMAPINFOHEADER bmi{ pvih->bmiHeader };
 				mt.formattype = FORMAT_VideoInfo2;
-				VIDEOINFOHEADER2* pvih2 = (VIDEOINFOHEADER2*)mt.ReallocFormatBuffer(sizeof(VIDEOINFOHEADER2) + pmp->typeSpecData.size());
-				memset(mt.Format() + FIELD_OFFSET(VIDEOINFOHEADER2, dwInterlaceFlags), 0, mt.FormatLength() - FIELD_OFFSET(VIDEOINFOHEADER2, dwInterlaceFlags));
-				memcpy(pvih2 + 1, pmp->typeSpecData.data(), pmp->typeSpecData.size());
+				VIDEOINFOHEADER2* const pvih2{ reinterpret_cast<VIDEOINFOHEADER2*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(sizeof(VIDEOINFOHEADER2) + pmp->typeSpecData.size())))) };
+				std::memset(mt.Format() + FIELD_OFFSET(VIDEOINFOHEADER2, dwInterlaceFlags), 0, mt.FormatLength() - FIELD_OFFSET(VIDEOINFOHEADER2, dwInterlaceFlags));
+				std::memcpy(pvih2 + 1, pmp->typeSpecData.data(), pmp->typeSpecData.size());
 				pvih2->bmiHeader = bmi;
-				pvih2->bmiHeader.biWidth = (DWORD)pmp->width;
-				pvih2->bmiHeader.biHeight = (DWORD)pmp->height;
+				pvih2->bmiHeader.biWidth = static_cast<DWORD>(pmp->width);
+				pvih2->bmiHeader.biHeight = static_cast<DWORD>(pmp->height);
 				pvih2->dwPictAspectRatioX = rvi.w;
 				pvih2->dwPictAspectRatioY = rvi.h;
 
@@ -299,10 +294,10 @@ HRESULT CRealMediaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 			mt.formattype = FORMAT_WaveFormatEx;
 			mt.bTemporalCompression = 1;
 
-			WAVEFORMATEX* pwfe = (WAVEFORMATEX*)mt.AllocFormatBuffer(sizeof(WAVEFORMATEX) + pmp->typeSpecData.size());
-			memset(mt.Format(), 0, mt.FormatLength());
-			memcpy(pwfe + 1, pmp->typeSpecData.data(), pmp->typeSpecData.size());
-			pwfe->cbSize = (WORD)pmp->typeSpecData.size();
+			WAVEFORMATEX* const pwfe{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.AllocFormatBuffer(sizeof(WAVEFORMATEX) + pmp->typeSpecData.size())))) };
+			std::memset(mt.Format(), 0, mt.FormatLength());
+			std::memcpy(pwfe + 1, pmp->typeSpecData.data(), pmp->typeSpecData.size());
+			pwfe->cbSize = static_cast<WORD>(pmp->typeSpecData.size());
 
 			union {
 				DWORD fcc;
@@ -312,18 +307,18 @@ HRESULT CRealMediaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 			fcc = 0;
 			fccstr[4] = 0;
 
-			BYTE* fmt = pmp->typeSpecData.data();
-			for (size_t i = 0; i < pmp->typeSpecData.size()-4; i++, fmt++) {
-				if (*(DWORD*)fmt == MAKEFOURCC('.' ,'r' ,'a' ,0xfd)) {
+			BYTE* fmt{ pmp->typeSpecData.data() };
+			for (std::size_t i{ 0U }; i < pmp->typeSpecData.size()-4; ++i, ++fmt) {
+				if (*reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>(fmt))) == MAKEFOURCC('.' ,'r' ,'a' ,0xfd)) {
 					break;
 				}
 			}
 
-			BYTE* extra = nullptr;
+			BYTE* extra{ nullptr };
 
-			WORD ver = fmt[4] << 8 | fmt[5];
+			const WORD ver{ static_cast<WORD>(fmt[4] << 8 | fmt[5]) };
 			if (ver == 3) {
-				rainfo3 rai3 = *(rainfo3*)fmt;
+				rainfo3 rai3{ *reinterpret_cast<rainfo3*>(const_cast<void*>(static_cast<const void*>(fmt))) };
 				rai3.bswap();
 				fcc = '4_41';
 				pwfe->nChannels       = 1;
@@ -332,18 +327,18 @@ HRESULT CRealMediaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 				pwfe->nBlockAlign     = 2;
 				pwfe->wBitsPerSample  = 16;
 			} else {
-				rainfo rai = *(rainfo*)fmt;
+				rainfo rai{ *reinterpret_cast<rainfo*>(const_cast<void*>(static_cast<const void*>(fmt))) };
 				rai.bswap();
 
 				if (rai.version2 == 4) {
-					rainfo4 rai4 = *(rainfo4*)fmt;
+					rainfo4 rai4{ *reinterpret_cast<rainfo4*>(const_cast<void*>(static_cast<const void*>(fmt))) };
 					rai4.bswap();
 					pwfe->nChannels = rai4.channels;
 					pwfe->wBitsPerSample = rai4.sample_size;
 					pwfe->nSamplesPerSec = rai4.sample_rate;
 					pwfe->nBlockAlign = rai4.frame_size;
-					BYTE* p = (BYTE*)((rainfo4*)fmt + 1);
-					int len = *p++;
+					BYTE* p{ reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>((reinterpret_cast<rainfo4*>(const_cast<void*>(static_cast<const void*>(fmt))) + 1)))) };
+					int len{ static_cast<int>(*p++) };
 					p += len;
 					len = *p++;
 					ASSERT(len == 4);
@@ -352,7 +347,7 @@ HRESULT CRealMediaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					}
 					extra = p + len + 3;
 				} else if (rai.version2 == 5) {
-					rainfo5 rai5 = *(rainfo5*)fmt;
+					rainfo5 rai5{ *reinterpret_cast<rainfo5*>(const_cast<void*>(static_cast<const void*>(fmt))) };
 					rai5.bswap();
 					pwfe->nChannels = rai5.channels;
 					pwfe->wBitsPerSample = rai5.sample_size;
@@ -365,7 +360,7 @@ HRESULT CRealMediaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 				}
 			}
 
-			_strupr_s(fccstr);
+			::_strupr_s(fccstr);
 
 			mt.subtype = FOURCCMap(fcc);
 
@@ -404,21 +399,21 @@ HRESULT CRealMediaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 				if (fcc == 'DNET') {
 					mt.subtype = FOURCCMap(pwfe->wFormatTag = WAVE_FORMAT_DOLBY_AC3);
 					mts.insert(mts.cbegin(), mt);
-				} else if (fcc == 'RAAC' || fcc == 'RACP') {
+				} else if ((fcc == 'RAAC') || (fcc == 'RACP')) {
 					mt.subtype = FOURCCMap(pwfe->wFormatTag = WAVE_FORMAT_RAW_AAC1);
-					int extralen = *(DWORD*)extra;
+					int extralen{ static_cast<int>(*reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>(extra)))) };
 					extra += 4;
 					::bswap(extralen);
 					ASSERT(*extra == 2);	// always 2? why? what does it mean?
 					if (*extra == 2) {
-						extra++;
-						extralen--;
-						WAVEFORMATEX* pwfe = (WAVEFORMATEX*)mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + extralen);
+						++extra;
+						--extralen;
+						WAVEFORMATEX* const pwfe{ reinterpret_cast<WAVEFORMATEX*>(mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + extralen)) };
 						pwfe->cbSize = extralen;
-						memcpy(pwfe + 1, extra, extralen);
+						std::memcpy(pwfe + 1, extra, extralen);
 					} else {
-						WAVEFORMATEX* pwfe = (WAVEFORMATEX*)mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + 5);
-						pwfe->cbSize = MakeAACInitData((BYTE*)(pwfe+1), 0, pwfe->nSamplesPerSec, pwfe->nChannels);
+						WAVEFORMATEX* const pwfe{ reinterpret_cast<WAVEFORMATEX*>(mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + 5)) };
+						pwfe->cbSize = MakeAACInitData(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>((pwfe+1)))), 0, pwfe->nSamplesPerSec, pwfe->nChannels);
 					}
 					mts.insert(mts.cbegin(), mt);
 				}
@@ -427,42 +422,42 @@ HRESULT CRealMediaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 			std::map<CStringA, CStringA> lfi;
 			CStringA key, value;
 
-			BYTE* p = pmp->typeSpecData.data();
-			BYTE* end = p + pmp->typeSpecData.size();
+			BYTE* p{ pmp->typeSpecData.data() };
+			BYTE* const end{ p + pmp->typeSpecData.size() };
 			p += 8;
 
-			DWORD cnt = p <= end-4 ? *(DWORD*)p : 0;
+			DWORD cnt{ static_cast<DWORD>(p <= end-4 ? *reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>(p))) : 0) };
 			bswap(cnt);
 			p += 4;
 
 			if (cnt > 0xffff) { // different format?
 				p += 2;
-				cnt = p <= end-4 ? *(DWORD*)p : 0;
+				cnt = p <= end-4 ? *reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>(p))) : 0;
 				bswap(cnt);
 				p += 4;
 			}
 
-			while (p < end-4 && cnt-- > 0) {
-				BYTE* base = p;
-				DWORD len = *(DWORD*)p;
+			while ((p < end-4) && (cnt-- > 0)) {
+				BYTE* const base{ p };
+				DWORD len{ static_cast<DWORD>(*reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>(p)))) };
 				bswap(len);
 				p += 4;
 				if (base + len > end) {
 					break;
 				}
 
-				p++;
-				WORD keylen = *(WORD*)p;
+				++p;
+				WORD keylen{ static_cast<WORD>(*reinterpret_cast<WORD*>(const_cast<void*>(static_cast<const void*>(p)))) };
 				bswap(keylen);
 				p += 2;
-				memcpy(key.GetBufferSetLength(keylen), p, keylen);
+				std::memcpy(key.GetBufferSetLength(keylen), p, keylen);
 				p += keylen;
 
 				p+=4;
-				WORD valuelen = *(WORD*)p;
+				WORD valuelen{ static_cast<WORD>(*reinterpret_cast<WORD*>(const_cast<void*>(static_cast<const void*>(p)))) };
 				bswap(valuelen);
 				p += 2;
-				memcpy(value.GetBufferSetLength(valuelen), p, valuelen);
+				std::memcpy(value.GetBufferSetLength(valuelen), p, valuelen);
 				p += valuelen;
 
 				ASSERT(p == base + len);
@@ -475,12 +470,12 @@ HRESULT CRealMediaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 				key = item.first;
 				value = item.second;
 
-				int n = 0;
-				if (key.Find("CHAPTER") == 0 && key.Find("TIME") == key.GetLength()-4
-						&& (n = strtol(key.Mid(7), nullptr, 10)) > 0) {
+				int n{ 0 };
+				if ((key.Find("CHAPTER") == 0) && (key.Find("TIME") == key.GetLength()-4)
+						&& ((n = std::strtol(key.Mid(7), nullptr, 10)) > 0)) {
 					int h, m, s, ms;
 					char c;
-					if (7 != sscanf_s(value, "%d%c%d%c%d%c%d",
+					if (7 != ::sscanf_s(value, "%d%c%d%c%d%c%d",
 							&h, &c, 1,
 							&m, &c, 1,
 							&s, &c, 1, &ms)) {
@@ -488,37 +483,37 @@ HRESULT CRealMediaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					}
 
 					key.Format("CHAPTER%02dNAME", n);
-					const auto it = lfi.find(key);
+					const auto it{ lfi.find(key) };
 
-					if (it == lfi.end() || (*it).second.IsEmpty()) {
+					if ((it == lfi.end()) || (*it).second.IsEmpty()) {
 						value.Format("Chapter %d", n);
 					}
 
 					ChapAppend(
-						((((REFERENCE_TIME)h*60+m)*60+s)*1000+ms)*10000,
+						(((static_cast<REFERENCE_TIME>(h)*60+m)*60+s)*1000+ms)*10000,
 						CString(value));
 				}
 			}
 		}
 
 		if (mts.empty()) {
-			DLog(L"Unsupported RealMedia stream (%u): %hs", (UINT32)pmp->stream, pmp->mime);
+			DLog(L"Unsupported RealMedia stream (%u): %hs", static_cast<UINT32>(pmp->stream), pmp->mime);
 			continue;
 		}
 
 		HRESULT hr;
 
-		std::unique_ptr<CBaseSplitterOutputPin> pPinOut(DNew CRealMediaSplitterOutputPin(mts, name, this, this, &hr));
-		if (SUCCEEDED(AddOutputPin((DWORD)pmp->stream, pPinOut))) {
+		std::unique_ptr<CBaseSplitterOutputPin> pPinOut{DNew CRealMediaSplitterOutputPin(mts, name, this, this, &hr)};
+		if (SUCCEEDED(AddOutputPin(static_cast<DWORD>(pmp->stream), pPinOut))) {
 			if (!m_rtStop) {
 				m_pFile->m_p.tDuration = std::max(m_pFile->m_p.tDuration, pmp->tDuration);
 			}
 		}
 	}
 
-	auto it = m_pFile->m_subs.begin();
-	for (DWORD stream = 0; it != m_pFile->m_subs.end(); stream++) {
-		CRMFile::subtitle& s = *it++;
+	auto it{ m_pFile->m_subs.begin() };
+	for (DWORD stream{ 0U }; it != m_pFile->m_subs.end(); ++stream) {
+		CRMFile::subtitle& s{ *it++ };
 
 		CStringW name;
 		name.Format(L"Subtitle %02u", stream);
@@ -535,8 +530,8 @@ HRESULT CRealMediaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 		HRESULT hr;
 
-		std::unique_ptr<CBaseSplitterOutputPin> pPinOut(DNew CRealMediaSplitterOutputPin(mts, name, this, this, &hr));
-		AddOutputPin((DWORD)~stream, pPinOut);
+		std::unique_ptr<CBaseSplitterOutputPin> pPinOut{DNew CRealMediaSplitterOutputPin(mts, name, this, this, &hr)};
+		AddOutputPin(static_cast<DWORD>(~stream), pPinOut);
 	}
 
 	m_rtDuration = m_rtNewStop = m_rtStop = 10000i64*m_pFile->m_p.tDuration;
@@ -546,25 +541,24 @@ HRESULT CRealMediaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 	SetProperty(L"CPYR", CStringW(m_pFile->m_cd.copyright));
 	SetProperty(L"DESC", CStringW(m_pFile->m_cd.comment));
 
-	return m_pOutputs.size() > 0 ? S_OK : E_FAIL;
+	return m_pOutputs.size() > 0U ? S_OK : E_FAIL;
 }
 
-bool CRealMediaSplitterFilter::DemuxInit()
-{
-	SetThreadName((DWORD)-1, "CRealMediaSplitterFilter");
+[[nodiscard]] bool CRealMediaSplitterFilter::DemuxInit() {
+	SetThreadName(static_cast<DWORD>(-1), "CRealMediaSplitterFilter");
 
 	if (!m_pFile) {
 		return false;
 	}
 
 	// reindex if needed
-	if (m_pFile->m_irs.size() == 0) {
+	if (m_pFile->m_irs.size() == 0U) {
 		m_nOpenProgress = 0;
 
-		int stream = m_pFile->GetMasterStream();
+		const int stream{ static_cast<int>(m_pFile->GetMasterStream()) };
 
-		UINT32 tLastStart = (UINT32)-1;
-		UINT32 nPacket = 0;
+		UINT32 tLastStart{ static_cast<UINT32>(-1) };
+		UINT32 nPacket{ 0U };
 
 		for (const auto& pdc : m_pFile->m_dcs) {
 			if (m_fAbort) {
@@ -573,8 +567,8 @@ bool CRealMediaSplitterFilter::DemuxInit()
 
 			m_pFile->Seek(pdc->pos);
 
-			for (UINT32 i = 0; i < pdc->nPackets && !m_fAbort; i++, nPacket++) {
-				UINT64 filepos = m_pFile->GetPos();
+			for (UINT32 i{ 0U }; (i < pdc->nPackets) && !m_fAbort; ++i, ++nPacket) {
+				const UINT64 filepos{ static_cast<UINT64>(m_pFile->GetPos()) };
 
 				HRESULT hr;
 
@@ -584,12 +578,12 @@ bool CRealMediaSplitterFilter::DemuxInit()
 				}
 
 				if (mph.stream == stream) {
-					m_rtDuration = std::max((__int64)(10000i64*mph.tStart), m_rtDuration);
+					m_rtDuration = std::max(static_cast<__int64>((10000i64*mph.tStart)), m_rtDuration);
 
-					if (mph.flags&MediaPacketHeader::PN_KEYFRAME_FLAG && tLastStart != mph.tStart) {
-						std::unique_ptr<IndexRecord> pir(DNew IndexRecord);
+					if (mph.flags&MediaPacketHeader::PN_KEYFRAME_FLAG && (tLastStart != mph.tStart)) {
+						std::unique_ptr<IndexRecord> pir{DNew IndexRecord};
 						pir->tStart = mph.tStart;
-						pir->ptrFilePos = (UINT32)filepos;
+						pir->ptrFilePos = static_cast<UINT32>(filepos);
 						pir->packet = nPacket;
 						m_pFile->m_irs.emplace_back(std::move(pir));
 
@@ -626,34 +620,33 @@ bool CRealMediaSplitterFilter::DemuxInit()
 	return true;
 }
 
-void CRealMediaSplitterFilter::DemuxSeek(REFERENCE_TIME rt)
-{
+void CRealMediaSplitterFilter::DemuxSeek(const REFERENCE_TIME rt) {
 	if (rt <= 0) {
 		m_seekdc      = 0;
 		m_seekpacket  = 0;
 		m_seekfilepos = m_pFile->m_dcs.front()->pos;
 	} else {
 		m_seekdc = UINT32_MAX;
-		auto CheckDCsIdx = [&](const UINT32& indx) {
+		[[maybe_unused]] auto CheckDCsIdx { [&](const UINT32& indx) {
 			return (indx < m_pFile->m_dcs.size());
-		};
+		}};
 
-		for (auto it = m_pFile->m_irs.crbegin(); it != m_pFile->m_irs.crend(); ++it) {
-			auto& pir = *it;
+		for (auto it{ m_pFile->m_irs.crbegin() }; it != m_pFile->m_irs.crend(); ++it) {
+			auto& pir{ *it };
 			if (pir->tStart < rt/10000) {
 				m_seekpacket = pir->packet;
 
-				UINT32 idxR = m_pFile->m_dcs.size();
+				UINT32 idxR{ static_cast<UINT32>(m_pFile->m_dcs.size()) };
 				while (idxR) {
-					idxR--;
+					--idxR;
 					if (m_pFile->m_dcs[idxR]->pos <= pir->ptrFilePos) {
 						m_seekdc = idxR;
 						m_seekfilepos = pir->ptrFilePos;
 
-						UINT32 idxL = 0;
+						UINT32 idxL{ 0U };
 						while (idxL < m_seekdc) {
 							m_seekpacket -= m_pFile->m_dcs[idxL]->nPackets;
-							idxL++;
+							++idxL;
 						}
 						break;
 					}
@@ -707,62 +700,61 @@ void CRealMediaSplitterFilter::DemuxSeek(REFERENCE_TIME rt)
 	}
 }
 
-bool CRealMediaSplitterFilter::DemuxLoop()
-{
-	HRESULT hr = S_OK;
+[[nodiscard]] bool CRealMediaSplitterFilter::DemuxLoop() {
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
-	auto it = m_pFile->m_subs.begin();
-	for (DWORD stream = 0; it != m_pFile->m_subs.end() && SUCCEEDED(hr) && !CheckRequest(nullptr); stream++) {
-		CRMFile::subtitle& s = *it++;
+	auto it{ m_pFile->m_subs.begin() };
+	for (DWORD stream{ 0U }; (it != m_pFile->m_subs.end()) && SUCCEEDED(hr) && !CheckRequest(nullptr); ++stream) {
+		CRMFile::subtitle& s{ *it++ };
 
-		std::unique_ptr<CPacket> p(DNew CPacket);
+		std::unique_ptr<CPacket> p{DNew CPacket};
 
 		p->TrackNumber = ~stream;
 		p->bSyncPoint = TRUE;
 		p->rtStart = 0;
 		p->rtStop = 1;
 
-		size_t count = (4+1) + (2+4+(s.name.GetLength()+1)*2) + (2+4+s.data.GetLength());
+		std::size_t count{ static_cast<std::size_t>((4+1) + (2+4+(s.name.GetLength()+1)*2) + (2+4+s.data.GetLength())) };
 		p->resize(count);
-		BYTE* ptr = p->data();
+		BYTE* ptr{ p->data() };
 
-		strcpy_s((char*)ptr, count, "GAB2");
+		::strcpy_s(reinterpret_cast<char*>(const_cast<void*>(static_cast<const void*>(ptr))), count, "GAB2");
 		ptr += 4+1;
 		count -= 4+1;
 
-		*(WORD*)ptr = 2;
+		*reinterpret_cast<WORD*>(const_cast<void*>(static_cast<const void*>(ptr))) = 2;
 		ptr += 2;
 		count -= 2;
-		*(DWORD*)ptr = (s.name.GetLength()+1)*2;
+		*reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>(ptr))) = (s.name.GetLength()+1)*2;
 		ptr += 4;
 		count -= 4;
-		wcscpy_s((WCHAR*)ptr, count / 2, CStringW(s.name));
+		::wcscpy_s(reinterpret_cast<WCHAR*>(const_cast<void*>(static_cast<const void*>(ptr))), count / 2, CStringW(s.name));
 		ptr += (s.name.GetLength()+1)*2;
 
-		*(WORD*)ptr = 4;
+		*reinterpret_cast<WORD*>(const_cast<void*>(static_cast<const void*>(ptr))) = 4;
 		ptr += 2;
-		*(DWORD*)ptr = s.data.GetLength();
+		*reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>(ptr))) = s.data.GetLength();
 		ptr += 4;
-		memcpy((char*)ptr, s.data, s.data.GetLength());
+		std::memcpy(reinterpret_cast<char*>(const_cast<void*>(static_cast<const void*>(ptr))), s.data, s.data.GetLength());
 		ptr += s.name.GetLength();
 
 		hr = DeliverPacket(std::move(p));
 	}
 
-	UINT32 idxdc = m_seekdc;
-	while (idxdc < m_pFile->m_dcs.size() && SUCCEEDED(hr) && !CheckRequest(nullptr)) {
-		const auto& pdc = m_pFile->m_dcs[idxdc];
-		idxdc++;
+	UINT32 idxdc{ static_cast<UINT32>(m_seekdc) };
+	while ((idxdc < m_pFile->m_dcs.size()) && SUCCEEDED(hr) && !CheckRequest(nullptr)) {
+		const auto& pdc{ m_pFile->m_dcs[idxdc] };
+		++idxdc;
 
 		m_pFile->Seek(m_seekfilepos > 0 ? m_seekfilepos : pdc->pos);
 
-		for (UINT32 i = m_seekpacket; (pdc->nPackets ? i < pdc->nPackets : TRUE) && SUCCEEDED(hr) && !CheckRequest(nullptr); i++) {
+		for (UINT32 i{ static_cast<UINT32>(m_seekpacket) }; (pdc->nPackets ? i < pdc->nPackets : TRUE) && SUCCEEDED(hr) && !CheckRequest(nullptr); ++i) {
 			MediaPacketHeader mph;
 			if (S_OK != (hr = m_pFile->Read(mph))) {
 				break;
 			}
 
-			std::unique_ptr<CPacket> p(DNew CPacket);
+			std::unique_ptr<CPacket> p{DNew CPacket};
 			p->TrackNumber	= mph.stream;
 			p->bSyncPoint	= !!(mph.flags & MediaPacketHeader::PN_KEYFRAME_FLAG);
 			p->rtStart		= 10000i64 * mph.tStart;
@@ -780,8 +772,7 @@ bool CRealMediaSplitterFilter::DemuxLoop()
 
 // IKeyFrameInfo
 
-STDMETHODIMP CRealMediaSplitterFilter::GetKeyFrameCount(UINT& nKFs)
-{
+[[nodiscard]] STDMETHODIMP CRealMediaSplitterFilter::GetKeyFrameCount(UINT& nKFs) {
 	if (!m_pFile) {
 		return E_UNEXPECTED;
 	}
@@ -789,8 +780,7 @@ STDMETHODIMP CRealMediaSplitterFilter::GetKeyFrameCount(UINT& nKFs)
 	return S_OK;
 }
 
-STDMETHODIMP CRealMediaSplitterFilter::GetKeyFrames(const GUID* pFormat, REFERENCE_TIME* pKFs, UINT& nKFs)
-{
+[[nodiscard]] STDMETHODIMP CRealMediaSplitterFilter::GetKeyFrames(const GUID* const pFormat, REFERENCE_TIME* const pKFs, UINT& nKFs){
 	CheckPointer(pFormat, E_POINTER);
 	CheckPointer(pKFs, E_POINTER);
 
@@ -801,8 +791,8 @@ STDMETHODIMP CRealMediaSplitterFilter::GetKeyFrames(const GUID* pFormat, REFEREN
 		return E_INVALIDARG;
 	}
 
-	UINT nKFsTmp = 0;
-	for (auto it = m_pFile->m_irs.cbegin(); it != m_pFile->m_irs.cend() && nKFsTmp < nKFs; ++it) {
+	UINT nKFsTmp{ 0U };
+	for (auto it{ m_pFile->m_irs.cbegin() }; (it != m_pFile->m_irs.cend()) && (nKFsTmp < nKFs); ++it) {
 		pKFs[nKFsTmp++] = 10000i64 * (*it)->tStart;
 	}
 	nKFs = nKFsTmp;
@@ -814,8 +804,8 @@ STDMETHODIMP CRealMediaSplitterFilter::GetKeyFrames(const GUID* pFormat, REFEREN
 // CRealMediaSplitterOutputPin
 //
 
-CRealMediaSplitterOutputPin::CRealMediaSplitterOutputPin(std::vector<CMediaType>& mts, LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr)
-	: CBaseSplitterOutputPin(mts, pName, pFilter, pLock, phr)
+CRealMediaSplitterOutputPin::CRealMediaSplitterOutputPin(std::vector<CMediaType>& mts, LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr)
+	: CBaseSplitterOutputPin{mts, pName, pFilter, pLock, phr}
 {
 }
 
@@ -823,8 +813,7 @@ CRealMediaSplitterOutputPin::~CRealMediaSplitterOutputPin()
 {
 }
 
-HRESULT CRealMediaSplitterOutputPin::DeliverEndFlush()
-{
+[[nodiscard]] HRESULT CRealMediaSplitterOutputPin::DeliverEndFlush() {
 	{
 		CAutoLock cAutoLock(&m_csQueue);
 		m_segments.Clear();
@@ -833,14 +822,13 @@ HRESULT CRealMediaSplitterOutputPin::DeliverEndFlush()
 	return __super::DeliverEndFlush();
 }
 
-HRESULT CRealMediaSplitterOutputPin::DeliverSegments()
-{
+[[nodiscard]] HRESULT CRealMediaSplitterOutputPin::DeliverSegments() {
 	if (m_segments.empty()) {
 		m_segments.Clear();
 		return S_OK;
 	}
 
-	std::unique_ptr<CPacket> p(DNew CPacket());
+	std::unique_ptr<CPacket> p{DNew CPacket()};
 
 	p->TrackNumber		= DWORD_MAX;
 	p->bDiscontinuity	= m_segments.fDiscontinuity;
@@ -848,9 +836,9 @@ HRESULT CRealMediaSplitterOutputPin::DeliverSegments()
 	p->rtStart			= m_segments.rtStart;
 	p->rtStop			= m_segments.rtStart + 1;
 
-	DWORD len = 0, total = 0;
+	DWORD len{ 0U }, total{ 0U };
 	for (const auto& s : m_segments) {
-		len = std::max(len, s->offset + (DWORD)s->data.size());
+		len = std::max(len, s->offset + static_cast<DWORD>(s->data.size()));
 		total += s->data.size();
 	}
 	ASSERT(len == total);
@@ -859,26 +847,26 @@ HRESULT CRealMediaSplitterOutputPin::DeliverSegments()
 
 	p->resize(len);
 
-	BYTE* pData = p->data();
+	BYTE* pData{ p->data() };
 
-	*pData++ = m_segments.fMerged ? 0 : (BYTE)(m_segments.size() - 1);
+	*pData++ = m_segments.fMerged ? 0 : static_cast<BYTE>((m_segments.size() - 1));
 
 	if (m_segments.fMerged) {
-		*((DWORD*)pData) = 1;
+		*(reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>(pData)))) = 1;
 		pData += 4;
-		*((DWORD*)pData) = 0;
+		*(reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>(pData)))) = 0;
 		pData += 4;
 	} else {
 		for (const auto& s : m_segments) {
-			*((DWORD*)pData) = 1;
+			*(reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>(pData)))) = 1;
 			pData += 4;
-			*((DWORD*)pData) = s->offset;
+			*(reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>(pData)))) = s->offset;
 			pData += 4;
 		}
 	}
 
 	for (const auto& s : m_segments) {
-		memcpy(pData + s->offset, s->data.data(), s->data.size());
+		std::memcpy(pData + s->offset, s->data.data(), s->data.size());
 	}
 	m_segments.Clear();
 
@@ -887,26 +875,26 @@ HRESULT CRealMediaSplitterOutputPin::DeliverSegments()
 
 HRESULT CRealMediaSplitterOutputPin::DeliverPacket(std::unique_ptr<CPacket> p)
 {
-	HRESULT hr = S_OK;
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 	ASSERT(p->rtStart < p->rtStop);
 
 	if (m_mt.subtype == MEDIASUBTYPE_WAVE_DOLBY_AC3) {
-		WORD* s = (WORD*)p->data();
-		WORD* e = s + p->size()/2;
+		WORD* s{ reinterpret_cast<WORD*>(const_cast<void*>(static_cast<const void*>(p->data()))) };
+		WORD* const e{ s + p->size()/2 };
 		while (s < e) {
 			bswap(*s++);
 		}
 	}
 
-	if (m_mt.subtype == MEDIASUBTYPE_RV10 || m_mt.subtype == MEDIASUBTYPE_RV20
-			|| m_mt.subtype == MEDIASUBTYPE_RV30 || m_mt.subtype == MEDIASUBTYPE_RV40
-			|| m_mt.subtype == MEDIASUBTYPE_RV41) {
+	if ((m_mt.subtype == MEDIASUBTYPE_RV10) || (m_mt.subtype == MEDIASUBTYPE_RV20)
+			|| (m_mt.subtype == MEDIASUBTYPE_RV30) || (m_mt.subtype == MEDIASUBTYPE_RV40)
+			|| (m_mt.subtype == MEDIASUBTYPE_RV41)) {
 		CAutoLock cAutoLock(&m_csQueue);
 
-		int len = p->size();
-		BYTE* pIn = p->data();
-		BYTE* pInOrg = pIn;
+		const int len{ static_cast<int>(p->size()) };
+		BYTE* pIn{ p->data() };
+		BYTE* const pInOrg{ pIn };
 
 		if (m_segments.rtStart != p->rtStart) {
 			if (S_OK != (hr = DeliverSegments())) {
@@ -914,22 +902,22 @@ HRESULT CRealMediaSplitterOutputPin::DeliverPacket(std::unique_ptr<CPacket> p)
 			}
 		}
 
-		if (!m_segments.fDiscontinuity && p->bDiscontinuity) {
+		if (!m_segments.fDiscontinuity && (p->bDiscontinuity)) {
 			m_segments.fDiscontinuity = true;
 		}
 		m_segments.fSyncPoint = !!p->bSyncPoint;
 		m_segments.rtStart = p->rtStart;
 
 		while (pIn - pInOrg < len) {
-			BYTE hdr = *pIn++;
-			DWORD packetlen = 0, packetoffset = 0;
+			const BYTE hdr{ static_cast<BYTE>(*pIn++) };
+			DWORD packetlen{ 0U }, packetoffset{ 0U };
 
 			if ((hdr & 0xc0) == 0x40) {
-				pIn++;
+				++pIn;
 				packetlen = len - (pIn - pInOrg);
 			} else {
 				if ((hdr & 0x40) == 0) {
-					pIn++; //BYTE subseq = (*pIn++)&0x7f;
+					++pIn; //BYTE subseq = (*pIn++)&0x7f;
 				}
 
 #define GetWORD(var) var = (var<<8)|(*pIn++); var = (var<<8)|(*pIn++);
@@ -961,10 +949,10 @@ HRESULT CRealMediaSplitterOutputPin::DeliverPacket(std::unique_ptr<CPacket> p)
 					packetoffset = packetlen - packetoffset;
 				}
 
-				pIn++; //BYTE seqnum = *pIn++;
+				++pIn; //BYTE seqnum = *pIn++;
 			}
 
-			int len2 = std::min(len - (int)(pIn - pInOrg), (int)packetlen - (int)packetoffset);
+			const int len2{ static_cast<int>(std::min(len - static_cast<int>((pIn - pInOrg)), static_cast<int>(packetlen) - static_cast<int>(packetoffset))) };
 			if (len2 <= 0) {
 				return E_FAIL;
 			}
@@ -972,49 +960,49 @@ HRESULT CRealMediaSplitterOutputPin::DeliverPacket(std::unique_ptr<CPacket> p)
 				packetoffset = 0;
 			}
 
-			std::unique_ptr<segment> s(DNew segment);
+			std::unique_ptr<segment> s{DNew segment};
 			s->offset = packetoffset;
 			s->data.assign(pIn, pIn + len2);
 			m_segments.emplace_back(std::move(s));
 
 			pIn += len2;
 
-			if ((hdr&0x80) || packetoffset + len2 >= packetlen) {
+			if ((hdr&0x80) || (packetoffset + len2 >= packetlen)) {
 				if (S_OK != (hr = DeliverSegments())) {
 					return hr;
 				}
 			}
 		}
-	} else if (m_mt.subtype == MEDIASUBTYPE_RAAC || m_mt.subtype == MEDIASUBTYPE_RACP
-			   || m_mt.subtype == MEDIASUBTYPE_RAW_AAC1) {
-		BYTE* ptr = p->data()+2;
+	} else if ((m_mt.subtype == MEDIASUBTYPE_RAAC) || (m_mt.subtype == MEDIASUBTYPE_RACP)
+			   || (m_mt.subtype == MEDIASUBTYPE_RAW_AAC1)) {
+		BYTE* ptr{ p->data()+2 };
 
-		int total = 0;
-		int remaining = p->size()-2;
-		int expected = *(ptr-1)>>4;
+		int total{ 0 };
+		int remaining{ static_cast<int>(p->size()-2) };
+		int expected{ static_cast<int>(*(ptr-1)>>4) };
 
 		std::vector<WORD> sizes;
 		sizes.reserve(expected);
 
 		while (total < remaining) {
-			int size = (ptr[0]<<8)|(ptr[1]);
+			const int size{ static_cast<int>((ptr[0]<<8)|(ptr[1])) };
 			sizes.push_back(size);
 			total += size;
 			ptr += 2;
 			remaining -= 2;
-			expected--;
+			--expected;
 		}
 
 		ASSERT(total == remaining);
 		ASSERT(expected == 0);
 
-		WAVEFORMATEX* wfe = (WAVEFORMATEX*)m_mt.pbFormat;
-		REFERENCE_TIME rtDur = 10240000000i64/wfe->nSamplesPerSec * (wfe->cbSize>2?2:1);
-		REFERENCE_TIME rtStart = p->rtStart;
-		BOOL bDiscontinuity = p->bDiscontinuity;
+		WAVEFORMATEX* const wfe{ reinterpret_cast<WAVEFORMATEX*>(m_mt.pbFormat) };
+		const REFERENCE_TIME rtDur{ 10240000000i64/wfe->nSamplesPerSec * (wfe->cbSize>2?2:1) };
+		REFERENCE_TIME rtStart{ p->rtStart };
+		BOOL bDiscontinuity{ static_cast<BOOL>(p->bDiscontinuity) };
 
 		for (const auto& size : sizes) {
-			std::unique_ptr<CPacket> p(DNew CPacket);
+			std::unique_ptr<CPacket> p{DNew CPacket};
 			p->bDiscontinuity = bDiscontinuity;
 			p->bSyncPoint = true;
 			p->rtStart = rtStart;
@@ -1038,8 +1026,8 @@ HRESULT CRealMediaSplitterOutputPin::DeliverPacket(std::unique_ptr<CPacket> p)
 // CRealMediaSourceFilter
 //
 
-CRealMediaSourceFilter::CRealMediaSourceFilter(LPUNKNOWN pUnk, HRESULT* phr)
-	: CRealMediaSplitterFilter(pUnk, phr)
+CRealMediaSourceFilter::CRealMediaSourceFilter(const LPUNKNOWN pUnk, HRESULT* const phr)
+	: CRealMediaSplitterFilter{pUnk, phr}
 {
 	m_clsid = __uuidof(this);
 	m_pInput.reset();
@@ -1049,8 +1037,8 @@ CRealMediaSourceFilter::CRealMediaSourceFilter(LPUNKNOWN pUnk, HRESULT* phr)
 // CRMFile
 //
 
-CRMFile::CRMFile(IAsyncReader* pAsyncReader, HRESULT& hr)
-	: CBaseSplitterFile(pAsyncReader, hr, FM_FILE)
+CRMFile::CRMFile(IAsyncReader* const pAsyncReader, HRESULT& hr)
+	: CBaseSplitterFile{pAsyncReader, hr, FM_FILE}
 {
 	if (FAILED(hr)) {
 		return;
@@ -1059,29 +1047,26 @@ CRMFile::CRMFile(IAsyncReader* pAsyncReader, HRESULT& hr)
 }
 
 template<typename T>
-HRESULT CRMFile::Read(T& var)
-{
-	HRESULT hr = ByteRead(&var, sizeof(var));
+[[nodiscard]] HRESULT CRMFile::Read(T& var) {
+	const HRESULT hr{ static_cast<HRESULT>(ByteRead(&var, sizeof(var))) };
 	bswap(var);
 	return hr;
 }
 
-HRESULT CRMFile::Read(ChunkHdr& hdr)
-{
-	memset(&hdr, 0, sizeof(hdr));
+[[nodiscard]] HRESULT CRMFile::Read(ChunkHdr& hdr) {
+	std::memset(&hdr, 0, sizeof(hdr));
 	HRESULT hr;
-	if (S_OK != (hr = Read(hdr.object_id))
-			|| S_OK != (hr = Read(hdr.size))
-			|| S_OK != (hr = Read(hdr.object_version))) {
+	if ((S_OK != (hr = Read(hdr.object_id)))
+			|| (S_OK != (hr = Read(hdr.size)))
+			|| (S_OK != (hr = Read(hdr.object_version)))) {
 		return hr;
 	}
 	return S_OK;
 }
 
-HRESULT CRMFile::Read(MediaPacketHeader& mph, bool fFull)
-{
-	memset(&mph, 0, FIELD_OFFSET(MediaPacketHeader, pData));
-	mph.stream = (UINT16)-1;
+[[nodiscard]] HRESULT CRMFile::Read(MediaPacketHeader& mph, const bool fFull) {
+	std::memset(&mph, 0, FIELD_OFFSET(MediaPacketHeader, pData));
+	mph.stream = static_cast<UINT16>(-1);
 
 	HRESULT hr;
 
@@ -1089,22 +1074,22 @@ HRESULT CRMFile::Read(MediaPacketHeader& mph, bool fFull)
 	if (S_OK != (hr = Read(object_version))) {
 		return hr;
 	}
-	if (object_version != 0 && object_version != 1) {
+	if ((object_version != 0) && (object_version != 1)) {
 		return S_OK;
 	}
 
 	UINT8 flags;
-	if (S_OK != (hr = Read(mph.len))
-			|| S_OK != (hr = Read(mph.stream))
-			|| S_OK != (hr = Read(mph.tStart))
-			|| S_OK != (hr = Read(mph.reserved))
-			|| S_OK != (hr = Read(flags))) {
+	if ((S_OK != (hr = Read(mph.len)))
+			|| (S_OK != (hr = Read(mph.stream)))
+			|| (S_OK != (hr = Read(mph.tStart)))
+			|| (S_OK != (hr = Read(mph.reserved)))
+			|| (S_OK != (hr = Read(flags)))) {
 		return hr;
 	}
 
-	mph.flags = (MediaPacketHeader::flag_t)flags;
+	mph.flags = static_cast<MediaPacketHeader::flag_t>(flags);
 
-	LONG len = mph.len;
+	LONG len{ static_cast<LONG>(mph.len) };
 	len -= sizeof(object_version);
 	len -= FIELD_OFFSET(MediaPacketHeader, flags);
 	len -= sizeof(flags);
@@ -1115,7 +1100,7 @@ HRESULT CRMFile::Read(MediaPacketHeader& mph, bool fFull)
 
 	if (fFull) {
 		mph.pData.resize(len);
-		if (mph.len > 0 && S_OK != (hr = ByteRead(mph.pData.data(), len))) {
+		if ((mph.len > 0) && (S_OK != (hr = ByteRead(mph.pData.data(), len)))) {
 			return hr;
 		}
 	} else {
@@ -1125,25 +1110,24 @@ HRESULT CRMFile::Read(MediaPacketHeader& mph, bool fFull)
 	return S_OK;
 }
 
-HRESULT CRMFile::Init()
-{
+[[nodiscard]] HRESULT CRMFile::Init() {
 	Seek(0);
 
-	bool fFirstChunk = true;
+	bool fFirstChunk{ true };
 
 	HRESULT hr;
 
 	ChunkHdr hdr;
-	while (GetRemaining() && S_OK == (hr = Read(hdr))) {
-		__int64 pos = GetPos() - sizeof(hdr);
+	while (GetRemaining() && (S_OK == (hr = Read(hdr)))) {
+		__int64 pos{ static_cast<__int64>(GetPos() - sizeof(hdr)) };
 
-		if (fFirstChunk && hdr.object_id != '.RMF') {
+		if (fFirstChunk && (hdr.object_id != '.RMF')) {
 			return E_FAIL;
 		}
 
 		fFirstChunk = false;
 
-		if (pos + hdr.size > GetLength() && hdr.object_id != 'DATA') {	// truncated?
+		if ((pos + hdr.size > GetLength()) && (hdr.object_id != 'DATA')) {	// truncated?
 			break;
 		}
 
@@ -1158,7 +1142,7 @@ HRESULT CRMFile::Init()
 						return hr;
 					}
 					if (hdr.size == 0x10) {
-						WORD w = 0;
+						WORD w{ 0U };
 						if (S_OK != (hr = Read(w))) {
 							return hr;
 						}
@@ -1172,25 +1156,25 @@ HRESULT CRMFile::Init()
 					if (S_OK != (hr = Read(slen))) {
 						return hr;
 					}
-					if (slen > 0 && S_OK != (hr = ByteRead(m_cd.title.GetBufferSetLength(slen), slen))) {
+					if ((slen > 0) && (S_OK != (hr = ByteRead(m_cd.title.GetBufferSetLength(slen), slen)))) {
 						return hr;
 					}
 					if (S_OK != (hr = Read(slen))) {
 						return hr;
 					}
-					if (slen > 0 && S_OK != (hr = ByteRead(m_cd.author.GetBufferSetLength(slen), slen))) {
+					if ((slen > 0) && (S_OK != (hr = ByteRead(m_cd.author.GetBufferSetLength(slen), slen)))) {
 						return hr;
 					}
 					if (S_OK != (hr = Read(slen))) {
 						return hr;
 					}
-					if (slen > 0 && S_OK != (hr = ByteRead(m_cd.copyright.GetBufferSetLength(slen), slen))) {
+					if ((slen > 0) && (S_OK != (hr = ByteRead(m_cd.copyright.GetBufferSetLength(slen), slen)))) {
 						return hr;
 					}
 					if (S_OK != (hr = Read(slen))) {
 						return hr;
 					}
-					if (slen > 0 && S_OK != (hr = ByteRead(m_cd.comment.GetBufferSetLength(slen), slen))) {
+					if ((slen > 0) && (S_OK != (hr = ByteRead(m_cd.comment.GetBufferSetLength(slen), slen)))) {
 						return hr;
 					}
 					break;
@@ -1229,10 +1213,10 @@ HRESULT CRMFile::Init()
 					if (S_OK != (hr = Read(flags))) {
 						return hr;
 					}
-					m_p.flags = (Properies::flags_t)flags;
+					m_p.flags = static_cast<Properies::flags_t>(flags);
 					break;
 				case 'MDPR': {
-					std::unique_ptr<MediaProperies> mp(DNew MediaProperies);
+					std::unique_ptr<MediaProperies> mp{DNew MediaProperies};
 					if (S_OK != (hr = Read(mp->stream))) {
 						return hr;
 					}
@@ -1261,13 +1245,13 @@ HRESULT CRMFile::Init()
 					if (S_OK != (hr = Read(slen))) {
 						return hr;
 					}
-					if (slen > 0 && S_OK != (hr = ByteRead(mp->name.GetBufferSetLength(slen), slen))) {
+					if ((slen > 0) && (S_OK != (hr = ByteRead(mp->name.GetBufferSetLength(slen), slen)))) {
 						return hr;
 					}
 					if (S_OK != (hr = Read(slen))) {
 						return hr;
 					}
-					if (slen > 0 && S_OK != (hr = ByteRead(mp->mime.GetBufferSetLength(slen), slen))) {
+					if ((slen > 0) && (S_OK != (hr = ByteRead(mp->mime.GetBufferSetLength(slen), slen)))) {
 						return hr;
 					}
 					UINT32 tsdlen;
@@ -1275,7 +1259,7 @@ HRESULT CRMFile::Init()
 						return hr;
 					}
 					mp->typeSpecData.resize(tsdlen);
-					if (tsdlen > 0 && S_OK != (hr = ByteRead(mp->typeSpecData.data(), tsdlen))) {
+					if ((tsdlen > 0) && (S_OK != (hr = ByteRead(mp->typeSpecData.data(), tsdlen)))) {
 						return hr;
 					}
 					mp->width = mp->height = 0;
@@ -1284,7 +1268,7 @@ HRESULT CRMFile::Init()
 					break;
 				}
 				case 'DATA': {
-					std::unique_ptr<DataChunk> dc(DNew DataChunk);
+					std::unique_ptr<DataChunk> dc{DNew DataChunk};
 					if (S_OK != (hr = Read(dc->nPackets))) {
 						return hr;
 					}
@@ -1307,14 +1291,14 @@ HRESULT CRMFile::Init()
 					if (S_OK != (hr = Read(ich.ptrNext))) {
 						return hr;
 					}
-					int stream = GetMasterStream();
+					const int stream{ static_cast<int>(GetMasterStream()) };
 					while (ich.nIndices-- > 0) {
 						UINT16 object_version;
 						if (S_OK != (hr = Read(object_version))) {
 							return hr;
 						}
 						if (object_version == 0) {
-							std::unique_ptr<IndexRecord> ir(DNew IndexRecord);
+							std::unique_ptr<IndexRecord> ir{DNew IndexRecord};
 							if (S_OK != (hr = Read(ir->tStart))) {
 								return hr;
 							}
@@ -1333,23 +1317,23 @@ HRESULT CRMFile::Init()
 				}
 				case '.SUB':
 					if (hdr.size > sizeof(hdr)) {
-						int size = hdr.size - sizeof(hdr);
-						std::unique_ptr<char[]> buff(new(std::nothrow) char[size]);
+						const int size{ static_cast<int>(hdr.size - sizeof(hdr)) };
+						const std::unique_ptr<char[]> buff{new(std::nothrow) char[size]};
 						if (!buff) {
 							return E_OUTOFMEMORY;
 						}
 
-						char* p = buff.get();
+						char* p{ buff.get() };
 						if (S_OK != (hr = ByteRead(p, size))) {
 							return hr;
 						}
-						for (char* end = p + size; p < end; ) {
+						for (char* end{ p + size }; p < end; ) {
 							subtitle s;
 							s.name = p;
 							p += s.name.GetLength()+1;
-							CStringA len(p);
+							const CStringA len{p};
 							p += len.GetLength()+1;
-							s.data = CStringA(p, strtol(len, nullptr, 10));
+							s.data = CStringA(p, std::strtol(len, nullptr, 10));
 							p += s.data.GetLength();
 							m_subs.emplace_back(s);
 						}
@@ -1358,13 +1342,13 @@ HRESULT CRMFile::Init()
 			}
 		}
 
-		if (hdr.object_id == 'CONT' && BitRead(32, true) == 'DATA') {
+		if ((hdr.object_id == 'CONT') && (BitRead(32, true) == 'DATA')) {
 			hdr.size = GetPos() - pos;
 		}
 
-		ASSERT(hdr.object_id == 'DATA' || hdr.object_id == 'INDX'
-			   || GetPos() == pos + hdr.size
-			   || GetPos() == pos + sizeof(hdr));
+		ASSERT((hdr.object_id == 'DATA') || (hdr.object_id == 'INDX')
+			   || (GetPos() == pos + hdr.size)
+			   || (GetPos() == pos + sizeof(hdr)));
 
 		pos += hdr.size;
 		if (pos > GetPos()) {
@@ -1376,35 +1360,35 @@ HRESULT CRMFile::Init()
 }
 
 #define GetBits(n) GetBits2(n, p, bit_offset, bit_buffer)
-static unsigned int GetBits2(int n, unsigned char*& p, unsigned int& bit_offset, unsigned int& bit_buffer)
+static unsigned int GetBits2(const int n, unsigned char*& p, unsigned int& bit_offset, unsigned int& bit_buffer)
 {
-	unsigned int ret = ((unsigned int)bit_buffer >> (32-(n)));
+	const unsigned int ret{ static_cast<unsigned int>((static_cast<unsigned int>(bit_buffer) >> (32-(n)))) };
 
 	bit_offset += n;
 	bit_buffer <<= n;
 	if (bit_offset > (32-16)) {
 		p += bit_offset >> 3;
 		bit_offset &= 7;
-		bit_buffer = (unsigned int)p[0] << 24;
-		bit_buffer |= (unsigned int)p[1] << 16;
-		bit_buffer |= (unsigned int)p[2] << 8;
-		bit_buffer |= (unsigned int)p[3];
+		bit_buffer = static_cast<unsigned int>(p[0]) << 24;
+		bit_buffer |= static_cast<unsigned int>(p[1]) << 16;
+		bit_buffer |= static_cast<unsigned int>(p[2]) << 8;
+		bit_buffer |= static_cast<unsigned int>(p[3]);
 		bit_buffer <<= bit_offset;
 	}
 
 	return ret;
 }
 
-static void GetDimensions(unsigned char* p, unsigned int* wi, unsigned int* hi)
-{
+static void GetDimensions(unsigned char* const pIn, unsigned int* const wi, unsigned int* const hi){
+	unsigned char* p{ pIn };
 	unsigned int w, h, c;
 
-	const unsigned int cw[8] = {160, 176, 240, 320, 352, 640, 704, 0};
-	const unsigned int ch1[8] = {120, 132, 144, 240, 288, 480, 0, 0};
-	const unsigned int ch2[4] = {180, 360, 576, 0};
+	const std::array<unsigned int, 8U> cw{160, 176, 240, 320, 352, 640, 704, 0};
+	const std::array<unsigned int, 8U> ch1{120, 132, 144, 240, 288, 480, 0, 0};
+	const std::array<unsigned int, 4U> ch2{180, 360, 576, 0};
 
-	unsigned int bit_offset = 0;
-	unsigned int bit_buffer = *(unsigned int*)p;
+	unsigned int bit_offset{ 0U };
+	unsigned int bit_buffer{ static_cast<unsigned int>(*reinterpret_cast<unsigned int*>(const_cast<void*>(static_cast<const void*>(p)))) };
 	bswap(bit_buffer);
 
 	GetBits(13);
@@ -1438,17 +1422,17 @@ static void GetDimensions(unsigned char* p, unsigned int* wi, unsigned int* hi)
 	*hi = h;
 }
 
-static void GetDimensions_X10(unsigned char* p, unsigned int* wi, unsigned int* hi,
-							  bool *interlaced, bool *top_field_first, bool *repeat_field)
-{
+static void GetDimensions_X10(unsigned char* const pIn, unsigned int* const wi, unsigned int* const hi,
+							  bool * const interlaced, bool * const top_field_first, bool * const repeat_field){
+	unsigned char* p{ pIn };
 	unsigned int w, h, c;
 
-	const unsigned int cw[8] = {160, 176, 240, 320, 352, 640, 704, 0};
-	const unsigned int ch1[8] = {120, 132, 144, 240, 288, 480, 0, 0};
-	const unsigned int ch2[4] = {180, 360, 576, 0};
+	const std::array<unsigned int, 8U> cw{160, 176, 240, 320, 352, 640, 704, 0};
+	const std::array<unsigned int, 8U> ch1{120, 132, 144, 240, 288, 480, 0, 0};
+	const std::array<unsigned int, 4U> ch2{180, 360, 576, 0};
 
-	unsigned int bit_offset = 0;
-	unsigned int bit_buffer = *(unsigned int*)p;
+	unsigned int bit_offset{ 0U };
+	unsigned int bit_buffer{ static_cast<unsigned int>(*reinterpret_cast<unsigned int*>(const_cast<void*>(static_cast<const void*>(p)))) };
 	bswap(bit_buffer);
 
 	GetBits(9);
@@ -1507,40 +1491,39 @@ static void GetDimensions_X10(unsigned char* p, unsigned int* wi, unsigned int* 
 	*hi = h;
 }
 
-void CRMFile::GetDimensions()
-{
+void CRMFile::GetDimensions() {
 	for (const auto& pmp : m_mps) {
-		UINT64 filepos = GetPos();
+		const UINT64 filepos{ static_cast<UINT64>(GetPos()) };
 
 		if (pmp->mime == "video/x-pn-realvideo") {
 			pmp->width = pmp->height = 0;
 
-			rvinfo rvi = *(rvinfo*)pmp->typeSpecData.data();
+			rvinfo rvi{ *reinterpret_cast<rvinfo*>(const_cast<void*>(static_cast<const void*>(pmp->typeSpecData.data()))) };
 			rvi.bswap();
 
-			if (rvi.fcc2 != '04VR' && rvi.fcc2 != '14VR') {
+			if ((rvi.fcc2 != '04VR') && (rvi.fcc2 != '14VR')) {
 				continue;
 			}
 
 			MediaPacketHeader mph;
 			while (S_OK == Read(mph)) {
-				if (mph.stream != pmp->stream || mph.len == 0
+				if ((mph.stream != pmp->stream) || (mph.len == 0)
 						|| !(mph.flags&MediaPacketHeader::PN_KEYFRAME_FLAG)) {
 					continue;
 				}
 
-				BYTE* p = mph.pData.data();
-				BYTE* p0 = p;
-				int len = mph.pData.size();
+				BYTE* p{ mph.pData.data() };
+				BYTE* const p0{ p };
+				int len{ static_cast<int>(mph.pData.size()) };
 
-				BYTE hdr = *p++;
-				DWORD packetlen = 0, packetoffset = 0;
+				const BYTE hdr{ static_cast<BYTE>(*p++) };
+				DWORD packetlen{ 0U }, packetoffset{ 0U };
 
 				if ((hdr&0xc0) == 0x40) {
 					packetlen = len - (++p - p0);
 				} else {
 					if ((hdr&0x40) == 0) {
-						p++;
+						++p;
 					}
 
 #define GetWORD(var) var = (var<<8)|(*p++); var = (var<<8)|(*p++);
@@ -1569,10 +1552,10 @@ void CRMFile::GetDimensions()
 						packetoffset = packetlen - packetoffset;
 					}
 
-					p++;
+					++p;
 				}
 
-				len = std::min(len - (int)(p - p0), (int)packetlen - (int)packetoffset);
+				len = std::min(len - static_cast<int>((p - p0)), static_cast<int>(packetlen) - static_cast<int>(packetoffset));
 
 				if (len > 0) {
 					bool repeat_field;
@@ -1582,7 +1565,7 @@ void CRMFile::GetDimensions()
 						::GetDimensions(p, &pmp->width, &pmp->height);
 					}
 
-					if (rvi.w == pmp->width && rvi.h == pmp->height) {
+					if ((rvi.w == pmp->width) && (rvi.h == pmp->height)) {
 						pmp->width = pmp->height = 0;
 					}
 
@@ -1595,15 +1578,14 @@ void CRMFile::GetDimensions()
 	}
 }
 
-int CRMFile::GetMasterStream()
-{
-	int s1 = -1, s2 = -1;
+[[nodiscard]] int CRMFile::GetMasterStream() const {
+	int s1{ -1 }, s2{ -1 };
 
 	for (const auto& pmp : m_mps) {
 		if (pmp->mime == "video/x-pn-realvideo") {
 			s1 = pmp->stream;
 			break;
-		} else if (pmp->mime == "audio/x-pn-realaudio" && s2 == -1) {
+		} else if ((pmp->mime == "audio/x-pn-realaudio") && (s2 == -1)) {
 			s2 = pmp->stream;
 		}
 	}

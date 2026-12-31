@@ -69,15 +69,15 @@ struct EventInformationSection {
 class CMpeg2DataParser
 {
 public :
-	CMpeg2DataParser(IBaseFilter* pFilter);
+	explicit CMpeg2DataParser(IBaseFilter* const pFilter);
 
-	HRESULT		ParseSDT(ULONG ulFreq);
-	HRESULT		ParsePAT();
-	HRESULT		ParseNIT();
-	HRESULT		ParseEIT(ULONG ulSID, PresentFollowing &NowNext);
-	HRESULT		ParsePMT(CDVBChannel& Channel);
+	[[nodiscard]] HRESULT ParseSDT(const ULONG ulFreq);
+	[[nodiscard]] HRESULT ParsePAT();
+	[[nodiscard]] HRESULT ParseNIT();
+	[[nodiscard]] HRESULT ParseEIT(const ULONG ulSID, PresentFollowing &NowNext);
+	[[nodiscard]] HRESULT ParsePMT(CDVBChannel& Channel);
 
-	static CString ConvertString(BYTE* pBuffer, int nLength);
+	[[nodiscard]] static CString ConvertString(BYTE* const pBuffer, const int nLength);
 
 	std::map<int,CDVBChannel>	Channels;
 
@@ -85,7 +85,7 @@ private :
 	CComQIPtr<IMpeg2Data>		m_pData;
 	MPEG2_FILTER				m_Filter;
 
-	DVB_STREAM_TYPE	ConvertToDVBType(PES_STREAM_TYPE nType);
-	HRESULT			ParseSIHeader(CGolombBuffer& gb, DVB_SI SIType, WORD& wSectionLength, WORD& wTSID);
-	HRESULT			SetTime(CGolombBuffer& gb, PresentFollowing &NowNext);
+	[[nodiscard]] DVB_STREAM_TYPE ConvertToDVBType(const PES_STREAM_TYPE nType);
+	[[nodiscard]] HRESULT ParseSIHeader(CGolombBuffer& gb, const DVB_SI SIType, WORD& wSectionLength, WORD& wTSID);
+	[[nodiscard]] HRESULT SetTime(CGolombBuffer& gb, PresentFollowing &NowNext);
 };

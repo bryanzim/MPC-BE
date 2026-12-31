@@ -20,11 +20,14 @@
 
 #pragma once
 
-static const struct {
+#include <array>
+
+static const struct s_scmap_hdmv_t {
 	const BYTE ch[8];
 	const DWORD layout;
-}
-s_scmap_hdmv[] = {
+};
+
+static const std::array<s_scmap_hdmv_t, 12U> s_scmap_hdmv{{
 	// dshow: left, right, center, LFE, left surround, right surround
 	// lets see how we can map these things to dshow (oh the joy!)
 	//FL FR FC LFe BL BR FLC FRC
@@ -40,12 +43,14 @@ s_scmap_hdmv[] = {
 	{{ 0, 1, 2, 5, 3, 4,-1,-1 }, SPEAKER_FRONT_LEFT|SPEAKER_FRONT_RIGHT|SPEAKER_FRONT_CENTER|SPEAKER_LOW_FREQUENCY|SPEAKER_BACK_LEFT|SPEAKER_BACK_RIGHT},// 3/2+LFe  FL, FR, FC, BL, BR, LFe
 	{{ 0, 1, 2, 3, 6, 4, 5,-1 }, SPEAKER_FRONT_LEFT|SPEAKER_FRONT_RIGHT|SPEAKER_FRONT_CENTER|SPEAKER_BACK_LEFT|SPEAKER_BACK_RIGHT|SPEAKER_SIDE_LEFT|SPEAKER_SIDE_RIGHT},// 3/4  FL, FR, FC, BL, Bls, Brs, BR
 	{{ 0, 1, 2, 7, 4, 5, 3, 6 }, SPEAKER_FRONT_LEFT|SPEAKER_FRONT_RIGHT|SPEAKER_FRONT_CENTER|SPEAKER_LOW_FREQUENCY|SPEAKER_BACK_LEFT|SPEAKER_BACK_RIGHT|SPEAKER_SIDE_LEFT|SPEAKER_SIDE_RIGHT},// 3/4+LFe  FL, FR, FC, BL, Bls, Brs, BR, LFe
-};
+}};
 
-static const struct {
+static const struct s_scmap_dvda_t {
 	const DWORD layout1;
 	const DWORD layout2;
-} s_scmap_dvda[] = {
+};
+
+static const std::array<s_scmap_dvda_t, 21U> s_scmap_dvda{{
 	{SPEAKER_FRONT_CENTER,															0},
 	{SPEAKER_FRONT_LEFT|SPEAKER_FRONT_RIGHT,										0},
 	{SPEAKER_FRONT_LEFT|SPEAKER_FRONT_RIGHT,										SPEAKER_BACK_CENTER},
@@ -67,7 +72,7 @@ static const struct {
 	{SPEAKER_FRONT_LEFT|SPEAKER_FRONT_RIGHT|SPEAKER_SIDE_LEFT|SPEAKER_SIDE_RIGHT,	SPEAKER_LOW_FREQUENCY},
 	{SPEAKER_FRONT_LEFT|SPEAKER_FRONT_RIGHT|SPEAKER_SIDE_LEFT|SPEAKER_SIDE_RIGHT,	SPEAKER_FRONT_CENTER},
 	{SPEAKER_FRONT_LEFT|SPEAKER_FRONT_RIGHT|SPEAKER_SIDE_LEFT|SPEAKER_SIDE_RIGHT,	SPEAKER_FRONT_CENTER|SPEAKER_LOW_FREQUENCY},
-};
+}};
 
 struct DVDA_INFO {
 	unsigned channels1;
@@ -79,6 +84,6 @@ struct DVDA_INFO {
 	unsigned groupassign;
 };
 
-std::unique_ptr<BYTE[]> DecodeDvdLPCM(unsigned& dst_size, SampleFormat& dst_sf, BYTE* src, unsigned& src_size, const unsigned channels, const unsigned bitdepth);
-std::unique_ptr<BYTE[]> DecodeDvdaLPCM(unsigned& dst_size, SampleFormat& dst_sf, BYTE* src, unsigned& src_size, const DVDA_INFO& a);
-std::unique_ptr<BYTE[]> DecodeHdmvLPCM(unsigned& dst_size, SampleFormat& dst_sf, BYTE* src, unsigned& src_size, const unsigned channels, const unsigned bitdepth, const BYTE channel_conf);
+std::unique_ptr<BYTE[]> DecodeDvdLPCM(unsigned& dst_size, SampleFormat& dst_sf, BYTE* const src, unsigned& src_size, const unsigned channels, const unsigned bitdepth);
+std::unique_ptr<BYTE[]> DecodeDvdaLPCM(unsigned& dst_size, SampleFormat& dst_sf, BYTE* const src, unsigned& src_size, const DVDA_INFO& a);
+std::unique_ptr<BYTE[]> DecodeHdmvLPCM(unsigned& dst_size, SampleFormat& dst_sf, BYTE* const src, unsigned& src_size, const unsigned channels, const unsigned bitdepth, const BYTE channel_conf);

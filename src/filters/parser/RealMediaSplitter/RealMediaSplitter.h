@@ -152,15 +152,15 @@ class CRMFile : public CBaseSplitterFile
 {
 	// using CBaseSplitterFile::Read;
 
-	HRESULT Init();
+	[[nodiscard]] HRESULT Init();
 	void GetDimensions();
 
 public:
-	CRMFile(IAsyncReader* pAsyncReader, HRESULT& hr);
+	CRMFile(IAsyncReader* const pAsyncReader, HRESULT& hr);
 
 	template<typename T> HRESULT Read(T& var);
-	HRESULT Read(RMFF::ChunkHdr& hdr);
-	HRESULT Read(RMFF::MediaPacketHeader& mph, bool fFull = true);
+	[[nodiscard]] HRESULT Read(RMFF::ChunkHdr& hdr);
+	[[nodiscard]] HRESULT Read(RMFF::MediaPacketHeader& mph, const bool fFull = true);
 
 	RMFF::FileHdr m_fh;
 	RMFF::ContentDesc m_cd;
@@ -174,7 +174,7 @@ public:
 	};
 	std::list<subtitle> m_subs;
 
-	int GetMasterStream();
+	[[nodiscard]] int GetMasterStream() const;
 };
 
 class CRealMediaSplitterOutputPin : public CBaseSplitterOutputPin
@@ -200,16 +200,16 @@ private:
 
 	CCritSec m_csQueue;
 
-	HRESULT DeliverSegments();
+	[[nodiscard]] HRESULT DeliverSegments();
 
 protected:
 	HRESULT DeliverPacket(std::unique_ptr<CPacket> p);
 
 public:
-	CRealMediaSplitterOutputPin(std::vector<CMediaType>& mts, LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr);
+	CRealMediaSplitterOutputPin(std::vector<CMediaType>& mts, LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr);
 	virtual ~CRealMediaSplitterOutputPin();
 
-	HRESULT DeliverEndFlush();
+	[[nodiscard]] HRESULT DeliverEndFlush();
 };
 
 class __declspec(uuid("E21BE468-5C18-43EB-B0CC-DB93A847D769"))
@@ -217,33 +217,33 @@ class __declspec(uuid("E21BE468-5C18-43EB-B0CC-DB93A847D769"))
 {
 protected:
 	std::unique_ptr<CRMFile> m_pFile;
-	HRESULT CreateOutputs(IAsyncReader* pAsyncReader);
+	[[nodiscard]] HRESULT CreateOutputs(IAsyncReader* const pAsyncReader);
 
-	bool DemuxInit();
-	void DemuxSeek(REFERENCE_TIME rt);
-	bool DemuxLoop();
+	[[nodiscard]] bool DemuxInit();
+	void DemuxSeek(const REFERENCE_TIME rt);
+	[[nodiscard]] bool DemuxLoop();
 
 	UINT32 m_seekdc;
 	UINT32 m_seekpacket;
 	UINT64 m_seekfilepos;
 
 public:
-	CRealMediaSplitterFilter(LPUNKNOWN pUnk, HRESULT* phr);
+	CRealMediaSplitterFilter(const LPUNKNOWN pUnk, HRESULT* const phr);
 	virtual ~CRealMediaSplitterFilter();
 
 	// CBaseFilter
 
-	STDMETHODIMP_(HRESULT) QueryFilterInfo(FILTER_INFO* pInfo);
+	STDMETHODIMP_(HRESULT) QueryFilterInfo(FILTER_INFO* const pInfo);
 
 	// IKeyFrameInfo
 
 	STDMETHODIMP_(HRESULT) GetKeyFrameCount(UINT& nKFs);
-	STDMETHODIMP_(HRESULT) GetKeyFrames(const GUID* pFormat, REFERENCE_TIME* pKFs, UINT& nKFs);
+	STDMETHODIMP_(HRESULT) GetKeyFrames(const GUID* const pFormat, REFERENCE_TIME* const pKFs, UINT& nKFs);
 };
 
 class __declspec(uuid("765035B3-5944-4A94-806B-20EE3415F26F"))
 	CRealMediaSourceFilter : public CRealMediaSplitterFilter
 {
 public:
-	CRealMediaSourceFilter(LPUNKNOWN pUnk, HRESULT* phr);
+	CRealMediaSourceFilter(const LPUNKNOWN pUnk, HRESULT* const phr);
 };

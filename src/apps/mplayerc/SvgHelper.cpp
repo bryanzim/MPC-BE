@@ -19,6 +19,9 @@
  */
 
 #include "stdafx.h"
+#include <cstdint>
+#include <cstddef>
+
 
 #define NANOSVG_IMPLEMENTATION
 #include "ExtLib/nanosvg/src/nanosvg.h"
@@ -29,10 +32,9 @@
 #include "Misc.h"
 
 
-void SwapRB(uint32_t* data, const size_t pixcount)
-{
-	for (size_t i = 0; i < pixcount; i++) {
-		uint32_t color = data[i];
+void SwapRB(std::uint32_t* const data, const std::size_t pixcount) {
+	for (std::size_t i{ 0U }; i < pixcount; ++i) {
+		const std::uint32_t color{ static_cast<std::uint32_t>(data[i]) };
 		data[i] = ((color & 0xff) << 16) | ((color & 0xff0000) >> 16) | (color & 0xff00ff00);
 	}
 }
@@ -42,23 +44,22 @@ CSvgImage::~CSvgImage()
 	Clear();
 }
 
-float CSvgImage::CalcScale(int& w, int& h)
-{
-	float scale = 1.0f;
+[[nodiscard]] float CSvgImage::CalcScale(int& w, int& h) {
+	float scale{ 1.0f };
 
-	auto svgimage = ((NSVGimage*)m_pSvgImage);
+	const auto svgimage{ (reinterpret_cast<NSVGimage*>(const_cast<void*>(static_cast<const void*>(m_pSvgImage)))) };
 
 	if (!w && !h) {
-		w = (int)std::round(svgimage->width);
-		h = (int)std::round(svgimage->height);
+		w = static_cast<int>(std::round(svgimage->width));
+		h = static_cast<int>(std::round(svgimage->height));
 	}
 	else if (!w) {
 		scale = h / svgimage->height;
-		w = (int)std::round(svgimage->width * scale);
+		w = static_cast<int>(std::round(svgimage->width * scale));
 	}
 	else if (!h) {
 		scale = w / svgimage->width;
-		h = (int)std::round(svgimage->height * scale);
+		h = static_cast<int>(std::round(svgimage->height * scale));
 	}
 	else {
 		scale = std::min(w / svgimage->width, h / svgimage->height);
@@ -67,21 +68,19 @@ float CSvgImage::CalcScale(int& w, int& h)
 	return scale;
 }
 
-void CSvgImage::Clear()
-{
+void CSvgImage::Clear() {
 	if (m_pRasterizer) {
-		nsvgDeleteRasterizer((NSVGrasterizer*)m_pRasterizer);
+		nsvgDeleteRasterizer(reinterpret_cast<NSVGrasterizer*>(const_cast<void*>(static_cast<const void*>(m_pRasterizer))));
 		m_pRasterizer = nullptr;
 	}
 
 	if (m_pSvgImage) {
-		nsvgDelete((NSVGimage*)m_pSvgImage);
+		nsvgDelete(reinterpret_cast<NSVGimage*>(const_cast<void*>(static_cast<const void*>(m_pSvgImage))));
 		m_pSvgImage = nullptr;
 	}
 }
 
-bool CSvgImage::Load(char* svgData)
-{
+[[nodiscard]] bool CSvgImage::Load(char* const svgData){
 	Clear();
 
 	m_pSvgImage = nsvgParse(svgData, "px", 96.0f);
@@ -97,34 +96,32 @@ bool CSvgImage::Load(char* svgData)
 	return true;
 }
 
-bool CSvgImage::Load(const wchar_t* filename)
-{
-	FILE* file = nullptr;
+[[nodiscard]] bool CSvgImage::Load(const wchar_t* const filename){
+	FILE* file{ nullptr };
 
-	if (_wfopen_s(&file, filename, L"rb") == 0) {
-		fseek(file, 0, SEEK_END);
-		const size_t len = ftell(file);
-		fseek(file, 0, SEEK_SET);
+	if (::_wfopen_s(&file, filename, L"rb") == 0) {
+		std::fseek(file, 0, SEEK_END);
+		const std::size_t len{ static_cast<std::size_t>(std::ftell(file)) };
+		std::fseek(file, 0, SEEK_SET);
 
-		std::unique_ptr<char[]> svgData(new(std::nothrow) char[len + 1]);
+		const std::unique_ptr<char[]> svgData{new(std::nothrow) char[len + 1]};
 		if (svgData) {
-			const size_t ret = fread(svgData.get(), 1, len, file);
+			const std::size_t ret{ static_cast<std::size_t>(std::fread(svgData.get(), 1, len, file)) };
 
 			if (ret == len) {
-				fclose(file);
+				std::fclose(file);
 				svgData.get()[len] = '\0'; // Must be null terminated.
 
 				return Load(svgData.get());
 			}
 		}
-		fclose(file);
+		std::fclose(file);
 	}
 
 	return false;
 }
 
-bool CSvgImage::Load(UINT resid)
-{
+[[nodiscard]] bool CSvgImage::Load(const UINT resid) {
 	CStringA svgData;
 	if (LoadResource(resid, svgData, L"FILE")) {
 		return Load(svgData.GetBuffer());
@@ -133,30 +130,28 @@ bool CSvgImage::Load(UINT resid)
 	return false;
 }
 
-bool CSvgImage::GetOriginalSize(int& w, int& h)
-{
+[[nodiscard]] bool CSvgImage::GetOriginalSize(int& w, int& h) const {
 	if (m_pSvgImage) {
-		auto svgimage = ((NSVGimage*)m_pSvgImage);
-		w = (int)std::round(svgimage->width);
-		h = (int)std::round(svgimage->height);
+		const auto svgimage{ (reinterpret_cast<NSVGimage*>(const_cast<void*>(static_cast<const void*>(m_pSvgImage)))) };
+		w = static_cast<int>(std::round(svgimage->width));
+		h = static_cast<int>(std::round(svgimage->height));
 		return true;
 	}
 	return false;
 }
 
-HBITMAP CSvgImage::Rasterize(int& w, int& h)
-{
-	HBITMAP hBitmap = nullptr;
+[[nodiscard]] HBITMAP CSvgImage::Rasterize(int& w, int& h) {
+	HBITMAP hBitmap{ nullptr };
 
 	if (m_pSvgImage && m_pRasterizer) {
-		const float scale = CalcScale(w, h);
-		const size_t pixcount = w * h;
-		std::unique_ptr<uint32_t[]> buffer(new(std::nothrow) uint32_t[pixcount]);
+		const float scale{ static_cast<float>(CalcScale(w, h)) };
+		const std::size_t pixcount{ static_cast<std::size_t>(w * h) };
+		const std::unique_ptr<std::uint32_t[]> buffer{new(std::nothrow) std::uint32_t[pixcount]};
 
 		if (buffer) {
-			nsvgRasterize((NSVGrasterizer*)m_pRasterizer, (NSVGimage*)m_pSvgImage, 0.0f, 0.0f, scale, (BYTE*)buffer.get(), w, h, w * 4);
+			nsvgRasterize(reinterpret_cast<NSVGrasterizer*>(const_cast<void*>(static_cast<const void*>(m_pRasterizer))), reinterpret_cast<NSVGimage*>(const_cast<void*>(static_cast<const void*>(m_pSvgImage))), 0.0f, 0.0f, scale, reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(buffer.get()))), w, h, w * 4);
 			SwapRB(buffer.get(), pixcount);
-			hBitmap = CreateBitmap(w, h, 1, 32, buffer.get());
+			hBitmap = ::CreateBitmap(w, h, 1, 32, buffer.get());
 		}
 	}
 
@@ -166,12 +161,12 @@ HBITMAP CSvgImage::Rasterize(int& w, int& h)
 bool CSvgImage::Rasterize(CBitmap& bitmap, int& w, int& h) // not tested
 {
 	if (m_pSvgImage && m_pRasterizer) {
-		const float scale = CalcScale(w, h);
-		const size_t pixcount = w * h;
-		std::unique_ptr<uint32_t[]> buffer(new(std::nothrow) uint32_t[pixcount]);
+		const float scale{ static_cast<float>(CalcScale(w, h)) };
+		const std::size_t pixcount{ static_cast<std::size_t>(w * h) };
+		const std::unique_ptr<std::uint32_t[]> buffer{new(std::nothrow) std::uint32_t[pixcount]};
 
 		if (buffer) {
-			nsvgRasterize((NSVGrasterizer*)m_pRasterizer, (NSVGimage*)m_pSvgImage, 0.0f, 0.0f, scale, (BYTE*)buffer.get(), w, h, w * 4);
+			nsvgRasterize(reinterpret_cast<NSVGrasterizer*>(const_cast<void*>(static_cast<const void*>(m_pRasterizer))), reinterpret_cast<NSVGimage*>(const_cast<void*>(static_cast<const void*>(m_pSvgImage))), 0.0f, 0.0f, scale, reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(buffer.get()))), w, h, w * 4);
 			SwapRB(buffer.get(), pixcount);
 			bitmap.CreateBitmap(w, h, 1, 32, buffer.get());
 

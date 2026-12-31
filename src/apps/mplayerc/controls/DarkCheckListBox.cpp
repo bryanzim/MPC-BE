@@ -31,8 +31,7 @@ END_MESSAGE_MAP()
 // Paint the whole client dark before the items are drawn, so any area an item row
 // does not cover (e.g. behind a tab-control body) shows the dark background instead
 // of white.
-BOOL CDarkCheckListBox::OnEraseBkgnd(CDC* pDC)
-{
+[[nodiscard]] BOOL CDarkCheckListBox::OnEraseBkgnd(CDC* const pDC) {
 	if (DarkTheme::IsActive()) {
 		CRect rc;
 		GetClientRect(&rc);
@@ -46,25 +45,24 @@ BOOL CDarkCheckListBox::OnEraseBkgnd(CDC* pDC)
 // This mirrors MFC's CCheckListBox::DrawItem (which only draws the item text; the
 // check-box glyph is drawn separately by the non-virtual PreDrawItem), but replaces
 // the hard-coded COLOR_WINDOW / COLOR_WINDOWTEXT with the dark theme palette.
-void CDarkCheckListBox::DrawItem(LPDRAWITEMSTRUCT lpDrawItemStruct)
-{
+void CDarkCheckListBox::DrawItem(LPDRAWITEMSTRUCT lpDrawItemStruct) {
 	if (!DarkTheme::IsActive()) {
 		CCheckListBox::DrawItem(lpDrawItemStruct);
 		return;
 	}
 
-	CDC* pDC = CDC::FromHandle(lpDrawItemStruct->hDC);
+	CDC* const pDC{ CDC::FromHandle(lpDrawItemStruct->hDC) };
 	if (!pDC) {
 		return;
 	}
 
-	if (static_cast<LONG>(lpDrawItemStruct->itemID) >= 0
+	if ((static_cast<LONG>(lpDrawItemStruct->itemID) >= 0)
 			&& (lpDrawItemStruct->itemAction & (ODA_DRAWENTIRE | ODA_SELECT))) {
-		const int cyItem = GetItemHeight(lpDrawItemStruct->itemID);
-		const BOOL fDisabled = !IsWindowEnabled() || !IsEnabled(lpDrawItemStruct->itemID);
+		const int cyItem{ static_cast<int>(GetItemHeight(lpDrawItemStruct->itemID)) };
+		const BOOL fDisabled{ static_cast<BOOL>(!IsWindowEnabled() || !IsEnabled(lpDrawItemStruct->itemID)) };
 
-		COLORREF clrText = fDisabled ? RGB(120, 125, 130) : DarkTheme::TextColor();
-		COLORREF clrBk   = DarkTheme::FaceColor();
+		COLORREF clrText{ static_cast<COLORREF>(fDisabled ? RGB(120, 125, 130) : DarkTheme::TextColor()) };
+		COLORREF clrBk{ static_cast<COLORREF>(DarkTheme::FaceColor()) };
 		if (!fDisabled && (lpDrawItemStruct->itemState & ODS_SELECTED)) {
 			clrText = RGB(255, 255, 255);
 			clrBk   = RGB(45, 80, 120); // subtle dark-blue selection
@@ -75,7 +73,7 @@ void CDarkCheckListBox::DrawItem(LPDRAWITEMSTRUCT lpDrawItemStruct)
 		CString strText;
 		GetText(lpDrawItemStruct->itemID, strText);
 
-		int yText = lpDrawItemStruct->rcItem.top;
+		int yText{ static_cast<int>(lpDrawItemStruct->rcItem.top) };
 		if (cyItem > static_cast<int>(m_cyText)) {
 			yText += (cyItem - static_cast<int>(m_cyText)) / 2;
 		}
@@ -83,7 +81,7 @@ void CDarkCheckListBox::DrawItem(LPDRAWITEMSTRUCT lpDrawItemStruct)
 		// Fill to the full client width: for some lists the item rect (and the DC's
 		// clip region) does not span the whole control, which would leave the right
 		// side unpainted (white).
-		CRect rcFill(lpDrawItemStruct->rcItem);
+		CRect rcFill{lpDrawItemStruct->rcItem};
 		CRect rcClient;
 		GetClientRect(&rcClient);
 		if (rcClient.right > rcFill.right) {

@@ -20,6 +20,10 @@
 
 #pragma once
 
+#include <array>
+#include <cstring>
+
+
 #include "BaseSub.h"
 
 class CGolombBuffer;
@@ -27,19 +31,19 @@ class CGolombBuffer;
 class CDVBSub : public CBaseSub
 {
 public:
-	CDVBSub();
+	explicit CDVBSub();
 	~CDVBSub();
 
-	virtual HRESULT			ParseSample(BYTE* pData, long nLen, REFERENCE_TIME rtStart, REFERENCE_TIME rtStop);
-	virtual HRESULT			Render(SubPicDesc& spd, REFERENCE_TIME rt, RECT& bbox);
-	virtual HRESULT			GetTextureSize (POSITION pos, SIZE& MaxTextureSize, SIZE& VideoSize, POINT& VideoTopLeft);
-	virtual POSITION		GetStartPosition(REFERENCE_TIME rt, double fps, bool CleanOld = false);
-	virtual POSITION		GetNext(POSITION pos);
-	virtual REFERENCE_TIME	GetStart(POSITION nPos);
-	virtual REFERENCE_TIME	GetStop(POSITION nPos);
-	virtual void			Reset();
-	virtual	void			CleanOld(REFERENCE_TIME rt);
-	virtual HRESULT			EndOfStream();
+	[[nodiscard]] virtual HRESULT ParseSample(BYTE* const pData, const long nLen, const REFERENCE_TIME rtStart, const REFERENCE_TIME rtStop);
+	[[nodiscard]] virtual HRESULT Render(SubPicDesc& spd, const REFERENCE_TIME rt, RECT& bbox);
+	[[nodiscard]] virtual HRESULT GetTextureSize(const POSITION pos, SIZE& MaxTextureSize, SIZE& VideoSize, POINT& VideoTopLeft) const;
+	[[nodiscard]] virtual POSITION GetStartPosition(const REFERENCE_TIME rt, const double fps, const bool CleanOld = false);
+	[[nodiscard]] virtual POSITION GetNext(const POSITION pos) const;
+	[[nodiscard]] virtual REFERENCE_TIME GetStart(const POSITION nPos) const;
+	[[nodiscard]] virtual REFERENCE_TIME GetStop(const POSITION nPos) const;
+	virtual void Reset();
+	virtual	void CleanOld(const REFERENCE_TIME rt);
+	[[nodiscard]] virtual HRESULT EndOfStream();
 
 	// EN 300-743, table 2
 	enum DVB_SEGMENT_TYPE {
@@ -52,7 +56,7 @@ public:
 		END_OF_DISPLAY		= 0x80
 	};
 
-	const CString GetSegmentType(const DVB_SEGMENT_TYPE SegmentType) {
+	[[nodiscard]] const CString GetSegmentType(const DVB_SEGMENT_TYPE SegmentType) const {
 		switch (SegmentType) {
 			case NO_SEGMENT:
 				return L"NO_SEGMENT";
@@ -88,71 +92,71 @@ public:
 	};
 
 	struct DVB_CLUT {
-		BYTE			id				= 0;
-		BYTE			version_number	= 0;
-		BYTE			size			= 0;
-		HDMV_PALETTE	palette[256];
+		BYTE		 id{ 0U };
+		BYTE		 version_number{ 0U };
+		BYTE		 size{ 0U };
+		std::array<HDMV_PALETTE, 256U> palette{};
 
-		DVB_CLUT() {
-			memset(palette, 0, sizeof(palette));
+		explicit DVB_CLUT() {
+			std::memset(palette.data(), 0, sizeof(palette));
 		}
 	};
 
 	struct DVB_DISPLAY {
-		BYTE	version_number				= 0;
-		BYTE	display_window_flag			= 0;
-		SHORT	width						= 720;
-		SHORT	height						= 576;
-		SHORT	horizontal_position_minimun	= 0;
-		SHORT	horizontal_position_maximum	= 0;
-		SHORT	vertical_position_minimun	= 0;
-		SHORT	vertical_position_maximum	= 0;
+		BYTE version_number{ 0U };
+		BYTE display_window_flag{ 0U };
+		SHORT width{ 720 };
+		SHORT height{ 576 };
+		SHORT horizontal_position_minimun{ 0 };
+		SHORT horizontal_position_maximum{ 0 };
+		SHORT vertical_position_minimun{ 0 };
+		SHORT vertical_position_maximum{ 0 };
 	};
 
 	struct DVB_OBJECT {
-		SHORT	object_id					= 0xFF;
-		BYTE	object_type					= 0;
-		BYTE	object_provider_flag		= 0;
-		SHORT	object_horizontal_position	= 0;
-		SHORT	object_vertical_position	= 0;
-		BYTE	foreground_pixel_code		= 0;
-		BYTE	background_pixel_code		= 0;
+		SHORT object_id{ 0xFF };
+		BYTE object_type{ 0U };
+		BYTE object_provider_flag{ 0U };
+		SHORT object_horizontal_position{ 0 };
+		SHORT object_vertical_position{ 0 };
+		BYTE foreground_pixel_code{ 0U };
+		BYTE background_pixel_code{ 0U };
 	};
 
 	struct DVB_REGION_POS {
-		BYTE	id			= 0;
-		WORD	horizAddr	= 0;
-		WORD	vertAddr	= 0;
+		BYTE id{ 0U };
+		WORD horizAddr{ 0U };
+		WORD vertAddr{ 0U };
 	};
 
 	struct DVB_REGION {
-		BYTE	id						= 0;
-		BYTE	version_number			= 0;
-		BYTE	fill_flag				= 0;
-		WORD	width					= 0;
-		WORD	height					= 0;
-		BYTE	level_of_compatibility	= 0;
-		BYTE	depth					= 0;
-		BYTE	CLUT_id					= 0;
-		BYTE	_8_bit_pixel_code		= 0;
-		BYTE	_4_bit_pixel_code		= 0;
-		BYTE	_2_bit_pixel_code		= 0;
+		BYTE id{ 0U };
+		BYTE version_number{ 0U };
+		BYTE fill_flag{ 0U };
+		WORD width{ 0U };
+		WORD height{ 0U };
+		BYTE level_of_compatibility{ 0U };
+		BYTE depth{ 0U };
+		BYTE CLUT_id{ 0U };
+		BYTE _8_bit_pixel_code{ 0U };
+		BYTE _4_bit_pixel_code{ 0U };
+		BYTE _2_bit_pixel_code{ 0U };
 		CAtlList<DVB_OBJECT> objects;
 
-		DVB_REGION() = default;
+		explicit DVB_REGION() = default;
 
 		DVB_REGION(const CDVBSub::DVB_REGION& region)
-			: id(region.id)
-			, version_number(region.version_number)
-			, fill_flag(region.fill_flag)
-			, width(region.width)
-			, height(region.height)
-			, level_of_compatibility(region.level_of_compatibility)
-			, depth(region.depth)
-			, CLUT_id(region.CLUT_id)
-			, _8_bit_pixel_code(region._8_bit_pixel_code)
-			, _4_bit_pixel_code(region._4_bit_pixel_code)
-			, _2_bit_pixel_code(region._2_bit_pixel_code) {
+			: id{region.id}
+			, version_number{region.version_number}
+			, fill_flag{region.fill_flag}
+			, width{region.width}
+			, height{region.height}
+			, level_of_compatibility{region.level_of_compatibility}
+			, depth{region.depth}
+			, CLUT_id{region.CLUT_id}
+			, _8_bit_pixel_code{region._8_bit_pixel_code}
+			, _4_bit_pixel_code{region._4_bit_pixel_code}
+			, _2_bit_pixel_code{region._2_bit_pixel_code} {
 			objects.AddHeadList(&region.objects);
 		}
 	};
@@ -160,12 +164,12 @@ public:
 	class DVB_PAGE
 	{
 	public :
-		REFERENCE_TIME					rtStart				= 0;
-		REFERENCE_TIME					rtStop				= 0;
-		BYTE							pageTimeOut			= 0;
-		BYTE							pageVersionNumber	= 0;
-		BYTE							pageState			= 0;
-		bool							rendered			= 0;
+		REFERENCE_TIME				 rtStart{ 0 };
+		REFERENCE_TIME				 rtStop{ 0 };
+		BYTE						 pageTimeOut{ 0U };
+		BYTE						 pageVersionNumber{ 0U };
+		BYTE						 pageState{ 0U };
+		bool						 rendered{ 0 };
 		CAtlList<DVB_REGION_POS>		regionsPos;
 		CAtlList<DVB_REGION*>			regions;
 		CAtlList<CompositionObject*>	objects;
@@ -185,26 +189,26 @@ public:
 	};
 
 private:
-	int					m_nBufferSize		= 0;
-	int					m_nBufferReadPos	= 0;
-	int					m_nBufferWritePos	= 0;
-	BYTE*				m_pBuffer			= NULL;
+	int				 m_nBufferSize{ 0 };
+	int				 m_nBufferReadPos{ 0 };
+	int				 m_nBufferWritePos{ 0 };
+	BYTE* m_pBuffer{ nullptr };
 	CAtlList<DVB_PAGE*>	m_pages;
 	CAutoPtr<DVB_PAGE>	m_pCurrentPage;
 	DVB_DISPLAY			m_Display;
 
-	HRESULT				AddToBuffer(BYTE* pData, int nSize);
-	DVB_PAGE*			FindPage(REFERENCE_TIME rt);
-	DVB_REGION*			FindRegion(DVB_PAGE* pPage, BYTE bRegionId);
-	DVB_CLUT*			FindClut(DVB_PAGE* pPage, BYTE bClutId);
-	CompositionObject*	FindObject(DVB_PAGE* pPage, SHORT sObjectId);
+	[[nodiscard]] HRESULT AddToBuffer(BYTE* const pData, const int nSize);
+	[[nodiscard]] DVB_PAGE* FindPage(const REFERENCE_TIME rt) const;
+	[[nodiscard]] DVB_REGION* FindRegion(DVB_PAGE* const pPage, const BYTE bRegionId) const;
+	[[nodiscard]] DVB_CLUT* FindClut(DVB_PAGE* const pPage, const BYTE bClutId) const;
+	[[nodiscard]] CompositionObject* FindObject(DVB_PAGE* const pPage, const SHORT sObjectId) const;
 
-	HRESULT				ParsePage(CGolombBuffer& gb, WORD wSegLength, CAutoPtr<DVB_PAGE>& pPage);
-	HRESULT				ParseDisplay(CGolombBuffer& gb, WORD wSegLength);
-	HRESULT				ParseRegion(CGolombBuffer& gb, WORD wSegLength);
-	HRESULT				ParseClut(CGolombBuffer& gb, WORD wSegLength);
-	HRESULT				ParseObject(CGolombBuffer& gb, WORD wSegLength);
+	HRESULT				ParsePage(CGolombBuffer& gb, const WORD wSegLength, CAutoPtr<DVB_PAGE>& pPage);
+	[[nodiscard]] HRESULT ParseDisplay(CGolombBuffer& gb, const WORD wSegLength);
+	[[nodiscard]] HRESULT ParseRegion(CGolombBuffer& gb, const WORD wSegLength);
+	[[nodiscard]] HRESULT ParseClut(CGolombBuffer& gb, const WORD wSegLength);
+	[[nodiscard]] HRESULT ParseObject(CGolombBuffer& gb, const WORD wSegLength);
 
-	HRESULT				EnqueuePage(REFERENCE_TIME rtStop);
-	HRESULT				UpdateTimeStamp(REFERENCE_TIME rtStop);
+	[[nodiscard]] HRESULT EnqueuePage(const REFERENCE_TIME rtStop);
+	[[nodiscard]] HRESULT UpdateTimeStamp(const REFERENCE_TIME rtStop);
 };

@@ -29,20 +29,20 @@ class CShockwaveFlash : public CWnd
 protected:
 	DECLARE_DYNCREATE(CShockwaveFlash)
 public:
-	CLSID const& GetClsid() {
-		static CLSID const clsid
+	[[nodiscard]] const CLSID& GetClsid() const {
+		static const CLSID clsid
 			= { 0xD27CDB6E, 0xAE6D, 0x11CF, { 0x96, 0xB8, 0x44, 0x45, 0x53, 0x54, 0x0, 0x0 } };
 		return clsid;
 	}
-	virtual BOOL Create(LPCTSTR lpszClassName, LPCTSTR lpszWindowName, DWORD dwStyle,
-						const RECT& rect, CWnd* pParentWnd, UINT nID,
-						CCreateContext* pContext = nullptr) {
+	[[nodiscard]] virtual BOOL Create([[maybe_unused]] const LPCTSTR lpszClassName, const LPCTSTR lpszWindowName, const DWORD dwStyle,
+						const RECT& rect, CWnd* const pParentWnd, const UINT nID, [[maybe_unused]]
+						CCreateContext* const pContext = nullptr){
 		return CreateControl(GetClsid(), lpszWindowName, dwStyle, rect, pParentWnd, nID);
 	}
 
-	BOOL Create(LPCTSTR lpszWindowName, DWORD dwStyle, const RECT& rect, CWnd* pParentWnd,
-				UINT nID, CFile* pPersist = nullptr, BOOL bStorage = FALSE,
-				BSTR bstrLicKey = nullptr) {
+	[[nodiscard]] BOOL Create(const LPCTSTR lpszWindowName, const DWORD dwStyle, const RECT& rect, CWnd* const pParentWnd,
+				const UINT nID, CFile* const pPersist = nullptr, const BOOL bStorage = FALSE,
+				const BSTR bstrLicKey = nullptr){
 		return CreateControl(GetClsid(), lpszWindowName, dwStyle, rect, pParentWnd, nID,
 							 pPersist, bStorage, bstrLicKey);
 	}
@@ -53,97 +53,97 @@ public:
 	// Operations
 public:
 
-	long get_ReadyState() {
+	[[nodiscard]] long get_ReadyState() {
 		long result;
-		InvokeHelper(DISPID_READYSTATE, DISPATCH_PROPERTYGET, VT_I4, (void*)&result, nullptr);
+		InvokeHelper(DISPID_READYSTATE, DISPATCH_PROPERTYGET, VT_I4, reinterpret_cast<void*>(const_cast<void*>(static_cast<const void*>(&result))), nullptr);
 		return result;
 	}
-	long get_TotalFrames() {
+	[[nodiscard]] long get_TotalFrames() {
 		long result;
-		InvokeHelper(0x7c, DISPATCH_PROPERTYGET, VT_I4, (void*)&result, nullptr);
+		InvokeHelper(0x7c, DISPATCH_PROPERTYGET, VT_I4, reinterpret_cast<void*>(const_cast<void*>(static_cast<const void*>(&result))), nullptr);
 		return result;
 	}
-	BOOL get_Playing() {
+	[[nodiscard]] BOOL get_Playing() {
 		BOOL result;
-		InvokeHelper(0x7d, DISPATCH_PROPERTYGET, VT_BOOL, (void*)&result, nullptr);
+		InvokeHelper(0x7d, DISPATCH_PROPERTYGET, VT_BOOL, reinterpret_cast<void*>(const_cast<void*>(static_cast<const void*>(&result))), nullptr);
 		return result;
 	}
-	void put_Playing(BOOL newValue) {
+	void put_Playing(const BOOL newValue) {
 		static BYTE parms[] = VTS_BOOL ;
 		InvokeHelper(0x7d, DISPATCH_PROPERTYPUT, VT_EMPTY, nullptr, parms, newValue);
 	}
-	long get_Quality() {
+	[[nodiscard]] long get_Quality() {
 		long result;
-		InvokeHelper(0x69, DISPATCH_PROPERTYGET, VT_I4, (void*)&result, nullptr);
+		InvokeHelper(0x69, DISPATCH_PROPERTYGET, VT_I4, reinterpret_cast<void*>(const_cast<void*>(static_cast<const void*>(&result))), nullptr);
 		return result;
 	}
-	void put_Quality(long newValue) {
+	void put_Quality(const long newValue) {
 		static BYTE parms[] = VTS_I4 ;
 		InvokeHelper(0x69, DISPATCH_PROPERTYPUT, VT_EMPTY, nullptr, parms, newValue);
 	}
-	long get_ScaleMode() {
+	[[nodiscard]] long get_ScaleMode() {
 		long result;
-		InvokeHelper(0x78, DISPATCH_PROPERTYGET, VT_I4, (void*)&result, nullptr);
+		InvokeHelper(0x78, DISPATCH_PROPERTYGET, VT_I4, reinterpret_cast<void*>(const_cast<void*>(static_cast<const void*>(&result))), nullptr);
 		return result;
 	}
-	void put_ScaleMode(long newValue) {
+	void put_ScaleMode(const long newValue) {
 		static BYTE parms[] = VTS_I4 ;
 		InvokeHelper(0x78, DISPATCH_PROPERTYPUT, VT_EMPTY, nullptr, parms, newValue);
 	}
-	long get_AlignMode() {
+	[[nodiscard]] long get_AlignMode() {
 		long result;
-		InvokeHelper(0x79, DISPATCH_PROPERTYGET, VT_I4, (void*)&result, nullptr);
+		InvokeHelper(0x79, DISPATCH_PROPERTYGET, VT_I4, reinterpret_cast<void*>(const_cast<void*>(static_cast<const void*>(&result))), nullptr);
 		return result;
 	}
-	void put_AlignMode(long newValue) {
+	void put_AlignMode(const long newValue) {
 		static BYTE parms[] = VTS_I4 ;
 		InvokeHelper(0x79, DISPATCH_PROPERTYPUT, VT_EMPTY, nullptr, parms, newValue);
 	}
-	long get_BackgroundColor() {
+	[[nodiscard]] long get_BackgroundColor() {
 		long result;
-		InvokeHelper(0x7b, DISPATCH_PROPERTYGET, VT_I4, (void*)&result, nullptr);
+		InvokeHelper(0x7b, DISPATCH_PROPERTYGET, VT_I4, reinterpret_cast<void*>(const_cast<void*>(static_cast<const void*>(&result))), nullptr);
 		return result;
 	}
-	void put_BackgroundColor(long newValue) {
+	void put_BackgroundColor(const long newValue) {
 		static BYTE parms[] = VTS_I4 ;
 		InvokeHelper(0x7b, DISPATCH_PROPERTYPUT, VT_EMPTY, nullptr, parms, newValue);
 	}
-	BOOL get_Loop() {
+	[[nodiscard]] BOOL get_Loop() {
 		BOOL result;
-		InvokeHelper(0x6a, DISPATCH_PROPERTYGET, VT_BOOL, (void*)&result, nullptr);
+		InvokeHelper(0x6a, DISPATCH_PROPERTYGET, VT_BOOL, reinterpret_cast<void*>(const_cast<void*>(static_cast<const void*>(&result))), nullptr);
 		return result;
 	}
-	void put_Loop(BOOL newValue) {
+	void put_Loop(const BOOL newValue) {
 		static BYTE parms[] = VTS_BOOL ;
 		InvokeHelper(0x6a, DISPATCH_PROPERTYPUT, VT_EMPTY, nullptr, parms, newValue);
 	}
-	CString get_Movie() {
+	[[nodiscard]] CString get_Movie() {
 		CString result;
-		InvokeHelper(0x66, DISPATCH_PROPERTYGET, VT_BSTR, (void*)&result, nullptr);
+		InvokeHelper(0x66, DISPATCH_PROPERTYGET, VT_BSTR, reinterpret_cast<void*>(const_cast<void*>(static_cast<const void*>(&result))), nullptr);
 		return result;
 	}
-	void put_Movie(LPCTSTR newValue) {
+	void put_Movie(const LPCTSTR newValue) {
 		static BYTE parms[] = VTS_BSTR ;
 		InvokeHelper(0x66, DISPATCH_PROPERTYPUT, VT_EMPTY, nullptr, parms, newValue);
 	}
-	long get_FrameNum() {
+	[[nodiscard]] long get_FrameNum() {
 		long result;
-		InvokeHelper(0x6b, DISPATCH_PROPERTYGET, VT_I4, (void*)&result, nullptr);
+		InvokeHelper(0x6b, DISPATCH_PROPERTYGET, VT_I4, reinterpret_cast<void*>(const_cast<void*>(static_cast<const void*>(&result))), nullptr);
 		return result;
 	}
-	void put_FrameNum(long newValue) {
+	void put_FrameNum(const long newValue) {
 		static BYTE parms[] = VTS_I4 ;
 		InvokeHelper(0x6b, DISPATCH_PROPERTYPUT, VT_EMPTY, nullptr, parms, newValue);
 	}
-	void SetZoomRect(long left, long top, long right, long bottom) {
+	void SetZoomRect(const long left, const long top, const long right, const long bottom) {
 		static BYTE parms[] = VTS_I4 VTS_I4 VTS_I4 VTS_I4 ;
 		InvokeHelper(0x6d, DISPATCH_METHOD, VT_EMPTY, nullptr, parms, left, top, right, bottom);
 	}
-	void Zoom(long factor) {
+	void Zoom(const long factor) {
 		static BYTE parms[] = VTS_I4 ;
 		InvokeHelper(0x76, DISPATCH_METHOD, VT_EMPTY, nullptr, parms, factor);
 	}
-	void Pan(long x, long y, long mode) {
+	void Pan(const long x, const long y, const long mode) {
 		static BYTE parms[] = VTS_I4 VTS_I4 VTS_I4 ;
 		InvokeHelper(0x77, DISPATCH_METHOD, VT_EMPTY, nullptr, parms, x, y, mode);
 	}
@@ -165,217 +165,217 @@ public:
 	void StopPlay() {
 		InvokeHelper(0x7e, DISPATCH_METHOD, VT_EMPTY, nullptr, nullptr);
 	}
-	void GotoFrame(long FrameNum) {
+	void GotoFrame(const long FrameNum) {
 		static BYTE parms[] = VTS_I4 ;
 		InvokeHelper(0x7f, DISPATCH_METHOD, VT_EMPTY, nullptr, parms, FrameNum);
 	}
-	long CurrentFrame() {
+	[[nodiscard]] long CurrentFrame() {
 		long result;
-		InvokeHelper(0x80, DISPATCH_METHOD, VT_I4, (void*)&result, nullptr);
+		InvokeHelper(0x80, DISPATCH_METHOD, VT_I4, reinterpret_cast<void*>(const_cast<void*>(static_cast<const void*>(&result))), nullptr);
 		return result;
 	}
-	BOOL IsPlaying() {
+	[[nodiscard]] BOOL IsPlaying() {
 		BOOL result;
-		InvokeHelper(0x81, DISPATCH_METHOD, VT_BOOL, (void*)&result, nullptr);
+		InvokeHelper(0x81, DISPATCH_METHOD, VT_BOOL, reinterpret_cast<void*>(const_cast<void*>(static_cast<const void*>(&result))), nullptr);
 		return result;
 	}
-	long PercentLoaded() {
+	[[nodiscard]] long PercentLoaded() {
 		long result;
-		InvokeHelper(0x82, DISPATCH_METHOD, VT_I4, (void*)&result, nullptr);
+		InvokeHelper(0x82, DISPATCH_METHOD, VT_I4, reinterpret_cast<void*>(const_cast<void*>(static_cast<const void*>(&result))), nullptr);
 		return result;
 	}
-	BOOL FrameLoaded(long FrameNum) {
+	[[nodiscard]] BOOL FrameLoaded(const long FrameNum) {
 		BOOL result;
 		static BYTE parms[] = VTS_I4 ;
-		InvokeHelper(0x83, DISPATCH_METHOD, VT_BOOL, (void*)&result, parms, FrameNum);
+		InvokeHelper(0x83, DISPATCH_METHOD, VT_BOOL, reinterpret_cast<void*>(const_cast<void*>(static_cast<const void*>(&result))), parms, FrameNum);
 		return result;
 	}
-	long FlashVersion() {
+	[[nodiscard]] long FlashVersion() {
 		long result;
-		InvokeHelper(0x84, DISPATCH_METHOD, VT_I4, (void*)&result, nullptr);
+		InvokeHelper(0x84, DISPATCH_METHOD, VT_I4, reinterpret_cast<void*>(const_cast<void*>(static_cast<const void*>(&result))), nullptr);
 		return result;
 	}
-	CString get_WMode() {
+	[[nodiscard]] CString get_WMode() {
 		CString result;
-		InvokeHelper(0x85, DISPATCH_PROPERTYGET, VT_BSTR, (void*)&result, nullptr);
+		InvokeHelper(0x85, DISPATCH_PROPERTYGET, VT_BSTR, reinterpret_cast<void*>(const_cast<void*>(static_cast<const void*>(&result))), nullptr);
 		return result;
 	}
-	void put_WMode(LPCTSTR newValue) {
+	void put_WMode(const LPCTSTR newValue) {
 		static BYTE parms[] = VTS_BSTR ;
 		InvokeHelper(0x85, DISPATCH_PROPERTYPUT, VT_EMPTY, nullptr, parms, newValue);
 	}
-	CString get_SAlign() {
+	[[nodiscard]] CString get_SAlign() {
 		CString result;
-		InvokeHelper(0x86, DISPATCH_PROPERTYGET, VT_BSTR, (void*)&result, nullptr);
+		InvokeHelper(0x86, DISPATCH_PROPERTYGET, VT_BSTR, reinterpret_cast<void*>(const_cast<void*>(static_cast<const void*>(&result))), nullptr);
 		return result;
 	}
-	void put_SAlign(LPCTSTR newValue) {
+	void put_SAlign(const LPCTSTR newValue) {
 		static BYTE parms[] = VTS_BSTR ;
 		InvokeHelper(0x86, DISPATCH_PROPERTYPUT, VT_EMPTY, nullptr, parms, newValue);
 	}
-	BOOL get_Menu() {
+	[[nodiscard]] BOOL get_Menu() {
 		BOOL result;
-		InvokeHelper(0x87, DISPATCH_PROPERTYGET, VT_BOOL, (void*)&result, nullptr);
+		InvokeHelper(0x87, DISPATCH_PROPERTYGET, VT_BOOL, reinterpret_cast<void*>(const_cast<void*>(static_cast<const void*>(&result))), nullptr);
 		return result;
 	}
-	void put_Menu(BOOL newValue) {
+	void put_Menu(const BOOL newValue) {
 		static BYTE parms[] = VTS_BOOL ;
 		InvokeHelper(0x87, DISPATCH_PROPERTYPUT, VT_EMPTY, nullptr, parms, newValue);
 	}
-	CString get_Base() {
+	[[nodiscard]] CString get_Base() {
 		CString result;
-		InvokeHelper(0x88, DISPATCH_PROPERTYGET, VT_BSTR, (void*)&result, nullptr);
+		InvokeHelper(0x88, DISPATCH_PROPERTYGET, VT_BSTR, reinterpret_cast<void*>(const_cast<void*>(static_cast<const void*>(&result))), nullptr);
 		return result;
 	}
-	void put_Base(LPCTSTR newValue) {
+	void put_Base(const LPCTSTR newValue) {
 		static BYTE parms[] = VTS_BSTR ;
 		InvokeHelper(0x88, DISPATCH_PROPERTYPUT, VT_EMPTY, nullptr, parms, newValue);
 	}
-	CString get_Scale() {
+	[[nodiscard]] CString get_Scale() {
 		CString result;
-		InvokeHelper(0x89, DISPATCH_PROPERTYGET, VT_BSTR, (void*)&result, nullptr);
+		InvokeHelper(0x89, DISPATCH_PROPERTYGET, VT_BSTR, reinterpret_cast<void*>(const_cast<void*>(static_cast<const void*>(&result))), nullptr);
 		return result;
 	}
-	void put_Scale(LPCTSTR newValue) {
+	void put_Scale(const LPCTSTR newValue) {
 		static BYTE parms[] = VTS_BSTR ;
 		InvokeHelper(0x89, DISPATCH_PROPERTYPUT, VT_EMPTY, nullptr, parms, newValue);
 	}
-	BOOL get_DeviceFont() {
+	[[nodiscard]] BOOL get_DeviceFont() {
 		BOOL result;
-		InvokeHelper(0x8a, DISPATCH_PROPERTYGET, VT_BOOL, (void*)&result, nullptr);
+		InvokeHelper(0x8a, DISPATCH_PROPERTYGET, VT_BOOL, reinterpret_cast<void*>(const_cast<void*>(static_cast<const void*>(&result))), nullptr);
 		return result;
 	}
-	void put_DeviceFont(BOOL newValue) {
+	void put_DeviceFont(const BOOL newValue) {
 		static BYTE parms[] = VTS_BOOL ;
 		InvokeHelper(0x8a, DISPATCH_PROPERTYPUT, VT_EMPTY, nullptr, parms, newValue);
 	}
-	BOOL get_EmbedMovie() {
+	[[nodiscard]] BOOL get_EmbedMovie() {
 		BOOL result;
-		InvokeHelper(0x8b, DISPATCH_PROPERTYGET, VT_BOOL, (void*)&result, nullptr);
+		InvokeHelper(0x8b, DISPATCH_PROPERTYGET, VT_BOOL, reinterpret_cast<void*>(const_cast<void*>(static_cast<const void*>(&result))), nullptr);
 		return result;
 	}
-	void put_EmbedMovie(BOOL newValue) {
+	void put_EmbedMovie(const BOOL newValue) {
 		static BYTE parms[] = VTS_BOOL ;
 		InvokeHelper(0x8b, DISPATCH_PROPERTYPUT, VT_EMPTY, nullptr, parms, newValue);
 	}
-	CString get_BGColor() {
+	[[nodiscard]] CString get_BGColor() {
 		CString result;
-		InvokeHelper(0x8c, DISPATCH_PROPERTYGET, VT_BSTR, (void*)&result, nullptr);
+		InvokeHelper(0x8c, DISPATCH_PROPERTYGET, VT_BSTR, reinterpret_cast<void*>(const_cast<void*>(static_cast<const void*>(&result))), nullptr);
 		return result;
 	}
-	void put_BGColor(LPCTSTR newValue) {
+	void put_BGColor(const LPCTSTR newValue) {
 		static BYTE parms[] = VTS_BSTR ;
 		InvokeHelper(0x8c, DISPATCH_PROPERTYPUT, VT_EMPTY, nullptr, parms, newValue);
 	}
-	CString get_Quality2() {
+	[[nodiscard]] CString get_Quality2() {
 		CString result;
-		InvokeHelper(0x8d, DISPATCH_PROPERTYGET, VT_BSTR, (void*)&result, nullptr);
+		InvokeHelper(0x8d, DISPATCH_PROPERTYGET, VT_BSTR, reinterpret_cast<void*>(const_cast<void*>(static_cast<const void*>(&result))), nullptr);
 		return result;
 	}
-	void put_Quality2(LPCTSTR newValue) {
+	void put_Quality2(const LPCTSTR newValue) {
 		static BYTE parms[] = VTS_BSTR ;
 		InvokeHelper(0x8d, DISPATCH_PROPERTYPUT, VT_EMPTY, nullptr, parms, newValue);
 	}
-	void LoadMovie(long layer, LPCTSTR url) {
+	void LoadMovie(const long layer, const LPCTSTR url) {
 		static BYTE parms[] = VTS_I4 VTS_BSTR ;
 		InvokeHelper(0x8e, DISPATCH_METHOD, VT_EMPTY, nullptr, parms, layer, url);
 	}
-	void TGotoFrame(LPCTSTR target, long FrameNum) {
+	void TGotoFrame(const LPCTSTR target, const long FrameNum) {
 		static BYTE parms[] = VTS_BSTR VTS_I4 ;
 		InvokeHelper(0x8f, DISPATCH_METHOD, VT_EMPTY, nullptr, parms, target, FrameNum);
 	}
-	void TGotoLabel(LPCTSTR target, LPCTSTR label) {
+	void TGotoLabel(const LPCTSTR target, const LPCTSTR label) {
 		static BYTE parms[] = VTS_BSTR VTS_BSTR ;
 		InvokeHelper(0x90, DISPATCH_METHOD, VT_EMPTY, nullptr, parms, target, label);
 	}
-	long TCurrentFrame(LPCTSTR target) {
+	[[nodiscard]] long TCurrentFrame(const LPCTSTR target) {
 		long result;
 		static BYTE parms[] = VTS_BSTR ;
-		InvokeHelper(0x91, DISPATCH_METHOD, VT_I4, (void*)&result, parms, target);
+		InvokeHelper(0x91, DISPATCH_METHOD, VT_I4, reinterpret_cast<void*>(const_cast<void*>(static_cast<const void*>(&result))), parms, target);
 		return result;
 	}
-	CString TCurrentLabel(LPCTSTR target) {
+	[[nodiscard]] CString TCurrentLabel(const LPCTSTR target) {
 		CString result;
 		static BYTE parms[] = VTS_BSTR ;
-		InvokeHelper(0x92, DISPATCH_METHOD, VT_BSTR, (void*)&result, parms, target);
+		InvokeHelper(0x92, DISPATCH_METHOD, VT_BSTR, reinterpret_cast<void*>(const_cast<void*>(static_cast<const void*>(&result))), parms, target);
 		return result;
 	}
-	void TPlay(LPCTSTR target) {
+	void TPlay(const LPCTSTR target) {
 		static BYTE parms[] = VTS_BSTR ;
 		InvokeHelper(0x93, DISPATCH_METHOD, VT_EMPTY, nullptr, parms, target);
 	}
-	void TStopPlay(LPCTSTR target) {
+	void TStopPlay(const LPCTSTR target) {
 		static BYTE parms[] = VTS_BSTR ;
 		InvokeHelper(0x94, DISPATCH_METHOD, VT_EMPTY, nullptr, parms, target);
 	}
-	void SetVariable(LPCTSTR name, LPCTSTR value) {
+	void SetVariable(const LPCTSTR name, const LPCTSTR value) {
 		static BYTE parms[] = VTS_BSTR VTS_BSTR ;
 		InvokeHelper(0x97, DISPATCH_METHOD, VT_EMPTY, nullptr, parms, name, value);
 	}
-	CString GetVariable(LPCTSTR name) {
+	[[nodiscard]] CString GetVariable(const LPCTSTR name) {
 		CString result;
 		static BYTE parms[] = VTS_BSTR ;
-		InvokeHelper(0x98, DISPATCH_METHOD, VT_BSTR, (void*)&result, parms, name);
+		InvokeHelper(0x98, DISPATCH_METHOD, VT_BSTR, reinterpret_cast<void*>(const_cast<void*>(static_cast<const void*>(&result))), parms, name);
 		return result;
 	}
-	void TSetProperty(LPCTSTR target, long property, LPCTSTR value) {
+	void TSetProperty(const LPCTSTR target, const long property, const LPCTSTR value) {
 		static BYTE parms[] = VTS_BSTR VTS_I4 VTS_BSTR ;
 		InvokeHelper(0x99, DISPATCH_METHOD, VT_EMPTY, nullptr, parms, target, property, value);
 	}
-	CString TGetProperty(LPCTSTR target, long property) {
+	[[nodiscard]] CString TGetProperty(const LPCTSTR target, const long property) {
 		CString result;
 		static BYTE parms[] = VTS_BSTR VTS_I4 ;
-		InvokeHelper(0x9a, DISPATCH_METHOD, VT_BSTR, (void*)&result, parms, target, property);
+		InvokeHelper(0x9a, DISPATCH_METHOD, VT_BSTR, reinterpret_cast<void*>(const_cast<void*>(static_cast<const void*>(&result))), parms, target, property);
 		return result;
 	}
-	void TCallFrame(LPCTSTR target, long FrameNum) {
+	void TCallFrame(const LPCTSTR target, const long FrameNum) {
 		static BYTE parms[] = VTS_BSTR VTS_I4 ;
 		InvokeHelper(0x9b, DISPATCH_METHOD, VT_EMPTY, nullptr, parms, target, FrameNum);
 	}
-	void TCallLabel(LPCTSTR target, LPCTSTR label) {
+	void TCallLabel(const LPCTSTR target, const LPCTSTR label) {
 		static BYTE parms[] = VTS_BSTR VTS_BSTR ;
 		InvokeHelper(0x9c, DISPATCH_METHOD, VT_EMPTY, nullptr, parms, target, label);
 	}
-	void TSetPropertyNum(LPCTSTR target, long property, double value) {
+	void TSetPropertyNum(const LPCTSTR target, const long property, const double value) {
 		static BYTE parms[] = VTS_BSTR VTS_I4 VTS_R8 ;
 		InvokeHelper(0x9d, DISPATCH_METHOD, VT_EMPTY, nullptr, parms, target, property, value);
 	}
-	double TGetPropertyNum(LPCTSTR target, long property) {
+	[[nodiscard]] double TGetPropertyNum(const LPCTSTR target, const long property) {
 		double result;
 		static BYTE parms[] = VTS_BSTR VTS_I4 ;
-		InvokeHelper(0x9e, DISPATCH_METHOD, VT_R8, (void*)&result, parms, target, property);
+		InvokeHelper(0x9e, DISPATCH_METHOD, VT_R8, reinterpret_cast<void*>(const_cast<void*>(static_cast<const void*>(&result))), parms, target, property);
 		return result;
 	}
-	double TGetPropertyAsNumber(LPCTSTR target, long property) {
+	[[nodiscard]] double TGetPropertyAsNumber(const LPCTSTR target, const long property) {
 		double result;
 		static BYTE parms[] = VTS_BSTR VTS_I4 ;
-		InvokeHelper(0xac, DISPATCH_METHOD, VT_R8, (void*)&result, parms, target, property);
+		InvokeHelper(0xac, DISPATCH_METHOD, VT_R8, reinterpret_cast<void*>(const_cast<void*>(static_cast<const void*>(&result))), parms, target, property);
 		return result;
 	}
-	CString get_SWRemote() {
+	[[nodiscard]] CString get_SWRemote() {
 		CString result;
-		InvokeHelper(0x9f, DISPATCH_PROPERTYGET, VT_BSTR, (void*)&result, nullptr);
+		InvokeHelper(0x9f, DISPATCH_PROPERTYGET, VT_BSTR, reinterpret_cast<void*>(const_cast<void*>(static_cast<const void*>(&result))), nullptr);
 		return result;
 	}
-	void put_SWRemote(LPCTSTR newValue) {
+	void put_SWRemote(const LPCTSTR newValue) {
 		static BYTE parms[] = VTS_BSTR ;
 		InvokeHelper(0x9f, DISPATCH_PROPERTYPUT, VT_EMPTY, nullptr, parms, newValue);
 	}
-	CString get_FlashVars() {
+	[[nodiscard]] CString get_FlashVars() {
 		CString result;
-		InvokeHelper(0xaa, DISPATCH_PROPERTYGET, VT_BSTR, (void*)&result, nullptr);
+		InvokeHelper(0xaa, DISPATCH_PROPERTYGET, VT_BSTR, reinterpret_cast<void*>(const_cast<void*>(static_cast<const void*>(&result))), nullptr);
 		return result;
 	}
-	void put_FlashVars(LPCTSTR newValue) {
+	void put_FlashVars(const LPCTSTR newValue) {
 		static BYTE parms[] = VTS_BSTR ;
 		InvokeHelper(0xaa, DISPATCH_PROPERTYPUT, VT_EMPTY, nullptr, parms, newValue);
 	}
-	CString get_AllowScriptAccess() {
+	[[nodiscard]] CString get_AllowScriptAccess() {
 		CString result;
-		InvokeHelper(0xab, DISPATCH_PROPERTYGET, VT_BSTR, (void*)&result, nullptr);
+		InvokeHelper(0xab, DISPATCH_PROPERTYGET, VT_BSTR, reinterpret_cast<void*>(const_cast<void*>(static_cast<const void*>(&result))), nullptr);
 		return result;
 	}
-	void put_AllowScriptAccess(LPCTSTR newValue) {
+	void put_AllowScriptAccess(const LPCTSTR newValue) {
 		static BYTE parms[] = VTS_BSTR ;
 		InvokeHelper(0xab, DISPATCH_PROPERTYPUT, VT_EMPTY, nullptr, parms, newValue);
 	}

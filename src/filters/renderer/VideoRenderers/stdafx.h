@@ -30,7 +30,17 @@
 #include <ExtLib/BaseClasses/streams.h>
 #include <dvdmedia.h>
 
+#include <array>
+#include <cctype>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <cwchar>
+#include <cwctype>
+#include <type_traits>
 #include <algorithm>
 #include <vector>
 #include <deque>

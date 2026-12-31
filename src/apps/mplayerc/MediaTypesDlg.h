@@ -36,7 +36,7 @@ private:
 	CComPtr<IGraphBuilderDeadEnd> m_pGBDE;
 
 public:
-	CMediaTypesDlg(IGraphBuilderDeadEnd* pGBDE, CWnd* pParent = nullptr);
+	explicit CMediaTypesDlg(IGraphBuilderDeadEnd* const pGBDE, CWnd* const pParent = nullptr);
 	virtual ~CMediaTypesDlg();
 
 	enum { IDD = IDD_MEDIATYPES_DLG };
@@ -44,8 +44,8 @@ public:
 	CEdit m_report;
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL OnInitDialog();
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL OnInitDialog();
 
 	DECLARE_MESSAGE_MAP()
 public:

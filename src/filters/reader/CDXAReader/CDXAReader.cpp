@@ -20,13 +20,18 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cstddef>
+
 #include "CDXAReader.h"
 #include "DSUtil/DSUtil.h"
 #include <moreuuids.h>
 
 /////////
 
-static DWORD EDC_crctable[256] = {
+static std::array<DWORD, 256U> EDC_crctable{
 	0x00000000l, 0x90910101l, 0x91210201l, 0x01b00300l,
 	0x92410401l, 0x02d00500l, 0x03600600l, 0x93f10701l,
 	0x94810801l, 0x04100900l, 0x05a00a00l, 0x95310b01l,
@@ -93,12 +98,12 @@ static DWORD EDC_crctable[256] = {
 	0x71c0fc00l, 0xe151fd01l, 0xe0e1fe01l, 0x7070ff00l
 };
 
-static DWORD build_edc(const void* in, unsigned from, unsigned upto)
-{
-	const BYTE* p = (BYTE*)in + from;
-	DWORD result = 0;
+[[nodiscard]] static DWORD build_edc(const void* const in, const unsigned from, const unsigned upto){
+	unsigned cursor{ from };
+	const BYTE* p{ reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(in))) + cursor };
+	DWORD result{ 0U };
 
-	for (; from < upto; from++) {
+	for (; cursor < upto; ++cursor) {
 		result = EDC_crctable[(result ^ *p++) & 0xffL] ^ (result >> 8);
 	}
 
@@ -114,7 +119,7 @@ const AMOVIESETUP_MEDIATYPE sudPinTypesOut[] = {
 };
 
 const AMOVIESETUP_PIN sudOpPin[] = {
-	{(LPWSTR)L"Output", FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesOut), sudPinTypesOut}
+	{const_cast<LPWSTR>(L"Output"), FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesOut), sudPinTypesOut}
 };
 
 const AMOVIESETUP_FILTER sudFilter[] = {
@@ -125,10 +130,9 @@ CFactoryTemplate g_Templates[] = {
 	{sudFilter[0].strName, sudFilter[0].clsID, CreateInstance<CCDXAReader>, nullptr, &sudFilter[0]}
 };
 
-int g_cTemplates = std::size(g_Templates);
+int g_cTemplates{ static_cast<int>(std::size(g_Templates)) };
 
-STDAPI DllRegisterServer()
-{
+STDAPI DllRegisterServer() {
 	SetRegKeyValue(
 		L"Media Type\\{e436eb83-524f-11ce-9f53-0020af0ba770}", L"{D367878E-F3B8-4235-A968-F378EF1B9A44}",
 		L"0", L"0,4,,52494646,8,4,,43445841"); // "RIFFxxxxCDXA"
@@ -140,8 +144,7 @@ STDAPI DllRegisterServer()
 	return AMovieDllRegisterServer2(TRUE);
 }
 
-STDAPI DllUnregisterServer()
-{
+STDAPI DllUnregisterServer() {
 	DeleteRegKey(L"Media Type\\{e436eb83-524f-11ce-9f53-0020af0ba770}", L"{D367878E-F3B8-4235-A968-F378EF1B9A44}");
 
 	return AMovieDllRegisterServer2(FALSE);
@@ -157,8 +160,8 @@ CFilterApp theApp;
 // CCDXAReader
 //
 
-CCDXAReader::CCDXAReader(IUnknown* pUnk, HRESULT* phr)
-	: CAsyncReader(L"CCDXAReader", pUnk, &m_stream, phr, __uuidof(this))
+CCDXAReader::CCDXAReader(IUnknown* const pUnk, HRESULT* const phr)
+	: CAsyncReader{L"CCDXAReader", pUnk, &m_stream, phr, __uuidof(this)}
 {
 	if (phr) {
 		*phr = S_OK;
@@ -169,19 +172,17 @@ CCDXAReader::~CCDXAReader()
 {
 }
 
-STDMETHODIMP CCDXAReader::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CCDXAReader::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	return
 		QI(IFileSourceFilter)
 		__super::NonDelegatingQueryInterface(riid, ppv);
 }
 
-STDMETHODIMP CCDXAReader::QueryFilterInfo(FILTER_INFO* pInfo)
-{
+[[nodiscard]] STDMETHODIMP CCDXAReader::QueryFilterInfo(FILTER_INFO* const pInfo){
 	CheckPointer(pInfo, E_POINTER);
 	ValidateReadWritePtr(pInfo, sizeof(FILTER_INFO));
 
-	wcscpy_s(pInfo->achName, CCDXAReaderName);
+	::wcscpy_s(pInfo->achName, CCDXAReaderName);
 	pInfo->pGraph = m_pGraph;
 	if (m_pGraph) {
 		m_pGraph->AddRef();
@@ -190,8 +191,7 @@ STDMETHODIMP CCDXAReader::QueryFilterInfo(FILTER_INFO* pInfo)
 	return S_OK;
 }
 
-STDMETHODIMP CCDXAReader::Load(LPCOLESTR pszFileName, const AM_MEDIA_TYPE *pmt)
-{
+[[nodiscard]] STDMETHODIMP CCDXAReader::Load(const LPCOLESTR pszFileName, [[maybe_unused]] const AM_MEDIA_TYPE * const pmt) {
 	CMediaType mt;
 	m_mt = mt;
 
@@ -208,15 +208,14 @@ STDMETHODIMP CCDXAReader::Load(LPCOLESTR pszFileName, const AM_MEDIA_TYPE *pmt)
 	return S_OK;
 }
 
-STDMETHODIMP CCDXAReader::GetCurFile(LPOLESTR* ppszFileName, AM_MEDIA_TYPE* pmt)
-{
+[[nodiscard]] STDMETHODIMP CCDXAReader::GetCurFile(LPOLESTR* const ppszFileName, [[maybe_unused]] AM_MEDIA_TYPE* const pmt){
 	CheckPointer(ppszFileName, E_POINTER);
 
-	size_t nCount = m_fn.GetLength() + 1;
-	*ppszFileName = (LPOLESTR)CoTaskMemAlloc(nCount * sizeof(WCHAR));
+	const std::size_t nCount{ static_cast<std::size_t>(m_fn.GetLength() + 1) };
+	*ppszFileName = reinterpret_cast<LPOLESTR>(const_cast<void*>(static_cast<const void*>(::CoTaskMemAlloc(nCount * sizeof(WCHAR)))));
 	CheckPointer(*ppszFileName, E_OUTOFMEMORY);
 
-	wcscpy_s(*ppszFileName, nCount, m_fn);
+	::wcscpy_s(*ppszFileName, nCount, m_fn);
 	return S_OK;
 }
 
@@ -236,42 +235,41 @@ CCDXAStream::CCDXAStream()
 CCDXAStream::~CCDXAStream()
 {
 	if (m_hFile != INVALID_HANDLE_VALUE) {
-		CloseHandle(m_hFile);
+		::CloseHandle(m_hFile);
 		m_hFile = INVALID_HANDLE_VALUE;
 	}
 }
 
-bool CCDXAStream::Load(const WCHAR* fnw)
-{
+[[nodiscard]] bool CCDXAStream::Load(const WCHAR* const fnw){
 	if (m_hFile != INVALID_HANDLE_VALUE) {
-		CloseHandle(m_hFile);
+		::CloseHandle(m_hFile);
 		m_hFile = INVALID_HANDLE_VALUE;
 	}
 
-	m_hFile = CreateFileW(CStringW(fnw), GENERIC_READ, FILE_SHARE_READ, nullptr,
-						 OPEN_EXISTING, FILE_ATTRIBUTE_READONLY|FILE_FLAG_SEQUENTIAL_SCAN, (HANDLE)nullptr);
+	m_hFile = ::CreateFileW(CStringW(fnw), GENERIC_READ, FILE_SHARE_READ, nullptr,
+						 OPEN_EXISTING, FILE_ATTRIBUTE_READONLY|FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
 	if (m_hFile == INVALID_HANDLE_VALUE) {
 		return false;
 	}
 
-	BYTE hdr[RIFFCDXA_HEADER_SIZE];
+	std::array<BYTE, RIFFCDXA_HEADER_SIZE> hdr{};
 	DWORD NumberOfBytesRead;
-	if (!ReadFile(m_hFile, (LPVOID)hdr, RIFFCDXA_HEADER_SIZE, &NumberOfBytesRead, nullptr)
-			|| *((DWORD*)&hdr[0]) != 'FFIR' || *((DWORD*)&hdr[8]) != 'AXDC'
-			|| *((DWORD*)&hdr[4]) != (*((DWORD*)&hdr[0x28])+0x24)) {
-		CloseHandle(m_hFile);
+	if ((!::ReadFile(m_hFile, reinterpret_cast<LPVOID>(const_cast<void*>(static_cast<const void*>(hdr.data()))), RIFFCDXA_HEADER_SIZE, &NumberOfBytesRead, nullptr))
+			|| (*(reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>(&hdr[0])))) != 'FFIR') || (*(reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>(&hdr[8])))) != 'AXDC')
+			|| (*(reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>(&hdr[4])))) != (*(reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>(&hdr[0x28]))))+0x24))) {
+		::CloseHandle(m_hFile);
 		m_hFile = INVALID_HANDLE_VALUE;
 		return false;
 	}
 
-	LARGE_INTEGER size = {0, 0};
-	GetFileSizeEx(m_hFile, &size);
+	LARGE_INTEGER size {0, 0};
+	::GetFileSizeEx(m_hFile, &size);
 
 	m_llLength = ((size.QuadPart - RIFFCDXA_HEADER_SIZE) / RAW_SECTOR_SIZE) * RAW_DATA_SIZE;
 
 	if (!LookForMediaSubType()) {
 		m_llPosition = m_llLength = 0;
-		CloseHandle(m_hFile);
+		::CloseHandle(m_hFile);
 		m_hFile = INVALID_HANDLE_VALUE;
 		return false;
 	}
@@ -283,36 +281,36 @@ bool CCDXAStream::Load(const WCHAR* fnw)
 	return true;
 }
 
-HRESULT CCDXAStream::SetPointer(LONGLONG llPos)
-{
-	return (llPos >= 0 && llPos < m_llLength) ? m_llPosition = llPos, S_OK : S_FALSE;
+[[nodiscard]] HRESULT CCDXAStream::SetPointer(const LONGLONG llPos) {
+	return ((llPos >= 0) && (llPos < m_llLength)) ? m_llPosition = llPos, S_OK : S_FALSE;
 }
 
-HRESULT CCDXAStream::Read(PBYTE pbBuffer, DWORD dwBytesToRead, BOOL bAlign, LPDWORD pdwBytesRead)
-{
+[[nodiscard]] HRESULT CCDXAStream::Read(const PBYTE pbBuffer, const DWORD dwBytesToRead, [[maybe_unused]] const BOOL bAlign, LPDWORD const pdwBytesRead) {
 	CAutoLock lck(&m_csLock);
 
-	PBYTE pbBufferOrg = pbBuffer;
-	LONGLONG pos = m_llPosition;
+	const PBYTE pbBufferOrg{ pbBuffer };
+	PBYTE pbBufferPtr{ pbBuffer };
+	LONGLONG pos{ static_cast<LONGLONG>(m_llPosition) };
+	DWORD remaining{ dwBytesToRead };
 
-	while (pos >= 0 && pos < m_llLength && dwBytesToRead > 0) {
-		UINT sector = m_nFirstSector + int(pos/RAW_DATA_SIZE);
-		__int64 offset = pos%RAW_DATA_SIZE;
+	while ((pos >= 0) && (pos < m_llLength) && (remaining > 0U)) {
+		const UINT sector{ static_cast<UINT>(m_nFirstSector + static_cast<int>(pos/RAW_DATA_SIZE)) };
+		const __int64 offset{ static_cast<__int64>(pos%RAW_DATA_SIZE) };
 
-		if (m_nBufferedSector != (int)sector) {
+		if (m_nBufferedSector != static_cast<int>(sector)) {
 			LARGE_INTEGER FilePointer;
 			FilePointer.QuadPart = RIFFCDXA_HEADER_SIZE + sector*RAW_SECTOR_SIZE;
-			SetFilePointerEx(m_hFile, FilePointer, &FilePointer, FILE_BEGIN);
+			::SetFilePointerEx(m_hFile, FilePointer, &FilePointer, FILE_BEGIN);
 
-			memset(m_sector, 0, sizeof(m_sector));
+			std::memset(m_sector.data(), 0, sizeof(m_sector));
 
-			DWORD NumberOfBytesRead = 0;
+			DWORD NumberOfBytesRead{ 0U };
 
-			int nRetries = 3;
+			int nRetries{ 3 };
 			while (nRetries--) {
 				NumberOfBytesRead = 0;
-				if (!ReadFile(m_hFile, m_sector, RAW_SECTOR_SIZE, &NumberOfBytesRead, nullptr)
-						|| NumberOfBytesRead != RAW_SECTOR_SIZE) {
+				if (!::ReadFile(m_hFile, m_sector.data(), RAW_SECTOR_SIZE, &NumberOfBytesRead, nullptr)
+						|| (NumberOfBytesRead != RAW_SECTOR_SIZE)) {
 					break;
 				}
 
@@ -320,7 +318,7 @@ HRESULT CCDXAStream::Read(PBYTE pbBuffer, DWORD dwBytesToRead, BOOL bAlign, LPDW
 					break;
 				}
 
-				if (build_edc(m_sector, RAW_SYNC_SIZE + RAW_HEADER_SIZE, RAW_SECTOR_SIZE) == 0) {
+				if (build_edc(m_sector.data(), RAW_SYNC_SIZE + RAW_HEADER_SIZE, RAW_SECTOR_SIZE) == 0) {
 					break;
 				}
 
@@ -330,63 +328,58 @@ HRESULT CCDXAStream::Read(PBYTE pbBuffer, DWORD dwBytesToRead, BOOL bAlign, LPDW
 			m_nBufferedSector = sector;
 		}
 
-		DWORD l = (DWORD)std::min((LONGLONG)dwBytesToRead, std::min(RAW_DATA_SIZE - offset, m_llLength - pos));
-		memcpy(pbBuffer, &m_sector[RAW_SYNC_SIZE + RAW_HEADER_SIZE + RAW_SUBHEADER_SIZE + offset], l);
+		const DWORD l{ static_cast<DWORD>(std::min(static_cast<LONGLONG>(remaining), std::min(RAW_DATA_SIZE - offset, m_llLength - pos))) };
+		std::memcpy(pbBufferPtr, &m_sector[RAW_SYNC_SIZE + RAW_HEADER_SIZE + RAW_SUBHEADER_SIZE + offset], l);
 
-		pbBuffer += l;
+		pbBufferPtr += l;
 		pos += l;
-		dwBytesToRead -= l;
+		remaining -= l;
 	}
 
 	if (pdwBytesRead) {
-		*pdwBytesRead = pbBuffer - pbBufferOrg;
+		*pdwBytesRead = pbBufferPtr - pbBufferOrg;
 	}
-	m_llPosition += pbBuffer - pbBufferOrg;
+	m_llPosition += pbBufferPtr - pbBufferOrg;
 
-	if (dwBytesToRead != 0) {
+	if (remaining != 0U) {
 		return S_FALSE;
 	}
 
 	return S_OK;
 }
 
-LONGLONG CCDXAStream::Size(LONGLONG* pSizeAvailable)
-{
+[[nodiscard]] LONGLONG CCDXAStream::Size(LONGLONG* const pSizeAvailable) {
 	if (pSizeAvailable) {
 		*pSizeAvailable = m_llLength;
 	}
 	return m_llLength;
 }
 
-DWORD CCDXAStream::Alignment()
-{
+[[nodiscard]] DWORD CCDXAStream::Alignment() {
 	return 1;
 }
 
-void CCDXAStream::Lock()
-{
+void CCDXAStream::Lock() {
 	m_csLock.Lock();
 }
 
-void CCDXAStream::Unlock()
-{
+void CCDXAStream::Unlock() {
 	m_csLock.Unlock();
 }
 
 //
 
-bool CCDXAStream::LookForMediaSubType()
-{
-	BYTE buff[RAW_DATA_SIZE];
+[[nodiscard]] bool CCDXAStream::LookForMediaSubType() {
+	std::array<BYTE, RAW_DATA_SIZE> buff{};
 
 	m_subtype = MEDIASUBTYPE_NULL;
 
 	m_llPosition = 0;
 
-	for (int iSectorsRead = 0;
-			Read(buff, RAW_DATA_SIZE, 1, nullptr) == S_OK && iSectorsRead < 1000;
-			iSectorsRead++) {
-		if (*((DWORD*)&buff[0]) == 0xba010000) {
+	for (int iSectorsRead{ 0 };
+			(Read(buff.data(), RAW_DATA_SIZE, 1, nullptr) == S_OK) && (iSectorsRead < 1000);
+			++iSectorsRead) {
+		if (*(reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>(&buff[0])))) == 0xba010000) {
 			m_llPosition = 0;
 			m_llLength -= iSectorsRead*RAW_DATA_SIZE;
 			m_nFirstSector = iSectorsRead;
@@ -398,7 +391,7 @@ bool CCDXAStream::LookForMediaSubType()
 			}
 
 			return !!(m_subtype != MEDIASUBTYPE_NULL);
-		} else if (*((DWORD*)&buff[0]) == 'SggO') {
+		} else if (*(reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>(&buff[0])))) == 'SggO') {
 			m_llPosition = 0;
 			m_llLength -= iSectorsRead*RAW_DATA_SIZE;
 			m_nFirstSector = iSectorsRead;
@@ -406,7 +399,7 @@ bool CCDXAStream::LookForMediaSubType()
 			m_subtype = MEDIASUBTYPE_Ogg;
 
 			return true;
-		} else if (*((DWORD*)&buff[0]) == 0xA3DF451A) {
+		} else if (*(reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>(&buff[0])))) == 0xA3DF451A) {
 			m_llPosition = 0;
 			m_llLength -= iSectorsRead*RAW_DATA_SIZE;
 			m_nFirstSector = iSectorsRead;
@@ -414,7 +407,7 @@ bool CCDXAStream::LookForMediaSubType()
 			m_subtype = MEDIASUBTYPE_Matroska;
 
 			return true;
-		} else if (*((DWORD*)&buff[0]) == 'FMR.') {
+		} else if (*(reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>(&buff[0])))) == 'FMR.') {
 			m_llPosition = 0;
 			m_llLength -= iSectorsRead*RAW_DATA_SIZE;
 			m_nFirstSector = iSectorsRead;
@@ -422,16 +415,16 @@ bool CCDXAStream::LookForMediaSubType()
 			m_subtype = MEDIASUBTYPE_RealMedia;
 
 			return true;
-		} else if (*((DWORD*)&buff[0]) == 'FFIR' && *((DWORD*)&buff[8]) == ' IVA') {
+		} else if ((*(reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>(&buff[0])))) == 'FFIR') && (*(reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>(&buff[8])))) == ' IVA')) {
 			m_llPosition = 0;
-			m_llLength = std::min(m_llLength, (LONGLONG)(*((DWORD*)&buff[4])+8));
+			m_llLength = std::min(m_llLength, static_cast<LONGLONG>((*(reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>(&buff[4]))))+8)));
 			m_nFirstSector = iSectorsRead;
 
 			m_subtype = MEDIASUBTYPE_Avi;
 
 			return true;
-		} else if (*((DWORD*)&buff[4]) == 'voom' || *((DWORD*)&buff[4]) == 'tadm'
-				   || *((DWORD*)&buff[4]) == 'pytf' && *((DWORD*)&buff[8]) == 'mosi' && *((DWORD*)&buff[16]) == '14pm') {
+		} else if ((*(reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>(&buff[4])))) == 'voom') || (*(reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>(&buff[4])))) == 'tadm')
+				   || ((*(reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>(&buff[4])))) == 'pytf') && (*(reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>(&buff[8])))) == 'mosi') && (*(reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>(&buff[16])))) == '14pm'))) {
 			m_llPosition = 0;
 			m_llLength -= iSectorsRead*RAW_DATA_SIZE;
 			m_nFirstSector = iSectorsRead;
@@ -445,47 +438,47 @@ bool CCDXAStream::LookForMediaSubType()
 	m_llPosition = 0;
 
 	CRegKey majorkey;
-	CStringW majortype = L"\\Media Type\\{e436eb83-524f-11ce-9f53-0020af0ba770}";
+	const CStringW majortype{ L"\\Media Type\\{e436eb83-524f-11ce-9f53-0020af0ba770}" };
 	if (ERROR_SUCCESS == majorkey.Open(HKEY_CLASSES_ROOT, majortype, KEY_READ)) {
-		WCHAR subtype[256];
-		DWORD len = 256;
-		for (int i = 0; ERROR_SUCCESS == majorkey.EnumKey(i, subtype, &len); i++, len = 256) {
+		std::array<WCHAR, 256U> subtype{};
+		DWORD len{ 256U };
+		for (int i{ 0 }; ERROR_SUCCESS == majorkey.EnumKey(i, subtype.data(), &len); ++i, len = 256) {
 			CRegKey subkey;
-			if (ERROR_SUCCESS != subkey.Open(HKEY_CLASSES_ROOT, majortype + L"\\" + subtype, KEY_READ)) {
+			if (ERROR_SUCCESS != subkey.Open(HKEY_CLASSES_ROOT, majortype + L"\\" + subtype.data(), KEY_READ)) {
 				continue;
 			}
 
-			for (int j = 0; true; j++) {
-				WCHAR number[10];
-				swprintf_s(number, std::size(number), L"%d", j);
+			for (int j{ 0 }; true; ++j) {
+				std::array<WCHAR, 10U> number{};
+				::swprintf_s(number.data(), std::size(number), L"%d", j);
 
-				WCHAR pattern[256];
-				ULONG len = 256;
-				if (ERROR_SUCCESS != subkey.QueryStringValue(number, pattern, &len)) {
+				std::array<WCHAR, 256U> pattern{};
+				ULONG len{ 256U };
+				if (ERROR_SUCCESS != subkey.QueryStringValue(number.data(), pattern.data(), &len)) {
 					break;
 				}
 
-				CStringW p = pattern;
+				CStringW p{ pattern.data() };
 				p += ',';
 
-				__int64 offset = 0;
-				DWORD cb = 0;
+				__int64 offset{ 0 };
+				DWORD cb{ 0U };
 				std::vector<BYTE> mask, val;
 
-				int nMatches = 0, nTries = 0;
+				int nMatches{ 0 }, nTries{ 0 };
 
-				for (int k = 0, l; nTries >= 0 && (l = p.Find(',', k)) >= 0; k = l+1, nTries++) {
-					CStringW s = p.Mid(k, l-k);
+				for (int k{ 0 }, l; (nTries >= 0) && ((l = p.Find(',', k)) >= 0); k = l+1, ++nTries) {
+					const CStringW s{ p.Mid(k, l-k) };
 					DLog(s);
 
-					WCHAR* end = nullptr;
+					WCHAR* end{ nullptr };
 
 					switch (nTries&3) {
 						case 0:
-							offset = wcstol(s, &end, 10);
+							offset = std::wcstol(s, &end, 10);
 							break;
 						case 1:
-							cb = wcstol(s, &end, 10);
+							cb = std::wcstol(s, &end, 10);
 							break;
 						case 2:
 							CStringToBin(s, mask);
@@ -498,28 +491,28 @@ bool CCDXAStream::LookForMediaSubType()
 							break;
 					}
 
-					if (nTries >= 0 && (nTries&3) == 3) {
-						if (cb > 0 && val.size() > 0 && cb == val.size()) {
-							if (offset >= 0 && S_OK == SetPointer(offset)
-									|| S_OK == SetPointer(m_llLength + offset)) {
-								std::unique_ptr<BYTE[]> pData(new(std::nothrow) BYTE[cb]);
+					if ((nTries >= 0) && ((nTries&3) == 3)) {
+						if ((cb > 0) && (val.size() > 0U) && (cb == val.size())) {
+							if (((offset >= 0) && (S_OK == SetPointer(offset)))
+									|| (S_OK == SetPointer(m_llLength + offset))) {
+								const std::unique_ptr<BYTE[]> pData{new(std::nothrow) BYTE[cb]};
 								if (!pData) {
-									DWORD BytesRead = 0;
-									if (S_OK == Read(pData.get(), cb, 1, &BytesRead) && cb == BytesRead) {
+									DWORD BytesRead{ 0U };
+									if ((S_OK == Read(pData.get(), cb, 1, &BytesRead)) && (cb == BytesRead)) {
 										if (mask.size() < cb) {
-											size_t x = mask.size();
+											std::size_t x{ static_cast<std::size_t>(mask.size()) };
 											mask.resize(cb);
-											for (; x < cb; x++) {
+											for (; x < cb; ++x) {
 												mask[x] = 0xff;
 											}
 										}
 
-										for (unsigned int x = 0; x < cb; x++) {
-											pData[x] &= (BYTE)mask[x];
+										for (unsigned int x{ 0U }; x < cb; ++x) {
+											pData[x] &= static_cast<BYTE>(mask[x]);
 										}
 
-										if (memcmp(pData.get(), val.data(), cb) == 0) {
-											nMatches++;
+										if (std::memcmp(pData.get(), val.data(), cb) == 0) {
+											++nMatches;
 										}
 									}
 								}
@@ -533,8 +526,8 @@ bool CCDXAStream::LookForMediaSubType()
 					}
 				}
 
-				if (nMatches > 0 && nMatches*4 == nTries) {
-					m_subtype = GUIDFromCString(subtype);
+				if ((nMatches > 0) && (nMatches*4 == nTries)) {
+					m_subtype = GUIDFromCString(subtype.data());
 
 					return true;
 				}

@@ -19,6 +19,8 @@
 */
 
 #include "stdafx.h"
+#include <cstdint>
+
 #include "MainFrm.h"
 #include "MediaControls.h"
 #include "Misc.h"
@@ -44,8 +46,7 @@ CMediaControls::~CMediaControls()
 	}
 }
 
-bool CMediaControls::Init(CMainFrame* pMainFrame)
-{
+[[nodiscard]] bool CMediaControls::Init(CMainFrame* const pMainFrame) {
 	if (!SysVersion::IsWin81orLater()) {
 		DLog(L"CMediaControls::Init() : Windows 8.1 or later is required for Media Key Support");
 		return false;
@@ -56,8 +57,8 @@ bool CMediaControls::Init(CMainFrame* pMainFrame)
 	}
 
 	ComPtr<ISystemMediaTransportControlsInterop> pInterop;
-	HRESULT hr = GetActivationFactory(HStringReference(RuntimeClass_Windows_Media_SystemMediaTransportControls).Get(),
-									  pInterop.GetAddressOf());
+	HRESULT hr { GetActivationFactory(HStringReference(RuntimeClass_Windows_Media_SystemMediaTransportControls).Get(),
+									  pInterop.GetAddressOf())};
 	if (FAILED(hr)) {
 		DLog(L"CMediaControls::Init() : GetActivationFactory(ISystemMediaTransportControlsInterop) failed");
 		return false;
@@ -110,9 +111,9 @@ bool CMediaControls::Init(CMainFrame* pMainFrame)
 		return false;
 	}
 
-	auto callbackButtonPressed = Callback<ABI::Windows::Foundation::ITypedEventHandler<SystemMediaTransportControls*, SystemMediaTransportControlsButtonPressedEventArgs*>>(
+	auto callbackButtonPressed { Callback<ABI::Windows::Foundation::ITypedEventHandler<SystemMediaTransportControls*, SystemMediaTransportControlsButtonPressedEventArgs*>>(
 										  [this](ISystemMediaTransportControls*, ISystemMediaTransportControlsButtonPressedEventArgs* pArgs) {
-		HRESULT hr = S_OK;
+		HRESULT hr{ static_cast<HRESULT>(S_OK) };
 		SystemMediaTransportControlsButton mediaButton;
 		if (FAILED(hr = pArgs->get_Button(&mediaButton))) {
 			DLog(L"CMediaControls::Init() : ISystemMediaTransportControls::callback::get_Button() failed");
@@ -121,14 +122,14 @@ bool CMediaControls::Init(CMainFrame* pMainFrame)
 
 		OnButtonPressed(mediaButton);
 		return S_OK;
-	});
+	})};
 	hr = m_pControls->add_ButtonPressed(callbackButtonPressed.Get(), &m_EventRegistrationToken);
 	if (FAILED(hr)) {
 		DLog(L"CMediaControls::Init() : ISystemMediaTransportControls::add_ButtonPressed() failed");
 		return false;
 	}
 
-	BYTE* pData = nullptr;
+	BYTE* pData{ nullptr };
 	UINT size;
 	hr = LoadResourceFile(IDF_MAIN_ICON, &pData, size);
 	if (SUCCEEDED(hr)) {
@@ -141,15 +142,14 @@ bool CMediaControls::Init(CMainFrame* pMainFrame)
 	return true;
 }
 
-bool CMediaControls::Update()
-{
+[[nodiscard]] bool CMediaControls::Update() {
 	if (!m_bInitialized) {
 		return false;
 	}
 
 	if (m_pMainFrame->m_eMediaLoadState == MLS_LOADED) {
-		auto title = m_pMainFrame->GetTitleOrFileNameOrPath();
-		auto author = m_pMainFrame->m_YtDlp.mAuthor;
+		const auto title{ m_pMainFrame->GetTitleOrFileNameOrPath() };
+		auto author{ m_pMainFrame->m_YtDlp.mAuthor };
 		if (m_pMainFrame->m_bAudioOnly) {
 			m_pDisplay->put_Type(MediaPlaybackType::MediaPlaybackType_Music);
 
@@ -161,7 +161,7 @@ bool CMediaControls::Update()
 				for (const auto& pAMMC : m_pMainFrame->m_pAMMC) {
 					if (pAMMC) {
 						CComBSTR bstr;
-						if (SUCCEEDED(pAMMC->get_AuthorName(&bstr)) && bstr.Length()) {
+						if ((SUCCEEDED(pAMMC->get_AuthorName(&bstr))) && bstr.Length()) {
 							author = bstr;
 							break;
 						}
@@ -184,29 +184,29 @@ bool CMediaControls::Update()
 			}
 		}
 
-		constexpr std::array<LPCWSTR, 4> mimeStrings = {
+		constexpr std::array<LPCWSTR, 4> mimeStrings {
 			L"image/jpeg",
 			L"image/jpg",
 			L"image/png",
 			L"image/bmp"
 		};
-		std::vector<uint8_t> imageData;
+		std::vector<std::uint8_t> imageData;
 		BeginEnumFilters(m_pMainFrame->m_pGB, pEF, pBF) {
-			if (CComQIPtr<IDSMResourceBag> pRB = pBF.p) {
-				if (pRB && m_pMainFrame->CheckMainFilter(pBF) && pRB->ResGetCount() > 0) {
-					for (DWORD i = 0; i < pRB->ResGetCount() && imageData.empty(); i++) {
+			if (CComQIPtr<IDSMResourceBag> pRB{ pBF.p }) {
+				if (pRB && (m_pMainFrame->CheckMainFilter(pBF)) && (pRB->ResGetCount() > 0)) {
+					for (DWORD i{ 0U }; (i < pRB->ResGetCount()) && imageData.empty(); ++i) {
 						CComBSTR mime;
-						BYTE* pData = nullptr;
-						DWORD len = 0;
+						BYTE* pData{ nullptr };
+						DWORD len{ 0U };
 						if (SUCCEEDED(pRB->ResGet(i, nullptr, nullptr, &mime, &pData, &len, nullptr))) {
-							CString mimeStr(mime);
+							CString mimeStr{mime};
 							mimeStr.Trim();
 
 							if (std::find(mimeStrings.cbegin(), mimeStrings.cend(), mimeStr) != mimeStrings.cend()) {
 								imageData.insert(imageData.end(), pData, pData + len);
 							}
 
-							CoTaskMemFree(pData);
+							::CoTaskMemFree(pData);
 						}
 					}
 				}
@@ -218,8 +218,8 @@ bool CMediaControls::Update()
 		}
 		EndEnumFilters;
 
-		if (imageData.empty() && m_pMainFrame->m_YtDlp.DownloadThumbnail()) {
-			auto pThumb = m_pMainFrame->m_YtDlp.GetThumbnail();
+		if (imageData.empty() && (m_pMainFrame->m_YtDlp.DownloadThumbnail())) {
+			const auto pThumb{ m_pMainFrame->m_YtDlp.GetThumbnail() };
 			if (pThumb) {
 				imageData.assign(pThumb->data.Data(), pThumb->data.Data() + pThumb->data.Bytes());
 			}
@@ -247,8 +247,7 @@ bool CMediaControls::Update()
 	return UpdateButtons();
 }
 
-bool CMediaControls::UpdateButtons()
-{
+[[nodiscard]] bool CMediaControls::UpdateButtons() {
 	if (!m_bInitialized) {
 		return false;
 	}
@@ -256,7 +255,7 @@ bool CMediaControls::UpdateButtons()
 	if (m_pMainFrame->m_eMediaLoadState == MLS_LOADED) {
 		m_pControls->put_IsEnabled(true);
 
-		auto fs = m_pMainFrame->GetMediaState();
+		const auto fs{ m_pMainFrame->GetMediaState() };
 		switch (fs) {
 			case State_Running:
 				m_pControls->put_PlaybackStatus(ABI::Windows::Media::MediaPlaybackStatus_Playing);
@@ -284,7 +283,7 @@ bool CMediaControls::UpdateButtons()
 				break;
 		}
 
-		const bool bEnabled = m_pMainFrame->IsNavigateSkipEnabled();
+		const bool bEnabled{ static_cast<bool>(m_pMainFrame->IsNavigateSkipEnabled()) };
 		m_pControls->put_IsPreviousEnabled(bEnabled);
 		m_pControls->put_IsNextEnabled(bEnabled);
 	} else {
@@ -295,8 +294,7 @@ bool CMediaControls::UpdateButtons()
 	return true;
 }
 
-void CMediaControls::OnButtonPressed(SystemMediaTransportControlsButton mediaButton)
-{
+void CMediaControls::OnButtonPressed(const SystemMediaTransportControlsButton mediaButton) {
 	switch (mediaButton) {
 		case SystemMediaTransportControlsButton_Play:
 			m_pMainFrame->PostMessageW(WM_COMMAND, ID_PLAY_PLAY);

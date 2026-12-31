@@ -32,9 +32,9 @@
 //
 const double CSubPicQueueImpl::DEFAULT_FPS = 24/1.001;
 
-CSubPicQueueImpl::CSubPicQueueImpl(ISubPicAllocator* pAllocator, HRESULT* phr)
-	: CUnknown(L"CSubPicQueueImpl", nullptr)
-	, m_pAllocator(pAllocator)
+CSubPicQueueImpl::CSubPicQueueImpl(ISubPicAllocator* const pAllocator, HRESULT* const phr)
+	: CUnknown{L"CSubPicQueueImpl", nullptr}
+	, m_pAllocator{pAllocator}
 {
 	if (phr) {
 		*phr = S_OK;
@@ -52,8 +52,7 @@ CSubPicQueueImpl::~CSubPicQueueImpl()
 {
 }
 
-STDMETHODIMP CSubPicQueueImpl::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CSubPicQueueImpl::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	return
 		QI(ISubPicQueue)
 		__super::NonDelegatingQueryInterface(riid, ppv);
@@ -61,8 +60,7 @@ STDMETHODIMP CSubPicQueueImpl::NonDelegatingQueryInterface(REFIID riid, void** p
 
 // ISubPicQueue
 
-STDMETHODIMP CSubPicQueueImpl::SetSubPicProvider(ISubPicProvider* pSubPicProvider)
-{
+[[nodiscard]] STDMETHODIMP CSubPicQueueImpl::SetSubPicProvider(ISubPicProvider* const pSubPicProvider){
 	CAutoLock cAutoLock(&m_csSubPicProvider);
 
 	m_pSubPicProviderWithSharedLock = std::make_shared<SubPicProviderWithSharedLock>(pSubPicProvider);
@@ -72,13 +70,12 @@ STDMETHODIMP CSubPicQueueImpl::SetSubPicProvider(ISubPicProvider* pSubPicProvide
 	return S_OK;
 }
 
-STDMETHODIMP CSubPicQueueImpl::GetSubPicProvider(ISubPicProvider** pSubPicProvider)
-{
+[[nodiscard]] STDMETHODIMP CSubPicQueueImpl::GetSubPicProvider(ISubPicProvider** const pSubPicProvider){
 	CheckPointer(pSubPicProvider, E_POINTER);
 
 	CAutoLock cAutoLock(&m_csSubPicProvider);
 
-	if (m_pSubPicProviderWithSharedLock && m_pSubPicProviderWithSharedLock->pSubPicProvider) {
+	if (m_pSubPicProviderWithSharedLock && (m_pSubPicProviderWithSharedLock->pSubPicProvider)) {
 		*pSubPicProvider = m_pSubPicProviderWithSharedLock->pSubPicProvider;
 		(*pSubPicProvider)->AddRef();
 	}
@@ -86,15 +83,13 @@ STDMETHODIMP CSubPicQueueImpl::GetSubPicProvider(ISubPicProvider** pSubPicProvid
 	return *pSubPicProvider ? S_OK : E_FAIL;
 }
 
-STDMETHODIMP CSubPicQueueImpl::SetFPS(double fps)
-{
+[[nodiscard]] STDMETHODIMP CSubPicQueueImpl::SetFPS(const double fps) {
 	m_fps = fps;
 
 	return S_OK;
 }
 
-STDMETHODIMP CSubPicQueueImpl::SetTime(REFERENCE_TIME rtNow)
-{
+[[nodiscard]] STDMETHODIMP CSubPicQueueImpl::SetTime(const REFERENCE_TIME rtNow) {
 	m_rtNow = rtNow;
 
 	return S_OK;
@@ -102,11 +97,10 @@ STDMETHODIMP CSubPicQueueImpl::SetTime(REFERENCE_TIME rtNow)
 
 // private
 
-HRESULT CSubPicQueueImpl::RenderTo(ISubPic* pSubPic, REFERENCE_TIME rtStart, REFERENCE_TIME rtStop, double fps, BOOL bIsAnimated)
-{
+[[nodiscard]] HRESULT CSubPicQueueImpl::RenderTo(ISubPic* const pSubPic, const REFERENCE_TIME rtStart, const REFERENCE_TIME rtStop, const double fps, const BOOL bIsAnimated){
 	CheckPointer(pSubPic, E_POINTER);
 
-	HRESULT hr = E_FAIL;
+	HRESULT hr{ static_cast<HRESULT>(E_FAIL) };
 
 	CComPtr<ISubPicProvider> pSubPicProvider;
 	if (FAILED(GetSubPicProvider(&pSubPicProvider)) || !pSubPicProvider) {
@@ -120,8 +114,8 @@ HRESULT CSubPicQueueImpl::RenderTo(ISubPic* pSubPic, REFERENCE_TIME rtStart, REF
 		hr = pSubPic->Lock(spd);
 	}
 	if (SUCCEEDED(hr)) {
-		CRect r(0,0,0,0);
-		REFERENCE_TIME rtRender = rtStart;
+		CRect r{0,0,0,0};
+		REFERENCE_TIME rtRender{ rtStart };
 		if (bIsAnimated) {
 			// This is some sort of hack to avoid rendering the wrong frame
 			// when the start time is slightly mispredicted by the queue
@@ -144,11 +138,11 @@ HRESULT CSubPicQueueImpl::RenderTo(ISubPic* pSubPic, REFERENCE_TIME rtStart, REF
 // CSubPicQueue
 //
 
-CSubPicQueue::CSubPicQueue(int nMaxSubPic, bool bDisableAnim, bool bAllowDropSubPic, ISubPicAllocator* pAllocator, HRESULT* phr)
-	: CSubPicQueueImpl(pAllocator, phr)
-	, m_nMaxSubPic(nMaxSubPic)
-	, m_bDisableAnim(bDisableAnim)
-	, m_bAllowDropSubPic(bAllowDropSubPic)
+CSubPicQueue::CSubPicQueue(const int nMaxSubPic, const bool bDisableAnim, const bool bAllowDropSubPic, ISubPicAllocator* const pAllocator, HRESULT* const phr)
+	: CSubPicQueueImpl{pAllocator, phr}
+	, m_nMaxSubPic{nMaxSubPic}
+	, m_bDisableAnim{bDisableAnim}
+	, m_bAllowDropSubPic{bAllowDropSubPic}
 {
 	if (phr && FAILED(*phr)) {
 		return;
@@ -173,9 +167,8 @@ CSubPicQueue::~CSubPicQueue()
 
 // ISubPicQueue
 
-STDMETHODIMP CSubPicQueue::SetFPS(double fps)
-{
-	HRESULT hr = __super::SetFPS(fps);
+[[nodiscard]] STDMETHODIMP CSubPicQueue::SetFPS(const double fps) {
+	const HRESULT hr{ static_cast<HRESULT>(__super::SetFPS(fps)) };
 	if (FAILED(hr)) {
 		return hr;
 	}
@@ -187,15 +180,14 @@ STDMETHODIMP CSubPicQueue::SetFPS(double fps)
 	return S_OK;
 }
 
-STDMETHODIMP CSubPicQueue::SetTime(REFERENCE_TIME rtNow)
-{
-	HRESULT hr = __super::SetTime(rtNow);
+[[nodiscard]] STDMETHODIMP CSubPicQueue::SetTime(const REFERENCE_TIME rtNow) {
+	const HRESULT hr{ static_cast<HRESULT>(__super::SetTime(rtNow)) };
 	if (FAILED(hr)) {
 		return hr;
 	}
 
 	// We want the queue to stay sorted so if we seek in the past, we invalidate
-	if (m_rtNowLast >= 0 && m_rtNowLast - m_rtNow >= m_rtTimePerFrame) {
+	if ((m_rtNowLast >= 0) && (m_rtNowLast - m_rtNow >= m_rtTimePerFrame)) {
 		Invalidate(m_rtNow);
 	}
 
@@ -206,12 +198,11 @@ STDMETHODIMP CSubPicQueue::SetTime(REFERENCE_TIME rtNow)
 	return S_OK;
 }
 
-STDMETHODIMP CSubPicQueue::Invalidate(REFERENCE_TIME rtInvalidate)
-{
+[[nodiscard]] STDMETHODIMP CSubPicQueue::Invalidate(const REFERENCE_TIME rtInvalidate) {
 	std::unique_lock<std::mutex> lock(m_mutexQueue);
 
 #if SUBPIC_TRACE_LEVEL > 0
-	DLog(L"Invalidate: %f", double(rtInvalidate) / 10000000.0);
+	DLog(L"Invalidate: %f", static_cast<double>(rtInvalidate) / 10000000.0);
 #endif
 
 	m_bInvalidate = true;
@@ -220,24 +211,24 @@ STDMETHODIMP CSubPicQueue::Invalidate(REFERENCE_TIME rtInvalidate)
 
 	{
 		std::lock_guard<std::mutex> lock(m_mutexSubpic);
-		if (m_pSubPic && m_pSubPic->GetStop() > rtInvalidate) {
+		if (m_pSubPic && (m_pSubPic->GetStop() > rtInvalidate)) {
 			m_pSubPic.Release();
 		}
 	}
 
-	while (m_queue.size() && m_queue.back()->GetStop() > rtInvalidate) {
+	while (m_queue.size() && (m_queue.back()->GetStop() > rtInvalidate)) {
 #if SUBPIC_TRACE_LEVEL > 2
-		const CComPtr<ISubPic>& pSubPic = m_queue.back();
-		REFERENCE_TIME rtStart = pSubPic->GetStart();
-		REFERENCE_TIME rtStop = pSubPic->GetStop();
-		REFERENCE_TIME rtSegmentStop = pSubPic->GetSegmentStop();
-		DLog(L"  %f -> %f -> %f", double(rtStart) / 10000000.0, double(rtStop) / 10000000.0, double(rtSegmentStop) / 10000000.0);
+		const CComPtr<ISubPic>& pSubPic{ m_queue.back() };
+		const REFERENCE_TIME rtStart{ pSubPic->GetStart() };
+		const REFERENCE_TIME rtStop{ pSubPic->GetStop() };
+		const REFERENCE_TIME rtSegmentStop{ pSubPic->GetSegmentStop() };
+		DLog(L"  %f -> %f -> %f", static_cast<double>(rtStart) / 10000000.0, static_cast<double>(rtStop) / 10000000.0, static_cast<double>(rtSegmentStop) / 10000000.0);
 #endif
 		m_queue.pop_back();
 	}
 
 	// If we invalidate in the past, always give the queue a chance to re-render the modified subtitles
-	if (rtInvalidate >= 0 && rtInvalidate < m_rtNow) {
+	if ((rtInvalidate >= 0) && (rtInvalidate < m_rtNow)) {
 		m_rtNow = rtInvalidate;
 	}
 
@@ -248,31 +239,31 @@ STDMETHODIMP CSubPicQueue::Invalidate(REFERENCE_TIME rtInvalidate)
 	return S_OK;
 }
 
-STDMETHODIMP_(bool) CSubPicQueue::LookupSubPic(REFERENCE_TIME rtNow, CComPtr<ISubPic>& ppSubPic)
+STDMETHODIMP_(bool) CSubPicQueue::LookupSubPic(const REFERENCE_TIME rtNow, CComPtr<ISubPic>& ppSubPic)
 {
 	// Old version of LookupSubPic, keep legacy behavior and never try to block
 	return LookupSubPic(rtNow, false, ppSubPic);
 }
 
-STDMETHODIMP_(bool) CSubPicQueue::LookupSubPic(REFERENCE_TIME rtNow, bool bAdviseBlocking, CComPtr<ISubPic>& ppSubPic)
+STDMETHODIMP_(bool) CSubPicQueue::LookupSubPic(const REFERENCE_TIME rtNow, const bool bAdviseBlocking, CComPtr<ISubPic>& ppSubPic)
 {
-	bool bStopSearch = false;
+	bool bStopSearch{ false };
 
 	{
 		std::lock_guard<std::mutex> lock(m_mutexSubpic);
 
 		// See if we can reuse the latest subpic
 		if (m_pSubPic) {
-			REFERENCE_TIME rtSegmentStart = m_pSubPic->GetSegmentStart();
-			REFERENCE_TIME rtSegmentStop = m_pSubPic->GetSegmentStop();
+			const REFERENCE_TIME rtSegmentStart{ m_pSubPic->GetSegmentStart() };
+			const REFERENCE_TIME rtSegmentStop{ m_pSubPic->GetSegmentStop() };
 
-			if (rtSegmentStart <= rtNow && rtNow < rtSegmentStop) {
+			if ((rtSegmentStart <= rtNow) && (rtNow < rtSegmentStop)) {
 				ppSubPic = m_pSubPic;
 
-				REFERENCE_TIME rtStart = m_pSubPic->GetStart();
-				REFERENCE_TIME rtStop = m_pSubPic->GetStop();
+				const REFERENCE_TIME rtStart{ m_pSubPic->GetStart() };
+				const REFERENCE_TIME rtStop{ m_pSubPic->GetStop() };
 
-				if (rtStart <= rtNow && rtNow < rtStop) {
+				if ((rtStart <= rtNow) && (rtNow < rtStop)) {
 #if SUBPIC_TRACE_LEVEL > 2
 					DLog(L"LookupSubPic: Exact match on the latest subpic");
 #endif
@@ -288,7 +279,7 @@ STDMETHODIMP_(bool) CSubPicQueue::LookupSubPic(REFERENCE_TIME rtNow, bool bAdvis
 		}
 	}
 
-	bool bTryBlocking = bAdviseBlocking || !m_bAllowDropSubPic;
+	bool bTryBlocking{ static_cast<bool>(bAdviseBlocking || !m_bAllowDropSubPic) };
 	while (!bStopSearch) {
 		// Look for the subpic in the queue
 		{
@@ -299,8 +290,8 @@ STDMETHODIMP_(bool) CSubPicQueue::LookupSubPic(REFERENCE_TIME rtNow, bool bAdvis
 #endif
 
 			while (m_queue.size() && !bStopSearch) {
-				const CComPtr<ISubPic>& pSubPic = m_queue.front();
-				REFERENCE_TIME rtSegmentStart = pSubPic->GetSegmentStart();
+				const CComPtr<ISubPic>& pSubPic{ m_queue.front() };
+				const REFERENCE_TIME rtSegmentStart{ pSubPic->GetSegmentStart() };
 
 				if (rtSegmentStart > rtNow) {
 #if SUBPIC_TRACE_LEVEL > 2
@@ -308,19 +299,19 @@ STDMETHODIMP_(bool) CSubPicQueue::LookupSubPic(REFERENCE_TIME rtNow, bool bAdvis
 #endif
 					bStopSearch = true;
 				} else { // rtSegmentStart <= rtNow
-					bool bRemoveFromQueue = true;
-					REFERENCE_TIME rtStart = pSubPic->GetStart();
-					REFERENCE_TIME rtStop = pSubPic->GetStop();
-					REFERENCE_TIME rtSegmentStop = pSubPic->GetSegmentStop();
+					bool bRemoveFromQueue{ true };
+					const REFERENCE_TIME rtStart{ pSubPic->GetStart() };
+					const REFERENCE_TIME rtStop{ pSubPic->GetStop() };
+					const REFERENCE_TIME rtSegmentStop{ pSubPic->GetSegmentStop() };
 
 					if (rtSegmentStop <= rtNow) {
 #if SUBPIC_TRACE_LEVEL > 2
 						DLog(L"Removing old subpic (rtNow=%f): %f -> %f -> %f",
-							  double(rtNow) / 10000000.0, double(rtStart) / 10000000.0,
-							  double(rtStop) / 10000000.0, double(rtSegmentStop) / 10000000.0);
+							  static_cast<double>(rtNow) / 10000000.0, static_cast<double>(rtStart) / 10000000.0,
+							  static_cast<double>(rtStop) / 10000000.0, static_cast<double>(rtSegmentStop) / 10000000.0);
 #endif
 					} else { // rtNow < rtSegmentStop
-						if (rtStart <= rtNow && rtNow < rtStop) {
+						if ((rtStart <= rtNow) && (rtNow < rtStop)) {
 #if SUBPIC_TRACE_LEVEL > 2
 							DLog(L"Exact match found in the queue");
 #endif
@@ -330,7 +321,7 @@ STDMETHODIMP_(bool) CSubPicQueue::LookupSubPic(REFERENCE_TIME rtNow, bool bAdvis
 							// Reuse old subpic
 							ppSubPic = pSubPic;
 						} else { // rtNow < rtStart
-							if (!ppSubPic || ppSubPic->GetStop() <= rtNow) {
+							if (!ppSubPic || (ppSubPic->GetStop() <= rtNow)) {
 								// Should be really rare that we use a subpic in advance
 								// unless we mispredicted the timing slightly
 								ppSubPic = pSubPic;
@@ -356,14 +347,14 @@ STDMETHODIMP_(bool) CSubPicQueue::LookupSubPic(REFERENCE_TIME rtNow, bool bAdvis
 			bTryBlocking = false;
 			bStopSearch = true;
 
-			auto pSubPicProviderWithSharedLock = GetSubPicProviderWithSharedLock();
-			if (pSubPicProviderWithSharedLock && SUCCEEDED(pSubPicProviderWithSharedLock->Lock())) {
-				auto& pSubPicProvider = pSubPicProviderWithSharedLock->pSubPicProvider;
-				double fps = m_fps;
-				if (POSITION pos = pSubPicProvider->GetStartPosition(rtNow, fps)) {
-					REFERENCE_TIME rtStart = pSubPicProvider->GetStart(pos, fps);
-					REFERENCE_TIME rtStop = pSubPicProvider->GetStop(pos, fps);
-					if (rtStart <= rtNow && rtNow < rtStop) {
+			const auto pSubPicProviderWithSharedLock{ GetSubPicProviderWithSharedLock() };
+			if (pSubPicProviderWithSharedLock && (SUCCEEDED(pSubPicProviderWithSharedLock->Lock()))) {
+				auto& pSubPicProvider{ pSubPicProviderWithSharedLock->pSubPicProvider };
+				const double fps{ static_cast<double>(m_fps) };
+				if (POSITION pos{ pSubPicProvider->GetStartPosition(rtNow, fps) }) {
+					const REFERENCE_TIME rtStart{ pSubPicProvider->GetStart(pos, fps) };
+					const REFERENCE_TIME rtStop{ pSubPicProvider->GetStop(pos, fps) };
+					if ((rtStart <= rtNow) && (rtNow < rtStop)) {
 						bStopSearch = false;
 					}
 				}
@@ -372,12 +363,12 @@ STDMETHODIMP_(bool) CSubPicQueue::LookupSubPic(REFERENCE_TIME rtNow, bool bAdvis
 				if (!bStopSearch) {
 					std::unique_lock<std::mutex> lock(m_mutexQueue);
 
-					auto queueReady = [this, rtNow]() {
-						return ((int)m_queue.size() == m_nMaxSubPic)
-							   || (m_queue.size() && m_queue.back()->GetStop() > rtNow);
-					};
+					auto queueReady { [this, rtNow]() {
+						return (static_cast<int>(m_queue.size()) == m_nMaxSubPic)
+							   || (m_queue.size() && (m_queue.back()->GetStop() > rtNow));
+					}};
 
-					auto duration = bAdviseBlocking ? std::chrono::milliseconds(m_rtTimePerFrame / 10000) : std::chrono::seconds(1);
+					const auto duration{ bAdviseBlocking ? std::chrono::milliseconds(m_rtTimePerFrame / 10000) : std::chrono::seconds(1) };
 					m_condQueueReady.wait_for(lock, duration, queueReady);
 				}
 			}
@@ -392,29 +383,28 @@ STDMETHODIMP_(bool) CSubPicQueue::LookupSubPic(REFERENCE_TIME rtNow, bool bAdvis
 		m_pSubPic = ppSubPic;
 
 #if SUBPIC_TRACE_LEVEL > 0
-		REFERENCE_TIME rtStart = ppSubPic->GetStart();
-		REFERENCE_TIME rtStop = ppSubPic->GetStart();
-		REFERENCE_TIME rtSegmentStop = ppSubPic->GetSegmentStop();
+		const REFERENCE_TIME rtStart{ ppSubPic->GetStart() };
+		const REFERENCE_TIME rtStop{ ppSubPic->GetStart() };
+		const REFERENCE_TIME rtSegmentStop{ ppSubPic->GetSegmentStop() };
 		CRect r;
 		ppSubPic->GetDirtyRect(&r);
 		DLog(L"Display at %f: %f -> %f -> %f (%dx%d)",
-			  double(rtNow) / 10000000.0, double(rtStart) / 10000000.0, double(rtStop) / 10000000.0, double(rtSegmentStop) / 10000000.0,
+			  static_cast<double>(rtNow) / 10000000.0, static_cast<double>(rtStart) / 10000000.0, static_cast<double>(rtStop) / 10000000.0, static_cast<double>(rtSegmentStop) / 10000000.0,
 			  r.Width(), r.Height());
 #endif
 	} else {
 #if SUBPIC_TRACE_LEVEL > 1
-		DLog(L"No subpicture to display at %f", double(rtNow) / 10000000.0);
+		DLog(L"No subpicture to display at %f", static_cast<double>(rtNow) / 10000000.0);
 #endif
 	}
 
 	return !!ppSubPic;
 }
 
-STDMETHODIMP CSubPicQueue::GetStats(int& nSubPics, REFERENCE_TIME& rtNow, REFERENCE_TIME& rtStart, REFERENCE_TIME& rtStop)
-{
+[[nodiscard]] STDMETHODIMP CSubPicQueue::GetStats(int& nSubPics, REFERENCE_TIME& rtNow, REFERENCE_TIME& rtStart, REFERENCE_TIME& rtStop) {
 	std::lock_guard<std::mutex> lock(m_mutexQueue);
 
-	nSubPics = (int)m_queue.size();
+	nSubPics = static_cast<int>(m_queue.size());
 	rtNow = m_rtNow;
 	if (nSubPics) {
 		rtStart = m_queue.front()->GetStart();
@@ -426,14 +416,13 @@ STDMETHODIMP CSubPicQueue::GetStats(int& nSubPics, REFERENCE_TIME& rtNow, REFERE
 	return S_OK;
 }
 
-STDMETHODIMP CSubPicQueue::GetStats(int nSubPic, REFERENCE_TIME& rtStart, REFERENCE_TIME& rtStop)
-{
+[[nodiscard]] STDMETHODIMP CSubPicQueue::GetStats(const int nSubPic, REFERENCE_TIME& rtStart, REFERENCE_TIME& rtStop) {
 	std::lock_guard<std::mutex> lock(m_mutexQueue);
 
-	HRESULT hr = E_INVALIDARG;
+	HRESULT hr{ static_cast<HRESULT>(E_INVALIDARG) };
 
-	if (nSubPic >= 0 && nSubPic < (int)m_queue.size()) {
-		auto it = m_queue.cbegin();
+	if ((nSubPic >= 0) && (nSubPic < static_cast<int>(m_queue.size()))) {
+		auto it{ m_queue.cbegin() };
 		std::advance(it, nSubPic);
 		rtStart = (*it)->GetStart();
 		rtStop  = (*it)->GetStop();
@@ -447,13 +436,13 @@ STDMETHODIMP CSubPicQueue::GetStats(int nSubPic, REFERENCE_TIME& rtStart, REFERE
 
 // private
 
-bool CSubPicQueue::EnqueueSubPic(CComPtr<ISubPic>& pSubPic, bool bBlocking)
+bool CSubPicQueue::EnqueueSubPic(CComPtr<ISubPic>& pSubPic, const bool bBlocking)
 {
-	auto canAddToQueue = [this]() {
-		return (int)m_queue.size() < m_nMaxSubPic;
-	};
+	auto canAddToQueue { [this]() {
+		return static_cast<int>(m_queue.size()) < m_nMaxSubPic;
+	}};
 
-	bool bAdded = false;
+	bool bAdded{ false };
 
 	std::unique_lock<std::mutex> lock(m_mutexQueue);
 	if (bBlocking) {
@@ -462,7 +451,7 @@ bool CSubPicQueue::EnqueueSubPic(CComPtr<ISubPic>& pSubPic, bool bBlocking)
 	}
 
 	if (canAddToQueue()) {
-		if (m_bInvalidate && pSubPic->GetStop() > m_rtInvalidate) {
+		if (m_bInvalidate && (pSubPic->GetStop() > m_rtInvalidate)) {
 #if SUBPIC_TRACE_LEVEL > 1
 			DLog(L"Subtitle Renderer Thread: Dropping rendered subpic because of invalidation");
 #endif
@@ -478,9 +467,8 @@ bool CSubPicQueue::EnqueueSubPic(CComPtr<ISubPic>& pSubPic, bool bBlocking)
 	return bAdded;
 }
 
-REFERENCE_TIME CSubPicQueue::GetCurrentRenderingTime()
-{
-	REFERENCE_TIME rtNow = -1;
+[[nodiscard]] REFERENCE_TIME CSubPicQueue::GetCurrentRenderingTime() {
+	REFERENCE_TIME rtNow{ -1 };
 
 	{
 		std::lock_guard<std::mutex> lock(m_mutexQueue);
@@ -495,13 +483,12 @@ REFERENCE_TIME CSubPicQueue::GetCurrentRenderingTime()
 
 // overrides
 
-DWORD CSubPicQueue::ThreadProc()
-{
-	bool bDisableAnim = m_bDisableAnim;
-	SetThreadName(DWORD(-1), "Subtitle Renderer Thread");
-	SetThreadPriority(m_hThread, bDisableAnim ? THREAD_PRIORITY_LOWEST : THREAD_PRIORITY_ABOVE_NORMAL);
+[[nodiscard]] DWORD CSubPicQueue::ThreadProc() {
+	const bool bDisableAnim{ static_cast<bool>(m_bDisableAnim) };
+	SetThreadName(static_cast<DWORD>(-1), "Subtitle Renderer Thread");
+	::SetThreadPriority(m_hThread, bDisableAnim ? THREAD_PRIORITY_LOWEST : THREAD_PRIORITY_ABOVE_NORMAL);
 
-	bool bWaitForEvent = false;
+	bool bWaitForEvent{ false };
 	for (; !m_bExitThread;) {
 		// When we have nothing to render, we just wait a bit
 		if (bWaitForEvent) {
@@ -509,24 +496,24 @@ DWORD CSubPicQueue::ThreadProc()
 			m_runQueueEvent.Wait();
 		}
 
-		auto pSubPicProviderWithSharedLock = GetSubPicProviderWithSharedLock();
-		if (pSubPicProviderWithSharedLock && SUCCEEDED(pSubPicProviderWithSharedLock->Lock())) {
-			auto& pSubPicProvider = pSubPicProviderWithSharedLock->pSubPicProvider;
-			double fps = m_fps;
-			REFERENCE_TIME rtTimePerFrame = m_rtTimePerFrame;
+		const auto pSubPicProviderWithSharedLock{ GetSubPicProviderWithSharedLock() };
+		if (pSubPicProviderWithSharedLock && (SUCCEEDED(pSubPicProviderWithSharedLock->Lock()))) {
+			auto& pSubPicProvider{ pSubPicProviderWithSharedLock->pSubPicProvider };
+			const double fps{ static_cast<double>(m_fps) };
+			const REFERENCE_TIME rtTimePerFrame{ m_rtTimePerFrame };
 			m_bInvalidate = false;
 			CComPtr<ISubPic> pSubPic;
 
-			SUBTITLE_TYPE sType = pSubPicProvider->GetType();
+			SUBTITLE_TYPE sType{ pSubPicProvider->GetType() };
 
-			REFERENCE_TIME rtStartRendering = GetCurrentRenderingTime();
-			POSITION pos = pSubPicProvider->GetStartPosition(rtStartRendering, fps);
+			const REFERENCE_TIME rtStartRendering{ GetCurrentRenderingTime() };
+			POSITION pos{ pSubPicProvider->GetStartPosition(rtStartRendering, fps) };
 			if (!pos) {
 				bWaitForEvent = true;
 			}
 			for (; pos; pos = pSubPicProvider->GetNext(pos)) {
-				REFERENCE_TIME rtStart = pSubPicProvider->GetStart(pos, fps);
-				REFERENCE_TIME rtStop = pSubPicProvider->GetStop(pos, fps);
+				const REFERENCE_TIME rtStart{ pSubPicProvider->GetStart(pos, fps) };
+				const REFERENCE_TIME rtStop{ pSubPicProvider->GetStop(pos, fps) };
 
 				// We are already one minute ahead, this should be enough
 				if (rtStart >= m_rtNow + 60 * 10000000i64) {
@@ -534,10 +521,10 @@ DWORD CSubPicQueue::ThreadProc()
 					break;
 				}
 
-				REFERENCE_TIME rtCurrent = std::max(rtStart, rtStartRendering);
-				if (rtCurrent > m_rtNow && rtTimePerFrame <= rtStop - rtStart) {
+				REFERENCE_TIME rtCurrent{ std::max(rtStart, rtStartRendering) };
+				if ((rtCurrent > m_rtNow) && (rtTimePerFrame <= rtStop - rtStart)) {
 					// Round current time to the next estimated video frame timing
-					REFERENCE_TIME rtCurrentRounded = (rtCurrent / rtTimePerFrame) * rtTimePerFrame;
+					const REFERENCE_TIME rtCurrentRounded{ (rtCurrent / rtTimePerFrame) * rtTimePerFrame };
 					if (rtCurrentRounded < rtCurrent) {
 						rtCurrent = rtCurrentRounded + rtTimePerFrame;
 					}
@@ -547,8 +534,8 @@ DWORD CSubPicQueue::ThreadProc()
 
 				// Check that we aren't late already...
 				if (rtCurrent < rtStop) {
-					bool bIsAnimated = pSubPicProvider->IsAnimated(pos) && !bDisableAnim;
-					bool bStopRendering = false;
+					const bool bIsAnimated{ static_cast<bool>(pSubPicProvider->IsAnimated(pos) && !bDisableAnim) };
+					bool bStopRendering{ false };
 
 					while (rtCurrent < rtStop) {
 						SIZE	maxTextureSize, virtualSize;
@@ -602,14 +589,14 @@ DWORD CSubPicQueue::ThreadProc()
 						CRect r;
 						pStatic->GetDirtyRect(&r);
 						DLog(L"Subtitle Renderer Thread: Render %f -> %f -> %f -> %f (%dx%d)",
-							  double(rtStart) / 10000000.0, double(pStatic->GetStart()) / 10000000.0,
-							  double(pStatic->GetStop()) / 10000000.0, double(rtStop) / 10000000.0,
+							  static_cast<double>(rtStart) / 10000000.0, static_cast<double>(pStatic->GetStart()) / 10000000.0,
+							  static_cast<double>(pStatic->GetStop()) / 10000000.0, static_cast<double>(rtStop) / 10000000.0,
 							  r.Width(), r.Height());
 #endif
 
 						pSubPic.Release();
-						if (FAILED(m_pAllocator->AllocDynamic(&pSubPic))
-								|| FAILED(pStatic->CopyTo(pSubPic))) {
+						if ((FAILED(m_pAllocator->AllocDynamic(&pSubPic)))
+								|| (FAILED(pStatic->CopyTo(pSubPic)))) {
 							break;
 						}
 
@@ -662,9 +649,9 @@ DWORD CSubPicQueue::ThreadProc()
 // CSubPicQueueNoThread
 //
 
-CSubPicQueueNoThread::CSubPicQueueNoThread(bool bDisableAnim, ISubPicAllocator* pAllocator, HRESULT* phr)
-	: CSubPicQueueImpl(pAllocator, phr)
-	, m_bDisableAnim(bDisableAnim)
+CSubPicQueueNoThread::CSubPicQueueNoThread(const bool bDisableAnim, ISubPicAllocator* const pAllocator, HRESULT* const phr)
+	: CSubPicQueueImpl{pAllocator, phr}
+	, m_bDisableAnim{bDisableAnim}
 {
 }
 
@@ -674,24 +661,23 @@ CSubPicQueueNoThread::~CSubPicQueueNoThread()
 
 // ISubPicQueue
 
-STDMETHODIMP CSubPicQueueNoThread::Invalidate(REFERENCE_TIME rtInvalidate)
-{
+[[nodiscard]] STDMETHODIMP CSubPicQueueNoThread::Invalidate(const REFERENCE_TIME rtInvalidate) {
 	CAutoLock cQueueLock(&m_csLock);
 
-	if (m_pSubPic && m_pSubPic->GetStop() > rtInvalidate) {
+	if (m_pSubPic && (m_pSubPic->GetStop() > rtInvalidate)) {
 		m_pSubPic.Release();
 	}
 
 	return S_OK;
 }
 
-STDMETHODIMP_(bool) CSubPicQueueNoThread::LookupSubPic(REFERENCE_TIME rtNow, CComPtr<ISubPic>& ppSubPic)
+STDMETHODIMP_(bool) CSubPicQueueNoThread::LookupSubPic(const REFERENCE_TIME rtNow, CComPtr<ISubPic>& ppSubPic)
 {
 	// CSubPicQueueNoThread is always blocking so bAdviseBlocking doesn't matter anyway
 	return LookupSubPic(rtNow, true, ppSubPic);
 }
 
-STDMETHODIMP_(bool) CSubPicQueueNoThread::LookupSubPic(REFERENCE_TIME rtNow, bool /*bAdviseBlocking*/, CComPtr<ISubPic>& ppSubPic)
+STDMETHODIMP_(bool) CSubPicQueueNoThread::LookupSubPic(const REFERENCE_TIME rtNow, [[maybe_unused]] const bool bAdviseBlocking, CComPtr<ISubPic>& ppSubPic)
 {
 	// CSubPicQueueNoThread is always blocking so we ignore bAdviseBlocking
 
@@ -703,19 +689,19 @@ STDMETHODIMP_(bool) CSubPicQueueNoThread::LookupSubPic(REFERENCE_TIME rtNow, boo
 		pSubPic = m_pSubPic;
 	}
 
-	if (pSubPic && pSubPic->GetStart() <= rtNow && rtNow < pSubPic->GetStop()) {
+	if (pSubPic && (pSubPic->GetStart() <= rtNow) && (rtNow < pSubPic->GetStop())) {
 		ppSubPic = pSubPic;
 	} else {
 		CComPtr<ISubPicProvider> pSubPicProvider;
 		if (SUCCEEDED(GetSubPicProvider(&pSubPicProvider)) && pSubPicProvider
-				&& SUCCEEDED(pSubPicProvider->Lock())) {
-			SUBTITLE_TYPE sType = pSubPicProvider->GetType();
-			double fps = m_fps;
-			POSITION pos = pSubPicProvider->GetStartPosition(rtNow, fps);
+				&& (SUCCEEDED(pSubPicProvider->Lock()))) {
+			SUBTITLE_TYPE sType{ pSubPicProvider->GetType() };
+			const double fps{ static_cast<double>(m_fps) };
+			POSITION pos{ pSubPicProvider->GetStartPosition(rtNow, fps) };
 			if (pos) {
 				REFERENCE_TIME rtStart;
-				REFERENCE_TIME rtStop = pSubPicProvider->GetStop(pos, fps);
-				bool bAnimated = pSubPicProvider->IsAnimated(pos) && !m_bDisableAnim;
+				REFERENCE_TIME rtStop{ pSubPicProvider->GetStop(pos, fps) };
+				const bool bAnimated{ static_cast<bool>(pSubPicProvider->IsAnimated(pos) && !m_bDisableAnim) };
 
 				// Special case for subtitles with unknown end time
 				if (rtStop == ISubPicProvider::UNKNOWN_TIME) {
@@ -730,8 +716,8 @@ STDMETHODIMP_(bool) CSubPicQueueNoThread::LookupSubPic(REFERENCE_TIME rtNow, boo
 					rtStart = pSubPicProvider->GetStart(pos, fps);
 				}
 
-				if (rtStart <= rtNow && rtNow < rtStop) {
-					bool	bAllocSubPic = !pSubPic;
+				if ((rtStart <= rtNow) && (rtNow < rtStop)) {
+					bool bAllocSubPic{ static_cast<bool>(!pSubPic) };
 					SIZE	maxTextureSize, virtualSize;
 					POINT   virtualTopLeft;
 					HRESULT hr;
@@ -740,7 +726,7 @@ STDMETHODIMP_(bool) CSubPicQueueNoThread::LookupSubPic(REFERENCE_TIME rtNow, boo
 						if (!bAllocSubPic) {
 							// Ensure the previously allocated subpic is big enough to hold the subtitle to be rendered
 							SIZE maxSize;
-							bAllocSubPic = FAILED(pSubPic->GetMaxSize(&maxSize)) || maxSize.cx < maxTextureSize.cx || maxSize.cy < maxTextureSize.cy;
+							bAllocSubPic = FAILED(pSubPic->GetMaxSize(&maxSize)) || (maxSize.cx < maxTextureSize.cx) || (maxSize.cy < maxTextureSize.cy);
 						}
 					}
 
@@ -758,9 +744,9 @@ STDMETHODIMP_(bool) CSubPicQueueNoThread::LookupSubPic(REFERENCE_TIME rtNow, boo
 
 					if (m_pAllocator->IsDynamicWriteOnly()) {
 						CComPtr<ISubPic> pStatic;
-						if (SUCCEEDED(m_pAllocator->GetStatic(&pStatic))
+						if ((SUCCEEDED(m_pAllocator->GetStatic(&pStatic)))
 								&& SUCCEEDED(RenderTo(pStatic, rtStart, rtStop, fps, bAnimated))
-								&& SUCCEEDED(pStatic->CopyTo(pSubPic))) {
+								&& (SUCCEEDED(pStatic->CopyTo(pSubPic)))) {
 							ppSubPic = pSubPic;
 						}
 					} else {
@@ -786,8 +772,7 @@ STDMETHODIMP_(bool) CSubPicQueueNoThread::LookupSubPic(REFERENCE_TIME rtNow, boo
 	return !!ppSubPic;
 }
 
-STDMETHODIMP CSubPicQueueNoThread::GetStats(int& nSubPics, REFERENCE_TIME& rtNow, REFERENCE_TIME& rtStart, REFERENCE_TIME& rtStop)
-{
+[[nodiscard]] STDMETHODIMP CSubPicQueueNoThread::GetStats(int& nSubPics, REFERENCE_TIME& rtNow, REFERENCE_TIME& rtStart, REFERENCE_TIME& rtStop) {
 	CAutoLock cAutoLock(&m_csLock);
 
 	rtNow = m_rtNow;
@@ -804,11 +789,10 @@ STDMETHODIMP CSubPicQueueNoThread::GetStats(int& nSubPics, REFERENCE_TIME& rtNow
 	return S_OK;
 }
 
-STDMETHODIMP CSubPicQueueNoThread::GetStats(int nSubPic, REFERENCE_TIME& rtStart, REFERENCE_TIME& rtStop)
-{
+[[nodiscard]] STDMETHODIMP CSubPicQueueNoThread::GetStats(const int nSubPic, REFERENCE_TIME& rtStart, REFERENCE_TIME& rtStop) {
 	CAutoLock cAutoLock(&m_csLock);
 
-	if (!m_pSubPic || nSubPic != 0) {
+	if (!m_pSubPic || (nSubPic != 0)) {
 		return E_INVALIDARG;
 	}
 

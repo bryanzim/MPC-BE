@@ -21,6 +21,10 @@
 
 #pragma once
 
+#include <array>
+#include <cstddef>
+
+
 #include <stdint.h>
 #include "filters/filters/FilterInterfacesImpl.h"
 #include "AudioTools/SampleFormat.h"
@@ -39,8 +43,9 @@
 
 struct ps2_state_t {
 	bool sync;
-	int a[2], b[2];
-	ps2_state_t() {
+	std::array<int, 2U> a{};
+	std::array<int, 2U> b{};
+	explicit ps2_state_t() {
 		reset();
 	}
 	void reset() {
@@ -56,33 +61,34 @@ class __declspec(uuid("3D446B6F-71DE-4437-BE15-8CE47174340F"))
 	, public CExFilterConfigImpl
 	, public ISpecifyPropertyPages2
 {
-	GUID            m_Subtype = GUID_NULL;
+	GUID            m_Subtype{ GUID_NULL };
 	AVCodecID       m_CodecId;
-	SampleFormat    m_InternalSampleFormat = SAMPLE_FMT_NONE;
+	SampleFormat    m_InternalSampleFormat{ SAMPLE_FMT_NONE };
 
 	// settings
 	CCritSec        m_csProps;
 #ifdef REGISTER_FILTER
-	bool            m_bSampleFmt[sfcount] = {};
+	std::array<bool, sfcount> m_bSampleFmt{};
 #endif
-	bool            m_bAVSync = true;
-	bool            m_bDRC    = false;
+	bool            m_bAVSync{ true };
+	bool            m_bDRC{ false };
 
-	bool            m_bSPDIF[etcount] = {};
+	std::array<bool, etcount> m_bSPDIF{};
 
 	CPaddedBuffer   m_buff;
 	CPaddedBuffer   m_buffRA;
 
-	REFERENCE_TIME  m_rtStart = 0;
-	double          m_dStartOffset = 0.0;
+	REFERENCE_TIME  m_rtStart{ 0 };
+	double          m_dStartOffset{ 0.0 };
 
-	BOOL            m_bDiscontinuity = FALSE;
-	BOOL            m_bResync        = FALSE;
-	BOOL            m_bResyncTimestamp = FALSE;
+	BOOL            m_bDiscontinuity{ static_cast<BOOL>(FALSE) };
+	BOOL            m_bResync{ static_cast<BOOL>(FALSE) };
+	BOOL            m_bResyncTimestamp{ static_cast<BOOL>(FALSE) };
 
 	ps2_state_t     m_ps2_state;
 
-	struct {
+	struct hdmi_bitstream_t {
+		explicit hdmi_bitstream_t() = default;
 		std::vector<BYTE> buf;
 		int  size;
 		int  count;
@@ -96,8 +102,8 @@ class __declspec(uuid("3D446B6F-71DE-4437-BE15-8CE47174340F"))
 			int samples;
 			int samplerate;
 
-			bool Ready() const {
-				return repeat > 0 && repeat == count;
+			[[nodiscard]] bool Ready() const   {
+				return (repeat > 0) && (repeat == count);
 			}
 		} EAC3State;
 
@@ -107,37 +113,36 @@ class __declspec(uuid("3D446B6F-71DE-4437-BE15-8CE47174340F"))
 			CPackerMAT packerMAT;
 		} TrueHDMATState;
 
-		void Clear()
-		{
+		void Clear() {
 			size = 0;
 			count = 0;
-			EAC3State = {};
+			EAC3State = std::remove_reference_t<decltype(EAC3State)>{};
 
 			TrueHDMATState.sync = false;
 			TrueHDMATState.packerMAT.Clear();
 		}
-	} m_hdmi_bitstream = {};
+	} m_hdmi_bitstream{};
 
 	CFFAudioDecoder   m_FFAudioDec;
 	std::vector<BYTE> m_FFAudioDecodedBuffer;
 
-	BOOL            m_bNeedBitstreamCheck = TRUE;
-	BOOL            m_bHasVideo = FALSE;
+	BOOL            m_bNeedBitstreamCheck{ static_cast<BOOL>(TRUE) };
+	BOOL            m_bHasVideo{ static_cast<BOOL>(FALSE) };
 
-	double          m_dRate = 1.0;
+	double          m_dRate{ 1.0 };
 
-	BOOL            m_bFlushing      = FALSE;
-	BOOL            m_bNeedSyncPoint = FALSE;
+	BOOL            m_bFlushing{ static_cast<BOOL>(FALSE) };
+	BOOL            m_bNeedSyncPoint{ static_cast<BOOL>(FALSE) };
 
-	BYTE            m_DTSHDProfile = 0;
+	BYTE            m_DTSHDProfile{ 0U };
 
-	bool            m_bAtmos = false;
+	bool            m_bAtmos{ false };
 
 	REFERENCE_TIME  m_rtStartInput;
 	REFERENCE_TIME  m_rtStopInput;
 	REFERENCE_TIME  m_rtStartInputCache;
 	REFERENCE_TIME  m_rtStopInputCache;
-	BOOL            m_bUpdateTimeCache = TRUE;
+	BOOL            m_bUpdateTimeCache{ static_cast<BOOL>(TRUE) };
 
 	FloatingAverage<REFERENCE_TIME> m_faJitter{50};
 	REFERENCE_TIME m_JitterLimit;
@@ -149,9 +154,9 @@ class __declspec(uuid("3D446B6F-71DE-4437-BE15-8CE47174340F"))
 		DTSHD,
 		BTCOUNT
 	};
-	bool m_bBitstreamSupported[BTCOUNT] = {};
-	bool m_bSPDIFForce48K = false;
-	bool m_bFallBackToPCM = false;
+	std::array<bool, BTCOUNT> m_bBitstreamSupported{};
+	bool m_bSPDIFForce48K{ false };
+	bool m_bFallBackToPCM{ false };
 
 	void UpdateCacheTimeStamp();
 	void ClearCacheTimeStamp();
@@ -159,83 +164,83 @@ class __declspec(uuid("3D446B6F-71DE-4437-BE15-8CE47174340F"))
 	CMixer m_Mixer;
 	std::vector<float> m_encbuff;
 	CAC3Encoder m_AC3Enc;
-	HRESULT AC3Encode(const BYTE* pBuff, const size_t size, REFERENCE_TIME rtStartInput, const SampleFormat sfmt, const DWORD nSamplesPerSec, const WORD nChannels, const DWORD dwChannelMask);
+	[[nodiscard]] HRESULT AC3Encode(const BYTE* const pBuff, const std::size_t size, const REFERENCE_TIME rtStartInput, const SampleFormat sfmt, const DWORD nSamplesPerSec, const WORD nChannels, const DWORD dwChannelMask);
 
-	BOOL ProcessBitstream(enum AVCodecID nCodecId, HRESULT& hr, BOOL bEOF = FALSE);
+	[[nodiscard]] BOOL ProcessBitstream(const enum AVCodecID nCodecId, HRESULT& hr, const BOOL bEOF = FALSE);
 
-	HRESULT ProcessFFmpeg(enum AVCodecID nCodecId, BOOL bEOF = FALSE);
+	[[nodiscard]] HRESULT ProcessFFmpeg(const enum AVCodecID nCodecId, const BOOL bEOF = FALSE);
 
-	HRESULT ProcessDvdLPCM();
-	HRESULT ProcessHdmvLPCM();
-	HRESULT ProcessAC3_SPDIF();
-	HRESULT ProcessEAC3_SPDIF(BOOL bEOF = FALSE);
+	[[nodiscard]] HRESULT ProcessDvdLPCM();
+	[[nodiscard]] HRESULT ProcessHdmvLPCM();
+	[[nodiscard]] HRESULT ProcessAC3_SPDIF();
+	[[nodiscard]] HRESULT ProcessEAC3_SPDIF(const BOOL bEOF = FALSE);
 
-	HRESULT MATDeliverPacket();
-	HRESULT ProcessTrueHD_SPDIF();
-	HRESULT ProcessMLP_SPDIF();
+	[[nodiscard]] HRESULT MATDeliverPacket();
+	[[nodiscard]] HRESULT ProcessTrueHD_SPDIF();
+	[[nodiscard]] HRESULT ProcessMLP_SPDIF();
 
-	HRESULT ProcessDTS_SPDIF(BOOL bEOF = FALSE);
-	HRESULT ProcessPS2PCM();
-	HRESULT ProcessPS2ADPCM();
-	HRESULT ProcessPCMraw();
-	HRESULT ProcessPCMintBE();
-	HRESULT ProcessPCMintLE();
-	HRESULT ProcessPCMfloatBE();
-	HRESULT ProcessPCMfloatLE();
+	[[nodiscard]] HRESULT ProcessDTS_SPDIF(const BOOL bEOF = FALSE);
+	[[nodiscard]] HRESULT ProcessPS2PCM();
+	[[nodiscard]] HRESULT ProcessPS2ADPCM();
+	[[nodiscard]] HRESULT ProcessPCMraw();
+	[[nodiscard]] HRESULT ProcessPCMintBE();
+	[[nodiscard]] HRESULT ProcessPCMintLE();
+	[[nodiscard]] HRESULT ProcessPCMfloatBE();
+	[[nodiscard]] HRESULT ProcessPCMfloatLE();
 
-	HRESULT GetDeliveryBuffer(IMediaSample** pSample, BYTE** pData);
-	HRESULT Deliver(const BYTE* pBuff, const size_t size, const REFERENCE_TIME rtStartInput, const SampleFormat sfmt, const DWORD nSamplesPerSec, const WORD nChannels, DWORD dwChannelMask = 0);
-	HRESULT DeliverBitstream(BYTE* pBuff, const int size, const REFERENCE_TIME rtStartInput, const WORD type, const int sample_rate, const int samples);
-	HRESULT ReconnectOutput(int nSamples, CMediaType& mt);
-	CMediaType CreateMediaType(MPCSampleFormat sf, DWORD nSamplesPerSec, WORD nChannels, DWORD dwChannelMask = 0);
-	CMediaType CreateMediaTypeSPDIF(DWORD nSamplesPerSec = 48000);
-	CMediaType CreateMediaTypeHDMI(WORD type);
+	[[nodiscard]] HRESULT GetDeliveryBuffer(IMediaSample** const pSample, BYTE** const pData);
+	[[nodiscard]] HRESULT Deliver(const BYTE* const pBuff, const std::size_t size, const REFERENCE_TIME rtStartInput, const SampleFormat sfmt, const DWORD nSamplesPerSec, const WORD nChannels, const DWORD dwChannelMask = 0U);
+	[[nodiscard]] HRESULT DeliverBitstream(BYTE* const pBuff, const int size, const REFERENCE_TIME rtStartInput, const WORD type, const int sample_rate, const int samples);
+	[[nodiscard]] HRESULT ReconnectOutput(const int nSamples, CMediaType& mt);
+	[[nodiscard]] CMediaType CreateMediaType(const MPCSampleFormat sf, const DWORD nSamplesPerSec, const WORD nChannels, const DWORD dwChannelMask = 0U) const;
+	[[nodiscard]] CMediaType CreateMediaTypeSPDIF(const DWORD nSamplesPerSec = 48000U) const;
+	[[nodiscard]] CMediaType CreateMediaTypeHDMI(const WORD type) const;
 
-	void CalculateDuration(int samples, int sample_rate, REFERENCE_TIME& rtStart, REFERENCE_TIME& rtStop, BOOL bIsTrueHDBitstream = FALSE);
-	MPCSampleFormat SelectOutputFormat(MPCSampleFormat sf);
+	void CalculateDuration(const int samples, const int sample_rate, REFERENCE_TIME& rtStart, REFERENCE_TIME& rtStop, const BOOL bIsTrueHDBitstream = FALSE);
+	[[nodiscard]] MPCSampleFormat SelectOutputFormat(const MPCSampleFormat sf);
 
 	friend class CFFAudioDecoder;
 
 public:
-	CMpaDecFilter(LPUNKNOWN lpunk, HRESULT* phr);
+	CMpaDecFilter(const LPUNKNOWN lpunk, HRESULT* const phr);
 	virtual ~CMpaDecFilter();
 
 	DECLARE_IUNKNOWN
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
-	HRESULT EndOfStream();
-	HRESULT BeginFlush();
-	HRESULT EndFlush();
-	HRESULT NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate);
-	HRESULT Receive(IMediaSample* pIn);
-	HRESULT CompleteConnect(PIN_DIRECTION direction, IPin *pReceivePin);
+	[[nodiscard]] HRESULT EndOfStream();
+	[[nodiscard]] HRESULT BeginFlush();
+	[[nodiscard]] HRESULT EndFlush();
+	[[nodiscard]] HRESULT NewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate);
+	[[nodiscard]] HRESULT Receive(IMediaSample* const pIn);
+	[[nodiscard]] HRESULT CompleteConnect(const PIN_DIRECTION direction, IPin* const pReceivePin);
 
-	HRESULT CheckInputType(const CMediaType* mtIn);
-	HRESULT CheckTransform(const CMediaType* mtIn, const CMediaType* mtOut);
-	HRESULT DecideBufferSize(IMemAllocator* pAllocator, ALLOCATOR_PROPERTIES* pProperties);
-	HRESULT GetMediaType(int iPosition, CMediaType* pMediaType);
+	[[nodiscard]] HRESULT CheckInputType(const CMediaType* const mtIn);
+	[[nodiscard]] HRESULT CheckTransform(const CMediaType* const mtIn, const CMediaType* const mtOut);
+	[[nodiscard]] HRESULT DecideBufferSize(IMemAllocator* const pAllocator, ALLOCATOR_PROPERTIES* const pProperties);
+	[[nodiscard]] HRESULT GetMediaType(const int iPosition, CMediaType* const pMediaType);
 
-	HRESULT SetMediaType(PIN_DIRECTION dir, const CMediaType *pmt);
+	[[nodiscard]] HRESULT SetMediaType(const PIN_DIRECTION dir, const CMediaType * const pmt);
 
-	HRESULT BreakConnect(PIN_DIRECTION dir);
+	[[nodiscard]] HRESULT BreakConnect(const PIN_DIRECTION dir);
 
 	// ISpecifyPropertyPages2
-	STDMETHODIMP GetPages(CAUUID* pPages);
-	STDMETHODIMP CreatePage(const GUID& guid, IPropertyPage** ppPage);
+	[[nodiscard]] STDMETHODIMP GetPages(CAUUID* const pPages);
+	[[nodiscard]] STDMETHODIMP CreatePage(const GUID& guid, IPropertyPage** const ppPage);
 
 	// IMpaDecFilter
-	STDMETHODIMP SetOutputFormat(MPCSampleFormat sf, bool bEnable);
-	STDMETHODIMP_(bool) GetOutputFormat(MPCSampleFormat sf);
-	STDMETHODIMP SetAVSyncCorrection(bool bAVSync);
+	[[nodiscard]] STDMETHODIMP SetOutputFormat(const MPCSampleFormat sf, const bool bEnable);
+	STDMETHODIMP_(bool) GetOutputFormat(const MPCSampleFormat sf);
+	[[nodiscard]] STDMETHODIMP SetAVSyncCorrection(const bool bAVSync);
 	STDMETHODIMP_(bool) GetAVSyncCorrection();
-	STDMETHODIMP SetDynamicRangeControl(bool bDRC);
+	[[nodiscard]] STDMETHODIMP SetDynamicRangeControl(const bool bDRC);
 	STDMETHODIMP_(bool) GetDynamicRangeControl();
-	STDMETHODIMP SetSPDIF(enctype et, bool bSPDIF);
-	STDMETHODIMP_(bool) GetSPDIF(enctype et);
-	STDMETHODIMP SaveSettings();
-	STDMETHODIMP_(CString) GetInformation(MPCAInfo index);
+	STDMETHODIMP SetSPDIF(const enctype et, const bool bSPDIF);
+	STDMETHODIMP_(bool) GetSPDIF(const enctype et);
+	[[nodiscard]] STDMETHODIMP SaveSettings();
+	STDMETHODIMP_(CString) GetInformation(const MPCAInfo index);
 
 	// IExFilterConfig
-	STDMETHODIMP Flt_GetInt64(LPCSTR field, __int64* value) override;
-	STDMETHODIMP Flt_SetBool(LPCSTR field, bool value) override;
+	[[nodiscard]] STDMETHODIMP Flt_GetInt64(const LPCSTR field, __int64 * const value)override;
+	[[nodiscard]] STDMETHODIMP Flt_SetBool(const LPCSTR field, const bool value)override;
 };

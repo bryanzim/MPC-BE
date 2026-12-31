@@ -1,4 +1,4 @@
-/*
+﻿/*
  * (C) 2002 Donald Kackman (don@itsEngineering.com)
  * (C) 2006-2021 see Authors.txt
  *
@@ -24,40 +24,38 @@
 class CMonitor : public CObject
 {
 public:
-	CMonitor();
+	explicit CMonitor();
 	CMonitor( const CMonitor& monitor );
 	virtual ~CMonitor();
 
 	void Attach( const HMONITOR hMonitor );
-	HMONITOR Detach();
+	[[nodiscard]] HMONITOR Detach();
 
-	void ClipRectToMonitor( LPRECT lprc, const BOOL UseWorkAreaRect = FALSE ) const;
-	void CenterRectToMonitor(LPRECT lprc, const BOOL UseWorkAreaRect = FALSE, const CRect& inflateRect = {}) const;
+	void ClipRectToMonitor( const LPRECT lprc, const BOOL UseWorkAreaRect = FALSE ) const;
+	void CenterRectToMonitor(const LPRECT lprc, const BOOL UseWorkAreaRect = FALSE, const CRect& inflateRect = {}) const;
 	void CenterWindowToMonitor( CWnd* const pWnd, const BOOL UseWorkAreaRect = FALSE ) const;
 
-	HDC CreateMonDC() const;
+	[[nodiscard]] HDC CreateMonDC() const;
 
-	void GetMonitorRect( LPRECT lprc ) const;
-	void GetWorkAreaRect( LPRECT lprc ) const;
+	void GetMonitorRect( const LPRECT lprc ) const;
+	void GetWorkAreaRect( const LPRECT lprc ) const;
 
 	void GetName( CString& string ) const;
 	void GetDeviceId( CString& string ) const;
 
-	int GetBitsPerPixel() const;
+	[[nodiscard]] int GetBitsPerPixel() const;
 
-	BOOL IsOnMonitor( const POINT pt ) const;
-	BOOL IsOnMonitor( const CWnd* pWnd ) const;
-	BOOL IsOnMonitor( const LPRECT lprc ) const;
+	[[nodiscard]] BOOL IsOnMonitor( const POINT pt ) const;
+	[[nodiscard]] BOOL IsOnMonitor( const CWnd* const pWnd ) const;
+	[[nodiscard]] BOOL IsOnMonitor( const LPRECT lprc ) const;
 
-	BOOL IsPrimaryMonitor() const;
-	BOOL IsMonitor() const;
+	[[nodiscard]] BOOL IsPrimaryMonitor() const;
+	[[nodiscard]] BOOL IsMonitor() const;
 
-	operator HMONITOR() const {
-		return m_hMonitor;
-	}
+	[[nodiscard]] constexpr operator HMONITOR() const noexcept { return m_hMonitor; }
 
 	BOOL operator ==( const CMonitor& monitor ) const {
-		return m_hMonitor == (HMONITOR)monitor;
+		return m_hMonitor == reinterpret_cast<HMONITOR>(static_cast<void*>(monitor));
 	}
 
 	BOOL operator !=( const CMonitor& monitor ) const {
@@ -65,7 +63,7 @@ public:
 	}
 
 	CMonitor& operator =( const CMonitor& monitor ) {
-		m_hMonitor = (HMONITOR)monitor;
+		m_hMonitor = reinterpret_cast<HMONITOR>(static_cast<void*>(monitor));
 		return *this;
 	}
 
@@ -76,56 +74,60 @@ private:
 class CMonitors : public CObject
 {
 public:
-	CMonitors();
+	explicit CMonitors();
 	virtual ~CMonitors();
 
-	CMonitor GetMonitor( const int index ) const;
+	[[nodiscard]] CMonitor GetMonitor( const int index ) const;
 
-	int GetCount() const {
-		return (int)m_MonitorArray.GetCount();
+	[[nodiscard]] int GetCount() const   {
+		return static_cast<int>(m_MonitorArray.GetCount());
 	}
 
-	static CMonitor GetNearestMonitor( const LPRECT lprc );
-	static CMonitor GetNearestMonitor( const POINT pt );
-	static CMonitor GetNearestMonitor( const CWnd* pWnd );
+	[[nodiscard]] static CMonitor GetNearestMonitor( const LPRECT lprc );
+	[[nodiscard]] static CMonitor GetNearestMonitor( const POINT pt );
+	[[nodiscard]] static CMonitor GetNearestMonitor( const CWnd* const pWnd );
 
-	static BOOL IsOnScreen( const POINT pt );
-	static BOOL IsOnScreen( const CWnd* pWnd );
-	static BOOL IsOnScreen( const LPRECT lprc );
+	[[nodiscard]] static BOOL IsOnScreen( const POINT pt );
+	[[nodiscard]] static BOOL IsOnScreen( const CWnd* const pWnd );
+	[[nodiscard]] static BOOL IsOnScreen( const LPRECT lprc );
 
-	static void GetVirtualDesktopRect( LPRECT lprc );
+	static void GetVirtualDesktopRect( const LPRECT lprc );
 
-	static BOOL IsMonitor( const HMONITOR hMonitor );
+	[[nodiscard]] static BOOL IsMonitor( const HMONITOR hMonitor );
 
-	static CMonitor GetPrimaryMonitor();
-	static BOOL AllMonitorsShareDisplayFormat();
+	[[nodiscard]] static CMonitor GetPrimaryMonitor();
+	[[nodiscard]] static BOOL AllMonitorsShareDisplayFormat();
 
-	static int GetMonitorCount();
+	[[nodiscard]] static int GetMonitorCount();
 
 private:
 	CObArray m_MonitorArray;
 
-	typedef struct tagMATCHMONITOR {
+	struct tagMATCHMONITOR  {
 		HMONITOR target;
 		BOOL foundMatch;
-	} MATCHMONITOR, *LPMATCHMONITOR;
+	};
+	using MATCHMONITOR = tagMATCHMONITOR;
+	using LPMATCHMONITOR = MATCHMONITOR*;
 
 	static BOOL CALLBACK FindMatchingMonitorHandle(
-		HMONITOR hMonitor,
-		HDC hdcMonitor,
-		LPRECT lprcMonitor,
-		LPARAM dwData
+		const HMONITOR hMonitor,
+		const HDC hdcMonitor,
+		const LPRECT lprcMonitor,
+		const LPARAM dwData
 	);
 
-	typedef struct tagADDMONITOR {
+	struct tagADDMONITOR  {
 		CObArray* pMonitors;
 		int currentIndex;
-	} ADDMONITOR, *LPADDMONITOR;
+	};
+	using ADDMONITOR = tagADDMONITOR;
+	using LPADDMONITOR = ADDMONITOR*;
 
 	static BOOL CALLBACK AddMonitorsCallBack(
-		HMONITOR hMonitor,
-		HDC hdcMonitor,
-		LPRECT lprcMonitor,
-		LPARAM dwData
+		const HMONITOR hMonitor,
+		const HDC hdcMonitor,
+		const LPRECT lprcMonitor,
+		const LPARAM dwData
 	);
 };

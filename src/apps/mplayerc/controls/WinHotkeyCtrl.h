@@ -29,14 +29,14 @@ class CWinHotkeyCtrl : public CEditWithButton
 	DECLARE_DYNAMIC(CWinHotkeyCtrl)
 
 public:
-	CWinHotkeyCtrl();
+	explicit CWinHotkeyCtrl();
 	virtual ~CWinHotkeyCtrl();
 
 	void UpdateText();
-	DWORD GetWinHotkey();
-	BOOL GetWinHotkey(UINT* pvkCode, UINT* pfModifiers);
-	void SetWinHotkey(DWORD dwHk);
-	void SetWinHotkey(UINT vkCode, UINT fModifiers);
+	[[nodiscard]] DWORD GetWinHotkey() const;
+	[[nodiscard]] BOOL GetWinHotkey(UINT* const pvkCode, UINT* const pfModifiers) const;
+	void SetWinHotkey(const DWORD dwHk);
+	void SetWinHotkey(const UINT vkCode, const UINT fModifiers);
 
 private:
 	static HHOOK sm_hhookKb;
@@ -47,23 +47,23 @@ private:
 	BOOL m_fIsPressed;
 
 private:
-	BOOL InstallKbHook();
-	BOOL UninstallKbHook();
+	[[nodiscard]] BOOL InstallKbHook();
+	[[nodiscard]] BOOL UninstallKbHook();
 
-	static LRESULT CALLBACK LowLevelKeyboardProc(int nCode, WPARAM wParam, LPARAM lParam);
+	static LRESULT CALLBACK LowLevelKeyboardProc(const int nCode, const WPARAM wParam, const LPARAM lParam);
 
-	afx_msg LRESULT OnKey(WPARAM wParam, LPARAM lParam);
+	afx_msg LRESULT OnKey(const WPARAM wParam, const LPARAM lParam);
 
 protected:
 	DECLARE_MESSAGE_MAP()
 public:
-	afx_msg void OnChar(UINT nChar, UINT nRepCnt, UINT nFlags);
-	afx_msg BOOL OnSetCursor(CWnd* pWnd, UINT nHitTest, UINT message);
-	afx_msg void OnSetFocus(CWnd* pOldWnd);
-	afx_msg void OnKillFocus(CWnd* pNewWnd);
-	afx_msg void OnContextMenu(CWnd*, CPoint pt);
+	afx_msg void OnChar(const UINT nChar, const UINT nRepCnt, const UINT nFlags);
+	afx_msg BOOL OnSetCursor(CWnd* const pWnd, const UINT nHitTest, const UINT message);
+	afx_msg void OnSetFocus(CWnd* const pOldWnd);
+	afx_msg void OnKillFocus(CWnd* const pNewWnd);
+	afx_msg void OnContextMenu([[maybe_unused]] CWnd* const pWnd, const CPoint pt);
 	afx_msg void OnDestroy();
-	afx_msg LRESULT OnLeftClick(WPARAM wParam, LPARAM lParam);
+	afx_msg LRESULT OnLeftClick(const WPARAM wParam, const LPARAM lParam);
 protected:
 	virtual void PreSubclassWindow();
 };

@@ -27,23 +27,23 @@
 class CAudioSyncClock: public CBaseReferenceClock
 {
 public:
-	CAudioSyncClock(LPUNKNOWN pUnk, HRESULT* phr);
+	CAudioSyncClock(const LPUNKNOWN pUnk, HRESULT* const phr);
 
 	DECLARE_IUNKNOWN
 
-	REFERENCE_TIME GetPrivateTime() override;
+	[[nodiscard]] REFERENCE_TIME GetPrivateTime()override;
 
-	void Slave(IAudioClock* pAudioClock, const REFERENCE_TIME audioStart);
+	void Slave(IAudioClock* const pAudioClock, const REFERENCE_TIME audioStart);
 	void UnSlave();
-	const bool IsSlave() const { return m_pAudioClock != nullptr; }
+	[[nodiscard]] const constexpr bool IsSlave() const   noexcept { return m_pAudioClock != nullptr; }
 	void OffsetAudioClock(const REFERENCE_TIME offsetTime);
 
 private:
-	IAudioClock* m_pAudioClock = nullptr;
-	REFERENCE_TIME m_audioStart = 0;
-	REFERENCE_TIME m_audioOffset = 0;
-	REFERENCE_TIME m_counterOffset = 0;
-	UINT64 m_audioStartPosition = 0;
+	IAudioClock* m_pAudioClock{ nullptr };
+	REFERENCE_TIME m_audioStart{ 0 };
+	REFERENCE_TIME m_audioOffset{ 0 };
+	REFERENCE_TIME m_counterOffset{ 0 };
+	UINT64 m_audioStartPosition{ 0U };
 
-	HRESULT GetAudioClockTime(REFERENCE_TIME* pAudioTime, REFERENCE_TIME* pCounterTime);
+	[[nodiscard]] HRESULT GetAudioClockTime(REFERENCE_TIME* const pAudioTime, REFERENCE_TIME* const pCounterTime);
 };

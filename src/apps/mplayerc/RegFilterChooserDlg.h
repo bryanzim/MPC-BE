@@ -32,10 +32,10 @@ class CRegFilterChooserDlg : public CResizableDialog
 	// DECLARE_DYNAMIC(CRegFilterChooserDlg)
 
 	std::list<CComPtr<IMoniker>> m_monikers;
-	void AddToList(IMoniker* pMoniker);
+	void AddToList(IMoniker* const pMoniker);
 
 public:
-	CRegFilterChooserDlg(CWnd* pParent);
+	explicit CRegFilterChooserDlg(CWnd* const pParent);
 	virtual ~CRegFilterChooserDlg() = default;
 
 	std::list<std::unique_ptr<FilterOverride>> m_filters;
@@ -44,15 +44,15 @@ public:
 	CListCtrl m_list;
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL OnInitDialog();
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL OnInitDialog();
 
 	DECLARE_MESSAGE_MAP()
 
 public:
 	afx_msg void OnLbnDblclkList1();
-	afx_msg void OnUpdateOK(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateOK(CCmdUI* const pCmdUI);
 	afx_msg void OnBnClickedOk();
 	afx_msg void OnBnClickedButton1();
-	afx_msg void OnNMDblclkList2(NMHDR *pNMHDR, LRESULT *pResult);
+	afx_msg void OnNMDblclkList2(NMHDR * const pNMHDR, LRESULT * const pResult);
 };

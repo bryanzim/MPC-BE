@@ -31,24 +31,24 @@ class CPPagePlayer : public CPPageBase
 	DECLARE_DYNAMIC(CPPagePlayer)
 
 public:
-	CPPagePlayer();
+	explicit CPPagePlayer();
 	virtual ~CPPagePlayer() = default;
 
-	int  m_iCurSetsLocation = 0;
-	int  m_iSetsLocation = 0;
+	int  m_iCurSetsLocation{ 0 };
+	int  m_iSetsLocation{ 0 };
 
-	int  m_iMultipleInst = 1;
+	int  m_iMultipleInst{ 1 };
 
-	BOOL m_bKeepHistory     = FALSE;
-	BOOL m_bRememberDVDPos  = FALSE;
-	BOOL m_bRememberFilePos = FALSE;
-	BOOL m_bSavePnSZoom     = FALSE;
-	BOOL m_bRememberPlaylistItems = FALSE;
-	BOOL m_bRecentFilesShowUrlTitle = FALSE;
+	BOOL m_bKeepHistory{ static_cast<BOOL>(FALSE) };
+	BOOL m_bRememberDVDPos{ static_cast<BOOL>(FALSE) };
+	BOOL m_bRememberFilePos{ static_cast<BOOL>(FALSE) };
+	BOOL m_bSavePnSZoom{ static_cast<BOOL>(FALSE) };
+	BOOL m_bRememberPlaylistItems{ static_cast<BOOL>(FALSE) };
+	BOOL m_bRecentFilesShowUrlTitle{ static_cast<BOOL>(FALSE) };
 
-	BOOL m_bTrayIcon    = FALSE;
-	BOOL m_bHideCDROMsSubMenu = FALSE;
-	BOOL m_bPriority = FALSE;
+	BOOL m_bTrayIcon{ static_cast<BOOL>(FALSE) };
+	BOOL m_bHideCDROMsSubMenu{ static_cast<BOOL>(FALSE) };
+	BOOL m_bPriority{ static_cast<BOOL>(FALSE) };
 
 	CComboBox m_cbTitleBarPrefix;
 	CComboBox m_cbSeekBarText;
@@ -66,12 +66,12 @@ public:
 	enum { IDD = IDD_PPAGEPLAYER };
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL OnInitDialog();
-	virtual BOOL OnApply();
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL OnInitDialog();
+	[[nodiscard]] virtual BOOL OnApply();
 
 	DECLARE_MESSAGE_MAP()
 
 public:
-	afx_msg void OnUpdateKeepHistory(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateKeepHistory(CCmdUI* const pCmdUI);
 };

@@ -34,38 +34,38 @@ namespace DSObjects
 			CDXRAllocatorPresenter* m_pDXRAP;
 
 		public:
-			CSubRenderCallback(CDXRAllocatorPresenter* pDXRAP)
-				: CUnknown(L"CSubRender", nullptr)
-				, m_pDXRAP(pDXRAP) {
+			explicit CSubRenderCallback(CDXRAllocatorPresenter* const pDXRAP)
+				: CUnknown{L"CSubRender", nullptr}
+				, m_pDXRAP{pDXRAP} {
 			}
 
 			DECLARE_IUNKNOWN
-			STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv) {
+			[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 				return
 					QI(ISubRenderCallback)
 					__super::NonDelegatingQueryInterface(riid, ppv);
 			}
 
-			void SetDXRAP(CDXRAllocatorPresenter* pDXRAP) {
+			void SetDXRAP(CDXRAllocatorPresenter* const pDXRAP) {
 				CAutoLock cAutoLock(this);
 				m_pDXRAP = pDXRAP;
 			}
 
 			// ISubRenderCallback
 
-			STDMETHODIMP SetDevice(IDirect3DDevice9* pD3DDev) {
+			[[nodiscard]] STDMETHODIMP SetDevice(IDirect3DDevice9* const pD3DDev){
 				CAutoLock cAutoLock(this);
 				return m_pDXRAP ? m_pDXRAP->SetDevice(pD3DDev) : E_UNEXPECTED;
 			}
 
-			STDMETHODIMP Render(REFERENCE_TIME rtStart, int left, int top, int right, int bottom, int width, int height) {
+			[[nodiscard]] STDMETHODIMP Render(const REFERENCE_TIME rtStart, const int left, const int top, const int right, const int bottom, const int width, const int height) {
 				CAutoLock cAutoLock(this);
 				return m_pDXRAP ? m_pDXRAP->Render(rtStart, 0, 0, left, top, right, bottom, width, height) : E_UNEXPECTED;
 			}
 
 			// ISubRendererCallback2
 
-			STDMETHODIMP RenderEx(REFERENCE_TIME rtStart, REFERENCE_TIME rtStop, REFERENCE_TIME AvgTimePerFrame, int left, int top, int right, int bottom, int width, int height) {
+			[[nodiscard]] STDMETHODIMP RenderEx(const REFERENCE_TIME rtStart, const REFERENCE_TIME rtStop, const REFERENCE_TIME AvgTimePerFrame, const int left, const int top, const int right, const int bottom, const int width, const int height) {
 				CAutoLock cAutoLock(this);
 				return m_pDXRAP ? m_pDXRAP->Render(rtStart, rtStop, AvgTimePerFrame, left, top, right, bottom, width, height) : E_UNEXPECTED;
 			}
@@ -76,24 +76,24 @@ namespace DSObjects
 		CSize m_ScreenSize;
 
 	public:
-		CDXRAllocatorPresenter(HWND hWnd, HRESULT& hr, CString &_Error);
+		CDXRAllocatorPresenter(const HWND hWnd, HRESULT& hr, CString &_Error);
 		virtual ~CDXRAllocatorPresenter();
 
 		DECLARE_IUNKNOWN
-		STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+		[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
-		HRESULT SetDevice(IDirect3DDevice9* pD3DDev);
-		HRESULT Render(
-			REFERENCE_TIME rtStart, REFERENCE_TIME rtStop, REFERENCE_TIME atpf,
-			int left, int top, int right, int bottom, int width, int height);
+		[[nodiscard]] HRESULT SetDevice(IDirect3DDevice9* const pD3DDev);
+		[[nodiscard]] HRESULT Render(
+			const REFERENCE_TIME rtStart, const REFERENCE_TIME rtStop, const REFERENCE_TIME atpf,
+			const int left, const int top, const int right, const int bottom, const int width, const int height);
 
 		// IAllocatorPresenter
-		STDMETHODIMP CreateRenderer(IUnknown** ppRenderer) override;
+		[[nodiscard]] STDMETHODIMP CreateRenderer(IUnknown** const ppRenderer)override;
 		STDMETHODIMP_(CLSID) GetAPCLSID() override;
 		STDMETHODIMP_(SIZE) GetVideoSize() override;
 		STDMETHODIMP_(SIZE) GetVideoSizeAR() override;
-		STDMETHODIMP_(void) SetPosition(RECT w, RECT v) override;
-		STDMETHODIMP GetDIB(BYTE* lpDib, DWORD* size) override;
+		STDMETHODIMP_(void) SetPosition(const RECT w, const RECT v) override;
+		[[nodiscard]] STDMETHODIMP GetDIB(BYTE* const lpDib, DWORD* const size)override;
 		STDMETHODIMP_(bool) IsRendering() override {
 			return true; // We don't know so we always pretend to be rendering
 		}

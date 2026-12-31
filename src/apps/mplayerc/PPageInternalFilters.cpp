@@ -20,6 +20,10 @@
  */
 
 #include "stdafx.h"
+#include <array>
+#include <cstring>
+#include <cstddef>
+
 #include "PPageInternalFilters.h"
 #include "ComPropertySheet.h"
 #include "filters/parser/AviSplitter/AviSplitter.h"
@@ -31,7 +35,7 @@
 #include "filters/transform/DVDVideoDecoder/MpcDvdVideoDecoder.h"
 #include "filters/transform/MpaDecFilter/MpaDecFilter.h"
 
-static filter_t s_source_filters[] = {
+static std::array<filter_t, 32U> s_source_filters{{
 	{L"AC3",						SOURCE_FILTER, SRC_AC3,				0},
 	{L"AIFF",						SOURCE_FILTER, SRC_AIFF,			0},
 	{L"AMR",						SOURCE_FILTER, SRC_AMR,				0},
@@ -64,9 +68,9 @@ static filter_t s_source_filters[] = {
 	{L"WavPack",					SOURCE_FILTER, SRC_WAVPACK,			0},
 	{L"UDP/HTTP",					SOURCE_FILTER, SRC_UDP,				0},
 	{L"DVR Video",					SOURCE_FILTER, SRC_DVR,				0},
-};
+}};
 
-static filter_t s_video_decoders[] = {
+static std::array<filter_t, 40U> s_video_decoders{{
 	{L"AMV Video",					VIDEO_DECODER, VDEC_AMV,			0},
 	{L"Apple ProRes",				VIDEO_DECODER, VDEC_PRORES,			0},
 	{L"AOMedia Video 1 (AV1)",		VIDEO_DECODER, VDEC_AV1,			0},
@@ -107,9 +111,9 @@ static filter_t s_video_decoders[] = {
 	{L"Xvid/MPEG-4",				VIDEO_DECODER, VDEC_XVID,			0},
 	{L"RealVideo",					VIDEO_DECODER, VDEC_REAL,			0},
 	{L"Uncompressed video (v210, Y8, I420, \x2026)", VIDEO_DECODER, VDEC_UNCOMPRESSED, 0},
-};
+}};
 
-static filter_t s_audio_decoders[] = {
+static std::array<filter_t, 33U> s_audio_decoders{{
 	{L"AAC",						AUDIO_DECODER, ADEC_AAC,			0},
 	{L"AC3/E-AC3/TrueHD/MLP",		AUDIO_DECODER, ADEC_AC3,			0},
 	{L"AC-4 (Experimental)",		AUDIO_DECODER, ADEC_AC4,			0},
@@ -143,28 +147,26 @@ static filter_t s_audio_decoders[] = {
 	{L"WMA Lossless",				AUDIO_DECODER, ADEC_WMALOSSLESS,	0},
 	{L"WMA Voice",					AUDIO_DECODER, ADEC_WMAVOICE,		0},
 	{L"Other PCM/ADPCM",			AUDIO_DECODER, ADEC_PCM_ADPCM,		0},
-};
+}};
 
 IMPLEMENT_DYNAMIC(CPPageInternalFiltersListBox, CDarkCheckListBox)
-CPPageInternalFiltersListBox::CPPageInternalFiltersListBox(int n)
-	: CDarkCheckListBox()
-	, m_n(n)
+CPPageInternalFiltersListBox::CPPageInternalFiltersListBox(const int n)
+	: CDarkCheckListBox{}
+	, m_n{n}
 {
-	for (int i = 0; i < FILTER_TYPE_NB; i++) {
+	for (int i{ 0 }; i < FILTER_TYPE_NB; ++i) {
 		m_nbFiltersPerType[i] = m_nbChecked[i] = 0;
 	}
 }
 
-void CPPageInternalFiltersListBox::PreSubclassWindow()
-{
+void CPPageInternalFiltersListBox::PreSubclassWindow() {
 	__super::PreSubclassWindow();
 	EnableToolTips(TRUE);
 }
 
-INT_PTR CPPageInternalFiltersListBox::OnToolHitTest(CPoint point, TOOLINFO* pTI) const
-{
-	BOOL b = FALSE;
-	int row = ItemFromPoint(point, b);
+[[nodiscard]] INT_PTR CPPageInternalFiltersListBox::OnToolHitTest(const CPoint point, TOOLINFO* const pTI) const   {
+	BOOL b{ static_cast<BOOL>(FALSE) };
+	const int row{ static_cast<int>(ItemFromPoint(point, b)) };
 
 	if (row < 0) {
 		return -1;
@@ -174,7 +176,7 @@ INT_PTR CPPageInternalFiltersListBox::OnToolHitTest(CPoint point, TOOLINFO* pTI)
 	GetItemRect(row, r);
 	pTI->rect = r;
 	pTI->hwnd = m_hWnd;
-	pTI->uId  = (UINT_PTR)row;
+	pTI->uId  = static_cast<UINT_PTR>(row);
 	pTI->lpszText = LPSTR_TEXTCALLBACKW;
 	pTI->uFlags |= TTF_ALWAYSTIP;
 
@@ -186,17 +188,16 @@ BEGIN_MESSAGE_MAP(CPPageInternalFiltersListBox, CDarkCheckListBox)
 	ON_WM_RBUTTONDOWN()
 END_MESSAGE_MAP()
 
-BOOL CPPageInternalFiltersListBox::OnToolTipNotify(UINT id, NMHDR* pNMHDR, LRESULT* pResult)
-{
-	TOOLTIPTEXTW* pTTT = (TOOLTIPTEXTW*)pNMHDR;
+[[nodiscard]] BOOL CPPageInternalFiltersListBox::OnToolTipNotify([[maybe_unused]] const UINT id, NMHDR* const pNMHDR, LRESULT* const pResult){
+	TOOLTIPTEXTW* const pTTT{ reinterpret_cast<TOOLTIPTEXTW*>(const_cast<void*>(static_cast<const void*>(pNMHDR))) };
 
-	filter_t* f = (filter_t*)GetItemDataPtr(static_cast<int>(pNMHDR->idFrom));
+	filter_t* const f{ reinterpret_cast<filter_t*>(const_cast<void*>(static_cast<const void*>(GetItemDataPtr(static_cast<int>(pNMHDR->idFrom))))) };
 
 	if (f->nHintID == 0) {
 		return FALSE;
 	}
 
-	::SendMessageW(pNMHDR->hwndFrom, TTM_SETMAXTIPWIDTH, 0, (LPARAM)(INT)800);
+	::SendMessageW(pNMHDR->hwndFrom, TTM_SETMAXTIPWIDTH, 0, static_cast<LPARAM>(static_cast<INT>(800)));
 
 	static CString s_strTipText;
 
@@ -209,9 +210,8 @@ BOOL CPPageInternalFiltersListBox::OnToolTipNotify(UINT id, NMHDR* pNMHDR, LRESU
 	return TRUE;
 }
 
-int CPPageInternalFiltersListBox::AddFilter(filter_t* filter, bool checked)
-{
-	int index = AddString(filter->label);
+[[nodiscard]] int CPPageInternalFiltersListBox::AddFilter(filter_t* const filter, const bool checked){
+	const int index{ static_cast<int>(AddString(filter->label)) };
 	// SetItemDataPtr must be called before SetCheck
 	SetItemDataPtr(index, filter);
 	SetCheck(index, checked);
@@ -219,25 +219,23 @@ int CPPageInternalFiltersListBox::AddFilter(filter_t* filter, bool checked)
 	return index;
 }
 
-void CPPageInternalFiltersListBox::UpdateCheckState()
-{
-	for (int i = 0; i < FILTER_TYPE_NB; i++) {
+void CPPageInternalFiltersListBox::UpdateCheckState() {
+	for (int i{ 0 }; i < FILTER_TYPE_NB; ++i) {
 		m_nbFiltersPerType[i] = m_nbChecked[i] = 0;
 	}
 
-	for (int i = 0; i < GetCount(); i++) {
-		filter_t* filter = (filter_t*) GetItemDataPtr(i);
+	for (int i{ 0 }; i < GetCount(); ++i) {
+		filter_t* const filter{ reinterpret_cast<filter_t*>(const_cast<void*>(static_cast<const void*>(GetItemDataPtr(i)))) };
 
-		m_nbFiltersPerType[filter->type]++;
+		++m_nbFiltersPerType[filter->type];
 
 		if (GetCheck(i)) {
-			m_nbChecked[filter->type]++;
+			++m_nbChecked[filter->type];
 		}
 	}
 }
 
-void CPPageInternalFiltersListBox::OnRButtonDown(UINT nFlags, CPoint point)
-{
+void CPPageInternalFiltersListBox::OnRButtonDown(const UINT nFlags, const CPoint point) {
 	CCheckListBox::OnRButtonDown(nFlags, point);
 
 	CMenu m;
@@ -248,22 +246,22 @@ void CPPageInternalFiltersListBox::OnRButtonDown(UINT nFlags, CPoint point)
 		DISABLE_ALL,
 	};
 
-	int totalFilters = 0, totalChecked = 0;
+	int totalFilters{ 0 }, totalChecked{ 0 };
 
-	for (int i = 0; i < FILTER_TYPE_NB; i++) {
+	for (int i{ 0 }; i < FILTER_TYPE_NB; ++i) {
 		totalFilters += m_nbFiltersPerType[i];
 		totalChecked += m_nbChecked[i];
 	}
 
-	UINT state = (totalChecked != totalFilters) ? MF_ENABLED : MF_GRAYED;
+	UINT state{ static_cast<UINT>((totalChecked != totalFilters) ? MF_ENABLED : MF_GRAYED) };
 	m.AppendMenuW(MF_STRING | state, ENABLE_ALL, ResStr(IDS_ENABLE_ALL_FILTERS));
 	state = (totalChecked != 0) ? MF_ENABLED : MF_GRAYED;
 	m.AppendMenuW(MF_STRING | state, DISABLE_ALL, ResStr(IDS_DISABLE_ALL_FILTERS));
 
-	CPoint p = point;
+	CPoint p{ point };
 	::MapWindowPoints(m_hWnd, HWND_DESKTOP, &p, 1);
 
-	UINT id = m.TrackPopupMenu(TPM_LEFTBUTTON|TPM_RETURNCMD, p.x, p.y, this);
+	const UINT id{ static_cast<UINT>(m.TrackPopupMenu(TPM_LEFTBUTTON|TPM_RETURNCMD, p.x, p.y, this)) };
 
 	if (id == 0) {
 		return;
@@ -271,7 +269,7 @@ void CPPageInternalFiltersListBox::OnRButtonDown(UINT nFlags, CPoint point)
 
 	switch (m_n) {
 	case SOURCE:
-		for (size_t i = 0; i < std::size(s_source_filters); i++) {
+		for (std::size_t i{ 0U }; i < std::size(s_source_filters); ++i) {
 			if (id == ENABLE_ALL) {
 				SetCheck(i, TRUE);
 			}
@@ -281,7 +279,7 @@ void CPPageInternalFiltersListBox::OnRButtonDown(UINT nFlags, CPoint point)
 		}
 		break;
 	case VIDEO:
-		for (size_t i = 0; i < std::size(s_video_decoders); i++) {
+		for (std::size_t i{ 0U }; i < std::size(s_video_decoders); ++i) {
 			switch (id) {
 			case ENABLE_ALL:
 				SetCheck(i, TRUE);
@@ -293,7 +291,7 @@ void CPPageInternalFiltersListBox::OnRButtonDown(UINT nFlags, CPoint point)
 		}
 		break;
 	case AUDIO:
-		for (size_t i = 0; i < std::size(s_audio_decoders); i++) {
+		for (std::size_t i{ 0U }; i < std::size(s_audio_decoders); ++i) {
 			if (id == ENABLE_ALL) {
 				SetCheck(i, TRUE);
 			}
@@ -304,17 +302,17 @@ void CPPageInternalFiltersListBox::OnRButtonDown(UINT nFlags, CPoint point)
 		break;
 	}
 
-	GetParent()->SendMessageW(WM_COMMAND, MAKEWPARAM(GetDlgCtrlID(), CLBN_CHKCHANGE), (LPARAM)m_hWnd);
+	GetParent()->SendMessageW(WM_COMMAND, MAKEWPARAM(GetDlgCtrlID(), CLBN_CHKCHANGE), reinterpret_cast<LPARAM>(m_hWnd));
 }
 
 // CPPageInternalFilters dialog
 
 IMPLEMENT_DYNAMIC(CPPageInternalFilters, CPPageBase)
 CPPageInternalFilters::CPPageInternalFilters()
-	: CPPageBase(CPPageInternalFilters::IDD, CPPageInternalFilters::IDD)
-	, m_listSrc(SOURCE)
-	, m_listVideo(VIDEO)
-	, m_listAudio(AUDIO)
+	: CPPageBase{CPPageInternalFilters::IDD, CPPageInternalFilters::IDD}
+	, m_listSrc{SOURCE}
+	, m_listVideo{VIDEO}
+	, m_listAudio{AUDIO}
 {
 }
 
@@ -322,8 +320,7 @@ CPPageInternalFilters::~CPPageInternalFilters()
 {
 }
 
-void CPPageInternalFilters::DoDataExchange(CDataExchange* pDX)
-{
+void CPPageInternalFilters::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 
 	DDX_Control(pDX, IDC_TAB1, m_Tab);
@@ -362,28 +359,27 @@ END_MESSAGE_MAP()
 
 // CPPageInternalFilters message handlers
 
-BOOL CPPageInternalFilters::OnInitDialog()
-{
+[[nodiscard]] BOOL CPPageInternalFilters::OnInitDialog() {
 	__super::OnInitDialog();
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	m_listSrc.SetItemHeight(0, ScaleY(13)+3);   // 16 without scale
 	m_listVideo.SetItemHeight(0, ScaleY(13)+3); // 16 without scale
 	m_listAudio.SetItemHeight(0, ScaleY(13)+3); // 16 without scale
 
 	for (auto& item : s_source_filters) {
-		bool checked = s.SrcFilters[item.flag];
+		const bool checked{ static_cast<bool>(s.SrcFilters[item.flag]) };
 		m_listSrc.AddFilter(&item, checked);
 	}
 
 	for (auto& item : s_video_decoders) {
-		bool checked = s.VideoFilters[item.flag];
+		const bool checked{ static_cast<bool>(s.VideoFilters[item.flag]) };
 		m_listVideo.AddFilter(&item, checked);
 	}
 
 	for (auto& item : s_audio_decoders) {
-		bool checked = s.AudioFilters[item.flag];
+		const bool checked{ static_cast<bool>(s.AudioFilters[item.flag]) };
 		m_listAudio.AddFilter(&item, checked);
 	}
 
@@ -396,10 +392,10 @@ BOOL CPPageInternalFilters::OnInitDialog()
 	m_spnBufferDuration.SetRange(APP_BUFDURATION_MIN / 1000, APP_BUFDURATION_MAX / 1000);
 
 	TC_ITEM tci;
-	memset(&tci, 0, sizeof(tci));
+	std::memset(&tci, 0, sizeof(tci));
 	tci.mask = TCIF_TEXT;
 
-	CString TabName	= ResStr(IDS_FILTERS_SOURCE);
+	CString TabName{ ResStr(IDS_FILTERS_SOURCE) };
 	tci.pszText		= TabName.GetBuffer();
 	tci.cchTextMax	= TabName.GetLength();
 	m_Tab.InsertItem(0, &tci);
@@ -418,7 +414,7 @@ BOOL CPPageInternalFilters::OnInitDialog()
 	hdr.code		= TCN_SELCHANGE;
 	hdr.hwndFrom	= m_Tab.m_hWnd;
 
-	SendMessageW(WM_NOTIFY, m_Tab.GetDlgCtrlID(), (LPARAM)&hdr);
+	SendMessageW(WM_NOTIFY, m_Tab.GetDlgCtrlID(), reinterpret_cast<LPARAM>(&hdr));
 
 	SetCursor(m_hWnd, IDC_BUTTON1, IDC_HAND);
 	SetCursor(m_hWnd, IDC_BUTTON2, IDC_HAND);
@@ -435,16 +431,15 @@ BOOL CPPageInternalFilters::OnInitDialog()
 	return TRUE;
 }
 
-BOOL CPPageInternalFilters::OnApply()
-{
+[[nodiscard]] BOOL CPPageInternalFilters::OnApply() {
 	UpdateData();
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
-	CPPageInternalFiltersListBox* list = &m_listSrc;
-	for (int l=0; l<3; l++) {
-		for (int i = 0; i < list->GetCount(); i++) {
-			filter_t* f = (filter_t*) list->GetItemDataPtr(i);
+	CPPageInternalFiltersListBox* list{ &m_listSrc };
+	for (int l{ 0 }; l<3; ++l) {
+		for (int i{ 0 }; i < list->GetCount(); ++i) {
+			filter_t* const f{ reinterpret_cast<filter_t*>(const_cast<void*>(static_cast<const void*>(list->GetItemDataPtr(i)))) };
 
 			switch (f->type) {
 				case SOURCE_FILTER:
@@ -467,23 +462,23 @@ BOOL CPPageInternalFilters::OnApply()
 	return __super::OnApply();
 }
 
-void CPPageInternalFilters::ShowPPage(CUnknown* (WINAPI * CreateInstance)(LPUNKNOWN lpunk, HRESULT* phr))
+void CPPageInternalFilters::ShowPPage(CUnknown* (WINAPI * const CreateInstance)(LPUNKNOWN lpunk, HRESULT* phr))
 {
 	if (!CreateInstance) {
 		return;
 	}
 
 	HRESULT hr;
-	CUnknown* pObj = CreateInstance(nullptr, &hr);
+	CUnknown* const pObj{ CreateInstance(nullptr, &hr) };
 
 	if (!pObj) {
 		return;
 	}
 
-	CComPtr<IUnknown> pUnk = (IUnknown*)(INonDelegatingUnknown*)pObj;
+	const CComPtr<IUnknown> pUnk{ reinterpret_cast<IUnknown*>(const_cast<void*>(static_cast<const void*>(reinterpret_cast<INonDelegatingUnknown*>(const_cast<void*>(static_cast<const void*>(pObj)))))) };
 
 	if (SUCCEEDED(hr)) {
-		if (CComQIPtr<ISpecifyPropertyPages> pSPP = pUnk.p) {
+		if (CComQIPtr<ISpecifyPropertyPages> pSPP{ pUnk.p }) {
 			CComPropertySheet ps(ResStr(IDS_PROPSHEET_PROPERTIES), this);
 			ps.AddPages(pSPP);
 			ps.DoModal();
@@ -491,12 +486,10 @@ void CPPageInternalFilters::ShowPPage(CUnknown* (WINAPI * CreateInstance)(LPUNKN
 	}
 }
 
-void CPPageInternalFilters::OnSelChange()
-{
+void CPPageInternalFilters::OnSelChange() {
 }
 
-void CPPageInternalFilters::OnCheckBoxChange()
-{
+void CPPageInternalFilters::OnCheckBoxChange() {
 	m_listSrc.UpdateCheckState();
 	m_listVideo.UpdateCheckState();
 	m_listAudio.UpdateCheckState();
@@ -505,8 +498,7 @@ void CPPageInternalFilters::OnCheckBoxChange()
 }
 
 
-void CPPageInternalFilters::OnTcnSelchangeTab1(NMHDR *pNMHDR, LRESULT *pResult)
-{
+void CPPageInternalFilters::OnTcnSelchangeTab1([[maybe_unused]] NMHDR * const pNMHDR, LRESULT * const pResult) {
 	switch (m_Tab.GetCurSel()) {
 		case SOURCE :
 			m_listSrc.ShowWindow(SW_SHOW);
@@ -572,42 +564,34 @@ void CPPageInternalFilters::OnTcnSelchangeTab1(NMHDR *pNMHDR, LRESULT *pResult)
 	*pResult = 0;
 }
 
-void CPPageInternalFilters::OnAviSplitterConfig()
-{
+void CPPageInternalFilters::OnAviSplitterConfig() {
 	ShowPPage(CreateInstance<CAviSplitterFilter>);
 }
 
-void CPPageInternalFilters::OnMpegSplitterConfig()
-{
+void CPPageInternalFilters::OnMpegSplitterConfig() {
 	ShowPPage(CreateInstance<CMpegSplitterFilter>);
 }
 
-void CPPageInternalFilters::OnMatroskaSplitterConfig()
-{
+void CPPageInternalFilters::OnMatroskaSplitterConfig() {
 	ShowPPage(CreateInstance<CMatroskaSplitterFilter>);
 }
 
-void CPPageInternalFilters::OnCDDAReaderConfig()
-{
+void CPPageInternalFilters::OnCDDAReaderConfig() {
 	ShowPPage(CreateInstance<CCDDAReader>);
 }
 
-void CPPageInternalFilters::OnVTSReaderConfig()
-{
+void CPPageInternalFilters::OnVTSReaderConfig() {
 	ShowPPage(CreateInstance<CVTSReader>);
 }
 
-void CPPageInternalFilters::OnVideoDecConfig()
-{
+void CPPageInternalFilters::OnVideoDecConfig() {
 	ShowPPage(CreateInstance<CMPCVideoDecFilter>);
 }
 
-void CPPageInternalFilters::OnMPEG2DecConfig()
-{
+void CPPageInternalFilters::OnMPEG2DecConfig() {
 	ShowPPage(CreateInstance<CMpeg2DecFilter>);
 }
 
-void CPPageInternalFilters::OnAudioDecConfig()
-{
+void CPPageInternalFilters::OnAudioDecConfig() {
 	ShowPPage(CreateInstance<CMpaDecFilter>);
 }

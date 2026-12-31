@@ -22,12 +22,11 @@
 #include "DSUtil/DSMPropertyBag.h"
 #include "ChaptersSouce.h"
 
-ChaptersSouce::ChaptersSouce() : CSource(L"Chapters Source", nullptr, __uuidof(this))
+ChaptersSouce::ChaptersSouce() : CSource{L"Chapters Source", nullptr, __uuidof(this)}
 {
 }
 
-STDMETHODIMP ChaptersSouce::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP ChaptersSouce::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	CheckPointer(ppv, E_POINTER);
 
 	return

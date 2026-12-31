@@ -33,33 +33,33 @@ class CBaseSplitterFile
 {
 	CComPtr<IAsyncReader> m_pAsyncReader;
 	CComPtr<ISyncReader>  m_pSyncReader;
-	__int64 m_pos             = 0;
-	__int64 m_len             = 0;
-	__int64 m_available       = 0;
-	bool    m_bConnectionLost = false;
+	__int64 m_pos{ 0 };
+	__int64 m_len{ 0 };
+	__int64 m_available{ 0 };
+	bool    m_bConnectionLost{ false };
 
 	std::unique_ptr<BYTE[]> m_pCache;
-	__int64 m_cachepos        = 0;
-	int     m_cachelen        = 0;
-	int     m_cachetotal      = 0;
+	__int64 m_cachepos{ 0 };
+	int     m_cachelen{ 0 };
+	int     m_cachetotal{ 0 };
 	std::unique_ptr<BYTE[]> m_pCachePrevious;
-	__int64 m_cacheposPrevious   = 0;
-	int     m_cachelenPrevious   = 0;
-	int     m_cachetotalPrevious = 0;
+	__int64 m_cacheposPrevious{ 0 };
+	int     m_cachelenPrevious{ 0 };
+	int     m_cachetotalPrevious{ 0 };
 
-	UINT64  m_bitbuff         = 0;
-	int     m_bitlen          = 0;
+	UINT64  m_bitbuff{ 0U };
+	int     m_bitlen{ 0 };
 
-	int     m_fmode           = 0;
+	int     m_fmode{ 0 };
 
-	HANDLE  m_hBreak          = nullptr;
+	HANDLE  m_hBreak{ nullptr };
 
-	HRESULT m_hrLastReadError = S_OK;
+	HRESULT m_hrLastReadError{ static_cast<HRESULT>(S_OK) };
 
-	bool WaitData(__int64 pos);
+	[[nodiscard]] bool WaitData(const __int64 pos);
 
-	HRESULT Read(BYTE* pData, int len);
-	HRESULT SyncRead(BYTE* pData, int& len);
+	[[nodiscard]] HRESULT Read(BYTE* const pData, const int len);
+	[[nodiscard]] HRESULT SyncRead(BYTE* const pData, int& len);
 
 	// thread to update the length of the stream
 	CAMEvent m_evStopThreadLength;
@@ -67,35 +67,35 @@ class CBaseSplitterFile
 	void ThreadUpdateLength();
 
 public:
-	CBaseSplitterFile(IAsyncReader* pReader, HRESULT& hr, int fmode = FM_FILE);
+	CBaseSplitterFile(IAsyncReader* const pReader, HRESULT& hr, const int fmode = FM_FILE);
 	~CBaseSplitterFile();
 
-	HRESULT Refresh();
+	[[nodiscard]] HRESULT Refresh();
 
-	bool SetCacheSize(int cachelen);
+	[[nodiscard]] bool SetCacheSize(const int cachelen);
 
-	__int64 GetPos();
-	__int64 GetAvailable();
-	__int64 GetLength();
-	virtual __int64 GetRemaining();
+	[[nodiscard]] __int64 GetPos() const;
+	[[nodiscard]] __int64 GetAvailable() const;
+	[[nodiscard]] __int64 GetLength() const;
+	[[nodiscard]] virtual __int64 GetRemaining() const;
 
-	virtual void Seek(__int64 pos);
-	void Skip(__int64 offset);
+	virtual void Seek(const __int64 pos);
+	void Skip(const __int64 offset);
 
-	UINT64 UExpGolombRead();
-	INT64 SExpGolombRead();
+	[[nodiscard]] UINT64 UExpGolombRead();
+	[[nodiscard]] INT64 SExpGolombRead();
 
 	void BitByteAlign();
 	void BitFlush();
-	UINT64 BitRead(int nBits, bool fPeek = false);
-	HRESULT ByteRead(void* pData, const __int64 len);
+	[[nodiscard]] UINT64 BitRead(const int nBits, const bool fPeek = false);
+	[[nodiscard]] HRESULT ByteRead(void* const pData, const __int64 len);
 
-	bool IsStreaming()    const { return m_fmode == FM_STREAM; }
-	bool IsRandomAccess() const { return m_fmode == FM_FILE || m_fmode == FM_FILE_VAR; }
-	bool IsVariableSize() const { return m_fmode == FM_FILE_VAR; }
-	bool IsURL()          const { return m_pSyncReader && m_pSyncReader->GetSourceType() == CAsyncFileReader::SourceType::HTTP || !IsRandomAccess(); }
+	[[nodiscard]] constexpr bool IsStreaming() const noexcept { return m_fmode == FM_STREAM; }
+	[[nodiscard]] constexpr bool IsRandomAccess() const noexcept { return (m_fmode == FM_FILE) || (m_fmode == FM_FILE_VAR); }
+	[[nodiscard]] constexpr bool IsVariableSize() const noexcept { return m_fmode == FM_FILE_VAR; }
+	[[nodiscard]] bool IsURL() const   { return (m_pSyncReader && (m_pSyncReader->GetSourceType() == CAsyncFileReader::SourceType::HTTP)) || !IsRandomAccess(); }
 
-	void SetBreakHandle(HANDLE hBreak) { m_hBreak = hBreak; }
+	void SetBreakHandle(const HANDLE hBreak) noexcept { m_hBreak = hBreak; }
 
-	HRESULT GetLastReadError() const { return m_hrLastReadError; }
+	[[nodiscard]] constexpr HRESULT GetLastReadError() const noexcept { return m_hrLastReadError; }
 };

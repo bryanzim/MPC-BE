@@ -20,6 +20,10 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+
 #include "MainFrm.h"
 #include "./Controls/MenuEx.h"
 #include "DSUtil/SysVersion.h"
@@ -29,15 +33,14 @@
 
 IMPLEMENT_DYNAMIC(CPlayerStatusBar, CDialogBar)
 
-CPlayerStatusBar::CPlayerStatusBar(CMainFrame* pMainFrame)
-	: m_pMainFrame(pMainFrame)
-	, m_status(false, false)
-	, m_time(true, false)
+CPlayerStatusBar::CPlayerStatusBar(CMainFrame* const pMainFrame)
+	: m_pMainFrame{pMainFrame}
+	, m_status{false, false}
+	, m_time{true, false}
 {
 }
 
-BOOL CPlayerStatusBar::Create(CWnd* pParentWnd)
-{
+[[nodiscard]] BOOL CPlayerStatusBar::Create(CWnd* const pParentWnd){
 	if (!__super::Create(pParentWnd, IDD_PLAYERSTATUSBAR, WS_CHILD | WS_VISIBLE | CBRS_ALIGN_BOTTOM, IDD_PLAYERSTATUSBAR)) {
 		return FALSE;
 	}
@@ -47,8 +50,7 @@ BOOL CPlayerStatusBar::Create(CWnd* pParentWnd)
 	return TRUE;
 }
 
-BOOL CPlayerStatusBar::PreCreateWindow(CREATESTRUCT& cs)
-{
+[[nodiscard]] BOOL CPlayerStatusBar::PreCreateWindow(CREATESTRUCT& cs) {
 	VERIFY(CDialogBar::PreCreateWindow(cs));
 
 	m_dwStyle &= ~CBRS_BORDER_TOP;
@@ -57,23 +59,20 @@ BOOL CPlayerStatusBar::PreCreateWindow(CREATESTRUCT& cs)
 	return TRUE;
 }
 
-CSize CPlayerStatusBar::CalcFixedLayout(BOOL bStretch, BOOL bHorz)
-{
-	CSize ret = __super::CalcFixedLayout(bStretch, bHorz);
+[[nodiscard]] CSize CPlayerStatusBar::CalcFixedLayout(const BOOL bStretch, const BOOL bHorz) {
+	CSize ret{ __super::CalcFixedLayout(bStretch, bHorz) };
 	ret.cy = m_pMainFrame->ScaleSystemToMonitorY(ret.cy);
 	return ret;
 }
 
-void CPlayerStatusBar::ScaleFont()
-{
+void CPlayerStatusBar::ScaleFont() {
 	m_status.ScaleFont();
 	m_time.ScaleFont();
 
 	ScaleFontInternal();
 }
 
-void CPlayerStatusBar::SetMenu()
-{
+void CPlayerStatusBar::SetMenu() {
 	m_TimeMenu.DestroyMenu();
 
 	m_TimeMenu.CreatePopupMenu();
@@ -82,8 +81,7 @@ void CPlayerStatusBar::SetMenu()
 	m_pMainFrame->SetColorMenu(m_TimeMenu);
 }
 
-void CPlayerStatusBar::ScaleFontInternal()
-{
+void CPlayerStatusBar::ScaleFontInternal() {
 	m_font.DeleteObject();
 
 	m_font.CreateFontW(m_pMainFrame->ScaleY(13), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET,
@@ -91,8 +89,7 @@ void CPlayerStatusBar::ScaleFontInternal()
 					   L"Tahoma");
 }
 
-int CPlayerStatusBar::OnCreate(LPCREATESTRUCT lpCreateStruct)
-{
+[[nodiscard]] int CPlayerStatusBar::OnCreate(const LPCREATESTRUCT lpCreateStruct) {
 	if (CDialogBar::OnCreate(lpCreateStruct) == -1) {
 		return -1;
 	}
@@ -112,9 +109,8 @@ int CPlayerStatusBar::OnCreate(LPCREATESTRUCT lpCreateStruct)
 	return 0;
 }
 
-void CPlayerStatusBar::Relayout()
-{
-	CAppSettings& s = AfxGetAppSettings();
+void CPlayerStatusBar::Relayout() {
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	if (!s.bUseDarkTheme) {
 		m_type.ShowWindow(/*SW_SHOW*/SW_HIDE);
@@ -122,7 +118,7 @@ void CPlayerStatusBar::Relayout()
 		m_time.ShowWindow(SW_SHOW);
 
 		BITMAP bm;
-		memset(&bm, 0, sizeof(bm));
+		std::memset(&bm, 0, sizeof(bm));
 		if (m_bm.m_hObject) {
 			m_bm.GetBitmap(&bm);
 		}
@@ -131,12 +127,12 @@ void CPlayerStatusBar::Relayout()
 		GetClientRect(r);
 
 		r.DeflateRect(/*2*/7, 5, bm.bmWidth + 8, 4);
-		int div = r.right - (m_time.IsWindowVisible() ? 140 : 0);
+		int div{ static_cast<int>(r.right - (m_time.IsWindowVisible() ? 140 : 0)) };
 
 		CString str;
 		m_time.GetWindowTextW(str);
-		if (CDC* pDC = m_time.GetDC()) {
-			CFont* pOld = pDC->SelectObject(&m_time.GetFont());
+		if (CDC* pDC{ m_time.GetDC() }) {
+			CFont* const pOld{ pDC->SelectObject(&m_time.GetFont()) };
 			div = r.right - pDC->GetTextExtent(str).cx;
 			pDC->SelectObject(pOld);
 			m_time.ReleaseDC(pDC);
@@ -164,8 +160,7 @@ void CPlayerStatusBar::Relayout()
 	}
 }
 
-void CPlayerStatusBar::Clear()
-{
+void CPlayerStatusBar::Clear() {
 	m_status.SetWindowTextW(L"");
 	m_time.SetWindowTextW(L"");
 
@@ -176,8 +171,7 @@ void CPlayerStatusBar::Clear()
 	Invalidate();
 }
 
-void CPlayerStatusBar::SetStatusBitmap(UINT id)
-{
+void CPlayerStatusBar::SetStatusBitmap(const UINT id) {
 	if (m_bmid == id) {
 		return;
 	}
@@ -197,31 +191,30 @@ void CPlayerStatusBar::SetStatusBitmap(UINT id)
 	Invalidate();
 }
 
-void CPlayerStatusBar::SetStatusMessage(CString str)
-{
-	str.Trim();
-	str.Replace(L"&", L"&&");
-	m_status.SetWindowTextW(str);
+void CPlayerStatusBar::SetStatusMessage(const CString str) {
+	CString strValue{ str };
+	strValue.Trim();
+	strValue.Replace(L"&", L"&&");
+	m_status.SetWindowTextW(strValue);
 
 	Relayout();
 
 	Invalidate();
 }
 
-CString CPlayerStatusBar::GetStatusTimer()
-{
+[[nodiscard]] CString CPlayerStatusBar::GetStatusTimer() const {
 	CString strResult;
 	m_time.GetWindowTextW(strResult);
 
 	return strResult;
 }
 
-void CPlayerStatusBar::SetStatusTimer(CString str)
-{
-	if (GetStatusTimer() != str) {
+void CPlayerStatusBar::SetStatusTimer(const CString str) {
+	CString strValue{ str };
+	if (GetStatusTimer() != strValue) {
 		m_time.SetRedraw(FALSE);
-		str.Trim();
-		m_time.SetWindowTextW(str);
+		strValue.Trim();
+		m_time.SetWindowTextW(strValue);
 		m_time.SetRedraw(TRUE);
 
 		Relayout();
@@ -229,12 +222,11 @@ void CPlayerStatusBar::SetStatusTimer(CString str)
 	}
 }
 
-void CPlayerStatusBar::SetStatusTimer(REFERENCE_TIME rtNow, REFERENCE_TIME rtDur, bool bShowMilliSecs, const GUID& timeFormat)
-{
-	const bool bRemainingTime = AfxGetAppSettings().bRemainingTime && rtDur > 0;
-	const bool bShowZeroHours = AfxGetAppSettings().bShowZeroHours && rtDur >= (UNITS * 3600);
+void CPlayerStatusBar::SetStatusTimer(const REFERENCE_TIME rtNow, const REFERENCE_TIME rtDur, const bool bShowMilliSecs, const GUID& timeFormat) {
+	const bool bRemainingTime{ static_cast<bool>(AfxGetAppSettings().bRemainingTime && (rtDur > 0)) };
+	const bool bShowZeroHours{ static_cast<bool>(AfxGetAppSettings().bShowZeroHours && (rtDur >= (UNITS * 3600))) };
 
-	REFERENCE_TIME rt = bRemainingTime ? rtDur - rtNow : rtNow;
+	const REFERENCE_TIME rt{ bRemainingTime ? rtDur - rtNow : rtNow };
 
 	CStringW strPos, strDur;
 
@@ -252,7 +244,7 @@ void CPlayerStatusBar::SetStatusTimer(REFERENCE_TIME rtNow, REFERENCE_TIME rtDur
 	}
 
 	CStringW str;
-	if (rtDur > 0 && rtNow < rtDur) {
+	if ((rtDur > 0) && (rtNow < rtDur)) {
 		if (bRemainingTime) {
 			str = L"- " + strPos + L" / " + strDur;
 		} else {
@@ -265,8 +257,7 @@ void CPlayerStatusBar::SetStatusTimer(REFERENCE_TIME rtNow, REFERENCE_TIME rtDur
 	SetStatusTimer(str);
 }
 
-void CPlayerStatusBar::ShowTimer(bool fShow)
-{
+void CPlayerStatusBar::ShowTimer(const bool fShow) {
 	m_time.ShowWindow(fShow ? SW_SHOW : SW_HIDE);
 
 	Relayout();
@@ -289,13 +280,12 @@ END_MESSAGE_MAP()
 
 // CPlayerStatusBar message handlers
 
-BOOL CPlayerStatusBar::OnEraseBkgnd(CDC* pDC)
-{
-	CAppSettings& s = AfxGetAppSettings();
+[[nodiscard]] BOOL CPlayerStatusBar::OnEraseBkgnd(CDC* const pDC) {
+	CAppSettings& s{ AfxGetAppSettings() };
 	CRect r;
 
 	if (!s.bUseDarkTheme) {
-		for (CWnd* pChild = GetWindow(GW_CHILD); pChild; pChild = pChild->GetNextWindow()) {
+		for (CWnd* pChild{ GetWindow(GW_CHILD) }; pChild; pChild = pChild->GetNextWindow()) {
 			if (!pChild->IsWindowVisible()) {
 				continue;
 			}
@@ -307,7 +297,7 @@ BOOL CPlayerStatusBar::OnEraseBkgnd(CDC* pDC)
 
 		GetClientRect(&r);
 
-		if (m_pMainFrame->m_pLastBar != this || m_pMainFrame->m_bFullScreen) {
+		if ((m_pMainFrame->m_pLastBar != this) || (m_pMainFrame->m_bFullScreen)) {
 			r.InflateRect(0, 0, 0, 1);
 		}
 
@@ -315,7 +305,7 @@ BOOL CPlayerStatusBar::OnEraseBkgnd(CDC* pDC)
 			r.InflateRect(1, 0, 1, 0);
 		}
 
-		pDC->Draw3dRect(&r, GetSysColor(COLOR_3DSHADOW), GetSysColor(COLOR_3DHILIGHT));
+		pDC->Draw3dRect(&r, ::GetSysColor(COLOR_3DSHADOW), ::GetSysColor(COLOR_3DHILIGHT));
 		r.DeflateRect(1, 1);
 		pDC->FillSolidRect(&r, 0);
 	}
@@ -323,15 +313,14 @@ BOOL CPlayerStatusBar::OnEraseBkgnd(CDC* pDC)
 	return TRUE;
 }
 
-void CPlayerStatusBar::OnPaint()
-{
+void CPlayerStatusBar::OnPaint() {
 	CPaintDC dc(this);
 
 	if (GetSafeHwnd()) {
 		Relayout();
 	}
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	if (!s.bUseDarkTheme) {
 		if (m_bm.m_hObject) {
@@ -366,24 +355,24 @@ void CPlayerStatusBar::OnPaint()
 			int R2, G2, B2;
 			ThemeRGB(30, 35, 40, R, G, B);
 			ThemeRGB(0, 5, 10, R2, G2, B2);
-			GRADIENT_RECT gr = {0, 1};
-			TRIVERTEX tv[2] = {
+			GRADIENT_RECT gr {0, 1};
+			std::array<TRIVERTEX, 2U> tv{{
 				{r.left, r.top, R * 256, G * 256, B * 256, 255 * 256},
 				{r.right, r.bottom, R2 * 256, G2 * 256, B2 * 256, 255 * 256},
-			};
-			memdc.GradientFill(tv, 2, &gr, 1, GRADIENT_FILL_RECT_V);
+			}};
+			memdc.GradientFill(tv.data(), 2, &gr, 1, GRADIENT_FILL_RECT_V);
 		}
 
 		memdc.SetBkMode(TRANSPARENT);
 
-		CPen penPlayed1(PS_SOLID, 0, COLORREF(0));
+		CPen penPlayed1{PS_SOLID, 0, static_cast<COLORREF>(0)};
 		memdc.SelectObject(&penPlayed1);
 		memdc.MoveTo(r.left, r.top + 1);
 		memdc.LineTo(r.right, r.top + 1);
 		memdc.MoveTo(r.left, r.top + 2);
 		memdc.LineTo(r.right, r.top + 2);
 
-		CPen penPlayed2(PS_SOLID, 0, ThemeRGB(50, 55, 60));
+		CPen penPlayed2{PS_SOLID, 0, ThemeRGB(50, 55, 60)};
 		memdc.SelectObject(&penPlayed2);
 		memdc.MoveTo(r.left, r.top + 3);
 		memdc.LineTo(r.right, r.top + 3);
@@ -393,19 +382,19 @@ void CPlayerStatusBar::OnPaint()
 		// texts
 		memdc.SelectObject(&m_font);
 
-		CString str = GetStatusTimer();
-		int strlen = str.GetLength();
+		CString str{ GetStatusTimer() };
+		int strlen{ static_cast<int>(str.GetLength()) };
 
 		s.strTimeOnSeekBar = str;
 
-		const LONG xOffset = 6;
-		const LONG yOffset = 3;
+		const LONG xOffset{ 6 };
+		const LONG yOffset{ 3 };
 
 		m_time_rect2.SetRectEmpty();
 		if (strlen > 0) {
-			const LONG textWidth = memdc.GetTextExtent(str).cx;
+			const LONG textWidth{ static_cast<LONG>(memdc.GetTextExtent(str).cx) };
 
-			CRect rt = r;
+			CRect rt{ r };
 			m_time_rect2        = rt;
 			m_time_rect2.right  = rt.right;
 			m_time_rect2.top    = rt.top;
@@ -422,7 +411,7 @@ void CPlayerStatusBar::OnPaint()
 		strlen = str.GetLength();
 
 		if (strlen > 0) {
-			CRect rt = r;
+			CRect rt{ r };
 			rt.left += xOffset;
 			rt.top  += yOffset;
 
@@ -433,8 +422,7 @@ void CPlayerStatusBar::OnPaint()
 	}
 }
 
-void CPlayerStatusBar::OnSize(UINT nType, int cx, int cy)
-{
+void CPlayerStatusBar::OnSize(const UINT nType, const int cx, const int cy) {
 	CDialogBar::OnSize(nType, cx, cy);
 
 	Relayout();
@@ -442,9 +430,8 @@ void CPlayerStatusBar::OnSize(UINT nType, int cx, int cy)
 	Invalidate();
 }
 
-void CPlayerStatusBar::OnLButtonDown(UINT nFlags, CPoint point)
-{
-	CAppSettings& s = AfxGetAppSettings();
+void CPlayerStatusBar::OnLButtonDown([[maybe_unused]] const UINT nFlags, CPoint point) {
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	if (m_time_rect.PtInRect(point) || m_time_rect2.PtInRect(point)) {
 		s.bRemainingTime = !s.bRemainingTime;
@@ -452,34 +439,33 @@ void CPlayerStatusBar::OnLButtonDown(UINT nFlags, CPoint point)
 		return;
 	}
 
-	if (!m_pMainFrame->m_bFullScreen && !m_pMainFrame->IsZoomed()) {
+	if ((!m_pMainFrame->m_bFullScreen) && (!m_pMainFrame->IsZoomed())) {
 		CRect r;
 		GetClientRect(r);
-		CPoint p = point;
+		const CPoint p{ point };
 
 		MapWindowPoints(m_pMainFrame, &point, 1);
 
 		m_pMainFrame->PostMessageW(WM_NCLBUTTONDOWN,
-							(p.x >= r.Width() - r.Height() && !m_pMainFrame->IsCaptionHidden()) ? HTBOTTOMRIGHT :
+							((p.x >= r.Width() - r.Height()) && !m_pMainFrame->IsCaptionHidden()) ? HTBOTTOMRIGHT :
 							HTCAPTION,
 							MAKELPARAM(point.x, point.y));
 	}
 }
 
-void CPlayerStatusBar::OnRButtonDown(UINT nFlags, CPoint point)
-{
+void CPlayerStatusBar::OnRButtonDown(const UINT nFlags, const CPoint point) {
 	WINDOWPLACEMENT wp;
 	wp.length = sizeof(wp);
 	m_pMainFrame->GetWindowPlacement(&wp);
 
 	if (m_time_rect.PtInRect(point) || m_time_rect2.PtInRect(point)) {
-		CAppSettings& s = AfxGetAppSettings();
+		CAppSettings& s{ AfxGetAppSettings() };
 		m_TimeMenu.CheckMenuItem(ID_SHOW_MILLISECONDS, s.bShowMilliSecs ? MF_CHECKED : MF_UNCHECKED);
 
-		CPoint p = point;
+		CPoint p{ point };
 		::MapWindowPoints(m_hWnd, HWND_DESKTOP, &p, 1);
 
-		UINT id = m_TimeMenu.TrackPopupMenu(TPM_LEFTBUTTON | TPM_RETURNCMD, p.x, p.y, this);
+		const UINT id{ static_cast<UINT>(m_TimeMenu.TrackPopupMenu(TPM_LEFTBUTTON | TPM_RETURNCMD, p.x, p.y, this)) };
 
 		if (id == ID_SHOW_MILLISECONDS) {
 			s.bShowMilliSecs = !s.bShowMilliSecs;
@@ -491,26 +477,25 @@ void CPlayerStatusBar::OnRButtonDown(UINT nFlags, CPoint point)
 	__super::OnRButtonDown(nFlags, point);
 }
 
-BOOL CPlayerStatusBar::OnSetCursor(CWnd* pWnd, UINT nHitTest, UINT message)
-{
+[[nodiscard]] BOOL CPlayerStatusBar::OnSetCursor(CWnd* const pWnd, const UINT nHitTest, const UINT message){
 	WINDOWPLACEMENT wp;
 	wp.length = sizeof(wp);
 	m_pMainFrame->GetWindowPlacement(&wp);
 
 	CPoint p;
-	GetCursorPos(&p);
+	::GetCursorPos(&p);
 	ScreenToClient(&p);
 
 	if (m_time_rect.PtInRect(p) || m_time_rect2.PtInRect(p)) {
-		SetCursor(LoadCursorW(nullptr, IDC_HAND));
+		SetCursor(::LoadCursorW(nullptr, IDC_HAND));
 		return TRUE;
 	}
 
-	if (!m_pMainFrame->m_bFullScreen && wp.showCmd != SW_SHOWMAXIMIZED) {
+	if ((!m_pMainFrame->m_bFullScreen) && (wp.showCmd != SW_SHOWMAXIMIZED)) {
 		CRect r;
 		GetClientRect(r);
-		if (p.x >= r.Width()-r.Height() && !m_pMainFrame->IsCaptionHidden()) {
-			SetCursor(LoadCursorW(nullptr, IDC_SIZENWSE));
+		if ((p.x >= r.Width()-r.Height()) && (!m_pMainFrame->IsCaptionHidden())) {
+			SetCursor(::LoadCursorW(nullptr, IDC_SIZENWSE));
 			return TRUE;
 		}
 	}
@@ -518,9 +503,8 @@ BOOL CPlayerStatusBar::OnSetCursor(CWnd* pWnd, UINT nHitTest, UINT message)
 	return CDialogBar::OnSetCursor(pWnd, nHitTest, message);
 }
 
-void CPlayerStatusBar::OnDrawItem(int nIDCtl, LPDRAWITEMSTRUCT lpDrawItemStruct)
-{
-	if (!nIDCtl && lpDrawItemStruct->CtlType == ODT_MENU && AfxGetAppSettings().bUseDarkTheme && AfxGetAppSettings().bDarkMenu) {
+void CPlayerStatusBar::OnDrawItem(const int nIDCtl, const LPDRAWITEMSTRUCT lpDrawItemStruct) {
+	if (!nIDCtl && (lpDrawItemStruct->CtlType == ODT_MENU) && AfxGetAppSettings().bUseDarkTheme && AfxGetAppSettings().bDarkMenu) {
 		CMenuEx::DrawItem(lpDrawItemStruct);
 		return;
 	}
@@ -528,9 +512,8 @@ void CPlayerStatusBar::OnDrawItem(int nIDCtl, LPDRAWITEMSTRUCT lpDrawItemStruct)
 	__super::OnDrawItem(nIDCtl, lpDrawItemStruct);
 }
 
-void CPlayerStatusBar::OnMeasureItem(int nIDCtl, LPMEASUREITEMSTRUCT lpMeasureItemStruct)
-{
-	if (!nIDCtl && lpMeasureItemStruct->CtlType == ODT_MENU && AfxGetAppSettings().bUseDarkTheme && AfxGetAppSettings().bDarkMenu) {
+void CPlayerStatusBar::OnMeasureItem(const int nIDCtl, const LPMEASUREITEMSTRUCT lpMeasureItemStruct) {
+	if (!nIDCtl && (lpMeasureItemStruct->CtlType == ODT_MENU) && AfxGetAppSettings().bUseDarkTheme && AfxGetAppSettings().bDarkMenu) {
 		CMenuEx::MeasureItem(lpMeasureItemStruct);
 		return;
 	}
@@ -539,9 +522,8 @@ void CPlayerStatusBar::OnMeasureItem(int nIDCtl, LPMEASUREITEMSTRUCT lpMeasureIt
 }
 
 
-HBRUSH CPlayerStatusBar::OnCtlColor(CDC* pDC, CWnd* pWnd, UINT nCtlColor)
-{
-	HBRUSH hbr = CDialogBar::OnCtlColor(pDC, pWnd, nCtlColor);
+[[nodiscard]] HBRUSH CPlayerStatusBar::OnCtlColor(CDC* const pDC, CWnd* const pWnd, const UINT nCtlColor){
+	HBRUSH hbr{ CDialogBar::OnCtlColor(pDC, pWnd, nCtlColor) };
 
 	if (!AfxGetAppSettings().bUseDarkTheme) {
 		if (*pWnd == m_type) {

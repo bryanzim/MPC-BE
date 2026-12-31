@@ -21,18 +21,20 @@
 
 #pragma once
 
+#include <array>
+
 #include <ExtLib/compat/ResizableLib/ResizableDialog.h>
 
 // CShaderAutoCompleteDlg dialog
 
 class CShaderAutoCompleteDlg : public CResizableDialog
 {
-	TOOLINFOW m_ti = { sizeof(TOOLINFOW), TTF_ABSOLUTE|TTF_TRACK };
-	HWND m_hToolTipWnd = NULL;
-	WCHAR m_text[1024];
+	TOOLINFOW m_ti { sizeof(TOOLINFOW), TTF_ABSOLUTE|TTF_TRACK };
+	HWND m_hToolTipWnd{ nullptr };
+	std::array<WCHAR, 1024U> m_text{};
 
 public:
-	CShaderAutoCompleteDlg(CWnd* pParent = nullptr);
+	explicit CShaderAutoCompleteDlg(CWnd* const pParent = nullptr);
 	virtual ~CShaderAutoCompleteDlg();
 
 	struct hlslfunc_t {
@@ -44,14 +46,14 @@ public:
 	enum { IDD = IDD_SHADERAUTOCOMPLETE_DLG };
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
+	virtual void DoDataExchange(CDataExchange* const pDX);
 
 	DECLARE_MESSAGE_MAP()
 
 public:
 	CListBox m_list;
-	virtual BOOL OnInitDialog();
-	afx_msg void OnSetFocus(CWnd* pOldWnd);
+	[[nodiscard]] virtual BOOL OnInitDialog();
+	afx_msg void OnSetFocus(CWnd* const pOldWnd);
 	afx_msg void OnLbnSelchangeList1();
-	afx_msg void OnShowWindow(BOOL bShow, UINT nStatus);
+	afx_msg void OnShowWindow(const BOOL bShow, const UINT nStatus);
 };

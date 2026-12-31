@@ -29,8 +29,8 @@ class CRegisterCopyDataDlg : public CDialog
 {
 	// Construction
 public:
-	HWND m_RemoteWindow;
-	CRegisterCopyDataDlg(CWnd* pParent = nullptr);
+	HWND m_RemoteWindow{ nullptr };
+	explicit CRegisterCopyDataDlg(CWnd* const pParent = nullptr);
 
 	// Dialog Data
 	//{{AFX_DATA(CRegisterCopyDataDlg)
@@ -41,30 +41,30 @@ public:
 	// ClassWizard generated virtual function overrides
 	//{{AFX_VIRTUAL(CRegisterCopyDataDlg)
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
+	virtual void DoDataExchange(CDataExchange* const pDX);
 	//}}AFX_VIRTUAL
 
 	// Implementation
 protected:
-	HICON	m_hIcon;
-	HWND	m_hWndMPC;
+	HICON m_hIcon{ nullptr };
+	HWND m_hWndMPC{ nullptr };
 
 	// Generated message map functions
 	//{{AFX_MSG(CRegisterCopyDataDlg)
-	virtual BOOL OnInitDialog();
-	afx_msg void OnSysCommand(UINT nID, LPARAM lParam);
+	[[nodiscard]] virtual BOOL OnInitDialog();
+	afx_msg void OnSysCommand(const UINT nID, const LPARAM lParam);
 	afx_msg void OnPaint();
-	afx_msg HCURSOR OnQueryDragIcon();
+	[[nodiscard]] afx_msg HCURSOR OnQueryDragIcon();
 	afx_msg void OnButtonFindwindow();
-	afx_msg BOOL OnCopyData(CWnd* pWnd, COPYDATASTRUCT* pCopyDataStruct);
+	[[nodiscard]] afx_msg BOOL OnCopyData([[maybe_unused]] CWnd* const pWnd, COPYDATASTRUCT* const pCopyDataStruct);
 	//}}AFX_MSG
 	DECLARE_MESSAGE_MAP()
 public:
-	CString		m_strMPCPath;
+	CString m_strMPCPath;
 	CHScrollListBox m_listBox;
-	CString		m_txtCommand;
-	CComboBox	m_cbCommand;
-	CString		m_txtHWnd;
-	afx_msg		void OnBnClickedButtonSendcommand();
-	void		SendData(MPCAPI_COMMAND nCmd, LPCWSTR strCommand);
+	CString m_txtCommand;
+	CComboBox m_cbCommand;
+	CString m_txtHWnd;
+	afx_msg void OnBnClickedButtonSendcommand();
+	void SendData(const MPCAPI_COMMAND nCmd, const LPCWSTR strCommand);
 };

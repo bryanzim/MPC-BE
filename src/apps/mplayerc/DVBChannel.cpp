@@ -44,9 +44,8 @@ CDVBChannel::~CDVBChannel(void)
 {
 }
 
-void CDVBChannel::FromString(CString strValue)
-{
-	int		i = 0;
+void CDVBChannel::FromString(const CString strValue) {
+	int	 i{ 0 };
 	int		nVersion;
 
 	nVersion		= _wtol(strValue.Tokenize(L"|", i));
@@ -69,7 +68,7 @@ void CDVBChannel::FromString(CString strValue)
 	m_ulPMT			= _wtol(strValue.Tokenize(L"|", i));
 	m_ulPCR			= _wtol(strValue.Tokenize(L"|", i));
 	m_ulVideoPID	= _wtol(strValue.Tokenize(L"|", i));
-	m_nVideoType	= (DVB_STREAM_TYPE)_wtol(strValue.Tokenize(L"|", i));
+	m_nVideoType	= static_cast<DVB_STREAM_TYPE>(_wtol(strValue.Tokenize(L"|", i)));
 	m_nAudioCount	= _wtol(strValue.Tokenize(L"|", i));
 
 	if (nVersion > FORMAT_VERSION_1) {
@@ -78,23 +77,22 @@ void CDVBChannel::FromString(CString strValue)
 
 	m_nSubtitleCount = _wtol(strValue.Tokenize(L"|", i));
 
-	for (int j=0; j<m_nAudioCount; j++) {
+	for (int j{ 0 }; j<m_nAudioCount; ++j) {
 		m_Audios[j].PID			= _wtol(strValue.Tokenize(L"|", i));
-		m_Audios[j].Type		= (DVB_STREAM_TYPE)_wtol(strValue.Tokenize(L"|", i));
-		m_Audios[j].PesType		= (PES_STREAM_TYPE)_wtol(strValue.Tokenize(L"|", i));
+		m_Audios[j].Type		= static_cast<DVB_STREAM_TYPE>(_wtol(strValue.Tokenize(L"|", i)));
+		m_Audios[j].PesType		= static_cast<PES_STREAM_TYPE>(_wtol(strValue.Tokenize(L"|", i)));
 		m_Audios[j].Language	= strValue.Tokenize(L"|", i);
 	}
 
-	for (int j=0; j<m_nSubtitleCount; j++) {
+	for (int j{ 0 }; j<m_nSubtitleCount; ++j) {
 		m_Subtitles[j].PID		= _wtol(strValue.Tokenize(L"|", i));
-		m_Subtitles[j].Type		= (DVB_STREAM_TYPE)_wtol(strValue.Tokenize(L"|", i));
-		m_Subtitles[j].PesType	= (PES_STREAM_TYPE)_wtol(strValue.Tokenize(L"|", i));
+		m_Subtitles[j].Type		= static_cast<DVB_STREAM_TYPE>(_wtol(strValue.Tokenize(L"|", i)));
+		m_Subtitles[j].PesType	= static_cast<PES_STREAM_TYPE>(_wtol(strValue.Tokenize(L"|", i)));
 		m_Subtitles[j].Language	= strValue.Tokenize(L"|", i);
 	}
 }
 
-CString CDVBChannel::ToString()
-{
+[[nodiscard]] CString CDVBChannel::ToString() const {
 	CString		strValue;
 
 	strValue.AppendFormat (L"%d|%s|%lu|%d|%d|%d|%d|%lu|%lu|%lu|%lu|%lu|%lu|%d|%d|%d|%d",
@@ -116,24 +114,22 @@ CString CDVBChannel::ToString()
 						   m_nDefaultAudio,
 						   m_nSubtitleCount);
 
-	for (int i=0; i<m_nAudioCount; i++) {
+	for (int i{ 0 }; i<m_nAudioCount; ++i) {
 		strValue.AppendFormat (L"|%lu|%d|%d|%s", m_Audios[i].PID, m_Audios[i].Type, m_Audios[i].PesType, m_Audios[i].Language);
 	}
 
-	for (int i=0; i<m_nSubtitleCount; i++) {
+	for (int i{ 0 }; i<m_nSubtitleCount; ++i) {
 		strValue.AppendFormat (L"|%lu|%d|%d|%s", m_Subtitles[i].PID, m_Subtitles[i].Type, m_Subtitles[i].PesType, m_Subtitles[i].Language);
 	}
 
 	return strValue;
 }
 
-void CDVBChannel::SetName(BYTE* Value)
-{
-	m_strName = CA2W((LPCSTR)Value);
+void CDVBChannel::SetName(BYTE* const Value){
+	m_strName = CA2W(reinterpret_cast<LPCSTR>(const_cast<void*>(static_cast<const void*>(Value))));
 }
 
-void CDVBChannel::AddStreamInfo(ULONG ulPID, DVB_STREAM_TYPE nType, PES_STREAM_TYPE nPesType, LPCWSTR strLanguage)
-{
+void CDVBChannel::AddStreamInfo(const ULONG ulPID, const DVB_STREAM_TYPE nType, const PES_STREAM_TYPE nPesType, const LPCWSTR strLanguage) {
 	switch (nType) {
 		case DVB_MPV :
 		case DVB_H264 :
@@ -148,7 +144,7 @@ void CDVBChannel::AddStreamInfo(ULONG ulPID, DVB_STREAM_TYPE nType, PES_STREAM_T
 				m_Audios[m_nAudioCount].Type		= nType;
 				m_Audios[m_nAudioCount].PesType		= nPesType;
 				m_Audios[m_nAudioCount].Language	= strLanguage;
-				m_nAudioCount++;
+				++m_nAudioCount;
 			}
 			break;
 		case DVB_SUBTITLE :
@@ -157,7 +153,7 @@ void CDVBChannel::AddStreamInfo(ULONG ulPID, DVB_STREAM_TYPE nType, PES_STREAM_T
 				m_Subtitles[m_nSubtitleCount].Type		= nType;
 				m_Subtitles[m_nSubtitleCount].PesType	= nPesType;
 				m_Subtitles[m_nSubtitleCount].Language	= strLanguage;
-				m_nSubtitleCount++;
+				++m_nSubtitleCount;
 			}
 			break;
 	}

@@ -191,27 +191,27 @@ interface __declspec(uuid("7CFD3728-235E-4430-9A2D-9F25F426BD70")) ISubRenderOpt
   // by using LocalAlloc. It is the caller's responsibility to release the
   // memory by calling LocalFree.
   // Field names and LPWSTR values should be read case insensitive.
-  STDMETHOD(GetBool     )(LPCSTR field, bool      *value) = 0;
-  STDMETHOD(GetInt      )(LPCSTR field, int       *value) = 0;
-  STDMETHOD(GetSize     )(LPCSTR field, SIZE      *value) = 0;
-  STDMETHOD(GetRect     )(LPCSTR field, RECT      *value) = 0;
-  STDMETHOD(GetUlonglong)(LPCSTR field, ULONGLONG *value) = 0;
-  STDMETHOD(GetDouble   )(LPCSTR field, double    *value) = 0;
-  STDMETHOD(GetString   )(LPCSTR field, LPWSTR    *value, int *chars) = 0;
-  STDMETHOD(GetBin      )(LPCSTR field, LPVOID    *value, int *size ) = 0;
+  STDMETHOD(GetBool     )(const LPCSTR field, bool      *value) = 0;
+  STDMETHOD(GetInt      )(const LPCSTR field, int       *value) = 0;
+  STDMETHOD(GetSize     )(const LPCSTR field, SIZE      *value) = 0;
+  STDMETHOD(GetRect     )(const LPCSTR field, RECT      *value) = 0;
+  STDMETHOD(GetUlonglong)(const LPCSTR field, ULONGLONG *value) = 0;
+  STDMETHOD(GetDouble   )(const LPCSTR field, double    *value) = 0;
+  STDMETHOD(GetString   )(const LPCSTR field, LPWSTR    *value, int *chars) = 0;
+  STDMETHOD(GetBin      )(const LPCSTR field, LPVOID    *value, int *size ) = 0;
 
   // Allows one party to configure or send information to the other party.
   // The callee should copy the strings/binary data, if needed.
   // Field names and LPWSTR values should be set with the exact case listed
   // in this header (just to be safe).
-  STDMETHOD(SetBool     )(LPCSTR field, bool      value) = 0;
-  STDMETHOD(SetInt      )(LPCSTR field, int       value) = 0;
-  STDMETHOD(SetSize     )(LPCSTR field, SIZE      value) = 0;
-  STDMETHOD(SetRect     )(LPCSTR field, RECT      value) = 0;
-  STDMETHOD(SetUlonglong)(LPCSTR field, ULONGLONG value) = 0;
-  STDMETHOD(SetDouble   )(LPCSTR field, double    value) = 0;
-  STDMETHOD(SetString   )(LPCSTR field, LPWSTR    value, int chars) = 0;
-  STDMETHOD(SetBin      )(LPCSTR field, LPVOID    value, int size ) = 0;
+  STDMETHOD(SetBool     )(const LPCSTR field, const bool      value) = 0;
+  STDMETHOD(SetInt      )(const LPCSTR field, const int       value) = 0;
+  STDMETHOD(SetSize     )(const LPCSTR field, const SIZE      value) = 0;
+  STDMETHOD(SetRect     )(const LPCSTR field, const RECT      value) = 0;
+  STDMETHOD(SetUlonglong)(const LPCSTR field, const ULONGLONG value) = 0;
+  STDMETHOD(SetDouble   )(const LPCSTR field, const double    value) = 0;
+  STDMETHOD(SetString   )(const LPCSTR field, const LPWSTR    value, const int chars) = 0;
+  STDMETHOD(SetBin      )(const LPCSTR field, const LPVOID    value, const int size ) = 0;
 
   // "field" must be zero terminated
 
@@ -290,7 +290,7 @@ interface __declspec(uuid("9DF90966-FE9F-4F0E-881E-DAF8A572D900")) ISubRenderCon
   // to be released immediately. The consumer may store it for buffering/queue
   // purposes. All properties of the "ISubRenderFrame" instance must return
   // the correct results until it is released by the consumer.
-  STDMETHOD(DeliverFrame)(REFERENCE_TIME start, REFERENCE_TIME stop, LPVOID context, ISubRenderFrame *subtitleFrame) = 0;
+  STDMETHOD(DeliverFrame)(const REFERENCE_TIME start, const REFERENCE_TIME stop, const LPVOID context, ISubRenderFrame *subtitleFrame) = 0;
 };
 
 interface __declspec(uuid("1A1737C8-2BF8-4BEA-97EA-3AB4FA8F7AC9")) ISubRenderConsumer2 : public ISubRenderConsumer
@@ -299,7 +299,7 @@ interface __declspec(uuid("1A1737C8-2BF8-4BEA-97EA-3AB4FA8F7AC9")) ISubRenderCon
   // different subtitle track. The consumer should immediately release
   // all stored subtitle frames and request them anew from the subtitle
   // renderer.
-  STDMETHOD(Clear)(REFERENCE_TIME clearNewerThan = 0) = 0;
+  STDMETHOD(Clear)(const REFERENCE_TIME clearNewerThan = 0) = 0;
 };
 
 // ---------------------------------------------------------------------------
@@ -322,7 +322,7 @@ interface __declspec(uuid("20752113-C883-455A-BA7B-ABA4E9115CA8")) ISubRenderPro
   // may also block until the frame was delivered. The consumer should not
   // depend on either threading model, but leave this decision to the
   // subtitle renderer.
-  STDMETHOD(RequestFrame)(REFERENCE_TIME start, REFERENCE_TIME stop, LPVOID context) = 0;
+  STDMETHOD(RequestFrame)(const REFERENCE_TIME start, const REFERENCE_TIME stop, const LPVOID context) = 0;
 
   // Called by the consumer to close the connection. The subtitle renderer
   // should react by immediately "Release()"ing any stored
@@ -375,7 +375,7 @@ interface __declspec(uuid("81746AB5-9407-4B43-A014-1FAAC340F973")) ISubRenderFra
   // outside the video rectangle.
   // The memory pointed to by "pixels" is only valid until the next
   // "GetBitmap" call, or until the "ISubRenderFrame" instance is released.
-  STDMETHOD(GetBitmap)(int index, ULONGLONG *id, POINT *position, SIZE *size, LPCVOID *pixels, int *pitch) = 0;
+  STDMETHOD(GetBitmap)(const int index, ULONGLONG *id, POINT *position, SIZE *size, LPCVOID *pixels, int *pitch) = 0;
 };
 
 // ===========================================================================

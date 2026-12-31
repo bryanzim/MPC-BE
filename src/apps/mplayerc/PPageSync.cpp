@@ -28,7 +28,7 @@
 IMPLEMENT_DYNAMIC(CPPageSync, CPPageBase)
 
 CPPageSync::CPPageSync()
-	: CPPageBase(CPPageSync::IDD, CPPageSync::IDD)
+	: CPPageBase{CPPageSync::IDD, CPPageSync::IDD}
 {
 }
 
@@ -36,8 +36,7 @@ CPPageSync::~CPPageSync()
 {
 }
 
-void CPPageSync::DoDataExchange(CDataExchange* pDX)
-{
+void CPPageSync::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 
 	DDX_Control(pDX, IDC_VSYNC, m_chkVSync);
@@ -53,8 +52,7 @@ void CPPageSync::DoDataExchange(CDataExchange* pDX)
 	DDX_Control(pDX, IDC_CONTROLLIMIT, m_edtControlLimit);
 }
 
-BOOL CPPageSync::OnInitDialog()
-{
+[[nodiscard]] BOOL CPPageSync::OnInitDialog() {
 	__super::OnInitDialog();
 
 	InitDialogPrivate();
@@ -64,19 +62,17 @@ BOOL CPPageSync::OnInitDialog()
 	return TRUE;
 }
 
-BOOL CPPageSync::OnSetActive()
-{
+[[nodiscard]] BOOL CPPageSync::OnSetActive() {
 	InitDialogPrivate();
 
 	return __super::OnSetActive();
 }
 
-void CPPageSync::InitDialogPrivate()
-{
-	CAppSettings& s = AfxGetAppSettings();
-	CRenderersSettings& rs = s.m_VRSettings;
+void CPPageSync::InitDialogPrivate() {
+	CAppSettings& s{ AfxGetAppSettings() };
+	CRenderersSettings& rs{ s.m_VRSettings };
 
-	CMainFrame* pFrame = (CMainFrame *)(AfxGetApp()->m_pMainWnd);
+	CMainFrame* const pFrame{ reinterpret_cast<CMainFrame *>(const_cast<void*>(static_cast<const void*>((AfxGetApp()->m_pMainWnd)))) };
 
 	m_chkVSync.SetCheck(rs.ExtraSets.bVSync);
 	m_chkVSyncInternal.SetCheck(rs.ExtraSets.bVSyncInternal);
@@ -124,10 +120,9 @@ void CPPageSync::InitDialogPrivate()
 	SetModified(FALSE);
 }
 
-BOOL CPPageSync::OnApply()
-{
+[[nodiscard]] BOOL CPPageSync::OnApply() {
 	UpdateData();
-	CRenderersSettings& rs = GetRenderersSettings();
+	CRenderersSettings& rs{ GetRenderersSettings() };
 
 	rs.ExtraSets.bVSync						= !!m_chkVSync.GetCheck();
 	rs.ExtraSets.bVSyncInternal				= !!m_chkVSyncInternal.GetCheck();
@@ -150,8 +145,7 @@ BEGIN_MESSAGE_MAP(CPPageSync, CPPageBase)
 	ON_CONTROL_RANGE(BN_CLICKED, IDC_RADIO1, IDC_RADIO2, OnSyncModeClicked)
 END_MESSAGE_MAP()
 
-void CPPageSync::OnSyncModeClicked(UINT nID)
-{
+void CPPageSync::OnSyncModeClicked(const UINT nID) {
 	if (nID != m_iSyncMode + IDC_RADIO1) {
 		UpdateData();
 		SetModified();

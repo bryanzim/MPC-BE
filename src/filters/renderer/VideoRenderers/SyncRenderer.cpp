@@ -20,6 +20,13 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cmath>
+#include <cstdint>
+#include <cstddef>
+
 #include <strsafe.h> // Required in CGenlock
 #include <d3d9.h>
 #include <dx/d3dx9.h>
@@ -48,15 +55,15 @@ using namespace GothSync;
 //#define DLog(...) Log2File(__VA_ARGS__)
 
 // Guid to tag IMFSample with DirectX surface index
-static const GUID GUID_SURFACE_INDEX = { 0x30c8e9f6, 0x415, 0x4b81, { 0xa3, 0x15, 0x1, 0xa, 0xc6, 0xa9, 0xda, 0x19 } };
+static const GUID GUID_SURFACE_INDEX { 0x30c8e9f6, 0x415, 0x4b81, { 0xa3, 0x15, 0x1, 0xa, 0xc6, 0xa9, 0xda, 0x19 } };
 
 //
 // CBaseAP
 //
 
-CBaseAP::CBaseAP(HWND hWnd, bool bFullscreen, HRESULT& hr, CString &_Error)
-	: CAllocatorPresenterImpl(hWnd, hr, &_Error)
-	, m_bIsFullscreen(bFullscreen)
+CBaseAP::CBaseAP(const HWND hWnd, const bool bFullscreen, HRESULT& hr, CString &_Error)
+	: CAllocatorPresenterImpl{hWnd, hr, &_Error}
+	, m_bIsFullscreen{bFullscreen}
 {
 	DLog(L"CBaseAP::CBaseAP()");
 
@@ -65,14 +72,14 @@ CBaseAP::CBaseAP(HWND hWnd, bool bFullscreen, HRESULT& hr, CString &_Error)
 		return;
 	}
 
-	HINSTANCE hDll = D3D9Helper::GetD3X9Dll();
+	HINSTANCE hDll{ D3D9Helper::GetD3X9Dll() };
 	if (hDll) {
-		(FARPROC&)m_pfD3DXCreateLine = GetProcAddress(hDll, "D3DXCreateLine");
+		const_cast<FARPROC&>(reinterpret_cast<const FARPROC&>(m_pfD3DXCreateLine)) = ::GetProcAddress(hDll, "D3DXCreateLine");
 	}
 
-	m_hD3D9 = LoadLibraryW(L"d3d9.dll");
+	m_hD3D9 = ::LoadLibraryW(L"d3d9.dll");
 	if (m_hD3D9) {
-		(FARPROC&)m_pfDirect3DCreate9Ex = GetProcAddress(m_hD3D9, "Direct3DCreate9Ex");
+		const_cast<FARPROC&>(reinterpret_cast<const FARPROC&>(m_pfDirect3DCreate9Ex)) = ::GetProcAddress(m_hD3D9, "Direct3DCreate9Ex");
 	}
 
 	if (m_pfDirect3DCreate9Ex) {
@@ -101,7 +108,7 @@ CBaseAP::~CBaseAP()
 	m_pPSC.reset();
 	m_pD3D9Ex.Release();
 	if (m_hD3D9) {
-		FreeLibrary(m_hD3D9);
+		::FreeLibrary(m_hD3D9);
 		m_hD3D9 = nullptr;
 	}
 	m_pAudioStats.Release();
@@ -109,7 +116,7 @@ CBaseAP::~CBaseAP()
 
 	if (m_FocusThread) {
 		m_FocusThread->PostThreadMessageW(WM_QUIT, 0, 0);
-		if (WaitForSingleObject(m_FocusThread->m_hThread, 10000) == WAIT_TIMEOUT) {
+		if (::WaitForSingleObject(m_FocusThread->m_hThread, 10000) == WAIT_TIMEOUT) {
 			ASSERT(FALSE);
 			TerminateThread(m_FocusThread->m_hThread, 0xDEAD);
 		}
@@ -117,13 +124,13 @@ CBaseAP::~CBaseAP()
 }
 
 template<unsigned texcoords>
-HRESULT CBaseAP::TextureBlt(IDirect3DDevice9* pD3DDev, MYD3DVERTEX<texcoords> v[4], D3DTEXTUREFILTERTYPE filter)
+HRESULT CBaseAP::TextureBlt(IDirect3DDevice9* const pD3DDev, MYD3DVERTEX<texcoords> v[4], const D3DTEXTUREFILTERTYPE filter)
 {
 	if (!pD3DDev) {
 		return E_POINTER;
 	}
 
-	DWORD FVF = 0;
+	DWORD FVF{ 0U };
 	switch (texcoords) {
 		case 1: FVF = D3DFVF_TEX1; break;
 		case 2: FVF = D3DFVF_TEX2; break;
@@ -147,7 +154,7 @@ HRESULT CBaseAP::TextureBlt(IDirect3DDevice9* pD3DDev, MYD3DVERTEX<texcoords> v[
 	hr = pD3DDev->SetRenderState(D3DRS_SCISSORTESTENABLE, FALSE);
 	hr = pD3DDev->SetRenderState(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALPHA|D3DCOLORWRITEENABLE_BLUE|D3DCOLORWRITEENABLE_GREEN|D3DCOLORWRITEENABLE_RED);
 
-	for (unsigned i = 0; i < texcoords; i++) {
+	for (unsigned i{ 0U }; i < texcoords; ++i) {
 		hr = pD3DDev->SetSamplerState(i, D3DSAMP_MAGFILTER, filter);
 		hr = pD3DDev->SetSamplerState(i, D3DSAMP_MINFILTER, filter);
 		hr = pD3DDev->SetSamplerState(i, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
@@ -161,20 +168,20 @@ HRESULT CBaseAP::TextureBlt(IDirect3DDevice9* pD3DDev, MYD3DVERTEX<texcoords> v[
 	std::swap(v[2], v[3]);
 	hr = pD3DDev->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, 2, v, sizeof(v[0]));
 
-	for (unsigned i = 0; i < texcoords; i++) {
+	for (unsigned i{ 0U }; i < texcoords; ++i) {
 		pD3DDev->SetTexture(i, nullptr);
 	}
 
 	return S_OK;
 }
 
-HRESULT CBaseAP::DrawRectBase(IDirect3DDevice9* pD3DDev, MYD3DVERTEX<0> v[4])
+HRESULT CBaseAP::DrawRectBase(IDirect3DDevice9* const pD3DDev, MYD3DVERTEX<0> v[4])
 {
 	if (!pD3DDev) {
 		return E_POINTER;
 	}
 
-	HRESULT hr = pD3DDev->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
+	HRESULT hr{ static_cast<HRESULT>(pD3DDev->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE)) };
 	hr = pD3DDev->SetRenderState(D3DRS_LIGHTING, FALSE);
 	hr = pD3DDev->SetRenderState(D3DRS_ZENABLE, FALSE);
 	hr = pD3DDev->SetRenderState(D3DRS_STENCILENABLE, FALSE);
@@ -194,16 +201,14 @@ HRESULT CBaseAP::DrawRectBase(IDirect3DDevice9* pD3DDev, MYD3DVERTEX<0> v[4])
 	return S_OK;
 }
 
-MFOffset CBaseAP::GetOffset(float v)
-{
+[[nodiscard]] MFOffset CBaseAP::GetOffset(const float v) const {
 	MFOffset offset;
-	offset.value = short(v);
-	offset.fract = WORD(65536 * (v-offset.value));
+	offset.value = static_cast<short>(v);
+	offset.fract = static_cast<WORD>(65536 * (v-offset.value));
 	return offset;
 }
 
-MFVideoArea CBaseAP::GetArea(float x, float y, DWORD width, DWORD height)
-{
+[[nodiscard]] MFVideoArea CBaseAP::GetArea(const float x, const float y, const DWORD width, const DWORD height) const {
 	MFVideoArea area;
 	area.OffsetX = GetOffset(x);
 	area.OffsetY = GetOffset(y);
@@ -212,12 +217,11 @@ MFVideoArea CBaseAP::GetArea(float x, float y, DWORD width, DWORD height)
 	return area;
 }
 
-static void GetMaxResolution(IDirect3D9Ex* pD3DEx, CSize& size)
-{
-	UINT cx = 0;
-	UINT cy = 0;
-	for (UINT adp = 0, num_adp = pD3DEx->GetAdapterCount(); adp < num_adp; ++adp) {
-		D3DDISPLAYMODE d3ddm = { sizeof(d3ddm) };
+static void GetMaxResolution(IDirect3D9Ex* const pD3DEx, CSize& size){
+	UINT cx{ 0U };
+	UINT cy{ 0U };
+	for (UINT adp{ 0U }, num_adp{ pD3DEx->GetAdapterCount() }; adp < num_adp; ++adp) {
+		D3DDISPLAYMODE d3ddm { sizeof(d3ddm) };
 		if (SUCCEEDED(pD3DEx->GetAdapterDisplayMode(adp, &d3ddm))) {
 			cx = std::max(cx, d3ddm.Width);
 			cy = std::max(cy, d3ddm.Height);
@@ -227,13 +231,12 @@ static void GetMaxResolution(IDirect3D9Ex* pD3DEx, CSize& size)
 	size.SetSize(cx, cy);
 }
 
-HRESULT CBaseAP::CreateDXDevice(CString &_Error)
-{
-	DLog(L"--> CBaseAP::CreateDXDevice on thread: %u", GetCurrentThreadId());
+[[nodiscard]] HRESULT CBaseAP::CreateDXDevice(CString &_Error) {
+	DLog(L"--> CBaseAP::CreateDXDevice on thread: %u", ::GetCurrentThreadId());
 
 	CAutoLock cRenderLock(&m_allocatorLock);
 
-	HRESULT hr = E_FAIL;
+	HRESULT hr{ static_cast<HRESULT>(E_FAIL) };
 
 	m_pLine.Release();
 	m_Font3D.InvalidateDeviceObjects();
@@ -253,8 +256,8 @@ HRESULT CBaseAP::CreateDXDevice(CString &_Error)
 		Shader.m_pPixelShader.Release();
 	}
 
-	UINT currentAdapter = D3D9Helper::GetAdapter(m_pD3D9Ex, m_hWnd);
-	bool bTryToReset = (currentAdapter == m_CurrentAdapter);
+	const UINT currentAdapter{ static_cast<UINT>(D3D9Helper::GetAdapter(m_pD3D9Ex, m_hWnd)) };
+	bool bTryToReset{ static_cast<bool>((currentAdapter == m_CurrentAdapter)) };
 
 	if (!bTryToReset) {
 		m_pDevice9Ex.Release();
@@ -267,7 +270,7 @@ HRESULT CBaseAP::CreateDXDevice(CString &_Error)
 	}
 
 	D3DDISPLAYMODE d3ddm;
-	ZeroMemory(&d3ddm, sizeof(d3ddm));
+	std::memset(&d3ddm, 0, sizeof(d3ddm));
 	if (FAILED(m_pD3D9Ex->GetAdapterDisplayMode(m_CurrentAdapter, &d3ddm))) {
 		_Error += L"Can not retrieve display mode data\n";
 		return E_UNEXPECTED;
@@ -292,14 +295,14 @@ HRESULT CBaseAP::CreateDXDevice(CString &_Error)
 	m_b10BitOutput = m_ExtraSets.b10BitOutput;
 
 	{
-		HMONITOR hMonitor = MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST);
-		MONITORINFOEXW mi = { sizeof(mi) };
-		GetMonitorInfoW(hMonitor, (MONITORINFO*)&mi);
-		DisplayConfig_t dc = {};
-		bool ret = GetDisplayConfig(mi.szDevice, dc);
+		const HMONITOR hMonitor{ ::MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST) };
+		MONITORINFOEXW mi { sizeof(mi) };
+		::GetMonitorInfoW(hMonitor, reinterpret_cast<MONITORINFO*>(const_cast<void*>(static_cast<const void*>(&mi))));
+		DisplayConfig_t dc{};
+		[[maybe_unused]] const bool ret{ static_cast<bool>(GetDisplayConfig(mi.szDevice, dc)) };
 
 		if (dc.refreshRate.Numerator && dc.refreshRate.Denominator) {
-			m_dRefreshRate = (double)dc.refreshRate.Numerator / (double)dc.refreshRate.Denominator;
+			m_dRefreshRate = static_cast<double>(dc.refreshRate.Numerator) / static_cast<double>(dc.refreshRate.Denominator);
 		} else {
 			m_dRefreshRate = d3ddm.RefreshRate;
 		}
@@ -313,7 +316,7 @@ HRESULT CBaseAP::CreateDXDevice(CString &_Error)
 		}
 	}
 
-	ZeroMemory(&m_pp, sizeof(m_pp));
+	std::memset(&m_pp, 0, sizeof(m_pp));
 	if (m_bIsFullscreen) { // Exclusive mode fullscreen
 		m_pp.Windowed = FALSE;
 		m_pp.BackBufferWidth = d3ddm.Width;
@@ -339,11 +342,11 @@ HRESULT CBaseAP::CreateDXDevice(CString &_Error)
 		}
 
 		if (!m_FocusThread) {
-			m_FocusThread = (CFocusThread*)AfxBeginThread(RUNTIME_CLASS(CFocusThread), 0, 0, 0);
+			m_FocusThread = reinterpret_cast<CFocusThread*>(const_cast<void*>(static_cast<const void*>(AfxBeginThread(RUNTIME_CLASS(CFocusThread), 0, 0, 0))));
 		}
 
 		D3DDISPLAYMODEEX DisplayMode;
-		ZeroMemory(&DisplayMode, sizeof(DisplayMode));
+		std::memset(&DisplayMode, 0, sizeof(DisplayMode));
 		DisplayMode.Size = sizeof(DisplayMode);
 		m_pD3D9Ex->GetAdapterDisplayModeEx(m_CurrentAdapter, &DisplayMode, nullptr);
 
@@ -455,8 +458,8 @@ HRESULT CBaseAP::CreateDXDevice(CString &_Error)
 	if (!m_pSubPicQueue) {
 		CAutoLock cAutoLock(this);
 		m_pSubPicQueue = m_SubpicSets.nCount > 0
-						 ? (ISubPicQueue*)DNew CSubPicQueue(m_SubpicSets.nCount, !m_SubpicSets.bAnimationWhenBuffering, m_SubpicSets.bAllowDrop, m_pSubPicAllocator, &hr)
-						 : (ISubPicQueue*)DNew CSubPicQueueNoThread(!m_SubpicSets.bAnimationWhenBuffering, m_pSubPicAllocator, &hr);
+						 ? reinterpret_cast<ISubPicQueue*>(const_cast<void*>(static_cast<const void*>(DNew CSubPicQueue(m_SubpicSets.nCount, !m_SubpicSets.bAnimationWhenBuffering, m_SubpicSets.bAllowDrop, m_pSubPicAllocator, &hr))))
+						 : reinterpret_cast<ISubPicQueue*>(const_cast<void*>(static_cast<const void*>(DNew CSubPicQueueNoThread(!m_SubpicSets.bAnimationWhenBuffering, m_pSubPicAllocator, &hr))));
 	} else {
 		m_pSubPicQueue->Invalidate();
 	}
@@ -469,15 +472,15 @@ HRESULT CBaseAP::CreateDXDevice(CString &_Error)
 		m_pSubPicQueue->SetSubPicProvider(pSubPicProvider);
 	}
 
-	HRESULT hr2 = m_Font3D.InitDeviceObjects(m_pDevice9Ex);
+	HRESULT hr2{ static_cast<HRESULT>(m_Font3D.InitDeviceObjects(m_pDevice9Ex)) };
 	if (SUCCEEDED(hr2)) {
-		const long minWidth = 1600;
-		int baseWidth = std::min(m_ScreenSize.cx, minWidth);
-		m_TextScale = double(baseWidth) / double(minWidth);
-		UINT fontH = (UINT)(24 * m_TextScale);
-		UINT fontW = (UINT)(11 * m_TextScale);
+		const long minWidth{ 1600 };
+		const int baseWidth{ static_cast<int>(std::min(m_ScreenSize.cx, minWidth)) };
+		m_TextScale = static_cast<double>(baseWidth) / static_cast<double>(minWidth);
+		const UINT fontH{ static_cast<UINT>((24 * m_TextScale)) };
+		const UINT fontW{ static_cast<UINT>((11 * m_TextScale)) };
 		hr2 = m_Font3D.CreateFontBitmap(L"Lucida Console", fontH, fontW, baseWidth < 800 ? 0 : D3DFONT_BOLD);
-		SIZE charSize = {};
+		SIZE charSize{};
 		if (SUCCEEDED(hr2)) {
 			charSize = m_Font3D.GetMaxCharMetric();
 		}
@@ -491,12 +494,11 @@ HRESULT CBaseAP::CreateDXDevice(CString &_Error)
 	return S_OK;
 }
 
-HRESULT CBaseAP::AllocSurfaces(D3DFORMAT Format)
-{
+[[nodiscard]] HRESULT CBaseAP::AllocSurfaces(const D3DFORMAT Format) {
 	CAutoLock cAutoLock(this);
 	CAutoLock cRenderLock(&m_allocatorLock);
 
-	for (unsigned i = 0; i < m_nSurfaces+2; i++) {
+	for (unsigned i{ 0U }; i < m_nSurfaces+2; ++i) {
 		m_pVideoTextures[i].Release();
 		m_pVideoSurfaces[i].Release();
 	}
@@ -507,9 +509,9 @@ HRESULT CBaseAP::AllocSurfaces(D3DFORMAT Format)
 	m_strMixerOutputFmt.Format(L"Mixer output : %s", GetD3DFormatStr(m_SurfaceFmt));
 
 	HRESULT hr;
-	unsigned nTexturesNeeded = m_nSurfaces+2;
+	const unsigned nTexturesNeeded{ static_cast<unsigned>(m_nSurfaces+2) };
 
-	for (unsigned i = 0; i < nTexturesNeeded; i++) {
+	for (unsigned i{ 0U }; i < nTexturesNeeded; ++i) {
 		if (FAILED(hr = m_pDevice9Ex->CreateTexture(
 							m_nativeVideoSize.cx, m_nativeVideoSize.cy, 1, D3DUSAGE_RENDERTARGET, Format, D3DPOOL_DEFAULT, &m_pVideoTextures[i], nullptr))) {
 			return hr;
@@ -524,12 +526,11 @@ HRESULT CBaseAP::AllocSurfaces(D3DFORMAT Format)
 	return S_OK;
 }
 
-void CBaseAP::DeleteSurfaces()
-{
+void CBaseAP::DeleteSurfaces() {
 	CAutoLock cAutoLock(this);
 	CAutoLock cRenderLock(&m_allocatorLock);
 
-	for (unsigned i = 0; i < m_nSurfaces+2; i++) {
+	for (unsigned i{ 0U }; i < m_nSurfaces+2; ++i) {
 		m_pVideoTextures[i].Release();
 		m_pVideoSurfaces[i].Release();
 	}
@@ -538,8 +539,7 @@ void CBaseAP::DeleteSurfaces()
 
 // IAllocatorPresenter
 
-STDMETHODIMP CBaseAP::DisableSubPicInitialization()
-{
+[[nodiscard]] STDMETHODIMP CBaseAP::DisableSubPicInitialization() {
 	if (m_pDevice9Ex) {
 		// must be called before calling CreateRenderer
 		return E_ILLEGAL_METHOD_CALL;
@@ -552,9 +552,9 @@ STDMETHODIMP CBaseAP::DisableSubPicInitialization()
 
 STDMETHODIMP_(SIZE) CBaseAP::GetVideoSize()
 {
-	SIZE size = __super::GetVideoSize();
+	SIZE size{ __super::GetVideoSize() };
 
-	if (m_iRotation == 90 || m_iRotation == 270) {
+	if ((m_iRotation == 90) || (m_iRotation == 270)) {
 		std::swap(size.cx, size.cy);
 	}
 
@@ -563,20 +563,20 @@ STDMETHODIMP_(SIZE) CBaseAP::GetVideoSize()
 
 STDMETHODIMP_(SIZE) CBaseAP::GetVideoSizeAR()
 {
-	SIZE size = __super::GetVideoSizeAR();
+	SIZE size{ __super::GetVideoSizeAR() };
 
-	if (m_iRotation == 90 || m_iRotation == 270) {
+	if ((m_iRotation == 90) || (m_iRotation == 270)) {
 		std::swap(size.cx, size.cy);
 	}
 
 	return size;
 }
 
-STDMETHODIMP CBaseAP::SetRotation(int rotation)
-{
-	if (AngleStep90(rotation)) {
-		if (rotation != m_iRotation) {
-			m_iRotation = rotation;
+[[nodiscard]] STDMETHODIMP CBaseAP::SetRotation(const int rotation) {
+	int angle{ rotation };
+	if (AngleStep90(angle)) {
+		if (angle != m_iRotation) {
+			m_iRotation = angle;
 			m_bOtherTransform = true;
 		}
 
@@ -591,8 +591,7 @@ STDMETHODIMP_(int) CBaseAP::GetRotation()
 	return m_iRotation;
 }
 
-STDMETHODIMP CBaseAP::SetFlip(bool flip)
-{
+[[nodiscard]] STDMETHODIMP CBaseAP::SetFlip(const bool flip) {
 	if (flip != m_bFlip) {
 		m_bFlip = flip;
 		m_bOtherTransform = true;
@@ -606,20 +605,19 @@ STDMETHODIMP_(bool) CBaseAP::GetFlip()
 	return m_bFlip;
 }
 
-bool CBaseAP::ClipToSurface(IDirect3DSurface9* pSurface, CRect& s, CRect& d)
-{
+[[nodiscard]] bool CBaseAP::ClipToSurface(IDirect3DSurface9* const pSurface, CRect& s, CRect& d){
 	D3DSURFACE_DESC d3dsd;
-	ZeroMemory(&d3dsd, sizeof(d3dsd));
+	std::memset(&d3dsd, 0, sizeof(d3dsd));
 	if (FAILED(pSurface->GetDesc(&d3dsd))) {
 		return false;
 	}
 
-	int w = d3dsd.Width, h = d3dsd.Height;
-	int sw = s.Width(), sh = s.Height();
-	int dw = d.Width(), dh = d.Height();
+	const int w{ static_cast<int>(d3dsd.Width) }, h{ static_cast<int>(d3dsd.Height) };
+	const int sw{ s.Width() }, sh{ s.Height() };
+	const int dw{ d.Width() }, dh{ d.Height() };
 
-	if (d.left >= w || d.right < 0 || d.top >= h || d.bottom < 0
-			|| sw <= 0 || sh <= 0 || dw <= 0 || dh <= 0) {
+	if ((d.left >= w) || (d.right < 0) || (d.top >= h) || (d.bottom < 0)
+			|| (sw <= 0) || (sh <= 0) || (dw <= 0) || (dh <= 0)) {
 		s.SetRectEmpty();
 		d.SetRectEmpty();
 		return true;
@@ -643,9 +641,8 @@ bool CBaseAP::ClipToSurface(IDirect3DSurface9* pSurface, CRect& s, CRect& d)
 	return true;
 }
 
-HRESULT CBaseAP::InitShaderResizer()
-{
-	int iShader = -1;
+[[nodiscard]] HRESULT CBaseAP::InitShaderResizer() {
+	int iShader{ -1 };
 
 	switch (m_ExtraSets.iResizer) {
 	case RESIZER_NEAREST:
@@ -674,7 +671,7 @@ HRESULT CBaseAP::InitShaderResizer()
 		return E_FAIL;
 	}
 
-	UINT resid = 0;
+	UINT resid{ 0U };
 
 	switch (iShader) {
 	case shader_bspline_x:   resid = IDF_SHADER_RESIZER_BSPLINE4_X;  break;
@@ -689,7 +686,7 @@ HRESULT CBaseAP::InitShaderResizer()
 		return E_INVALIDARG;
 	}
 
-	HRESULT hr = CreateShaderFromResource(m_pDevice9Ex, &m_pResizerPixelShaders[iShader], resid);
+	HRESULT hr{ static_cast<HRESULT>(CreateShaderFromResource(m_pDevice9Ex, &m_pResizerPixelShaders[iShader], resid)) };
 	if (S_OK == hr) {
 		hr = CreateShaderFromResource(m_pDevice9Ex, &m_pResizerPixelShaders[iShader + 1], resid + 1);
 	}
@@ -710,48 +707,46 @@ HRESULT CBaseAP::InitShaderResizer()
 	return S_OK;
 }
 
-HRESULT CBaseAP::TextureCopy(IDirect3DTexture9* pTexture)
-{
+[[nodiscard]] HRESULT CBaseAP::TextureCopy(IDirect3DTexture9* const pTexture){
 	HRESULT hr;
 
 	D3DSURFACE_DESC desc;
-	if (!pTexture || FAILED(pTexture->GetLevelDesc(0, &desc))) {
+	if (!pTexture || (FAILED(pTexture->GetLevelDesc(0, &desc)))) {
 		return E_FAIL;
 	}
 
-	float w = (float)desc.Width;
-	float h = (float)desc.Height;
-	MYD3DVERTEX<1> v[] = {
+	const float w{ static_cast<float>(desc.Width) };
+	const float h{ static_cast<float>(desc.Height) };
+	std::array<MYD3DVERTEX<1>, 4U> v{{
 		{0, 0, 0.5f, 2.0f, 0, 0},
 		{w, 0, 0.5f, 2.0f, 1, 0},
 		{0, h, 0.5f, 2.0f, 0, 1},
 		{w, h, 0.5f, 2.0f, 1, 1},
-	};
+	}};
 	for (auto& item : v) {
 		item.x -= 0.5;
 		item.y -= 0.5;
 	}
 	hr = m_pDevice9Ex->SetTexture(0, pTexture);
-	return TextureBlt(m_pDevice9Ex, v, D3DTEXF_POINT);
+	return TextureBlt(m_pDevice9Ex, v.data(), D3DTEXF_POINT);
 }
 
-HRESULT CBaseAP::TextureCopyRect(
-	IDirect3DTexture9* pTexture,
+[[nodiscard]] HRESULT CBaseAP::TextureCopyRect(
+	IDirect3DTexture9* const pTexture,
 	const CRect& srcRect, const CRect& dstRect,
 	const D3DTEXTUREFILTERTYPE filter,
-	const int iRotation, const bool bFlip)
-{
+	const int iRotation, const bool bFlip){
 	HRESULT hr;
 
 	D3DSURFACE_DESC desc;
-	if (!pTexture || FAILED(pTexture->GetLevelDesc(0, &desc))) {
+	if (!pTexture || (FAILED(pTexture->GetLevelDesc(0, &desc)))) {
 		return E_FAIL;
 	}
 
-	float dx = 1.0f / desc.Width;
-	float dy = 1.0f / desc.Height;
+	const float dx{ static_cast<float>(1.0f / desc.Width) };
+	const float dy{ static_cast<float>(1.0f / desc.Height) };
 
-	POINT points[4];
+	std::array<POINT, 4U> points{};
 	switch (iRotation) {
 	case 90:
 		points[0] = { dstRect.right, dstRect.top };
@@ -784,54 +779,52 @@ HRESULT CBaseAP::TextureCopyRect(
 		std::swap(points[2], points[3]);
 	}
 
-	MYD3DVERTEX<1> v[] = {
-		{(float)points[0].x - 0.5f, (float)points[0].y - 0.5f, 0.5f, 2.0f, {srcRect.left * dx, srcRect.top * dy} },
-		{(float)points[1].x - 0.5f, (float)points[1].y - 0.5f, 0.5f, 2.0f, {srcRect.right * dx, srcRect.top * dy} },
-		{(float)points[2].x - 0.5f, (float)points[2].y - 0.5f, 0.5f, 2.0f, {srcRect.left * dx, srcRect.bottom * dy} },
-		{(float)points[3].x - 0.5f, (float)points[3].y - 0.5f, 0.5f, 2.0f, {srcRect.right * dx, srcRect.bottom * dy} },
-	};
+	std::array<MYD3DVERTEX<1>, 4U> v{{
+		{static_cast<float>(points[0].x) - 0.5f, static_cast<float>(points[0].y) - 0.5f, 0.5f, 2.0f, {srcRect.left * dx, srcRect.top * dy} },
+		{static_cast<float>(points[1].x) - 0.5f, static_cast<float>(points[1].y) - 0.5f, 0.5f, 2.0f, {srcRect.right * dx, srcRect.top * dy} },
+		{static_cast<float>(points[2].x) - 0.5f, static_cast<float>(points[2].y) - 0.5f, 0.5f, 2.0f, {srcRect.left * dx, srcRect.bottom * dy} },
+		{static_cast<float>(points[3].x) - 0.5f, static_cast<float>(points[3].y) - 0.5f, 0.5f, 2.0f, {srcRect.right * dx, srcRect.bottom * dy} },
+	}};
 
 	hr = m_pDevice9Ex->SetTexture(0, pTexture);
 	hr = m_pDevice9Ex->SetPixelShader(nullptr);
-	hr = TextureBlt(m_pDevice9Ex, v, filter);
+	hr = TextureBlt(m_pDevice9Ex, v.data(), filter);
 
 	return hr;
 }
 
-HRESULT CBaseAP::DrawRect(const D3DCOLOR _Color, const CRect &_Rect)
-{
-	MYD3DVERTEX<0> v[] = {
-		{float(_Rect.left), float(_Rect.top), 0.5f, 2.0f, _Color},
-		{float(_Rect.right), float(_Rect.top), 0.5f, 2.0f, _Color},
-		{float(_Rect.left), float(_Rect.bottom), 0.5f, 2.0f, _Color},
-		{float(_Rect.right), float(_Rect.bottom), 0.5f, 2.0f, _Color},
-	};
+[[nodiscard]] HRESULT CBaseAP::DrawRect(const D3DCOLOR _Color, const CRect &_Rect) {
+	std::array<MYD3DVERTEX<0>, 4U> v{{
+		{static_cast<float>(_Rect.left), static_cast<float>(_Rect.top), 0.5f, 2.0f, _Color},
+		{static_cast<float>(_Rect.right), static_cast<float>(_Rect.top), 0.5f, 2.0f, _Color},
+		{static_cast<float>(_Rect.left), static_cast<float>(_Rect.bottom), 0.5f, 2.0f, _Color},
+		{static_cast<float>(_Rect.right), static_cast<float>(_Rect.bottom), 0.5f, 2.0f, _Color},
+	}};
 	for (auto& item : v) {
 		item.x -= 0.5;
 		item.y -= 0.5;
 	}
-	return DrawRectBase(m_pDevice9Ex, v);
+	return DrawRectBase(m_pDevice9Ex, v.data());
 }
 
-HRESULT CBaseAP::TextureResizeShader(
-	IDirect3DTexture9* pTexture,
+[[nodiscard]] HRESULT CBaseAP::TextureResizeShader(
+	IDirect3DTexture9* const pTexture,
 	const CRect& srcRect, const CRect& dstRect,
-	IDirect3DPixelShader9* pShader,
-	const int iRotation, const bool bFlip)
-{
-	HRESULT hr = S_OK;
+	IDirect3DPixelShader9* const pShader,
+	const int iRotation, const bool bFlip){
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 	D3DSURFACE_DESC desc;
-	if (!pTexture || FAILED(pTexture->GetLevelDesc(0, &desc))) {
+	if (!pTexture || (FAILED(pTexture->GetLevelDesc(0, &desc)))) {
 		return E_FAIL;
 	}
 
-	const float dx = 1.0f / desc.Width;
-	const float dy = 1.0f / desc.Height;
+	const float dx{ static_cast<float>(1.0f / desc.Width) };
+	const float dy{ static_cast<float>(1.0f / desc.Height) };
 
-	float scale_x = (float)srcRect.Width();
-	float scale_y = (float)srcRect.Height();
-	if (iRotation == 90 || iRotation == 270) {
+	float scale_x{ static_cast<float>(srcRect.Width()) };
+	float scale_y{ static_cast<float>(srcRect.Height()) };
+	if ((iRotation == 90) || (iRotation == 270)) {
 		scale_x /= dstRect.Height();
 		scale_y /= dstRect.Width();
 	} else {
@@ -842,12 +835,12 @@ HRESULT CBaseAP::TextureResizeShader(
 	//const float steps_x = floor(scale_x + 0.5f);
 	//const float steps_y = floor(scale_y + 0.5f);
 
-	const float tx0 = (float)srcRect.left - 0.5f;
-	const float ty0 = (float)srcRect.top - 0.5f;
-	const float tx1 = (float)srcRect.right - 0.5f;
-	const float ty1 = (float)srcRect.bottom - 0.5f;
+	const float tx0{ static_cast<float>(static_cast<float>(srcRect.left) - 0.5f) };
+	const float ty0{ static_cast<float>(static_cast<float>(srcRect.top) - 0.5f) };
+	const float tx1{ static_cast<float>(static_cast<float>(srcRect.right) - 0.5f) };
+	const float ty1{ static_cast<float>(static_cast<float>(srcRect.bottom) - 0.5f) };
 
-	POINT points[4];
+	std::array<POINT, 4U> points{};
 	switch (iRotation) {
 	case 90:
 		points[0] = { dstRect.right, dstRect.top };
@@ -880,46 +873,45 @@ HRESULT CBaseAP::TextureResizeShader(
 		std::swap(points[2], points[3]);
 	}
 
-	MYD3DVERTEX<1> v[] = {
-		{ (float)points[0].x - 0.5f, (float)points[0].y - 0.5f, 0.5f, 2.0f, {tx0, ty0} },
-		{ (float)points[1].x - 0.5f, (float)points[1].y - 0.5f, 0.5f, 2.0f, {tx1, ty0} },
-		{ (float)points[2].x - 0.5f, (float)points[2].y - 0.5f, 0.5f, 2.0f, {tx0, ty1} },
-		{ (float)points[3].x - 0.5f, (float)points[3].y - 0.5f, 0.5f, 2.0f, {tx1, ty1} },
-	};
+	std::array<MYD3DVERTEX<1>, 4U> v{{
+		{ static_cast<float>(points[0].x) - 0.5f, static_cast<float>(points[0].y) - 0.5f, 0.5f, 2.0f, {tx0, ty0} },
+		{ static_cast<float>(points[1].x) - 0.5f, static_cast<float>(points[1].y) - 0.5f, 0.5f, 2.0f, {tx1, ty0} },
+		{ static_cast<float>(points[2].x) - 0.5f, static_cast<float>(points[2].y) - 0.5f, 0.5f, 2.0f, {tx0, ty1} },
+		{ static_cast<float>(points[3].x) - 0.5f, static_cast<float>(points[3].y) - 0.5f, 0.5f, 2.0f, {tx1, ty1} },
+	}};
 
-	float fConstData[][4] = {
+	std::array<std::array<float, 4U>, 2U> fConstData{{
 		{ dx, dy, 0, 0 },
 		{ scale_x, scale_y, 0, 0 },
-	};
-	hr = m_pDevice9Ex->SetPixelShaderConstantF(0, (float*)fConstData, std::size(fConstData));
+	}};
+	hr = m_pDevice9Ex->SetPixelShaderConstantF(0, reinterpret_cast<float*>(const_cast<void*>(static_cast<const void*>(fConstData.data()))), std::size(fConstData));
 	hr = m_pDevice9Ex->SetPixelShader(pShader);
 
 	hr = m_pDevice9Ex->SetTexture(0, pTexture);
-	hr = TextureBlt(m_pDevice9Ex, v, D3DTEXF_POINT);
+	hr = TextureBlt(m_pDevice9Ex, v.data(), D3DTEXF_POINT);
 	m_pDevice9Ex->SetPixelShader(nullptr);
 
 	return hr;
 }
 
-HRESULT CBaseAP::ResizeShaderPass(
-	IDirect3DTexture9* pTexture, IDirect3DSurface9* pRenderTarget,
+[[nodiscard]] HRESULT CBaseAP::ResizeShaderPass(
+	IDirect3DTexture9* const pTexture, IDirect3DSurface9* const pRenderTarget,
 	const CRect& srcRect, const CRect& dstRect,
-	const int iShaderX)
-{
-	HRESULT hr = S_OK;
-	const int w2 = dstRect.Width();
-	const int h2 = dstRect.Height();
-	const int k = 2;
+	const int iShaderX){
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
+	const int w2{ static_cast<int>(dstRect.Width()) };
+	const int h2{ static_cast<int>(dstRect.Height()) };
+	[[maybe_unused]] const int k{ 2 };
 
-	IDirect3DPixelShader9* pShaderUpscaleX = m_pResizerPixelShaders[iShaderX];
-	IDirect3DPixelShader9* pShaderUpscaleY = m_pResizerPixelShaders[iShaderX+1];
-	IDirect3DPixelShader9* pShaderDownscaleX = m_pResizerPixelShaders[shader_downscaling_x];
-	IDirect3DPixelShader9* pShaderDownscaleY = m_pResizerPixelShaders[shader_downscaling_y];
+	IDirect3DPixelShader9* const pShaderUpscaleX{ m_pResizerPixelShaders[iShaderX] };
+	IDirect3DPixelShader9* const pShaderUpscaleY{ m_pResizerPixelShaders[iShaderX+1] };
+	IDirect3DPixelShader9* const pShaderDownscaleX{ m_pResizerPixelShaders[shader_downscaling_x] };
+	IDirect3DPixelShader9* const pShaderDownscaleY{ m_pResizerPixelShaders[shader_downscaling_y] };
 
 	int w1, h1;
 	IDirect3DPixelShader9* resizerX;
 	IDirect3DPixelShader9* resizerY;
-	if (m_iRotation == 90 || m_iRotation == 270) {
+	if ((m_iRotation == 90) || (m_iRotation == 270)) {
 		w1 = srcRect.Height();
 		h1 = srcRect.Width();
 		resizerX = (w1 == w2) ? nullptr : (w1 > 2 * w2) ? pShaderDownscaleY : pShaderUpscaleY; // use Y scaling here
@@ -942,11 +934,11 @@ HRESULT CBaseAP::ResizeShaderPass(
 		pRenderTarget->GetDesc(&desc);
 
 		// check intermediate texture
-		const UINT texWidth = desc.Width;
-		const UINT texHeight = h1;
+		const UINT texWidth{ static_cast<UINT>(desc.Width) };
+		const UINT texHeight{ static_cast<UINT>(h1) };
 
-		if (m_pResizeTexture && m_pResizeTexture->GetLevelDesc(0, &desc) == D3D_OK) {
-			if (texWidth != desc.Width || texHeight != desc.Height) {
+		if (m_pResizeTexture && (m_pResizeTexture->GetLevelDesc(0, &desc) == D3D_OK)) {
+			if ((texWidth != desc.Width) || (texHeight != desc.Height)) {
 				m_pResizeTexture.Release(); // need new texture
 			}
 		}
@@ -956,14 +948,14 @@ HRESULT CBaseAP::ResizeShaderPass(
 				texWidth, texHeight, 1, D3DUSAGE_RENDERTARGET,
 				D3DFMT_A16B16G16R16F, // use only float textures here
 				D3DPOOL_DEFAULT, &m_pResizeTexture, nullptr);
-			if (FAILED(hr) || FAILED(m_pResizeTexture->GetLevelDesc(0, &desc))) {
+			if (FAILED(hr) || (FAILED(m_pResizeTexture->GetLevelDesc(0, &desc)))) {
 				m_pResizeTexture.Release();
 				DLog(L"CDX9VideoProcessor::ProcessTex() : m_TexResize.Create() failed with error %s", HR2Str(hr));
 				return TextureCopyRect(pTexture, srcRect, dstRect, D3DTEXF_LINEAR, m_iRotation, m_bFlip);
 			}
 		}
 
-		CRect resizeRect(dstRect.left, 0, dstRect.right, texHeight);
+		CRect resizeRect{dstRect.left, 0, dstRect.right, static_cast<int>(texHeight)};
 		CComPtr<IDirect3DSurface9> pResizeSurface;
 		hr = m_pResizeTexture->GetSurfaceLevel(0, &pResizeSurface);
 
@@ -998,36 +990,36 @@ HRESULT CBaseAP::ResizeShaderPass(
 	return hr;
 }
 
-HRESULT CBaseAP::AlphaBlt(RECT* pSrc, RECT* pDst, IDirect3DTexture9* pTexture)
-{
+[[nodiscard]] HRESULT CBaseAP::AlphaBlt(RECT* const pSrc, RECT* const pDst, IDirect3DTexture9* const pTexture){
 	if (!pSrc || !pDst) {
 		return E_POINTER;
 	}
 
-	CRect src(*pSrc), dst(*pDst);
+	CRect src{*pSrc}, dst{*pDst};
 
 	HRESULT hr;
 
 	do {
 		D3DSURFACE_DESC d3dsd;
-		ZeroMemory(&d3dsd, sizeof(d3dsd));
+		std::memset(&d3dsd, 0, sizeof(d3dsd));
 		if (FAILED(pTexture->GetLevelDesc(0, &d3dsd)) /*|| d3dsd.Type != D3DRTYPE_TEXTURE*/) {
 			break;
 		}
 
-		float w = (float)d3dsd.Width;
-		float h = (float)d3dsd.Height;
+		const float w{ static_cast<float>(d3dsd.Width) };
+		const float h{ static_cast<float>(d3dsd.Height) };
 
-		struct {
+		struct pVertices_t {
 			float x, y, z, rhw;
 			float tu, tv;
-		}
-		pVertices[] = {
-			{(float)dst.left,  (float)dst.top,    0.5f, 2.0f, (float)src.left / w,  (float)src.top / h},
-			{(float)dst.right, (float)dst.top,    0.5f, 2.0f, (float)src.right / w, (float)src.top / h},
-			{(float)dst.left,  (float)dst.bottom, 0.5f, 2.0f, (float)src.left / w,  (float)src.bottom / h},
-			{(float)dst.right, (float)dst.bottom, 0.5f, 2.0f, (float)src.right / w, (float)src.bottom / h},
 		};
+
+		std::array<pVertices_t, 4U> pVertices{{
+			{static_cast<float>(dst.left),  static_cast<float>(dst.top),    0.5f, 2.0f, static_cast<float>(src.left) / w,  static_cast<float>(src.top) / h},
+			{static_cast<float>(dst.right), static_cast<float>(dst.top),    0.5f, 2.0f, static_cast<float>(src.right) / w, static_cast<float>(src.top) / h},
+			{static_cast<float>(dst.left),  static_cast<float>(dst.bottom), 0.5f, 2.0f, static_cast<float>(src.left) / w,  static_cast<float>(src.bottom) / h},
+			{static_cast<float>(dst.right), static_cast<float>(dst.bottom), 0.5f, 2.0f, static_cast<float>(src.right) / w, static_cast<float>(src.bottom) / h},
+		}};
 
 		hr = m_pDevice9Ex->SetTexture(0, pTexture);
 
@@ -1035,11 +1027,11 @@ HRESULT CBaseAP::AlphaBlt(RECT* pSrc, RECT* pDst, IDirect3DTexture9* pTexture)
 		// so we need to provide default values in case GetRenderState fails
 		DWORD abe, sb, db;
 		if (FAILED(m_pDevice9Ex->GetRenderState(D3DRS_ALPHABLENDENABLE, &abe)))
-			abe = FALSE;
+			{ abe = FALSE; }
 		if (FAILED(m_pDevice9Ex->GetRenderState(D3DRS_SRCBLEND, &sb)))
-			sb = D3DBLEND_ONE;
+			{ sb = D3DBLEND_ONE; }
 		if (FAILED(m_pDevice9Ex->GetRenderState(D3DRS_DESTBLEND, &db)))
-			db = D3DBLEND_ZERO;
+			{ db = D3DBLEND_ZERO; }
 
 		hr = m_pDevice9Ex->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
 		hr = m_pDevice9Ex->SetRenderState(D3DRS_LIGHTING, FALSE);
@@ -1062,7 +1054,7 @@ HRESULT CBaseAP::AlphaBlt(RECT* pSrc, RECT* pDst, IDirect3DTexture9* pTexture)
 		hr = m_pDevice9Ex->SetPixelShader(nullptr);
 
 		hr = m_pDevice9Ex->SetFVF(D3DFVF_XYZRHW | D3DFVF_TEX1);
-		hr = m_pDevice9Ex->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, pVertices, sizeof(pVertices[0]));
+		hr = m_pDevice9Ex->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, pVertices.data(), sizeof(pVertices[0]));
 
 		m_pDevice9Ex->SetTexture(0, nullptr);
 
@@ -1076,61 +1068,59 @@ HRESULT CBaseAP::AlphaBlt(RECT* pSrc, RECT* pDst, IDirect3DTexture9* pTexture)
 }
 
 // Update the array m_llJitters with a new vsync period. Calculate min, max and stddev.
-void CBaseAP::SyncStats(LONGLONG syncTime)
-{
+void CBaseAP::SyncStats(const LONGLONG syncTime) {
 	m_nNextJitter = (m_nNextJitter+1) % NB_JITTER;
-	LONGLONG jitter = syncTime - m_llLastSyncTime;
+	const LONGLONG jitter{ static_cast<LONGLONG>(syncTime - m_llLastSyncTime) };
 	m_llJitters[m_nNextJitter] = jitter;
-	double syncDeviation = (m_llJitters[m_nNextJitter] - m_fJitterMean) / 10000.0;
-	if (abs(syncDeviation) > (GetDisplayCycle() / 2)) {
-		m_uSyncGlitches++;
+	const double syncDeviation{ static_cast<double>((m_llJitters[m_nNextJitter] - m_fJitterMean) / 10000.0) };
+	if (std::abs(syncDeviation) > (GetDisplayCycle() / 2)) {
+		++m_uSyncGlitches;
 	}
 
-	LONGLONG llJitterSum = 0;
+	LONGLONG llJitterSum{ 0 };
 	for (const auto& jitter : m_llJitters) {
 		llJitterSum += jitter;
 	}
-	m_fJitterMean = double(llJitterSum) / NB_JITTER;
+	m_fJitterMean = static_cast<double>(llJitterSum) / NB_JITTER;
 
-	double DeviationSum = 0;
+	double DeviationSum{ 0 };
 	for (const auto& jitter : m_llJitters) {
-		double deviation = jitter - m_fJitterMean;
+		const double deviation{ static_cast<double>(jitter - m_fJitterMean) };
 		DeviationSum += deviation * deviation;
-		LONGLONG deviationInt = std::llround(deviation);
+		LONGLONG deviationInt{ static_cast<LONGLONG>(std::llround(deviation)) };
 		expand_range(deviationInt, m_MinJitter, m_MaxJitter);
 	}
 
-	m_fJitterStdDev = sqrt(DeviationSum/NB_JITTER);
-	m_fAvrFps = 10000000.0/(double(llJitterSum)/NB_JITTER);
+	m_fJitterStdDev = std::sqrt(DeviationSum/NB_JITTER);
+	m_fAvrFps = 10000000.0/(static_cast<double>(llJitterSum)/NB_JITTER);
 	m_llLastSyncTime = syncTime;
 }
 
 // Collect the difference between periodEnd and periodStart in an array, calculate mean and stddev.
-void CBaseAP::SyncOffsetStats(LONGLONG syncOffset)
-{
+void CBaseAP::SyncOffsetStats(const LONGLONG syncOffset) {
 	m_nNextSyncOffset = (m_nNextSyncOffset+1) % NB_JITTER;
 	m_llSyncOffsets[m_nNextSyncOffset] = syncOffset;
 
-	LONGLONG AvrageSum = 0;
+	LONGLONG AvrageSum{ 0 };
 	for (const auto& offset : m_llSyncOffsets) {
 		AvrageSum += offset;
 		expand_range(offset, m_MinSyncOffset, m_MaxSyncOffset);
 	}
-	double MeanOffset = double(AvrageSum)/NB_JITTER;
+	const double MeanOffset{ static_cast<double>(static_cast<double>(AvrageSum)/NB_JITTER) };
 
-	double DeviationSum = 0;
+	double DeviationSum{ 0 };
 	for (const auto& offset : m_llSyncOffsets) {
-		double Deviation = double(offset) - MeanOffset;
+		const double Deviation{ static_cast<double>(static_cast<double>(offset) - MeanOffset) };
 		DeviationSum += Deviation*Deviation;
 	}
-	double StdDev = sqrt(DeviationSum/NB_JITTER);
+	const double StdDev{ static_cast<double>(std::sqrt(DeviationSum/NB_JITTER)) };
 
 	m_fSyncOffsetAvr = MeanOffset;
 	m_fSyncOffsetStdDev = StdDev;
 }
 
 // Present a sample (frame) using DirectX.
-STDMETHODIMP_(bool) CBaseAP::Paint(bool fAll)
+STDMETHODIMP_(bool) CBaseAP::Paint([[maybe_unused]] const bool fAll)
 {
 	if (m_bPendingResetDevice) {
 		SendResetRequest();
@@ -1138,9 +1128,9 @@ STDMETHODIMP_(bool) CBaseAP::Paint(bool fAll)
 	}
 
 	D3DRASTER_STATUS rasterStatus;
-	REFERENCE_TIME llCurRefTime = 0;
-	REFERENCE_TIME llSyncOffset = 0;
-	double dSyncOffset = 0.0;
+	REFERENCE_TIME llCurRefTime{ 0 };
+	REFERENCE_TIME llSyncOffset{ 0 };
+	double dSyncOffset{ 0.0 };
 
 	CAutoLock cRenderLock(&m_allocatorLock);
 
@@ -1153,22 +1143,22 @@ STDMETHODIMP_(bool) CBaseAP::Paint(bool fAll)
 	if (m_pRefClock) {
 		m_pRefClock->GetTime(&llCurRefTime);
 	}
-	int dScanLines = std::max(m_ScreenSize.cy - (LONG)m_uScanLineEnteringPaint, 0L);
+	const int dScanLines{ static_cast<int>(std::max(m_ScreenSize.cy - static_cast<LONG>(m_uScanLineEnteringPaint), 0L)) };
 	dSyncOffset = dScanLines * m_dDetectedScanlineTime; // ms
-	llSyncOffset = REFERENCE_TIME(10000.0 * dSyncOffset); // Reference time units (100 ns)
+	llSyncOffset = static_cast<REFERENCE_TIME>(10000.0 * dSyncOffset); // Reference time units (100 ns)
 	m_llEstVBlankTime = llCurRefTime + llSyncOffset; // Estimated time for the start of next vblank
 
-	if (m_windowRect.right <= m_windowRect.left || m_windowRect.bottom <= m_windowRect.top
-			|| m_nativeVideoSize.cx <= 0 || m_nativeVideoSize.cy <= 0
+	if ((m_windowRect.right <= m_windowRect.left) || (m_windowRect.bottom <= m_windowRect.top)
+			|| (m_nativeVideoSize.cx <= 0) || (m_nativeVideoSize.cy <= 0)
 			|| !m_pVideoSurfaces[0]) {
 		return false;
 	}
 
 	HRESULT hr;
-	CRect rSrcVid(CPoint(0, 0), m_nativeVideoSize);
-	CRect rDstVid(m_videoRect);
-	CRect rSrcPri(CPoint(0, 0), m_windowRect.Size());
-	CRect rDstPri(m_windowRect);
+	CRect rSrcVid{CPoint{0, 0}, m_nativeVideoSize};
+	CRect rDstVid{m_videoRect};
+	CRect rSrcPri{CPoint{0, 0}, m_windowRect.Size()};
+	CRect rDstPri{m_windowRect};
 
 	m_pDevice9Ex->BeginScene();
 
@@ -1179,10 +1169,10 @@ STDMETHODIMP_(bool) CBaseAP::Paint(bool fAll)
 
 	if (!rDstVid.IsRectEmpty()) {
 		if (m_pVideoTextures[m_iCurSurface]) {
-			CComPtr<IDirect3DTexture9> pVideoTexture = m_pVideoTextures[m_iCurSurface];
+			CComPtr<IDirect3DTexture9> pVideoTexture{ m_pVideoTextures[m_iCurSurface] };
 
-			unsigned src = m_iCurSurface;
-			unsigned dst = m_nSurfaces;
+			unsigned src{ static_cast<unsigned>(m_iCurSurface) };
+			unsigned dst{ static_cast<unsigned>(m_nSurfaces) };
 
 			if (m_inputExtFormat.VideoTransferMatrix == VIDEOTRANSFERMATRIX_YCgCo) {
 				if (!m_pPSCorrectionYCgCo) {
@@ -1195,7 +1185,7 @@ STDMETHODIMP_(bool) CBaseAP::Paint(bool fAll)
 					TextureCopy(m_pVideoTextures[src]);
 					pVideoTexture = m_pVideoTextures[dst];
 					src = dst;
-					dst++;
+					++dst;
 
 					hr = m_pDevice9Ex->SetRenderTarget(0, pBackBuffer);
 					hr = m_pDevice9Ex->SetPixelShader(nullptr);
@@ -1204,11 +1194,11 @@ STDMETHODIMP_(bool) CBaseAP::Paint(bool fAll)
 
 			// pre-resize pixel shaders
 			if (m_pPixelShaders.size()) {
-				static __int64 counter = 0;
-				static long start = clock();
+				static __int64 counter{ 0 };
+				static long start{ static_cast<long>(std::clock()) };
 
-				long stop = clock();
-				long diff = stop - start;
+				const long stop{ static_cast<long>(std::clock()) };
+				const long diff{ static_cast<long>(stop - start) };
 
 				if (diff >= 10*60*CLOCKS_PER_SEC) {
 					start = stop;    // reset after 10 min (ps float has its limits in both range and accuracy)
@@ -1217,11 +1207,11 @@ STDMETHODIMP_(bool) CBaseAP::Paint(bool fAll)
 				D3DSURFACE_DESC desc;
 				m_pVideoTextures[src]->GetLevelDesc(0, &desc);
 
-				float fConstData[][4] = {
-					{(float)desc.Width, (float)desc.Height, (float)(counter++), (float)diff / CLOCKS_PER_SEC},
+				std::array<std::array<float, 4U>, 2U> fConstData{{
+					{static_cast<float>(desc.Width), static_cast<float>(desc.Height), static_cast<float>((counter++)), static_cast<float>(diff) / CLOCKS_PER_SEC},
 					{1.0f / desc.Width, 1.0f / desc.Height, 0, 0},
-				};
-				hr = m_pDevice9Ex->SetPixelShaderConstantF(0, (float*)fConstData, std::size(fConstData));
+				}};
+				hr = m_pDevice9Ex->SetPixelShaderConstantF(0, reinterpret_cast<float*>(const_cast<void*>(static_cast<const void*>(fConstData.data()))), std::size(fConstData));
 
 				for (auto& Shader : m_pPixelShaders) {
 					hr = m_pDevice9Ex->SetRenderTarget(0, m_pVideoSurfaces[dst]);
@@ -1243,17 +1233,17 @@ STDMETHODIMP_(bool) CBaseAP::Paint(bool fAll)
 			}
 
 			// init post-resize pixel shaders
-			bool bScreenSpacePixelShaders = m_pPixelShadersScreenSpace.size() > 0;
+			bool bScreenSpacePixelShaders{ static_cast<bool>(m_pPixelShadersScreenSpace.size() > 0U) };
 			if (bScreenSpacePixelShaders && (!m_pScreenSizeTextures[0] || !m_pScreenSizeTextures[1])) {
-				UINT texWidth = std::min((DWORD)m_ScreenSize.cx, m_Caps.MaxTextureWidth);
-				UINT texHeight = std::min((DWORD)m_ScreenSize.cy, m_Caps.MaxTextureHeight);
+				const UINT texWidth{ static_cast<UINT>(std::min(static_cast<DWORD>(m_ScreenSize.cx), m_Caps.MaxTextureWidth)) };
+				const UINT texHeight{ static_cast<UINT>(std::min(static_cast<DWORD>(m_ScreenSize.cy), m_Caps.MaxTextureHeight)) };
 
-				if (D3D_OK != m_pDevice9Ex->CreateTexture(
+				if ((D3D_OK != m_pDevice9Ex->CreateTexture(
 							texWidth, texHeight, 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8,
-							D3DPOOL_DEFAULT, &m_pScreenSizeTextures[0], nullptr)
-					|| D3D_OK != m_pDevice9Ex->CreateTexture(
+							D3DPOOL_DEFAULT, &m_pScreenSizeTextures[0], nullptr))
+					|| (D3D_OK != m_pDevice9Ex->CreateTexture(
 							texWidth, texHeight, 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8,
-							D3DPOOL_DEFAULT, &m_pScreenSizeTextures[1], nullptr)) {
+							D3DPOOL_DEFAULT, &m_pScreenSizeTextures[1], nullptr))) {
 					ASSERT(0);
 					m_pScreenSizeTextures[0].Release();
 					m_pScreenSizeTextures[1].Release();
@@ -1334,11 +1324,11 @@ STDMETHODIMP_(bool) CBaseAP::Paint(bool fAll)
 
 			// post-resize pixel shaders
 			if (bScreenSpacePixelShaders) {
-				static __int64 counter = 555;
-				static long start = clock() + 333;
+				static __int64 counter{ 555 };
+				static long start{ static_cast<long>(std::clock() + 333) };
 
-				long stop = clock() + 333;
-				long diff = stop - start;
+				const long stop{ static_cast<long>(std::clock() + 333) };
+				const long diff{ static_cast<long>(stop - start) };
 
 				if (diff >= 10*60*CLOCKS_PER_SEC) {
 					start = stop;    // reset after 10 min (ps float has its limits in both range and accuracy)
@@ -1347,18 +1337,18 @@ STDMETHODIMP_(bool) CBaseAP::Paint(bool fAll)
 				D3DSURFACE_DESC desc;
 				m_pScreenSizeTextures[0]->GetLevelDesc(0, &desc);
 
-				float fConstData[][4] = {
-					{(float)desc.Width, (float)desc.Height, (float)(counter++), (float)diff / CLOCKS_PER_SEC},
+				std::array<std::array<float, 4U>, 2U> fConstData{{
+					{static_cast<float>(desc.Width), static_cast<float>(desc.Height), static_cast<float>((counter++)), static_cast<float>(diff) / CLOCKS_PER_SEC},
 					{1.0f / desc.Width, 1.0f / desc.Height, 0, 0},
-				};
-				hr = m_pDevice9Ex->SetPixelShaderConstantF(0, (float*)fConstData, std::size(fConstData));
+				}};
+				hr = m_pDevice9Ex->SetPixelShaderConstantF(0, reinterpret_cast<float*>(const_cast<void*>(static_cast<const void*>(fConstData.data()))), std::size(fConstData));
 
-				int src = 1, dst = 0;
+				int src{ 1 }, dst{ 0 };
 
 				if (m_pPixelShadersScreenSpace.size()) {
-					const auto it_last = --m_pPixelShadersScreenSpace.end();
+					const auto it_last{ --m_pPixelShadersScreenSpace.end() };
 
-					for (auto it = m_pPixelShadersScreenSpace.begin(), end = m_pPixelShadersScreenSpace.end(); it != end; ++it) {
+					for (auto it{ m_pPixelShadersScreenSpace.begin() }, end{ m_pPixelShadersScreenSpace.end() }; it != end; ++it) {
 						if (it == it_last) {
 							m_pDevice9Ex->SetRenderTarget(0, pBackBuffer);
 						}
@@ -1368,7 +1358,7 @@ STDMETHODIMP_(bool) CBaseAP::Paint(bool fAll)
 							m_pDevice9Ex->SetRenderTarget(0, pRT);
 						}
 
-						auto& Shader = (*it);
+						auto& Shader{ (*it) };
 						if (!Shader.m_pPixelShader) {
 							Shader.Compile(m_pPSC.get());
 						}
@@ -1431,7 +1421,7 @@ STDMETHODIMP_(bool) CBaseAP::Paint(bool fAll)
 	}
 
 	// Adjust sync
-	double frameCycle = (m_llSampleTime - m_llLastSampleTime) / 10000.0;
+	double frameCycle{ static_cast<double>((m_llSampleTime - m_llLastSampleTime) / 10000.0) };
 	if (frameCycle < 0) {
 		frameCycle = 0.0;    // Happens when searching.
 	}
@@ -1447,7 +1437,7 @@ STDMETHODIMP_(bool) CBaseAP::Paint(bool fAll)
 		m_fps = 1000.0 / m_dFrameCycle;
 	}
 	m_dCycleDifference = GetCycleDifference();
-	if (abs(m_dCycleDifference) < 0.05) { // If less than 5% speed difference
+	if (std::abs(m_dCycleDifference) < 0.05) { // If less than 5% speed difference
 		m_bSnapToVSync = true;
 	} else {
 		m_bSnapToVSync = false;
@@ -1456,13 +1446,13 @@ STDMETHODIMP_(bool) CBaseAP::Paint(bool fAll)
 	// Check how well audio is matching rate (if at all)
 	DWORD tmp;
 	if (m_pAudioStats != nullptr) {
-		m_pAudioStats->GetStatParam(AM_AUDREND_STAT_PARAM_SLAVE_ACCUMERROR, (DWORD*)&m_lAudioLag, &tmp);
-		expand_range((long)m_lAudioLag, m_lAudioLagMin, m_lAudioLagMax);
+		m_pAudioStats->GetStatParam(AM_AUDREND_STAT_PARAM_SLAVE_ACCUMERROR, reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>(&m_lAudioLag))), &tmp);
+		expand_range(static_cast<long>(m_lAudioLag), m_lAudioLagMin, m_lAudioLagMax);
 		m_pAudioStats->GetStatParam(AM_AUDREND_STAT_PARAM_SLAVE_MODE, &m_lAudioSlaveMode, &tmp);
 	}
 
-	bool bResetDevice = m_bPendingResetDevice;
-	if (hr == D3DERR_DEVICELOST && m_pDevice9Ex->TestCooperativeLevel() == D3DERR_DEVICENOTRESET || hr == S_PRESENT_MODE_CHANGED) {
+	bool bResetDevice{ static_cast<bool>(m_bPendingResetDevice) };
+	if (((hr == D3DERR_DEVICELOST) && (m_pDevice9Ex->TestCooperativeLevel() == D3DERR_DEVICENOTRESET)) || (hr == S_PRESENT_MODE_CHANGED)) {
 		bResetDevice = true;
 	}
 	if (m_bNeedResetDevice) {
@@ -1470,7 +1460,7 @@ STDMETHODIMP_(bool) CBaseAP::Paint(bool fAll)
 		bResetDevice = true;
 	}
 
-	BOOL bCompositionEnabled = false;
+	BOOL bCompositionEnabled{ false };
 	DwmIsCompositionEnabled(&bCompositionEnabled);
 
 	if (bCompositionEnabled != m_bCompositionEnabled) {
@@ -1482,7 +1472,7 @@ STDMETHODIMP_(bool) CBaseAP::Paint(bool fAll)
 	}
 
 	if (m_ExtraSets.bResetDevice) {
-		LONGLONG time = GetPerfCounter();
+		const LONGLONG time{ static_cast<LONGLONG>(GetPerfCounter()) };
 		if (time > m_LastAdapterCheck + 20000000) { // check every 2 sec.
 			m_LastAdapterCheck = time;
 #ifdef _DEBUG
@@ -1509,8 +1499,7 @@ STDMETHODIMP_(bool) CBaseAP::Paint(bool fAll)
 	return true;
 }
 
-void CBaseAP::SendResetRequest()
-{
+void CBaseAP::SendResetRequest() {
 	if (!m_bDeviceResetRequested) {
 		m_bDeviceResetRequested = true;
 		AfxGetApp()->m_pMainWnd->PostMessage(WM_RESET_DEVICE);
@@ -1554,13 +1543,13 @@ STDMETHODIMP_(void) CBaseAP::ResetStats()
 	m_pcFramesDropped = 0;
 }
 
-STDMETHODIMP_(void) CBaseAP::SetExtraSettings(ExtraRendererSettings* pExtraSets)
+STDMETHODIMP_(void) CBaseAP::SetExtraSettings(ExtraRendererSettings* const pExtraSets)
 {
 	if (pExtraSets) {
 		CAutoLock cRenderLock(&m_allocatorLock);
 
 		if (m_pDevice9Ex) {
-			if (pExtraSets->b10BitOutput != m_ExtraSets.b10BitOutput || pExtraSets->iSurfaceFormat != m_ExtraSets.iSurfaceFormat) {
+			if ((pExtraSets->b10BitOutput != m_ExtraSets.b10BitOutput) || (pExtraSets->iSurfaceFormat != m_ExtraSets.iSurfaceFormat)) {
 				m_bNeedResetDevice = true;
 			}
 		}
@@ -1572,16 +1561,15 @@ STDMETHODIMP_(void) CBaseAP::SetExtraSettings(ExtraRendererSettings* pExtraSets)
 
 // ISubRenderOptions
 
-STDMETHODIMP CBaseAP::GetInt(LPCSTR field, int* value)
-{
+[[nodiscard]] STDMETHODIMP CBaseAP::GetInt(const LPCSTR field, int* const value){
 	CheckPointer(value, E_POINTER);
-	if (strcmp(field, "rotation") == 0) {
+	if (std::strcmp(field, "rotation") == 0) {
 		*value = m_iRotation;
 
 		return S_OK;
 	}
 
-	if (strcmp(field, "supportedLevels") == 0) {
+	if (std::strcmp(field, "supportedLevels") == 0) {
 		if (m_ExtraSets.iEVROutputRange == 1) {
 			*value = 3; // TV preferred
 		} else {
@@ -1594,22 +1582,21 @@ STDMETHODIMP CBaseAP::GetInt(LPCSTR field, int* value)
 	return __super::GetInt(field, value);
 }
 
-STDMETHODIMP CBaseAP::GetString(LPCSTR field, LPWSTR* value, int* chars)
-{
+[[nodiscard]] STDMETHODIMP CBaseAP::GetString(const LPCSTR field, LPWSTR* const value, int* const chars){
 	CheckPointer(value, E_POINTER);
 	CheckPointer(chars, E_POINTER);
 
-	if (!strcmp(field, "name")) {
-		CStringW ret = L"MPC-BE: EVR Sync";
-		int len = ret.GetLength();
-		size_t sz = (len + 1) * sizeof(WCHAR);
-		LPWSTR buf = (LPWSTR)LocalAlloc(LPTR, sz);
+	if (!std::strcmp(field, "name")) {
+		const CStringW ret{ L"MPC-BE: EVR Sync" };
+		const int len{ static_cast<int>(ret.GetLength()) };
+		const std::size_t sz{ static_cast<std::size_t>((len + 1) * sizeof(WCHAR)) };
+		const LPWSTR buf{ static_cast<LPWSTR>(::LocalAlloc(LPTR, sz)) };
 
 		if (!buf) {
 			return E_OUTOFMEMORY;
 		}
 
-		wcscpy_s(buf, len + 1, ret);
+		::wcscpy_s(buf, len + 1, ret);
 		*chars = len;
 		*value = buf;
 
@@ -1619,20 +1606,19 @@ STDMETHODIMP CBaseAP::GetString(LPCSTR field, LPWSTR* value, int* chars)
 	return __super::GetString(field, value, chars);
 }
 
-void CBaseAP::DrawStats()
-{
-	LONGLONG llMaxJitter = m_MaxJitter;
-	LONGLONG llMinJitter = m_MinJitter;
+void CBaseAP::DrawStats() {
+	const LONGLONG llMaxJitter{ static_cast<LONGLONG>(m_MaxJitter) };
+	const LONGLONG llMinJitter{ static_cast<LONGLONG>(m_MinJitter) };
 
 	// pApp->m_iDisplayStats = 1 for full stats, 2 for little less, 3 for basic, 0 for no stats
 	{
 		CString strText;
 		strText.Preallocate(1000);
 
-		strText.Format(L"Frames drawn from stream start: %u | Sample time stamp: %d ms", m_pcFramesDrawn, (int)(m_llSampleTime / 10000));
+		strText.Format(L"Frames drawn from stream start: %u | Sample time stamp: %d ms", m_pcFramesDrawn, static_cast<int>((m_llSampleTime / 10000)));
 
 		if (m_ExtraSets.iDisplayStats == 1) {
-			strText.AppendFormat(L"\nFrame cycle  : %.3f ms [%.3f ms, %.3f ms]  Actual  %+5.3f ms [%+.3f ms, %+.3f ms]", m_dFrameCycle, m_pGenlock->minFrameCycle, m_pGenlock->maxFrameCycle, m_fJitterMean / 10000.0, (double(llMinJitter)/10000.0), (double(llMaxJitter)/10000.0));
+			strText.AppendFormat(L"\nFrame cycle  : %.3f ms [%.3f ms, %.3f ms]  Actual  %+5.3f ms [%+.3f ms, %+.3f ms]", m_dFrameCycle, m_pGenlock->minFrameCycle, m_pGenlock->maxFrameCycle, m_fJitterMean / 10000.0, (static_cast<double>(llMinJitter)/10000.0), (static_cast<double>(llMaxJitter)/10000.0));
 
 			strText.AppendFormat(L"\nDisplay cycle: Measured closest match %.3f ms   Measured base %.3f ms", m_dOptimumDisplayCycle, m_dEstRefreshCycle);
 
@@ -1647,8 +1633,8 @@ void CBaseAP::DrawStats()
 #ifdef _DEBUG
 			if (m_pDevice9Ex) {
 				CComPtr<IDirect3DSwapChain9> pSC;
-				HRESULT hr = m_pDevice9Ex->GetSwapChain(0, &pSC);
-				CComQIPtr<IDirect3DSwapChain9Ex> pSCEx(pSC);
+				HRESULT hr{ static_cast<HRESULT>(m_pDevice9Ex->GetSwapChain(0, &pSC)) };
+				const CComQIPtr<IDirect3DSwapChain9Ex> pSCEx{pSC};
 				if (pSCEx) {
 					D3DPRESENTSTATS stats;
 					hr = pSCEx->GetPresentStats(&stats);
@@ -1659,7 +1645,7 @@ void CBaseAP::DrawStats()
 									   stats.PresentCount, stats.PresentRefreshCount, stats.SyncRefreshCount);
 
 						LARGE_INTEGER Freq;
-						QueryPerformanceFrequency (&Freq);
+						::QueryPerformanceFrequency (&Freq);
 						Freq.QuadPart /= 1000;
 						strText.AppendFormat(L"\n    SyncQPCTime %I64dms SyncGPUTime %I64dms",
 									   stats.SyncQPCTime.QuadPart / Freq.QuadPart, stats.SyncGPUTime.QuadPart / Freq.QuadPart);
@@ -1671,7 +1657,7 @@ void CBaseAP::DrawStats()
 #endif
 
 			strText.AppendFormat(L"\nVideo size   : %d x %d (%d:%d)", m_nativeVideoSize.cx, m_nativeVideoSize.cy, m_aspectRatio.cx, m_aspectRatio.cy);
-			CSize videoSize = m_videoRect.Size();
+			const CSize videoSize{ m_videoRect.Size() };
 			if (m_nativeVideoSize != videoSize) {
 				strText.AppendFormat(L" -> %d x %d %s", videoSize.cx, videoSize.cy, m_wsResizer);
 			}
@@ -1686,13 +1672,13 @@ void CBaseAP::DrawStats()
 		strText.AppendFormat(L"\nSync status  : glitches %u,  display-frame cycle mismatch: %7.3f %%,  dropped frames %u", m_uSyncGlitches, 100 * m_dCycleDifference, m_pcFramesDropped);
 
 		if (m_ExtraSets.iDisplayStats == 1) {
-			if (m_pAudioStats && m_ExtraSets.iSynchronizeMode == SYNCHRONIZE_VIDEO) {
+			if (m_pAudioStats && (m_ExtraSets.iSynchronizeMode == SYNCHRONIZE_VIDEO)) {
 				strText.AppendFormat(L"\nAudio lag   : %3d ms [%d ms, %d ms] | %s", m_lAudioLag, m_lAudioLagMin, m_lAudioLagMax, (m_lAudioSlaveMode == 4) ? L"Audio renderer is matching rate (for analog sound output)" : L"Audio renderer is not matching rate");
 			}
 
 			strText.AppendFormat(L"\nSample time  : waiting %3d ms", m_lNextSampleWait);
 			if (m_ExtraSets.iSynchronizeMode == SYNCHRONIZE_NEAREST) {
-				strText.AppendFormat(L"  paint time correction: %3d ms  Hysteresis: %d", m_lShiftToNearest, (int)(m_llHysteresis / 10000));
+				strText.AppendFormat(L"  paint time correction: %3d ms  Hysteresis: %d", m_lShiftToNearest, static_cast<int>((m_llHysteresis / 10000)));
 			}
 
 			strText.AppendFormat(L"\nBuffering    : Buffered %3d    Free %3u    Current Surface %3u", m_nUsedBuffer, m_nSurfaces - m_nUsedBuffer, m_iCurSurface);
@@ -1728,7 +1714,7 @@ void CBaseAP::DrawStats()
 			}
 		}
 
-		if (m_ExtraSets.iDisplayStats < 3 && !m_pfD3DXCreateLine) {
+		if ((m_ExtraSets.iDisplayStats < 3) && !m_pfD3DXCreateLine) {
 			strText.Append(L"\nERROR: The file d3dx9_43.dll is not loaded, so the graph will not be drawn.");
 		}
 
@@ -1736,85 +1722,82 @@ void CBaseAP::DrawStats()
 		m_Font3D.Draw2DText(20, 20, D3DCOLOR_XRGB(255, 204, 0), strText);
 	}
 
-	if (m_ExtraSets.iDisplayStats < 3 && m_pLine) {
-		D3DXVECTOR2 Points[NB_JITTER];
+	if ((m_ExtraSets.iDisplayStats < 3) && m_pLine) {
+		std::array<D3DXVECTOR2, NB_JITTER> Points{};
 		int nIndex;
 
-		int DrawWidth = 625;
-		int DrawHeight = 250;
-		int StartX = m_windowRect.Width() - (DrawWidth + 20);
-		int StartY = m_windowRect.Height() - (DrawHeight + 20);
-		const D3DCOLOR rectColor = D3DCOLOR_ARGB(80, 0, 0, 0);
+		const int DrawWidth{ 625 };
+		const int DrawHeight{ 250 };
+		const int StartX{ static_cast<int>(m_windowRect.Width() - (DrawWidth + 20)) };
+		const int StartY{ static_cast<int>(m_windowRect.Height() - (DrawHeight + 20)) };
+		const D3DCOLOR rectColor{ D3DCOLOR_ARGB(80, 0, 0, 0) };
 
-		DrawRect(rectColor, CRect(StartX, StartY, StartX + DrawWidth, StartY + DrawHeight));
+		DrawRect(rectColor, CRect{StartX, StartY, StartX + DrawWidth, StartY + DrawHeight});
 		m_pLine->SetWidth(2.5);
 		m_pLine->SetAntialias(1);
 		m_pLine->Begin();
 
-		for (int i = 0; i <= DrawHeight; i += 5) {
-			Points[0].x = (FLOAT)StartX;
-			Points[0].y = (FLOAT)(StartY + i);
-			Points[1].x = (FLOAT)(StartX + (((i + 25) % 25) ? 50 : 625));
-			Points[1].y = (FLOAT)(StartY + i);
-			m_pLine->Draw(Points, 2, D3DCOLOR_XRGB(100, 100, 255));
+		for (int i{ 0 }; i <= DrawHeight; i += 5) {
+			Points[0].x = static_cast<FLOAT>(StartX);
+			Points[0].y = static_cast<FLOAT>((StartY + i));
+			Points[1].x = static_cast<FLOAT>((StartX + (((i + 25) % 25) ? 50 : 625)));
+			Points[1].y = static_cast<FLOAT>((StartY + i));
+			m_pLine->Draw(Points.data(), 2, D3DCOLOR_XRGB(100, 100, 255));
 		}
 
-		for (int i = 0; i < DrawWidth; i += 125) { // Every 25:th sample
-			Points[0].x = (FLOAT)(StartX + i);
-			Points[0].y = (FLOAT)(StartY + DrawHeight / 2);
-			Points[1].x = (FLOAT)(StartX + i);
-			Points[1].y = (FLOAT)(StartY + DrawHeight / 2 + 10);
-			m_pLine->Draw(Points, 2, D3DCOLOR_XRGB(100, 100, 255));
+		for (int i{ 0 }; i < DrawWidth; i += 125) { // Every 25:th sample
+			Points[0].x = static_cast<FLOAT>((StartX + i));
+			Points[0].y = static_cast<FLOAT>((StartY + DrawHeight / 2));
+			Points[1].x = static_cast<FLOAT>((StartX + i));
+			Points[1].y = static_cast<FLOAT>((StartY + DrawHeight / 2 + 10));
+			m_pLine->Draw(Points.data(), 2, D3DCOLOR_XRGB(100, 100, 255));
 		}
 
-		for (int i = 0; i < NB_JITTER; i++) {
+		for (int i{ 0 }; i < NB_JITTER; ++i) {
 			nIndex = (m_nNextJitter + 1 + i) % NB_JITTER;
 			if (nIndex < 0) {
 				nIndex += NB_JITTER;
 			}
-			double Jitter = m_llJitters[nIndex] - m_fJitterMean;
-			Points[i].x  = (FLOAT)(StartX + (i * 5));
-			Points[i].y  = (FLOAT)(StartY + (Jitter / 2000.0 + 125.0));
+			const double Jitter{ static_cast<double>(m_llJitters[nIndex] - m_fJitterMean) };
+			Points[i].x  = static_cast<FLOAT>((StartX + (i * 5)));
+			Points[i].y  = static_cast<FLOAT>((StartY + (Jitter / 2000.0 + 125.0)));
 		}
-		m_pLine->Draw(Points, NB_JITTER, D3DCOLOR_XRGB(255, 100, 100));
+		m_pLine->Draw(Points.data(), NB_JITTER, D3DCOLOR_XRGB(255, 100, 100));
 
 		if (m_ExtraSets.iDisplayStats == 1) { // Full on-screen statistics
-			for (int i = 0; i < NB_JITTER; i++) {
+			for (int i{ 0 }; i < NB_JITTER; ++i) {
 				nIndex = (m_nNextSyncOffset + 1 + i) % NB_JITTER;
 				if (nIndex < 0) {
 					nIndex += NB_JITTER;
 				}
-				Points[i].x  = (FLOAT)(StartX + (i * 5));
-				Points[i].y  = (FLOAT)(StartY + ((m_llSyncOffsets[nIndex]) / 2000 + 125));
+				Points[i].x  = static_cast<FLOAT>((StartX + (i * 5)));
+				Points[i].y  = static_cast<FLOAT>((StartY + ((m_llSyncOffsets[nIndex]) / 2000 + 125)));
 			}
-			m_pLine->Draw(Points, NB_JITTER, D3DCOLOR_XRGB(100, 200, 100));
+			m_pLine->Draw(Points.data(), NB_JITTER, D3DCOLOR_XRGB(100, 200, 100));
 		}
 		m_pLine->End();
 	}
 }
 
-double CBaseAP::GetRefreshRate()
-{
+[[nodiscard]] double CBaseAP::GetRefreshRate() const {
 	return m_dRefreshRate;
 }
 
-double CBaseAP::GetDisplayCycle()
-{
-	return (double)m_dD3DRefreshCycle;
+[[nodiscard]] double CBaseAP::GetDisplayCycle() const {
+	return static_cast<double>(m_dD3DRefreshCycle);
 }
 
-double CBaseAP::GetCycleDifference()
-{
-	double dBaseDisplayCycle = GetDisplayCycle();
+[[nodiscard]] double CBaseAP::GetCycleDifference() {
+	const double dBaseDisplayCycle{ static_cast<double>(GetDisplayCycle()) };
 	UINT i;
-	double minDiff = 1.0;
-	if (dBaseDisplayCycle == 0.0 || m_dFrameCycle == 0.0) {
+	double minDiff{ 1.0 };
+	if ((dBaseDisplayCycle == 0.0) || (m_dFrameCycle == 0.0)) {
 		return 1.0;
 	} else {
-		for (i = 1; i <= 8; i++) { // Try a lot of multiples of the display frequency
-			double dDisplayCycle = i * dBaseDisplayCycle;
-			double diff = (dDisplayCycle - m_dFrameCycle) / m_dFrameCycle;
-			if (abs(diff) < abs(minDiff)) {
+		for (i = 1; i <= 8; ++i) { // Try a lot of multiples of the display frequency
+			const double dDisplayCycle{ static_cast<double>(i * dBaseDisplayCycle) };
+			const double diff{ static_cast<double>((dDisplayCycle - m_dFrameCycle) / m_dFrameCycle) };
+			if (std::abs(diff) < std::abs(minDiff)) {
 				minDiff = diff;
 				m_dOptimumDisplayCycle = dDisplayCycle;
 			}
@@ -1823,8 +1806,7 @@ double CBaseAP::GetCycleDifference()
 	return minDiff;
 }
 
-void CBaseAP::EstimateRefreshTimings()
-{
+void CBaseAP::EstimateRefreshTimings() {
 	if (m_pDevice9Ex) {
 		D3DRASTER_STATUS rasterStatus;
 		m_pDevice9Ex->GetRasterStatus(0, &rasterStatus);
@@ -1835,13 +1817,13 @@ void CBaseAP::EstimateRefreshTimings()
 			m_pDevice9Ex->GetRasterStatus(0, &rasterStatus);
 		}
 		m_pDevice9Ex->GetRasterStatus(0, &rasterStatus);
-		LONGLONG startTime = GetPerfCounter();
-		UINT startLine = rasterStatus.ScanLine;
-		LONGLONG endTime = 0;
-		LONGLONG time = 0;
-		UINT endLine = 0;
-		UINT line = 0;
-		bool done = false;
+		LONGLONG startTime{ static_cast<LONGLONG>(GetPerfCounter()) };
+		const UINT startLine{ static_cast<UINT>(rasterStatus.ScanLine) };
+		LONGLONG endTime{ 0 };
+		LONGLONG time{ 0 };
+		UINT endLine{ 0U };
+		UINT line{ 0U };
+		bool done{ false };
 		while (!done) { // Estimate time for one scan line
 			m_pDevice9Ex->GetRasterStatus(0, &rasterStatus);
 			line = rasterStatus.ScanLine;
@@ -1863,7 +1845,7 @@ void CBaseAP::EstimateRefreshTimings()
 		// Now we're at the start of a vsync
 		startTime = GetPerfCounter();
 		UINT i;
-		for (i = 1; i <= 50; i++) {
+		for (i = 1; i <= 50; ++i) {
 			m_pDevice9Ex->GetRasterStatus(0, &rasterStatus);
 			while (rasterStatus.ScanLine == 0) {
 				m_pDevice9Ex->GetRasterStatus(0, &rasterStatus);
@@ -1878,17 +1860,16 @@ void CBaseAP::EstimateRefreshTimings()
 	}
 }
 
-STDMETHODIMP CBaseAP::GetDIB(BYTE* lpDib, DWORD* size)
-{
+[[nodiscard]] STDMETHODIMP CBaseAP::GetDIB(BYTE* const lpDib, DWORD* const size){
 	CheckPointer(size, E_POINTER);
 
 	HRESULT hr;
 
 	D3DSURFACE_DESC desc;
-	memset(&desc, 0, sizeof(desc));
+	std::memset(&desc, 0, sizeof(desc));
 	m_pVideoSurfaces[m_iCurSurface]->GetDesc(&desc);
 
-	DWORD required = sizeof(BITMAPINFOHEADER) + (desc.Width * desc.Height * 4);
+	const DWORD required{ static_cast<DWORD>(sizeof(BITMAPINFOHEADER) + (desc.Width * desc.Height * 4)) };
 	if (!lpDib) {
 		*size = required;
 		return S_OK;
@@ -1898,7 +1879,7 @@ STDMETHODIMP CBaseAP::GetDIB(BYTE* lpDib, DWORD* size)
 	}
 	*size = required;
 
-	CComPtr<IDirect3DSurface9> pSurface = m_pVideoSurfaces[m_iCurSurface];
+	CComPtr<IDirect3DSurface9> pSurface{ m_pVideoSurfaces[m_iCurSurface] };
 
 	D3DLOCKED_RECT r;
 	hr = pSurface->LockRect(&r, nullptr, D3DLOCK_READONLY);
@@ -1916,8 +1897,8 @@ STDMETHODIMP CBaseAP::GetDIB(BYTE* lpDib, DWORD* size)
 		}
 	}
 
-	BITMAPINFOHEADER* bih = (BITMAPINFOHEADER*)lpDib;
-	memset(bih, 0, sizeof(BITMAPINFOHEADER));
+	BITMAPINFOHEADER* const bih{ reinterpret_cast<BITMAPINFOHEADER*>(const_cast<void*>(static_cast<const void*>(lpDib))) };
+	std::memset(bih, 0, sizeof(BITMAPINFOHEADER));
 	bih->biSize = sizeof(BITMAPINFOHEADER);
 	bih->biWidth = desc.Width;
 	bih->biHeight = desc.Height;
@@ -1925,38 +1906,38 @@ STDMETHODIMP CBaseAP::GetDIB(BYTE* lpDib, DWORD* size)
 	bih->biPlanes = 1;
 	bih->biSizeImage = DIBSIZE(*bih);
 
-	std::unique_ptr<uint32_t[]> tmp_frame;
+	std::unique_ptr<std::uint32_t[]> tmp_frame;
 	if (m_iRotation) {
-		tmp_frame.reset(new(std::nothrow) uint32_t[bih->biWidth * bih->biHeight]);
+		tmp_frame.reset(new(std::nothrow) std::uint32_t[bih->biWidth * bih->biHeight]);
 	}
 
-	RetrieveBitmapData(desc.Width, desc.Height, 32, tmp_frame ? (BYTE*)tmp_frame.get() : (BYTE*)(bih + 1), (BYTE*)r.pBits, r.Pitch);
+	RetrieveBitmapData(desc.Width, desc.Height, 32, tmp_frame ? reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(tmp_frame.get()))) : reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>((bih + 1)))), reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(r.pBits))), r.Pitch);
 
 	pSurface->UnlockRect();
 
 	if (tmp_frame) {
-		int w = bih->biWidth;
-		int h = bih->biHeight;
-		uint32_t* src = tmp_frame.get();
-		uint32_t* out = (uint32_t*)(bih + 1);
+		const int w{ static_cast<int>(bih->biWidth) };
+		const int h{ static_cast<int>(bih->biHeight) };
+		std::uint32_t* const src{ tmp_frame.get() };
+		std::uint32_t* out{ reinterpret_cast<std::uint32_t*>(const_cast<void*>(static_cast<const void*>((bih + 1)))) };
 
 		switch (m_iRotation) {
 		case 90:
-			for (int x = w-1; x >= 0; x--) {
-				for (int y = 0; y < h; y++) {
+			for (int x{ static_cast<int>(w-1) }; x >= 0; --x) {
+				for (int y{ 0 }; y < h; ++y) {
 					*out++ = src[x + w*y];
 				}
 			}
 			std::swap(bih->biWidth, bih->biHeight);
 			break;
 		case 180:
-			for (int i = w*h - 1; i >= 0; i--) {
+			for (int i{ static_cast<int>(w*h - 1) }; i >= 0; --i) {
 				*out++ = src[i];
 			}
 			break;
 		case 270:
-			for (int x = 0; x < w; x++) {
-				for (int y = h-1; y >= 0; y--) {
+			for (int x{ 0 }; x < w; ++x) {
+				for (int y{ static_cast<int>(h-1) }; y >= 0; --y) {
 					*out++ = src[x + w*y];
 				}
 			}
@@ -1968,19 +1949,18 @@ STDMETHODIMP CBaseAP::GetDIB(BYTE* lpDib, DWORD* size)
 	return S_OK;
 }
 
-STDMETHODIMP CBaseAP::GetDisplayedImage(LPVOID* dibImage)
-{
+[[nodiscard]] STDMETHODIMP CBaseAP::GetDisplayedImage(LPVOID* const dibImage) {
 	CheckPointer(m_pDevice9Ex, E_ABORT);
 
 	// use the back buffer, because the display profile is applied to the front buffer
 	CComPtr<IDirect3DSurface9> pBackBuffer;
-	HRESULT hr = m_pDevice9Ex->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &pBackBuffer);
+	HRESULT hr{ static_cast<HRESULT>(m_pDevice9Ex->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &pBackBuffer)) };
 	if (FAILED(hr)) {
 		return hr;
 	}
 
-	const UINT width  = m_windowRect.Width();
-	const UINT height = m_windowRect.Height();
+	const UINT width{ static_cast<UINT>(m_windowRect.Width()) };
+	const UINT height{ static_cast<UINT>(m_windowRect.Height()) };
 	CComPtr<IDirect3DSurface9> pDestSurface;
 	hr = m_pDevice9Ex->CreateRenderTarget(width, height, D3DFMT_X8R8G8B8, D3DMULTISAMPLE_NONE, 0, TRUE, &pDestSurface, nullptr);
 	if (FAILED(hr)) {
@@ -1992,14 +1972,14 @@ STDMETHODIMP CBaseAP::GetDisplayedImage(LPVOID* dibImage)
 		return hr;
 	}
 
-	const UINT len = width * height * 4 + sizeof(BITMAPINFOHEADER);
-	BYTE* p = (BYTE*)LocalAlloc(LMEM_FIXED, len); // only this allocator can be used
+	const UINT len{ static_cast<UINT>(width * height * 4 + sizeof(BITMAPINFOHEADER)) };
+	BYTE* const p{ reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(::LocalAlloc(LMEM_FIXED, len)))) }; // only this allocator can be used
 	if (!p) {
 		return E_OUTOFMEMORY;
 	}
 
-	BITMAPINFOHEADER* pBIH = (BITMAPINFOHEADER*)p;
-	ZeroMemory(pBIH, sizeof(BITMAPINFOHEADER));
+	BITMAPINFOHEADER* const pBIH{ reinterpret_cast<BITMAPINFOHEADER*>(const_cast<void*>(static_cast<const void*>(p))) };
+	std::memset(pBIH, 0, sizeof(BITMAPINFOHEADER));
 	pBIH->biSize      = sizeof(BITMAPINFOHEADER);
 	pBIH->biWidth     = width;
 	pBIH->biHeight    = height;
@@ -2010,12 +1990,12 @@ STDMETHODIMP CBaseAP::GetDisplayedImage(LPVOID* dibImage)
 	D3DLOCKED_RECT r;
 	hr = pDestSurface->LockRect(&r, nullptr, D3DLOCK_READONLY);
 	if (S_OK == hr) {
-		RetrieveBitmapData(width, height, 32, (BYTE*)(pBIH + 1), (BYTE*)r.pBits, r.Pitch);
+		RetrieveBitmapData(width, height, 32, reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>((pBIH + 1)))), reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(r.pBits))), r.Pitch);
 		hr = pDestSurface->UnlockRect();
 	}
 
 	if (FAILED(hr)) {
-		LocalFree(p);
+		::LocalFree(p);
 		return hr;
 	}
 
@@ -2024,8 +2004,7 @@ STDMETHODIMP CBaseAP::GetDisplayedImage(LPVOID* dibImage)
 	return S_OK;
 }
 
-STDMETHODIMP CBaseAP::ClearPixelShaders(int target)
-{
+[[nodiscard]] STDMETHODIMP CBaseAP::ClearPixelShaders(const int target) {
 	CAutoLock cRenderLock(&m_allocatorLock);
 
 	if (target == TARGET_FRAME) {
@@ -2040,8 +2019,7 @@ STDMETHODIMP CBaseAP::ClearPixelShaders(int target)
 	return S_OK;
 }
 
-STDMETHODIMP CBaseAP::AddPixelShader(int target, LPCWSTR name, LPCSTR profile, LPCSTR sourceCode)
-{
+[[nodiscard]] STDMETHODIMP CBaseAP::AddPixelShader(const int target, [[maybe_unused]] const LPCWSTR name, const LPCSTR profile, const LPCSTR sourceCode) {
 	CAutoLock cRenderLock(&m_allocatorLock);
 
 	std::list<CExternalPixelShader> *pPixelShaders;
@@ -2063,7 +2041,7 @@ STDMETHODIMP CBaseAP::AddPixelShader(int target, LPCWSTR name, LPCSTR profile, L
 
 	CComPtr<IDirect3DPixelShader9> pPixelShader;
 
-	HRESULT hr = Shader.Compile(m_pPSC.get());
+	const HRESULT hr{ static_cast<HRESULT>(Shader.Compile(m_pPSC.get())) };
 	if (FAILED(hr)) {
 		return hr;
 	}
@@ -2075,8 +2053,8 @@ STDMETHODIMP CBaseAP::AddPixelShader(int target, LPCWSTR name, LPCSTR profile, L
 
 // CSyncAP
 
-CSyncAP::CSyncAP(HWND hWnd, bool bFullscreen, HRESULT& hr, CString &_Error)
-	: CBaseAP(hWnd, bFullscreen, hr, _Error)
+CSyncAP::CSyncAP(const HWND hWnd, const bool bFullscreen, HRESULT& hr, CString &_Error)
+	: CBaseAP{hWnd, bFullscreen, hr, _Error}
 {
 	DLog(L"CSyncAP::CSyncAP()");
 
@@ -2086,16 +2064,16 @@ CSyncAP::CSyncAP(HWND hWnd, bool bFullscreen, HRESULT& hr, CString &_Error)
 	}
 
 	// Load EVR specifics DLLs
-	m_hDxva2Lib = LoadLibraryW(L"dxva2.dll");
+	m_hDxva2Lib = ::LoadLibraryW(L"dxva2.dll");
 	if (m_hDxva2Lib) {
-		pfDXVA2CreateDirect3DDeviceManager9 = (PTR_DXVA2CreateDirect3DDeviceManager9)GetProcAddress(m_hDxva2Lib, "DXVA2CreateDirect3DDeviceManager9");
+		pfDXVA2CreateDirect3DDeviceManager9 = reinterpret_cast<PTR_DXVA2CreateDirect3DDeviceManager9>(::GetProcAddress(m_hDxva2Lib, "DXVA2CreateDirect3DDeviceManager9"));
 	}
 
 	// Load EVR functions
-	m_hEvrLib = LoadLibraryW(L"evr.dll");
+	m_hEvrLib = ::LoadLibraryW(L"evr.dll");
 	if (m_hEvrLib) {
-		pfMFCreateVideoSampleFromSurface = (PTR_MFCreateVideoSampleFromSurface)GetProcAddress(m_hEvrLib, "MFCreateVideoSampleFromSurface");
-		pfMFCreateVideoMediaType = (PTR_MFCreateVideoMediaType)GetProcAddress(m_hEvrLib, "MFCreateVideoMediaType");
+		pfMFCreateVideoSampleFromSurface = reinterpret_cast<PTR_MFCreateVideoSampleFromSurface>(::GetProcAddress(m_hEvrLib, "MFCreateVideoSampleFromSurface"));
+		pfMFCreateVideoMediaType = reinterpret_cast<PTR_MFCreateVideoMediaType>(::GetProcAddress(m_hEvrLib, "MFCreateVideoMediaType"));
 	}
 
 	if (!pfDXVA2CreateDirect3DDeviceManager9 || !pfMFCreateVideoSampleFromSurface || !pfMFCreateVideoMediaType) {
@@ -2113,11 +2091,11 @@ CSyncAP::CSyncAP(HWND hWnd, bool bFullscreen, HRESULT& hr, CString &_Error)
 	}
 
 	// Load Vista specific DLLs
-	m_hAvrtLib = LoadLibraryW(L"avrt.dll");
+	m_hAvrtLib = ::LoadLibraryW(L"avrt.dll");
 	if (m_hAvrtLib) {
-		pfAvSetMmThreadCharacteristicsW   = (PTR_AvSetMmThreadCharacteristicsW)GetProcAddress(m_hAvrtLib, "AvSetMmThreadCharacteristicsW");
-		pfAvSetMmThreadPriority           = (PTR_AvSetMmThreadPriority)GetProcAddress(m_hAvrtLib, "AvSetMmThreadPriority");
-		pfAvRevertMmThreadCharacteristics = (PTR_AvRevertMmThreadCharacteristics)GetProcAddress(m_hAvrtLib, "AvRevertMmThreadCharacteristics");
+		pfAvSetMmThreadCharacteristicsW   = reinterpret_cast<PTR_AvSetMmThreadCharacteristicsW>(::GetProcAddress(m_hAvrtLib, "AvSetMmThreadCharacteristicsW"));
+		pfAvSetMmThreadPriority           = reinterpret_cast<PTR_AvSetMmThreadPriority>(::GetProcAddress(m_hAvrtLib, "AvSetMmThreadPriority"));
+		pfAvRevertMmThreadCharacteristics = reinterpret_cast<PTR_AvRevertMmThreadCharacteristics>(::GetProcAddress(m_hAvrtLib, "AvRevertMmThreadCharacteristics"));
 	}
 }
 
@@ -2131,18 +2109,17 @@ CSyncAP::~CSyncAP(void)
 	m_pD3DManager.Release();
 
 	if (m_hAvrtLib) {
-		FreeLibrary(m_hAvrtLib);
+		::FreeLibrary(m_hAvrtLib);
 	}
 	if (m_hEvrLib) {
-		FreeLibrary(m_hEvrLib);
+		::FreeLibrary(m_hEvrLib);
 	}
 	if (m_hDxva2Lib) {
-		FreeLibrary(m_hDxva2Lib);
+		::FreeLibrary(m_hDxva2Lib);
 	}
 }
 
-HRESULT CSyncAP::CheckShutdown() const
-{
+[[nodiscard]] HRESULT CSyncAP::CheckShutdown() const   {
 	if (m_nRenderState == Shutdown) {
 		return MF_E_SHUTDOWN;
 	} else {
@@ -2150,37 +2127,35 @@ HRESULT CSyncAP::CheckShutdown() const
 	}
 }
 
-void CSyncAP::StartWorkerThreads()
-{
+void CSyncAP::StartWorkerThreads() {
 	DWORD dwThreadId;
 	if (m_nRenderState == Shutdown) {
-		m_hEvtQuit  = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-		m_hEvtFlush = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-		m_hEvtSkip  = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-		m_hMixerThread = ::CreateThread(nullptr, 0, MixerThreadStatic, (LPVOID)this, 0, &dwThreadId);
-		SetThreadPriority(m_hMixerThread, THREAD_PRIORITY_HIGHEST);
-		m_hRenderThread = ::CreateThread(nullptr, 0, RenderThreadStatic, (LPVOID)this, 0, &dwThreadId);
-		SetThreadPriority(m_hRenderThread, THREAD_PRIORITY_TIME_CRITICAL);
+		m_hEvtQuit  = ::CreateEventW(nullptr, TRUE, FALSE, nullptr);
+		m_hEvtFlush = ::CreateEventW(nullptr, TRUE, FALSE, nullptr);
+		m_hEvtSkip  = ::CreateEventW(nullptr, TRUE, FALSE, nullptr);
+		m_hMixerThread = ::CreateThread(nullptr, 0, MixerThreadStatic, reinterpret_cast<LPVOID>(const_cast<void*>(static_cast<const void*>(this))), 0, &dwThreadId);
+		::SetThreadPriority(m_hMixerThread, THREAD_PRIORITY_HIGHEST);
+		m_hRenderThread = ::CreateThread(nullptr, 0, RenderThreadStatic, reinterpret_cast<LPVOID>(const_cast<void*>(static_cast<const void*>(this))), 0, &dwThreadId);
+		::SetThreadPriority(m_hRenderThread, THREAD_PRIORITY_TIME_CRITICAL);
 		m_nRenderState = Stopped;
 	}
 }
 
-void CSyncAP::StopWorkerThreads()
-{
+void CSyncAP::StopWorkerThreads() {
 	if (m_nRenderState != Shutdown) {
-		SetEvent(m_hEvtFlush);
+		::SetEvent(m_hEvtFlush);
 		m_bEvtFlush = true;
-		SetEvent(m_hEvtQuit);
+		::SetEvent(m_hEvtQuit);
 		m_bEvtQuit = true;
-		SetEvent(m_hEvtSkip);
+		::SetEvent(m_hEvtSkip);
 		m_bEvtSkip = true;
-		if (m_hRenderThread && WaitForSingleObject (m_hRenderThread, 10000) == WAIT_TIMEOUT) {
+		if (m_hRenderThread && (::WaitForSingleObject (m_hRenderThread, 10000) == WAIT_TIMEOUT)) {
 			ASSERT (FALSE);
 			TerminateThread(m_hRenderThread, 0xDEAD);
 		}
 		SAFE_CLOSE_HANDLE(m_hRenderThread);
 
-		if (m_hMixerThread && WaitForSingleObject (m_hMixerThread, 10000) == WAIT_TIMEOUT) {
+		if (m_hMixerThread && (::WaitForSingleObject (m_hMixerThread, 10000) == WAIT_TIMEOUT)) {
 			ASSERT(FALSE);
 			TerminateThread(m_hMixerThread, 0xDEAD);
 		}
@@ -2197,14 +2172,13 @@ void CSyncAP::StopWorkerThreads()
 	m_nRenderState = Shutdown;
 }
 
-STDMETHODIMP CSyncAP::CreateRenderer(IUnknown** ppRenderer)
-{
-	ASSERT(m_pD3D9Ex && m_pDevice9Ex == nullptr && m_pD3DManager == nullptr && m_pGenlock == nullptr);
+[[nodiscard]] STDMETHODIMP CSyncAP::CreateRenderer(IUnknown** const ppRenderer){
+	ASSERT(m_pD3D9Ex && (m_pDevice9Ex == nullptr) && (m_pD3DManager == nullptr) && (m_pGenlock == nullptr));
 
 	CheckPointer(ppRenderer, E_POINTER);
 	*ppRenderer = nullptr;
 
-	HRESULT hr = E_FAIL;
+	HRESULT hr{ static_cast<HRESULT>(E_FAIL) };
 	CStringW _Error;
 
 	// Init DXVA manager
@@ -2236,14 +2210,14 @@ STDMETHODIMP CSyncAP::CreateRenderer(IUnknown** ppRenderer)
 	}
 
 	do {
-		CMacrovisionKicker* pMK = DNew CMacrovisionKicker(L"CMacrovisionKicker", nullptr);
-		CComPtr<IUnknown> pUnk = (IUnknown*)(INonDelegatingUnknown*)pMK;
+		CMacrovisionKicker* const pMK{ DNew CMacrovisionKicker(L"CMacrovisionKicker", nullptr) };
+		const CComPtr<IUnknown> pUnk{ reinterpret_cast<IUnknown*>(const_cast<void*>(static_cast<const void*>(reinterpret_cast<INonDelegatingUnknown*>(const_cast<void*>(static_cast<const void*>(pMK)))))) };
 
 		CSyncRenderer *pOuterEVR = DNew CSyncRenderer(L"CSyncRenderer", pUnk, hr, this);
 		m_pOuterEVR = pOuterEVR;
 
-		pMK->SetInner((IUnknown*)(INonDelegatingUnknown*)pOuterEVR);
-		CComQIPtr<IBaseFilter> pBF(pUnk);
+		pMK->SetInner(reinterpret_cast<IUnknown*>(const_cast<void*>(static_cast<const void*>(reinterpret_cast<INonDelegatingUnknown*>(const_cast<void*>(static_cast<const void*>(pOuterEVR)))))));
+		CComQIPtr<IBaseFilter> pBF{pUnk};
 
 		if (FAILED(hr)) {
 			break;
@@ -2252,8 +2226,8 @@ STDMETHODIMP CSyncAP::CreateRenderer(IUnknown** ppRenderer)
 		// Set EVR custom presenter
 		CComPtr<IMFVideoPresenter>	pVP;
 		CComPtr<IMFVideoRenderer>	pMFVR;
-		CComQIPtr<IMFGetService>	pMFGS(pBF);
-		CComQIPtr<IEVRFilterConfig> pConfig(pBF);
+		const CComQIPtr<IMFGetService>	pMFGS{pBF};
+		const CComQIPtr<IEVRFilterConfig> pConfig{pBF};
 
 		hr = pMFGS->GetService(MR_VIDEO_RENDER_SERVICE, IID_PPV_ARGS(&pMFVR));
 		if (SUCCEEDED(hr)) {
@@ -2282,47 +2256,46 @@ STDMETHODIMP_(CLSID) CSyncAP::GetAPCLSID()
 	return CLSID_SyncAllocatorPresenter;
 }
 
-STDMETHODIMP_(bool) CSyncAP::Paint(bool fAll)
+STDMETHODIMP_(bool) CSyncAP::Paint(const bool fAll)
 {
 	return __super::Paint(fAll);
 }
 
-STDMETHODIMP CSyncAP::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	HRESULT hr;
 
 	if (riid == __uuidof(IMFClockStateSink)) {
-		hr = GetInterface((IMFClockStateSink*)this, ppv);
+		hr = GetInterface(reinterpret_cast<IMFClockStateSink*>(const_cast<void*>(static_cast<const void*>(this))), ppv);
 	} else if (riid == __uuidof(IMFVideoPresenter)) {
-		hr = GetInterface((IMFVideoPresenter*)this, ppv);
+		hr = GetInterface(reinterpret_cast<IMFVideoPresenter*>(const_cast<void*>(static_cast<const void*>(this))), ppv);
 	} else if (riid == __uuidof(IMFTopologyServiceLookupClient)) {
-		hr = GetInterface((IMFTopologyServiceLookupClient*)this, ppv);
+		hr = GetInterface(reinterpret_cast<IMFTopologyServiceLookupClient*>(const_cast<void*>(static_cast<const void*>(this))), ppv);
 	} else if (riid == __uuidof(IMFVideoDeviceID)) {
-		hr = GetInterface((IMFVideoDeviceID*)this, ppv);
+		hr = GetInterface(reinterpret_cast<IMFVideoDeviceID*>(const_cast<void*>(static_cast<const void*>(this))), ppv);
 	} else if (riid == __uuidof(IMFGetService)) {
-		hr = GetInterface((IMFGetService*)this, ppv);
+		hr = GetInterface(reinterpret_cast<IMFGetService*>(const_cast<void*>(static_cast<const void*>(this))), ppv);
 	} else if (riid == __uuidof(IMFAsyncCallback)) {
-		hr = GetInterface((IMFAsyncCallback*)this, ppv);
+		hr = GetInterface(reinterpret_cast<IMFAsyncCallback*>(const_cast<void*>(static_cast<const void*>(this))), ppv);
 	} else if (riid == __uuidof(IMFVideoDisplayControl)) {
-		hr = GetInterface((IMFVideoDisplayControl*)this, ppv);
+		hr = GetInterface(reinterpret_cast<IMFVideoDisplayControl*>(const_cast<void*>(static_cast<const void*>(this))), ppv);
 	} else if (riid == __uuidof(IMFVideoMixerBitmap)) {
-		hr = GetInterface((IMFVideoMixerBitmap*)this, ppv);
+		hr = GetInterface(reinterpret_cast<IMFVideoMixerBitmap*>(const_cast<void*>(static_cast<const void*>(this))), ppv);
 	} else if (riid == __uuidof(IEVRTrustedVideoPlugin)) {
-		hr = GetInterface((IEVRTrustedVideoPlugin*)this, ppv);
+		hr = GetInterface(reinterpret_cast<IEVRTrustedVideoPlugin*>(const_cast<void*>(static_cast<const void*>(this))), ppv);
 	} else if (riid == IID_IQualProp) {
-		hr = GetInterface((IQualProp*)this, ppv);
+		hr = GetInterface(reinterpret_cast<IQualProp*>(const_cast<void*>(static_cast<const void*>(this))), ppv);
 	} else if (riid == __uuidof(IMFRateSupport)) {
-		hr = GetInterface((IMFRateSupport*)this, ppv);
+		hr = GetInterface(reinterpret_cast<IMFRateSupport*>(const_cast<void*>(static_cast<const void*>(this))), ppv);
 	} else if (riid == __uuidof(IDirect3DDeviceManager9)) {
-		hr = m_pD3DManager->QueryInterface (__uuidof(IDirect3DDeviceManager9), (void**) ppv);
+		hr = m_pD3DManager->QueryInterface (__uuidof(IDirect3DDeviceManager9), reinterpret_cast<void**>(const_cast<void*>(static_cast<const void*>(ppv))));
 	} else if (riid == __uuidof(ISyncClockAdviser)) {
-		hr = GetInterface((ISyncClockAdviser*)this, ppv);
+		hr = GetInterface(reinterpret_cast<ISyncClockAdviser*>(const_cast<void*>(static_cast<const void*>(this))), ppv);
 	//} else if (riid == __uuidof(ID3DFullscreenControl)) {
 	//	hr = GetInterface((ID3DFullscreenControl*)this, ppv);
 	} else if (riid == __uuidof(IPlaybackNotify)) {
-		hr = GetInterface((IPlaybackNotify*)this, ppv);
+		hr = GetInterface(reinterpret_cast<IPlaybackNotify*>(const_cast<void*>(static_cast<const void*>(this))), ppv);
 	} else if (riid == __uuidof(IMediaSideData)) {
-		hr = GetInterface((IMediaSideData*)this, ppv);
+		hr = GetInterface(reinterpret_cast<IMediaSideData*>(const_cast<void*>(static_cast<const void*>(this))), ppv);
 	} else {
 		hr = __super::NonDelegatingQueryInterface(riid, ppv);
 	}
@@ -2331,8 +2304,7 @@ STDMETHODIMP CSyncAP::NonDelegatingQueryInterface(REFIID riid, void** ppv)
 }
 
 // IMFClockStateSink
-STDMETHODIMP CSyncAP::OnClockStart(MFTIME hnsSystemTime,  LONGLONG llClockStartOffset)
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::OnClockStart([[maybe_unused]] const MFTIME hnsSystemTime,  [[maybe_unused]] const LONGLONG llClockStartOffset) {
 	m_nRenderState = Started;
 
 	// The upstream filters are not asked in InitializeDevice(): it runs in the render thread
@@ -2347,32 +2319,27 @@ STDMETHODIMP CSyncAP::OnClockStart(MFTIME hnsSystemTime,  LONGLONG llClockStartO
 	return S_OK;
 }
 
-STDMETHODIMP CSyncAP::OnClockStop(MFTIME hnsSystemTime)
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::OnClockStop([[maybe_unused]] const MFTIME hnsSystemTime) {
 	m_nRenderState = Stopped;
 	return S_OK;
 }
 
-STDMETHODIMP CSyncAP::OnClockPause(MFTIME hnsSystemTime)
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::OnClockPause([[maybe_unused]] const MFTIME hnsSystemTime) {
 	m_nRenderState = Paused;
 	return S_OK;
 }
 
-STDMETHODIMP CSyncAP::OnClockRestart(MFTIME hnsSystemTime)
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::OnClockRestart([[maybe_unused]] const MFTIME hnsSystemTime) {
 	m_nRenderState = Started;
 	return S_OK;
 }
 
-STDMETHODIMP CSyncAP::OnClockSetRate(MFTIME hnsSystemTime, float flRate)
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::OnClockSetRate([[maybe_unused]] const MFTIME hnsSystemTime, [[maybe_unused]] const float flRate) {
 	return E_NOTIMPL;
 }
 
 // IBaseFilter delegate
-bool CSyncAP::GetState(DWORD dwMilliSecsTimeout, FILTER_STATE *State, HRESULT &_ReturnValue)
-{
+[[nodiscard]] bool CSyncAP::GetState([[maybe_unused]] const DWORD dwMilliSecsTimeout, FILTER_STATE * const State, HRESULT &_ReturnValue) {
 	CAutoLock lock(&m_SampleQueueLock);
 	switch (m_nRenderState) {
 		case Started:
@@ -2393,53 +2360,45 @@ bool CSyncAP::GetState(DWORD dwMilliSecsTimeout, FILTER_STATE *State, HRESULT &_
 }
 
 // IQualProp
-STDMETHODIMP CSyncAP::get_FramesDroppedInRenderer(int *pcFrames)
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::get_FramesDroppedInRenderer(int * const pcFrames) {
 	*pcFrames = m_pcFramesDropped;
 	return S_OK;
 }
 
-STDMETHODIMP CSyncAP::get_FramesDrawn(int *pcFramesDrawn)
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::get_FramesDrawn(int * const pcFramesDrawn) {
 	*pcFramesDrawn = m_pcFramesDrawn;
 	return S_OK;
 }
 
-STDMETHODIMP CSyncAP::get_AvgFrameRate(int *piAvgFrameRate)
-{
-	*piAvgFrameRate = (int)(m_fAvrFps * 100);
+[[nodiscard]] STDMETHODIMP CSyncAP::get_AvgFrameRate(int * const piAvgFrameRate) {
+	*piAvgFrameRate = static_cast<int>((m_fAvrFps * 100));
 	return S_OK;
 }
 
-STDMETHODIMP CSyncAP::get_Jitter(int *iJitter)
-{
-	*iJitter = (int)((m_fJitterStdDev/10000.0) + 0.5);
+[[nodiscard]] STDMETHODIMP CSyncAP::get_Jitter(int * const iJitter) {
+	*iJitter = static_cast<int>(((m_fJitterStdDev/10000.0) + 0.5));
 	return S_OK;
 }
 
-STDMETHODIMP CSyncAP::get_AvgSyncOffset(int *piAvg)
-{
-	*piAvg = (int)((m_fSyncOffsetAvr/10000.0) + 0.5);
+[[nodiscard]] STDMETHODIMP CSyncAP::get_AvgSyncOffset(int * const piAvg) {
+	*piAvg = static_cast<int>(((m_fSyncOffsetAvr/10000.0) + 0.5));
 	return S_OK;
 }
 
-STDMETHODIMP CSyncAP::get_DevSyncOffset(int *piDev)
-{
-	*piDev = (int)((m_fSyncOffsetStdDev/10000.0) + 0.5);
+[[nodiscard]] STDMETHODIMP CSyncAP::get_DevSyncOffset(int * const piDev) {
+	*piDev = static_cast<int>(((m_fSyncOffsetStdDev/10000.0) + 0.5));
 	return S_OK;
 }
 
 // IMFRateSupport
-STDMETHODIMP CSyncAP::GetSlowestRate(MFRATE_DIRECTION eDirection, BOOL fThin, float *pflRate)
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::GetSlowestRate([[maybe_unused]] const MFRATE_DIRECTION eDirection, [[maybe_unused]] const BOOL fThin, float * const pflRate) {
 	*pflRate = 0;
 	return S_OK;
 }
 
-STDMETHODIMP CSyncAP::GetFastestRate(MFRATE_DIRECTION eDirection, BOOL fThin, float *pflRate)
-{
-	HRESULT hr = S_OK;
-	float   fMaxRate = 0.0f;
+[[nodiscard]] STDMETHODIMP CSyncAP::GetFastestRate(const MFRATE_DIRECTION eDirection, const BOOL fThin, float * const pflRate){
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
+	float   fMaxRate{ 0.0f };
 
 	CAutoLock lock(this);
 
@@ -2458,21 +2417,20 @@ STDMETHODIMP CSyncAP::GetFastestRate(MFRATE_DIRECTION eDirection, BOOL fThin, fl
 	return hr;
 }
 
-STDMETHODIMP CSyncAP::IsRateSupported(BOOL fThin, float flRate, float *pflNearestSupportedRate)
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::IsRateSupported(const BOOL fThin, const float flRate, float * const pflNearestSupportedRate){
 	// fRate can be negative for reverse playback.
 	// pfNearestSupportedRate can be nullptr.
 	CAutoLock lock(this);
-	HRESULT hr = S_OK;
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 	CheckPointer (pflNearestSupportedRate, E_POINTER);
 	CHECK_HR(CheckShutdown());
 
 	// Find the maximum forward rate.
-	const float fMaxRate = GetMaxRate(fThin);
-	float fNearestRate = flRate; // Default.
+	const float fMaxRate{ static_cast<float>(GetMaxRate(fThin)) };
+	float fNearestRate{ static_cast<float>(flRate) }; // Default.
 
-	if (fabsf(flRate) > fMaxRate) {
+	if (std::fabs(flRate) > fMaxRate) {
 		// The (absolute) requested rate exceeds the maximum rate.
 		hr = MF_E_UNSUPPORTED_RATE;
 
@@ -2490,11 +2448,10 @@ STDMETHODIMP CSyncAP::IsRateSupported(BOOL fThin, float flRate, float *pflNeares
 	return hr;
 }
 
-float CSyncAP::GetMaxRate(BOOL bThin)
-{
-	float fMaxRate = FLT_MAX;  // Default.
-	UINT32 fpsNumerator = 0, fpsDenominator = 0;
-	UINT MonitorRateHz = 0;
+[[nodiscard]] float CSyncAP::GetMaxRate(const BOOL bThin) const {
+	float fMaxRate{ static_cast<float>(FLT_MAX) };  // Default.
+	UINT32 fpsNumerator{ 0U }, fpsDenominator{ 0U };
+	UINT MonitorRateHz{ 0U };
 
 	if (!bThin && (m_pMediaType != nullptr)) {
 		// Non-thinned: Use the frame rate and monitor refresh rate.
@@ -2508,28 +2465,26 @@ float CSyncAP::GetMaxRate(BOOL bThin)
 
 		if (fpsDenominator && fpsNumerator && MonitorRateHz) {
 			// Max Rate = Refresh Rate / Frame Rate
-			fMaxRate = (float)MulDiv(MonitorRateHz, fpsDenominator, fpsNumerator);
+			fMaxRate = static_cast<float>(::MulDiv(MonitorRateHz, fpsDenominator, fpsNumerator));
 		}
 	}
 	return fMaxRate;
 }
 
-void CSyncAP::CompleteFrameStep(bool bCancel)
-{
+void CSyncAP::CompleteFrameStep(const bool bCancel) {
 	if (m_nStepCount > 0) {
 		if (bCancel || (m_nStepCount == 1)) {
 			m_pSink->Notify(EC_STEP_COMPLETE, bCancel ? TRUE : FALSE, 0);
 			m_nStepCount = 0;
 		} else {
-			m_nStepCount--;
+			--m_nStepCount;
 		}
 	}
 }
 
 // IMFVideoPresenter
-STDMETHODIMP CSyncAP::ProcessMessage(MFVP_MESSAGE_TYPE eMessage, ULONG_PTR ulParam)
-{
-	HRESULT hr = S_OK;
+[[nodiscard]] STDMETHODIMP CSyncAP::ProcessMessage(const MFVP_MESSAGE_TYPE eMessage, const ULONG_PTR ulParam) {
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 	switch (eMessage) {
 		case MFVP_MESSAGE_BEGINSTREAMING:
@@ -2553,9 +2508,9 @@ STDMETHODIMP CSyncAP::ProcessMessage(MFVP_MESSAGE_TYPE eMessage, ULONG_PTR ulPar
 			break;
 
 		case MFVP_MESSAGE_FLUSH:
-			SetEvent(m_hEvtFlush);
+			::SetEvent(m_hEvtFlush);
 			m_bEvtFlush = true;
-			while (WaitForSingleObject(m_hEvtFlush, 1) == WAIT_OBJECT_0) {
+			while (::WaitForSingleObject(m_hEvtFlush, 1) == WAIT_OBJECT_0) {
 				;
 			}
 			break;
@@ -2563,7 +2518,7 @@ STDMETHODIMP CSyncAP::ProcessMessage(MFVP_MESSAGE_TYPE eMessage, ULONG_PTR ulPar
 		case MFVP_MESSAGE_INVALIDATEMEDIATYPE:
 			m_bPendingRenegotiate = true;
 			while (m_bPendingRenegotiate) {
-				Sleep(1);
+				::Sleep(1);
 			}
 			break;
 
@@ -2571,7 +2526,7 @@ STDMETHODIMP CSyncAP::ProcessMessage(MFVP_MESSAGE_TYPE eMessage, ULONG_PTR ulPar
 			break;
 
 		case MFVP_MESSAGE_STEP:
-			m_nStepCount = (int)ulParam;
+			m_nStepCount = static_cast<int>(ulParam);
 			m_bStepping = true;
 			break;
 
@@ -2582,36 +2537,34 @@ STDMETHODIMP CSyncAP::ProcessMessage(MFVP_MESSAGE_TYPE eMessage, ULONG_PTR ulPar
 	return hr;
 }
 
-HRESULT CSyncAP::IsMediaTypeSupported(IMFMediaType* pMixerType)
-{
+[[nodiscard]] HRESULT CSyncAP::IsMediaTypeSupported(IMFMediaType* const pMixerType) const {
 	HRESULT hr;
 	AM_MEDIA_TYPE* pAMMedia;
 	UINT nInterlaceMode;
 
-	CHECK_HR(pMixerType->GetRepresentation(FORMAT_VideoInfo2, (void**)&pAMMedia));
+	CHECK_HR(pMixerType->GetRepresentation(FORMAT_VideoInfo2, reinterpret_cast<void**>(const_cast<void*>(static_cast<const void*>(&pAMMedia)))));
 	CHECK_HR(pMixerType->GetUINT32 (MF_MT_INTERLACE_MODE, &nInterlaceMode));
 
 	if ( (pAMMedia->majortype != MEDIATYPE_Video)) {
 		hr = MF_E_INVALIDMEDIATYPE;
 	}
-	pMixerType->FreeRepresentation(FORMAT_VideoInfo2, (void*)pAMMedia);
+	pMixerType->FreeRepresentation(FORMAT_VideoInfo2, reinterpret_cast<void*>(const_cast<void*>(static_cast<const void*>(pAMMedia))));
 	return hr;
 }
 
-HRESULT CSyncAP::CreateProposedOutputType(IMFMediaType* pMixerType, IMFMediaType** pType)
-{
+[[nodiscard]] HRESULT CSyncAP::CreateProposedOutputType(IMFMediaType* const pMixerType, IMFMediaType** const pType){
 	HRESULT        hr;
-	AM_MEDIA_TYPE* pAMMedia = nullptr;
+	AM_MEDIA_TYPE* pAMMedia{ nullptr };
 	MFVIDEOFORMAT* VideoFormat;
 
-	CHECK_HR(pMixerType->GetRepresentation(FORMAT_MFVideoFormat, (void**)&pAMMedia));
+	CHECK_HR(pMixerType->GetRepresentation(FORMAT_MFVideoFormat, reinterpret_cast<void**>(const_cast<void*>(static_cast<const void*>(&pAMMedia)))));
 
-	VideoFormat = (MFVIDEOFORMAT*)pAMMedia->pbFormat;
+	VideoFormat = reinterpret_cast<MFVIDEOFORMAT*>(const_cast<void*>(static_cast<const void*>(pAMMedia->pbFormat)));
 	CHECK_HR(pfMFCreateVideoMediaType(VideoFormat, &m_pMediaType));
 
 	m_pMediaType->SetUINT32(MF_MT_PAN_SCAN_ENABLED, 0);
 
-	int iOutputRange = m_ExtraSets.iEVROutputRange;
+	const int iOutputRange{ static_cast<int>(m_ExtraSets.iEVROutputRange) };
 	if (m_inputExtFormat.NominalRange == MFNominalRange_0_255) {
 		m_pMediaType->SetUINT32(MF_MT_VIDEO_NOMINAL_RANGE, iOutputRange == 1 ? MFNominalRange_48_208 : MFNominalRange_16_235); // fix EVR bug
 	} else {
@@ -2622,19 +2575,19 @@ HRESULT CSyncAP::CreateProposedOutputType(IMFMediaType* pMixerType, IMFMediaType
 	ULARGE_INTEGER ui64FrameSize;
 	m_pMediaType->GetUINT64(MF_MT_FRAME_SIZE, &ui64FrameSize.QuadPart);
 
-	CSize videoSize((LONG)ui64FrameSize.HighPart, (LONG)ui64FrameSize.LowPart);
-	MFVideoArea Area = GetArea(0, 0, videoSize.cx, videoSize.cy);
-	m_pMediaType->SetBlob(MF_MT_GEOMETRIC_APERTURE, (UINT8*)&Area, sizeof(MFVideoArea));
+	const CSize videoSize{static_cast<LONG>(ui64FrameSize.HighPart), static_cast<LONG>(ui64FrameSize.LowPart)};
+	MFVideoArea Area{ GetArea(0, 0, videoSize.cx, videoSize.cy) };
+	m_pMediaType->SetBlob(MF_MT_GEOMETRIC_APERTURE, reinterpret_cast<UINT8*>(const_cast<void*>(static_cast<const void*>(&Area))), sizeof(MFVideoArea));
 
 	ULARGE_INTEGER ui64AspectRatio;
 	m_pMediaType->GetUINT64(MF_MT_PIXEL_ASPECT_RATIO, &ui64AspectRatio.QuadPart);
 
-	__int64 darx = (__int64)ui64AspectRatio.HighPart * videoSize.cx;
-	__int64 dary = (__int64)ui64AspectRatio.LowPart * videoSize.cy;
+	__int64 darx{ static_cast<__int64>(static_cast<__int64>(ui64AspectRatio.HighPart) * videoSize.cx) };
+	__int64 dary{ static_cast<__int64>(static_cast<__int64>(ui64AspectRatio.LowPart) * videoSize.cy) };
 	ReduceDim(darx, dary);
-	CSize aspectRatio((LONG)darx, (LONG)dary);
+	const CSize aspectRatio{static_cast<LONG>(darx), static_cast<LONG>(dary)};
 
-	if (videoSize != m_nativeVideoSize || aspectRatio != m_aspectRatio) {
+	if ((videoSize != m_nativeVideoSize) || (aspectRatio != m_aspectRatio)) {
 		m_nativeVideoSize = videoSize;
 		m_aspectRatio = aspectRatio;
 
@@ -2644,39 +2597,37 @@ HRESULT CSyncAP::CreateProposedOutputType(IMFMediaType* pMixerType, IMFMediaType
 		}
 	}
 
-	pMixerType->FreeRepresentation(FORMAT_MFVideoFormat, (LPVOID)pAMMedia);
+	pMixerType->FreeRepresentation(FORMAT_MFVideoFormat, reinterpret_cast<LPVOID>(const_cast<void*>(static_cast<const void*>(pAMMedia))));
 	m_pMediaType->QueryInterface(IID_PPV_ARGS(pType));
 
 	return hr;
 }
 
-HRESULT CSyncAP::SetMediaType(IMFMediaType* pType)
-{
+[[nodiscard]] HRESULT CSyncAP::SetMediaType(IMFMediaType* const pType){
 	HRESULT hr;
-	AM_MEDIA_TYPE* pAMMedia = nullptr;
+	AM_MEDIA_TYPE* pAMMedia{ nullptr };
 
 	CheckPointer(pType, E_POINTER);
-	CHECK_HR(pType->GetRepresentation(FORMAT_VideoInfo2, (void**)&pAMMedia));
+	CHECK_HR(pType->GetRepresentation(FORMAT_VideoInfo2, reinterpret_cast<void**>(const_cast<void*>(static_cast<const void*>(&pAMMedia)))));
 
 	hr = InitializeDevice(pAMMedia);
 
-	pType->FreeRepresentation(FORMAT_VideoInfo2, (void*)pAMMedia);
+	pType->FreeRepresentation(FORMAT_VideoInfo2, reinterpret_cast<void*>(const_cast<void*>(static_cast<const void*>(pAMMedia))));
 
 	return hr;
 }
 
-int CSyncAP::GetOutputMediaTypeMerit(IMFMediaType *pMediaType)
-{
+[[nodiscard]] int CSyncAP::GetOutputMediaTypeMerit(IMFMediaType* const pMediaType) const {
 	AM_MEDIA_TYPE *pAMMedia = nullptr;
 	MFVIDEOFORMAT *VideoFormat;
 
 	HRESULT hr;
-	if (FAILED(hr = pMediaType->GetRepresentation(FORMAT_MFVideoFormat, (void**)&pAMMedia))) {
+	if (FAILED(hr = pMediaType->GetRepresentation(FORMAT_MFVideoFormat, reinterpret_cast<void**>(const_cast<void*>(static_cast<const void*>(&pAMMedia)))))) {
 		return 0;
 	};
-	VideoFormat = (MFVIDEOFORMAT*)pAMMedia->pbFormat;
+	VideoFormat = reinterpret_cast<MFVIDEOFORMAT*>(const_cast<void*>(static_cast<const void*>(pAMMedia->pbFormat)));
 
-	int merit = 0;
+	int merit{ 0 };
 	switch (VideoFormat->surfaceInfo.Format) {
 		case D3DFMT_X8R8G8B8:
 			merit = 80;
@@ -2692,30 +2643,29 @@ int CSyncAP::GetOutputMediaTypeMerit(IMFMediaType *pMediaType)
 			merit = 0;
 			break;
 	}
-	pMediaType->FreeRepresentation(FORMAT_MFVideoFormat, (void*)pAMMedia);
+	pMediaType->FreeRepresentation(FORMAT_MFVideoFormat, reinterpret_cast<void*>(const_cast<void*>(static_cast<const void*>(pAMMedia))));
 
 	return merit;
 }
 
-HRESULT CSyncAP::RenegotiateMediaType()
-{
+[[nodiscard]] HRESULT CSyncAP::RenegotiateMediaType() {
 	if (!m_pMixer) {
 		return MF_E_INVALIDREQUEST;
 	}
 
 	// Get the mixer's input type
 	CComPtr<IMFMediaType> pMixerInputType;
-	HRESULT hr = m_pMixer->GetInputCurrentType(0, &pMixerInputType);
+	HRESULT hr{ static_cast<HRESULT>(m_pMixer->GetInputCurrentType(0, &pMixerInputType)) };
 	if (SUCCEEDED(hr)) {
 		AM_MEDIA_TYPE* pMT;
-		hr = pMixerInputType->GetRepresentation(FORMAT_VideoInfo2, (void**)&pMT);
+		hr = pMixerInputType->GetRepresentation(FORMAT_VideoInfo2, reinterpret_cast<void**>(const_cast<void*>(static_cast<const void*>(&pMT))));
 		if (SUCCEEDED(hr)) {
 			m_inputMediaType = *pMT;
 			pMixerInputType->FreeRepresentation(FORMAT_VideoInfo2, pMT);
 
 			m_inputExtFormat.value = 0;
 			if (m_inputMediaType.formattype == FORMAT_VideoInfo2) {
-				m_inputExtFormat.value = ((VIDEOINFOHEADER2*)m_inputMediaType.pbFormat)->dwControlFlags;
+				m_inputExtFormat.value = (reinterpret_cast<VIDEOINFOHEADER2*>(m_inputMediaType.pbFormat))->dwControlFlags;
 			}
 		}
 	}
@@ -2723,7 +2673,7 @@ HRESULT CSyncAP::RenegotiateMediaType()
 	std::vector<CComPtr<IMFMediaType>> ValidMixerTypes;
 
 	// Loop through all of the mixer's proposed output types.
-	DWORD iTypeIndex = 0;
+	DWORD iTypeIndex{ 0U };
 	while ((hr != MF_E_NO_MORE_TYPES)) {
 		CComPtr<IMFMediaType> pType;
 		CComPtr<IMFMediaType> pMixerType;
@@ -2746,11 +2696,11 @@ HRESULT CSyncAP::RenegotiateMediaType()
 			hr = m_pMixer->SetOutputType(0, pType, MFT_SET_TYPE_TEST_ONLY);
 		}
 		if (SUCCEEDED(hr)) {
-			int Merit = GetOutputMediaTypeMerit(pType);
+			const int Merit{ static_cast<int>(GetOutputMediaTypeMerit(pType)) };
 
-			auto itInsertPos = ValidMixerTypes.cbegin();
-			for (auto it = ValidMixerTypes.cbegin(); it != ValidMixerTypes.end(); ++it) {
-				int ThisMerit = GetOutputMediaTypeMerit(*it);
+			auto itInsertPos{ ValidMixerTypes.cbegin() };
+			for (auto it{ ValidMixerTypes.cbegin() }; it != ValidMixerTypes.end(); ++it) {
+				const int ThisMerit{ static_cast<int>(GetOutputMediaTypeMerit(*it)) };
 				if (Merit > ThisMerit) {
 					itInsertPos = it;
 					break;
@@ -2778,17 +2728,16 @@ HRESULT CSyncAP::RenegotiateMediaType()
 	return hr;
 }
 
-bool CSyncAP::GetSampleFromMixer()
-{
+[[nodiscard]] bool CSyncAP::GetSampleFromMixer() {
 	MFT_OUTPUT_DATA_BUFFER Buffer;
-	HRESULT hr = S_OK;
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 	DWORD dwStatus;
-	LONGLONG llClockBefore = 0;
-	LONGLONG llClockAfter  = 0;
+	LONGLONG llClockBefore{ 0 };
+	LONGLONG llClockAfter{ 0 };
 	LONGLONG llMixerLatency;
 
 	UINT32 iSurface;
-	bool newSample = false;
+	bool newSample{ false };
 
 	while (SUCCEEDED(hr)) { // Get as many frames as there are and that we have samples for
 		CComPtr<IMFSample> pSample;
@@ -2797,7 +2746,7 @@ bool CSyncAP::GetSampleFromMixer()
 			break;
 		}
 
-		memset(&Buffer, 0, sizeof(Buffer));
+		std::memset(&Buffer, 0, sizeof(Buffer));
 		Buffer.pSample = pSample;
 		pSample->GetUINT32(GUID_SURFACE_INDEX, &iSurface);
 		{
@@ -2815,7 +2764,7 @@ bool CSyncAP::GetSampleFromMixer()
 
 		if (m_pSink) {
 			llMixerLatency = llClockAfter - llClockBefore;
-			m_pSink->Notify (EC_PROCESSING_LATENCY, (LONG_PTR)&llMixerLatency, 0);
+			m_pSink->Notify (EC_PROCESSING_LATENCY, reinterpret_cast<LONG_PTR>(&llMixerLatency), 0);
 		}
 
 		newSample = true;
@@ -2839,9 +2788,8 @@ bool CSyncAP::GetSampleFromMixer()
 	return newSample;
 }
 
-STDMETHODIMP CSyncAP::GetCurrentMediaType(__deref_out  IMFVideoMediaType **ppMediaType)
-{
-	HRESULT hr = S_OK;
+[[nodiscard]] STDMETHODIMP CSyncAP::GetCurrentMediaType(__deref_out  IMFVideoMediaType **const ppMediaType){
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 	CAutoLock lock(this);
 	CheckPointer(ppMediaType, E_POINTER);
 	CHECK_HR(CheckShutdown());
@@ -2850,24 +2798,22 @@ STDMETHODIMP CSyncAP::GetCurrentMediaType(__deref_out  IMFVideoMediaType **ppMed
 		CHECK_HR(MF_E_NOT_INITIALIZED);
 	}
 
-	CHECK_HR(m_pMediaType->QueryInterface(__uuidof(IMFVideoMediaType), (void**)&ppMediaType));
+	CHECK_HR(m_pMediaType->QueryInterface(__uuidof(IMFVideoMediaType), reinterpret_cast<void**>(const_cast<void*>(static_cast<const void*>(&ppMediaType)))));
 	return hr;
 }
 
 // IMFTopologyServiceLookupClient
-STDMETHODIMP CSyncAP::InitServicePointers(__in IMFTopologyServiceLookup *pLookup)
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::InitServicePointers(__in IMFTopologyServiceLookup * const pLookup) {
 	HRESULT hr;
-	DWORD dwObjects = 1;
-	hr = pLookup->LookupService(MF_SERVICE_LOOKUP_GLOBAL, 0, MR_VIDEO_MIXER_SERVICE, __uuidof (IMFTransform), (void**)&m_pMixer, &dwObjects);
-	hr = pLookup->LookupService(MF_SERVICE_LOOKUP_GLOBAL, 0, MR_VIDEO_RENDER_SERVICE, __uuidof (IMediaEventSink ), (void**)&m_pSink, &dwObjects);
-	hr = pLookup->LookupService(MF_SERVICE_LOOKUP_GLOBAL, 0, MR_VIDEO_RENDER_SERVICE, __uuidof (IMFClock ), (void**)&m_pClock, &dwObjects);
+	DWORD dwObjects{ 1U };
+	hr = pLookup->LookupService(MF_SERVICE_LOOKUP_GLOBAL, 0, MR_VIDEO_MIXER_SERVICE, __uuidof (IMFTransform), reinterpret_cast<void**>(const_cast<void*>(static_cast<const void*>(&m_pMixer))), &dwObjects);
+	hr = pLookup->LookupService(MF_SERVICE_LOOKUP_GLOBAL, 0, MR_VIDEO_RENDER_SERVICE, __uuidof (IMediaEventSink ), reinterpret_cast<void**>(const_cast<void*>(static_cast<const void*>(&m_pSink))), &dwObjects);
+	hr = pLookup->LookupService(MF_SERVICE_LOOKUP_GLOBAL, 0, MR_VIDEO_RENDER_SERVICE, __uuidof (IMFClock ), reinterpret_cast<void**>(const_cast<void*>(static_cast<const void*>(&m_pClock))), &dwObjects);
 	StartWorkerThreads();
 	return S_OK;
 }
 
-STDMETHODIMP CSyncAP::ReleaseServicePointers()
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::ReleaseServicePointers() {
 	StopWorkerThreads();
 	m_pMixer.Release();
 	m_pSink.Release();
@@ -2876,39 +2822,34 @@ STDMETHODIMP CSyncAP::ReleaseServicePointers()
 }
 
 // IMFVideoDeviceID
-STDMETHODIMP CSyncAP::GetDeviceID( __out  IID *pDeviceID)
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::GetDeviceID( __out  IID *const pDeviceID){
 	CheckPointer(pDeviceID, E_POINTER);
 	*pDeviceID = IID_IDirect3DDevice9;
 	return S_OK;
 }
 
 // IMFGetService
-STDMETHODIMP CSyncAP::GetService( __RPC__in REFGUID guidService, __RPC__in REFIID riid, __RPC__deref_out_opt LPVOID *ppvObject)
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::GetService( const __RPC__in REFGUID guidService, __RPC__in REFIID riid, __RPC__deref_out_opt LPVOID * const ppvObject){
 	if (guidService == MR_VIDEO_RENDER_SERVICE) {
 		return NonDelegatingQueryInterface (riid, ppvObject);
 	} else if (guidService == MR_VIDEO_ACCELERATION_SERVICE) {
-		return m_pD3DManager->QueryInterface (__uuidof(IDirect3DDeviceManager9), (void**) ppvObject);
+		return m_pD3DManager->QueryInterface (__uuidof(IDirect3DDeviceManager9), reinterpret_cast<void**>(const_cast<void*>(static_cast<const void*>(ppvObject))));
 	}
 
 	return E_NOINTERFACE;
 }
 
 // IMFAsyncCallback
-STDMETHODIMP CSyncAP::GetParameters( __RPC__out DWORD *pdwFlags, __RPC__out DWORD *pdwQueue)
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::GetParameters( [[maybe_unused]] __RPC__out DWORD * const pdwFlags, [[maybe_unused]] __RPC__out DWORD * const pdwQueue) {
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CSyncAP::Invoke( __RPC__in_opt IMFAsyncResult *pAsyncResult)
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::Invoke( [[maybe_unused]] __RPC__in_opt IMFAsyncResult * const pAsyncResult) {
 	return E_NOTIMPL;
 }
 
 // IMFVideoDisplayControl
-STDMETHODIMP CSyncAP::GetNativeVideoSize(SIZE *pszVideo, SIZE *pszARVideo)
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::GetNativeVideoSize(SIZE * const pszVideo, SIZE * const pszARVideo){
 	if (pszVideo) {
 		pszVideo->cx = m_nativeVideoSize.cx;
 		pszVideo->cy = m_nativeVideoSize.cy;
@@ -2920,8 +2861,7 @@ STDMETHODIMP CSyncAP::GetNativeVideoSize(SIZE *pszVideo, SIZE *pszARVideo)
 	return S_OK;
 }
 
-STDMETHODIMP CSyncAP::GetIdealVideoSize(SIZE *pszMin, SIZE *pszMax)
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::GetIdealVideoSize(SIZE * const pszMin, SIZE * const pszMax){
 	if (pszMin) {
 		pszMin->cx = 1;
 		pszMin->cy = 1;
@@ -2930,7 +2870,7 @@ STDMETHODIMP CSyncAP::GetIdealVideoSize(SIZE *pszMin, SIZE *pszMax)
 	if (pszMax) {
 		D3DDISPLAYMODE d3ddm;
 
-		ZeroMemory(&d3ddm, sizeof(d3ddm));
+		std::memset(&d3ddm, 0, sizeof(d3ddm));
 		if (SUCCEEDED(m_pD3D9Ex->GetAdapterDisplayMode(D3D9Helper::GetAdapter(m_pD3D9Ex, m_hWnd), &d3ddm))) {
 			pszMax->cx = d3ddm.Width;
 			pszMax->cy = d3ddm.Height;
@@ -2939,13 +2879,11 @@ STDMETHODIMP CSyncAP::GetIdealVideoSize(SIZE *pszMin, SIZE *pszMax)
 	return S_OK;
 }
 
-STDMETHODIMP CSyncAP::SetVideoPosition(const MFVideoNormalizedRect *pnrcSource, const LPRECT prcDest)
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::SetVideoPosition([[maybe_unused]] const MFVideoNormalizedRect * const pnrcSource, [[maybe_unused]] const LPRECT prcDest) {
 	return S_OK;
 }
 
-STDMETHODIMP CSyncAP::GetVideoPosition(MFVideoNormalizedRect *pnrcSource, LPRECT prcDest)
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::GetVideoPosition(MFVideoNormalizedRect * const pnrcSource, const LPRECT prcDest){
 	if (pnrcSource) {
 		pnrcSource->left	= 0.0;
 		pnrcSource->top		= 0.0;
@@ -2953,26 +2891,23 @@ STDMETHODIMP CSyncAP::GetVideoPosition(MFVideoNormalizedRect *pnrcSource, LPRECT
 		pnrcSource->bottom	= 1.0;
 	}
 	if (prcDest) {
-		memcpy (prcDest, &m_videoRect, sizeof(m_videoRect));    //GetClientRect (m_hWnd, prcDest);
+		std::memcpy(prcDest, &m_videoRect, sizeof(m_videoRect));    //GetClientRect (m_hWnd, prcDest);
 	}
 	return S_OK;
 }
 
-STDMETHODIMP CSyncAP::SetAspectRatioMode(DWORD dwAspectRatioMode)
-{
-	m_dwVideoAspectRatioMode = (MFVideoAspectRatioMode)dwAspectRatioMode;
+[[nodiscard]] STDMETHODIMP CSyncAP::SetAspectRatioMode(const DWORD dwAspectRatioMode) {
+	m_dwVideoAspectRatioMode = static_cast<MFVideoAspectRatioMode>(dwAspectRatioMode);
 	return S_OK;
 }
 
-STDMETHODIMP CSyncAP::GetAspectRatioMode(DWORD *pdwAspectRatioMode)
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::GetAspectRatioMode(DWORD * const pdwAspectRatioMode){
 	CheckPointer (pdwAspectRatioMode, E_POINTER);
 	*pdwAspectRatioMode = m_dwVideoAspectRatioMode;
 	return S_OK;
 }
 
-STDMETHODIMP CSyncAP::SetVideoWindow(HWND hwndVideo)
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::SetVideoWindow(const HWND hwndVideo) {
 	if (m_hWnd != hwndVideo) {
 		CAutoLock lock(this);
 		CAutoLock lock2(&m_ImageProcessingLock);
@@ -2985,32 +2920,29 @@ STDMETHODIMP CSyncAP::SetVideoWindow(HWND hwndVideo)
 	return S_OK;
 }
 
-STDMETHODIMP CSyncAP::GetVideoWindow(HWND *phwndVideo)
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::GetVideoWindow(HWND * const phwndVideo){
 	CheckPointer(phwndVideo, E_POINTER);
 	*phwndVideo = m_hWnd;
 	return S_OK;
 }
 
-STDMETHODIMP CSyncAP::RepaintVideo()
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::RepaintVideo() {
 	Paint(true);
 	return S_OK;
 }
 
-STDMETHODIMP CSyncAP::GetCurrentImage(BITMAPINFOHEADER *pBih, BYTE **pDib, DWORD *pcbDib, LONGLONG *pTimeStamp)
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::GetCurrentImage(BITMAPINFOHEADER * const pBih, BYTE ** const pDib, DWORD * const pcbDib, [[maybe_unused]] LONGLONG * const pTimeStamp){
 	if (!pBih || !pDib || !pcbDib) {
 		return E_POINTER;
 	}
 	CheckPointer(m_pDevice9Ex, E_ABORT);
 
-	HRESULT hr = S_OK;
-	const unsigned width  = m_windowRect.Width();
-	const unsigned height = m_windowRect.Height();
-	const unsigned len = width * height * 4;
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
+	const unsigned width{ static_cast<unsigned>(m_windowRect.Width()) };
+	const unsigned height{ static_cast<unsigned>(m_windowRect.Height()) };
+	const unsigned len{ static_cast<unsigned>(width * height * 4) };
 
-	memset(pBih, 0, sizeof(BITMAPINFOHEADER));
+	std::memset(pBih, 0, sizeof(BITMAPINFOHEADER));
 	pBih->biSize      = sizeof(BITMAPINFOHEADER);
 	pBih->biWidth     = width;
 	pBih->biHeight    = height;
@@ -3018,7 +2950,7 @@ STDMETHODIMP CSyncAP::GetCurrentImage(BITMAPINFOHEADER *pBih, BYTE **pDib, DWORD
 	pBih->biPlanes    = 1;
 	pBih->biSizeImage = DIBSIZE(*pBih);
 
-	BYTE* p = (BYTE*)CoTaskMemAlloc(len); // only this allocator can be used
+	BYTE* const p{ reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(::CoTaskMemAlloc(len)))) }; // only this allocator can be used
 	if (!p) {
 		return E_OUTOFMEMORY;
 	}
@@ -3026,16 +2958,16 @@ STDMETHODIMP CSyncAP::GetCurrentImage(BITMAPINFOHEADER *pBih, BYTE **pDib, DWORD
 	CComPtr<IDirect3DSurface9> pBackBuffer;
 	CComPtr<IDirect3DSurface9> pDestSurface;
 	D3DLOCKED_RECT r;
-	if (FAILED(hr = m_pDevice9Ex->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &pBackBuffer))
-		|| FAILED(hr = m_pDevice9Ex->CreateRenderTarget(width, height, D3DFMT_X8R8G8B8, D3DMULTISAMPLE_NONE, 0, TRUE, &pDestSurface, nullptr))
+	if ((FAILED(hr = m_pDevice9Ex->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &pBackBuffer)))
+		|| (FAILED(hr = m_pDevice9Ex->CreateRenderTarget(width, height, D3DFMT_X8R8G8B8, D3DMULTISAMPLE_NONE, 0, TRUE, &pDestSurface, nullptr)))
 		|| (FAILED(hr = m_pDevice9Ex->StretchRect(pBackBuffer, m_windowRect, pDestSurface, nullptr, D3DTEXF_NONE)))
 		|| (FAILED(hr = pDestSurface->LockRect(&r, nullptr, D3DLOCK_READONLY)))) {
 		DLog(L"CSyncAP::GetCurrentImage filed : %s", GetWindowsErrorMessage(hr, m_hD3D9).GetString());
-		CoTaskMemFree(p);
+		::CoTaskMemFree(p);
 		return hr;
 	}
 
-	RetrieveBitmapData(width, height, 32, p, (BYTE*)r.pBits, r.Pitch);
+	RetrieveBitmapData(width, height, 32, p, reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(r.pBits))), r.Pitch);
 
 	pDestSurface->UnlockRect();
 
@@ -3045,55 +2977,47 @@ STDMETHODIMP CSyncAP::GetCurrentImage(BITMAPINFOHEADER *pBih, BYTE **pDib, DWORD
 	return S_OK;
 }
 
-STDMETHODIMP CSyncAP::SetBorderColor(COLORREF Clr)
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::SetBorderColor(const COLORREF Clr) {
 	m_BorderColor = Clr;
 	return S_OK;
 }
 
-STDMETHODIMP CSyncAP::GetBorderColor(COLORREF *pClr)
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::GetBorderColor(COLORREF * const pClr){
 	CheckPointer (pClr, E_POINTER);
 	*pClr = m_BorderColor;
 	return S_OK;
 }
 
-STDMETHODIMP CSyncAP::SetRenderingPrefs(DWORD dwRenderFlags)
-{
-	m_dwVideoRenderPrefs = (MFVideoRenderPrefs)dwRenderFlags;
+[[nodiscard]] STDMETHODIMP CSyncAP::SetRenderingPrefs(const DWORD dwRenderFlags) {
+	m_dwVideoRenderPrefs = static_cast<MFVideoRenderPrefs>(dwRenderFlags);
 	return S_OK;
 }
 
-STDMETHODIMP CSyncAP::GetRenderingPrefs(DWORD *pdwRenderFlags)
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::GetRenderingPrefs(DWORD * const pdwRenderFlags){
 	CheckPointer(pdwRenderFlags, E_POINTER);
 	*pdwRenderFlags = m_dwVideoRenderPrefs;
 	return S_OK;
 }
 
-STDMETHODIMP CSyncAP::SetFullscreen(BOOL fFullscreen)
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::SetFullscreen([[maybe_unused]] const BOOL fFullscreen) {
 	ASSERT (FALSE);
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CSyncAP::GetFullscreen(BOOL *pfFullscreen)
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::GetFullscreen([[maybe_unused]] BOOL * const pfFullscreen) {
 	ASSERT (FALSE);
 	return E_NOTIMPL;
 }
 
 // IMFVideoMixerBitmap
-STDMETHODIMP CSyncAP::ClearAlphaBitmap()
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::ClearAlphaBitmap() {
 	CAutoLock cRenderLock(&m_allocatorLock);
 	m_bAlphaBitmapEnable = false;
 
 	return S_OK;
 }
 
-STDMETHODIMP CSyncAP::GetAlphaBitmapParameters(MFVideoAlphaBitmapParams *pBmpParms)
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::GetAlphaBitmapParameters(MFVideoAlphaBitmapParams * const pBmpParms){
 	CheckPointer(pBmpParms, E_POINTER);
 	CAutoLock cRenderLock(&m_allocatorLock);
 
@@ -3105,32 +3029,31 @@ STDMETHODIMP CSyncAP::GetAlphaBitmapParameters(MFVideoAlphaBitmapParams *pBmpPar
 	}
 }
 
-STDMETHODIMP CSyncAP::SetAlphaBitmap(const MFVideoAlphaBitmap *pBmpParms)
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::SetAlphaBitmap(const MFVideoAlphaBitmap * const pBmpParms){
 	CheckPointer(pBmpParms, E_POINTER);
 	CAutoLock cRenderLock(&m_allocatorLock);
 
 	CheckPointer(m_pDevice9Ex, E_ABORT);
-	HRESULT hr = S_OK;
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
-	if (pBmpParms->GetBitmapFromDC && pBmpParms->bitmap.hdc) {
-		HBITMAP hBitmap = (HBITMAP)GetCurrentObject(pBmpParms->bitmap.hdc, OBJ_BITMAP);
+	if ((pBmpParms->GetBitmapFromDC) && (pBmpParms->bitmap.hdc)) {
+		const HBITMAP hBitmap{ reinterpret_cast<HBITMAP>(const_cast<void*>(static_cast<const void*>(GetCurrentObject(pBmpParms->bitmap.hdc, OBJ_BITMAP)))) };
 		if (!hBitmap) {
 			return E_INVALIDARG;
 		}
-		DIBSECTION info = { 0 };
+		DIBSECTION info { 0 };
 		if (!::GetObjectW(hBitmap, sizeof(DIBSECTION), &info)) {
 			return E_INVALIDARG;
 		}
-		BITMAP& bm = info.dsBm;
-		if (!bm.bmWidth || !bm.bmHeight || bm.bmBitsPixel != 32 || !bm.bmBits) {
+		BITMAP& bm{ info.dsBm };
+		if (!bm.bmWidth || !bm.bmHeight || (bm.bmBitsPixel != 32) || !bm.bmBits) {
 			return E_INVALIDARG;
 		}
 
 		if (m_pAlphaBitmapTexture) {
-			D3DSURFACE_DESC desc = {};
+			D3DSURFACE_DESC desc{};
 			m_pAlphaBitmapTexture->GetLevelDesc(0, &desc);
-			if (bm.bmWidth != desc.Width || bm.bmHeight != desc.Height) {
+			if ((bm.bmWidth != desc.Width) || (bm.bmHeight != desc.Height)) {
 				m_pAlphaBitmapTexture.Release();
 			}
 		}
@@ -3147,14 +3070,14 @@ STDMETHODIMP CSyncAP::SetAlphaBitmap(const MFVideoAlphaBitmap *pBmpParms)
 				hr = pSurface->LockRect(&lr, nullptr, D3DLOCK_DISCARD);
 				if (S_OK == hr) {
 					if (bm.bmWidthBytes == lr.Pitch) {
-						memcpy(lr.pBits, bm.bmBits, bm.bmWidthBytes * bm.bmHeight);
+						std::memcpy(lr.pBits, bm.bmBits, bm.bmWidthBytes * bm.bmHeight);
 					}
 					else {
-						LONG linesize = std::min(bm.bmWidthBytes, (LONG)lr.Pitch);
-						BYTE* src = (BYTE*)bm.bmBits;
-						BYTE* dst = (BYTE*)lr.pBits;
-						for (LONG y = 0; y < bm.bmHeight; ++y) {
-							memcpy(dst, src, linesize);
+						const LONG linesize{ static_cast<LONG>(std::min(bm.bmWidthBytes, static_cast<LONG>(lr.Pitch))) };
+						BYTE* src{ reinterpret_cast<BYTE*>(bm.bmBits) };
+						BYTE* dst{ reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(lr.pBits))) };
+						for (LONG y{ 0 }; y < bm.bmHeight; ++y) {
+							std::memcpy(dst, src, linesize);
 							src += bm.bmWidthBytes;
 							dst += lr.Pitch;
 						}
@@ -3176,8 +3099,7 @@ STDMETHODIMP CSyncAP::SetAlphaBitmap(const MFVideoAlphaBitmap *pBmpParms)
 	return hr;
 }
 
-STDMETHODIMP CSyncAP::UpdateAlphaBitmapParameters(const MFVideoAlphaBitmapParams *pBmpParms)
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::UpdateAlphaBitmapParameters(const MFVideoAlphaBitmapParams * const pBmpParms){
 	CheckPointer(pBmpParms, E_POINTER);
 	CAutoLock cRenderLock(&m_allocatorLock);
 
@@ -3187,86 +3109,73 @@ STDMETHODIMP CSyncAP::UpdateAlphaBitmapParameters(const MFVideoAlphaBitmapParams
 }
 
 // IEVRTrustedVideoPlugin
-STDMETHODIMP CSyncAP::IsInTrustedVideoMode(BOOL *pYes)
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::IsInTrustedVideoMode(BOOL * const pYes){
 	CheckPointer(pYes, E_POINTER);
 	*pYes = TRUE;
 	return S_OK;
 }
 
-STDMETHODIMP CSyncAP::CanConstrict(BOOL *pYes)
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::CanConstrict(BOOL * const pYes){
 	CheckPointer(pYes, E_POINTER);
 	*pYes = TRUE;
 	return S_OK;
 }
 
-STDMETHODIMP CSyncAP::SetConstriction(DWORD dwKPix)
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::SetConstriction([[maybe_unused]] const DWORD dwKPix) {
 	return S_OK;
 }
 
-STDMETHODIMP CSyncAP::DisableImageExport(BOOL bDisable)
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::DisableImageExport([[maybe_unused]] const BOOL bDisable) {
 	return S_OK;
 }
 
 // IDirect3DDeviceManager9
-STDMETHODIMP CSyncAP::ResetDevice(IDirect3DDevice9 *pDevice,UINT resetToken)
-{
-	HRESULT hr = m_pD3DManager->ResetDevice (pDevice, resetToken);
+[[nodiscard]] STDMETHODIMP CSyncAP::ResetDevice(IDirect3DDevice9 * const pDevice,const UINT resetToken){
+	const HRESULT hr{ static_cast<HRESULT>(m_pD3DManager->ResetDevice (pDevice, resetToken)) };
 	return hr;
 }
 
-STDMETHODIMP CSyncAP::OpenDeviceHandle(HANDLE *phDevice)
-{
-	HRESULT hr = m_pD3DManager->OpenDeviceHandle (phDevice);
+[[nodiscard]] STDMETHODIMP CSyncAP::OpenDeviceHandle(HANDLE * const phDevice){
+	const HRESULT hr{ static_cast<HRESULT>(m_pD3DManager->OpenDeviceHandle (phDevice)) };
 	return hr;
 }
 
-STDMETHODIMP CSyncAP::CloseDeviceHandle(HANDLE hDevice)
-{
-	HRESULT hr = m_pD3DManager->CloseDeviceHandle(hDevice);
+[[nodiscard]] STDMETHODIMP CSyncAP::CloseDeviceHandle(const HANDLE hDevice) {
+	const HRESULT hr{ static_cast<HRESULT>(m_pD3DManager->CloseDeviceHandle(hDevice)) };
 	return hr;
 }
 
-STDMETHODIMP CSyncAP::TestDevice(HANDLE hDevice)
-{
-	HRESULT hr = m_pD3DManager->TestDevice(hDevice);
+[[nodiscard]] STDMETHODIMP CSyncAP::TestDevice(const HANDLE hDevice) {
+	const HRESULT hr{ static_cast<HRESULT>(m_pD3DManager->TestDevice(hDevice)) };
 	return hr;
 }
 
-STDMETHODIMP CSyncAP::LockDevice(HANDLE hDevice, IDirect3DDevice9 **ppDevice, BOOL fBlock)
-{
-	HRESULT hr = m_pD3DManager->LockDevice(hDevice, ppDevice, fBlock);
+[[nodiscard]] STDMETHODIMP CSyncAP::LockDevice(const HANDLE hDevice, IDirect3DDevice9 ** const ppDevice, const BOOL fBlock){
+	const HRESULT hr{ static_cast<HRESULT>(m_pD3DManager->LockDevice(hDevice, ppDevice, fBlock)) };
 	return hr;
 }
 
-STDMETHODIMP CSyncAP::UnlockDevice(HANDLE hDevice, BOOL fSaveState)
-{
-	HRESULT hr = m_pD3DManager->UnlockDevice(hDevice, fSaveState);
+[[nodiscard]] STDMETHODIMP CSyncAP::UnlockDevice(const HANDLE hDevice, const BOOL fSaveState) {
+	const HRESULT hr{ static_cast<HRESULT>(m_pD3DManager->UnlockDevice(hDevice, fSaveState)) };
 	return hr;
 }
 
-STDMETHODIMP CSyncAP::GetVideoService(HANDLE hDevice, REFIID riid, void **ppService)
-{
-	HRESULT hr = m_pD3DManager->GetVideoService(hDevice, riid, ppService);
+[[nodiscard]] STDMETHODIMP CSyncAP::GetVideoService(const HANDLE hDevice, REFIID riid, void ** const ppService){
+	const HRESULT hr{ static_cast<HRESULT>(m_pD3DManager->GetVideoService(hDevice, riid, ppService)) };
 
 	if (riid == __uuidof(IDirectXVideoDecoderService)) {
-		UINT nNbDecoder = 5;
+		UINT nNbDecoder{ 5U };
 		GUID* pDecoderGuid;
-		IDirectXVideoDecoderService* pDXVAVideoDecoder = (IDirectXVideoDecoderService*) *ppService;
+		IDirectXVideoDecoderService* const pDXVAVideoDecoder{ reinterpret_cast<IDirectXVideoDecoderService*>(const_cast<void*>(static_cast<const void*>(*ppService))) };
 		pDXVAVideoDecoder->GetDecoderDeviceGuids (&nNbDecoder, &pDecoderGuid);
 	} else if (riid == __uuidof(IDirectXVideoProcessorService)) {
-		IDirectXVideoProcessorService* pDXVAProcessor = (IDirectXVideoProcessorService*) *ppService;
-		UNREFERENCED_PARAMETER(pDXVAProcessor);
+		[[maybe_unused]] IDirectXVideoProcessorService* const pDXVAProcessor{ reinterpret_cast<IDirectXVideoProcessorService*>(const_cast<void*>(static_cast<const void*>(*ppService))) };
 	}
 
 	return hr;
 }
 
-STDMETHODIMP CSyncAP::InitializeDevice(AM_MEDIA_TYPE* pMediaType)
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::InitializeDevice(AM_MEDIA_TYPE* const pMediaType) {
 	HRESULT hr;
 	CAutoLock lock(this);
 	CAutoLock lock2(&m_ImageProcessingLock);
@@ -3275,18 +3184,18 @@ STDMETHODIMP CSyncAP::InitializeDevice(AM_MEDIA_TYPE* pMediaType)
 	RemoveAllSamples();
 	DeleteSurfaces();
 
-	VIDEOINFOHEADER2* vih2 = (VIDEOINFOHEADER2*) pMediaType->pbFormat;
-	int w = vih2->bmiHeader.biWidth;
-	int h = abs(vih2->bmiHeader.biHeight);
+	VIDEOINFOHEADER2* const vih2{ reinterpret_cast<VIDEOINFOHEADER2*>(const_cast<void*>(static_cast<const void*>(pMediaType->pbFormat))) };
+	const int w{ static_cast<int>(vih2->bmiHeader.biWidth) };
+	const int h{ static_cast<int>(std::abs(vih2->bmiHeader.biHeight)) };
 
-	m_nativeVideoSize = CSize(w, h);
+	m_nativeVideoSize = CSize{w, h};
 	if (m_b10BitOutput) {
 		hr = AllocSurfaces(D3DFMT_A2R10G10B10);
 	} else {
 		hr = AllocSurfaces(D3DFMT_X8R8G8B8);
 	}
 
-	for (unsigned i = 0; i < m_nSurfaces; i++) {
+	for (unsigned i{ 0U }; i < m_nSurfaces; ++i) {
 		CComPtr<IMFSample> pMFSample;
 		hr = pfMFCreateVideoSampleFromSurface(m_pVideoSurfaces[i], &pMFSample);
 		if (SUCCEEDED (hr)) {
@@ -3299,31 +3208,30 @@ STDMETHODIMP CSyncAP::InitializeDevice(AM_MEDIA_TYPE* pMediaType)
 	return hr;
 }
 
-DWORD WINAPI CSyncAP::MixerThreadStatic(LPVOID lpParam)
+DWORD WINAPI CSyncAP::MixerThreadStatic(const LPVOID lpParam)
 {
-	CSyncAP *pThis = (CSyncAP*) lpParam;
+	CSyncAP *pThis = reinterpret_cast<CSyncAP*>(const_cast<void*>(static_cast<const void*>(lpParam)));
 	pThis->MixerThread();
 	return 0;
 }
 
-void CSyncAP::MixerThread()
-{
-	bool bQuit = false;
-	DWORD dwUser = 0;
+void CSyncAP::MixerThread() {
+	bool bQuit{ false };
+	[[maybe_unused]] const DWORD dwUser{ 0U };
 
-	TIMECAPS tc = {};
+	TIMECAPS tc{};
 	timeGetDevCaps(&tc, sizeof(TIMECAPS));
-	const UINT wTimerRes = std::max(tc.wPeriodMin, 1u);
-	timeBeginPeriod(wTimerRes);
+	const UINT wTimerRes{ static_cast<UINT>(std::max(tc.wPeriodMin, 1u)) };
+	::timeBeginPeriod(wTimerRes);
 
 	while (!bQuit) {
-		DWORD dwObject = WaitForSingleObject(m_hEvtQuit, 1);
+		const DWORD dwObject{ static_cast<DWORD>(::WaitForSingleObject(m_hEvtQuit, 1)) };
 		switch (dwObject) {
 			case WAIT_OBJECT_0: // Quit
 				bQuit = true;
 				break;
 			case WAIT_TIMEOUT : {
-				bool bNewSample = false;
+				bool bNewSample{ false };
 				{
 					CAutoLock AutoLock(&m_ImageProcessingLock);
 					bNewSample = GetSampleFromMixer();
@@ -3336,32 +3244,31 @@ void CSyncAP::MixerThread()
 		}
 	}
 
-	timeEndPeriod(wTimerRes);
+	::timeEndPeriod(wTimerRes);
 }
 
-DWORD WINAPI CSyncAP::RenderThreadStatic(LPVOID lpParam)
+DWORD WINAPI CSyncAP::RenderThreadStatic(const LPVOID lpParam)
 {
-	CSyncAP *pThis = (CSyncAP*)lpParam;
+	CSyncAP *pThis = reinterpret_cast<CSyncAP*>(const_cast<void*>(static_cast<const void*>(lpParam)));
 	pThis->RenderThread();
 	return 0;
 }
 
 // Get samples that have been received and queued up by MixerThread() and present them at the correct time by calling Paint().
-void CSyncAP::RenderThread()
-{
-	HANDLE hEvts[] = {m_hEvtQuit, m_hEvtFlush, m_hEvtSkip};
-	bool bQuit = false;
+void CSyncAP::RenderThread() {
+	std::array<HANDLE, 3U> hEvts{m_hEvtQuit, m_hEvtFlush, m_hEvtSkip};
+	bool bQuit{ false };
 	LONGLONG llRefClockTime;
 	MFTIME llSystemTime;
-	DWORD dwUser = 0;
+	[[maybe_unused]] const DWORD dwUser{ 0U };
 	DWORD dwObject;
 	int nSamplesLeft;
 	CComPtr<IMFSample>pNewSample; // The sample next in line to be presented
 
 	// Tell Vista Multimedia Class Scheduler we are doing threaded playback (increase priority)
-	HANDLE hAvrt = 0;
+	HANDLE hAvrt{ 0 };
 	if (pfAvSetMmThreadCharacteristicsW) {
-		DWORD dwTaskIndex = 0;
+		DWORD dwTaskIndex{ 0U };
 		hAvrt = pfAvSetMmThreadCharacteristicsW (L"Playback", &dwTaskIndex);
 		if (pfAvSetMmThreadPriority) {
 			pfAvSetMmThreadPriority (hAvrt, AVRT_PRIORITY_HIGH);
@@ -3369,26 +3276,26 @@ void CSyncAP::RenderThread()
 	}
 
 	// Set timer resolution
-	TIMECAPS tc = {};
+	TIMECAPS tc{};
 	timeGetDevCaps(&tc, sizeof(TIMECAPS));
-	const UINT wTimerRes = std::max(tc.wPeriodMin, 1u);
-	timeBeginPeriod(wTimerRes);
+	const UINT wTimerRes{ static_cast<UINT>(std::max(tc.wPeriodMin, 1u)) };
+	::timeBeginPeriod(wTimerRes);
 
-	auto SubPicSetTime = [&] {
+	auto SubPicSetTime { [&] {
 		if (!g_bExternalSubtitleTime) {
 			CAllocatorPresenterImpl::SetTime(g_tSegmentStart + m_llSampleTime * (g_bExternalSubtitle ? g_dRate : 1));
 		}
-	};
+	}};
 
 	while (!bQuit) {
 		m_lNextSampleWait = 1; // Default value for running this loop
 		nSamplesLeft = 0;
-		bool stepForward = false;
-		LONG lDisplayCycle = (LONG)(GetDisplayCycle());
-		LONG lDisplayCycle2 = (LONG)(GetDisplayCycle() / 2.0); // These are a couple of empirically determined constants used the control the "snap" function
-		LONG lDisplayCycle4 = (LONG)(GetDisplayCycle() / 4.0);
+		bool stepForward{ false };
+		const LONG lDisplayCycle{ static_cast<LONG>((GetDisplayCycle())) };
+		const LONG lDisplayCycle2{ static_cast<LONG>((GetDisplayCycle() / 2.0)) }; // These are a couple of empirically determined constants used the control the "snap" function
+		const LONG lDisplayCycle4{ static_cast<LONG>((GetDisplayCycle() / 4.0)) };
 
-		if ((m_nRenderState == Started || !m_bPrerolled) && !pNewSample) { // If either streaming or the pre-roll sample and no sample yet fetched
+		if (((m_nRenderState == Started) || !m_bPrerolled) && !pNewSample) { // If either streaming or the pre-roll sample and no sample yet fetched
 			if (SUCCEEDED(GetScheduledSample(&pNewSample, nSamplesLeft))) { // Get the next sample
 				m_llLastSampleTime = m_llSampleTime;
 				if (!m_bPrerolled) {
@@ -3401,37 +3308,37 @@ void CSyncAP::RenderThread()
 						m_lNextSampleWait = 0;
 					} else {
 						m_pClock->GetCorrelatedTime(0, &llRefClockTime, &llSystemTime); // Get zero-based reference clock time. llSystemTime is not used for anything here
-						m_lNextSampleWait = (LONG)((m_llSampleTime - llRefClockTime) / 10000); // Time left until sample is due, in ms
+						m_lNextSampleWait = static_cast<LONG>(((m_llSampleTime - llRefClockTime) / 10000)); // Time left until sample is due, in ms
 						if (m_bStepping) {
 							m_lNextSampleWait = 0;
 						} else if (m_ExtraSets.iSynchronizeMode == SYNCHRONIZE_NEAREST) { // Present at the closest "safe" occasion at dTargetSyncOffset ms before vsync to avoid tearing
 							if (m_lNextSampleWait < -lDisplayCycle) { // We have to allow slightly negative numbers at this stage. Otherwise we get "choking" when frame rate > refresh rate
-								SetEvent(m_hEvtSkip);
+								::SetEvent(m_hEvtSkip);
 								m_bEvtSkip = true;
 							}
 
-							REFERENCE_TIME rtRefClockTimeNow = m_llEstVBlankTime;
+							REFERENCE_TIME rtRefClockTimeNow{ m_llEstVBlankTime };
 							if (m_pRefClock) {
 								m_pRefClock->GetTime(&rtRefClockTimeNow); // Reference clock time now
 							}
-							LONG lLastVsyncTime = (LONG)((m_llEstVBlankTime - rtRefClockTimeNow) / 10000); // Last vsync time relative to now
-							if (abs(lLastVsyncTime) > lDisplayCycle) {
+							LONG lLastVsyncTime{ static_cast<LONG>(((m_llEstVBlankTime - rtRefClockTimeNow) / 10000)) }; // Last vsync time relative to now
+							if (std::abs(lLastVsyncTime) > lDisplayCycle) {
 								lLastVsyncTime = - lDisplayCycle;    // To even out glitches in the beginning
 							}
 
-							LONGLONG llNextSampleWait = (LONGLONG)((lLastVsyncTime + GetDisplayCycle() - m_ExtraSets.dTargetSyncOffset) * 10000); // Time from now util next safe time to Paint()
+							LONGLONG llNextSampleWait{ static_cast<LONGLONG>(((lLastVsyncTime + GetDisplayCycle() - m_ExtraSets.dTargetSyncOffset) * 10000)) }; // Time from now util next safe time to Paint()
 							while ((llRefClockTime + llNextSampleWait) < (m_llSampleTime + m_llHysteresis)) { // While the proposed time is in the past of sample presentation time
-								llNextSampleWait = llNextSampleWait + (LONGLONG)(GetDisplayCycle() * 10000); // Try the next possible time, one display cycle ahead
+								llNextSampleWait = llNextSampleWait + static_cast<LONGLONG>((GetDisplayCycle() * 10000)); // Try the next possible time, one display cycle ahead
 							}
-							m_lNextSampleWait = (LONG)(llNextSampleWait / 10000);
+							m_lNextSampleWait = static_cast<LONG>((llNextSampleWait / 10000));
 							m_lShiftToNearestPrev = m_lShiftToNearest;
-							m_lShiftToNearest = (LONG)((llRefClockTime + llNextSampleWait - m_llSampleTime) / 10000); // The adjustment made to get to the sweet point in time, in ms
+							m_lShiftToNearest = static_cast<LONG>(((llRefClockTime + llNextSampleWait - m_llSampleTime) / 10000)); // The adjustment made to get to the sweet point in time, in ms
 
 							// If m_lShiftToNearest is pushed a whole cycle into the future, then we are getting more frames
 							// than we can chew and we need to throw one away. We don't want to wait many cycles and skip many
 							// frames.
 							if (m_lShiftToNearest > (lDisplayCycle + 1)) {
-								SetEvent(m_hEvtSkip);
+								::SetEvent(m_hEvtSkip);
 								m_bEvtSkip = true;
 							}
 
@@ -3442,10 +3349,10 @@ void CSyncAP::RenderThread()
 
 								if ((m_lShiftToNearestPrev - m_lShiftToNearest) > lDisplayCycle2) { // If a step down in the m_lShiftToNearest function. Display slower than video.
 									m_bVideoSlowerThanDisplay = false;
-									m_llHysteresis = -(LONGLONG)(10000 * lDisplayCycle4);
+									m_llHysteresis = -static_cast<LONGLONG>((10000 * lDisplayCycle4));
 								} else if ((m_lShiftToNearest - m_lShiftToNearestPrev) > lDisplayCycle2) { // If a step up
 									m_bVideoSlowerThanDisplay = true;
-									m_llHysteresis = (LONGLONG)(10000 * lDisplayCycle4);
+									m_llHysteresis = static_cast<LONGLONG>((10000 * lDisplayCycle4));
 								} else if ((m_lShiftToNearest < (3 * lDisplayCycle4)) && (m_lShiftToNearest > lDisplayCycle4)) {
 									m_llHysteresis = 0;    // Reset when between 1/4 and 3/4 of the way either way
 								}
@@ -3463,7 +3370,7 @@ void CSyncAP::RenderThread()
 						}
 
 						if (m_lNextSampleWait < 0) { // Skip late or duplicate sample.
-							SetEvent(m_hEvtSkip);
+							::SetEvent(m_hEvtSkip);
 							m_bEvtSkip = true;
 						}
 
@@ -3475,7 +3382,7 @@ void CSyncAP::RenderThread()
 			}
 		}
 		// Wait for the next presentation time (m_lNextSampleWait) or some other event.
-		dwObject = WaitForMultipleObjects(std::size(hEvts), hEvts, FALSE, (DWORD)m_lNextSampleWait);
+		dwObject = ::WaitForMultipleObjects(std::size(hEvts), hEvts.data(), FALSE, static_cast<DWORD>(m_lNextSampleWait));
 		switch (dwObject) {
 			case WAIT_OBJECT_0: // Quit
 				bQuit = true;
@@ -3489,22 +3396,22 @@ void CSyncAP::RenderThread()
 				FlushSamples();
 				ClearMediaOffsets();
 				m_bEvtFlush = false;
-				ResetEvent(m_hEvtFlush);
+				::ResetEvent(m_hEvtFlush);
 				m_bPrerolled = false;
 				m_lShiftToNearest = 0;
 				stepForward = true;
 				break;
 
 			case WAIT_OBJECT_0 + 2: // Skip sample
-				m_pcFramesDropped++;
+				++m_pcFramesDropped;
 				m_llSampleTime = m_llLastSampleTime; // This sample will never be shown
 				m_bEvtSkip = false;
-				ResetEvent(m_hEvtSkip);
+				::ResetEvent(m_hEvtSkip);
 				stepForward = true;
 				break;
 
 			case WAIT_TIMEOUT: // Time to show the sample or something
-				if (m_LastSetOutputRange != -1 && m_LastSetOutputRange != m_ExtraSets.iEVROutputRange || m_bPendingRenegotiate) {
+				if (((m_LastSetOutputRange != -1) && (m_LastSetOutputRange != m_ExtraSets.iEVROutputRange)) || m_bPendingRenegotiate) {
 					if (pNewSample) {
 						MoveToFreeList(pNewSample, true);
 					}
@@ -3522,20 +3429,20 @@ void CSyncAP::RenderThread()
 					SendResetRequest();
 				} else if (m_nStepCount < 0) {
 					m_nStepCount = 0;
-					m_pcFramesDropped++;
+					++m_pcFramesDropped;
 					stepForward = true;
 				} else if (pNewSample && (m_nStepCount > 0)) {
 					pNewSample->GetUINT32(GUID_SURFACE_INDEX, &m_iCurSurface);
 					SubPicSetTime();
 					Paint(true);
 					CompleteFrameStep(false);
-					m_pcFramesDrawn++;
+					++m_pcFramesDrawn;
 					stepForward = true;
 				} else if (pNewSample && !m_bStepping) { // When a stepped frame is shown, a new one is fetched that we don't want to show here while stepping
 					pNewSample->GetUINT32(GUID_SURFACE_INDEX, &m_iCurSurface);
 					SubPicSetTime();
 					Paint(true);
-					m_pcFramesDrawn++;
+					++m_pcFramesDrawn;
 					stepForward = true;
 				}
 				break;
@@ -3551,7 +3458,7 @@ void CSyncAP::RenderThread()
 		pNewSample.Release();
 	}
 
-	timeEndPeriod(wTimerRes);
+	::timeEndPeriod(wTimerRes);
 	if (pfAvRevertMmThreadCharacteristics) {
 		pfAvRevertMmThreadCharacteristics(hAvrt);
 	}
@@ -3564,11 +3471,11 @@ STDMETHODIMP_(bool) CSyncAP::ResetDevice()
 	CAutoLock cRenderLock(&m_allocatorLock);
 	RemoveAllSamples();
 
-	bool bResult = __super::ResetDevice();
+	const bool bResult{ static_cast<bool>(__super::ResetDevice()) };
 
-	for (unsigned i = 0; i < m_nSurfaces; i++) {
+	for (unsigned i{ 0U }; i < m_nSurfaces; ++i) {
 		CComPtr<IMFSample> pMFSample;
-		HRESULT hr = pfMFCreateVideoSampleFromSurface (m_pVideoSurfaces[i], &pMFSample);
+		const HRESULT hr{ static_cast<HRESULT>(pfMFCreateVideoSampleFromSurface (m_pVideoSurfaces[i], &pMFSample)) };
 		if (SUCCEEDED (hr)) {
 			pMFSample->SetUINT32(GUID_SURFACE_INDEX, i);
 			m_FreeSamples.emplace_back(pMFSample);
@@ -3578,22 +3485,20 @@ STDMETHODIMP_(bool) CSyncAP::ResetDevice()
 	return bResult;
 }
 
-void CSyncAP::OnResetDevice()
-{
-	DLog(L"--> CSyncAP::OnResetDevice on thread: %u", GetCurrentThreadId());
+void CSyncAP::OnResetDevice() {
+	DLog(L"--> CSyncAP::OnResetDevice on thread: %u", ::GetCurrentThreadId());
 	HRESULT hr;
 	hr = m_pD3DManager->ResetDevice(m_pDevice9Ex, m_nResetToken);
 	if (m_pSink) {
 		m_pSink->Notify(EC_DISPLAY_CHANGED, 0, 0);
 	}
-	CSize videoSize = m_nativeVideoSize;
+	const CSize videoSize{ m_nativeVideoSize };
 	if (m_pSink) {
 		m_pSink->Notify(EC_VIDEO_SIZE_CHANGED, MAKELPARAM(videoSize.cx, videoSize.cy), 0);
 	}
 }
 
-void CSyncAP::RemoveAllSamples()
-{
+void CSyncAP::RemoveAllSamples() {
 	CAutoLock AutoLock(&m_ImageProcessingLock);
 	FlushSamples();
 	m_ScheduledSamples.clear();
@@ -3601,13 +3506,12 @@ void CSyncAP::RemoveAllSamples()
 	m_nUsedBuffer = 0;
 }
 
-HRESULT CSyncAP::GetFreeSample(IMFSample** ppSample)
-{
+[[nodiscard]] HRESULT CSyncAP::GetFreeSample(IMFSample** const ppSample) {
 	CAutoLock lock(&m_SampleQueueLock);
-	HRESULT hr = S_OK;
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
-	if (m_FreeSamples.size() > 1) { // <= Cannot use first free buffer (can be currently displayed)
-		InterlockedIncrement(&m_nUsedBuffer);
+	if (m_FreeSamples.size() > 1U) { // <= Cannot use first free buffer (can be currently displayed)
+		::InterlockedIncrement(&m_nUsedBuffer);
 		*ppSample = m_FreeSamples.front().Detach();
 		m_FreeSamples.pop_front();
 	} else {
@@ -3617,12 +3521,11 @@ HRESULT CSyncAP::GetFreeSample(IMFSample** ppSample)
 	return hr;
 }
 
-HRESULT CSyncAP::GetScheduledSample(IMFSample** ppSample, int &_Count)
-{
+[[nodiscard]] HRESULT CSyncAP::GetScheduledSample(IMFSample** const ppSample, int &_Count) {
 	CAutoLock lock(&m_SampleQueueLock);
-	HRESULT hr = S_OK;
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
-	_Count = (int)m_ScheduledSamples.size();
+	_Count = static_cast<int>(m_ScheduledSamples.size());
 	if (_Count > 0) {
 		*ppSample = m_ScheduledSamples.front().Detach();
 		m_ScheduledSamples.pop_front();
@@ -3634,11 +3537,10 @@ HRESULT CSyncAP::GetScheduledSample(IMFSample** ppSample, int &_Count)
 	return hr;
 }
 
-void CSyncAP::MoveToFreeList(IMFSample* pSample, bool bTail)
-{
+void CSyncAP::MoveToFreeList(IMFSample* const pSample, const bool bTail){
 	CAutoLock lock(&m_SampleQueueLock);
-	InterlockedDecrement(&m_nUsedBuffer);
-	if (m_bPendingMediaFinished && m_nUsedBuffer == 0) {
+	::InterlockedDecrement(&m_nUsedBuffer);
+	if (m_bPendingMediaFinished && (m_nUsedBuffer == 0)) {
 		m_bPendingMediaFinished = false;
 		m_pSink->Notify(EC_COMPLETE, 0, 0);
 	}
@@ -3649,8 +3551,7 @@ void CSyncAP::MoveToFreeList(IMFSample* pSample, bool bTail)
 	}
 }
 
-void CSyncAP::MoveToScheduledList(IMFSample* pSample, bool _bSorted)
-{
+void CSyncAP::MoveToScheduledList(IMFSample* const pSample, const bool _bSorted){
 	if (_bSorted) {
 		CAutoLock lock(&m_SampleQueueLock);
 		m_ScheduledSamples.emplace_front(pSample);
@@ -3660,17 +3561,15 @@ void CSyncAP::MoveToScheduledList(IMFSample* pSample, bool _bSorted)
 	}
 }
 
-void CSyncAP::FlushSamples()
-{
+void CSyncAP::FlushSamples() {
 	CAutoLock lock(this);
 	CAutoLock lock2(&m_SampleQueueLock);
 	FlushSamplesInternal();
 }
 
-void CSyncAP::FlushSamplesInternal()
-{
+void CSyncAP::FlushSamplesInternal() {
 	m_bPrerolled = false;
-	while (m_ScheduledSamples.size() > 0) {
+	while (m_ScheduledSamples.size() > 0U) {
 		CComPtr<IMFSample> pMFSample;
 		pMFSample = m_ScheduledSamples.front();
 		m_ScheduledSamples.pop_front();
@@ -3678,24 +3577,22 @@ void CSyncAP::FlushSamplesInternal()
 	}
 }
 
-HRESULT CSyncAP::AdviseSyncClock(ISyncClock* sC)
-{
+[[nodiscard]] HRESULT CSyncAP::AdviseSyncClock(ISyncClock* const sC){
 	return m_pGenlock->AdviseSyncClock(sC);
 }
 
-HRESULT CSyncAP::BeginStreaming()
-{
+[[nodiscard]] HRESULT CSyncAP::BeginStreaming() {
 	m_pcFramesDropped = 0;
 	m_pcFramesDrawn = 0;
 
 	CComPtr<IBaseFilter> pEVR;
 	FILTER_INFO filterInfo;
-	ZeroMemory(&filterInfo, sizeof(filterInfo));
-	m_pOuterEVR->QueryInterface (__uuidof(IBaseFilter), (void**)&pEVR);
+	std::memset(&filterInfo, 0, sizeof(filterInfo));
+	m_pOuterEVR->QueryInterface (__uuidof(IBaseFilter), reinterpret_cast<void**>(const_cast<void*>(static_cast<const void*>(&pEVR))));
 	pEVR->QueryFilterInfo(&filterInfo); // This addref's the pGraph member
 
 	BeginEnumFilters(filterInfo.pGraph, pEF, pBF)
-	if (CComQIPtr<IAMAudioRendererStats> pAS = pBF.p) {
+	if (CComQIPtr<IAMAudioRendererStats> pAS{ pBF.p }) {
 		m_pAudioStats = pAS;
 	};
 	EndEnumFilters
@@ -3718,12 +3615,12 @@ HRESULT CSyncAP::BeginStreaming()
 // CSyncRenderer
 //
 
-CSyncRenderer::CSyncRenderer(LPCWSTR pName, LPUNKNOWN pUnk, HRESULT& hr, CSyncAP *pAllocatorPresenter): CUnknown(pName, pUnk)
+CSyncRenderer::CSyncRenderer(const LPCWSTR pName, const LPUNKNOWN pUnk, HRESULT& hr, CSyncAP * const pAllocatorPresenter): CUnknown{pName, pUnk}
 {
 	DLog(L"CSyncRenderer::CSyncRenderer()");
 
 	hr = m_pEVR.CoCreateInstance(CLSID_EnhancedVideoRenderer, GetOwner());
-	CComQIPtr<IBaseFilter> pEVRBase(m_pEVR);
+	const CComQIPtr<IBaseFilter> pEVRBase{m_pEVR};
 	m_pEVRBase = pEVRBase; // Don't keep a second reference on the EVR filter
 	m_pAllocatorPresenter = pAllocatorPresenter;
 }
@@ -3733,18 +3630,17 @@ CSyncRenderer::~CSyncRenderer()
 	DLog(L"CSyncRenderer::~CSyncRenderer()");
 }
 
-STDMETHODIMP CSyncRenderer::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CSyncRenderer::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	HRESULT hr;
 
 	if (riid == __uuidof(IBaseFilter)) {
-		return GetInterface((IBaseFilter*)this, ppv);
+		return GetInterface(reinterpret_cast<IBaseFilter*>(const_cast<void*>(static_cast<const void*>(this))), ppv);
 	}
 	if (riid == __uuidof(IMediaFilter)) {
-		return GetInterface((IMediaFilter*)this, ppv);
+		return GetInterface(reinterpret_cast<IMediaFilter*>(const_cast<void*>(static_cast<const void*>(this))), ppv);
 	}
 	if (riid == __uuidof(IPersist)) {
-		return GetInterface((IPersist*)this, ppv);
+		return GetInterface(reinterpret_cast<IPersist*>(const_cast<void*>(static_cast<const void*>(this))), ppv);
 	}
 
 	hr = m_pEVR ? m_pEVR->QueryInterface(riid, ppv) : E_NOINTERFACE;
@@ -3754,96 +3650,84 @@ STDMETHODIMP CSyncRenderer::NonDelegatingQueryInterface(REFIID riid, void** ppv)
 	return SUCCEEDED(hr) ? hr : __super::NonDelegatingQueryInterface(riid, ppv);
 }
 
-STDMETHODIMP CSyncRenderer::EnumPins(__out IEnumPins **ppEnum)
-{
+[[nodiscard]] STDMETHODIMP CSyncRenderer::EnumPins(__out IEnumPins ** const ppEnum){
 	if (m_pEVRBase) {
 		return m_pEVRBase->EnumPins(ppEnum);
 	}
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CSyncRenderer::FindPin(LPCWSTR Id, __out  IPin **ppPin)
-{
+[[nodiscard]] STDMETHODIMP CSyncRenderer::FindPin(const LPCWSTR Id, __out  IPin ** const ppPin){
 	if (m_pEVRBase) {
 		return m_pEVRBase->FindPin(Id, ppPin);
 	}
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CSyncRenderer::QueryFilterInfo(__out  FILTER_INFO *pInfo)
-{
+[[nodiscard]] STDMETHODIMP CSyncRenderer::QueryFilterInfo(__out  FILTER_INFO * const pInfo){
 	if (m_pEVRBase) {
 		return m_pEVRBase->QueryFilterInfo(pInfo);
 	}
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CSyncRenderer::JoinFilterGraph(__in_opt  IFilterGraph *pGraph, __in_opt  LPCWSTR pName)
-{
+[[nodiscard]] STDMETHODIMP CSyncRenderer::JoinFilterGraph(__in_opt  IFilterGraph* const pGraph, const __in_opt  LPCWSTR pName){
 	if (m_pEVRBase) {
 		return m_pEVRBase->JoinFilterGraph(pGraph, pName);
 	}
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CSyncRenderer::QueryVendorInfo(__out  LPWSTR *pVendorInfo)
-{
+[[nodiscard]] STDMETHODIMP CSyncRenderer::QueryVendorInfo(__out  LPWSTR * const pVendorInfo){
 	if (m_pEVRBase) {
 		return m_pEVRBase->QueryVendorInfo(pVendorInfo);
 	}
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CSyncRenderer::Stop()
-{
+[[nodiscard]] STDMETHODIMP CSyncRenderer::Stop() {
 	if (m_pEVRBase) {
 		return m_pEVRBase->Stop();
 	}
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CSyncRenderer::Pause()
-{
+[[nodiscard]] STDMETHODIMP CSyncRenderer::Pause() {
 	if (m_pEVRBase) {
 		return m_pEVRBase->Pause();
 	}
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CSyncRenderer::Run(REFERENCE_TIME tStart)
-{
+[[nodiscard]] STDMETHODIMP CSyncRenderer::Run(const REFERENCE_TIME tStart) {
 	if (m_pEVRBase) {
 		return m_pEVRBase->Run(tStart);
 	}
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CSyncRenderer::GetState(DWORD dwMilliSecsTimeout, __out  FILTER_STATE *State)
-{
+[[nodiscard]] STDMETHODIMP CSyncRenderer::GetState(const DWORD dwMilliSecsTimeout, __out  FILTER_STATE * const State){
 	if (m_pEVRBase) {
 		return m_pEVRBase->GetState(dwMilliSecsTimeout, State);
 	}
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CSyncRenderer::SetSyncSource(__in_opt IReferenceClock *pClock)
-{
+[[nodiscard]] STDMETHODIMP CSyncRenderer::SetSyncSource(__in_opt IReferenceClock * const pClock){
 	if (m_pEVRBase) {
 		return m_pEVRBase->SetSyncSource(pClock);
 	}
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CSyncRenderer::GetSyncSource(__deref_out_opt IReferenceClock **pClock)
-{
+[[nodiscard]] STDMETHODIMP CSyncRenderer::GetSyncSource(__deref_out_opt IReferenceClock ** const pClock){
 	if (m_pEVRBase) {
 		return m_pEVRBase->GetSyncSource(pClock);
 	}
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CSyncRenderer::GetClassID(__RPC__out CLSID *pClassID)
-{
+[[nodiscard]] STDMETHODIMP CSyncRenderer::GetClassID(__RPC__out CLSID * const pClassID){
 	if (m_pEVRBase) {
 		return m_pEVRBase->GetClassID(pClassID);
 	}
@@ -3851,23 +3735,20 @@ STDMETHODIMP CSyncRenderer::GetClassID(__RPC__out CLSID *pClassID)
 }
 
 // ID3DFullscreenControl
-STDMETHODIMP CSyncAP::SetD3DFullscreen(bool fEnabled)
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::SetD3DFullscreen(const bool fEnabled) {
 	m_bIsFullscreen = fEnabled;
 	return S_OK;
 }
 
-STDMETHODIMP CSyncAP::GetD3DFullscreen(bool* pfEnabled)
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::GetD3DFullscreen(bool* const pfEnabled){
 	CheckPointer(pfEnabled, E_POINTER);
 	*pfEnabled = m_bIsFullscreen;
 	return S_OK;
 }
 
 // IPlaybackNotify
-STDMETHODIMP CSyncAP::Stop()
-{
-	for (unsigned i = 0; i < m_nSurfaces + 2; i++) {
+[[nodiscard]] STDMETHODIMP CSyncAP::Stop() {
+	for (unsigned i{ 0U }; i < m_nSurfaces + 2; ++i) {
 		if (m_pVideoSurfaces[i]) {
 			m_pDevice9Ex->ColorFill(m_pVideoSurfaces[i], nullptr, 0);
 		}
@@ -3877,18 +3758,16 @@ STDMETHODIMP CSyncAP::Stop()
 }
 
 // IMediaSideData
-STDMETHODIMP CSyncAP::SetSideData(GUID guidType, const BYTE* pData, size_t size)
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::SetSideData(const GUID guidType, const BYTE* const pData, const std::size_t size){
 	CheckPointer(pData, E_POINTER);
-	if (guidType == IID_MediaOffset3D && size == sizeof(MediaOffset3D)) {
+	if ((guidType == IID_MediaOffset3D) && (size == sizeof(MediaOffset3D))) {
 		return AddMediaOffset3D(pData, size);
 	}
 
 	return E_FAIL;
 }
 
-STDMETHODIMP CSyncAP::GetSideData(GUID guidType, const BYTE** pData, size_t* pSize)
-{
+[[nodiscard]] STDMETHODIMP CSyncAP::GetSideData([[maybe_unused]] const GUID guidType, [[maybe_unused]] const BYTE** const pData, [[maybe_unused]] std::size_t* const pSize) {
 	return E_NOTIMPL;
 }
 
@@ -3896,13 +3775,13 @@ STDMETHODIMP CSyncAP::GetSideData(GUID guidType, const BYTE** pData, size_t* pSi
 // CGenlock
 //
 
-CGenlock::CGenlock(double target, double limit, double clockD, UINT mon)
-	: targetSyncOffset(target) // Target sync offset, typically around 10 ms
-	, controlLimit(limit)      // How much sync offset is allowed to drift from target sync offset before control kicks in
-	, lowSyncOffset(target - limit)
-	, highSyncOffset(target + limit)
-	, cycleDelta(clockD)       // Delta used in clock speed adjustment. In fractions of 1.0. Typically around 0.001
-	, monitor(mon)             // The monitor to be adjusted if the display refresh rate is the controlled parameter
+CGenlock::CGenlock(const double target, const double limit, const double clockD, const UINT mon)
+	: targetSyncOffset{target} // Target sync offset, typically around 10 ms
+	, controlLimit{limit}      // How much sync offset is allowed to drift from target sync offset before control kicks in
+	, lowSyncOffset{target - limit}
+	, highSyncOffset{target + limit}
+	, cycleDelta{clockD}       // Delta used in clock speed adjustment. In fractions of 1.0. Typically around 0.001
+	, monitor{mon}             // The monitor to be adjusted if the display refresh rate is the controlled parameter
 {
 }
 
@@ -3912,8 +3791,7 @@ CGenlock::~CGenlock()
 };
 
 // Reset reference clock speed to nominal.
-HRESULT CGenlock::ResetClock()
-{
+[[nodiscard]] HRESULT CGenlock::ResetClock() {
 	adjDelta = 0;
 	if (syncClock == nullptr) {
 		return E_FAIL;
@@ -3922,43 +3800,37 @@ HRESULT CGenlock::ResetClock()
 	}
 }
 
-HRESULT CGenlock::SetTargetSyncOffset(double targetD)
-{
+[[nodiscard]] HRESULT CGenlock::SetTargetSyncOffset(const double targetD) {
 	targetSyncOffset = targetD;
 	lowSyncOffset = targetD - controlLimit;
 	highSyncOffset = targetD + controlLimit;
 	return S_OK;
 }
 
-HRESULT CGenlock::GetTargetSyncOffset(double *targetD)
-{
+[[nodiscard]] HRESULT CGenlock::GetTargetSyncOffset(double * const targetD) const {
 	*targetD = targetSyncOffset;
 	return S_OK;
 }
 
-HRESULT CGenlock::SetControlLimit(double cL)
-{
+[[nodiscard]] HRESULT CGenlock::SetControlLimit(const double cL) {
 	controlLimit = cL;
 	lowSyncOffset = targetSyncOffset - cL;
 	highSyncOffset = targetSyncOffset + cL;
 	return S_OK;
 }
 
-HRESULT CGenlock::GetControlLimit(double *cL)
-{
+[[nodiscard]] HRESULT CGenlock::GetControlLimit(double * const cL) const {
 	*cL = controlLimit;
 	return S_OK;
 }
 
-HRESULT CGenlock::SetDisplayResolution(UINT columns, UINT lines)
-{
+[[nodiscard]] HRESULT CGenlock::SetDisplayResolution(const UINT columns, const UINT lines) {
 	visibleColumns = columns;
 	visibleLines = lines;
 	return S_OK;
 }
 
-HRESULT CGenlock::AdviseSyncClock(ISyncClock* sC)
-{
+[[nodiscard]] HRESULT CGenlock::AdviseSyncClock(ISyncClock* const sC) {
 	if (!sC) {
 		return E_FAIL;
 	}
@@ -3972,14 +3844,12 @@ HRESULT CGenlock::AdviseSyncClock(ISyncClock* sC)
 // Set the monitor to control. This is best done manually as not all monitors can be controlled
 // so automatic detection of monitor to control might have unintended effects.
 // The PowerStrip API uses zero-based monitor numbers, i.e. the default monitor is 0.
-HRESULT CGenlock::SetMonitor(UINT mon)
-{
+[[nodiscard]] HRESULT CGenlock::SetMonitor(const UINT mon) {
 	monitor = mon;
 	return S_OK;
 }
 
-HRESULT CGenlock::ResetStats()
-{
+[[nodiscard]] HRESULT CGenlock::ResetStats() {
 	CAutoLock lock(&csGenlockLock);
 	minSyncOffset = 1000000.0;
 	maxSyncOffset = -1000000.0;
@@ -3991,8 +3861,7 @@ HRESULT CGenlock::ResetStats()
 
 // Synchronize by adjusting reference clock rate (and therefore video FPS).
 // Todo: check so that we don't have a live source
-HRESULT CGenlock::ControlClock(double syncOffset, double frameCycle)
-{
+[[nodiscard]] HRESULT CGenlock::ControlClock(const double syncOffset, const double frameCycle) {
 	syncOffsetAvg = syncOffsetFifo.Average(syncOffset);
 	expand_range(syncOffset, minSyncOffset, maxSyncOffset);
 
@@ -4008,30 +3877,29 @@ HRESULT CGenlock::ControlClock(double syncOffset, double frameCycle)
 	{
 		adjDelta = 1;
 		syncClock->AdjustClock(1.0 - cycleDelta); // Makes the clock move slower by providing smaller increments
-		clockAdjustmentsMade++;
+		++clockAdjustmentsMade;
 	} else
 		// Speed up video stream.
 		if ((syncOffsetAvg < lowSyncOffset) && (adjDelta != -1)) {
 			adjDelta = -1;
 			syncClock->AdjustClock(1.0 + cycleDelta);
-			clockAdjustmentsMade++;
+			++clockAdjustmentsMade;
 		} else
 			// Cruise.
 			if ((syncOffsetAvg < targetSyncOffset) && (adjDelta == 1)) {
 				adjDelta = 0;
 				syncClock->AdjustClock(1.0);
-				clockAdjustmentsMade++;
+				++clockAdjustmentsMade;
 			} else if ((syncOffsetAvg > targetSyncOffset) && (adjDelta == -1)) {
 				adjDelta = 0;
 				syncClock->AdjustClock(1.0);
-				clockAdjustmentsMade++;
+				++clockAdjustmentsMade;
 			}
 	return S_OK;
 }
 
 // Don't adjust anything, just update the syncOffset stats
-HRESULT CGenlock::UpdateStats(double syncOffset, double frameCycle)
-{
+[[nodiscard]] HRESULT CGenlock::UpdateStats(const double syncOffset, const double frameCycle) {
 	syncOffsetAvg = syncOffsetFifo.Average(syncOffset);
 	expand_range(syncOffset, minSyncOffset, maxSyncOffset);
 

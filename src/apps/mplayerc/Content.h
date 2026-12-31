@@ -27,30 +27,30 @@ inline void CorrectAceStream(CStringW& path) {
 }
 
 namespace Content {
-	constexpr static auto kMPCPlaylistType     = L"application/x-mpc-playlist";
-	constexpr static auto kM3UPlaylistType     = L"audio/x-mpegurl";
-	constexpr static auto kM3ULivePlaylistType = L"application/http-live-streaming-m3u";
-	constexpr static auto kCUEPlaylistType     = L"application/x-cue-metadata";
-	constexpr static auto kASXPlaylistType     = L"video/x-ms-asf";
-	constexpr static auto kBDMVPlaylistType    = L"application/x-bdmv-playlist";
-	constexpr static auto kPLSPlaylistType     = L"audio/x-scpls";
-	constexpr static auto kXSPFPlaylistType    = L"application/xspf+xml";
-	constexpr static auto kDPLPlaylistType     = L"application/x-dpl";
+	static constexpr auto kMPCPlaylistType     { L"application/x-mpc-playlist" };
+	static constexpr auto kM3UPlaylistType     { L"audio/x-mpegurl" };
+	static constexpr auto kM3ULivePlaylistType { L"application/http-live-streaming-m3u" };
+	static constexpr auto kCUEPlaylistType     { L"application/x-cue-metadata" };
+	static constexpr auto kASXPlaylistType     { L"video/x-ms-asf" };
+	static constexpr auto kBDMVPlaylistType    { L"application/x-bdmv-playlist" };
+	static constexpr auto kPLSPlaylistType     { L"audio/x-scpls" };
+	static constexpr auto kXSPFPlaylistType    { L"application/xspf+xml" };
+	static constexpr auto kDPLPlaylistType     { L"application/x-dpl" };
 
-	constexpr static auto kFLASHType           = L"application/x-shockwave-flash";
-	constexpr static auto kWPLPlaylistType     = L"application/vnd.ms-wpl";
-	constexpr static auto kQTPlayerType        = L"application/x-quicktimeplayer";
-	constexpr static auto kQTVideoType         = L"video/quicktime";
-	constexpr static auto kRealAudioType       = L"audio/x-pn-realaudio";
-	constexpr static auto kASFVideoType        = L"video/x-ms-wmv";
+	static constexpr auto kFLASHType           { L"application/x-shockwave-flash" };
+	static constexpr auto kWPLPlaylistType     { L"application/vnd.ms-wpl" };
+	static constexpr auto kQTPlayerType        { L"application/x-quicktimeplayer" };
+	static constexpr auto kQTVideoType         { L"video/quicktime" };
+	static constexpr auto kRealAudioType       { L"audio/x-pn-realaudio" };
+	static constexpr auto kASFVideoType        { L"video/x-ms-wmv" };
 
 	namespace Online {
-		const bool CheckConnect(const CString& fn);
+		[[nodiscard]] const bool CheckConnect(const CString& fn);
 		void Clear();
 		void Clear(const CString& fn);
 		void Disconnect(const CString& fn);
 		void GetRaw(const CString& fn, std::vector<BYTE>& raw);
 		void GetHeader(const CString& fn, CString& hdr);
 	}
-	const CString GetType(const CString& fn, std::list<CString>* redir = nullptr);
+	[[nodiscard]] const CString GetType(const CString& fn, std::list<CString>* const redir = nullptr);
 }

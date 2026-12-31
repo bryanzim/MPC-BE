@@ -21,6 +21,8 @@
 
 #pragma once
 
+#include <array>
+
 #include "OggFile.h"
 #include "../BaseSplitter/BaseSplitter.h"
 
@@ -40,28 +42,28 @@ protected:
 	REFERENCE_TIME m_rtLast;
 	bool m_bSetKeyFrame;
 
-	void ResetState(DWORD seqnum = DWORD_MAX);
+	void ResetState(const DWORD seqnum = DWORD_MAX);
 
-	COggSplitterFilter* m_pFilter = nullptr;
+	COggSplitterFilter* m_pFilter{ nullptr };
 
-	bool m_bMetadataUpdate = false;
+	bool m_bMetadataUpdate{ false };
 
 public:
-	COggSplitterOutputPin(LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr);
+	COggSplitterOutputPin(const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr);
 
-	void AddComment(BYTE* p, int len, bool bFromUnpackPacket);
-	CStringW GetComment(CStringW key);
+	void AddComment(BYTE* const p, const int len, const bool bFromUnpackPacket);
+	[[nodiscard]] CStringW GetComment(const CStringW key) const;
 
-	void HandlePacket(DWORD TrackNumber, BYTE* pData, int len);
-	HRESULT UnpackPage(OggPage& page);
-	virtual HRESULT UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* pData, int len) PURE;
-	virtual REFERENCE_TIME GetRefTime(__int64 granule_position) PURE;
-	std::unique_ptr<CPacket> GetPacket();
+	void HandlePacket(const DWORD TrackNumber, BYTE* const pData, const int len);
+	[[nodiscard]] HRESULT UnpackPage(OggPage& page);
+	virtual HRESULT UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* const pData, const int len) PURE;
+	virtual REFERENCE_TIME GetRefTime(const __int64 granule_position) const PURE;
+	[[nodiscard]] std::unique_ptr<CPacket> GetPacket();
 
-	HRESULT DeliverEndFlush();
-	HRESULT DeliverNewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate);
+	[[nodiscard]] HRESULT DeliverEndFlush();
+	[[nodiscard]] HRESULT DeliverNewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate);
 
-	bool IsMetadataUpdate();
+	[[nodiscard]] bool IsMetadataUpdate();
 };
 
 class COggVorbisOutputPin : public COggSplitterOutputPin
@@ -69,21 +71,22 @@ class COggVorbisOutputPin : public COggSplitterOutputPin
 	std::list<std::unique_ptr<CPacket>> m_initpackets;
 
 	DWORD m_audio_sample_rate;
-	DWORD m_blocksize[2], m_lastblocksize;
+	std::array<DWORD, 2U> m_blocksize{};
+	DWORD m_lastblocksize;
 	std::vector<bool> m_blockflags;
 
-	HRESULT UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* pData, int len) override;
-	REFERENCE_TIME GetRefTime(__int64 granule_position) override;
+	HRESULT UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* const pData, const int len) override;
+	[[nodiscard]] REFERENCE_TIME GetRefTime(const __int64 granule_position) const override;
 
 	HRESULT DeliverPacket(std::unique_ptr<CPacket> p);
-	HRESULT DeliverNewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate);
+	[[nodiscard]] HRESULT DeliverNewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate);
 
 public:
-	COggVorbisOutputPin(OggVorbisIdHeader* h, LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr);
+	COggVorbisOutputPin(OggVorbisIdHeader* const h, const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr);
 
-	HRESULT UnpackInitPage(OggPage& page);
-	bool IsInitialized() {
-		return m_initpackets.size() >= 3;
+	[[nodiscard]] HRESULT UnpackInitPage(OggPage& page);
+	[[nodiscard]] bool IsInitialized() const {
+		return m_initpackets.size() >= 3U;
 	}
 };
 
@@ -94,20 +97,20 @@ class COggFlacOutputPin : public COggSplitterOutputPin
 	WORD m_wBitsPerSample;
 	int  m_nAvgBytesPerSec;
 
-	HRESULT UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* pData, int len) override;
-	REFERENCE_TIME GetRefTime(__int64 granule_position) override;
+	HRESULT UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* const pData, const int len) override;
+	[[nodiscard]] REFERENCE_TIME GetRefTime(const __int64 granule_position) const override;
 
 public:
-	COggFlacOutputPin(BYTE* h, int nCount, LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr);
+	COggFlacOutputPin(BYTE* const h, const int nCount, const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr);
 };
 
 class COggDirectShowOutputPin : public COggSplitterOutputPin
 {
-	HRESULT UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* pData, int len) override;
-	REFERENCE_TIME GetRefTime(__int64 granule_position) override;
+	HRESULT UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* const pData, const int len) override;
+	[[nodiscard]] REFERENCE_TIME GetRefTime(const __int64 granule_position) const override;
 
 public:
-	COggDirectShowOutputPin(AM_MEDIA_TYPE* pmt, LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr);
+	COggDirectShowOutputPin(AM_MEDIA_TYPE* const pmt, const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr);
 };
 
 class COggStreamOutputPin : public COggSplitterOutputPin
@@ -115,35 +118,35 @@ class COggStreamOutputPin : public COggSplitterOutputPin
 	__int64 m_time_unit, m_samples_per_unit;
 	DWORD m_default_len;
 
-	HRESULT UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* pData, int len) override;
-	REFERENCE_TIME GetRefTime(__int64 granule_position) override;
+	HRESULT UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* const pData, const int len) override;
+	[[nodiscard]] REFERENCE_TIME GetRefTime(const __int64 granule_position) const override;
 
 public:
-	COggStreamOutputPin(OggStreamHeader* h, LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr);
+	COggStreamOutputPin(OggStreamHeader* const h, const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr);
 };
 
 class COggVideoOutputPin : public COggStreamOutputPin
 {
 public:
-	COggVideoOutputPin(OggStreamHeader* h, LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr);
+	COggVideoOutputPin(OggStreamHeader* const h, const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr);
 };
 
 class COggAudioOutputPin : public COggStreamOutputPin
 {
 public:
-	COggAudioOutputPin(OggStreamHeader* h, LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr);
+	COggAudioOutputPin(OggStreamHeader* const h, const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr);
 };
 
 class COggTextOutputPin : public COggStreamOutputPin
 {
 public:
-	COggTextOutputPin(OggStreamHeader* h, LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr);
+	COggTextOutputPin(OggStreamHeader* const h, const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr);
 };
 
 class COggKateOutputPin : public COggStreamOutputPin
 {
 public:
-	COggKateOutputPin(OggStreamHeader* h, LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr);
+	COggKateOutputPin(OggStreamHeader* const h, const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr);
 };
 
 class COggTheoraOutputPin : public COggSplitterOutputPin
@@ -154,15 +157,15 @@ class COggTheoraOutputPin : public COggSplitterOutputPin
 	UINT                         m_nVersion;
 	REFERENCE_TIME               m_rtAvgTimePerFrame;
 
-	HRESULT UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* pData, int len) override;
-	REFERENCE_TIME GetRefTime(__int64 granule_position) override;
+	HRESULT UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* const pData, const int len) override;
+	[[nodiscard]] REFERENCE_TIME GetRefTime(const __int64 granule_position) const override;
 
 public:
-	COggTheoraOutputPin(OggPage& page, LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr);
+	COggTheoraOutputPin(OggPage& page, const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr);
 
-	HRESULT UnpackInitPage(OggPage& page);
-	bool IsInitialized() {
-		return m_initpackets.size() >= 3;
+	[[nodiscard]] HRESULT UnpackInitPage(OggPage& page);
+	[[nodiscard]] bool IsInitialized() const {
+		return m_initpackets.size() >= 3U;
 	}
 };
 
@@ -172,17 +175,17 @@ class COggDiracOutputPin : public COggSplitterOutputPin
 	bool           m_bOldDirac;
 	bool           m_IsInitialized;
 
-	HRESULT UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* pData, int len) override;
-	REFERENCE_TIME GetRefTime(__int64 granule_position) override;
+	HRESULT UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* const pData, const int len) override;
+	[[nodiscard]] REFERENCE_TIME GetRefTime(const __int64 granule_position) const override;
 
 public:
-	COggDiracOutputPin(BYTE* p, int nCount, LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr);
+	COggDiracOutputPin(BYTE* const p, const int nCount, const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr);
 
-	HRESULT UnpackInitPage(OggPage& page);
-	bool IsInitialized() {
+	[[nodiscard]] HRESULT UnpackInitPage(OggPage& page);
+	[[nodiscard]] constexpr bool IsInitialized() const noexcept {
 		return m_IsInitialized;
 	}
-	HRESULT InitDirac(BYTE* p, int nCount);
+	[[nodiscard]] HRESULT InitDirac(BYTE* const p, const int nCount);
 };
 
 class COggOpusOutputPin : public COggSplitterOutputPin
@@ -190,33 +193,33 @@ class COggOpusOutputPin : public COggSplitterOutputPin
 	int  m_SampleRate;
 	WORD m_Preskip;
 
-	HRESULT UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* pData, int len) override;
-	REFERENCE_TIME GetRefTime(__int64 granule_position) override;
+	HRESULT UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* const pData, const int len) override;
+	[[nodiscard]] REFERENCE_TIME GetRefTime(const __int64 granule_position) const override;
 
 public:
-	COggOpusOutputPin(BYTE* h, int nCount, LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr);
+	COggOpusOutputPin(BYTE* const h, const int nCount, const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr);
 };
 
 class COggSpeexOutputPin : public COggSplitterOutputPin
 {
 	int m_SampleRate;
 
-	HRESULT UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* pData, int len) override;
-	REFERENCE_TIME GetRefTime(__int64 granule_position) override;
+	HRESULT UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* const pData, const int len) override;
+	[[nodiscard]] REFERENCE_TIME GetRefTime(const __int64 granule_position) const override;
 
 public:
-	COggSpeexOutputPin(BYTE* h, int nCount, LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr);
+	COggSpeexOutputPin(BYTE* const h, const int nCount, const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr);
 };
 
 class COggVP8OutputPin : public COggSplitterOutputPin
 {
 	REFERENCE_TIME m_rtAvgTimePerFrame;
 
-	HRESULT UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* pData, int len) override;
-	REFERENCE_TIME GetRefTime(__int64 granule_position) override;
+	HRESULT UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* const pData, const int len) override;
+	[[nodiscard]] REFERENCE_TIME GetRefTime(const __int64 granule_position) const override;
 
 public:
-	COggVP8OutputPin(BYTE* h, int nCount, LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr);
+	COggVP8OutputPin(BYTE* const h, const int nCount, const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr);
 };
 
 class __declspec(uuid("9FF48807-E133-40AA-826F-9B2959E5232D"))
@@ -224,29 +227,29 @@ class __declspec(uuid("9FF48807-E133-40AA-826F-9B2959E5232D"))
 {
 protected:
 	std::unique_ptr<COggFile> m_pFile;
-	HRESULT CreateOutputs(IAsyncReader* pAsyncReader);
+	[[nodiscard]] HRESULT CreateOutputs(IAsyncReader* const pAsyncReader);
 
-	bool DemuxInit();
-	void DemuxSeek(REFERENCE_TIME rt);
-	bool DemuxLoop();
+	[[nodiscard]] bool DemuxInit();
+	void DemuxSeek(const REFERENCE_TIME rt);
+	[[nodiscard]] bool DemuxLoop();
 
-	DWORD m_bitstream_serial_number_start = 0;
-	DWORD m_bitstream_serial_number_Video = DWORD_MAX;
+	DWORD m_bitstream_serial_number_start{ 0U };
+	DWORD m_bitstream_serial_number_Video{ static_cast<DWORD>(DWORD_MAX) };
 
 public:
-	REFERENCE_TIME m_rtOggOffset = 0;
+	REFERENCE_TIME m_rtOggOffset{ 0 };
 
-	COggSplitterFilter(LPUNKNOWN pUnk, HRESULT* phr);
+	COggSplitterFilter(const LPUNKNOWN pUnk, HRESULT* const phr);
 	virtual ~COggSplitterFilter();
 
 	// CBaseFilter
 
-	STDMETHODIMP_(HRESULT) QueryFilterInfo(FILTER_INFO* pInfo);
+	STDMETHODIMP_(HRESULT) QueryFilterInfo(FILTER_INFO* const pInfo);
 };
 
 class __declspec(uuid("6D3688CE-3E9D-42F4-92CA-8A11119D25CD"))
 	COggSourceFilter : public COggSplitterFilter
 {
 public:
-	COggSourceFilter(LPUNKNOWN pUnk, HRESULT* phr);
+	COggSourceFilter(const LPUNKNOWN pUnk, HRESULT* const phr);
 };

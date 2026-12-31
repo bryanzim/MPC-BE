@@ -32,12 +32,12 @@ class CUrlParser
 	CStringW m_szUrlPath;
 	CStringW m_szExtraInfo;
 
-	INTERNET_PORT m_nPortNumber = 0;
-	INTERNET_SCHEME m_nScheme = INTERNET_SCHEME_UNKNOWN;
+	INTERNET_PORT m_nPortNumber{ 0 };
+	INTERNET_SCHEME m_nScheme{ INTERNET_SCHEME_UNKNOWN };
 
 public:
-	CUrlParser() = default;
-	CUrlParser(LPCWSTR lpszUrl);
+	explicit CUrlParser() = default;
+	explicit CUrlParser(const LPCWSTR lpszUrl);
 	~CUrlParser() = default;
 
 	CUrlParser(const CUrlParser&) = delete;
@@ -45,27 +45,27 @@ public:
 
 	void Clear();
 
-	BOOL Parse(LPCWSTR lpszUrl);
+	[[nodiscard]] BOOL Parse(const LPCWSTR lpszUrl);
 
-	LPCWSTR GetUrl() const { return m_szUrl.GetString(); }
-	int GetUrlLength() const { return m_szUrl.GetLength(); }
-	LPCWSTR GetExtraInfo() const { return m_szExtraInfo.GetString(); }
-	int GetExtraInfoLength() const { return m_szExtraInfo.GetLength(); }
-	LPCWSTR GetHostName() const { return m_szHostName.GetString(); }
-	int GetHostNameLength() const { return m_szHostName.GetLength(); }
-	LPCWSTR GetPassword() const { return m_szPassword.GetString(); }
-	int GetPasswordLength() const { return m_szPassword.GetLength(); }
-	LPCWSTR GetSchemeName() const { return m_szSchemeName.GetString(); }
-	int GetSchemeNameLength() const { return m_szSchemeName.GetLength(); }
-	LPCWSTR GetUrlPath() const { return m_szUrlPath.GetString(); }
-	int GetUrlPathLength() const { return m_szUrlPath.GetLength(); }
-	LPCWSTR GetUserName() const { return m_szUserName.GetString(); }
-	int GetUserNameLength() const { return m_szUserName.GetLength(); }
+	[[nodiscard]] LPCWSTR GetUrl() const   { return m_szUrl.GetString(); }
+	[[nodiscard]] int GetUrlLength() const   { return m_szUrl.GetLength(); }
+	[[nodiscard]] LPCWSTR GetExtraInfo() const   { return m_szExtraInfo.GetString(); }
+	[[nodiscard]] int GetExtraInfoLength() const   { return m_szExtraInfo.GetLength(); }
+	[[nodiscard]] LPCWSTR GetHostName() const   { return m_szHostName.GetString(); }
+	[[nodiscard]] int GetHostNameLength() const   { return m_szHostName.GetLength(); }
+	[[nodiscard]] LPCWSTR GetPassword() const   { return m_szPassword.GetString(); }
+	[[nodiscard]] int GetPasswordLength() const   { return m_szPassword.GetLength(); }
+	[[nodiscard]] LPCWSTR GetSchemeName() const   { return m_szSchemeName.GetString(); }
+	[[nodiscard]] int GetSchemeNameLength() const   { return m_szSchemeName.GetLength(); }
+	[[nodiscard]] LPCWSTR GetUrlPath() const   { return m_szUrlPath.GetString(); }
+	[[nodiscard]] int GetUrlPathLength() const   { return m_szUrlPath.GetLength(); }
+	[[nodiscard]] LPCWSTR GetUserName() const   { return m_szUserName.GetString(); }
+	[[nodiscard]] int GetUserNameLength() const   { return m_szUserName.GetLength(); }
 
-	INTERNET_PORT GetPortNumber() const { return m_nPortNumber; }
-	INTERNET_SCHEME GetScheme() const { return m_nScheme; }
+	[[nodiscard]] constexpr INTERNET_PORT GetPortNumber() const noexcept { return m_nPortNumber; }
+	[[nodiscard]] constexpr INTERNET_SCHEME GetScheme() const noexcept { return m_nScheme; }
 
-	BOOL IsValid() const { return !m_szUrl.IsEmpty(); }
+	[[nodiscard]] BOOL IsValid() const   { return !m_szUrl.IsEmpty(); }
 
-	static CStringW CombineUrl(CStringW strBase, const CStringW& strRelative);
+	[[nodiscard]] static CStringW CombineUrl(const CStringW strBase, const CStringW& strRelative);
 };

@@ -20,6 +20,8 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
 #include "DSUtil/DSUtil.h"
 #include "apps/mplayerc/mplayerc.h"
 #include "DSUtil/std_helper.h"
@@ -33,8 +35,7 @@
 // CInternalPropertyPageWnd
 //
 
-void CInternalPropertyPageWnd::CalcTextRect(CRect& rect, long x, long y, long w, long border)
-{
+void CInternalPropertyPageWnd::CalcTextRect(CRect& rect, const long x, const long y, const long w, const long border) {
 	rect.left   = x;
 	rect.top    = y;
 	rect.right  = x + w;
@@ -43,8 +44,7 @@ void CInternalPropertyPageWnd::CalcTextRect(CRect& rect, long x, long y, long w,
 	rect.bottom += m_fontheight;
 }
 
-void CInternalPropertyPageWnd::CalcRect(CRect& rect, long x, long y, long w, long h)
-{
+void CInternalPropertyPageWnd::CalcRect(CRect& rect, const long x, const long y, const long w, const long h) {
 	rect.left   = x;
 	rect.top    = y;
 	rect.right  = x + w;
@@ -53,21 +53,20 @@ void CInternalPropertyPageWnd::CalcRect(CRect& rect, long x, long y, long w, lon
 }
 
 CInternalPropertyPageWnd::CInternalPropertyPageWnd()
-	: m_fDirty(false)
-	, m_fontheight(DEFAULT_FONTSIZE)
+	: m_fDirty{false}
+	, m_fontheight{DEFAULT_FONTSIZE}
 {
 
 }
 
-BOOL CInternalPropertyPageWnd::Create(IPropertyPageSite* pPageSite, LPCRECT pRect, CWnd* pParentWnd)
-{
+[[nodiscard]] BOOL CInternalPropertyPageWnd::Create(IPropertyPageSite* const pPageSite, const LPCRECT pRect, CWnd* const pParentWnd){
 	if (!pPageSite || !pRect) {
 		return FALSE;
 	}
 
 	m_pPageSite = pPageSite;
 
-	LPCWSTR wc = AfxRegisterWndClass(CS_VREDRAW | CS_HREDRAW | CS_DBLCLKS, 0, (HBRUSH)(COLOR_BTNFACE + 1));
+	const LPCWSTR wc{ AfxRegisterWndClass(CS_VREDRAW | CS_HREDRAW | CS_DBLCLKS, 0, reinterpret_cast<HBRUSH>((COLOR_BTNFACE + 1))) };
 	if (!CreateEx(0, wc, L"CInternalPropertyPageWnd", WS_CHILDWINDOW, *pRect, pParentWnd, 0)) {
 		return FALSE;
 	}
@@ -77,13 +76,13 @@ BOOL CInternalPropertyPageWnd::Create(IPropertyPageSite* pPageSite, LPCRECT pRec
 	if (!m_font.m_hObject) {
 		CString face;
 		WORD height;
-		extern BOOL AFXAPI AfxGetPropSheetFont(CString& strFace, WORD& wSize, BOOL bWizard); // yay
+		extern BOOL AFXAPI AfxGetPropSheetFont(CString& strFace, WORD& wSize, const BOOL bWizard); // yay
 		if (!AfxGetPropSheetFont(face, height, FALSE)) {
 			return FALSE;
 		}
 
-		LOGFONTW lf = { 0 };
-		wcscpy_s(lf.lfFaceName, face);
+		LOGFONTW lf { 0 };
+		::wcscpy_s(lf.lfFaceName, face);
 		lf.lfHeight = -PointsToPixels(height);
 		lf.lfWeight = FW_NORMAL;
 		lf.lfCharSet = DEFAULT_CHARSET;
@@ -92,19 +91,19 @@ BOOL CInternalPropertyPageWnd::Create(IPropertyPageSite* pPageSite, LPCRECT pRec
 		}
 
 		lf.lfHeight -= -1;
-		wcscpy_s(lf.lfFaceName, L"Lucida Console");
+		::wcscpy_s(lf.lfFaceName, L"Lucida Console");
 		if (!m_monospacefont.CreateFontIndirectW(&lf)) {
-			wcscpy_s(lf.lfFaceName, L"Courier New");
+			::wcscpy_s(lf.lfFaceName, L"Courier New");
 			if (!m_monospacefont.CreateFontIndirectW(&lf)) {
 				return FALSE;
 			}
 		}
 
-		HDC hDC = ::GetDC(nullptr);
-		HFONT hFontOld = (HFONT)SelectObject(hDC, m_font.m_hObject);
+		const HDC hDC{ ::GetDC(nullptr) };
+		const HFONT hFontOld{ reinterpret_cast<HFONT>(const_cast<void*>(static_cast<const void*>(::SelectObject(hDC, m_font.m_hObject)))) };
 		CSize size;
-		GetTextExtentPoint32W(hDC, L"x", 1, &size);
-		SelectObject(hDC, hFontOld);
+		::GetTextExtentPoint32W(hDC, L"x", 1, &size);
+		::SelectObject(hDC, hFontOld);
 		::ReleaseDC(nullptr, hDC);
 
 		m_fontheight = size.cy;
@@ -115,15 +114,14 @@ BOOL CInternalPropertyPageWnd::Create(IPropertyPageSite* pPageSite, LPCRECT pRec
 	return TRUE;
 }
 
-BOOL CInternalPropertyPageWnd::OnWndMsg(UINT message, WPARAM wParam, LPARAM lParam, LRESULT* pResult)
-{
-	if (message == WM_COMMAND || message == WM_HSCROLL || message == WM_VSCROLL) {
-		WORD notify = HIWORD(wParam);
+[[nodiscard]] BOOL CInternalPropertyPageWnd::OnWndMsg(const UINT message, const WPARAM wParam, const LPARAM lParam, LRESULT* const pResult){
+	if ((message == WM_COMMAND) || (message == WM_HSCROLL) || (message == WM_VSCROLL)) {
+		const WORD notify{ static_cast<WORD>(HIWORD(wParam)) };
 		// check only notifications that change the state of a control, otherwise false positives are possible.
-		if (notify == BN_CLICKED
-				|| notify == CBN_SELCHANGE
-				|| notify == EN_CHANGE
-				|| notify == CLBN_CHKCHANGE) {
+		if ((notify == BN_CLICKED)
+				|| (notify == CBN_SELCHANGE)
+				|| (notify == EN_CHANGE)
+				|| (notify == CLBN_CHKCHANGE)) {
 			SetDirty(true);
 		}
 	}
@@ -138,9 +136,9 @@ END_MESSAGE_MAP()
 // CInternalPropertyPage
 //
 
-CInternalPropertyPage::CInternalPropertyPage(LPUNKNOWN lpunk, HRESULT* phr)
-	: CUnknown(L"CInternalPropertyPage", lpunk)
-	, m_pWnd(nullptr)
+CInternalPropertyPage::CInternalPropertyPage(const LPUNKNOWN lpunk, HRESULT* const phr)
+	: CUnknown{L"CInternalPropertyPage", lpunk}
+	, m_pWnd{nullptr}
 {
 	if (phr) {
 		*phr = S_OK;
@@ -159,8 +157,7 @@ CInternalPropertyPage::~CInternalPropertyPage()
 	}
 }
 
-STDMETHODIMP CInternalPropertyPage::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CInternalPropertyPage::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	return
 		QI2(IPropertyPage)
 		__super::NonDelegatingQueryInterface(riid, ppv);
@@ -168,11 +165,10 @@ STDMETHODIMP CInternalPropertyPage::NonDelegatingQueryInterface(REFIID riid, voi
 
 // IPropertyPage
 
-STDMETHODIMP CInternalPropertyPage::SetPageSite(IPropertyPageSite* pPageSite)
-{
+[[nodiscard]] STDMETHODIMP CInternalPropertyPage::SetPageSite(IPropertyPageSite* const pPageSite) {
 	CAutoLock cAutoLock(this);
 
-	if (pPageSite && m_pPageSite || !pPageSite && !m_pPageSite) {
+	if ((pPageSite && m_pPageSite) || (!pPageSite && !m_pPageSite)) {
 		return E_UNEXPECTED;
 	}
 
@@ -181,15 +177,14 @@ STDMETHODIMP CInternalPropertyPage::SetPageSite(IPropertyPageSite* pPageSite)
 	return S_OK;
 }
 
-STDMETHODIMP CInternalPropertyPage::Activate(HWND hwndParent, LPCRECT pRect, BOOL fModal)
-{
+[[nodiscard]] STDMETHODIMP CInternalPropertyPage::Activate(const HWND hwndParent, const LPCRECT pRect, [[maybe_unused]] const BOOL fModal) {
 	AFX_MANAGE_STATE(AfxGetStaticModuleState());
 
 	CAutoLock cAutoLock(this);
 
 	CheckPointer(pRect, E_POINTER);
 
-	if (!m_pWnd || m_pWnd->m_hWnd || m_pUnks.empty()) {
+	if (!m_pWnd || (m_pWnd->m_hWnd) || m_pUnks.empty()) {
 		return E_UNEXPECTED;
 	}
 
@@ -208,13 +203,12 @@ STDMETHODIMP CInternalPropertyPage::Activate(HWND hwndParent, LPCRECT pRect, BOO
 	return S_OK;
 }
 
-STDMETHODIMP CInternalPropertyPage::Deactivate()
-{
+[[nodiscard]] STDMETHODIMP CInternalPropertyPage::Deactivate() {
 	AFX_MANAGE_STATE(AfxGetStaticModuleState());
 
 	CAutoLock cAutoLock(this);
 
-	if (!m_pWnd || !m_pWnd->m_hWnd) {
+	if (!m_pWnd || (!m_pWnd->m_hWnd)) {
 		return E_UNEXPECTED;
 	}
 
@@ -226,14 +220,13 @@ STDMETHODIMP CInternalPropertyPage::Deactivate()
 	return S_OK;
 }
 
-STDMETHODIMP CInternalPropertyPage::GetPageInfo(PROPPAGEINFO* pPageInfo)
-{
+[[nodiscard]] STDMETHODIMP CInternalPropertyPage::GetPageInfo(PROPPAGEINFO* const pPageInfo){
 	CAutoLock cAutoLock(this);
 
 	CheckPointer(pPageInfo, E_POINTER);
 
 	LPOLESTR pszTitle;
-	HRESULT hr = AMGetWideString(CStringW(GetWindowTitle()), &pszTitle);
+	const HRESULT hr{ static_cast<HRESULT>(AMGetWideString(CStringW(GetWindowTitle()), &pszTitle)) };
 	if (FAILED(hr)) {
 		return hr;
 	}
@@ -248,11 +241,10 @@ STDMETHODIMP CInternalPropertyPage::GetPageInfo(PROPPAGEINFO* pPageInfo)
 	return S_OK;
 }
 
-STDMETHODIMP CInternalPropertyPage::SetObjects(ULONG cObjects, LPUNKNOWN* ppUnk)
-{
+[[nodiscard]] STDMETHODIMP CInternalPropertyPage::SetObjects(const ULONG cObjects, LPUNKNOWN* const ppUnk){
 	CAutoLock cAutoLock(this);
 
-	if (cObjects && m_pWnd || !cObjects && !m_pWnd) {
+	if ((cObjects && m_pWnd) || (!cObjects && !m_pWnd)) {
 		return E_UNEXPECTED;
 	}
 
@@ -261,7 +253,7 @@ STDMETHODIMP CInternalPropertyPage::SetObjects(ULONG cObjects, LPUNKNOWN* ppUnk)
 	if (cObjects > 0) {
 		CheckPointer(ppUnk, E_POINTER);
 
-		for (ULONG i = 0; i < cObjects; i++) {
+		for (ULONG i{ 0U }; i < cObjects; ++i) {
 			m_pUnks.emplace_back(ppUnk[i]);
 		}
 
@@ -287,8 +279,7 @@ STDMETHODIMP CInternalPropertyPage::SetObjects(ULONG cObjects, LPUNKNOWN* ppUnk)
 	return S_OK;
 }
 
-STDMETHODIMP CInternalPropertyPage::Show(UINT nCmdShow)
-{
+[[nodiscard]] STDMETHODIMP CInternalPropertyPage::Show(const UINT nCmdShow) {
 	AFX_MANAGE_STATE(AfxGetStaticModuleState());
 
 	CAutoLock cAutoLock(this);
@@ -307,8 +298,7 @@ STDMETHODIMP CInternalPropertyPage::Show(UINT nCmdShow)
 	return S_OK;
 }
 
-STDMETHODIMP CInternalPropertyPage::Move(LPCRECT pRect)
-{
+[[nodiscard]] STDMETHODIMP CInternalPropertyPage::Move(const LPCRECT pRect) {
 	AFX_MANAGE_STATE(AfxGetStaticModuleState());
 
 	CAutoLock cAutoLock(this);
@@ -324,15 +314,13 @@ STDMETHODIMP CInternalPropertyPage::Move(LPCRECT pRect)
 	return S_OK;
 }
 
-STDMETHODIMP CInternalPropertyPage::IsPageDirty()
-{
+[[nodiscard]] STDMETHODIMP CInternalPropertyPage::IsPageDirty() {
 	CAutoLock cAutoLock(this);
 
 	return m_pWnd && m_pWnd->GetDirty() ? S_OK : S_FALSE;
 }
 
-STDMETHODIMP CInternalPropertyPage::Apply()
-{
+[[nodiscard]] STDMETHODIMP CInternalPropertyPage::Apply() {
 	AFX_MANAGE_STATE(AfxGetStaticModuleState());
 
 	CAutoLock cAutoLock(this);
@@ -341,22 +329,20 @@ STDMETHODIMP CInternalPropertyPage::Apply()
 		return E_UNEXPECTED;
 	}
 
-	if (m_pWnd->GetDirty() && m_pWnd->OnApply()) {
+	if ((m_pWnd->GetDirty()) && (m_pWnd->OnApply())) {
 		m_pWnd->SetDirty(false);
 	}
 
 	return S_OK;
 }
 
-STDMETHODIMP CInternalPropertyPage::Help(LPCWSTR lpszHelpDir)
-{
+[[nodiscard]] STDMETHODIMP CInternalPropertyPage::Help([[maybe_unused]] const LPCWSTR lpszHelpDir) {
 	CAutoLock cAutoLock(this);
 
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CInternalPropertyPage::TranslateAccelerator(LPMSG lpMsg)
-{
+[[nodiscard]] STDMETHODIMP CInternalPropertyPage::TranslateAccelerator([[maybe_unused]] const LPMSG lpMsg) {
 	CAutoLock cAutoLock(this);
 
 	return E_NOTIMPL;
@@ -370,7 +356,7 @@ std::map<CLSID, CString> CPinInfoWnd::m_CachedRegistryFilters;
 
 CPinInfoWnd::CPinInfoWnd()
 {
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	for (const auto& f : s.m_ExternalFilters) {
 		if (::PathFileExistsW(f->path)) {
@@ -395,22 +381,21 @@ bool CPinInfoWnd::OnConnect(const std::list<CComQIPtr<IUnknown, &IID_IUnknown>>&
 	return false;
 }
 
-void CPinInfoWnd::OnDisconnect()
-{
+void CPinInfoWnd::OnDisconnect() {
 	m_pBF.Release();
 }
 
 static WNDPROC OldControlProc;
 
-static LRESULT CALLBACK ControlProc(HWND control, UINT message, WPARAM wParam, LPARAM lParam)
+static LRESULT CALLBACK ControlProc(const HWND control, const UINT message, const WPARAM wParam, const LPARAM lParam)
 {
 	if (message == WM_KEYDOWN) {
 		if (LOWORD(wParam) == VK_ESCAPE) {
 			return 0;    // just ignore ESCAPE in edit control
 		}
-		if ((LOWORD(wParam)== 'A' || LOWORD(wParam) == 'a')
-				&&(GetKeyState(VK_CONTROL) < 0)) {
-			CEdit *pEdit = (CEdit*)CWnd::FromHandle(control);
+		if (((LOWORD(wParam)== 'A') || (LOWORD(wParam) == 'a'))
+				&&(::GetKeyState(VK_CONTROL) < 0)) {
+			CEdit *pEdit = reinterpret_cast<CEdit*>(const_cast<void*>(static_cast<const void*>(CWnd::FromHandle(control))));
 			pEdit->SetSel(0, pEdit->GetWindowTextLength(),TRUE);
 			return 0;
 		}
@@ -419,18 +404,17 @@ static LRESULT CALLBACK ControlProc(HWND control, UINT message, WPARAM wParam, L
 	return CallWindowProc(OldControlProc, control, message, wParam, lParam); // call edit control's own windowproc
 }
 
-bool CPinInfoWnd::OnActivate()
-{
-	DWORD dwStyle = WS_VISIBLE | WS_CHILD | WS_TABSTOP;
+[[nodiscard]] bool CPinInfoWnd::OnActivate() {
+	const DWORD dwStyle{ static_cast<DWORD>(WS_VISIBLE | WS_CHILD | WS_TABSTOP) };
 
-	CPoint p(ScaleX(10), ScaleY(10));
+	CPoint p{ScaleX(10), ScaleY(10)};
 
 	m_pin_static.Create(L"Pin:",
 						dwStyle,
-						CRect(p + CPoint(0, ScaleY(3)), CSize(ScaleX(30), m_fontheight)),
+						CRect(p + CPoint{0, ScaleY(3)}, CSize{ScaleX(30), m_fontheight}),
 						this);
 	m_pin_combo.Create(dwStyle | CBS_DROPDOWNLIST,
-					   CRect(p + CPoint(ScaleX(30), 0), CSize(ScaleX(500), ScaleY(200))),
+					   CRect(p + CPoint{ScaleX(30), 0}, CSize{ScaleX(500), ScaleY(200)}),
 					   this,
 					   IDC_PP_COMBO1);
 	BeginEnumPins(m_pBF, pEP, pPin) {
@@ -438,11 +422,11 @@ bool CPinInfoWnd::OnActivate()
 		if (FAILED(pPin->QueryPinInfo(&pi))) {
 			continue;
 		}
-		CString str = CString(pi.achName);
+		CString str{ CString(pi.achName) };
 		if (!str.Find(L"Apple")) {
 			str.Delete(0, 1);
 		}
-		CString dir = L"[?] ";
+		CString dir{ L"[?] " };
 		if (pi.dir == PINDIR_INPUT) {
 			dir = L"[IN] ";
 		} else if (pi.dir == PINDIR_OUTPUT) {
@@ -459,31 +443,29 @@ bool CPinInfoWnd::OnActivate()
 						 L"EDIT",
 						 L"",
 						 dwStyle | WS_BORDER | WS_VSCROLL | WS_HSCROLL | ES_MULTILINE | ES_AUTOHSCROLL | ES_READONLY,
-						 CRect(p, CSize(ScaleX(530), m_fontheight * 23)),
+						 CRect(p, CSize{ScaleX(530), m_fontheight * 23}),
 						 this,
 						 IDC_PP_EDIT1);
 	m_info_edit.SetLimitText(60000);
 
-	for (CWnd* pWnd = GetWindow(GW_CHILD); pWnd; pWnd = pWnd->GetNextWindow()) {
+	for (CWnd* pWnd{ GetWindow(GW_CHILD) }; pWnd; pWnd = pWnd->GetNextWindow()) {
 		pWnd->SetFont(&m_font, FALSE);
 	}
 
 	m_info_edit.SetFont(&m_monospacefont);
 
 	// subclass the edit control
-	OldControlProc = (WNDPROC)SetWindowLongPtrW(m_info_edit.m_hWnd, GWLP_WNDPROC, (LONG_PTR)ControlProc);
+	OldControlProc = reinterpret_cast<WNDPROC>(SetWindowLongPtrW(m_info_edit.m_hWnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(ControlProc)));
 
 	OnCbnSelchangeCombo1();
 
 	return true;
 }
 
-void CPinInfoWnd::OnDeactivate()
-{
+void CPinInfoWnd::OnDeactivate() {
 }
 
-bool CPinInfoWnd::OnApply()
-{
+[[nodiscard]] bool CPinInfoWnd::OnApply() {
 	OnDeactivate();
 
 	if (m_pBF) {
@@ -492,8 +474,7 @@ bool CPinInfoWnd::OnApply()
 	return true;
 }
 
-BOOL CPinInfoWnd::OnWndMsg(UINT message, WPARAM wParam, LPARAM lParam, LRESULT* pResult)
-{
+[[nodiscard]] BOOL CPinInfoWnd::OnWndMsg(const UINT message, const WPARAM wParam, const LPARAM lParam, LRESULT* const pResult){
 	if (message == WM_WINDOWPOSCHANGING) {
 		OnCbnSelchangeCombo1();
 	}
@@ -506,17 +487,16 @@ BEGIN_MESSAGE_MAP(CPinInfoWnd, CInternalPropertyPageWnd)
 	ON_CBN_SELCHANGE(IDC_PP_COMBO1, OnCbnSelchangeCombo1)
 END_MESSAGE_MAP()
 
-void CPinInfoWnd::OnCbnSelchangeCombo1()
-{
+void CPinInfoWnd::OnCbnSelchangeCombo1() {
 	m_info_edit.SetWindowTextW(L"");
 	CString infoStr;
 
-	int i = m_pin_combo.GetCurSel();
+	const int i{ static_cast<int>(m_pin_combo.GetCurSel()) };
 	if (i < 0) {
 		return;
 	}
 
-	CComPtr<IPin> pPin = (IPin*)m_pin_combo.GetItemDataPtr(i);
+	const CComPtr<IPin> pPin{ reinterpret_cast<IPin*>(const_cast<void*>(static_cast<const void*>(m_pin_combo.GetItemDataPtr(i)))) };
 	if (!pPin) {
 		return;
 	}
@@ -525,19 +505,19 @@ void CPinInfoWnd::OnCbnSelchangeCombo1()
 	if (SUCCEEDED (pPin->QueryPinInfo(&PinInfo))) {
 		FILTER_INFO FilterInfo;
 
-		if (SUCCEEDED (PinInfo.pFilter->QueryFilterInfo(&FilterInfo)) && FilterInfo.pGraph) {
+		if ((SUCCEEDED (PinInfo.pFilter->QueryFilterInfo(&FilterInfo))) && FilterInfo.pGraph) {
 			CString strName;
 
 			CLSID FilterClsid;
 			PinInfo.pFilter->GetClassID(&FilterClsid);
-			CString clsid = CStringFromGUID(FilterClsid);
+			const CString clsid{ CStringFromGUID(FilterClsid) };
 
-			WCHAR buff[MAX_PATH] = { 0 };
-			ULONG len = std::size(buff);
+			std::array<WCHAR, MAX_PATH> buff{};
+			ULONG len{ static_cast<ULONG>(std::size(buff)) };
 			CRegKey key;
-			if (ERROR_SUCCESS == key.Open (HKEY_CLASSES_ROOT, L"CLSID\\{083863F1-70DE-11D0-BD40-00A0C911CE86}\\Instance\\" + clsid, KEY_READ)
-					&& ERROR_SUCCESS == key.QueryStringValue(L"FriendlyName", buff, &len)) {
-				strName = CString(buff);
+			if ((ERROR_SUCCESS == key.Open (HKEY_CLASSES_ROOT, L"CLSID\\{083863F1-70DE-11D0-BD40-00A0C911CE86}\\Instance\\" + clsid, KEY_READ))
+					&& (ERROR_SUCCESS == key.QueryStringValue(L"FriendlyName", buff.data(), &len))) {
+				strName = CString(buff.data());
 				key.Close();
 			} else {
 				strName = FilterInfo.achName;
@@ -547,20 +527,20 @@ void CPinInfoWnd::OnCbnSelchangeCombo1()
 
 			{
 				CString module;
-				auto it = m_CachedRegistryFilters.find(FilterClsid);
+				const auto it{ m_CachedRegistryFilters.find(FilterClsid) };
 
-				if (it != m_CachedRegistryFilters.end() && ::PathFileExistsW((*it).second)) {
+				if ((it != m_CachedRegistryFilters.end()) && ::PathFileExistsW((*it).second)) {
 					module = (*it).second;
 				} else {
 					len = std::size(buff);
-					if (ERROR_SUCCESS == key.Open(HKEY_CLASSES_ROOT, L"CLSID\\" + clsid + L"\\InprocServer32", KEY_READ)
-							&& ERROR_SUCCESS == key.QueryStringValue(nullptr, buff, &len)
-							&& ::PathFileExistsW(buff)) {
-						module = CString(buff);
+					if ((ERROR_SUCCESS == key.Open(HKEY_CLASSES_ROOT, L"CLSID\\" + clsid + L"\\InprocServer32", KEY_READ))
+							&& (ERROR_SUCCESS == key.QueryStringValue(nullptr, buff.data(), &len))
+							&& ::PathFileExistsW(buff.data())) {
+						module = CString(buff.data());
 						m_CachedRegistryFilters[FilterClsid] = module;
 						key.Close();
 					} else {
-						auto it2 = m_CachedExternalFilters.find(FilterClsid);
+						const auto it2{ m_CachedExternalFilters.find(FilterClsid) };
 						if (it2 != m_CachedExternalFilters.end()) {
 							module = (*it2).second;;
 						}
@@ -580,7 +560,7 @@ void CPinInfoWnd::OnCbnSelchangeCombo1()
 	CMediaTypeEx cmt;
 
 	CComPtr<IPin> pPinTo;
-	if (SUCCEEDED(pPin->ConnectedTo(&pPinTo)) && pPinTo) {
+	if ((SUCCEEDED(pPin->ConnectedTo(&pPinTo))) && pPinTo) {
 		infoStr.AppendFormat(L"- Connected to:\r\n\r\nCLSID: %s\r\nFilter: %s\r\nPin: %s\r\n\r\n",
 				   CString(CStringFromGUID(GetCLSID(pPinTo))),
 				   CString(GetFilterName(GetFilterFromPin(pPinTo))),
@@ -599,14 +579,14 @@ void CPinInfoWnd::OnCbnSelchangeCombo1()
 		infoStr.Append(L"- Not connected\r\n\r\n");
 	}
 
-	int iMT = 0;
+	int iMT{ 0 };
 
 	BeginEnumMediaTypes(pPin, pEMT, pmt) {
 		CMediaTypeEx mt(*pmt);
 
 		infoStr.AppendFormat(L"- Enumerated media type %d:\r\n\r\n", iMT++);
 
-		if (cmt.majortype != GUID_NULL && mt == cmt) {
+		if ((cmt.majortype != GUID_NULL) && (mt == cmt)) {
 			infoStr.AppendFormat(L"Set as the current media type\r\n\r\n");
 		} else {
 			std::list<CString> sl;

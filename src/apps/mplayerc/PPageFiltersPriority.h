@@ -33,19 +33,19 @@ private:
 	std::list<CLSID> m_ExtSrcFilters;
 
 public:
-	CPPageFiltersPriority();
+	explicit CPPageFiltersPriority();
 	virtual ~CPPageFiltersPriority();
 
 	enum { IDD = IDD_PPAGEFILTERSPRIORITY };
 
 	CComboBox m_HTTP, m_UDP, m_AVI, m_MKV, m_MPEGTS, m_MPEG, m_MP4, m_FLV, m_WMV;
 
-	afx_msg void OnShowWindow(BOOL bShow, UINT nStatus);
+	afx_msg void OnShowWindow(const BOOL bShow, const UINT nStatus);
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL OnInitDialog();
-	virtual BOOL OnApply();
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL OnInitDialog();
+	[[nodiscard]] virtual BOOL OnApply();
 
 	DECLARE_MESSAGE_MAP()
 

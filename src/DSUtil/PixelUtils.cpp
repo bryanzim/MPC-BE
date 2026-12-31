@@ -19,141 +19,150 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cmath>
+#include <cstdint>
+#include <cstddef>
+
 #include "PixelUtils_AviSynth.h"
 #include "PixelUtils_VirtualDub.h"
 #include "PixelUtils.h"
 
 #include "pixconv/yuv420_nv12_unscaled.h"
 
-void CopyPlane(const UINT lines, BYTE* dst, UINT dst_pitch, const BYTE* src, int src_pitch)
-{
+void CopyPlane(const UINT lines, BYTE* const dst, const UINT dst_pitch, const BYTE* const src, const int src_pitch){
 	if (dst_pitch == src_pitch) {
-		memcpy(dst, src, dst_pitch * lines);
+		std::memcpy(dst, src, dst_pitch * lines);
 		return;
 	}
 
-	const UINT linesize = std::min<UINT>(abs(src_pitch), dst_pitch);
+	const UINT linesize{ static_cast<UINT>(std::min<UINT>(std::abs(src_pitch), dst_pitch)) };
 
-	for (UINT y = 0; y < lines; ++y) {
-		memcpy(dst, src, linesize);
-		src += src_pitch;
-		dst += dst_pitch;
+	BYTE* dstPtr{ dst };
+	const BYTE* srcPtr{ src };
+	for (UINT y{ 0U }; y < lines; ++y) {
+		std::memcpy(dstPtr, srcPtr, linesize);
+		srcPtr += src_pitch;
+		dstPtr += dst_pitch;
 	}
 }
 
-void CopyYUV420P(UINT h, BYTE* dst, UINT dst_pitch, const BYTE* const src[3], UINT src_pitch)
+void CopyYUV420P(const UINT h, BYTE* const dst, const UINT dst_pitch, const BYTE* const src[3], const UINT src_pitch)
 {
 	CopyPlane(h, dst, dst_pitch, src[0], src_pitch); // Y
-	dst += dst_pitch * h;
+	BYTE* dstPtr{ dst + (dst_pitch * h) };
 
-	h /= 2;
-	src_pitch /= 2;
-	dst_pitch /= 2;
+	const UINT chromaH{ h / 2 };
+	const UINT chromaSrcPitch{ src_pitch / 2 };
+	const UINT chromaDstPitch{ dst_pitch / 2 };
 
-	CopyPlane(h, dst, dst_pitch, src[1], src_pitch);
-	dst += dst_pitch * h;
+	CopyPlane(chromaH, dstPtr, chromaDstPitch, src[1], chromaSrcPitch);
+	dstPtr += chromaDstPitch * chromaH;
 
-	CopyPlane(h, dst, dst_pitch, src[2], src_pitch);
+	CopyPlane(chromaH, dstPtr, chromaDstPitch, src[2], chromaSrcPitch);
 }
 
-void CopyYUV420PSwapUV(UINT h, BYTE* dst, UINT dst_pitch, const BYTE* const src[3], UINT src_pitch)
+void CopyYUV420PSwapUV(const UINT h, BYTE* const dst, const UINT dst_pitch, const BYTE* const src[3], const UINT src_pitch)
 {
 	CopyPlane(h, dst, dst_pitch, src[0], src_pitch); // Y
-	dst += dst_pitch * h;
+	BYTE* dstPtr{ dst + (dst_pitch * h) };
 
-	h /= 2;
-	src_pitch /= 2;
-	dst_pitch /= 2;
+	const UINT chromaH{ h / 2 };
+	const UINT chromaSrcPitch{ src_pitch / 2 };
+	const UINT chromaDstPitch{ dst_pitch / 2 };
 
-	CopyPlane(h, dst, dst_pitch, src[2], src_pitch);
-	dst += dst_pitch * h;
+	CopyPlane(chromaH, dstPtr, chromaDstPitch, src[2], chromaSrcPitch);
+	dstPtr += chromaDstPitch * chromaH;
 
-	CopyPlane(h, dst, dst_pitch, src[1], src_pitch);
+	CopyPlane(chromaH, dstPtr, chromaDstPitch, src[1], chromaSrcPitch);
 }
 
-void CopyYUV420PtoNV12(UINT w, UINT h, BYTE* dst, UINT dst_pitch, const BYTE* const src[3], UINT src_pitch)
+void CopyYUV420PtoNV12(const UINT w, const UINT h, BYTE* const dst, const UINT dst_pitch, const BYTE* const src[3], const UINT src_pitch)
 {
 	if (!(dst_pitch % 32) && !(src_pitch % 16)) {
-		const ptrdiff_t srcStride[3] = { src_pitch, src_pitch / 2, src_pitch / 2 };
-		uint8_t* dstData[2]          = { dst, dst + dst_pitch * h };
-		const ptrdiff_t dstStride[2] = { dst_pitch, dst_pitch };
+		const std::array<std::ptrdiff_t, 3U> srcStride{ src_pitch, src_pitch / 2, src_pitch / 2 };
+		std::array<std::uint8_t*, 2U> dstData{ dst, dst + (dst_pitch * h) };
+		const std::array<std::ptrdiff_t, 2U> dstStride{ dst_pitch, dst_pitch };
 
-		convert_yuv420_nv12(src, srcStride, dstData, w, h, dstStride);
+		convert_yuv420_nv12(src, srcStride.data(), dstData.data(), w, h, dstStride.data());
 
 		return;
 	}
 
 	CopyPlane(h, dst, dst_pitch, src[0], src_pitch); // Y
 
-	dst += dst_pitch * h;
-	h /= 2;
-	src_pitch /= 2;
-	const UINT linesize = std::min(src_pitch, dst_pitch);
+	BYTE* dstPtr{ dst + (dst_pitch * h) };
+	const UINT chromaH{ h / 2 };
+	const UINT chromaSrcPitch{ src_pitch / 2 };
+	const UINT linesize{ static_cast<UINT>(std::min(chromaSrcPitch, dst_pitch)) };
 
-	const BYTE* srcU = src[1];
-	const BYTE* srcV = src[2];
+	const BYTE* srcU{ src[1] };
+	const BYTE* srcV{ src[2] };
 
-	for (UINT y = 0; y < h; ++y) {
-		for (UINT x = 0; x < linesize; ++x) {
-			dst[2 * x + 0] = srcU[x];
-			dst[2 * x + 1] = srcV[x];
+	for (UINT y{ 0U }; y < chromaH; ++y) {
+		for (UINT x{ 0U }; x < linesize; ++x) {
+			dstPtr[(2 * x) + 0] = srcU[x];
+			dstPtr[(2 * x) + 1] = srcV[x];
 		}
-		dst += dst_pitch;
-		srcU += src_pitch;
-		srcV += src_pitch;
+		dstPtr += dst_pitch;
+		srcU += chromaSrcPitch;
+		srcV += chromaSrcPitch;
 	}
 }
 
-void ConvertYUV420PtoYUY2(UINT h, BYTE* dst, UINT dst_pitch, const BYTE* const src[3], UINT src_pitch, const bool bInterlaced)
+void ConvertYUV420PtoYUY2(const UINT h, BYTE* const dst, const UINT dst_pitch, const BYTE* const src[3], const UINT src_pitch, const bool bInterlaced)
 {
-	const int src_pitch_uv = src_pitch / 2;
+	const int src_pitch_uv{ static_cast<int>(src_pitch / 2) };
 
 	convert_yuv420p_to_yuy2(src[0], src[1], src[2], src_pitch, src_pitch, src_pitch_uv, dst, dst_pitch, h, bInterlaced);
 }
 
-void BlendPlane(BYTE* dst, BYTE* src, UINT w, UINT h, UINT dstpitch, UINT srcpitch)
-{
+void BlendPlane(BYTE* const dst, BYTE* const src, const UINT w, const UINT h, const UINT dstpitch, const UINT srcpitch){
 	BlendPlane(dst, dstpitch, src, srcpitch, w, h);
 }
 
-void CopyOddLines(UINT h, BYTE* dst, UINT dst_pitch, BYTE* src, UINT src_pitch)
-{
-	const UINT linesize = std::min(src_pitch, dst_pitch);
+void CopyOddLines(const UINT h, BYTE* const dst, const UINT dst_pitch, BYTE* const src, const UINT src_pitch){
+	UINT lines{ h };
+	UINT dstPitch{ dst_pitch };
+	UINT srcPitch{ src_pitch };
+	const UINT linesize{ static_cast<UINT>(std::min(srcPitch, dstPitch)) };
 
-	h /= 2;
-	src_pitch *= 2;
-	dst_pitch *= 2;
+	lines /= 2;
+	srcPitch *= 2;
+	dstPitch *= 2;
 
-	for (UINT y = 0; y < h; ++y) {
-		memcpy(dst, src, linesize);
-		src += src_pitch;
-		dst += dst_pitch;
+	BYTE* dstPtr{ dst };
+	BYTE* srcPtr{ src };
+	for (UINT y{ 0U }; y < lines; ++y) {
+		std::memcpy(dstPtr, srcPtr, linesize);
+		srcPtr += srcPitch;
+		dstPtr += dstPitch;
 	}
 }
 
-void AvgLines8_(BYTE* dst, DWORD h, DWORD pitch)
-{
-	if(h <= 1) return;
+void AvgLines8_(BYTE* const dst, const DWORD h, const DWORD pitch){
+	if(h <= 1) { return; }
 
-	BYTE* s = dst;
-	BYTE* d = dst + (h-2)*pitch;
+	BYTE* s{ dst };
+	BYTE* const d{ dst + ((h - 2) * pitch) };
 
 	for(; s < d; s += pitch*2) {
-		BYTE* tmp = s;
+		BYTE* tmp{ s };
 
-		for(int i = pitch; i--; tmp++) {
+		for (int i{ static_cast<int>(pitch) }; --i; ++tmp) {
 				tmp[pitch] = (tmp[0] + tmp[pitch<<1] + 1) >> 1;
 		}
 	}
 
 	if(!(h&1)) {
-		dst += (h-2)*pitch;
-		memcpy(dst + pitch, dst, pitch);
+		BYTE* const dstPtr{ dst + ((h - 2) * pitch) };
+		std::memcpy(dstPtr + pitch, dstPtr, pitch);
 	}
 }
 
-void BobPlane(BYTE* dst, BYTE* src, UINT w, UINT h, UINT dstpitch, UINT srcpitch, bool topfield)
-{
+void BobPlane(BYTE* const dst, BYTE* const src, [[maybe_unused]] const UINT w, const UINT h, const UINT dstpitch, const UINT srcpitch, const bool topfield){
 	if(topfield) {
 		CopyOddLines(h, dst, dstpitch, src, srcpitch);
 		AvgLines8_(dst, h, dstpitch);

@@ -19,14 +19,15 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
 #include "CUE.h"
 #include "text.h"
 
-CString GetCUECommand(CString& ln)
-{
+[[nodiscard]] CString GetCUECommand(CString& ln) {
 	CString c;
 	ln.Trim();
-	int i = ln.Find(' ');
+	const int i{ static_cast<int>(ln.Find(' ')) };
 	if (i < 0) {
 		c = ln;
 		ln.Empty();
@@ -40,7 +41,7 @@ CString GetCUECommand(CString& ln)
 
 void MakeCUETitle(CString &Title, const CString& title, const CString& performer, const UINT trackNum/* = UINT_MAX*/)
 {
-	if (performer.GetLength() > 0 && title.GetLength() > 0) {
+	if ((performer.GetLength() > 0) && (title.GetLength() > 0)) {
 		Title.Format(L"%02u. %s - %s", trackNum, performer, title);
 	} else if (performer.GetLength() > 0) {
 		Title.Format(L"%02u. %s", trackNum, performer);
@@ -48,16 +49,16 @@ void MakeCUETitle(CString &Title, const CString& title, const CString& performer
 		Title.Format(L"%02u. %s", trackNum, title);
 	}
 
-	if (trackNum == UINT_MAX && Title.GetLength() > 0) {
+	if ((trackNum == UINT_MAX) && (Title.GetLength() > 0)) {
 		Title.Delete(0, Title.Find('.') + 2);
 	}
 }
 
 bool ParseCUESheet(const CString& cueData, std::list<Chapters>& ChaptersList, CString& Title, CString& Performer)
 {
-	bool bAudioTrack = false;
-	int track_no = -1, /*index, */index_cnt = 0;
-	REFERENCE_TIME rt = _I64_MIN;
+	bool bAudioTrack{ false };
+	int track_no{ -1 }, index_cnt{ 0 };
+	REFERENCE_TIME rt{ _I64_MIN };
 	CString TrackTitle;
 	CString title, performer;
 
@@ -67,17 +68,17 @@ bool ParseCUESheet(const CString& cueData, std::list<Chapters>& ChaptersList, CS
 	std::list<CString> cuelines;
 	Explode(cueData, cuelines, L'\n');
 
-	if (cuelines.size() <= 1) {
+	if (cuelines.size() <= 1U) {
 		return false;
 	}
 
 	for (CString cueLine : cuelines) {
 		cueLine.Trim();
 
-		CString cmd = GetCUECommand(cueLine);
+		const CString cmd{ GetCUECommand(cueLine) };
 
 		if (cmd == L"TRACK") {
-			if (rt != _I64_MIN && track_no != -1 && index_cnt) {
+			if ((rt != _I64_MIN) && (track_no != -1) && index_cnt) {
 				MakeCUETitle(TrackTitle, title, performer, track_no);
 				if (!TrackTitle.IsEmpty()) {
 					ChaptersList.emplace_back(TrackTitle, rt);
@@ -86,9 +87,9 @@ bool ParseCUESheet(const CString& cueData, std::list<Chapters>& ChaptersList, CS
 			rt = _I64_MIN;
 			index_cnt = 0;
 
-			WCHAR type[256] = {};
-			swscanf_s(cueLine, L"%d %s", &track_no, type, (unsigned)std::size(type));
-			bAudioTrack = (wcscmp(type, L"AUDIO") == 0);
+			std::array<WCHAR, 256U> type{};
+			::swscanf_s(cueLine, L"%d %s", &track_no, type.data(), static_cast<unsigned>(std::size(type)));
+			bAudioTrack = (std::wcscmp(type.data(), L"AUDIO") == 0);
 			TrackTitle.Format(L"Track %02d", track_no);
 		} else if (cmd == L"TITLE") {
 			cueLine.Trim(L" \"");
@@ -106,17 +107,17 @@ bool ParseCUESheet(const CString& cueData, std::list<Chapters>& ChaptersList, CS
 			}
 		} else if (cmd == L"INDEX") {
 			unsigned mm, ss, ff;
-			if (3 == swscanf_s(cueLine, L"01 %u:%u:%u", &mm, &ss, &ff)) {
+			if (3 == ::swscanf_s(cueLine, L"01 %u:%u:%u", &mm, &ss, &ff)) {
 				// "INDEX 01" is required and denotes the start of the track
 				if (bAudioTrack) {
-					index_cnt++;
+					++index_cnt;
 					rt = UNITS * (mm*60 + ss) + UNITS * ff / 75;
 				}
 			}
 		}
 	}
 
-	if (rt != _I64_MAX && track_no != -1 && index_cnt) {
+	if ((rt != _I64_MAX) && (track_no != -1) && index_cnt) {
 		MakeCUETitle(TrackTitle, title, performer, track_no);
 		if (!TrackTitle.IsEmpty()) {
 			ChaptersList.emplace_back(TrackTitle, rt);

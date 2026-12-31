@@ -32,11 +32,11 @@ DECLARE_INTERFACE_IID_(ISubRender11Callback, IUnknown, "1B430F17-4CB2-4C6B-A850-
 
 	// destination video rectangle, will be inside (0, 0)-(width, height)
 	// width,height is the size of the entire output window
-	STDMETHOD(Render11)(REFERENCE_TIME rtStart, REFERENCE_TIME rtStop,
-						REFERENCE_TIME avgTimePerFrame, RECT croppedVideoRect,
-						RECT originalVideoRect, RECT viewportRect,
+	STDMETHOD(Render11)(const REFERENCE_TIME rtStart, const REFERENCE_TIME rtStop,
+						const REFERENCE_TIME avgTimePerFrame, const RECT croppedVideoRect,
+						const RECT originalVideoRect, const RECT viewportRect,
 						const double videoStretchFactor = 1.0,
-						int xOffsetInPixels = 0, DWORD flags = 0) PURE;
+						const int xOffsetInPixels = 0, const DWORD flags = 0U) PURE;
 };
 
 DECLARE_INTERFACE_IID_(ISubRender11, IUnknown, "524FA4AC-35CF-402B-9015-300FBC432563")

@@ -21,6 +21,10 @@
 
 #pragma once
 
+#include <array>
+#include <cstring>
+
+
 #include "SettingsDefines.h"
 #include "FakeFilterMapper2.h"
 #include "FilterEnum.h"
@@ -33,7 +37,7 @@
 
 #include "DSUtil/std_helper.h"
 
-constexpr auto EXTENDED_PATH_PREFIX = LR"(\\?\)";
+constexpr auto EXTENDED_PATH_PREFIX{ LR"(\\?\)" };
 
 // flags for CAppSettings::nCS
 #define CS_NONE			0
@@ -43,43 +47,43 @@ constexpr auto EXTENDED_PATH_PREFIX = LR"(\\?\)";
 #define CS_STATSBAR		(1 << 3)
 #define CS_STATUSBAR	(1 << 4)
 
-constexpr auto CLSW_NONE               = 0ull;
-constexpr auto CLSW_OPEN               = 1ull;
-constexpr auto CLSW_PLAY               = (CLSW_OPEN << 1);
-constexpr auto CLSW_CLOSE              = (CLSW_PLAY << 1);
-constexpr auto CLSW_STANDBY            = (CLSW_CLOSE << 1);
-constexpr auto CLSW_HIBERNATE          = (CLSW_STANDBY << 1);
-constexpr auto CLSW_SHUTDOWN           = (CLSW_HIBERNATE << 1);
-constexpr auto CLSW_LOGOFF             = (CLSW_SHUTDOWN << 1);
-constexpr auto CLSW_LOCK               = (CLSW_LOGOFF << 1);
-constexpr auto CLSW_AFTERPLAYBACK_MASK = (CLSW_CLOSE | CLSW_STANDBY | CLSW_SHUTDOWN | CLSW_HIBERNATE | CLSW_LOGOFF | CLSW_LOCK);
-constexpr auto CLSW_FULLSCREEN         = (CLSW_LOCK << 1);
-constexpr auto CLSW_NEW                = (CLSW_FULLSCREEN << 1);
-constexpr auto CLSW_HELP               = (CLSW_NEW << 1);
-constexpr auto CLSW_DVD                = (CLSW_HELP << 1);
-constexpr auto CLSW_CD                 = (CLSW_DVD << 1);
-constexpr auto CLSW_ADD                = (CLSW_CD << 1);
-constexpr auto CLSW_MINIMIZED          = (CLSW_ADD << 1);
-constexpr auto CLSW_CLIPBOARD          = (CLSW_MINIMIZED << 1);
+constexpr auto CLSW_NONE{ 0ull };
+constexpr auto CLSW_OPEN{ 1ull };
+constexpr auto CLSW_PLAY{ (CLSW_OPEN << 1) };
+constexpr auto CLSW_CLOSE{ (CLSW_PLAY << 1) };
+constexpr auto CLSW_STANDBY{ (CLSW_CLOSE << 1) };
+constexpr auto CLSW_HIBERNATE{ (CLSW_STANDBY << 1) };
+constexpr auto CLSW_SHUTDOWN{ (CLSW_HIBERNATE << 1) };
+constexpr auto CLSW_LOGOFF{ (CLSW_SHUTDOWN << 1) };
+constexpr auto CLSW_LOCK{ (CLSW_LOGOFF << 1) };
+constexpr auto CLSW_AFTERPLAYBACK_MASK{ (CLSW_CLOSE | CLSW_STANDBY | CLSW_SHUTDOWN | CLSW_HIBERNATE | CLSW_LOGOFF | CLSW_LOCK) };
+constexpr auto CLSW_FULLSCREEN{ (CLSW_LOCK << 1) };
+constexpr auto CLSW_NEW{ (CLSW_FULLSCREEN << 1) };
+constexpr auto CLSW_HELP{ (CLSW_NEW << 1) };
+constexpr auto CLSW_DVD{ (CLSW_HELP << 1) };
+constexpr auto CLSW_CD{ (CLSW_DVD << 1) };
+constexpr auto CLSW_ADD{ (CLSW_CD << 1) };
+constexpr auto CLSW_MINIMIZED{ (CLSW_ADD << 1) };
+constexpr auto CLSW_CLIPBOARD{ (CLSW_MINIMIZED << 1) };
 
-constexpr auto CLSW_REGEXTVID          = (CLSW_CLIPBOARD << 1);
-constexpr auto CLSW_REGEXTAUD          = (CLSW_REGEXTVID << 1);
-constexpr auto CLSW_REGEXTPL           = (CLSW_REGEXTAUD << 1);
-constexpr auto CLSW_UNREGEXT           = (CLSW_REGEXTPL << 1);
+constexpr auto CLSW_REGEXTVID{ (CLSW_CLIPBOARD << 1) };
+constexpr auto CLSW_REGEXTAUD{ (CLSW_REGEXTVID << 1) };
+constexpr auto CLSW_REGEXTPL{ (CLSW_REGEXTAUD << 1) };
+constexpr auto CLSW_UNREGEXT{ (CLSW_REGEXTPL << 1) };
 
-constexpr auto CLSW_STARTVALID         = (CLSW_UNREGEXT << 1);
-constexpr auto CLSW_NOFOCUS            = (CLSW_STARTVALID << 1);
-constexpr auto CLSW_FIXEDSIZE          = (CLSW_NOFOCUS << 1);
-constexpr auto CLSW_MONITOR            = (CLSW_FIXEDSIZE << 1);
-constexpr auto CLSW_D3DFULLSCREEN      = (CLSW_MONITOR << 1);
-constexpr auto CLSW_ADMINOPTION        = (CLSW_D3DFULLSCREEN << 1);
-constexpr auto CLSW_SLAVE              = (CLSW_ADMINOPTION << 1);
-constexpr auto CLSW_AUDIORENDERER      = (CLSW_SLAVE << 1);
-constexpr auto CLSW_RESET              = (CLSW_AUDIORENDERER << 1);
-constexpr auto CLSW_RANDOMIZE          = (CLSW_RESET << 1);
-constexpr auto CLSW_VOLUME             = (CLSW_RANDOMIZE << 1);
-constexpr auto CLSW_DEVICE             = (CLSW_VOLUME << 1);
-constexpr auto CLSW_UNRECOGNIZEDSWITCH = (CLSW_DEVICE << 1);
+constexpr auto CLSW_STARTVALID{ (CLSW_UNREGEXT << 1) };
+constexpr auto CLSW_NOFOCUS{ (CLSW_STARTVALID << 1) };
+constexpr auto CLSW_FIXEDSIZE{ (CLSW_NOFOCUS << 1) };
+constexpr auto CLSW_MONITOR{ (CLSW_FIXEDSIZE << 1) };
+constexpr auto CLSW_D3DFULLSCREEN{ (CLSW_MONITOR << 1) };
+constexpr auto CLSW_ADMINOPTION{ (CLSW_D3DFULLSCREEN << 1) };
+constexpr auto CLSW_SLAVE{ (CLSW_ADMINOPTION << 1) };
+constexpr auto CLSW_AUDIORENDERER{ (CLSW_SLAVE << 1) };
+constexpr auto CLSW_RESET{ (CLSW_AUDIORENDERER << 1) };
+constexpr auto CLSW_RANDOMIZE{ (CLSW_RESET << 1) };
+constexpr auto CLSW_VOLUME{ (CLSW_RANDOMIZE << 1) };
+constexpr auto CLSW_DEVICE{ (CLSW_VOLUME << 1) };
+constexpr auto CLSW_UNRECOGNIZEDSWITCH{ (CLSW_DEVICE << 1) };
 
 #define APP_RECENTFILES_MIN		5
 #define APP_RECENTFILES_DEF		20
@@ -232,29 +236,29 @@ struct ShaderC {
 	CString   label;
 	CString   profile;
 	CString   srcdata;
-	ULONGLONG length = 0;
-	FILETIME  ftwrite = {0,0};
+	ULONGLONG length{ 0U };
+	FILETIME  ftwrite {0,0};
 
-	bool Match(LPCWSTR _label, const bool _bD3D11) const {
-		return (label.CompareNoCase(_label) == 0 && (_bD3D11 == (profile == "ps_4_0")));
+	[[nodiscard]] bool Match(const LPCWSTR _label, const bool _bD3D11) const   {
+		return ((label.CompareNoCase(_label) == 0) && (_bD3D11 == (profile == "ps_4_0")));
 	}
 };
 
 #pragma pack(push, 1)
 
 struct dispmode {
-	bool bValid = false;
-	CSize size = 0;
-	int bpp = 0;
-	int freq = 0;
-	DWORD dmDisplayFlags = 0;
+	bool bValid{ false };
+	CSize size{ 0 };
+	int bpp{ 0 };
+	int freq{ 0 };
+	DWORD dmDisplayFlags{ 0U };
 
 	bool operator == (const dispmode& dm) const {
-		return (bValid == dm.bValid && size == dm.size && bpp == dm.bpp && freq == dm.freq && dmDisplayFlags == dm.dmDisplayFlags);
+		return ((bValid == dm.bValid) && (size == dm.size) && (bpp == dm.bpp) && (freq == dm.freq) && (dmDisplayFlags == dm.dmDisplayFlags));
 	};
 
 	bool operator < (const dispmode& dm) const {
-		bool bRet = false;
+		bool bRet{ false };
 
 		// Ignore bValid when sorting
 		if (size.cx < dm.size.cx) {
@@ -280,14 +284,14 @@ struct dispmode {
 };
 
 struct fpsmode {
-	double vfr_from = 0.000;
-	double vfr_to = 0.000;
-	bool bChecked = false;
+	double vfr_from{ 0.000 };
+	double vfr_to{ 0.000 };
+	bool bChecked{ false };
 	dispmode dmFSRes;
-	bool bValid = false;
+	bool bValid{ false };
 
 	void Empty() {
-		memset(this, 0, sizeof(*this));
+		std::memset(this, 0, sizeof(*this));
 	}
 };
 
@@ -331,15 +335,15 @@ public:
 	CStringA rmcmd;
 	int rmrepcnt;
 
-	wmcmd(WORD cmd = 0) {
+	explicit wmcmd(const WORD cmd = 0U) {
 		this->cmd = cmd;
 	}
 
-	wmcmd(WORD cmd,  DWORD dwname,
-		WORD key = 0, BYTE fVirt = 0,
-		UINT appcmd = 0,
-		UINT mouse = NONE, UINT mouseFS = NONE,
-		LPCSTR rmcmd = "", int rmrepcnt = 5)
+	wmcmd(const WORD cmd,  const DWORD dwname,
+		const WORD key = 0U, const BYTE fVirt = 0U,
+		const UINT appcmd = 0U,
+		const UINT mouse = NONE, const UINT mouseFS = NONE,
+		const LPCSTR rmcmd = "", const int rmrepcnt = 5)
 	{
 		this->cmd      = cmd;
 		this->key      = key;
@@ -354,15 +358,15 @@ public:
 	}
 
 	bool operator == (const wmcmd& wc) const {
-		return(cmd > 0 && cmd == wc.cmd);
+		return((cmd > 0) && (cmd == wc.cmd));
 	}
 
-	CString GetName() const {
+	[[nodiscard]] CString GetName() const   {
 		return ResStr (dwname);
 	}
 
 	void Restore() {
-		*(ACCEL*)this = backup_accel;
+		*reinterpret_cast<ACCEL*>(const_cast<void*>(static_cast<const void*>(this))) = backup_accel;
 		appcmd  = backup_appcmd;
 		mouse   = backup_mouse;
 		mouseFS = backup_mouseFS;
@@ -370,13 +374,13 @@ public:
 		rmrepcnt = 5;
 	}
 
-	bool IsModified() const {
-		return (memcmp((const ACCEL*)this, &backup_accel, sizeof(ACCEL))
-			|| appcmd  != backup_appcmd
-			|| mouse   != backup_mouse
-			|| mouseFS != backup_mouseFS
+	[[nodiscard]] bool IsModified() const   {
+		return ((std::memcmp(reinterpret_cast<const ACCEL*>(const_cast<void*>(static_cast<const void*>(this))), &backup_accel, sizeof(ACCEL)))
+			|| (appcmd  != backup_appcmd)
+			|| (mouse   != backup_mouse)
+			|| (mouseFS != backup_mouseFS)
 			|| !rmcmd.IsEmpty()
-			|| rmrepcnt != 5);
+			|| (rmrepcnt != 5));
 	}
 };
 
@@ -384,33 +388,33 @@ class CRemoteCtrlClient : public CAsyncSocket
 {
 protected:
 	CCritSec m_csLock;
-	CWnd* m_pWnd = nullptr;
+	CWnd* m_pWnd{ nullptr };
 	enum {DISCONNECTED, CONNECTED, CONNECTING} m_nStatus = DISCONNECTED;
 	CString m_addr;
 
-	virtual void OnConnect(int nErrorCode);
-	virtual void OnClose(int nErrorCode);
-	virtual void OnReceive(int nErrorCode);
+	virtual void OnConnect(const int nErrorCode);
+	virtual void OnClose(const int nErrorCode);
+	virtual void OnReceive(const int nErrorCode);
 
-	virtual void OnCommand(CStringA str) PURE;
+	virtual void OnCommand(const CStringA str) PURE;
 
-	void ExecuteCommand(CStringA cmd, int repcnt);
+	void ExecuteCommand(const CStringA cmd, const int repcnt);
 
 public:
-	CRemoteCtrlClient();
-	void SetHWND(HWND hWnd);
-	void Connect(CString addr);
+	explicit CRemoteCtrlClient();
+	void SetHWND(const HWND hWnd);
+	void Connect(const CString addr);
 	void DisConnect();
-	int GetStatus() const { return(m_nStatus); }
+	[[nodiscard]] int GetStatus() const   { return(m_nStatus); }
 };
 
 class CWinLircClient : public CRemoteCtrlClient
 {
 protected:
-	virtual void OnCommand(CStringA str);
+	virtual void OnCommand(const CStringA str);
 
 public:
-	CWinLircClient();
+	explicit CWinLircClient();
 };
 
 
@@ -418,11 +422,11 @@ class CFiltersPrioritySettings {
 public:
 	std::map<CString, CLSID> values;
 
-	CFiltersPrioritySettings() {
+	explicit CFiltersPrioritySettings() {
 		SetDefault();
 	}
 	void SetDefault() {
-		static LPCWSTR formats[] = {L"http", L"udp", L"avi", L"mkv", L"mpegts", L"mpeg", L"mp4", L"flv", L"wmv"};
+		static const std::array<LPCWSTR, 9U> formats{L"http", L"udp", L"avi", L"mkv", L"mpegts", L"mpeg", L"mp4", L"flv", L"wmv"};
 
 		values.clear();
 		for (const auto& format : formats) {
@@ -434,7 +438,7 @@ public:
 	void SaveSettings();
 };
 
-typedef std::list<CString> cmdLine;
+using cmdLine = std::list<CString>;
 
 #define MaxFullScreenModes 30
 #define MaxMonitorId 10u
@@ -443,10 +447,10 @@ struct fullScreenRes {
 	CString monitorId;
 };
 
-inline constexpr auto g_SpeedSteps         = make_array(1, 5, 10, 20, 25, 50, 100);
-inline constexpr auto g_AutoScaleFactors   = make_array(50, 100, 200);
-inline constexpr auto g_LongPressDelays    = make_array(300, 400, 500);
-inline constexpr auto g_CommonVideoHeights = make_array(4320, 2880, 2160, 1440, 1080, 720, 480, 360, 0);
+inline constexpr auto g_SpeedSteps         { make_array(1, 5, 10, 20, 25, 50, 100) };
+inline constexpr auto g_AutoScaleFactors   { make_array(50, 100, 200) };
+inline constexpr auto g_LongPressDelays    { make_array(300, 400, 500) };
+inline constexpr auto g_CommonVideoHeights { make_array(4320, 2880, 2160, 1440, 1080, 720, 480, 360, 0) };
 
 class CAppSettings
 {
@@ -474,7 +478,7 @@ public:
 
 	int				iMonitor;
 
-	void			ParseCommandLine(cmdLine& cmdln);
+	void ParseCommandLine(cmdLine& cmdln);
 
 	// Added a Debug display to the screen (/debug option)
 	bool			bShowDebugInfo;
@@ -519,7 +523,7 @@ public:
 	CString			strWinLircAddr;
 	CWinLircClient	WinLircClient;
 	bool			bGlobalMedia;
-	int				AccelTblColWidths[6];
+	std::array<int, 6U> AccelTblColWidths{};
 
 	// Mouse
 	UINT			nMouseLeftClick;
@@ -564,7 +568,7 @@ public:
 	bool			bSnapToDesktopEdges;
 
 	CSize sizeFixedWindow; // not saved. from command line
-	bool HasFixedWindowSize() const { return sizeFixedWindow.cx > 0 || sizeFixedWindow.cy > 0; }
+	[[nodiscard]] bool HasFixedWindowSize() const   { return (sizeFixedWindow.cx > 0) || (sizeFixedWindow.cy > 0); }
 
 	// Web Inteface
 	bool			fEnableWebServer;
@@ -663,9 +667,9 @@ public:
 	std::list<CDVBChannel> m_DVBChannels;
 
 	// Internal Filters
-	bool			SrcFilters[SRC_COUNT];
-	bool			VideoFilters[VDEC_COUNT];
-	bool			AudioFilters[ADEC_COUNT];
+	std::array<bool, SRC_COUNT> SrcFilters{};
+	std::array<bool, VDEC_COUNT> VideoFilters{};
+	std::array<bool, ADEC_COUNT> AudioFilters{};
 	int				iBufferDuration;
 
 	// Audio Switcher
@@ -846,8 +850,8 @@ public:
 
 	HWND			hMasterWnd;
 
-	bool			ExclusiveFSAllowed() const;
-	CString			SelectedAudioRenderer() const;
+	[[nodiscard]] bool ExclusiveFSAllowed() const;
+	[[nodiscard]] CString SelectedAudioRenderer() const;
 
 	// list of temporary files
 	std::list<CString> slTMPFilesList;
@@ -874,44 +878,44 @@ public:
 
 	DWORD			nLastFileInfoPage;
 
-	bool			IsISRSelect() const;
-	bool			IsISRAutoLoadEnabled() const;
+	[[nodiscard]] bool IsISRSelect() const;
+	[[nodiscard]] bool IsISRAutoLoadEnabled() const;
 
 	bool			bOSDRemainingTime;
 	bool			bOSDLocalTime;
 	bool			bOSDFileName;
 
-	int				HistoryColWidths[3];
+	std::array<int, 3U> HistoryColWidths{};
 
-	void			SavePlaylistTabSetting();
+	void SavePlaylistTabSetting();
 
-	void			LoadFormats(const bool bLoadLanguage);
-	void			SaveFormats();
+	void LoadFormats(const bool bLoadLanguage);
+	void SaveFormats();
 
 	int				nCmdVolume;
 
 private :
-	LPCWSTR			SrcFiltersKeys[SRC_COUNT];
-	LPCWSTR			VideoFiltersKeys[VDEC_COUNT];
-	LPCWSTR			AudioFiltersKeys[ADEC_COUNT];
+	std::array<LPCWSTR, SRC_COUNT> SrcFiltersKeys{};
+	std::array<LPCWSTR, VDEC_COUNT> VideoFiltersKeys{};
+	std::array<LPCWSTR, ADEC_COUNT> AudioFiltersKeys{};
 
-	__int64			ConvertTimeToMSec(CString& time) const;
-	void			ExtractDVDStartPos(CString& strParam);
+	[[nodiscard]] __int64 ConvertTimeToMSec(const CString& time) const;
+	void ExtractDVDStartPos(const CString& strParam);
 
-	void			CreateCommands();
+	void CreateCommands();
 
 public:
-	CAppSettings();
+	explicit CAppSettings();
 	virtual ~CAppSettings();
-	void			ResetSettings();
-	void			LoadSettings(bool bForce = false);
-	void			SaveSettings();
-	void			SaveExternalFilters();
+	void ResetSettings();
+	void LoadSettings(const bool bForce = false);
+	void SaveSettings();
+	void SaveExternalFilters();
 
-	CDVBChannel*	FindChannelByPref(int nPrefNumber);
+	[[nodiscard]] CDVBChannel* FindChannelByPref(const int nPrefNumber);
 
-	int				GetMultiInst();
-	engine_t		GetFileEngine(CString path);
+	[[nodiscard]] int GetMultiInst() const;
+	[[nodiscard]] engine_t GetFileEngine(const CString path) const;
 
 	CFiltersPrioritySettings	FiltersPriority;
 
@@ -919,4 +923,4 @@ public:
 	std::list<CString>			slAudioPathsAddons;
 };
 
-CStringW ParseFileName(const CStringW& param);
+[[nodiscard]] CStringW ParseFileName(const CStringW& param);

@@ -21,6 +21,9 @@
 
 #pragma once
 
+#include <cstring>
+
+
 #include "filters/transform/BufferFilter/BufferFilter.h"
 #include "controls/FloatEdit.h"
 #include <ExtLib/compat/ResizableLib/ResizableDialog.h>
@@ -41,7 +44,7 @@ class CFormat : public std::vector<std::unique_ptr<CFormatElem<T>>>
 {
 public:
 	CString name;
-	CFormat(CString name = L"") : name(name) {}
+	explicit CFormat(const CString name = L"") : name{name} {}
 	virtual ~CFormat() {}
 };
 
@@ -51,7 +54,7 @@ class CFormatArray : public std::vector<std::unique_ptr<CFormat<T>>>
 public:
 	virtual ~CFormatArray() {}
 
-	CFormat<T>* Find(CString name, bool fCreate = false) {
+	CFormat<T>* Find(const CString name, const bool fCreate = false) {
 		for (const auto& pf : *this) {
 			if (pf->name == name) {
 				return pf.get();
@@ -59,8 +62,8 @@ public:
 		}
 
 		if (fCreate) {
-			auto pf = std::make_unique<CFormat<T>>(name);
-			CFormat<T>* tmp = pf.get();
+			auto pf{ std::make_unique<CFormat<T>>(name) };
+			CFormat<T>* const tmp{ pf.get() };
 			this->emplace_back(std::move(pf));
 			return tmp;
 		}
@@ -68,14 +71,14 @@ public:
 		return nullptr;
 	}
 
-	bool FindFormat(const AM_MEDIA_TYPE* pmt, CFormat<T>** ppf) {
+	bool FindFormat(const AM_MEDIA_TYPE* const pmt, CFormat<T>** const ppf) const {
 		if (!pmt) {
 			return false;
 		}
 
 		for (const auto& pf : *this) {
 			for (const auto& pfe : *pf) {
-				if (pfe->mt.majortype == pmt->majortype && pfe->mt.subtype == pmt->subtype) {
+				if ((pfe->mt.majortype == pmt->majortype) && (pfe->mt.subtype == pmt->subtype)) {
 					if (ppf) {
 						*ppf = pf.get();
 					}
@@ -87,14 +90,14 @@ public:
 		return false;
 	}
 
-	bool FindFormat(AM_MEDIA_TYPE* pmt, T* pcaps, CFormat<T>** ppf, CFormatElem<T>** ppfe) {
+	bool FindFormat(AM_MEDIA_TYPE* const pmt, T* const pcaps, CFormat<T>** const ppf, CFormatElem<T>** const ppfe) const {
 		if (!pmt && !pcaps) {
 			return false;
 		}
 
 		for (const auto& pf : *this) {
 			for (const auto& pfe : *pf) {
-				if ((!pmt || pfe->mt == *pmt) && (!pcaps || !memcmp(pcaps, &pfe->caps, sizeof(T)))) {
+				if ((!pmt || (pfe->mt == *pmt)) && (!pcaps || !std::memcmp(pcaps, &pfe->caps, sizeof(T)))) {
 					if (ppf) {
 						*ppf = pf.get();
 					}
@@ -109,7 +112,7 @@ public:
 		return false;
 	}
 
-	bool AddFormat(AM_MEDIA_TYPE* pmt, T caps) {
+	[[nodiscard]] bool AddFormat(AM_MEDIA_TYPE* const pmt, const T caps){
 		if (!pmt) {
 			return false;
 		}
@@ -120,13 +123,13 @@ public:
 		}
 		//if (pmt->formattype == FORMAT_VideoInfo2) {DeleteMediaType(pmt); return false;} // TODO
 
-		CFormat<T>* pf = Find(MakeFormatName(pmt), true);
+		CFormat<T>* const pf{ Find(MakeFormatName(pmt), true) };
 		if (!pf) {
 			DeleteMediaType(pmt);
 			return false;
 		}
 
-		auto pfe = std::make_unique<CFormatElem<T>>();
+		auto pfe{ std::make_unique<CFormatElem<T>>() };
 
 		pfe->mt = *pmt;
 		pfe->caps = caps;
@@ -135,48 +138,48 @@ public:
 		return true;
 	}
 
-	bool AddFormat(AM_MEDIA_TYPE* pmt, void* pcaps, int size) {
+	[[nodiscard]] bool AddFormat(AM_MEDIA_TYPE* const pmt, void* const pcaps, const int size){
 		if (!pcaps) {
 			return false;
 		}
 		ASSERT(size == sizeof(T));
-		return AddFormat(pmt, *(T*)pcaps);
+		return AddFormat(pmt, *reinterpret_cast<T*>(const_cast<void*>(static_cast<const void*>(pcaps))));
 	}
 
-	virtual CString MakeFormatName(AM_MEDIA_TYPE* pmt) PURE;
-	virtual CString MakeDimensionName(CFormatElem<T>* pfe) PURE;
+	virtual CString MakeFormatName(AM_MEDIA_TYPE* const pmt) PURE;
+	virtual CString MakeDimensionName(CFormatElem<T>* const pfe) PURE;
 };
 
-typedef CFormatElem<VIDEO_STREAM_CONFIG_CAPS> CVidFormatElem;
-typedef CFormat<VIDEO_STREAM_CONFIG_CAPS> CVidFormat;
+using CVidFormatElem = CFormatElem<VIDEO_STREAM_CONFIG_CAPS>;
+using CVidFormat = CFormat<VIDEO_STREAM_CONFIG_CAPS>;
 
 class CVidFormatArray : public CFormatArray<VIDEO_STREAM_CONFIG_CAPS>
 {
 public:
-	CString MakeFormatName(AM_MEDIA_TYPE* pmt) {
-		CString str(L"Default");
+	[[nodiscard]] CString MakeFormatName(AM_MEDIA_TYPE* const pmt) {
+		CString str{L"Default"};
 
 		if (!pmt) {
 			return str;
 		}
 
-		BITMAPINFOHEADER* bih = (pmt->formattype == FORMAT_VideoInfo)
-								? &((VIDEOINFOHEADER*)pmt->pbFormat)->bmiHeader
+		BITMAPINFOHEADER* const bih { (pmt->formattype == FORMAT_VideoInfo)
+								? &(reinterpret_cast<VIDEOINFOHEADER*>(const_cast<void*>(static_cast<const void*>(pmt->pbFormat))))->bmiHeader
 								: (pmt->formattype == FORMAT_VideoInfo2)
-								? &((VIDEOINFOHEADER2*)pmt->pbFormat)->bmiHeader
-								: nullptr;
+								? &(reinterpret_cast<VIDEOINFOHEADER2*>(const_cast<void*>(static_cast<const void*>(pmt->pbFormat))))->bmiHeader
+								: nullptr};
 
 		if (!bih) {
 			// it may have a fourcc in the mediasubtype, let's check that
 
-			CStringW guid = CStringFromGUID(pmt->subtype);
+			CStringW guid{ CStringFromGUID(pmt->subtype) };
 
 			if (guid.MakeUpper().Find(L"0000-0010-8000-00AA00389B71") >= 0) {
 				str.Format(L"%c%c%c%c",
-						   (WCHAR)((pmt->subtype.Data1>>0)&0xff),
-						   (WCHAR)((pmt->subtype.Data1>>8)&0xff),
-						   (WCHAR)((pmt->subtype.Data1>>16)&0xff),
-						   (WCHAR)((pmt->subtype.Data1>>24)&0xff));
+						   static_cast<WCHAR>(((pmt->subtype.Data1>>0)&0xff)),
+						   static_cast<WCHAR>(((pmt->subtype.Data1>>8)&0xff)),
+						   static_cast<WCHAR>(((pmt->subtype.Data1>>16)&0xff)),
+						   static_cast<WCHAR>(((pmt->subtype.Data1>>24)&0xff)));
 			}
 
 			return str;
@@ -203,37 +206,37 @@ public:
 				break;
 			default:
 				str.Format(L"%c%c%c%c",
-						   (WCHAR)((bih->biCompression>>0)&0xff),
-						   (WCHAR)((bih->biCompression>>8)&0xff),
-						   (WCHAR)((bih->biCompression>>16)&0xff),
-						   (WCHAR)((bih->biCompression>>24)&0xff));
+						   static_cast<WCHAR>(((bih->biCompression>>0)&0xff)),
+						   static_cast<WCHAR>(((bih->biCompression>>8)&0xff)),
+						   static_cast<WCHAR>(((bih->biCompression>>16)&0xff)),
+						   static_cast<WCHAR>(((bih->biCompression>>24)&0xff)));
 				break;
 		}
 
 		return str;
 	}
 
-	CString MakeDimensionName(CVidFormatElem* pfe) {
-		CString str(L"Default");
+	[[nodiscard]] CString MakeDimensionName(CVidFormatElem* const pfe) {
+		CString str{L"Default"};
 
 		if (!pfe) {
 			return str;
 		}
 
-		BITMAPINFOHEADER* bih = (pfe->mt.formattype == FORMAT_VideoInfo)
-								? &((VIDEOINFOHEADER*)pfe->mt.pbFormat)->bmiHeader
+		BITMAPINFOHEADER* const bih { (pfe->mt.formattype == FORMAT_VideoInfo)
+								? &(reinterpret_cast<VIDEOINFOHEADER*>(const_cast<void*>(static_cast<const void*>(pfe->mt.pbFormat))))->bmiHeader
 								: (pfe->mt.formattype == FORMAT_VideoInfo2)
-								? &((VIDEOINFOHEADER2*)pfe->mt.pbFormat)->bmiHeader
-								: nullptr;
+								? &(reinterpret_cast<VIDEOINFOHEADER2*>(const_cast<void*>(static_cast<const void*>(pfe->mt.pbFormat))))->bmiHeader
+								: nullptr};
 
 		if (bih == nullptr) {
 			return str;
 		}
 
-		str.Format(L"%ldx%ld %.2f", bih->biWidth, bih->biHeight, 10000000.0f / ((VIDEOINFOHEADER*)pfe->mt.pbFormat)->AvgTimePerFrame);
+		str.Format(L"%ldx%ld %.2f", bih->biWidth, bih->biHeight, 10000000.0f / (reinterpret_cast<VIDEOINFOHEADER*>(const_cast<void*>(static_cast<const void*>(pfe->mt.pbFormat))))->AvgTimePerFrame);
 
 		if (pfe->mt.formattype == FORMAT_VideoInfo2) {
-			VIDEOINFOHEADER2* vih2 = (VIDEOINFOHEADER2*)pfe->mt.pbFormat;
+			VIDEOINFOHEADER2* const vih2{ reinterpret_cast<VIDEOINFOHEADER2*>(const_cast<void*>(static_cast<const void*>(pfe->mt.pbFormat))) };
 			str.AppendFormat(L" i%02x %u:%u", vih2->dwInterlaceFlags, vih2->dwPictAspectRatioX, vih2->dwPictAspectRatioY);
 		}
 
@@ -241,25 +244,25 @@ public:
 	}
 };
 
-typedef CFormatElem<AUDIO_STREAM_CONFIG_CAPS> CAudFormatElem;
-typedef CFormat<AUDIO_STREAM_CONFIG_CAPS> CAudFormat;
+using CAudFormatElem = CFormatElem<AUDIO_STREAM_CONFIG_CAPS>;
+using CAudFormat = CFormat<AUDIO_STREAM_CONFIG_CAPS>;
 
 class CAudFormatArray : public CFormatArray<AUDIO_STREAM_CONFIG_CAPS>
 {
 public:
-	CString MakeFormatName(AM_MEDIA_TYPE* pmt) {
-		CString str(L"Unknown");
+	[[nodiscard]] CString MakeFormatName(AM_MEDIA_TYPE* const pmt) {
+		CString str{L"Unknown"};
 
 		if (!pmt) {
 			return str;
 		}
 
-		WAVEFORMATEX* wfe = (pmt->formattype == FORMAT_WaveFormatEx)
-							? (WAVEFORMATEX*)pmt->pbFormat
-							: nullptr;
+		WAVEFORMATEX* const wfe { (pmt->formattype == FORMAT_WaveFormatEx)
+							? reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(pmt->pbFormat)))
+							: nullptr};
 
 		if (!wfe) {
-			CStringW guid = CStringFromGUID(pmt->subtype);
+			CStringW guid{ CStringFromGUID(pmt->subtype) };
 
 			if (guid.MakeUpper().Find(L"0000-0010-8000-00AA00389B71") >= 0) {
 				str.Format(L"0x%04x", pmt->subtype.Data1);
@@ -280,16 +283,16 @@ public:
 		return str;
 	}
 
-	CString MakeDimensionName(CAudFormatElem* pfe) {
-		CString str(L"Unknown");
+	[[nodiscard]] CString MakeDimensionName(CAudFormatElem* const pfe) {
+		CString str{L"Unknown"};
 
 		if (!pfe) {
 			return str;
 		}
 
-		WAVEFORMATEX* wfe = (pfe->mt.formattype == FORMAT_WaveFormatEx)
-							? (WAVEFORMATEX*)pfe->mt.pbFormat
-							: nullptr;
+		WAVEFORMATEX* const wfe { (pfe->mt.formattype == FORMAT_WaveFormatEx)
+							? reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(pfe->mt.pbFormat)))
+							: nullptr};
 
 		if (!wfe) {
 			return str;
@@ -332,7 +335,7 @@ class CPlayerCaptureDialog : public CResizableDialog
 
 private:
 	CMainFrame* m_pMainFrame;
-	bool m_bInitialized = false;
+	bool m_bInitialized{ false };
 
 	CComboBox m_vidinput;
 	CComboBox m_vidtype;
@@ -342,7 +345,7 @@ private:
 	CEdit m_vidhoredit;
 	CEdit m_vidveredit;
 	CFloatEdit m_vidfpsedit;
-	float m_vidfps = 0;
+	float m_vidfps{ 0 };
 	CButton m_vidsetres;
 	CComboBox m_audinput;
 	CComboBox m_audtype;
@@ -357,12 +360,12 @@ private:
 	CComboBox m_audcodecdimension;
 	CButton m_audoutput;
 	CButton m_audpreview;
-	int m_nVidBuffers = 50;
-	int m_nAudBuffers = 50;
+	int m_nVidBuffers{ 50 };
+	int m_nAudBuffers{ 50 };
 	CButton m_recordbtn;
-	UINT_PTR m_nRecordTimerID = 0;
-	BOOL m_fSepAudio = FALSE;
-	int m_muxtype = 0;
+	UINT_PTR m_nRecordTimerID{ 0 };
+	BOOL m_fSepAudio{ static_cast<BOOL>(FALSE) };
+	int m_muxtype{ 0 };
 	CComboBox m_muxctrl;
 
 	// video input
@@ -402,54 +405,52 @@ private:
 	void UpdateGraph();
 
 	std::map<HWND, BOOL> m_wndenabledmap;
-	void EnableControls(CWnd* pWnd, bool fEnable);
+	void EnableControls(CWnd* const pWnd, const bool fEnable);
 
 public:
 	CString m_file;
-	BOOL m_fVidOutput = TRUE;
-	int m_fVidPreview = TRUE;
-	BOOL m_fAudOutput = TRUE;
-	int m_fAudPreview = TRUE;
+	BOOL m_fVidOutput{ static_cast<BOOL>(TRUE) };
+	int m_fVidPreview{ static_cast<int>(TRUE) };
+	BOOL m_fAudOutput{ static_cast<BOOL>(TRUE) };
+	int m_fAudPreview{ static_cast<int>(TRUE) };
 
 	CMediaType m_mtv, m_mta, m_mtcv, m_mtca;
 	CComPtr<IBaseFilter> m_pVidEnc, m_pAudEnc, m_pMux, m_pDst, m_pAudMux, m_pAudDst;
 	CComPtr<IBaseFilter> m_pVidBuffer, m_pAudBuffer;
 
-	CPlayerCaptureDialog(CMainFrame* pMainFrame);
+	explicit CPlayerCaptureDialog(CMainFrame* const pMainFrame);
 	virtual ~CPlayerCaptureDialog();
 
-	BOOL Create(CWnd* pParent = nullptr);
+	[[nodiscard]] BOOL Create(CWnd* const pParent = nullptr);
 
 	// Dialog Data
 	enum { IDD = IDD_CAPTURE_DLG };
 
 	void InitControls();
 
-	void SetupVideoControls(CStringW displayName, IAMStreamConfig* pAMSC, IAMCrossbar* pAMXB, IAMTVTuner* pAMTuner);
-	void SetupVideoControls(CStringW displayName, IAMStreamConfig* pAMSC, IAMVfwCaptureDialogs* pAMVfwCD);
-	void SetupAudioControls(CStringW displayName, IAMStreamConfig* pAMSC, const std::vector<CComQIPtr<IAMAudioInputMixer>>& pAMAIM);
+	void SetupVideoControls(const CStringW displayName, IAMStreamConfig* const pAMSC, IAMCrossbar* const pAMXB, IAMTVTuner* const pAMTuner);
+	void SetupVideoControls(const CStringW displayName, IAMStreamConfig* const pAMSC, IAMVfwCaptureDialogs* const pAMVfwCD);
+	void SetupAudioControls(const CStringW displayName, IAMStreamConfig* const pAMSC, const std::vector<CComQIPtr<IAMAudioInputMixer>>& pAMAIM);
 
 	void UpdateVideoControls();
 	void UpdateAudioControls();
 
-	bool IsTunerActive();
+	[[nodiscard]] bool IsTunerActive() const;
 
-	bool SetVideoInput(int input);
-	bool SetVideoChannel(int channel);
-	bool SetAudioInput(int input);
+	[[nodiscard]] bool SetVideoInput(const int input);
+	[[nodiscard]] bool SetVideoChannel(const int channel);
+	[[nodiscard]] bool SetAudioInput(const int input);
 
-	int GetVideoInput() const;
-	int GetVideoChannel(); // can't be const because of the IAMTVTuner interface
-	int GetAudioInput() const;
+	[[nodiscard]] int GetVideoInput() const;
+	[[nodiscard]] int GetVideoChannel() const;
+	[[nodiscard]] int GetAudioInput() const;
 
-	bool IsInitialized() const {
-		return m_bInitialized;
-	};
+	[[nodiscard]] constexpr bool IsInitialized() const noexcept { return m_bInitialized; };
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);    // DDX/DDV support
-	virtual BOOL PreTranslateMessage(MSG* pMsg);
-	virtual BOOL OnInitDialog();
+	virtual void DoDataExchange(CDataExchange* const pDX);    // DDX/DDV support
+	[[nodiscard]] virtual BOOL PreTranslateMessage(MSG* const pMsg);
+	[[nodiscard]] virtual BOOL OnInitDialog();
 	virtual void OnOK() {}
 	virtual void OnCancel() {}
 
@@ -475,7 +476,7 @@ protected:
 	afx_msg void OnRecord();
 	afx_msg void OnChangeVideoBuffers();
 	afx_msg void OnChangeAudioBuffers();
-	afx_msg void OnTimer(UINT_PTR nIDEvent);
+	afx_msg void OnTimer(const UINT_PTR nIDEvent);
 	afx_msg void OnBnClickedVidAudPreview();
 	afx_msg void OnBnClickedAudioToWav();
 	afx_msg void OnChangeFileType();

@@ -20,6 +20,9 @@
 
 #pragma once
 
+#include <cstdint>
+
+
 /*   Algorithms: Recursive single pole low pass filter
  *   Reference: The Scientist and Engineer's Guide to Digital Signal Processing
  *
@@ -44,31 +47,31 @@
 
 class CBassRedirect
 {
-	SampleFormat m_sf          = SAMPLE_FMT_NONE;
-	uint32_t     m_layout      = 0;
-	unsigned     m_chanels     = 0;
-	unsigned     m_lfepos      = 0;
-	int          m_samplerate  = 0;
-	int          m_cutoff_freq = 120;
+	SampleFormat m_sf{ SAMPLE_FMT_NONE };
+	std::uint32_t     m_layout{ 0U };
+	unsigned     m_chanels{ 0U };
+	unsigned     m_lfepos{ 0U };
+	int          m_samplerate{ 0 };
+	int          m_cutoff_freq{ 120 };
 
 
-	float A = 0.0f;
-	float B = 0.0f;
-	float m_sample = 0.0f;
+	float A{ 0.0f };
+	float B{ 0.0f };
+	float m_sample{ 0.0f };
 
 	void CalcAB();
 
-	void Process_uint8(uint8_t* p, const int samples);
-	void Process_int16(int16_t* p, const int samples);
-	void Process_int32(int32_t* p, const int samples);
-	void Process_float(float* p, const int samples);
-	void Process_double(double* p, const int samples);
+	void Process_uint8(std::uint8_t* const p, const int samples);
+	void Process_int16(std::int16_t* const p, const int samples);
+	void Process_int32(std::int32_t* const p, const int samples);
+	void Process_float(float* const p, const int samples);
+	void Process_double(double* const p, const int samples);
 
-	void Process_int24(BYTE* p, const int samples);
+	void Process_int24(BYTE* const p, const int samples);
 
 public:
-	void SetOptions(int cutoff_freq);
-	void UpdateInput(SampleFormat sf, uint32_t layout, int samplerate);
+	void SetOptions(const int cutoff_freq);
+	void UpdateInput(const SampleFormat sf, const std::uint32_t layout, const int samplerate);
 
-	void Process(BYTE* p, const int samples);
+	void Process(BYTE* const p, const int samples);
 };

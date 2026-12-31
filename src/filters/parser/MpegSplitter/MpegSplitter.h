@@ -55,12 +55,12 @@ class __declspec(uuid("DC257063-045F-4BE2-BD5B-E12279C464F0"))
 
 	__int64 m_length;
 
-	BYTE m_MVC_Base_View_R_flag = 0;
+	BYTE m_MVC_Base_View_R_flag{ 0U };
 
 	std::map<DWORD, std::unique_ptr<CPacket>> pPackets;
 
 	bool m_bIsBD;
-	WORD m_tlxCurrentPage = 0;
+	WORD m_tlxCurrentPage{ 0U };
 
 #ifdef REGISTER_FILTER
 	CString m_AudioLanguageOrder, m_SubtitlesLanguageOrder;
@@ -71,107 +71,107 @@ class __declspec(uuid("DC257063-045F-4BE2-BD5B-E12279C464F0"))
 
 	std::deque<std::unique_ptr<CPacket>> m_MVCExtensionQueue;
 	std::deque<std::unique_ptr<CPacket>> m_MVCBaseQueue;
-	BOOL  m_bUseMVCExtension          = FALSE;
-	DWORD m_dwMasterH264TrackNumber   = DWORD_MAX;
-	DWORD m_dwMVCExtensionTrackNumber = DWORD_MAX;
+	BOOL  m_bUseMVCExtension{ static_cast<BOOL>(FALSE) };
+	DWORD m_dwMasterH264TrackNumber{ static_cast<DWORD>(DWORD_MAX) };
+	DWORD m_dwMVCExtensionTrackNumber{ static_cast<DWORD>(DWORD_MAX) };
 
-	BOOL  m_bHandleDVStream          = FALSE;
-	DWORD m_dwMasterDVTrackNumber    = DWORD_MAX;
-	DWORD m_dwSecondaryDVTrackNumber = DWORD_MAX;
+	BOOL  m_bHandleDVStream{ static_cast<BOOL>(FALSE) };
+	DWORD m_dwMasterDVTrackNumber{ static_cast<DWORD>(DWORD_MAX) };
+	DWORD m_dwSecondaryDVTrackNumber{ static_cast<DWORD>(DWORD_MAX) };
 	std::unique_ptr<CPacket> m_MasterDVStreamPacket;
 
 	std::vector<SyncPoint> m_sps;
 
-	HRESULT CreateOutputs(IAsyncReader* pAsyncReader);
-	void	ReadClipInfo(LPCOLESTR pszFileName);
+	[[nodiscard]] HRESULT CreateOutputs(IAsyncReader* const pAsyncReader);
+	void ReadClipInfo(const LPCOLESTR pszFileName);
 
-	STDMETHODIMP GetDuration(LONGLONG* pDuration);
+	[[nodiscard]] STDMETHODIMP GetDuration(LONGLONG* const pDuration);
 
-	bool DemuxInit();
-	void DemuxSeek(REFERENCE_TIME rt);
-	bool DemuxLoop();
-	bool BuildPlaylist(LPCWSTR pszFileName, CHdmvClipInfo::CPlaylist& files, BOOL bReadMVCExtension = TRUE);
-	bool BuildChapters(LPCWSTR pszFileName, CHdmvClipInfo::CPlaylist& PlaylistItems, CHdmvClipInfo::CPlaylistChapter& Items);
+	[[nodiscard]] bool DemuxInit();
+	void DemuxSeek(const REFERENCE_TIME rt);
+	[[nodiscard]] bool DemuxLoop();
+	[[nodiscard]] bool BuildPlaylist(const LPCWSTR pszFileName, CHdmvClipInfo::CPlaylist& files, const BOOL bReadMVCExtension = TRUE);
+	[[nodiscard]] bool BuildChapters(const LPCWSTR pszFileName, CHdmvClipInfo::CPlaylist& PlaylistItems, CHdmvClipInfo::CPlaylistChapter& Items);
 
 	HRESULT DeliverPacket(std::unique_ptr<CPacket> p);
 
 	template<typename T>
-	HRESULT HandleMPEGPacket(const DWORD TrackNumber, const __int64 nBytes, const T& h, const REFERENCE_TIME rtStartOffset, const BOOL bStreamUsePTS, const UINT32 Flag = 0);
-	HRESULT DemuxNextPacket(const REFERENCE_TIME rtStartOffset);
+	[[nodiscard]] HRESULT HandleMPEGPacket(const DWORD TrackNumber, const __int64 nBytes, const T& h, const REFERENCE_TIME rtStartOffset, const BOOL bStreamUsePTS, const UINT32 Flag = 0U);
+	[[nodiscard]] HRESULT DemuxNextPacket(const REFERENCE_TIME rtStartOffset);
 
-	void HandleStream(CMpegSplitterFile::stream& s, CString fName, DWORD dwPictAspectRatioX, DWORD dwPictAspectRatioY, CStringA& palette);
+	void HandleStream(CMpegSplitterFile::stream& s, const CString fName, const DWORD dwPictAspectRatioX, const DWORD dwPictAspectRatioY, CStringA& palette);
 
-	CString FormatStreamName(const CMpegSplitterFile::stream& s, const CMpegSplitterFile::stream_type type);
+	[[nodiscard]] CString FormatStreamName(const CMpegSplitterFile::stream& s, const CMpegSplitterFile::stream_type type);
 
-	__int64 SeekBD(const REFERENCE_TIME rt);
+	[[nodiscard]] __int64 SeekBD(const REFERENCE_TIME rt);
 
 public:
-	CMpegSplitterFilter(LPUNKNOWN pUnk, HRESULT* phr, const CLSID& clsid = __uuidof(CMpegSplitterFilter));
-	void SetPipo(bool bPipo) {
+	CMpegSplitterFilter(const LPUNKNOWN pUnk, HRESULT* const phr, const CLSID& clsid = __uuidof(CMpegSplitterFilter));
+	void SetPipo(const bool bPipo) {
 		m_pPipoBimbo = bPipo;
 	};
 
-	void GetMediaTypes(CMpegSplitterFile::stream_type sType, std::vector<CMediaType>& mts);
+	void GetMediaTypes(const CMpegSplitterFile::stream_type sType, std::vector<CMediaType>& mts) const;
 
 	bool m_hasHdmvDvbSubPin;
-	bool IsHdmvDvbSubPinDrying();
+	[[nodiscard]] bool IsHdmvDvbSubPinDrying() const;
 
 	DECLARE_IUNKNOWN
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
-	STDMETHODIMP GetClassID(CLSID* pClsID);
-	STDMETHODIMP Load(LPCOLESTR pszFileName, const AM_MEDIA_TYPE* pmt);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
+	[[nodiscard]] STDMETHODIMP GetClassID(CLSID* const pClsID);
+	[[nodiscard]] STDMETHODIMP Load(const LPCOLESTR pszFileName, const AM_MEDIA_TYPE* const pmt);
 
 	// CBaseFilter
 
-	STDMETHODIMP QueryFilterInfo(FILTER_INFO* pInfo);
+	[[nodiscard]] STDMETHODIMP QueryFilterInfo(FILTER_INFO* const pInfo);
 
 	// IAMStreamSelect
 
-	STDMETHODIMP Count(DWORD* pcStreams);
-	STDMETHODIMP Enable(long lIndex, DWORD dwFlags);
-	STDMETHODIMP Info(long lIndex, AM_MEDIA_TYPE** ppmt, DWORD* pdwFlags, LCID* plcid, DWORD* pdwGroup, WCHAR** ppszName, IUnknown** ppObject, IUnknown** ppUnk);
+	[[nodiscard]] STDMETHODIMP Count(DWORD* const pcStreams);
+	[[nodiscard]] STDMETHODIMP Enable(long lIndex, const DWORD dwFlags);
+	[[nodiscard]] STDMETHODIMP Info(long lIndex, AM_MEDIA_TYPE** const ppmt, DWORD* const pdwFlags, LCID* const plcid, DWORD* const pdwGroup, WCHAR** const ppszName, IUnknown** const ppObject, IUnknown** const ppUnk);
 
 	// ISpecifyPropertyPages2
 
-	STDMETHODIMP GetPages(CAUUID* pPages);
-	STDMETHODIMP CreatePage(const GUID& guid, IPropertyPage** ppPage);
+	[[nodiscard]] STDMETHODIMP GetPages(CAUUID* const pPages);
+	[[nodiscard]] STDMETHODIMP CreatePage(const GUID& guid, IPropertyPage** const ppPage);
 
 	// IMpegSplitterFilter
-	STDMETHODIMP Apply();
+	[[nodiscard]] STDMETHODIMP Apply();
 
 #ifdef REGISTER_FILTER
-	STDMETHODIMP SetAudioLanguageOrder(WCHAR *nValue);
+	[[nodiscard]] STDMETHODIMP SetAudioLanguageOrder(WCHAR * const nValue);
 	STDMETHODIMP_(WCHAR *) GetAudioLanguageOrder();
 
-	STDMETHODIMP SetSubtitlesLanguageOrder(WCHAR *nValue);
+	[[nodiscard]] STDMETHODIMP SetSubtitlesLanguageOrder(WCHAR * const nValue);
 	STDMETHODIMP_(WCHAR *) GetSubtitlesLanguageOrder();
 #endif
 
-	STDMETHODIMP SetForcedSub(BOOL nValue);
+	[[nodiscard]] STDMETHODIMP SetForcedSub(const BOOL nValue);
 	STDMETHODIMP_(BOOL) GetForcedSub();
 
-	STDMETHODIMP SetTrueHD(int nValue);
+	[[nodiscard]] STDMETHODIMP SetTrueHD(const int nValue);
 	STDMETHODIMP_(int) GetTrueHD();
 
-	STDMETHODIMP SetSubEmptyPin(BOOL nValue);
+	[[nodiscard]] STDMETHODIMP SetSubEmptyPin(const BOOL nValue);
 	STDMETHODIMP_(BOOL) GetSubEmptyPin();
 
-	STDMETHODIMP SetSupportMVCExtension(BOOL nValue);
+	[[nodiscard]] STDMETHODIMP SetSupportMVCExtension(const BOOL nValue);
 	STDMETHODIMP_(BOOL) GetSupportMVCExtension();
 
 	// IKeyFrameInfo
 	STDMETHODIMP_(HRESULT) GetKeyFrameCount(UINT& nKFs);
-	STDMETHODIMP_(HRESULT) GetKeyFrames(const GUID* pFormat, REFERENCE_TIME* pKFs, UINT& nKFs);
+	STDMETHODIMP_(HRESULT) GetKeyFrames(const GUID* const pFormat, REFERENCE_TIME* const pKFs, UINT& nKFs);
 
 	// IExFilterInfo
-	STDMETHODIMP GetPropertyInt(LPCSTR field, int* value) override;
+	[[nodiscard]] STDMETHODIMP GetPropertyInt(const LPCSTR field, int * const value)override;
 };
 
 class __declspec(uuid("1365BE7A-C86A-473C-9A41-C0A6E82C9FA3"))
 	CMpegSourceFilter : public CMpegSplitterFilter
 {
 public:
-	CMpegSourceFilter(LPUNKNOWN pUnk, HRESULT* phr, const CLSID& clsid = __uuidof(CMpegSourceFilter));
+	CMpegSourceFilter(const LPUNKNOWN pUnk, HRESULT* const phr, const CLSID& clsid = __uuidof(CMpegSourceFilter));
 };
 
 class CMpegSplitterOutputPin
@@ -180,11 +180,11 @@ class CMpegSplitterOutputPin
 {
 	CMpegSplitterFile::stream_type m_type;
 public:
-	CMpegSplitterOutputPin(std::vector<CMediaType>& mts, CMpegSplitterFile::stream_type type, LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr);
+	CMpegSplitterOutputPin(std::vector<CMediaType>& mts, const CMpegSplitterFile::stream_type type, const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr);
 
-	HRESULT CheckMediaType(const CMediaType* pmt);
-	HRESULT DeliverNewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate);
+	[[nodiscard]] HRESULT CheckMediaType(const CMediaType* const pmt);
+	[[nodiscard]] HRESULT DeliverNewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate);
 	HRESULT QueuePacket(std::unique_ptr<CPacket> p);
 
-	STDMETHODIMP Connect(IPin* pReceivePin, const AM_MEDIA_TYPE* pmt);
+	[[nodiscard]] STDMETHODIMP Connect(IPin* const pReceivePin, const AM_MEDIA_TYPE* const pmt);
 };

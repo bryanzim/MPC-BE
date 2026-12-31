@@ -31,7 +31,7 @@ class CShaderNewDlg : public CCmdUIDialog
 private:
 
 public:
-	CShaderNewDlg(CWnd* pParent = nullptr);
+	explicit CShaderNewDlg(CWnd* const pParent = nullptr);
 	virtual ~CShaderNewDlg();
 
 	enum { IDD = IDD_SHADERNEW_DLG };
@@ -39,13 +39,13 @@ public:
 	CString m_Name;
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL OnInitDialog();
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL OnInitDialog();
 
 	DECLARE_MESSAGE_MAP()
 
 public:
-	afx_msg void OnUpdateOk(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateOk(CCmdUI* const pCmdUI);
 protected:
 	virtual void OnOK();
 };

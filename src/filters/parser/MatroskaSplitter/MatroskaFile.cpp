@@ -20,6 +20,9 @@
  */
 
 #include "stdafx.h"
+#include <cstring>
+#include <cstddef>
+
 #include "MatroskaFile.h"
 #include <ExtLib/zlib/zlib.h>
 
@@ -32,9 +35,9 @@ using namespace MatroskaReader;
 #define BeginChunk	\
 	CheckPointer(pMN0, E_POINTER); \
 \
-	std::unique_ptr<CMatroskaNode> pMNChild = pMN0->Child(); \
-	CMatroskaNode* pMN = pMNChild.get(); \
-	if (!pMN) return S_FALSE; \
+	std::unique_ptr<CMatroskaNode> pMNChild { pMN0->Child() }; \
+	CMatroskaNode* pMN { pMNChild.get() }; \
+	if (!pMN) { return S_FALSE; } \
 \
 	do \
 	{ \
@@ -48,10 +51,10 @@ using namespace MatroskaReader;
 \
 	return S_OK; \
 
-static void bswap(BYTE* s, int len)
-{
-	for (BYTE* d = s + len - 1; s < d; s++, d--) {
-		*s ^= *d, *d ^= *s, *s ^= *d;
+static void bswap(BYTE* const s, const int len){
+	BYTE* sPtr{ s };
+	for (BYTE* d{ sPtr + len - 1 }; sPtr < d; ++sPtr, --d) {
+		*sPtr ^= *d, *d ^= *sPtr, *sPtr ^= *d;
 	}
 }
 
@@ -59,9 +62,9 @@ static void bswap(BYTE* s, int len)
 // CMatroskaFile
 //
 
-CMatroskaFile::CMatroskaFile(IAsyncReader* pAsyncReader, HRESULT& hr)
-	: CBaseSplitterFileEx(pAsyncReader, hr, FM_FILE | FM_FILE_DL)
-	, m_rtOffset(0)
+CMatroskaFile::CMatroskaFile(IAsyncReader* const pAsyncReader, HRESULT& hr)
+	: CBaseSplitterFileEx{pAsyncReader, hr, FM_FILE | FM_FILE_DL}
+	, m_rtOffset{0}
 {
 	if (FAILED(hr)) {
 		return;
@@ -69,10 +72,9 @@ CMatroskaFile::CMatroskaFile(IAsyncReader* pAsyncReader, HRESULT& hr)
 	hr = Init();
 }
 
-HRESULT CMatroskaFile::Init()
-{
+[[nodiscard]] HRESULT CMatroskaFile::Init() {
 	DWORD dw;
-	if (FAILED(Read(dw)) || dw != EBML_ID_HEADER) {
+	if (FAILED(Read(dw)) || (dw != EBML_ID_HEADER)) {
 		return E_FAIL;
 	}
 
@@ -81,12 +83,12 @@ HRESULT CMatroskaFile::Init()
 		return E_FAIL;
 	}
 
-	const auto& s = m_segment;
+	const auto& s{ m_segment };
 
-	BOOL bCanPlayback = FALSE;
+	BOOL bCanPlayback{ static_cast<BOOL>(FALSE) };
 	for (const auto& pT : s.Tracks) {
 		for (const auto& pTE : pT->TrackEntries) {
-			if (pTE->TrackType == TrackEntry::TypeVideo || pTE->TrackType == TrackEntry::TypeAudio) {
+			if ((pTE->TrackType == TrackEntry::TypeVideo) || (pTE->TrackType == TrackEntry::TypeAudio)) {
 				bCanPlayback = TRUE;
 				break;
 			}
@@ -98,9 +100,9 @@ HRESULT CMatroskaFile::Init()
 	}
 
 	if (bCanPlayback) {
-		std::unique_ptr<CMatroskaNode> pSegment = Root.Child(MATROSKA_ID_SEGMENT);
+		const std::unique_ptr<CMatroskaNode> pSegment{ Root.Child(MATROSKA_ID_SEGMENT) };
 		if (pSegment) {
-			std::unique_ptr<CMatroskaNode> pCluster = pSegment->Child(MATROSKA_ID_CLUSTER);
+			const std::unique_ptr<CMatroskaNode> pCluster{ pSegment->Child(MATROSKA_ID_CLUSTER) };
 			if (pCluster) {
 				Cluster c0;
 				c0.ParseTimeCode(pCluster.get());
@@ -113,21 +115,19 @@ HRESULT CMatroskaFile::Init()
 }
 
 template <class T>
-HRESULT CMatroskaFile::Read(T& var)
-{
-	HRESULT hr = ByteRead(&var, sizeof(var));
+[[nodiscard]] HRESULT CMatroskaFile::Read(T& var) {
+	const HRESULT hr{ static_cast<HRESULT>(ByteRead(&var, sizeof(var))) };
 	if (S_OK == hr) {
-		bswap((BYTE*)&var, sizeof(var));
+		bswap(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&var))), sizeof(var));
 	}
 	return hr;
 }
 
-HRESULT CMatroskaFile::Parse(CMatroskaNode* pMN0)
-{
+[[nodiscard]] HRESULT CMatroskaFile::Parse([[maybe_unused]] CMatroskaNode* const pMN0) {
 	BeginChunk
 case EBML_ID_HEADER:
 	m_ebml.Parse(pMN);
-	if ((m_ebml.DocType != DOCTYPE || m_ebml.DocTypeReadVersion > DOCTYPEVERSION) &&  m_ebml.DocType != DOCTYPE_WEBM) {
+	if (((m_ebml.DocType != DOCTYPE) || (m_ebml.DocTypeReadVersion > DOCTYPEVERSION)) &&  (m_ebml.DocType != DOCTYPE_WEBM)) {
 		return E_FAIL;
 	}
 	break;
@@ -141,8 +141,7 @@ case MATROSKA_ID_SEGMENT:
 
 //
 
-HRESULT EBML::Parse(CMatroskaNode* pMN0)
-{
+[[nodiscard]] HRESULT EBML::Parse([[maybe_unused]] CMatroskaNode* const pMN0) {
 	BeginChunk
 	case 0x4286:
 		EBMLVersion.Parse(pMN);
@@ -168,8 +167,7 @@ HRESULT EBML::Parse(CMatroskaNode* pMN0)
 	EndChunk
 }
 
-HRESULT Segment::Parse(CMatroskaNode* pMN0)
-{
+[[nodiscard]] HRESULT Segment::Parse(CMatroskaNode* const pMN0) {
 	pos = pMN0->GetPos();
 
 	BeginChunk
@@ -200,14 +198,13 @@ HRESULT Segment::Parse(CMatroskaNode* pMN0)
 	EndChunk
 }
 
-HRESULT Segment::ParseMinimal(CMatroskaNode* pMN0)
-{
+[[nodiscard]] HRESULT Segment::ParseMinimal(CMatroskaNode* const pMN0){
 	CheckPointer(pMN0, E_POINTER);
 
 	pos = pMN0->GetPos();
 	len = pMN0->m_len;
 
-	std::unique_ptr<CMatroskaNode> pMN = pMN0->Child();
+	std::unique_ptr<CMatroskaNode> pMN{ pMN0->Child() };
 	if (!pMN) {
 		return S_FALSE;
 	}
@@ -239,16 +236,16 @@ HRESULT Segment::ParseMinimal(CMatroskaNode* pMN0)
 			default:
 				break;
 		}
-	} while (pMN->m_id != MATROSKA_ID_CLUSTER && pMN->Next());
+	} while ((pMN->m_id != MATROSKA_ID_CLUSTER) && (pMN->Next()));
 
 	if (!pMN->IsRandomAccess()) {
 		return S_OK;
 	}
 
 	// parse SeekHead (MetaSeekInfo) to get the position of the missing elements
-	while (UINT64 pos = pMN->FindPos(MATROSKA_ID_SEEKHEAD, pMN->GetPos())) {
+	while (const UINT64 pos{ pMN->FindPos(MATROSKA_ID_SEEKHEAD, pMN->GetPos()) }) {
 		pMN->SeekTo(pos);
-		if (FAILED(pMN->Parse()) || (pMN->m_filepos + pMN->m_len) > pMN->GetLength()) {
+		if ((FAILED(pMN->Parse())) || ((pMN->m_filepos + pMN->m_len) > pMN->GetLength())) {
 			break; // a broken file
 		}
 		MetaSeekInfo.Parse(pMN.get());
@@ -279,16 +276,15 @@ HRESULT Segment::ParseMinimal(CMatroskaNode* pMN0)
 	return S_OK;
 }
 
-UINT64 Segment::GetMasterTrack()
-{
-	UINT64 TrackNumber = 0, AltTrackNumber = 0;
+[[nodiscard]] UINT64 Segment::GetMasterTrack() const {
+	UINT64 TrackNumber{ 0U }, AltTrackNumber{ 0U };
 
 	for (const auto& pT : Tracks) {
 		for (const auto& pTE : pT->TrackEntries) {
 			if (pTE->TrackType == TrackEntry::TypeVideo) {
 				TrackNumber = pTE->TrackNumber;
 				break;
-			} else if (pTE->TrackType == TrackEntry::TypeAudio && AltTrackNumber == 0) {
+			} else if ((pTE->TrackType == TrackEntry::TypeAudio) && (AltTrackNumber == 0)) {
 				AltTrackNumber = pTE->TrackNumber;
 			}
 		}
@@ -308,14 +304,13 @@ UINT64 Segment::GetMasterTrack()
 	return TrackNumber;
 }
 
-ChapterAtom* ChapterAtom::FindChapterAtom(UINT64 id)
-{
+[[nodiscard]] ChapterAtom* ChapterAtom::FindChapterAtom(const UINT64 id) {
 	if (ChapterUID == id) {
 		return this;
 	}
 
 	for (const auto& ca : ChapterAtoms) {
-		const auto& caFind = ca->FindChapterAtom(id);
+		const auto& caFind{ ca->FindChapterAtom(id) };
 		if (caFind) {
 			return caFind;
 		}
@@ -324,11 +319,11 @@ ChapterAtom* ChapterAtom::FindChapterAtom(UINT64 id)
 	return nullptr;
 }
 
-ChapterAtom* Segment::FindChapterAtom(UINT64 id, int nEditionEntry)
-{
+[[nodiscard]] ChapterAtom* Segment::FindChapterAtom(const UINT64 id, const int nEditionEntry) const {
+	int editionEntry{ nEditionEntry };
 	for (const auto& ch : Chapters) {
 		for (const auto& ee : ch->EditionEntries) {
-			if (nEditionEntry-- == 0) {
+			if (editionEntry-- == 0) {
 				return id == 0 ? ee.get() : ee->FindChapterAtom(id);
 			}
 		}
@@ -337,8 +332,7 @@ ChapterAtom* Segment::FindChapterAtom(UINT64 id, int nEditionEntry)
 	return nullptr;
 }
 
-HRESULT Info::Parse(CMatroskaNode* pMN0)
-{
+[[nodiscard]] HRESULT Info::Parse([[maybe_unused]] CMatroskaNode* const pMN0) {
 	BeginChunk
 	case 0x73A4:
 		SegmentUID.Parse(pMN);
@@ -379,8 +373,7 @@ HRESULT Info::Parse(CMatroskaNode* pMN0)
 	EndChunk
 }
 
-HRESULT Seek::Parse(CMatroskaNode* pMN0)
-{
+[[nodiscard]] HRESULT Seek::Parse([[maybe_unused]] CMatroskaNode* const pMN0) {
 	BeginChunk
 	case 0x4DBB:
 		SeekHeads.Parse(pMN);
@@ -388,8 +381,7 @@ HRESULT Seek::Parse(CMatroskaNode* pMN0)
 	EndChunk
 }
 
-HRESULT SeekHead::Parse(CMatroskaNode* pMN0)
-{
+[[nodiscard]] HRESULT SeekHead::Parse([[maybe_unused]] CMatroskaNode* const pMN0) {
 	BeginChunk
 	case 0x53AB:
 		SeekID.Parse(pMN);
@@ -400,8 +392,7 @@ HRESULT SeekHead::Parse(CMatroskaNode* pMN0)
 	EndChunk
 }
 
-HRESULT Track::Parse(CMatroskaNode* pMN0)
-{
+[[nodiscard]] HRESULT Track::Parse([[maybe_unused]] CMatroskaNode* const pMN0) {
 	BeginChunk
 	case 0xAE:
 		TrackEntries.Parse(pMN);
@@ -410,8 +401,7 @@ HRESULT Track::Parse(CMatroskaNode* pMN0)
 }
 
 
-HRESULT BlockAdditionMapping::Parse(CMatroskaNode* pMN0)
-{
+[[nodiscard]] HRESULT BlockAdditionMapping::Parse([[maybe_unused]] CMatroskaNode* const pMN0) {
 	BeginChunk
 	case 0x41F0:
 		Value.Parse(pMN);
@@ -428,8 +418,7 @@ HRESULT BlockAdditionMapping::Parse(CMatroskaNode* pMN0)
 	EndChunk
 }
 
-HRESULT TrackEntry::Parse(CMatroskaNode* pMN0)
-{
+[[nodiscard]] HRESULT TrackEntry::Parse([[maybe_unused]] CMatroskaNode* const pMN0) {
 	BeginChunk
 	case 0xD7:
 		TrackNumber.Parse(pMN);
@@ -517,8 +506,7 @@ HRESULT TrackEntry::Parse(CMatroskaNode* pMN0)
 	EndChunk
 }
 
-bool TrackEntry::Expand(CBinary& data, UINT64 Scope)
-{
+[[nodiscard]] bool TrackEntry::Expand(CBinary& data, const UINT64 Scope) {
 	if (ces.ce.empty()) {
 		return true;
 	}
@@ -550,8 +538,7 @@ bool TrackEntry::Expand(CBinary& data, UINT64 Scope)
 	return true;
 }
 
-HRESULT CMasteringMetadata::Parse(CMatroskaNode* pMN0)
-{
+[[nodiscard]] HRESULT CMasteringMetadata::Parse([[maybe_unused]] CMatroskaNode* const pMN0) {
 	BeginChunk
 	case 0x55D1:
 		PrimaryRChromaticityX.Parse(pMN);
@@ -596,8 +583,7 @@ HRESULT CMasteringMetadata::Parse(CMatroskaNode* pMN0)
 	EndChunk
 }
 
-HRESULT CColour::Parse(CMatroskaNode* pMN0)
-{
+[[nodiscard]] HRESULT CColour::Parse([[maybe_unused]] CMatroskaNode* const pMN0) {
 	BeginChunk
 	case 0x55B1:
 		MatrixCoefficients.Parse(pMN);
@@ -637,14 +623,13 @@ HRESULT CColour::Parse(CMatroskaNode* pMN0)
 	EndChunk
 }
 
-HRESULT CProjection::Parse(CMatroskaNode* pMN0)
-{
+[[nodiscard]] HRESULT CProjection::Parse([[maybe_unused]] CMatroskaNode* const pMN0) {
 	CUInt  uValue;
 	CFloat fValue;
 
 	BeginChunk
 	case 0x7671:
-		if (SUCCEEDED(uValue.Parse(pMN)) && uValue >= 0 && uValue <= 3) {
+		if (SUCCEEDED(uValue.Parse(pMN)) && (uValue >= 0) && (uValue <= 3)) {
 			ProjectionType = uValue;
 		}
 		break;
@@ -652,25 +637,24 @@ HRESULT CProjection::Parse(CMatroskaNode* pMN0)
 		ProjectionPrivate.Parse(pMN);
 		break;
 	case 0x7673:
-		if (SUCCEEDED(fValue.Parse(pMN)) && fValue >= -180.0 && fValue <= 180.0) {
+		if (SUCCEEDED(fValue.Parse(pMN)) && (fValue >= -180.0) && (fValue <= 180.0)) {
 			ProjectionPoseYaw = fValue;
 		}
 		break;
 	case 0x7674:
-		if (SUCCEEDED(fValue.Parse(pMN)) && fValue >= -90.0 && fValue <= 90.0) {
+		if (SUCCEEDED(fValue.Parse(pMN)) && (fValue >= -90.0) && (fValue <= 90.0)) {
 			ProjectionPosePitch = fValue;
 		}
 		break;
 	case 0x7675:
-		if (SUCCEEDED(fValue.Parse(pMN)) && fValue >= -180.0 && fValue <= 180.0) {
+		if (SUCCEEDED(fValue.Parse(pMN)) && (fValue >= -180.0) && (fValue <= 180.0)) {
 			ProjectionPoseRoll = fValue;
 		}
 		break;
 	EndChunk
 }
 
-HRESULT Video::Parse(CMatroskaNode* pMN0)
-{
+[[nodiscard]] HRESULT Video::Parse([[maybe_unused]] CMatroskaNode* const pMN0) {
 	BeginChunk
 	case 0x9A:
 		FlagInterlaced.Parse(pMN);
@@ -701,19 +685,19 @@ HRESULT Video::Parse(CMatroskaNode* pMN0)
 		break;
 	case 0x54AA:
 		VideoPixelCropBottom.Parse(pMN);
-		if ((INT64)VideoPixelCropBottom < 0) VideoPixelCropBottom.Set(0); // fix bad value
+		if (static_cast<INT64>(VideoPixelCropBottom) < 0) { VideoPixelCropBottom.Set(0); } // fix bad value
 		break;
 	case 0x54BB:
 		VideoPixelCropTop.Parse(pMN);
-		if ((INT64)VideoPixelCropTop < 0) VideoPixelCropTop.Set(0); // fix bad value
+		if (static_cast<INT64>(VideoPixelCropTop) < 0) { VideoPixelCropTop.Set(0); } // fix bad value
 		break;
 	case 0x54CC:
 		VideoPixelCropLeft.Parse(pMN);
-		if ((INT64)VideoPixelCropLeft < 0) VideoPixelCropLeft.Set(0); // fix bad value
+		if (static_cast<INT64>(VideoPixelCropLeft) < 0) { VideoPixelCropLeft.Set(0); } // fix bad value
 		break;
 	case 0x54DD:
 		VideoPixelCropRight.Parse(pMN);
-		if ((INT64)VideoPixelCropRight < 0) VideoPixelCropRight.Set(0); // fix bad value
+		if (static_cast<INT64>(VideoPixelCropRight) < 0) { VideoPixelCropRight.Set(0); } // fix bad value
 		break;
 	case 0x2EB524:
 		ColourSpace.Parse(pMN);
@@ -760,8 +744,7 @@ HRESULT Video::Parse(CMatroskaNode* pMN0)
 	return S_OK;
 }
 
-HRESULT Audio::Parse(CMatroskaNode* pMN0)
-{
+[[nodiscard]] HRESULT Audio::Parse([[maybe_unused]] CMatroskaNode* const pMN0) {
 	BeginChunk
 	case 0xB5:
 		SamplingFrequency.Parse(pMN);
@@ -784,8 +767,7 @@ HRESULT Audio::Parse(CMatroskaNode* pMN0)
 	EndChunk
 }
 
-HRESULT ContentEncodings::Parse(CMatroskaNode* pMN0)
-{
+[[nodiscard]] HRESULT ContentEncodings::Parse([[maybe_unused]] CMatroskaNode* const pMN0) {
 	BeginChunk
 	case 0x6240:
 		ce.Parse(pMN);
@@ -793,8 +775,7 @@ HRESULT ContentEncodings::Parse(CMatroskaNode* pMN0)
 	EndChunk
 }
 
-HRESULT ContentEncoding::Parse(CMatroskaNode* pMN0)
-{
+[[nodiscard]] HRESULT ContentEncoding::Parse([[maybe_unused]] CMatroskaNode* const pMN0) {
 	BeginChunk
 	case 0x5031:
 		ContentEncodingOrder.Parse(pMN);
@@ -814,8 +795,7 @@ HRESULT ContentEncoding::Parse(CMatroskaNode* pMN0)
 	EndChunk
 }
 
-HRESULT ContentCompression::Parse(CMatroskaNode* pMN0)
-{
+[[nodiscard]] HRESULT ContentCompression::Parse([[maybe_unused]] CMatroskaNode* const pMN0) {
 	BeginChunk
 	case 0x4254:
 		ContentCompAlgo.Parse(pMN);
@@ -826,8 +806,7 @@ HRESULT ContentCompression::Parse(CMatroskaNode* pMN0)
 	EndChunk
 }
 
-HRESULT ContentEncryption::Parse(CMatroskaNode* pMN0)
-{
+[[nodiscard]] HRESULT ContentEncryption::Parse([[maybe_unused]] CMatroskaNode* const pMN0) {
 	BeginChunk
 	case 0x47e1:
 		ContentEncAlgo.Parse(pMN);
@@ -850,8 +829,7 @@ HRESULT ContentEncryption::Parse(CMatroskaNode* pMN0)
 	EndChunk
 }
 
-HRESULT Cluster::Parse(CMatroskaNode* pMN0)
-{
+[[nodiscard]] HRESULT Cluster::Parse([[maybe_unused]] CMatroskaNode* const pMN0) {
 	BeginChunk
 	case 0xE7:
 		TimeCode.Parse(pMN);
@@ -871,8 +849,7 @@ HRESULT Cluster::Parse(CMatroskaNode* pMN0)
 	EndChunk
 }
 
-HRESULT Cluster::ParseTimeCode(CMatroskaNode* pMN0)
-{
+[[nodiscard]] HRESULT Cluster::ParseTimeCode([[maybe_unused]] CMatroskaNode* const pMN0) {
 	BeginChunk
 	case 0xE7:
 		TimeCode.Parse(pMN);
@@ -880,8 +857,7 @@ HRESULT Cluster::ParseTimeCode(CMatroskaNode* pMN0)
 	EndChunk
 }
 
-HRESULT BlockGroup::Parse(CMatroskaNode* pMN0, bool fFull)
-{
+[[nodiscard]] HRESULT BlockGroup::Parse([[maybe_unused]] CMatroskaNode* const pMN0, const bool fFull) {
 	BeginChunk
 	case 0xA1:
 		Block.Parse(pMN, fFull);
@@ -915,8 +891,7 @@ HRESULT BlockGroup::Parse(CMatroskaNode* pMN0, bool fFull)
 	EndChunk
 }
 
-HRESULT SimpleBlock::Parse(CMatroskaNode* pMN, bool fFull)
-{
+[[nodiscard]] HRESULT SimpleBlock::Parse(CMatroskaNode* const pMN, const bool fFull){
 	pMN->SeekTo(pMN->m_start);
 
 	TrackNumber.Parse(pMN);
@@ -930,7 +905,7 @@ HRESULT SimpleBlock::Parse(CMatroskaNode* pMN, bool fFull)
 	}
 
 	std::list<UINT64> lens;
-	UINT64 tlen = 0;
+	UINT64 tlen{ 0U };
 	UINT64 FrameSize;
 	BYTE FramesInLaceLessOne;
 
@@ -945,7 +920,7 @@ HRESULT SimpleBlock::Parse(CMatroskaNode* pMN, bool fFull)
 			pMN->Read(n);
 			while (n-- > 0) {
 				BYTE b;
-				UINT64 len = 0;
+				UINT64 len{ 0U };
 				do {
 					pMN->Read(b);
 					len += b;
@@ -958,7 +933,7 @@ HRESULT SimpleBlock::Parse(CMatroskaNode* pMN, bool fFull)
 		case 2:
 			// Fixed-size lacing
 			pMN->Read(FramesInLaceLessOne);
-			FramesInLaceLessOne++;
+			++FramesInLaceLessOne;
 			FrameSize = ((pMN->m_start + pMN->m_len) - (pMN->GetPos() + tlen)) / FramesInLaceLessOne;
 			while (FramesInLaceLessOne-- > 0) {
 				lens.push_back(FrameSize);
@@ -971,7 +946,7 @@ HRESULT SimpleBlock::Parse(CMatroskaNode* pMN, bool fFull)
 			CLength FirstFrameSize;
 			FirstFrameSize.Parse(pMN);
 			lens.push_back(FirstFrameSize);
-			FramesInLaceLessOne--;
+			--FramesInLaceLessOne;
 			tlen = FirstFrameSize;
 
 			CSignedLength DiffSize;
@@ -979,7 +954,7 @@ HRESULT SimpleBlock::Parse(CMatroskaNode* pMN, bool fFull)
 			while (FramesInLaceLessOne--) {
 				DiffSize.Parse(pMN);
 				FrameSize += DiffSize;
-				if ((FrameSize > (UINT64)INT_MAX) || (pMN->GetPos() + FrameSize > pMN->GetLength())) {
+				if ((FrameSize > static_cast<UINT64>(INT_MAX)) || (pMN->GetPos() + FrameSize > pMN->GetLength())) {
 					DLog(L"SimpleBlock::Parse() : invalid EBML block size %I64u at %I64u for length %I64u", FrameSize, pMN->GetPos(), pMN->GetLength());
 					return E_FAIL;
 				}
@@ -991,11 +966,11 @@ HRESULT SimpleBlock::Parse(CMatroskaNode* pMN, bool fFull)
 	}
 
 	for (const UINT64 len : lens) {
-		if ((__int64)len < 0) {
+		if (static_cast<__int64>(len) < 0) {
 			continue;
 		}
-		std::unique_ptr<CBinary> p(DNew CBinary());
-		p->resize((size_t)len);
+		std::unique_ptr<CBinary> p{DNew CBinary()};
+		p->resize(static_cast<std::size_t>(len));
 		pMN->Read(p->data(), len);
 		BlockData.emplace_back(std::move(p));
 	}
@@ -1003,8 +978,7 @@ HRESULT SimpleBlock::Parse(CMatroskaNode* pMN, bool fFull)
 	return S_OK;
 }
 
-HRESULT BlockAdditions::Parse(CMatroskaNode* pMN0)
-{
+[[nodiscard]] HRESULT BlockAdditions::Parse([[maybe_unused]] CMatroskaNode* const pMN0) {
 	BeginChunk
 	case 0xA6:
 		bm.Parse(pMN);
@@ -1012,8 +986,7 @@ HRESULT BlockAdditions::Parse(CMatroskaNode* pMN0)
 	EndChunk
 }
 
-HRESULT BlockMore::Parse(CMatroskaNode* pMN0)
-{
+[[nodiscard]] HRESULT BlockMore::Parse([[maybe_unused]] CMatroskaNode* const pMN0) {
 	BeginChunk
 	case 0xEE:
 		BlockAddID.Parse(pMN);
@@ -1024,8 +997,7 @@ HRESULT BlockMore::Parse(CMatroskaNode* pMN0)
 	EndChunk
 }
 
-HRESULT TimeSlice::Parse(CMatroskaNode* pMN0)
-{
+[[nodiscard]] HRESULT TimeSlice::Parse([[maybe_unused]] CMatroskaNode* const pMN0) {
 	BeginChunk
 	case 0xCC:
 		LaceNumber.Parse(pMN);
@@ -1042,8 +1014,7 @@ HRESULT TimeSlice::Parse(CMatroskaNode* pMN0)
 	EndChunk
 }
 
-HRESULT Cue::Parse(CMatroskaNode* pMN0)
-{
+[[nodiscard]] HRESULT Cue::Parse([[maybe_unused]] CMatroskaNode* const pMN0) {
 	BeginChunk
 	case 0xBB:
 		CuePoints.Parse(pMN);
@@ -1051,8 +1022,7 @@ HRESULT Cue::Parse(CMatroskaNode* pMN0)
 	EndChunk
 }
 
-HRESULT CuePoint::Parse(CMatroskaNode* pMN0)
-{
+[[nodiscard]] HRESULT CuePoint::Parse([[maybe_unused]] CMatroskaNode* const pMN0) {
 	BeginChunk
 	case 0xB3:
 		CueTime.Parse(pMN);
@@ -1063,8 +1033,7 @@ HRESULT CuePoint::Parse(CMatroskaNode* pMN0)
 	EndChunk
 }
 
-HRESULT CueTrackPosition::Parse(CMatroskaNode* pMN0)
-{
+[[nodiscard]] HRESULT CueTrackPosition::Parse([[maybe_unused]] CMatroskaNode* const pMN0) {
 	BeginChunk
 	case 0xF7:
 		CueTrack.Parse(pMN);
@@ -1090,8 +1059,7 @@ HRESULT CueTrackPosition::Parse(CMatroskaNode* pMN0)
 	EndChunk
 }
 
-HRESULT CueReference::Parse(CMatroskaNode* pMN0)
-{
+[[nodiscard]] HRESULT CueReference::Parse([[maybe_unused]] CMatroskaNode* const pMN0) {
 	BeginChunk
 	case 0x96:
 		CueRefTime.Parse(pMN);
@@ -1108,8 +1076,7 @@ HRESULT CueReference::Parse(CMatroskaNode* pMN0)
 	EndChunk
 }
 
-HRESULT Attachment::Parse(CMatroskaNode* pMN0)
-{
+[[nodiscard]] HRESULT Attachment::Parse([[maybe_unused]] CMatroskaNode* const pMN0) {
 	BeginChunk
 	case 0x61A7:
 		AttachedFiles.Parse(pMN);
@@ -1117,8 +1084,7 @@ HRESULT Attachment::Parse(CMatroskaNode* pMN0)
 	EndChunk
 }
 
-HRESULT AttachedFile::Parse(CMatroskaNode* pMN0)
-{
+[[nodiscard]] HRESULT AttachedFile::Parse([[maybe_unused]] CMatroskaNode* const pMN0) {
 	BeginChunk
 	case 0x467E:
 		FileDescription.Parse(pMN);
@@ -1139,8 +1105,7 @@ HRESULT AttachedFile::Parse(CMatroskaNode* pMN0)
 	EndChunk
 }
 
-HRESULT Chapter::Parse(CMatroskaNode* pMN0)
-{
+[[nodiscard]] HRESULT Chapter::Parse([[maybe_unused]] CMatroskaNode* const pMN0) {
 	BeginChunk
 	case 0x45B9:
 		EditionEntries.Parse(pMN);
@@ -1148,8 +1113,7 @@ HRESULT Chapter::Parse(CMatroskaNode* pMN0)
 	EndChunk
 }
 
-HRESULT EditionEntry::Parse(CMatroskaNode* pMN0)
-{
+[[nodiscard]] HRESULT EditionEntry::Parse([[maybe_unused]] CMatroskaNode* const pMN0) {
 	BeginChunk
 	case 0xB6:
 		ChapterAtoms.Parse(pMN);
@@ -1157,8 +1121,7 @@ HRESULT EditionEntry::Parse(CMatroskaNode* pMN0)
 	EndChunk
 }
 
-HRESULT ChapterAtom::Parse(CMatroskaNode* pMN0)
-{
+[[nodiscard]] HRESULT ChapterAtom::Parse([[maybe_unused]] CMatroskaNode* const pMN0) {
 	BeginChunk
 	case 0x73C4:
 		ChapterUID.Parse(pMN);
@@ -1185,8 +1148,7 @@ HRESULT ChapterAtom::Parse(CMatroskaNode* pMN0)
 	EndChunk
 }
 
-HRESULT ChapterDisplay::Parse(CMatroskaNode* pMN0)
-{
+[[nodiscard]] HRESULT ChapterDisplay::Parse([[maybe_unused]] CMatroskaNode* const pMN0) {
 	BeginChunk
 	case 0x85:
 		ChapString.Parse(pMN);
@@ -1203,8 +1165,7 @@ HRESULT ChapterDisplay::Parse(CMatroskaNode* pMN0)
 	EndChunk
 }
 
-HRESULT Tags::Parse(CMatroskaNode* pMN0)
-{
+[[nodiscard]] HRESULT Tags::Parse([[maybe_unused]] CMatroskaNode* const pMN0) {
 	BeginChunk
 	case 0x7373:
 		Tag.Parse(pMN);
@@ -1212,8 +1173,7 @@ HRESULT Tags::Parse(CMatroskaNode* pMN0)
 	EndChunk
 }
 
-HRESULT Tag::Parse(CMatroskaNode* pMN0)
-{
+[[nodiscard]] HRESULT Tag::Parse([[maybe_unused]] CMatroskaNode* const pMN0) {
 	BeginChunk
 	case 0x67C8:
 		SimpleTag.Parse(pMN);
@@ -1224,8 +1184,7 @@ HRESULT Tag::Parse(CMatroskaNode* pMN0)
 	EndChunk
 }
 
-HRESULT SimpleTag::Parse(CMatroskaNode* pMN0)
-{
+[[nodiscard]] HRESULT SimpleTag::Parse([[maybe_unused]] CMatroskaNode* const pMN0) {
 	BeginChunk
 	case 0x45A3:
 		TagName.Parse(pMN);
@@ -1242,8 +1201,7 @@ HRESULT SimpleTag::Parse(CMatroskaNode* pMN0)
 	EndChunk
 }
 
-HRESULT Targets::Parse(CMatroskaNode* pMN0)
-{
+[[nodiscard]] HRESULT Targets::Parse([[maybe_unused]] CMatroskaNode* const pMN0) {
 	BeginChunk
 	case 0x68CA:
 		TargetTypeValue.Parse(pMN);
@@ -1268,48 +1226,46 @@ HRESULT Targets::Parse(CMatroskaNode* pMN0)
 
 //
 
-HRESULT CBinary::Parse(CMatroskaNode* pMN)
-{
+[[nodiscard]] HRESULT CBinary::Parse(CMatroskaNode* const pMN){
 	ASSERT(pMN->m_len <= INT_MAX);
-	resize((size_t)pMN->m_len);
+	resize(static_cast<std::size_t>(pMN->m_len));
 	return pMN->Read(data(), pMN->m_len);
 }
 
-bool CBinary::Compress(ContentCompression& cc)
-{
+[[nodiscard]] bool CBinary::Compress(ContentCompression& cc) {
 	if (cc.ContentCompAlgo == ContentCompression::ZLIB) {
 		int res;
 		z_stream c_stream;
 
-		c_stream.zalloc = (alloc_func)0;
-		c_stream.zfree = (free_func)0;
-		c_stream.opaque = (voidpf)0;
+		c_stream.zalloc = static_cast<alloc_func>(0);
+		c_stream.zfree = static_cast<free_func>(0);
+		c_stream.opaque = static_cast<voidpf>(0);
 
 		if (Z_OK != (res = deflateInit(&c_stream, 9))) {
 			return false;
 		}
 
 		c_stream.next_in = data();
-		c_stream.avail_in = (uInt)size();
+		c_stream.avail_in = static_cast<uInt>(size());
 
-		BYTE* dst = nullptr;
-		int n = 0;
+		BYTE* dst{ nullptr };
+		int n{ 0 };
 		do {
-			dst = (BYTE*)realloc(dst, ++n * 10);
+			dst = reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(std::realloc(dst, ++n * 10))));
 			c_stream.next_out = &dst[(n - 1) * 10];
 			c_stream.avail_out = 10;
-			if (Z_OK != (res = deflate(&c_stream, Z_FINISH)) && Z_STREAM_END != res) {
-				free(dst);
+			if ((Z_OK != (res = deflate(&c_stream, Z_FINISH))) && (Z_STREAM_END != res)) {
+				std::free(dst);
 				return false;
 			}
-		} while (0 == c_stream.avail_out && Z_STREAM_END != res);
+		} while ((0 == c_stream.avail_out) && (Z_STREAM_END != res));
 
 		deflateEnd(&c_stream);
 
 		resize(c_stream.total_out);
-		memcpy(data(), dst, size());
+		std::memcpy(data(), dst, size());
 
-		free(dst);
+		std::free(dst);
 
 		return true;
 	}
@@ -1317,41 +1273,40 @@ bool CBinary::Compress(ContentCompression& cc)
 	return false;
 }
 
-bool CBinary::Decompress(ContentCompression& cc)
-{
+[[nodiscard]] bool CBinary::Decompress(ContentCompression& cc) {
 	if (cc.ContentCompAlgo == ContentCompression::ZLIB) {
 		int res;
 		z_stream d_stream;
 
-		d_stream.zalloc = (alloc_func)0;
-		d_stream.zfree = (free_func)0;
-		d_stream.opaque = (voidpf)0;
+		d_stream.zalloc = static_cast<alloc_func>(0);
+		d_stream.zfree = static_cast<free_func>(0);
+		d_stream.opaque = static_cast<voidpf>(0);
 
 		if (Z_OK != (res = inflateInit(&d_stream))) {
 			return false;
 		}
 
 		d_stream.next_in = data();
-		d_stream.avail_in = (uInt)size();
+		d_stream.avail_in = static_cast<uInt>(size());
 
-		BYTE* dst = nullptr;
-		int n = 0;
+		BYTE* dst{ nullptr };
+		int n{ 0 };
 		do {
-			dst = (BYTE*)realloc(dst, ++n * 1000);
+			dst = reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(std::realloc(dst, ++n * 1000))));
 			d_stream.next_out = &dst[(n - 1) * 1000];
 			d_stream.avail_out = 1000;
-			if (Z_OK != (res = inflate(&d_stream, Z_NO_FLUSH)) && Z_STREAM_END != res) {
-				free(dst);
+			if ((Z_OK != (res = inflate(&d_stream, Z_NO_FLUSH))) && (Z_STREAM_END != res)) {
+				std::free(dst);
 				return false;
 			}
-		} while (0 == d_stream.avail_out && 0 != d_stream.avail_in && Z_STREAM_END != res);
+		} while ((0 == d_stream.avail_out) && (0 != d_stream.avail_in) && (Z_STREAM_END != res));
 
 		inflateEnd(&d_stream);
 
 		resize(d_stream.total_out);
-		memcpy(data(), dst, size());
+		std::memcpy(data(), dst, size());
 
-		free(dst);
+		std::free(dst);
 
 		return true;
 	} else if (cc.ContentCompAlgo == ContentCompression::HDRSTRIP) {
@@ -1361,39 +1316,36 @@ bool CBinary::Decompress(ContentCompression& cc)
 	return false;
 }
 
-HRESULT CANSI::Parse(CMatroskaNode* pMN)
-{
+[[nodiscard]] HRESULT CANSI::Parse(CMatroskaNode* const pMN){
 	Empty();
 
-	UINT64 len = pMN->m_len;
+	UINT64 len{ static_cast<UINT64>(pMN->m_len) };
 	CHAR c;
-	while (len-- > 0 && SUCCEEDED(pMN->Read(c))) {
+	while ((len-- > 0) && (SUCCEEDED(pMN->Read(c)))) {
 		*this += c;
 	}
 
 	return (len == -1 ? S_OK : E_FAIL);
 }
 
-HRESULT CUTF8::Parse(CMatroskaNode* pMN)
-{
+[[nodiscard]] HRESULT CUTF8::Parse(CMatroskaNode* const pMN) {
 	Empty();
 
-	std::unique_ptr<BYTE[]> buff(new(std::nothrow) BYTE[pMN->m_len + 1]);
-	if (!buff || S_OK != pMN->Read(buff.get(), pMN->m_len)) {
+	const std::unique_ptr<BYTE[]> buff{new(std::nothrow) BYTE[pMN->m_len + 1]};
+	if (!buff || (S_OK != pMN->Read(buff.get(), pMN->m_len))) {
 		return E_FAIL;
 	}
 
 	buff[pMN->m_len] = 0;
-	CString::operator = (UTF8ToWStr((LPCSTR)buff.get()));
+	CString::operator = (UTF8ToWStr(reinterpret_cast<LPCSTR>(const_cast<void*>(static_cast<const void*>(buff.get())))));
 	return S_OK;
 }
 
-HRESULT CUInt::Parse(CMatroskaNode* pMN)
-{
+[[nodiscard]] HRESULT CUInt::Parse(CMatroskaNode* const pMN) {
 	m_val = 0;
-	for (UINT64 i = 0; i < pMN->m_len; i++) {
+	for (UINT64 i{ 0U }; i < pMN->m_len; ++i) {
 		m_val <<= 8;
-		HRESULT hr = pMN->Read(*(BYTE*)&m_val);
+		const HRESULT hr{ static_cast<HRESULT>(pMN->Read(*reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&m_val))))) };
 		if (FAILED(hr)) {
 			return hr;
 		}
@@ -1402,11 +1354,10 @@ HRESULT CUInt::Parse(CMatroskaNode* pMN)
 	return S_OK;
 }
 
-HRESULT CInt::Parse(CMatroskaNode* pMN)
-{
+[[nodiscard]] HRESULT CInt::Parse(CMatroskaNode* const pMN) {
 	m_val = 0;
-	for (UINT64 i = 0; i < pMN->m_len; i++) {
-		HRESULT hr = pMN->Read(*((BYTE*)&m_val + 7 - i));
+	for (UINT64 i{ 0U }; i < pMN->m_len; ++i) {
+		const HRESULT hr{ static_cast<HRESULT>(pMN->Read(*(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&m_val))) + 7 - i))) };
 		if (FAILED(hr)) {
 			return hr;
 		}
@@ -1416,13 +1367,12 @@ HRESULT CInt::Parse(CMatroskaNode* pMN)
 	return S_OK;
 }
 
-HRESULT CFloat::Parse(CMatroskaNode* pMN)
-{
-	HRESULT hr = E_FAIL;
+[[nodiscard]] HRESULT CFloat::Parse(CMatroskaNode* const pMN) {
+	HRESULT hr{ static_cast<HRESULT>(E_FAIL) };
 	m_val = 0;
 
 	if (pMN->m_len == 4) {
-		float val = 0;
+		float val{ 0 };
 		hr = pMN->Read(val);
 		m_val = val;
 	} else if (pMN->m_len == 8) {
@@ -1436,24 +1386,23 @@ HRESULT CFloat::Parse(CMatroskaNode* pMN)
 
 
 template<class T, class BASE>
-HRESULT CSimpleVar<T, BASE>::Parse(CMatroskaNode* pMN)
+HRESULT CSimpleVar<T, BASE>::Parse(CMatroskaNode* const pMN)
 {
 	m_val = 0;
 	m_fValid = true;
 	return pMN->Read(m_val);
 }
 
-HRESULT CID::Parse(CMatroskaNode* pMN)
-{
+[[nodiscard]] HRESULT CID::Parse(CMatroskaNode* const pMN) {
 	m_val = 0;
 
-	BYTE b = 0;
-	HRESULT hr = pMN->Read(b);
+	BYTE b{ 0U };
+	HRESULT hr{ static_cast<HRESULT>(pMN->Read(b)) };
 	if (FAILED(hr)) {
 		return hr;
 	}
 
-	int nMoreBytes = 0;
+	int nMoreBytes{ 0 };
 
 	if ((b&0x80) == 0x80) {
 		m_val = b&0xff;
@@ -1473,7 +1422,7 @@ HRESULT CID::Parse(CMatroskaNode* pMN)
 
 	while (nMoreBytes-- > 0) {
 		m_val <<= 8;
-		hr = pMN->Read(*(BYTE*)&m_val);
+		hr = pMN->Read(*reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&m_val))));
 		if (FAILED(hr)) {
 			return hr;
 		}
@@ -1484,17 +1433,16 @@ HRESULT CID::Parse(CMatroskaNode* pMN)
 	return S_OK;
 }
 
-HRESULT CLength::Parse(CMatroskaNode* pMN)
-{
+[[nodiscard]] HRESULT CLength::Parse(CMatroskaNode* const pMN) {
 	m_val = 0;
 
-	BYTE b = 0;
-	HRESULT hr = pMN->Read(b);
+	BYTE b{ 0U };
+	HRESULT hr{ static_cast<HRESULT>(pMN->Read(b)) };
 	if (FAILED(hr)) {
 		return hr;
 	}
 
-	int nMoreBytes = 0;
+	int nMoreBytes{ 0 };
 
 	if ((b&0x80) == 0x80) {
 		m_val = b&0x7f;
@@ -1526,11 +1474,11 @@ HRESULT CLength::Parse(CMatroskaNode* pMN)
 
 	//int nMoreBytesTmp = nMoreBytes;
 
-	const UINT64 UnknownSize = (1i64 << (7 * (nMoreBytes + 1))) - 1;
+	const UINT64 UnknownSize{ static_cast<UINT64>((1i64 << (7 * (nMoreBytes + 1))) - 1) };
 
 	while (nMoreBytes-- > 0) {
 		m_val <<= 8;
-		hr = pMN->Read(*(BYTE*)&m_val);
+		hr = pMN->Read(*reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&m_val))));
 		if (FAILED(hr)) {
 			return hr;
 		}
@@ -1600,33 +1548,31 @@ HRESULT CSignedLength::Parse(CMatroskaNode* pMN)
 */
 
 template<class T>
-HRESULT CNode<T>::Parse(CMatroskaNode* pMN)
+HRESULT CNode<T>::Parse(CMatroskaNode* const pMN)
 {
-	std::unique_ptr<T> p(DNew T());
-	HRESULT hr = E_OUTOFMEMORY;
-	if (!p || FAILED(hr = p->Parse(pMN))) {
+	std::unique_ptr<T> p{DNew T()};
+	HRESULT hr{ static_cast<HRESULT>(E_OUTOFMEMORY) };
+	if (!p || (FAILED(hr = p->Parse(pMN)))) {
 		return hr;
 	}
 	this->emplace_back(std::move(p));
 	return S_OK;
 }
 
-HRESULT CBlockGroupNode::Parse(CMatroskaNode* pMN, bool fFull)
-{
-	std::unique_ptr<BlockGroup> p(DNew BlockGroup());
-	HRESULT hr = E_OUTOFMEMORY;
-	if (!p || FAILED(hr = p->Parse(pMN, fFull))) {
+[[nodiscard]] HRESULT CBlockGroupNode::Parse(CMatroskaNode* const pMN, const bool fFull){
+	std::unique_ptr<BlockGroup> p{DNew BlockGroup()};
+	HRESULT hr{ static_cast<HRESULT>(E_OUTOFMEMORY) };
+	if (!p || (FAILED(hr = p->Parse(pMN, fFull)))) {
 		return hr;
 	}
 	emplace_back(std::move(p));
 	return S_OK;
 }
 
-HRESULT CSimpleBlockNode::Parse(CMatroskaNode* pMN, bool fFull)
-{
-	std::unique_ptr<SimpleBlock> p(DNew SimpleBlock());
-	HRESULT hr = E_OUTOFMEMORY;
-	if (!p || FAILED(hr = p->Parse(pMN, fFull))) {
+[[nodiscard]] HRESULT CSimpleBlockNode::Parse(CMatroskaNode* const pMN, const bool fFull){
+	std::unique_ptr<SimpleBlock> p{DNew SimpleBlock()};
+	HRESULT hr{ static_cast<HRESULT>(E_OUTOFMEMORY) };
+	if (!p || (FAILED(hr = p->Parse(pMN, fFull)))) {
 		return hr;
 	}
 	emplace_back(std::move(p));
@@ -1635,25 +1581,24 @@ HRESULT CSimpleBlockNode::Parse(CMatroskaNode* pMN, bool fFull)
 
 ///////////////////////////////
 
-CMatroskaNode::CMatroskaNode(CMatroskaFile* pMF)
-	: m_pMF(pMF)
-	, m_pParent(nullptr)
+CMatroskaNode::CMatroskaNode(CMatroskaFile* const pMF)
+	: m_pMF{pMF}
+	, m_pParent{nullptr}
 {
 	ASSERT(m_pMF);
 	m_start = m_filepos = 0;
 	m_len.Set(m_pMF ? m_pMF->GetLength() : 0);
 }
 
-CMatroskaNode::CMatroskaNode(CMatroskaNode* pParent)
-	: m_pMF(pParent->m_pMF)
-	, m_pParent(pParent)
+CMatroskaNode::CMatroskaNode(CMatroskaNode* const pParent)
+	: m_pMF{pParent->m_pMF}
+	, m_pParent{pParent}
 {
 	Parse();
 }
 
 #define MAXFAILEDCOUNT (20 * 1024 * 1024)
-HRESULT CMatroskaNode::Parse()
-{
+[[nodiscard]] HRESULT CMatroskaNode::Parse() {
 	m_filepos = GetPos();
 	if (FAILED(m_id.Parse(this)) || FAILED(m_len.Parse(this))) {
 		return E_FAIL;
@@ -1667,11 +1612,11 @@ HRESULT CMatroskaNode::Parse()
 		} else {
 			// find next Node with the same id
 			CID id;
-			UINT64 byteCount = 0;
-			while (byteCount < MAXFAILEDCOUNT && GetPos() < (m_pParent->m_start + m_pParent->m_len)) {
+			UINT64 byteCount{ 0U };
+			while ((byteCount < MAXFAILEDCOUNT) && (GetPos() < (m_pParent->m_start + m_pParent->m_len))) {
 				SeekTo(m_start + byteCount);
 				if (SUCCEEDED(id.Parse(this))
-					&& id == m_id) {
+					&& (id == m_id)) {
 					CLength len;
 					if (SUCCEEDED(len.Parse(this))) {
 						SeekTo(m_start);
@@ -1681,7 +1626,7 @@ HRESULT CMatroskaNode::Parse()
 					}
 				}
 
-				byteCount++;
+				++byteCount;
 			}
 
 			if (m_len == UINT64_MAX) {
@@ -1693,30 +1638,29 @@ HRESULT CMatroskaNode::Parse()
 	return S_OK;
 }
 
-std::unique_ptr<CMatroskaNode> CMatroskaNode::Child(DWORD id, bool fSearch)
+std::unique_ptr<CMatroskaNode> CMatroskaNode::Child(const DWORD id, const bool fSearch)
 {
 	if (m_len == 0) {
 		return std::unique_ptr<CMatroskaNode>();
 	}
 	SeekTo(m_start);
-	std::unique_ptr<CMatroskaNode> pMN(DNew CMatroskaNode(this));
-	if (id && !pMN->Find(id, fSearch)) {
+	std::unique_ptr<CMatroskaNode> pMN{DNew CMatroskaNode(this)};
+	if (id && (!pMN->Find(id, fSearch))) {
 		pMN.reset();
 	}
 	return pMN;
 }
 
-bool CMatroskaNode::Next(bool fSame)
-{
+[[nodiscard]] bool CMatroskaNode::Next(const bool fSame) {
 	if (!m_pParent) {
 		return false;
 	}
 
-	CID id = m_id;
+	const CID id{ m_id };
 
 	for (;;) {
 		if (/*m_pParent->m_id == MATROSKA_ID_SEGMENT && */m_len > m_pParent->m_len) {
-			DLog(L"CMatroskaNode::Next() : skip invalid element : len = %I64u, parent element len = %I64u", (UINT64)m_len, (UINT64)m_pParent->m_len);
+			DLog(L"CMatroskaNode::Next() : skip invalid element : len = %I64u, parent element len = %I64u", static_cast<UINT64>(m_len), static_cast<UINT64>(m_pParent->m_len));
 			SeekTo(m_start + 1);
 		} else if (m_start + m_len >= m_pParent->m_start + m_pParent->m_len) {
 			break;
@@ -1730,7 +1674,7 @@ bool CMatroskaNode::Next(bool fSame)
 			}
 		}
 
-		if (!fSame || m_id == id) {
+		if (!fSame || (m_id == id)) {
 			return true;
 		}
 	}
@@ -1738,17 +1682,16 @@ bool CMatroskaNode::Next(bool fSame)
 	return false;
 }
 
-bool CMatroskaNode::Find(DWORD id, bool fSearch)
-{
-	UINT64 pos = m_pParent && m_pParent->m_id == MATROSKA_ID_SEGMENT
+[[nodiscard]] bool CMatroskaNode::Find(const DWORD id, const bool fSearch) {
+	const UINT64 pos { m_pParent && (m_pParent->m_id == MATROSKA_ID_SEGMENT)
 				? FindPos(id)
-				: 0;
+				: 0};
 
 	if (pos) {
 		SeekTo(pos);
 		Parse();
 	} else if (fSearch) {
-		while (m_id != id && Next()) {
+		while ((m_id != id) && Next()) {
 			;
 		}
 	}
@@ -1756,39 +1699,33 @@ bool CMatroskaNode::Find(DWORD id, bool fSearch)
 	return (m_id == id);
 }
 
-void CMatroskaNode::SeekTo(UINT64 pos)
-{
+void CMatroskaNode::SeekTo(const UINT64 pos) {
 	m_pMF->Seek(pos);
 }
 
-UINT64 CMatroskaNode::GetPos()
-{
+[[nodiscard]] UINT64 CMatroskaNode::GetPos() const {
 	return m_pMF->GetPos();
 }
 
-UINT64 CMatroskaNode::GetLength()
-{
+[[nodiscard]] UINT64 CMatroskaNode::GetLength() const {
 	return m_pMF->GetLength();
 }
 
 template <class T>
-HRESULT CMatroskaNode::Read(T& var)
-{
+[[nodiscard]] HRESULT CMatroskaNode::Read(T& var) {
 	return m_pMF->Read(var);
 }
 
-HRESULT CMatroskaNode::Read(BYTE* pData, UINT64 len)
-{
+[[nodiscard]] HRESULT CMatroskaNode::Read(BYTE* const pData, const UINT64 len){
 	return m_pMF->ByteRead(pData, len);
 }
 
-UINT64 CMatroskaNode::FindPos(DWORD id, UINT64 start)
-{
-	Segment& sm = m_pMF->m_segment;
+[[nodiscard]] UINT64 CMatroskaNode::FindPos(const DWORD id, const UINT64 start) const {
+	Segment& sm{ m_pMF->m_segment };
 
 	for (const auto& s : sm.MetaSeekInfo) {
 		for (const auto& sh : s->SeekHeads) {
-			if (sh->SeekID == id && sh->SeekPosition+sm.pos >= start) {
+			if ((sh->SeekID == id) && (sh->SeekPosition+sm.pos >= start)) {
 				return sh->SeekPosition + sm.pos;
 			}
 		}
@@ -1799,7 +1736,7 @@ UINT64 CMatroskaNode::FindPos(DWORD id, UINT64 start)
 
 std::unique_ptr<CMatroskaNode> CMatroskaNode::Copy()
 {
-	std::unique_ptr<CMatroskaNode> pNewNode(DNew CMatroskaNode(m_pMF));
+	std::unique_ptr<CMatroskaNode> pNewNode{DNew CMatroskaNode(m_pMF)};
 	pNewNode->m_pParent = m_pParent;
 	pNewNode->m_id.Set(m_id);
 	pNewNode->m_len.Set(m_len);
@@ -1810,26 +1747,25 @@ std::unique_ptr<CMatroskaNode> CMatroskaNode::Copy()
 
 std::unique_ptr<CMatroskaNode> CMatroskaNode::GetFirstBlock()
 {
-	std::unique_ptr<CMatroskaNode> pNode = Child();
+	std::unique_ptr<CMatroskaNode> pNode{ Child() };
 	do {
-		if (pNode->m_id == MATROSKA_ID_BLOCKGROUP || pNode->m_id == MATROSKA_ID_SIMPLEBLOCK) {
+		if ((pNode->m_id == MATROSKA_ID_BLOCKGROUP) || (pNode->m_id == MATROSKA_ID_SIMPLEBLOCK)) {
 			return pNode;
 		}
 	} while (pNode->Next());
 	return std::unique_ptr<CMatroskaNode>();
 }
 
-bool CMatroskaNode::NextBlock()
-{
+[[nodiscard]] bool CMatroskaNode::NextBlock() {
 	if (!m_pParent) {
 		return false;
 	}
 
-	CID id = m_id;
+	const CID id{ m_id };
 
 	for (;;) {
 		if (m_len > m_pParent->m_len) {
-			DLog(L"CMatroskaNode::NextBlock() : skip invalid element : len = %I64u, parent element len = %I64u", (UINT64)m_len, (UINT64)m_pParent->m_len);
+			DLog(L"CMatroskaNode::NextBlock() : skip invalid element : len = %I64u, parent element len = %I64u", static_cast<UINT64>(m_len), static_cast<UINT64>(m_pParent->m_len));
 			SeekTo(m_start + 1);
 		} else if (m_start + m_len >= m_pParent->m_start + m_pParent->m_len) {
 			break;
@@ -1843,7 +1779,7 @@ bool CMatroskaNode::NextBlock()
 			}
 		}
 
-		if (m_id == MATROSKA_ID_BLOCKGROUP || m_id == MATROSKA_ID_SIMPLEBLOCK) {
+		if ((m_id == MATROSKA_ID_BLOCKGROUP) || (m_id == MATROSKA_ID_SIMPLEBLOCK)) {
 			return true;
 		}
 	}
@@ -1851,20 +1787,19 @@ bool CMatroskaNode::NextBlock()
 	return false;
 }
 
-bool CMatroskaNode::Resync()
-{
+[[nodiscard]] bool CMatroskaNode::Resync() {
 	if (m_pParent->m_id == MATROSKA_ID_SEGMENT) {
 		SeekTo(m_filepos);
 
-		int failedCount = 0;
-		for (BYTE b = 0; S_OK == Read(b) && failedCount < MAXFAILEDCOUNT; b = 0, failedCount++) {
+		int failedCount{ 0 };
+		for (BYTE b{ 0U }; (S_OK == Read(b)) && (failedCount < MAXFAILEDCOUNT); b = 0, ++failedCount) {
 			if ((b&0xf0) != 0x10) {
 				continue;
 			}
 
-			DWORD dw = b;
-			Read((BYTE*)&dw + 1, 3);
-			bswap((BYTE*)&dw, 4);
+			DWORD dw{ static_cast<DWORD>(b) };
+			Read(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&dw))) + 1, 3);
+			bswap(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&dw))), 4);
 
 			switch (dw) {
 				case MATROSKA_ID_INFO:			// SegmentInfo

@@ -23,22 +23,21 @@
 
 // CDXGIFactory1
 
-typedef HRESULT(WINAPI* PFN_CREATE_DXGI_FACTORY1)(REFIID riid, void** ppFactory);
+using PFN_CREATE_DXGI_FACTORY1 = HRESULT (WINAPI *)(REFIID riid, void** ppFactory);
 
 CDXGIFactory1::CDXGIFactory1()
 {
-	HMODULE hDxgiLib = LoadLibraryW(L"dxgi.dll");
+	const HMODULE hDxgiLib{ ::LoadLibraryW(L"dxgi.dll") };
 	if (hDxgiLib) {
-		PFN_CREATE_DXGI_FACTORY1 pfnCreateDXGIFactory1 = (PFN_CREATE_DXGI_FACTORY1)GetProcAddress(hDxgiLib, "CreateDXGIFactory1");
+		PFN_CREATE_DXGI_FACTORY1 pfnCreateDXGIFactory1{ reinterpret_cast<PFN_CREATE_DXGI_FACTORY1>(::GetProcAddress(hDxgiLib, "CreateDXGIFactory1")) };
 		if (pfnCreateDXGIFactory1) {
-			HRESULT hr = pfnCreateDXGIFactory1(IID_IDXGIFactory1, (void**)&m_pDXGIFactory1);
+			[[maybe_unused]] const HRESULT hr{ static_cast<HRESULT>(pfnCreateDXGIFactory1(IID_IDXGIFactory1, reinterpret_cast<void**>(const_cast<void*>(static_cast<const void*>(&m_pDXGIFactory1))))) };
 		}
 	}
 	ASSERT(m_pDXGIFactory1);
 }
 
-IDXGIFactory1* CDXGIFactory1::GetFactory() const
-{
+[[nodiscard]] IDXGIFactory1* CDXGIFactory1::GetFactory() const   {
 	ASSERT(m_pDXGIFactory1);
 	return m_pDXGIFactory1;
 }
@@ -47,20 +46,20 @@ IDXGIFactory1* CDXGIFactory1::GetFactory() const
 
 HRESULT GetDxgiAdapters(std::list<DXGI_ADAPTER_DESC>& dxgi_adapters)
 {
-	auto pDXGIFactory1 = CDXGIFactory1::GetInstance().GetFactory();
+	const auto pDXGIFactory1{ CDXGIFactory1::GetInstance().GetFactory() };
 	if (!pDXGIFactory1) {
 		return E_ABORT;
 	}
 
 	dxgi_adapters.clear();
 
-	UINT index = 0;
-	HRESULT hr = S_OK;
+	UINT index{ 0U };
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 	CComPtr<IDXGIAdapter> pDXGIAdapter;
 	while (SUCCEEDED(hr = pDXGIFactory1->EnumAdapters(index++, &pDXGIAdapter))) {
-		DXGI_ADAPTER_DESC desc = {};
+		DXGI_ADAPTER_DESC desc{};
 		if (SUCCEEDED(pDXGIAdapter->GetDesc(&desc))) {
-			if (desc.VendorId == 0x1414 && desc.DeviceId == 0x8c) {
+			if ((desc.VendorId == 0x1414) && (desc.DeviceId == 0x8c)) {
 				// skip "Microsoft Basic Render Driver" from end
 				break;
 			}

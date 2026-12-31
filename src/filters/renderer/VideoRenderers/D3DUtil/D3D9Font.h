@@ -20,6 +20,8 @@
 
 #pragma once
 
+#include <array>
+
 #include <d3d9.h>
 #include "D3DCommon.h"
 
@@ -31,42 +33,42 @@ class CD3D9Font
 {
 	// Font properties
 	std::wstring m_strFontName;
-	UINT m_fontHeight = 0;
-	UINT m_fontWidth  = 0;
-	UINT m_fontFlags  = 0;
+	UINT m_fontHeight{ 0U };
+	UINT m_fontWidth{ 0U };
+	UINT m_fontFlags{ 0U };
 
-	WCHAR m_Characters[128];
-	FloatRect m_fTexCoords[128] = {};
-	SIZE m_MaxCharMetric = {};
+	std::array<WCHAR, 128U> m_Characters{};
+	std::array<FloatRect, 128U> m_fTexCoords{};
+	SIZE m_MaxCharMetric{};
 
-	IDirect3DDevice9*       m_pd3dDevice    = nullptr; // A D3DDevice used for rendering
-	IDirect3DTexture9*      m_pTexture      = nullptr; // The d3d texture for this font
-	IDirect3DVertexBuffer9* m_pVertexBuffer = nullptr; // VertexBuffer for rendering text
-	D3DCAPS9 m_D3DCaps = {};
-	UINT  m_uTexWidth  = 0;                   // Texture dimensions
-	UINT  m_uTexHeight = 0;
+	IDirect3DDevice9* m_pd3dDevice{ nullptr }; // A D3DDevice used for rendering
+	IDirect3DTexture9* m_pTexture{ nullptr }; // The d3d texture for this font
+	IDirect3DVertexBuffer9* m_pVertexBuffer{ nullptr }; // VertexBuffer for rendering text
+	D3DCAPS9 m_D3DCaps{};
+	UINT  m_uTexWidth{ 0U };                   // Texture dimensions
+	UINT  m_uTexHeight{ 0U };
 
 	// Stateblocks for setting and restoring render states
-	IDirect3DStateBlock9* m_pStateBlockSaved = nullptr;
-	IDirect3DStateBlock9* m_pStateBlockDrawText = nullptr;
-	HRESULT CreateStateBlocks();
+	IDirect3DStateBlock9* m_pStateBlockSaved{ nullptr };
+	IDirect3DStateBlock9* m_pStateBlockDrawText{ nullptr };
+	[[nodiscard]] HRESULT CreateStateBlocks();
 
 public:
 	// Constructor / destructor
-	CD3D9Font();
+	explicit CD3D9Font();
 	~CD3D9Font();
 
 	// Initializing and destroying device-dependent objects
-	HRESULT InitDeviceObjects(IDirect3DDevice9* pd3dDevice);
+	[[nodiscard]] HRESULT InitDeviceObjects(IDirect3DDevice9* const pd3dDevice);
 	void InvalidateDeviceObjects();
 
-	HRESULT CreateFontBitmap(const WCHAR* strFontName, const UINT fontHeight, const UINT fontWidth, const UINT fontFlags);
+	[[nodiscard]] HRESULT CreateFontBitmap(const WCHAR* const strFontName, const UINT fontHeight, const UINT fontWidth, const UINT fontFlags);
 
-	SIZE GetMaxCharMetric();
+	[[nodiscard]] SIZE GetMaxCharMetric() const;
 
 	// Function to get extent of text
-	HRESULT GetTextExtent(const WCHAR* strText, SIZE* pSize);
+	[[nodiscard]] HRESULT GetTextExtent(const WCHAR* const strText, SIZE* const pSize) const;
 
 	// 2D text drawing function
-	HRESULT Draw2DText(float sx, float sy, const D3DCOLOR color, const WCHAR* strText, const UINT flags=0L);
+	[[nodiscard]] HRESULT Draw2DText(const float sx, const float sy, const D3DCOLOR color, const WCHAR* const strText, const UINT flags = 0U);
 };

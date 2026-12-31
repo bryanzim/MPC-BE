@@ -19,6 +19,10 @@
  */
 
 #include "stdafx.h"
+#include <cstring>
+#include <cstdint>
+#include <cstddef>
+
 #include "AC3Encoder.h"
 
 #pragma warning(push)
@@ -51,8 +55,7 @@ CAC3Encoder::~CAC3Encoder()
 	StreamFinish();
 }
 
-bool CAC3Encoder::Init(int sample_rate, DWORD channel_layout)
-{
+[[nodiscard]] bool CAC3Encoder::Init(const int sample_rate, const DWORD channel_layout) {
 	StreamFinish();
 	int ret;
 
@@ -89,7 +92,7 @@ bool CAC3Encoder::Init(int sample_rate, DWORD channel_layout)
 	m_framesize  = m_pAVCtx->frame_size * m_pAVCtx->ch_layout.nb_channels * sizeof(float);
 	m_buffersize = av_samples_get_buffer_size(nullptr, m_pAVCtx->ch_layout.nb_channels, m_pAVCtx->frame_size, m_pAVCtx->sample_fmt, 0);
 
-	m_pSamples = (float*)av_malloc(m_buffersize);
+	m_pSamples = reinterpret_cast<float*>(const_cast<void*>(static_cast<const void*>(av_malloc(m_buffersize))));
 	if (!m_pSamples) {
 		DLog(L"CAC3Encoder::Init() : av_malloc(%d) failed", m_buffersize);
 		return false;
@@ -100,7 +103,7 @@ bool CAC3Encoder::Init(int sample_rate, DWORD channel_layout)
 		DLog(L"CAC3Encoder::Init() : av_frame_get_buffer() failed");
 		return false;
 	}
-	ret = avcodec_fill_audio_frame(m_pFrame, m_pAVCtx->ch_layout.nb_channels, m_pAVCtx->sample_fmt, (const uint8_t*)m_pSamples, m_buffersize, 0);
+	ret = avcodec_fill_audio_frame(m_pFrame, m_pAVCtx->ch_layout.nb_channels, m_pAVCtx->sample_fmt, reinterpret_cast<const std::uint8_t*>(const_cast<void*>(static_cast<const void*>(m_pSamples))), m_buffersize, 0);
 	if (ret < 0) {
 		DLog(L"CAC3Encoder::Init() : avcodec_fill_audio_frame() failed");
 		return false;
@@ -109,8 +112,7 @@ bool CAC3Encoder::Init(int sample_rate, DWORD channel_layout)
 	return true;
 }
 
-static inline int encode(AVCodecContext *avctx, AVFrame *frame, int *got_packet, AVPacket *pkt)
-{
+[[nodiscard]] static inline int encode(AVCodecContext * const avctx, AVFrame * const frame, int * const got_packet, AVPacket * const pkt){
 	*got_packet = 0;
 	int ret;
 
@@ -132,24 +134,24 @@ static inline int encode(AVCodecContext *avctx, AVFrame *frame, int *got_packet,
 
 HRESULT CAC3Encoder::Encode(std::vector<float>& BuffIn, std::vector<BYTE>& BuffOut)
 {
-	int buffsamples = BuffIn.size() / m_pAVCtx->ch_layout.nb_channels;
+	const int buffsamples{ static_cast<int>(BuffIn.size() / m_pAVCtx->ch_layout.nb_channels) };
 	if (buffsamples < m_pAVCtx->frame_size) {
 		return E_ABORT;
 	}
 
-	float* pEnc  = m_pSamples;
-	float* pIn   = BuffIn.data();
-	int channels = m_pAVCtx->ch_layout.nb_channels;
-	int samples  = m_pAVCtx->frame_size;
+	float* pEnc{ m_pSamples };
+	float* const pIn{ BuffIn.data() };
+	const int channels{ static_cast<int>(m_pAVCtx->ch_layout.nb_channels) };
+	const int samples{ static_cast<int>(m_pAVCtx->frame_size) };
 
-	for (int ch = 0; ch < channels; ++ch) {
-		for (int i = 0; i < samples; ++i) {
+	for (int ch{ 0 }; ch < channels; ++ch) {
+		for (int i{ 0 }; i < samples; ++i) {
 			*pEnc++ = pIn[channels * i + ch];
 		}
 	}
 
-	int got_packet = 0;
-	int ret = encode(m_pAVCtx, m_pFrame, &got_packet, m_pPacket);
+	int got_packet{ 0 };
+	const int ret{ static_cast<int>(encode(m_pAVCtx, m_pFrame, &got_packet, m_pPacket)) };
 	if (ret < 0) {
 		av_packet_unref(m_pPacket);
 		return E_FAIL;
@@ -159,25 +161,23 @@ HRESULT CAC3Encoder::Encode(std::vector<float>& BuffIn, std::vector<BYTE>& BuffO
 	}
 	av_packet_unref(m_pPacket);
 
-	size_t old_size = BuffIn.size() * sizeof(float);
-	size_t new_size = old_size - m_framesize;
-	size_t new_count = new_size / sizeof(float);
+	const std::size_t old_size{ static_cast<std::size_t>(BuffIn.size() * sizeof(float)) };
+	const std::size_t new_size{ static_cast<std::size_t>(old_size - m_framesize) };
+	const std::size_t new_count{ static_cast<std::size_t>(new_size / sizeof(float)) };
 
-	memmove(pIn, (BYTE*)pIn + m_framesize, new_size);
+	std::memmove(pIn, reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(pIn))) + m_framesize, new_size);
 	BuffIn.resize(new_count);
 
 	return S_OK;
 }
 
-void CAC3Encoder::FlushBuffers()
-{
+void CAC3Encoder::FlushBuffers() {
 	if (m_pAVCtx && avcodec_is_open(m_pAVCtx)) {
 		avcodec_flush_buffers(m_pAVCtx);
 	}
 }
 
-void CAC3Encoder::StreamFinish()
-{
+void CAC3Encoder::StreamFinish() {
 	avcodec_free_context(&m_pAVCtx);
 
 	av_frame_free(&m_pFrame);
@@ -187,17 +187,16 @@ void CAC3Encoder::StreamFinish()
 	m_buffersize = 0;
 }
 
-DWORD CAC3Encoder::SelectLayout(DWORD layout)
-{
+[[nodiscard]] DWORD CAC3Encoder::SelectLayout(const DWORD layout) {
 	// check supported layouts
 	if (m_pAVCtx &&
-			m_pAVCtx->ch_layout.order == AV_CHANNEL_ORDER_NATIVE && m_pAVCtx->ch_layout.u.mask == static_cast<uint64_t>(layout)) {
+			(m_pAVCtx->ch_layout.order == AV_CHANNEL_ORDER_NATIVE) && (m_pAVCtx->ch_layout.u.mask == static_cast<std::uint64_t>(layout))) {
 		return layout;
 	}
 
 	// select the suitable format
-	int channels = av_popcount(layout & ~AV_CH_LOW_FREQUENCY); // number of channels without lfe
-	DWORD new_layout = layout & AV_CH_LOW_FREQUENCY;
+	const int channels{ static_cast<int>(av_popcount(layout & ~AV_CH_LOW_FREQUENCY)) }; // number of channels without lfe
+	DWORD new_layout{ static_cast<DWORD>(layout & AV_CH_LOW_FREQUENCY) };
 	if (channels >= 5) {
 		new_layout |= AV_CH_LAYOUT_5POINT0;
 	} else if (channels == 4) {
@@ -213,8 +212,7 @@ DWORD CAC3Encoder::SelectLayout(DWORD layout)
 	return new_layout;
 }
 
-DWORD CAC3Encoder::SelectSamplerate(DWORD samplerate)
-{
+[[nodiscard]] DWORD CAC3Encoder::SelectSamplerate(const DWORD samplerate) {
 	/* // this code does not work, because supported_samplerates is always NULL.
 	if (m_pAVCodec && m_pAVCodec->supported_samplerates) {
 		for (size_t i = 0; m_pAVCodec->supported_samplerates[i] != 0; i++) {

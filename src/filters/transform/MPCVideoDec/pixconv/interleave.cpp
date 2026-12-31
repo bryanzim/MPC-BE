@@ -21,6 +21,9 @@
  */
 
 #include "stdafx.h"
+#include <cstdint>
+#include <cstddef>
+
 #include "FormatConverter.h"
 #include "DSUtil/pixconv/pixconv_sse2_templates.h"
 
@@ -28,19 +31,18 @@
 // from LAVFilters/decoder/LAVVideo/pixconv/interleave.cpp
 //
 
-HRESULT CFormatConverter::convert_yuv444_y410(CONV_FUNC_PARAMS)
-{
-    const auto& bpp = m_FProps.lumabits;
+[[nodiscard]] HRESULT CFormatConverter::convert_yuv444_y410(const CONV_FUNC_PARAMS) {
+    const auto& bpp{ m_FProps.lumabits };
 
-    const uint16_t *y = (const uint16_t *)src[0];
-    const uint16_t *u = (const uint16_t *)src[1];
-    const uint16_t *v = (const uint16_t *)src[2];
+    const std::uint16_t *y = reinterpret_cast<const std::uint16_t *>(const_cast<void*>(static_cast<const void*>(src[0])));
+    const std::uint16_t *u = reinterpret_cast<const std::uint16_t *>(const_cast<void*>(static_cast<const void*>(src[1])));
+    const std::uint16_t *v = reinterpret_cast<const std::uint16_t *>(const_cast<void*>(static_cast<const void*>(src[2])));
 
-    const ptrdiff_t inStride = srcStride[0] >> 1;
-    const ptrdiff_t outStride = dstStride[0];
-    int shift = 10 - bpp;
+    const std::ptrdiff_t inStride{ static_cast<std::ptrdiff_t>(srcStride[0] >> 1) };
+    const std::ptrdiff_t outStride{ static_cast<std::ptrdiff_t>(dstStride[0]) };
+    const int shift{ static_cast<int>(10 - bpp) };
 
-    ptrdiff_t line, i;
+    std::ptrdiff_t line, i;
 
     __m128i xmm0, xmm1, xmm2, xmm3, xmm4, xmm5, xmm6, xmm7;
 
@@ -51,7 +53,7 @@ HRESULT CFormatConverter::convert_yuv444_y410(CONV_FUNC_PARAMS)
 
     for (line = 0; line < height; ++line)
     {
-        __m128i *dst128 = (__m128i *)(dst[0] + line * outStride);
+        __m128i *dst128 = reinterpret_cast<__m128i *>(const_cast<void*>(static_cast<const void*>((dst[0] + line * outStride))));
 
         for (i = 0; i < width; i += 8)
         {

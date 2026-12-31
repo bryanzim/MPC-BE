@@ -34,38 +34,38 @@ public:
 	};
 
 private:
-	bool m_actual = false;
-	int  m_srcW   = 0;
-	int  m_srcH   = 0;
-	int  m_destW  = 0;
-	int  m_destH  = 0;
-	int  m_filter = 0;
-	bool m_alpha  = false;
+	bool m_actual{ false };
+	int  m_srcW{ 0 };
+	int  m_srcH{ 0 };
+	int  m_destW{ 0 };
+	int  m_destH{ 0 };
+	int  m_filter{ 0 };
+	bool m_alpha{ false };
 
-	filter_t* m_pFilter = nullptr;
+	filter_t* m_pFilter{ nullptr };
 
-	bool m_bResampleHor = false;
-	bool m_bResampleVer = false;
+	bool m_bResampleHor{ false };
+	bool m_bResampleVer{ false };
 
-	BYTE*  m_pTemp      = nullptr;
+	BYTE* m_pTemp{ nullptr };
 
-	int*   m_boundsHor  = nullptr;
-	INT32* m_kkHor      = nullptr;
-	int    m_kmaxHor    = 0;
+	int* m_boundsHor{ nullptr };
+	INT32* m_kkHor{ nullptr };
+	int    m_kmaxHor{ 0 };
 
-	int*   m_boundsVer  = nullptr;
-	INT32* m_kkVer      = nullptr;
-	int    m_kmaxVer    = 0;
+	int* m_boundsVer{ nullptr };
+	INT32* m_kkVer{ nullptr };
+	int    m_kmaxVer{ 0 };
 
-	void ResampleHorizontal(BYTE* dest, int destW, int H, const BYTE* const src, int srcW);
-	void ResampleVertical(BYTE* dest, int W, int destH, const BYTE* const src, int srcH);
+	void ResampleHorizontal(BYTE* const dest, const int destW, const int H, const BYTE* const src, const int srcW);
+	void ResampleVertical(BYTE* const dest, const int W, const int destH, const BYTE* const src, const int srcH);
 
 	void FreeData();
-	HRESULT Init();
+	[[nodiscard]] HRESULT Init();
 
 public:
 	~CResampleRGB32();
 
-	HRESULT SetParameters(const int destW, const int destH, const int srcW, const int srcH, const int filter, const bool alpha);
-	HRESULT Process(BYTE* const dest, const BYTE* const src);
+	[[nodiscard]] HRESULT SetParameters(const int destW, const int destH, const int srcW, const int srcH, const int filter, const bool alpha);
+	[[nodiscard]] HRESULT Process(BYTE* const dest, const BYTE* const src);
 };

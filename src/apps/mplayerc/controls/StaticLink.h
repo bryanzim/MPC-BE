@@ -1,4 +1,4 @@
-/*
+﻿/*
  * (C) 2003-2006 Gabest
  * (C) 2006-2018 see Authors.txt
  *
@@ -26,18 +26,18 @@
 class CHyperlink : public CString
 {
 public:
-	CHyperlink(LPCTSTR lpLink = nullptr) : CString(lpLink) { }
+	explicit CHyperlink(const LPCTSTR lpLink = nullptr) : CString{lpLink} { }
 	~CHyperlink() { }
-	const CHyperlink& operator=(LPCTSTR lpsz) {
+	const CHyperlink& operator=(const LPCTSTR lpsz) {
 		CString::operator=(lpsz);
 		return *this;
 	}
-	operator LPCTSTR() {
+	[[nodiscard]] operator LPCTSTR() const {
 		return CString::operator LPCTSTR();
 	}
-	/*virtual*/ HINSTANCE Navigate() {
+	[[nodiscard]] HINSTANCE Navigate() const {
 		return IsEmpty() ? nullptr :
-			   ShellExecuteW(0, L"open", *this, 0, 0, SW_SHOWNORMAL);
+			   ::ShellExecuteW(nullptr, L"open", *this, nullptr, nullptr, SW_SHOWNORMAL);
 	}
 };
 
@@ -47,7 +47,7 @@ class CStaticLink : public CStatic
 {
 public:
 	DECLARE_DYNAMIC(CStaticLink)
-	CStaticLink(LPCTSTR lpText = nullptr, bool bDeleteOnDestroy = false);
+	explicit CStaticLink(const LPCTSTR lpText = nullptr, const bool bDeleteOnDestroy = false);
 	~CStaticLink() { }
 
 	CHyperlink	m_link;
@@ -63,8 +63,8 @@ protected:
 	virtual void PostNcDestroy();
 
 	DECLARE_MESSAGE_MAP()
-	afx_msg LRESULT	OnNcHitTest(CPoint point);
-	afx_msg HBRUSH	CtlColor(CDC* pDC, UINT nCtlColor);
-	afx_msg void	OnLButtonDown(UINT nFlags, CPoint point);
-	afx_msg BOOL	OnSetCursor(CWnd* pWnd, UINT nHitTest, UINT message);
+	[[nodiscard]] afx_msg LRESULT OnNcHitTest(const CPoint point);
+	[[nodiscard]] afx_msg HBRUSH CtlColor(CDC* const pDC, const UINT nCtlColor);
+	afx_msg void OnLButtonDown(const UINT nFlags, const CPoint point);
+	[[nodiscard]] afx_msg BOOL OnSetCursor(CWnd* const pWnd, const UINT nHitTest, const UINT message);
 };

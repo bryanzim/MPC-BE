@@ -20,6 +20,11 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cmath>
+#include <cstddef>
+
 #include "MainFrm.h"
 #include "PlayerSubresyncBar.h"
 #include "controls/DarkTheme.h"
@@ -30,8 +35,8 @@
 
 IMPLEMENT_DYNAMIC(CPlayerSubresyncBar, CPlayerBar)
 
-CPlayerSubresyncBar::CPlayerSubresyncBar(CMainFrame* pMainFrame)
-	: m_pMainFrame(pMainFrame)
+CPlayerSubresyncBar::CPlayerSubresyncBar(CMainFrame* const pMainFrame)
+	: m_pMainFrame{pMainFrame}
 {
 }
 
@@ -39,8 +44,7 @@ CPlayerSubresyncBar::~CPlayerSubresyncBar()
 {
 }
 
-BOOL CPlayerSubresyncBar::Create(CWnd* pParentWnd, UINT defDockBarID, CCritSec* pSubLock)
-{
+[[nodiscard]] BOOL CPlayerSubresyncBar::Create(CWnd* const pParentWnd, const UINT defDockBarID, CCritSec* const pSubLock){
 	if (!__super::Create(ResStr(IDS_SUBRESYNC_CAPTION), pParentWnd, ID_VIEW_SUBRESYNC, defDockBarID, L"Subresync")) {
 		return FALSE;
 	}
@@ -63,26 +67,24 @@ BOOL CPlayerSubresyncBar::Create(CWnd* pParentWnd, UINT defDockBarID, CCritSec* 
 	return TRUE;
 }
 
-void CPlayerSubresyncBar::RefreshListDarkTheme()
-{
+void CPlayerSubresyncBar::RefreshListDarkTheme() {
 	if (::IsWindow(m_list.GetSafeHwnd())) {
 		DarkTheme::RefreshThemeForControl(m_list.GetSafeHwnd());
 	}
 }
 
-void CPlayerSubresyncBar::ReloadTranslatableResources()
-{
+void CPlayerSubresyncBar::ReloadTranslatableResources() {
 	SetWindowText(ResStr(IDS_SUBRESYNC_CAPTION));
 
-	CHeaderCtrl* pHeaderCtrl = m_list.GetHeaderCtrl();
-	if (pHeaderCtrl && pHeaderCtrl->GetItemCount() > 4) {
-		auto setColumnHeaderText = [pHeaderCtrl](int nPos, CString str) {
+	CHeaderCtrl* const pHeaderCtrl{ m_list.GetHeaderCtrl() };
+	if (pHeaderCtrl && (pHeaderCtrl->GetItemCount() > 4)) {
+		auto setColumnHeaderText { [pHeaderCtrl](int nPos, const CString str) {
 			HDITEMW item;
 			item.mask = HDI_TEXT;
-			item.pszText = (LPWSTR)(LPCWSTR)str;
+			item.pszText = const_cast<LPWSTR>(static_cast<LPCWSTR>(str));
 			item.cchTextMax = str.GetLength() + 1;
 			VERIFY(pHeaderCtrl->SetItem(nPos, &item));
-		};
+		}};
 
 		setColumnHeaderText(COL_START, ResStr(IDS_SUBRESYNC_CLN_TIME));
 		setColumnHeaderText(COL_END, ResStr(IDS_SUBRESYNC_CLN_END));
@@ -106,8 +108,7 @@ void CPlayerSubresyncBar::ReloadTranslatableResources()
 	}
 }
 
-BOOL CPlayerSubresyncBar::PreCreateWindow(CREATESTRUCT& cs)
-{
+[[nodiscard]] BOOL CPlayerSubresyncBar::PreCreateWindow(CREATESTRUCT& cs) {
 	if (!__super::PreCreateWindow(cs)) {
 		return FALSE;
 	}
@@ -115,10 +116,9 @@ BOOL CPlayerSubresyncBar::PreCreateWindow(CREATESTRUCT& cs)
 	return TRUE;
 }
 
-BOOL CPlayerSubresyncBar::PreTranslateMessage(MSG* pMsg)
-{
-	if (IsWindow(pMsg->hwnd) && IsVisible() && pMsg->message >= WM_KEYFIRST && pMsg->message <= WM_KEYLAST) {
-		if (pMsg->message == WM_KEYDOWN && pMsg->wParam == VK_ESCAPE) {
+[[nodiscard]] BOOL CPlayerSubresyncBar::PreTranslateMessage(MSG* const pMsg){
+	if ((IsWindow(pMsg->hwnd)) && IsVisible() && (pMsg->message >= WM_KEYFIRST) && (pMsg->message <= WM_KEYLAST)) {
+		if ((pMsg->message == WM_KEYDOWN) && (pMsg->wParam == VK_ESCAPE)) {
 			m_pMainFrame->ShowControlBarInternal(this, FALSE);
 			return TRUE;
 		}
@@ -131,12 +131,11 @@ BOOL CPlayerSubresyncBar::PreTranslateMessage(MSG* pMsg)
 	return __super::PreTranslateMessage(pMsg);
 }
 
-void CPlayerSubresyncBar::SetTime(REFERENCE_TIME rt)
-{
+void CPlayerSubresyncBar::SetTime(const REFERENCE_TIME rt) {
 	m_rt = rt;
 	int curSegment;
 
-	if (!m_sts.SearchSubs((int)(rt / 10000), 25, &curSegment)) {
+	if (!m_sts.SearchSubs(static_cast<int>((rt / 10000)), 25, &curSegment)) {
 		curSegment = -1;
 	}
 
@@ -146,8 +145,7 @@ void CPlayerSubresyncBar::SetTime(REFERENCE_TIME rt)
 	m_lastSegment = curSegment;
 }
 
-void CPlayerSubresyncBar::SetFPS(double fps)
-{
+void CPlayerSubresyncBar::SetFPS(const double fps) {
 	if (m_fps != fps) {
 		m_fps = fps;
 
@@ -155,10 +153,9 @@ void CPlayerSubresyncBar::SetFPS(double fps)
 	}
 }
 
-void CPlayerSubresyncBar::SetSubtitle(ISubStream* pSubStream, double fps)
-{
+void CPlayerSubresyncBar::SetSubtitle(ISubStream* const pSubStream, const double fps) {
 	// Avoid reloading the same subtitles again
-	if (m_pSubStream != pSubStream || m_fps != fps) {
+	if ((m_pSubStream != pSubStream) || (m_fps != fps)) {
 		m_pSubStream = pSubStream;
 		m_fps = fps;
 
@@ -166,8 +163,7 @@ void CPlayerSubresyncBar::SetSubtitle(ISubStream* pSubStream, double fps)
 	}
 }
 
-void CPlayerSubresyncBar::ReloadSubtitle()
-{
+void CPlayerSubresyncBar::ReloadSubtitle() {
 	m_mode = NONE;
 	m_lastSegment = -1;
 	m_sts.Empty();
@@ -182,24 +178,24 @@ void CPlayerSubresyncBar::ReloadSubtitle()
 	m_pSubStream->GetClassID(&clsid);
 
 	if (clsid == __uuidof(CVobSubFile)) {
-		CVobSubFile* pVSF = (CVobSubFile*)m_pSubStream.p;
+		CVobSubFile* const pVSF{ reinterpret_cast<CVobSubFile*>(static_cast<void*>(m_pSubStream.p)) };
 
 		m_mode = VOBSUB;
 
 		ASSERT(pVSF->m_nLang >= 0);
-		std::vector<CVobSubFile::SubPos>& sp = pVSF->m_langs[pVSF->m_nLang].subpos;
+		std::vector<CVobSubFile::SubPos>& sp{ pVSF->m_langs[pVSF->m_nLang].subpos };
 
-		for (size_t i = 0, j = sp.size(); i < j; i++) {
+		for (std::size_t i{ 0U }, j{ sp.size() }; i < j; ++i) {
 			CString str;
 			str.Format(L"%d,%d,%d,%Iu", sp[i].vobid, sp[i].cellid, sp[i].bForced, i);
-			m_sts.Add(str, (int)sp[i].start, (int)sp[i].stop);
+			m_sts.Add(str, static_cast<int>(sp[i].start), static_cast<int>(sp[i].stop));
 		}
 
 		m_sts.CreateDefaultStyle(DEFAULT_CHARSET);
 
 		pVSF->m_bOnlyShowForcedSubs = false;
 
-		for (int i = 0, j = m_list.GetHeaderCtrl()->GetItemCount(); i < j; i++) {
+		for (int i{ 0 }, j{ m_list.GetHeaderCtrl()->GetItemCount() }; i < j; ++i) {
 			m_list.DeleteColumn(0);
 		}
 		m_list.InsertColumn(COL_START, ResStr(IDS_SUBRESYNC_CLN_TIME), LVCFMT_LEFT, 80);
@@ -210,7 +206,7 @@ void CPlayerSubresyncBar::ReloadSubtitle()
 		m_list.InsertColumn(COL_CELLID, ResStr(IDS_SUBRESYNC_CLN_CELL_ID), LVCFMT_CENTER, 60);
 		m_list.InsertColumn(COL_FORCED, ResStr(IDS_SUBRESYNC_CLN_FORCED), LVCFMT_CENTER, 60);
 	} else if (clsid == __uuidof(CRenderedTextSubtitle)) {
-		CRenderedTextSubtitle* pRTS = (CRenderedTextSubtitle*)m_pSubStream.p;
+		CRenderedTextSubtitle* const pRTS{ reinterpret_cast<CRenderedTextSubtitle*>(static_cast<void*>(m_pSubStream.p)) };
 
 		m_mode = TEXTSUB;
 
@@ -218,7 +214,7 @@ void CPlayerSubresyncBar::ReloadSubtitle()
 		m_sts.ConvertToTimeBased(m_fps);
 		m_sts.Sort(true); /*!!m_fUnlink*/
 
-		for (int i = 0, j = m_list.GetHeaderCtrl()->GetItemCount(); i < j; i++) {
+		for (int i{ 0 }, j{ m_list.GetHeaderCtrl()->GetItemCount() }; i < j; ++i) {
 			m_list.DeleteColumn(0);
 		}
 		m_list.InsertColumn(COL_START, ResStr(IDS_SUBRESYNC_CLN_TIME), LVCFMT_LEFT, 90);
@@ -236,7 +232,7 @@ void CPlayerSubresyncBar::ReloadSubtitle()
 
 	m_subtimes.resize(m_sts.GetCount());
 
-	for (size_t i = 0, j = m_sts.GetCount(); i < j; i++) {
+	for (std::size_t i{ 0U }, j{ m_sts.GetCount() }; i < j; ++i) {
 		m_subtimes[i].orgstart = m_sts[i].start;
 		m_subtimes[i].orgend   = m_sts[i].end;
 	}
@@ -244,32 +240,31 @@ void CPlayerSubresyncBar::ReloadSubtitle()
 	ResetSubtitle();
 }
 
-void CPlayerSubresyncBar::ResetSubtitle()
-{
+void CPlayerSubresyncBar::ResetSubtitle() {
 	m_list.SetRedraw(FALSE);
 	m_list.DeleteAllItems();
 
-	if (m_mode == VOBSUB || m_mode == TEXTSUB) {
-		WCHAR buff[32] = { 0 };
+	if ((m_mode == VOBSUB) || (m_mode == TEXTSUB)) {
+		std::array<WCHAR, 32U> buff{};
 
-		int prevstart = INT_MIN;
+		int prevstart{ static_cast<int>(INT_MIN) };
 
-		int nCount = (int)m_sts.GetCount();
+		const int nCount{ static_cast<int>(m_sts.GetCount()) };
 		m_list.SetItemCount(nCount);
 
-		for (int i = 0; i < nCount; i++) {
+		for (int i{ 0 }; i < nCount; ++i) {
 			m_subtimes[i].newstart = m_subtimes[i].orgstart;
 			m_subtimes[i].newend = m_subtimes[i].orgend;
 
-			FormatTime(i, buff, std::size(buff), 0, false);
-			m_list.InsertItem(i, buff);
-			m_list.SetItemText(i, COL_PREVSTART, buff);
-			FormatTime(i, buff, std::size(buff), 0, true);
-			m_list.SetItemText(i, COL_END, buff);
-			m_list.SetItemText(i, COL_PREVEND, buff);
+			FormatTime(i, buff.data(), std::size(buff), 0, false);
+			m_list.InsertItem(i, buff.data());
+			m_list.SetItemText(i, COL_PREVSTART, buff.data());
+			FormatTime(i, buff.data(), std::size(buff), 0, true);
+			m_list.SetItemText(i, COL_END, buff.data());
+			m_list.SetItemText(i, COL_PREVEND, buff.data());
 
 			if (prevstart > m_subtimes[i].orgstart) {
-				m_list.SetItemData(i, (DWORD_PTR)TSEP);
+				m_list.SetItemData(i, static_cast<DWORD_PTR>(TSEP));
 			}
 			prevstart = m_subtimes[i].orgstart;
 		}
@@ -282,18 +277,18 @@ void CPlayerSubresyncBar::ResetSubtitle()
 		// repaint mid-population, which left ghost separator lines piling up until the load finished.
 		// Every row in a time/number column is the same width, so the first row is representative;
 		// columns only ever grow, so the wide Text column keeps its default width.
-		if (CHeaderCtrl* pHeader = m_list.GetHeaderCtrl()) {
+		if (CHeaderCtrl* pHeader{ m_list.GetHeaderCtrl() }) {
 			CClientDC dc(&m_list);
-			CFont* pOldFont = dc.SelectObject(m_list.GetFont());
-			for (int col = 0, nCols = pHeader->GetItemCount(); col < nCols; col++) {
-				wchar_t buf[256] = {};
-				HDITEMW hdi = {};
+			CFont* const pOldFont{ dc.SelectObject(m_list.GetFont()) };
+			for (int col{ 0 }, nCols{ pHeader->GetItemCount() }; col < nCols; ++col) {
+				std::array<wchar_t, 256U> buf{};
+				HDITEMW hdi{};
 				hdi.mask = HDI_TEXT;
-				hdi.pszText = buf;
-				hdi.cchTextMax = _countof(buf) - 1;
-				int wNeed = pHeader->GetItem(col, &hdi) ? dc.GetTextExtent(buf).cx + 12 : 0; // header + padding
+				hdi.pszText = buf.data();
+				hdi.cchTextMax = buf.size() - 1;
+				int wNeed{ static_cast<int>(pHeader->GetItem(col, &hdi) ? dc.GetTextExtent(buf.data()).cx + 12 : 0) }; // header + padding
 				if (nCount > 0) {
-					const int wCell = dc.GetTextExtent(m_list.GetItemText(0, col)).cx + 12; // first row + padding
+					const int wCell{ static_cast<int>(dc.GetTextExtent(m_list.GetItemText(0, col)).cx + 12) }; // first row + padding
 					if (wCell > wNeed) {
 						wNeed = wCell;
 					}
@@ -311,27 +306,26 @@ void CPlayerSubresyncBar::ResetSubtitle()
 	m_list.UpdateWindow();
 }
 
-void CPlayerSubresyncBar::SaveSubtitle()
-{
+void CPlayerSubresyncBar::SaveSubtitle() {
 	CLSID clsid;
 	m_pSubStream->GetClassID(&clsid);
 
-	if (clsid == __uuidof(CVobSubFile) && m_mode == VOBSUB) {
-		CVobSubFile* pVSF = (CVobSubFile*)m_pSubStream.p;
+	if ((clsid == __uuidof(CVobSubFile)) && (m_mode == VOBSUB)) {
+		CVobSubFile* const pVSF{ reinterpret_cast<CVobSubFile*>(static_cast<void*>(m_pSubStream.p)) };
 
 		CAutoLock cAutoLock(m_pSubLock);
 
 		ASSERT(pVSF->m_nLang >= 0);
-		std::vector<CVobSubFile::SubPos>& sp = pVSF->m_langs[pVSF->m_nLang].subpos;
+		std::vector<CVobSubFile::SubPos>& sp{ pVSF->m_langs[pVSF->m_nLang].subpos };
 
-		for (size_t i = 0, j = sp.size(); i < j; i++) {
+		for (std::size_t i{ 0U }, j{ sp.size() }; i < j; ++i) {
 			sp[i].bValid = false;
 		}
 
-		for (int i = 0, j = (int)m_sts.GetCount(); i < j; i++) {
+		for (int i{ 0 }, j{ static_cast<int>(m_sts.GetCount()) }; i < j; ++i) {
 			int vobid, cellid, forced, spnum;
 			WCHAR c;
-			if (swscanf_s(m_sts.GetStrW(i), L"%d%c%d%c%d%c%d", &vobid,
+			if (::swscanf_s(m_sts.GetStrW(i), L"%d%c%d%c%d%c%d", &vobid,
 						   &c, 1, &cellid, &c, 1, &forced, &c, 1, &spnum) != 7) {
 				continue;
 			}
@@ -339,8 +333,8 @@ void CPlayerSubresyncBar::SaveSubtitle()
 			sp[spnum].stop = m_sts[i].end;
 			sp[spnum].bValid = true;
 		}
-	} else if (clsid == __uuidof(CRenderedTextSubtitle) && m_mode == TEXTSUB) {
-		CRenderedTextSubtitle* pRTS = (CRenderedTextSubtitle*)m_pSubStream.p;
+	} else if ((clsid == __uuidof(CRenderedTextSubtitle)) && (m_mode == TEXTSUB)) {
+		CRenderedTextSubtitle* const pRTS{ reinterpret_cast<CRenderedTextSubtitle*>(static_cast<void*>(m_pSubStream.p)) };
 
 		CAutoLock cAutoLock(m_pSubLock);
 
@@ -352,25 +346,24 @@ void CPlayerSubresyncBar::SaveSubtitle()
 	m_pMainFrame->InvalidateSubtitle();
 }
 
-void CPlayerSubresyncBar::UpdatePreview()
-{
-	if (m_mode == VOBSUB || m_mode == TEXTSUB) {
+void CPlayerSubresyncBar::UpdatePreview() {
+	if ((m_mode == VOBSUB) || (m_mode == TEXTSUB)) {
 		if (0/*m_fUnlink*/) {
-			for (int i = 0, j = (int)m_sts.GetCount(); i < j; i++) {
+			for (int i{ 0 }, j{ static_cast<int>(m_sts.GetCount()) }; i < j; ++i) {
 				bool fStartMod, fEndMod, fStartAdj, fEndAdj;
 				GetCheck(i, fStartMod, fEndMod, fStartAdj, fEndAdj);
 				m_sts[i].start = (fStartMod || fStartAdj) ? m_subtimes[i].newstart : m_subtimes[i].orgstart;
 				m_sts[i].end = (fEndMod || fEndAdj) ? m_subtimes[i].newend : m_subtimes[i].orgend;
 			}
 		} else {
-			for (int i = 0, j = (int)m_sts.GetCount(); i < j;) {
+			for (int i{ 0 }, j{ static_cast<int>(m_sts.GetCount()) }; i < j;) {
 				std::vector<int> schk;
 
-				int start = i, end;
+				int start{ i }, end;
 
-				for (end = i; end < j; end++) {
-					int data = (int)m_list.GetItemData(end);
-					if ((data & TSEP) && end > i) {
+				for (end = i; end < j; ++end) {
+					const int data{ static_cast<int>(m_list.GetItemData(end)) };
+					if ((data & TSEP) && (end > i)) {
 						break;
 					}
 					if (data & (TSMOD | TSADJ)) {
@@ -379,28 +372,28 @@ void CPlayerSubresyncBar::UpdatePreview()
 				}
 
 				if (schk.empty()) {
-					for (; start < end; start++) {
+					for (; start < end; ++start) {
 						m_sts[start].start = m_subtimes[start].orgstart;
 						m_sts[start].end = m_subtimes[start].orgend;
 					}
-				} else if (schk.size() == 1) {
-					int k = schk[0];
-					int dt = m_subtimes[k].newstart - m_subtimes[k].orgstart;
-					for (; start < end; start++) {
+				} else if (schk.size() == 1U) {
+					const int k{ static_cast<int>(schk[0]) };
+					const int dt{ static_cast<int>(m_subtimes[k].newstart - m_subtimes[k].orgstart) };
+					for (; start < end; ++start) {
 						m_sts[start].start = m_subtimes[start].orgstart + dt;
 						m_sts[start].end = (m_list.GetItemData(start)&TEMOD)
 										   ? m_subtimes[start].newend
 										   : (m_subtimes[start].orgend + dt);
 					}
-				} else if (schk.size() >= 2) {
-					int i0 = 0;
-					int i1 = 0;
-					int ti0 = 0;
-					int ds = 0;
-					double m = 0;
+				} else if (schk.size() >= 2U) {
+					int i0{ 0 };
+					int i1{ 0 };
+					int ti0{ 0 };
+					int ds{ 0 };
+					double m{ 0 };
 
 					int k, l;
-					for (k = 0, l = (int)schk.size() - 1; k < l; k++) {
+					for (k = 0, l = static_cast<int>(schk.size()) - 1; k < l; ++k) {
 						i0 = schk[k];
 						i1 = schk[k + 1];
 
@@ -410,7 +403,7 @@ void CPlayerSubresyncBar::UpdatePreview()
 						if (ds == 0) {
 							SetSTS0(start, i1, ti0);
 						} else {
-							m = double(m_subtimes[i1].newstart - m_subtimes[i0].newstart) / ds;
+							m = static_cast<double>(m_subtimes[i1].newstart - m_subtimes[i0].newstart) / ds;
 							SetSTS1(start, i1, ti0, m, i0);
 						}
 
@@ -430,12 +423,12 @@ void CPlayerSubresyncBar::UpdatePreview()
 
 		m_sts.CreateSegments();
 
-		for (int i = 0, j = (int)m_sts.GetCount(); i < j; i++) {
-			WCHAR buff[32];
-			FormatTime(i, buff, std::size(buff), 2, false);
-			m_list.SetItemText(i, COL_PREVSTART, buff);
-			FormatTime(i, buff, std::size(buff), 2, true);
-			m_list.SetItemText(i, COL_PREVEND, buff);
+		for (int i{ 0 }, j{ static_cast<int>(m_sts.GetCount()) }; i < j; ++i) {
+			std::array<WCHAR, 32U> buff{};
+			FormatTime(i, buff.data(), std::size(buff), 2, false);
+			m_list.SetItemText(i, COL_PREVSTART, buff.data());
+			FormatTime(i, buff.data(), std::size(buff), 2, true);
+			m_list.SetItemText(i, COL_PREVEND, buff.data());
 		}
 
 		if (IsWindowVisible()) {
@@ -444,9 +437,8 @@ void CPlayerSubresyncBar::UpdatePreview()
 	}
 }
 
-void CPlayerSubresyncBar::SetSTS0(int& start, int end, int ti0)
-{
-	for (; start < end; start++) {
+void CPlayerSubresyncBar::SetSTS0(int& start, const int end, const int ti0) {
+	for (; start < end; ++start) {
 		m_sts[start].start = ti0;
 		int endpos;
 		if (m_list.GetItemData(start)&TEMOD) {
@@ -458,31 +450,29 @@ void CPlayerSubresyncBar::SetSTS0(int& start, int end, int ti0)
 	}
 }
 
-void CPlayerSubresyncBar::SetSTS1(int& start, int end, int ti0, double m, int i0)
-{
-	for (; start < end; start++) {
-		m_sts[start].start = int((m_subtimes[start].orgstart - ti0) * m + m_subtimes[i0].newstart);
+void CPlayerSubresyncBar::SetSTS1(int& start, const int end, const int ti0, const double m, const int i0) {
+	for (; start < end; ++start) {
+		m_sts[start].start = static_cast<int>((m_subtimes[start].orgstart - ti0) * m + m_subtimes[i0].newstart);
 		int endpos;
 		if (m_list.GetItemData(start)&TEMOD) {
 			endpos = m_subtimes[start].newend;
 		} else {
-			int diff = m_subtimes[start].orgend - m_subtimes[start].orgstart;
+			const int diff{ static_cast<int>(m_subtimes[start].orgend - m_subtimes[start].orgstart) };
 			if (m_mode == VOBSUB) {
 				endpos = m_sts[start].start + diff;
 			} else {
-				endpos = m_sts[start].start + int(diff * m);
+				endpos = m_sts[start].start + static_cast<int>(diff * m);
 			}
 		}
 		m_sts[start].end = endpos;
 	}
 }
 
-void CPlayerSubresyncBar::UpdateStrings()
-{
+void CPlayerSubresyncBar::UpdateStrings() {
 	CString str;
 
 	if (m_mode == TEXTSUB) {
-		for (int i = 0, j = (int)m_sts.GetCount(); i < j; i++) {
+		for (int i{ 0 }, j{ static_cast<int>(m_sts.GetCount()) }; i < j; ++i) {
 			STSStyle stss;
 			m_sts.GetStyle(i, stss);
 
@@ -497,10 +487,10 @@ void CPlayerSubresyncBar::UpdateStrings()
 			m_list.SetItemText(i, COL_EFFECT, m_sts[i].effect);
 		}
 	} else if (m_mode == VOBSUB) {
-		for (int i = 0, j = (int)m_sts.GetCount(); i < j; i++) {
+		for (int i{ 0 }, j{ static_cast<int>(m_sts.GetCount()) }; i < j; ++i) {
 			int vobid, cellid, forced;
 			WCHAR c;
-			if (swscanf_s(m_sts.GetStrW(i), L"%d%c%d%c%d", &vobid,
+			if (::swscanf_s(m_sts.GetStrW(i), L"%d%c%d%c%d", &vobid,
 						   &c, 1, &cellid, &c, 1, &forced) != 5) {
 				continue;
 			}
@@ -522,10 +512,9 @@ void CPlayerSubresyncBar::UpdateStrings()
 	}
 }
 
-void CPlayerSubresyncBar::GetCheck(int iItem, bool& fStartMod, bool& fEndMod, bool& fStartAdj, bool& fEndAdj)
-{
-	if (0 <= iItem && (size_t)iItem < m_sts.GetCount()) {
-		int nCheck = (int)m_list.GetItemData(iItem);
+void CPlayerSubresyncBar::GetCheck(const int iItem, bool& fStartMod, bool& fEndMod, bool& fStartAdj, bool& fEndAdj) const {
+	if ((0 <= iItem) && (static_cast<std::size_t>(iItem) < m_sts.GetCount())) {
+		const int nCheck{ static_cast<int>(m_list.GetItemData(iItem)) };
 		fStartMod = !!(nCheck & TSMOD);
 		fEndMod = !!(nCheck & TEMOD);
 		fStartAdj = !!(nCheck & TSADJ);
@@ -533,42 +522,40 @@ void CPlayerSubresyncBar::GetCheck(int iItem, bool& fStartMod, bool& fEndMod, bo
 	}
 }
 
-void CPlayerSubresyncBar::SetCheck(int iItem, bool fStart, bool fEnd)
-{
-	if (0 <= iItem && (size_t)iItem < m_sts.GetCount()) {
-		SubTime& st = m_subtimes[iItem];
+void CPlayerSubresyncBar::SetCheck(const int iItem, const bool fStart, const bool fEnd) {
+	if ((0 <= iItem) && (static_cast<std::size_t>(iItem) < m_sts.GetCount())) {
+		SubTime& st{ m_subtimes[iItem] };
 
-		int nCheck = (int)m_list.GetItemData(iItem) & TSEP;
+		int nCheck{ static_cast<int>(static_cast<int>(m_list.GetItemData(iItem)) & TSEP) };
 
 		if (fStart) {
 			nCheck |= TSMOD;
-		} else if (abs(st.orgstart - st.newstart)) {
+		} else if (std::abs(st.orgstart - st.newstart)) {
 			nCheck |= TSADJ;
 		}
 		if (fEnd) {
 			nCheck |= TEMOD;
-		} else if (abs(st.orgend - st.newend)) {
+		} else if (std::abs(st.orgend - st.newend)) {
 			nCheck |= TEADJ;
 		}
 
-		m_list.SetItemData(iItem, (DWORD)nCheck);
+		m_list.SetItemData(iItem, static_cast<DWORD>(nCheck));
 
-		WCHAR buff[32];
-		FormatTime(iItem, buff, std::size(buff), fStart, false);
-		m_list.SetItemText(iItem, COL_START, buff);
-		FormatTime(iItem, buff, std::size(buff), fEnd, true);
-		m_list.SetItemText(iItem, COL_END, buff);
+		std::array<WCHAR, 32U> buff{};
+		FormatTime(iItem, buff.data(), std::size(buff), fStart, false);
+		m_list.SetItemText(iItem, COL_START, buff.data());
+		FormatTime(iItem, buff.data(), std::size(buff), fEnd, true);
+		m_list.SetItemText(iItem, COL_END, buff.data());
 	}
 }
 
-bool CPlayerSubresyncBar::ModStart(int iItem, int t, bool fReset)
-{
-	bool fRet = false;
+[[nodiscard]] bool CPlayerSubresyncBar::ModStart(const int iItem, const int t, const bool fReset) {
+	bool fRet{ false };
 	bool fStartMod, fEndMod, fStartAdj, fEndAdj;
 
 	GetCheck(iItem, fStartMod, fEndMod, fStartAdj, fEndAdj);
 
-	SubTime& st = m_subtimes[iItem];
+	SubTime& st{ m_subtimes[iItem] };
 
 	//if (fStartMod || fStartAdj || st.orgstart != t || fReset)
 	{
@@ -587,14 +574,13 @@ bool CPlayerSubresyncBar::ModStart(int iItem, int t, bool fReset)
 	return fRet;
 }
 
-bool CPlayerSubresyncBar::ModEnd(int iItem, int t, bool fReset)
-{
-	bool fRet = false;
+[[nodiscard]] bool CPlayerSubresyncBar::ModEnd(const int iItem, const int t, const bool fReset) {
+	bool fRet{ false };
 	bool fStartMod, fEndMod, fStartAdj, fEndAdj;
 
 	GetCheck(iItem, fStartMod, fEndMod, fStartAdj, fEndAdj);
 
-	SubTime& st = m_subtimes[iItem];
+	SubTime& st{ m_subtimes[iItem] };
 
 	//if (fEndMod || fEndAdj || st.orgend != t || fReset)
 	{
@@ -613,23 +599,22 @@ bool CPlayerSubresyncBar::ModEnd(int iItem, int t, bool fReset)
 	return fRet;
 }
 
-void CPlayerSubresyncBar::FormatTime(int iItem, WCHAR* buff, size_t buffLen, int time, bool fEnd)
-{
-	int t = !fEnd
+void CPlayerSubresyncBar::FormatTime(const int iItem, WCHAR* const buff, const std::size_t buffLen, const int time, const bool fEnd) const {
+	const int t { !fEnd
 			? (time == 2 ? m_sts[iItem].start
 			   : time == 1 ? m_subtimes[iItem].newstart
 			   : m_subtimes[iItem].orgstart)
 			: (time == 2 ? m_sts[iItem].end
 			   : time == 1 ? m_subtimes[iItem].newend
-			   : m_subtimes[iItem].orgend);
+			   : m_subtimes[iItem].orgend)};
 
-	swprintf_s(buff, buffLen, t >= 0
+	::swprintf_s(buff, buffLen, t >= 0
 				? L"%02d:%02d:%02d.%03d"
 				: L"-%02d:%02d:%02d.%03d",
-				abs(t) / 60 / 60 / 1000,
-				(abs(t) / 60 / 1000) % 60,
-				(abs(t) / 1000) % 60,
-				abs(t) % 1000);
+				std::abs(t) / 60 / 60 / 1000,
+				(std::abs(t) / 60 / 1000) % 60,
+				(std::abs(t) / 1000) % 60,
+				std::abs(t) % 1000);
 }
 
 
@@ -647,8 +632,7 @@ END_MESSAGE_MAP()
 
 // CPlayerSubresyncBar message handlers
 
-void CPlayerSubresyncBar::OnSize(UINT nType, int cx, int cy)
-{
+void CPlayerSubresyncBar::OnSize(const UINT nType, const int cx, const int cy) {
 	__super::OnSize(nType, cx, cy);
 
 	if (::IsWindow(m_list.m_hWnd)) {
@@ -659,25 +643,25 @@ void CPlayerSubresyncBar::OnSize(UINT nType, int cx, int cy)
 	}
 }
 
-static bool ParseTime(CString str, int& ret, bool fWarn = true)
-{
-	int sign = 1, h, m, s, ms;
+[[nodiscard]] static bool ParseTime(const CString str, int& ret, const bool fWarn = true) {
+	CString strValue{ str };
+	int sign{ 1 }, h, m, s, ms;
 	WCHAR c;
 
-	str.Trim();
-	if (!str.IsEmpty() && str[0] == '-') {
+	strValue.Trim();
+	if (!strValue.IsEmpty() && (strValue[0] == '-')) {
 		sign = -1;
 	}
 
-	int n = swscanf_s(str, L"%d%c%d%c%d%c%d", &h, &c, 1, &m, &c, 1, &s, &c, 1, &ms);
+	const int n{ static_cast<int>(::swscanf_s(strValue, L"%d%c%d%c%d%c%d", &h, &c, 1, &m, &c, 1, &s, &c, 1, &ms)) };
 
-	h = abs(h);
+	h = std::abs(h);
 
-	if (n == 7
-			&& 0 <= h && h < 24
-			&& 0 <= m && m < 60
-			&& 0 <= s && s < 60
-			&& 0 <= ms && ms < 1000) {
+	if ((n == 7)
+			&& (0 <= h) && (h < 24)
+			&& (0 <= m) && (m < 60)
+			&& (0 <= s) && (s < 60)
+			&& (0 <= ms) && (ms < 1000)) {
 		ret = sign * (h * 60 * 60 * 1000 + m * 60 * 1000 + s * 1000 + ms);
 		return true;
 	}
@@ -688,52 +672,49 @@ static bool ParseTime(CString str, int& ret, bool fWarn = true)
 	return false;
 }
 
-void CPlayerSubresyncBar::OnBeginlabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
-{
-	NMLVDISPINFOW* pDispInfo = (NMLVDISPINFOW*)pNMHDR;
-	LVITEMW* pItem = &pDispInfo->item;
+void CPlayerSubresyncBar::OnBeginlabeleditList(NMHDR* const pNMHDR, LRESULT* const pResult){
+	NMLVDISPINFOW* pDispInfo{ reinterpret_cast<NMLVDISPINFOW*>(const_cast<void*>(static_cast<const void*>(pNMHDR))) };
+	LVITEMW* const pItem{ &pDispInfo->item };
 
 	*pResult = FALSE;
 
 	if (pItem->iItem >= 0) {
-		if ((pItem->iSubItem == COL_START || pItem->iSubItem == COL_END || pItem->iSubItem == COL_TEXT
-				|| pItem->iSubItem == COL_STYLE || pItem->iSubItem == COL_LAYER
-				|| pItem->iSubItem == COL_ACTOR || pItem->iSubItem == COL_EFFECT)
-				&& m_mode == TEXTSUB) {
+		if (((pItem->iSubItem == COL_START) || (pItem->iSubItem == COL_END) || (pItem->iSubItem == COL_TEXT)
+				|| (pItem->iSubItem == COL_STYLE) || (pItem->iSubItem == COL_LAYER)
+				|| (pItem->iSubItem == COL_ACTOR) || (pItem->iSubItem == COL_EFFECT))
+				&& (m_mode == TEXTSUB)) {
 			*pResult = TRUE;
 		} else if ((pItem->iSubItem == COL_START)
-				   && m_mode == VOBSUB) {
+				   && (m_mode == VOBSUB)) {
 			*pResult = TRUE;
 		}
 	}
 }
 
-void CPlayerSubresyncBar::OnDolabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
-{
-	NMLVDISPINFOW* pDispInfo = (NMLVDISPINFOW*)pNMHDR;
-	LVITEMW* pItem = &pDispInfo->item;
+void CPlayerSubresyncBar::OnDolabeleditList(NMHDR* const pNMHDR, LRESULT* const pResult){
+	NMLVDISPINFOW* pDispInfo{ reinterpret_cast<NMLVDISPINFOW*>(const_cast<void*>(static_cast<const void*>(pNMHDR))) };
+	LVITEMW* const pItem{ &pDispInfo->item };
 
 	*pResult = FALSE;
 
 	if (pItem->iItem >= 0) {
-		if ((pItem->iSubItem == COL_START || pItem->iSubItem == COL_END || pItem->iSubItem == COL_TEXT
-				|| pItem->iSubItem == COL_STYLE || pItem->iSubItem == COL_LAYER
-				|| pItem->iSubItem == COL_ACTOR || pItem->iSubItem == COL_EFFECT)
-				&& m_mode == TEXTSUB) {
+		if (((pItem->iSubItem == COL_START) || (pItem->iSubItem == COL_END) || (pItem->iSubItem == COL_TEXT)
+				|| (pItem->iSubItem == COL_STYLE) || (pItem->iSubItem == COL_LAYER)
+				|| (pItem->iSubItem == COL_ACTOR) || (pItem->iSubItem == COL_EFFECT))
+				&& (m_mode == TEXTSUB)) {
 			m_list.ShowInPlaceEdit(pItem->iItem, pItem->iSubItem);
 			*pResult = TRUE;
 		} else if ((pItem->iSubItem == COL_START)
-				   && m_mode == VOBSUB) {
+				   && (m_mode == VOBSUB)) {
 			m_list.ShowInPlaceEdit(pItem->iItem, pItem->iSubItem);
 			*pResult = TRUE;
 		}
 	}
 }
 
-void CPlayerSubresyncBar::OnEndlabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
-{
-	NMLVDISPINFOW* pDispInfo = (NMLVDISPINFOW*)pNMHDR;
-	LVITEMW* pItem = &pDispInfo->item;
+void CPlayerSubresyncBar::OnEndlabeleditList(NMHDR* const pNMHDR, LRESULT* const pResult){
+	NMLVDISPINFOW* pDispInfo{ reinterpret_cast<NMLVDISPINFOW*>(const_cast<void*>(static_cast<const void*>(pNMHDR))) };
+	LVITEMW* const pItem{ &pDispInfo->item };
 
 	*pResult = FALSE;
 
@@ -741,9 +722,9 @@ void CPlayerSubresyncBar::OnEndlabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
 		return;
 	}
 
-	bool fNeedsUpdate = false;
+	bool fNeedsUpdate{ false };
 
-	if (pItem->iItem >= 0 && pItem->pszText && (m_mode == VOBSUB || m_mode == TEXTSUB)) {
+	if ((pItem->iItem >= 0) && (pItem->pszText) && ((m_mode == VOBSUB) || (m_mode == TEXTSUB))) {
 		switch (pItem->iSubItem) {
 			case COL_START: {
 				int t;
@@ -766,7 +747,7 @@ void CPlayerSubresyncBar::OnEndlabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
 				break;
 			case COL_TEXT:
 				if (m_mode == TEXTSUB) {
-					CString str = m_sts.GetStrW(pItem->iItem, true);
+					const CString str{ m_sts.GetStrW(pItem->iItem, true) };
 
 					if (str != pItem->pszText) {
 						fNeedsUpdate = true;
@@ -777,10 +758,10 @@ void CPlayerSubresyncBar::OnEndlabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
 				break;
 			case COL_STYLE:
 				if (m_mode == TEXTSUB) {
-					CString str(pItem->pszText);
+					CString str{pItem->pszText};
 					str.Trim();
 
-					if (!str.IsEmpty() && m_sts[pItem->iItem].style != str) {
+					if (!str.IsEmpty() && (m_sts[pItem->iItem].style != str)) {
 						fNeedsUpdate = true;
 
 						if (!m_sts.m_styles.Lookup(str)) {
@@ -796,7 +777,7 @@ void CPlayerSubresyncBar::OnEndlabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
 			case COL_LAYER:
 				if (m_mode == TEXTSUB) {
 					int l;
-					if (swscanf_s(pItem->pszText, L"%d", &l) == 1) {
+					if (::swscanf_s(pItem->pszText, L"%d", &l) == 1) {
 						fNeedsUpdate = true;
 						m_sts[pItem->iItem].layer = l;
 						CString str;
@@ -807,7 +788,7 @@ void CPlayerSubresyncBar::OnEndlabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
 				break;
 			case COL_ACTOR:
 				if (m_mode == TEXTSUB) {
-					CString str(pItem->pszText);
+					CString str{pItem->pszText};
 					str.Trim();
 					if (!str.IsEmpty()) {
 						fNeedsUpdate = true;
@@ -818,7 +799,7 @@ void CPlayerSubresyncBar::OnEndlabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
 				break;
 			case COL_EFFECT:
 				if (m_mode == TEXTSUB) {
-					CString str(pItem->pszText);
+					CString str{pItem->pszText};
 					str.Trim();
 					if (!str.IsEmpty()) {
 						fNeedsUpdate = true;
@@ -835,11 +816,10 @@ void CPlayerSubresyncBar::OnEndlabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
 	}
 }
 
-void CPlayerSubresyncBar::OnRclickList(NMHDR* pNMHDR, LRESULT* pResult)
-{
-	LPNMLISTVIEW lpnmlv = (LPNMLISTVIEW)pNMHDR;
+void CPlayerSubresyncBar::OnRclickList(NMHDR* const pNMHDR, LRESULT* const pResult){
+	const LPNMLISTVIEW lpnmlv{ reinterpret_cast<LPNMLISTVIEW>(const_cast<void*>(static_cast<const void*>(pNMHDR))) };
 
-	if (lpnmlv->iItem >= 0 && lpnmlv->iSubItem >= 0) {
+	if ((lpnmlv->iItem >= 0) && (lpnmlv->iSubItem >= 0)) {
 		enum {
 			TOGSEP = 1,
 			DUPITEM, DELITEM,
@@ -857,7 +837,7 @@ void CPlayerSubresyncBar::OnRclickList(NMHDR* pNMHDR, LRESULT* pResult)
 		CMenu m;
 		m.CreatePopupMenu();
 
-		if (m_mode == VOBSUB || m_mode == TEXTSUB) {
+		if ((m_mode == VOBSUB) || (m_mode == TEXTSUB)) {
 			m.AppendMenuW(MF_STRING | MF_ENABLED, TOGSEP, ResStr(IDS_SUBRESYNC_SEPARATOR));
 			m.AppendMenuW(MF_SEPARATOR);
 			if (m_mode == TEXTSUB) {
@@ -868,7 +848,7 @@ void CPlayerSubresyncBar::OnRclickList(NMHDR* pNMHDR, LRESULT* pResult)
 
 		switch (lpnmlv->iSubItem) {
 			case COL_START:
-				if (m_mode == VOBSUB || m_mode == TEXTSUB) {
+				if ((m_mode == VOBSUB) || (m_mode == TEXTSUB)) {
 					m.AppendMenuW(MF_SEPARATOR);
 					m.AppendMenuW(MF_STRING | MF_ENABLED, RESETS, ResStr(IDS_SUBRESYNC_RESET) + L"\tF1");
 					m.AppendMenuW(MF_STRING | MF_ENABLED, SETOS, ResStr(IDS_SUBRESYNC_ORIGINAL) + L"\tF3");
@@ -887,10 +867,10 @@ void CPlayerSubresyncBar::OnRclickList(NMHDR* pNMHDR, LRESULT* pResult)
 				if (m_mode == TEXTSUB) {
 					m.AppendMenuW(MF_SEPARATOR);
 
-					int id = STYLEFIRST;
+					int id{ static_cast<int>(STYLEFIRST) };
 
-					POSITION pos = m_sts.m_styles.GetStartPosition();
-					while (pos && id <= STYLELAST) {
+					POSITION pos{ m_sts.m_styles.GetStartPosition() };
+					while (pos && (id <= STYLELAST)) {
 						CString key;
 						STSStyle* val;
 						m_sts.m_styles.GetNextAssoc(pos, key, val);
@@ -898,7 +878,7 @@ void CPlayerSubresyncBar::OnRclickList(NMHDR* pNMHDR, LRESULT* pResult)
 						m.AppendMenuW(MF_STRING | MF_ENABLED, id++, key);
 					}
 
-					if (id > STYLEFIRST && m_list.GetSelectedCount() == 1) {
+					if ((id > STYLEFIRST) && (m_list.GetSelectedCount() == 1)) {
 						m.AppendMenuW(MF_SEPARATOR);
 						m.AppendMenuW(MF_STRING | MF_ENABLED, STYLEEDIT, ResStr(IDS_SUBRESYNC_EDIT));
 					}
@@ -915,7 +895,7 @@ void CPlayerSubresyncBar::OnRclickList(NMHDR* pNMHDR, LRESULT* pResult)
 				if (m_mode == TEXTSUB) {
 					CMapStringToPtr actormap;
 
-					for (size_t i = 0, j = m_sts.GetCount(); i < j; i++) {
+					for (std::size_t i{ 0U }, j{ m_sts.GetCount() }; i < j; ++i) {
 						actormap[m_sts[i].actor] = nullptr;
 					}
 
@@ -924,10 +904,10 @@ void CPlayerSubresyncBar::OnRclickList(NMHDR* pNMHDR, LRESULT* pResult)
 					if (!actormap.IsEmpty()) {
 						m.AppendMenuW(MF_SEPARATOR);
 
-						int id = ACTORFIRST;
+						int id{ static_cast<int>(ACTORFIRST) };
 
-						POSITION pos = actormap.GetStartPosition();
-						while (pos && id <= ACTORLAST) {
+						POSITION pos{ actormap.GetStartPosition() };
+						while (pos && (id <= ACTORLAST)) {
 							CString key;
 							void* val;
 							actormap.GetNextAssoc(pos, key, val);
@@ -943,7 +923,7 @@ void CPlayerSubresyncBar::OnRclickList(NMHDR* pNMHDR, LRESULT* pResult)
 				if (m_mode == TEXTSUB) {
 					CMapStringToPtr effectmap;
 
-					for (size_t i = 0, j = m_sts.GetCount(); i < j; i++) {
+					for (std::size_t i{ 0U }, j{ m_sts.GetCount() }; i < j; ++i) {
 						effectmap[m_sts[i].effect] = nullptr;
 					}
 
@@ -952,10 +932,10 @@ void CPlayerSubresyncBar::OnRclickList(NMHDR* pNMHDR, LRESULT* pResult)
 					if (!effectmap.IsEmpty()) {
 						m.AppendMenuW(MF_SEPARATOR);
 
-						int id = EFFECTFIRST;
+						int id{ static_cast<int>(EFFECTFIRST) };
 
-						POSITION pos = effectmap.GetStartPosition();
-						while (pos && id <= EFFECTLAST) {
+						POSITION pos{ effectmap.GetStartPosition() };
+						while (pos && (id <= EFFECTLAST)) {
 							CString key;
 							void* val;
 							effectmap.GetNextAssoc(pos, key, val);
@@ -969,18 +949,18 @@ void CPlayerSubresyncBar::OnRclickList(NMHDR* pNMHDR, LRESULT* pResult)
 				break;
 		}
 
-		CPoint p = lpnmlv->ptAction;
+		CPoint p{ lpnmlv->ptAction };
 		::MapWindowPoints(pNMHDR->hwndFrom, HWND_DESKTOP, &p, 1);
 
-		UINT id = m.TrackPopupMenu(TPM_LEFTBUTTON | TPM_RETURNCMD, p.x, p.y, this);
+		const UINT id{ static_cast<UINT>(m.TrackPopupMenu(TPM_LEFTBUTTON | TPM_RETURNCMD, p.x, p.y, this)) };
 
-		bool fNeedsUpdate = false;
+		bool fNeedsUpdate{ false };
 
-		POSITION pos = m_list.GetFirstSelectedItemPosition();
+		POSITION pos{ m_list.GetFirstSelectedItemPosition() };
 		while (pos) {
-			int iItem = m_list.GetNextSelectedItem(pos);
+			int iItem{ static_cast<int>(m_list.GetNextSelectedItem(pos)) };
 
-			SubTime& st = m_subtimes[iItem];
+			SubTime& st{ m_subtimes[iItem] };
 
 			switch (id) {
 				case TOGSEP:
@@ -997,28 +977,28 @@ void CPlayerSubresyncBar::OnRclickList(NMHDR* pNMHDR, LRESULT* pResult)
 
 					std::sort(items.begin(), items.end(), std::greater<int>());
 
-					for (INT_PTR i = 0, l = items.size(); i < l; i++) {
+					for (INT_PTR i{ 0 }, l{ static_cast<INT_PTR>(items.size()) }; i < l; ++i) {
 						iItem = items[i];
 
-						STSEntry stse = m_sts[iItem];
+						STSEntry stse{ m_sts[iItem] };
 						m_sts.InsertAt(iItem + 1, stse);
 
-						SubTime st = m_subtimes[iItem];
+						SubTime st{ m_subtimes[iItem] };
 						m_subtimes.insert(m_subtimes.begin() + iItem + 1, st);
 
-						CHeaderCtrl* pHeader = (CHeaderCtrl*)m_list.GetDlgItem(0);
-						int nColumnCount = pHeader->GetItemCount();
+						CHeaderCtrl* const pHeader{ reinterpret_cast<CHeaderCtrl*>(const_cast<void*>(static_cast<const void*>(m_list.GetDlgItem(0)))) };
+						const int nColumnCount{ static_cast<int>(pHeader->GetItemCount()) };
 
 						CStringArray sa;
 						sa.SetSize(nColumnCount);
-						for (int col = 0; col < nColumnCount; col++) {
+						for (int col{ 0 }; col < nColumnCount; ++col) {
 							sa[col] = m_list.GetItemText(iItem, col);
 						}
 
-						DWORD_PTR data = m_list.GetItemData(iItem);
+						const DWORD_PTR data{ m_list.GetItemData(iItem) };
 						m_list.InsertItem(iItem + 1, sa[0]);
 						m_list.SetItemData(iItem + 1, data);
-						for (int col = 1; col < nColumnCount; col++) {
+						for (int col{ 1 }; col < nColumnCount; ++col) {
 							m_list.SetItemText(iItem + 1, col, sa[col]);
 						}
 					}
@@ -1035,7 +1015,7 @@ void CPlayerSubresyncBar::OnRclickList(NMHDR* pNMHDR, LRESULT* pResult)
 
 					std::sort(items.begin(), items.end(), std::greater<int>());
 
-					for (INT_PTR i = 0, l = items.size(); i < l; i++) {
+					for (INT_PTR i{ 0 }, l{ static_cast<INT_PTR>(items.size()) }; i < l; ++i) {
 						iItem = items[i];
 						m_sts.RemoveAt(iItem);
 						m_subtimes.erase(m_subtimes.begin() + iItem);
@@ -1060,7 +1040,7 @@ void CPlayerSubresyncBar::OnRclickList(NMHDR* pNMHDR, LRESULT* pResult)
 					fNeedsUpdate = true;
 					break;
 				case SETCS: /*if (*/
-					ModStart(iItem, (int)(m_rt / 10000)); /*)*/
+					ModStart(iItem, static_cast<int>((m_rt / 10000))); /*)*/
 					fNeedsUpdate = true;
 					break;
 				case RESETE: /*if (*/
@@ -1072,12 +1052,12 @@ void CPlayerSubresyncBar::OnRclickList(NMHDR* pNMHDR, LRESULT* pResult)
 					fNeedsUpdate = true;
 					break;
 				case SETCE: /*if (*/
-					ModEnd(iItem, (int)(m_rt / 10000)); /*)*/
+					ModEnd(iItem, static_cast<int>((m_rt / 10000))); /*)*/
 					fNeedsUpdate = true;
 					break;
 				default:
-					if (STYLEFIRST <= id && id <= STYLELAST) {
-						CString s = styles[id - STYLEFIRST];
+					if ((STYLEFIRST <= id) && (id <= STYLELAST)) {
+						const CString s{ styles[id - STYLEFIRST] };
 						if (m_sts[iItem].style != s) {
 							fNeedsUpdate = true;
 						}
@@ -1087,16 +1067,16 @@ void CPlayerSubresyncBar::OnRclickList(NMHDR* pNMHDR, LRESULT* pResult)
 						std::vector<std::unique_ptr<CPPageSubStyle>> pages;
 						std::vector<STSStyle*> styles;
 
-						STSStyle* stss = m_sts.GetStyle(iItem);
-						int iSelPage = 0;
+						STSStyle* stss{ m_sts.GetStyle(iItem) };
+						int iSelPage{ 0 };
 
-						POSITION pos = m_sts.m_styles.GetStartPosition();
-						for (int i = 0; pos; i++) {
+						POSITION pos{ m_sts.m_styles.GetStartPosition() };
+						for (int i{ 0 }; pos; ++i) {
 							CString key;
 							STSStyle* val;
 							m_sts.m_styles.GetNextAssoc(pos, key, val);
 
-							auto page = std::make_unique<CPPageSubStyle>();
+							auto page{ std::make_unique<CPPageSubStyle>() };
 							page->InitSubStyle(key, val);
 							pages.emplace_back(std::move(page));
 							styles.emplace_back(val);
@@ -1112,11 +1092,11 @@ void CPlayerSubresyncBar::OnRclickList(NMHDR* pNMHDR, LRESULT* pResult)
 						}
 
 						if (dlg.DoModal() == IDOK) {
-							for (size_t j = 0, l = pages.size(); j < l; j++) {
+							for (std::size_t j{ 0U }, l{ pages.size() }; j < l; ++j) {
 								stss = styles[j];
 								pages[j]->GetSubStyle(stss);
 
-								for (int i = 0; i < (int)m_sts.GetCount(); i++) {
+								for (int i{ 0 }; i < static_cast<int>(m_sts.GetCount()); ++i) {
 									if (m_sts.GetStyle(i) == stss) {
 										CString str;
 										m_list.SetItemText(i, COL_TEXT, m_sts.GetStrW(i, true));
@@ -1130,22 +1110,22 @@ void CPlayerSubresyncBar::OnRclickList(NMHDR* pNMHDR, LRESULT* pResult)
 
 							fNeedsUpdate = true;
 						}
-					} else if (id == LAYERDEC || id == LAYERINC) {
-						int d = (id == LAYERDEC) ? -1 : 1;
+					} else if ((id == LAYERDEC) || (id == LAYERINC)) {
+						const int d{ static_cast<int>((id == LAYERDEC) ? -1 : 1) };
 						fNeedsUpdate = true;
 						m_sts[iItem].layer += d;
 						CString s;
 						s.Format(L"%d", m_sts[iItem].layer);
 						m_list.SetItemText(iItem, lpnmlv->iSubItem, s);
-					} else if (ACTORFIRST <= id && id <= ACTORLAST) {
-						CString s = actors[id - ACTORFIRST];
+					} else if ((ACTORFIRST <= id) && (id <= ACTORLAST)) {
+						const CString s{ actors[id - ACTORFIRST] };
 						if (m_sts[iItem].actor != s) {
 							fNeedsUpdate = true;
 						}
 						m_sts[iItem].actor = s;
 						m_list.SetItemText(iItem, lpnmlv->iSubItem, s);
-					} else if (EFFECTFIRST <= id && id <= EFFECTLAST) {
-						CString s = effects[id - EFFECTFIRST];
+					} else if ((EFFECTFIRST <= id) && (id <= EFFECTLAST)) {
+						const CString s{ effects[id - EFFECTFIRST] };
 						if (m_sts[iItem].effect != s) {
 							fNeedsUpdate = true;
 						}
@@ -1164,46 +1144,40 @@ void CPlayerSubresyncBar::OnRclickList(NMHDR* pNMHDR, LRESULT* pResult)
 	*pResult = 0;
 }
 
-void CPlayerSubresyncBar::OnNMDblclkList(NMHDR* pNMHDR, LRESULT* pResult)
-{
-	LPNMLISTVIEW lpnmlv = (LPNMLISTVIEW)pNMHDR;
+void CPlayerSubresyncBar::OnNMDblclkList(NMHDR* const pNMHDR, LRESULT* const pResult){
+	const LPNMLISTVIEW lpnmlv{ reinterpret_cast<LPNMLISTVIEW>(const_cast<void*>(static_cast<const void*>(pNMHDR))) };
 
-	if (lpnmlv->iItem >= 0 && lpnmlv->iSubItem >= 0 && (m_mode == VOBSUB || m_mode == TEXTSUB)) {
-		int t = 0;
-		if (lpnmlv->iSubItem > COL_PREVEND || !ParseTime(m_list.GetItemText(lpnmlv->iItem, lpnmlv->iSubItem), t, false)) {
+	if ((lpnmlv->iItem >= 0) && (lpnmlv->iSubItem >= 0) && ((m_mode == VOBSUB) || (m_mode == TEXTSUB))) {
+		int t{ 0 };
+		if ((lpnmlv->iSubItem > COL_PREVEND) || (!ParseTime(m_list.GetItemText(lpnmlv->iItem, lpnmlv->iSubItem), t, false))) {
 			t = m_sts[lpnmlv->iItem].start;
 		}
 
-		REFERENCE_TIME rt = (REFERENCE_TIME)t * 10000;
+		const REFERENCE_TIME rt{ static_cast<REFERENCE_TIME>(t) * 10000 };
 		m_pMainFrame->SeekTo(rt);
 	}
 
 	*pResult = 0;
 }
 
-void CPlayerSubresyncBar::OnLvnKeydownList(NMHDR* pNMHDR, LRESULT* pResult)
-{
-	LPNMLVKEYDOWN pLVKeyDown = reinterpret_cast<LPNMLVKEYDOWN>(pNMHDR);
-	UNREFERENCED_PARAMETER(pLVKeyDown);
-
+void CPlayerSubresyncBar::OnLvnKeydownList([[maybe_unused]] NMHDR* const pNMHDR, LRESULT* const pResult){
 	*pResult = 0;
 }
 
 static CUIntArray s_itemGroups;
 static int s_totalGroups;
 
-void CPlayerSubresyncBar::OnCustomdrawList(NMHDR* pNMHDR, LRESULT* pResult)
-{
-	NMLVCUSTOMDRAW* pLVCD = reinterpret_cast<NMLVCUSTOMDRAW*>(pNMHDR);
+void CPlayerSubresyncBar::OnCustomdrawList(NMHDR* const pNMHDR, LRESULT* const pResult){
+	NMLVCUSTOMDRAW* const pLVCD{ reinterpret_cast<NMLVCUSTOMDRAW*>(pNMHDR) };
 
 	*pResult = CDRF_DODEFAULT;
 
 	if (CDDS_PREPAINT == pLVCD->nmcd.dwDrawStage) {
 		s_itemGroups.SetSize(m_list.GetItemCount());
 		s_totalGroups = 0;
-		for (int i = 0, j = m_list.GetItemCount(); i < j; i++) {
+		for (int i{ 0 }, j{ m_list.GetItemCount() }; i < j; ++i) {
 			if (m_list.GetItemData(i)&TSEP) {
-				s_totalGroups++;
+				++s_totalGroups;
 			}
 			s_itemGroups[i] = s_totalGroups;
 		}
@@ -1220,17 +1194,17 @@ void CPlayerSubresyncBar::OnCustomdrawList(NMHDR* pNMHDR, LRESULT* pResult)
 		// This subtitle grid is custom-drawn with fixed light colours; remap them to the dark palette
 		// when the dark theme is on, keeping the same semantics (editable vs read-only columns,
 		// alternating groups, the currently-playing line, the edited start/end markers).
-		const bool dark = DarkTheme::IsActive();
+		const bool dark{ static_cast<bool>(DarkTheme::IsActive()) };
 
-		if ((pLVCD->iSubItem == COL_START || pLVCD->iSubItem == COL_END || pLVCD->iSubItem == COL_TEXT || pLVCD->iSubItem == COL_STYLE
-				|| pLVCD->iSubItem == COL_LAYER || pLVCD->iSubItem == COL_ACTOR || pLVCD->iSubItem == COL_EFFECT)
-				&& m_mode == TEXTSUB) {
-			clrText = dark ? DarkTheme::TextColor() : (COLORREF)0;
+		if (((pLVCD->iSubItem == COL_START) || (pLVCD->iSubItem == COL_END) || (pLVCD->iSubItem == COL_TEXT) || (pLVCD->iSubItem == COL_STYLE)
+				|| (pLVCD->iSubItem == COL_LAYER) || (pLVCD->iSubItem == COL_ACTOR) || (pLVCD->iSubItem == COL_EFFECT))
+				&& (m_mode == TEXTSUB)) {
+			clrText = dark ? DarkTheme::TextColor() : static_cast<COLORREF>(0);
 		} else if ((pLVCD->iSubItem == COL_START)
-				   && m_mode == VOBSUB) {
-			clrText = dark ? DarkTheme::TextColor() : (COLORREF)0;
+				   && (m_mode == VOBSUB)) {
+			clrText = dark ? DarkTheme::TextColor() : static_cast<COLORREF>(0);
 		} else {
-			clrText = dark ? RGB(120, 125, 130) : (COLORREF)0x606060;
+			clrText = dark ? RGB(120, 125, 130) : static_cast<COLORREF>(0x606060);
 		}
 
 		if (dark) {
@@ -1242,22 +1216,22 @@ void CPlayerSubresyncBar::OnCustomdrawList(NMHDR* pNMHDR, LRESULT* pResult)
 			clrTextBk -= ((s_itemGroups[pLVCD->nmcd.dwItemSpec] & 1) ? 0x100010 : 0x200020);
 		}
 
-		if (m_sts[pLVCD->nmcd.dwItemSpec].start <= m_rt / 10000 && m_rt / 10000 < m_sts[pLVCD->nmcd.dwItemSpec].end) {
+		if ((m_sts[pLVCD->nmcd.dwItemSpec].start <= m_rt / 10000) && (m_rt / 10000 < m_sts[pLVCD->nmcd.dwItemSpec].end)) {
 			clrText |= 0xFF; // tint the currently-playing line
 		}
 
-		int nCheck = (int)m_list.GetItemData((int)pLVCD->nmcd.dwItemSpec);
+		const int nCheck{ static_cast<int>(m_list.GetItemData(static_cast<int>(pLVCD->nmcd.dwItemSpec))) };
 
-		const COLORREF clrEditStrong = dark ? RGB(50, 70, 100) : (COLORREF)0xffddbb; // edited start/end marker
-		const COLORREF clrEditWeak   = dark ? RGB(40, 55, 78)  : (COLORREF)0xffeedd; // preview marker
+		const COLORREF clrEditStrong{ static_cast<COLORREF>(dark ? RGB(50, 70, 100) : static_cast<COLORREF>(0xffddbb)) }; // edited start/end marker
+		const COLORREF clrEditWeak{ static_cast<COLORREF>(dark ? RGB(40, 55, 78)  : static_cast<COLORREF>(0xffeedd)) }; // preview marker
 
-		if ((nCheck & 1) && (pLVCD->iSubItem == COL_START || pLVCD->iSubItem == COL_PREVSTART)) {
+		if ((nCheck & 1) && ((pLVCD->iSubItem == COL_START) || (pLVCD->iSubItem == COL_PREVSTART))) {
 			clrTextBk = clrEditStrong;
 		} else if ((nCheck & 4) && (/*pLVCD->iSubItem == COL_START ||*/ pLVCD->iSubItem == COL_PREVSTART)) {
 			clrTextBk = clrEditWeak;
 		}
 
-		if ((nCheck & 2) && (pLVCD->iSubItem == COL_END || pLVCD->iSubItem == COL_PREVEND)) {
+		if ((nCheck & 2) && ((pLVCD->iSubItem == COL_END) || (pLVCD->iSubItem == COL_PREVEND))) {
 			clrTextBk = clrEditStrong;
 		} else if ((nCheck & 8) && (/*pLVCD->iSubItem == COL_END ||*/ pLVCD->iSubItem == COL_PREVEND)) {
 			clrTextBk = clrEditWeak;
@@ -1270,17 +1244,17 @@ void CPlayerSubresyncBar::OnCustomdrawList(NMHDR* pNMHDR, LRESULT* pResult)
 	} else if ((CDDS_ITEMPOSTPAINT | CDDS_SUBITEM) == pLVCD->nmcd.dwDrawStage) {
 		//	  *pResult = CDRF_DODEFAULT;
 	} else if (CDDS_ITEMPOSTPAINT == pLVCD->nmcd.dwDrawStage) {
-		int nItem = static_cast<int>(pLVCD->nmcd.dwItemSpec);
+		const int nItem{ static_cast<int>(pLVCD->nmcd.dwItemSpec) };
 
 		LVITEM rItem;
-		ZeroMemory(&rItem, sizeof(LVITEM));
+		std::memset(&rItem, 0, sizeof(LVITEM));
 		rItem.mask  = LVIF_IMAGE | LVIF_STATE;
 		rItem.iItem = nItem;
 		rItem.stateMask = LVIS_SELECTED;
 		m_list.GetItem(&rItem);
 
 		{
-			CDC* pDC = CDC::FromHandle(pLVCD->nmcd.hdc);
+			CDC* const pDC{ CDC::FromHandle(pLVCD->nmcd.hdc) };
 
 			CRect rcItem;
 			m_list.GetItemRect(nItem, &rcItem, LVIR_BOUNDS);
@@ -1289,34 +1263,34 @@ void CPlayerSubresyncBar::OnCustomdrawList(NMHDR* pNMHDR, LRESULT* pResult)
 			// as a bright near-white line on the dark rows ("not look good"), and the group-separator's
 			// 0x404040 is nearly invisible against the dark background ("badly represented"). Remap both
 			// to the dark palette when it's active — subtle grid lines, and a clearly lighter separator.
-			const bool dark = DarkTheme::IsActive();
+			const bool dark{ static_cast<bool>(DarkTheme::IsActive()) };
 
 			{
-				bool fSeparator = nItem < m_list.GetItemCount() - 1 && (m_list.GetItemData(nItem + 1)&TSEP);
-				const COLORREF clrLine = dark
+				const bool fSeparator{ static_cast<bool>((nItem < m_list.GetItemCount() - 1) && (m_list.GetItemData(nItem + 1)&TSEP)) };
+				const COLORREF clrLine { dark
 					? (fSeparator ? ThemeRGB(95, 105, 115) : DarkTheme::GridlineColor())
-					: (fSeparator ? RGB(64, 64, 64) : RGB(224, 224, 224));
-				CPen p(PS_INSIDEFRAME, 1, clrLine);
-				CPen* old = pDC->SelectObject(&p);
-				pDC->MoveTo(CPoint(rcItem.left, rcItem.bottom - 1));
-				pDC->LineTo(CPoint(rcItem.right, rcItem.bottom - 1));
+					: (fSeparator ? RGB(64, 64, 64) : RGB(224, 224, 224))};
+				CPen p{PS_INSIDEFRAME, 1, clrLine};
+				CPen* const old{ pDC->SelectObject(&p) };
+				pDC->MoveTo(CPoint{rcItem.left, rcItem.bottom - 1});
+				pDC->LineTo(CPoint{rcItem.right, rcItem.bottom - 1});
 				pDC->SelectObject(old);
 			}
 
 			{
-				const COLORREF clrGrid = dark ? DarkTheme::GridlineColor() : RGB(224, 224, 224);
-				CPen p(PS_INSIDEFRAME, 1, clrGrid);
-				CPen* old = pDC->SelectObject(&p);
+				const COLORREF clrGrid{ static_cast<COLORREF>(dark ? DarkTheme::GridlineColor() : RGB(224, 224, 224)) };
+				CPen p{PS_INSIDEFRAME, 1, clrGrid};
+				CPen* const old{ pDC->SelectObject(&p) };
 
-				CHeaderCtrl* pHeader = (CHeaderCtrl*)m_list.GetDlgItem(0);
-				int nColumnCount = pHeader->GetItemCount();
+				CHeaderCtrl* const pHeader{ reinterpret_cast<CHeaderCtrl*>(const_cast<void*>(static_cast<const void*>(m_list.GetDlgItem(0)))) };
+				const int nColumnCount{ static_cast<int>(pHeader->GetItemCount()) };
 
 				// Get the column offset
-				int offset = rcItem.left;
-				for (int i = 0; i < nColumnCount; i++) {
+				int offset{ static_cast<int>(rcItem.left) };
+				for (int i{ 0 }; i < nColumnCount; ++i) {
 					offset += m_list.GetColumnWidth(i);
-					pDC->MoveTo(CPoint(offset, rcItem.top));
-					pDC->LineTo(CPoint(offset, rcItem.bottom));
+					pDC->MoveTo(CPoint{offset, rcItem.top});
+					pDC->LineTo(CPoint{offset, rcItem.bottom});
 				}
 
 				pDC->SelectObject(old);
@@ -1328,19 +1302,18 @@ void CPlayerSubresyncBar::OnCustomdrawList(NMHDR* pNMHDR, LRESULT* pResult)
 	}
 }
 
-bool CPlayerSubresyncBar::IsShortCut(const MSG* pMsg)
-{
-	if (pMsg->message == WM_KEYDOWN && VK_F1 <= pMsg->wParam && pMsg->wParam <= VK_F6) {
-		int iItem = -1;
+[[nodiscard]] bool CPlayerSubresyncBar::IsShortCut(const MSG* const pMsg) {
+	if ((pMsg->message == WM_KEYDOWN) && (VK_F1 <= pMsg->wParam) && (pMsg->wParam <= VK_F6)) {
+		int iItem{ -1 };
 
-		bool fNeedsUpdate = false;
-		bool fStep = false;
+		bool fNeedsUpdate{ false };
+		bool fStep{ false };
 
-		POSITION pos = m_list.GetFirstSelectedItemPosition();
+		POSITION pos{ m_list.GetFirstSelectedItemPosition() };
 		while (pos) {
 			iItem = m_list.GetNextSelectedItem(pos);
 
-			SubTime& st = m_subtimes[iItem];
+			SubTime& st{ m_subtimes[iItem] };
 
 			switch (pMsg->wParam) {
 				case VK_F1: /*if (*/
@@ -1352,7 +1325,7 @@ bool CPlayerSubresyncBar::IsShortCut(const MSG* pMsg)
 					fNeedsUpdate = true;
 					break;
 				case VK_F5: /*if (*/
-					ModStart(iItem, (int)(m_rt / 10000)); /*)*/
+					ModStart(iItem, static_cast<int>((m_rt / 10000))); /*)*/
 					fNeedsUpdate = true;
 					break;
 				case VK_F2: /*if (*/
@@ -1364,14 +1337,14 @@ bool CPlayerSubresyncBar::IsShortCut(const MSG* pMsg)
 					fNeedsUpdate = true;
 					break;
 				case VK_F6: /*if (*/
-					ModEnd(iItem, (int)(m_rt / 10000)); /*)*/
+					ModEnd(iItem, static_cast<int>((m_rt / 10000))); /*)*/
 					fNeedsUpdate = fStep = true;
 					break;
 			}
 		}
 
 		if (fNeedsUpdate) {
-			if (fStep && m_list.GetSelectedCount() == 1 && iItem < m_list.GetItemCount() - 1) {
+			if (fStep && (m_list.GetSelectedCount() == 1) && (iItem < m_list.GetItemCount() - 1)) {
 				m_list.SetItemState(iItem, 0, LVIS_SELECTED);
 				m_list.SetItemState(iItem + 1, LVIS_SELECTED, LVIS_SELECTED);
 				m_list.SetSelectionMark(iItem + 1);
@@ -1387,32 +1360,31 @@ bool CPlayerSubresyncBar::IsShortCut(const MSG* pMsg)
 	return false;
 }
 
-int CPlayerSubresyncBar::FindNearestSub(REFERENCE_TIME& rtPos, bool bForward)
-{
+[[nodiscard]] int CPlayerSubresyncBar::FindNearestSub(REFERENCE_TIME& rtPos, const bool bForward) const {
 	if (m_subtimes.empty()) {
 		return -2;
 	}
 
-	int lCurTime = (int)(rtPos / 10000) + (bForward ? 1 : -1);
-	int subCount = (int)m_sts.GetCount();
+	const int lCurTime{ static_cast<int>(static_cast<int>((rtPos / 10000))+ (bForward ? 1 : -1)) };
+	const int subCount{ static_cast<int>(m_sts.GetCount()) };
 
 	if (lCurTime < m_subtimes[0].newstart) {
-		rtPos = (REFERENCE_TIME)m_subtimes[0].newstart * 10000;
+		rtPos = static_cast<REFERENCE_TIME>(m_subtimes[0].newstart) * 10000;
 		return bForward ? 0 : -1;
 	} else if (lCurTime > m_subtimes[subCount - 1].newstart) {
-		rtPos = (REFERENCE_TIME)m_subtimes[subCount - 1].newstart * 10000;
+		rtPos = static_cast<REFERENCE_TIME>(m_subtimes[subCount - 1].newstart) * 10000;
 		return bForward ? -1 : subCount - 1;
 	}
 
-	for (int i = 1; i < subCount; i++) {
+	for (int i{ 1 }; i < subCount; ++i) {
 		if ((lCurTime >= m_subtimes[i - 1].newstart) && (lCurTime < m_subtimes[i].newstart)) {
 			if (!bForward) {
-				i--;
-				if (i >= 1 && m_subtimes[i].newend >= lCurTime) {
-					i--;
+				--i;
+				if ((i >= 1) && (m_subtimes[i].newend >= lCurTime)) {
+					--i;
 				}
 			}
-			rtPos = (REFERENCE_TIME)m_subtimes[i].newstart * 10000;
+			rtPos = static_cast<REFERENCE_TIME>(m_subtimes[i].newstart) * 10000;
 			return i;
 		}
 	}
@@ -1420,12 +1392,11 @@ int CPlayerSubresyncBar::FindNearestSub(REFERENCE_TIME& rtPos, bool bForward)
 	return -1;
 }
 
-bool CPlayerSubresyncBar::ShiftSubtitle(int nItem, long lValue, REFERENCE_TIME& rtPos)
-{
-	bool bRet = false;
+[[nodiscard]] bool CPlayerSubresyncBar::ShiftSubtitle(const int nItem, const long lValue, REFERENCE_TIME& rtPos) {
+	bool bRet{ false };
 
 	if ((nItem == 0) || (m_subtimes[nItem - 1].newend < m_subtimes[nItem].newstart + lValue)) {
-		for (size_t i = nItem; i < m_sts.GetCount(); i++) {
+		for (std::size_t i{ static_cast<std::size_t>(nItem) }; i < m_sts.GetCount(); ++i) {
 			m_subtimes[i].newstart += lValue;
 			m_subtimes[i].newend   += lValue;
 			m_subtimes[i].orgstart += lValue;
@@ -1434,12 +1405,11 @@ bool CPlayerSubresyncBar::ShiftSubtitle(int nItem, long lValue, REFERENCE_TIME& 
 		UpdatePreview();
 		SaveSubtitle();
 		bRet = true;
-		rtPos = (REFERENCE_TIME)m_subtimes[nItem].newstart * 10000;
+		rtPos = static_cast<REFERENCE_TIME>(m_subtimes[nItem].newstart) * 10000;
 	}
 	return bRet;
 }
 
-bool CPlayerSubresyncBar::SaveToDisk()
-{
+[[nodiscard]] bool CPlayerSubresyncBar::SaveToDisk() {
 	return m_sts.SaveAs(m_sts.m_path, m_sts.m_subtitleType);
 }

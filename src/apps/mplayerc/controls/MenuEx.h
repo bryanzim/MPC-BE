@@ -24,33 +24,33 @@ class CMainFrame;
 
 class CMenuEx
 {
-	static LRESULT CALLBACK MenuWndProc(HWND hWnd, UINT mess, WPARAM wParam, LPARAM lParam);
-	static LRESULT CALLBACK CBTProc(int nCode, WPARAM wParam, LPARAM lParam);
-	static LRESULT CALLBACK MSGProc(int nCode, WPARAM wParam, LPARAM lParam);
+	static LRESULT CALLBACK MenuWndProc(const HWND hWnd, const UINT mess, const WPARAM wParam, const LPARAM lParam);
+	static LRESULT CALLBACK CBTProc(const int nCode, const WPARAM wParam, const LPARAM lParam);
+	static LRESULT CALLBACK MSGProc(const int nCode, const WPARAM wParam, const LPARAM lParam);
 
-	static inline HHOOK m_hookCBT = nullptr;
-	static inline HHOOK m_hookMSG = nullptr;
+	static inline HHOOK m_hookCBT{ nullptr };
+	static inline HHOOK m_hookMSG{ nullptr };
 
-	static inline HMENU m_hMenuLast = nullptr;
+	static inline HMENU m_hMenuLast{ nullptr };
 
 	struct MENUITEM
 	{
 		CString strText;
-		UINT    uID = 0;
-		bool    bMainMenu = false;
-		bool    bFirstInMainMenu = false;
-		bool    bPopupMenu = false;
+		UINT    uID{ 0U };
+		bool    bMainMenu{ false };
+		bool    bFirstInMainMenu{ false };
+		bool    bPopupMenu{ false };
 	};
 	using LPMENUITEM = MENUITEM*;
 	static inline std::list<MENUITEM> m_pMenuItems;
 
 public:
-	CMenuEx() = default;
+	explicit CMenuEx() = default;
 	~CMenuEx() = default;
 
-	static void ChangeStyle(CMenu *pMenu, const bool bMainMenu = false);
-	static void MeasureItem(LPMEASUREITEMSTRUCT  lpMIS);
-	static void DrawItem(LPDRAWITEMSTRUCT lpDIS);
+	static void ChangeStyle(CMenu * const pMenu, const bool bMainMenu = false);
+	static void MeasureItem(const LPMEASUREITEMSTRUCT lpMIS);
+	static void DrawItem(const LPDRAWITEMSTRUCT lpDIS);
 	static void SetColorMenu(
 				const COLORREF crBkBar,
 				const COLORREF crBN, const COLORREF crBNL, const COLORREF crBND,
@@ -58,7 +58,7 @@ public:
 				const COLORREF crSR, const COLORREF crSRL, const COLORREF crSRD,
 				const COLORREF crTN, const COLORREF crTNL, const COLORREF crTG, const COLORREF crTGL, const COLORREF crTS);
 
-	static void SetMain(CMainFrame* pMainFrame);
+	static void SetMain(CMainFrame* const pMainFrame);
 	static void ScaleFont();
 
 	static void Hook();
@@ -86,21 +86,21 @@ protected:
 	static inline COLORREF m_crTGL; // text grayed lighten
 	static inline COLORREF m_crTS;  // text selected
 
-	static inline int m_CYMENU = 0;
-	static inline int m_CXMENUCHECK = 0;
-	static inline int m_CYMENUCHECK = 0;
+	static inline int m_CYMENU{ 0 };
+	static inline int m_CXMENUCHECK{ 0 };
+	static inline int m_CYMENUCHECK{ 0 };
 
-	static const inline int m_separatorHeight = 7;
-	static const inline int m_itemHeightPadding = 7;
+	static const inline int m_separatorHeight{ 7 };
+	static const inline int m_itemHeightPadding{ 7 };
 
-	static inline bool m_bUseDrawHook = false;
+	static inline bool m_bUseDrawHook{ false };
 
 	static inline CFont m_font;
 
-	static inline CMainFrame* m_pMainFrame = nullptr;
+	static inline CMainFrame* m_pMainFrame{ nullptr };
 
 	static inline CString m_strModuleName;
 
-	static void DrawMenuElement(CDC* pDC, const CRect& rect, const UINT uState, const bool bGrayed, const bool bSelected, CRect* rcElement);
-	static void TextMenu(CDC *pDC, const CRect &rect, CRect rcText, const bool bSelected, const bool bGrayed, const bool bNoAccel, const MENUITEM* lpItem);
+	static void DrawMenuElement(CDC* const pDC, const CRect& rect, const UINT uState, const bool bGrayed, const bool bSelected, CRect* const rcElement);
+	static void TextMenu(CDC * const pDC, const CRect &rect, const CRect rcText, const bool bSelected, const bool bGrayed, const bool bNoAccel, const MENUITEM* const lpItem);
 };

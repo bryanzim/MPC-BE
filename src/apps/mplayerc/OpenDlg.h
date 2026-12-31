@@ -32,25 +32,25 @@ class COpenDlg : public CResizableDialog
 	//DECLARE_DYNAMIC(COpenDlg)
 
 public:
-	COpenDlg(CWnd* pParent = nullptr);
+	explicit COpenDlg(CWnd* const pParent = nullptr);
 	virtual ~COpenDlg();
 
-	bool m_bMultipleFiles = false;
+	bool m_bMultipleFiles{ false };
 	std::list<CStringW> m_fns;
 
 	enum { IDD = IDD_OPEN_DLG };
-	BOOL m_bPasteClipboardURL = FALSE;
+	BOOL m_bPasteClipboardURL{ static_cast<BOOL>(FALSE) };
 	CComboBox m_mrucombo;
 	CStringW m_path;
 	CComboBox m_mrucombo2;
 	CStringW m_path2;
-	BOOL m_bAppendPlaylist = FALSE;
+	BOOL m_bAppendPlaylist{ static_cast<BOOL>(FALSE) };
 
 	HICON m_hIcon;
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL OnInitDialog();
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL OnInitDialog();
 
 	DECLARE_MESSAGE_MAP()
 
@@ -58,6 +58,6 @@ public:
 	afx_msg void OnBnClickedBrowsebutton();
 	afx_msg void OnBnClickedBrowsebutton2();
 	afx_msg void OnBnClickedOk();
-	afx_msg void OnUpdateDub(CCmdUI* pCmdUI);
-	afx_msg void OnUpdateOk(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateDub(CCmdUI* const pCmdUI);
+	afx_msg void OnUpdateOk(CCmdUI* const pCmdUI);
 };

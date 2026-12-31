@@ -35,51 +35,51 @@ enum DECODER_MODE {
 class CBaseVideoFilter : public CTransformFilter
 {
 protected:
-	int m_win = 0;
-	int m_hin = 0;
-	int m_arxin = 0;
-	int m_aryin = 0;
+	int m_win{ 0 };
+	int m_hin{ 0 };
+	int m_arxin{ 0 };
+	int m_aryin{ 0 };
 
-	int m_wout = 0;
-	int m_hout = 0;
-	int m_arxout = 0;
-	int m_aryout = 0;
+	int m_wout{ 0 };
+	int m_hout{ 0 };
+	int m_arxout{ 0 };
+	int m_aryout{ 0 };
 
-	int m_arx = 0;
-	int m_ary = 0;
+	int m_arx{ 0 };
+	int m_ary{ 0 };
 
-	DECODER_MODE m_nDecoderMode = MODE_NONE;
-	DXVA2_ExtendedFormat m_dxvaExtFormat = {};
+	DECODER_MODE m_nDecoderMode{ MODE_NONE };
+	DXVA2_ExtendedFormat m_dxvaExtFormat{};
 
-	BOOL m_bMVC_Output_TopBottom = FALSE;
-	bool m_bSendMediaType = false;
+	BOOL m_bMVC_Output_TopBottom{ static_cast<BOOL>(FALSE) };
+	bool m_bSendMediaType{ false };
 
 	long m_cBuffers;
 
-	HRESULT Receive(IMediaSample* pIn);
-	HRESULT GetDeliveryBuffer(int w, int h, IMediaSample** ppOut, REFERENCE_TIME AvgTimePerFrame = 0, DXVA2_ExtendedFormat* dxvaExtFormat = nullptr);
+	[[nodiscard]] HRESULT Receive(IMediaSample* const pIn);
+	[[nodiscard]] HRESULT GetDeliveryBuffer(const int w, const int h, IMediaSample** const ppOut, const REFERENCE_TIME AvgTimePerFrame = 0, DXVA2_ExtendedFormat* const dxvaExtFormat = nullptr);
 
-	virtual void GetOutputSize(int& w, int& h, int& arx, int& ary) {}
-	virtual HRESULT Transform(IMediaSample* pIn) PURE;
-	virtual bool IsVideoInterlaced() { return true; }
-	virtual void GetOutputFormats(int& nNumber, VFormatDesc** ppFormats) PURE;
+	virtual void GetOutputSize([[maybe_unused]] int& w, [[maybe_unused]] int& h, [[maybe_unused]] int& arx, [[maybe_unused]] int& ary) const {}
+	virtual HRESULT Transform(IMediaSample* const pIn) PURE;
+	[[nodiscard]] virtual bool IsVideoInterlaced() { return true; }
+	virtual void GetOutputFormats(int& nNumber, VFormatDesc** const ppFormats) PURE;
 
 public:
-	CBaseVideoFilter(LPCWSTR pName, LPUNKNOWN lpunk, HRESULT* phr, REFCLSID clsid, long cBuffers = 1);
+	CBaseVideoFilter(const LPCWSTR pName, const LPUNKNOWN lpunk, HRESULT* const phr, REFCLSID clsid, const long cBuffers = 1);
 	virtual ~CBaseVideoFilter();
 
-	HRESULT ReconnectOutput(int width, int height, bool bForce = false, REFERENCE_TIME AvgTimePerFrame = 0, DXVA2_ExtendedFormat* dxvaExtFormat = nullptr);
-	int GetPinCount();
-	CBasePin* GetPin(int n);
+	[[nodiscard]] HRESULT ReconnectOutput(const int width, const int height, const bool bForce = false, const REFERENCE_TIME AvgTimePerFrame = 0, DXVA2_ExtendedFormat* const dxvaExtFormat = nullptr);
+	[[nodiscard]] int GetPinCount();
+	[[nodiscard]] CBasePin* GetPin(const int n);
 
-	HRESULT CheckInputType(const CMediaType* mtIn) override;
-	HRESULT CheckOutputType(const CMediaType& mtOut);
-	HRESULT CheckTransform(const CMediaType* mtIn, const CMediaType* mtOut) override;
-	HRESULT DecideBufferSize(IMemAllocator* pAllocator, ALLOCATOR_PROPERTIES* pProperties) override;
-	virtual HRESULT GetMediaType(int iPosition, CMediaType* pmt) override;
-	HRESULT SetMediaType(PIN_DIRECTION dir, const CMediaType* pmt) override;
+	[[nodiscard]] HRESULT CheckInputType(const CMediaType* const mtIn)override;
+	[[nodiscard]] HRESULT CheckOutputType(const CMediaType& mtOut);
+	[[nodiscard]] HRESULT CheckTransform(const CMediaType* const mtIn, const CMediaType* const mtOut)override;
+	[[nodiscard]] HRESULT DecideBufferSize(IMemAllocator* const pAllocator, ALLOCATOR_PROPERTIES* const pProperties)override;
+	[[nodiscard]] virtual HRESULT GetMediaType(const int iPosition, CMediaType* const pmt)override;
+	[[nodiscard]] HRESULT SetMediaType(const PIN_DIRECTION dir, const CMediaType * const pmt)override;
 
-	void SetAspect(CSize aspect);
+	void SetAspect(const CSize aspect);
 };
 
 class CBaseVideoInputAllocator : public CMemAllocator
@@ -87,9 +87,9 @@ class CBaseVideoInputAllocator : public CMemAllocator
 	CMediaType m_mt;
 
 public:
-	CBaseVideoInputAllocator(HRESULT* phr);
+	explicit CBaseVideoInputAllocator(HRESULT* const phr);
 	void SetMediaType(const CMediaType& mt);
-	STDMETHODIMP GetBuffer(IMediaSample** ppBuffer, REFERENCE_TIME* pStartTime, REFERENCE_TIME* pEndTime, DWORD dwFlags);
+	[[nodiscard]] STDMETHODIMP GetBuffer(IMediaSample** const ppBuffer, REFERENCE_TIME* const pStartTime, REFERENCE_TIME* const pEndTime, const DWORD dwFlags);
 };
 
 class CBaseVideoInputPin : public CTransformInputPin
@@ -97,17 +97,17 @@ class CBaseVideoInputPin : public CTransformInputPin
 	CBaseVideoInputAllocator* m_pAllocator;
 
 public:
-	CBaseVideoInputPin(LPCWSTR pObjectName, CBaseVideoFilter* pFilter, HRESULT* phr, LPCWSTR pName);
+	CBaseVideoInputPin(const LPCWSTR pObjectName, CBaseVideoFilter* const pFilter, HRESULT* const phr, const LPCWSTR pName);
 	~CBaseVideoInputPin();
 
-	STDMETHODIMP GetAllocator(IMemAllocator** ppAllocator);
-	STDMETHODIMP ReceiveConnection(IPin* pConnector, const AM_MEDIA_TYPE* pmt);
+	[[nodiscard]] STDMETHODIMP GetAllocator(IMemAllocator** const ppAllocator);
+	[[nodiscard]] STDMETHODIMP ReceiveConnection(IPin* const pConnector, const AM_MEDIA_TYPE* const pmt);
 };
 
 class CBaseVideoOutputPin : public CTransformOutputPin
 {
 public:
-	CBaseVideoOutputPin(LPCWSTR pObjectName, CBaseVideoFilter* pFilter, HRESULT* phr, LPCWSTR pName);
+	CBaseVideoOutputPin(const LPCWSTR pObjectName, CBaseVideoFilter* const pFilter, HRESULT* const phr, const LPCWSTR pName);
 
-	HRESULT CheckMediaType(const CMediaType* mtOut);
+	[[nodiscard]] HRESULT CheckMediaType(const CMediaType* const mtOut);
 };

@@ -20,6 +20,9 @@
 
 #pragma once
 
+#include <cstddef>
+
+
 #include <wincodec.h>
 
 // CWICImagingFactory
@@ -28,18 +31,18 @@ class CWICImagingFactory
 {
 // http://www.nuonsoft.com/blog/2011/10/17/introduction-to-wic-how-to-use-wic-to-load-an-image-and-draw-it-with-gdi/
 public:
-	static CWICImagingFactory& GetInstance() {
+	[[nodiscard]] static CWICImagingFactory& GetInstance() {
 		static CWICImagingFactory instance;
 		return instance;
 	}
 
-	IWICImagingFactory* GetFactory() const;
+	[[nodiscard]] IWICImagingFactory* GetFactory() const;
 
 protected:
 	CComPtr<IWICImagingFactory> m_pWICImagingFactory;
 
 private:
-	CWICImagingFactory(); // Private because singleton
+	explicit CWICImagingFactory(); // Private because singleton
 };
 
 /////////////////////
@@ -52,27 +55,27 @@ struct WICCodecInfo_t {
 	std::vector<WICPixelFormatGUID> pixelFmts;
 };
 
-HRESULT WicGetCodecs(std::vector<WICCodecInfo_t>& codecs, bool bEncoder);
+HRESULT WicGetCodecs(std::vector<WICCodecInfo_t>& codecs, const bool bEncoder);
 
-bool WicMatchDecoderFileExtension(const std::wstring_view fileExt);
-HRESULT WicCheckComponent(const GUID guid);
+[[nodiscard]] bool WicMatchDecoderFileExtension(const std::wstring_view fileExt);
+[[nodiscard]] HRESULT WicCheckComponent(const GUID guid);
 
-HRESULT WicLoadImage(IWICBitmap** ppBitmap, const bool pma, const std::wstring_view filename);
-HRESULT WicLoadImage(IWICBitmap** ppBitmap, const bool pma, BYTE* input, const size_t size);
-HRESULT WicLoadImage(IWICBitmap** ppBitmap, const bool pma, IStream* pIStream);
+[[nodiscard]] HRESULT WicLoadImage(IWICBitmap** const ppBitmap, const bool pma, const std::wstring_view filename);
+[[nodiscard]] HRESULT WicLoadImage(IWICBitmap** const ppBitmap, const bool pma, BYTE* const input, const std::size_t size);
+[[nodiscard]] HRESULT WicLoadImage(IWICBitmap** const ppBitmap, const bool pma, IStream* const pIStream);
 
-HRESULT WicCreateHBitmap(HBITMAP& hBitmap, IWICBitmapSource* pBitmapSource);
-HRESULT WicCreateDibSecton(HBITMAP& hBitmap, BYTE** ppData, BITMAPINFO& bminfo, IWICBitmapSource* pBitmapSource);
-HRESULT WicCreateDibSecton(HBITMAP& hBitmap, IWICBitmapSource* pBitmapSource);
+[[nodiscard]] HRESULT WicCreateHBitmap(HBITMAP& hBitmap, IWICBitmapSource* const pBitmapSource);
+[[nodiscard]] HRESULT WicCreateDibSecton(HBITMAP& hBitmap, BYTE** const ppData, BITMAPINFO& bminfo, IWICBitmapSource* const pBitmapSource);
+[[nodiscard]] HRESULT WicCreateDibSecton(HBITMAP& hBitmap, IWICBitmapSource* const pBitmapSource);
 
-HRESULT WicCreateBitmap(IWICBitmap** ppBitmap, IWICBitmapSource* pBitmapSource);
-HRESULT WicCreateBitmapScaled(IWICBitmap** ppBitmap, UINT width, UINT height, IWICBitmapSource* pBitmapSource);
+[[nodiscard]] HRESULT WicCreateBitmap(IWICBitmap** const ppBitmap, IWICBitmapSource* const pBitmapSource);
+[[nodiscard]] HRESULT WicCreateBitmapScaled(IWICBitmap** const ppBitmap, const UINT width, const UINT height, IWICBitmapSource* const pBitmapSource);
 
-HRESULT WicSaveImage(
-	BYTE* src, const UINT pitch,
+[[nodiscard]] HRESULT WicSaveImage(
+	BYTE* const src, const UINT pitch,
 	const UINT width, const UINT height,
 	const WICPixelFormatGUID pixelFormat,
 	const int quality, // for JPEG
 	const std::wstring_view filename,
-	BYTE* output, size_t& outLen
+	BYTE* const output, std::size_t& outLen
 );

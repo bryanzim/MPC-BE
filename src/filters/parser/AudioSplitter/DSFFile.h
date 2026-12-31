@@ -24,17 +24,17 @@
 
 class CDSFFile : public CAudioFile
 {
-	UINT64 m_length		= 0;
-	UINT32 m_block_size	= 0;
+	UINT64 m_length{ 0U };
+	UINT32 m_block_size{ 0U };
 
 public:
-	CDSFFile() = default;
+	explicit CDSFFile() = default;
 	~CDSFFile() = default;
 
-	bool SetMediaType(CMediaType& mt) override;
+	[[nodiscard]] bool SetMediaType(CMediaType& mt)override;
 
-	HRESULT Open(CBaseSplitterFile* pFile, const int headerpos) override;
-	REFERENCE_TIME Seek(REFERENCE_TIME rt) override;
-	int GetAudioFrame(CPacket* packet, REFERENCE_TIME rtStart) override;
-	LPCWSTR GetName() const override { return L"DSD Stream File"; };
+	[[nodiscard]] HRESULT Open(CBaseSplitterFile* const pFile, const int headerpos)override;
+	[[nodiscard]] REFERENCE_TIME Seek(const REFERENCE_TIME rt)override;
+	[[nodiscard]] int GetAudioFrame(CPacket* const packet, const REFERENCE_TIME rtStart)override;
+	[[nodiscard]] LPCWSTR GetName() const override   { return L"DSD Stream File"; };
 };

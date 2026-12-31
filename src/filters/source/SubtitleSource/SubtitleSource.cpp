@@ -20,14 +20,20 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cmath>
+#include <cstddef>
+
 #include "SubtitleSource.h"
 #include "DSUtil/DSUtil.h"
 #include <moreuuids.h>
 #include <basestruct.h>
 
-static int _WIDTH = 640;
-static int _HEIGHT = 480;
-static int _ATPF = 400000;
+static int _WIDTH{ 640 };
+static int _HEIGHT{ 480 };
+static int _ATPF{ 400000 };
 
 #ifdef REGISTER_FILTER
 
@@ -38,7 +44,7 @@ const AMOVIESETUP_MEDIATYPE sudPinTypesOut[] = {
 };
 
 const AMOVIESETUP_PIN sudOpPin[] = {
-	{(LPWSTR)L"Output", FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesOut), sudPinTypesOut},
+	{const_cast<LPWSTR>(L"Output"), FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesOut), sudPinTypesOut},
 };
 
 const AMOVIESETUP_FILTER sudFilter[] = {
@@ -61,10 +67,9 @@ CFactoryTemplate g_Templates[] = {
 	{sudFilter[6].strName, sudFilter[6].clsID, CreateInstance<CSubtitleSourceARGB>, nullptr, &sudFilter[6]},
 };
 
-int g_cTemplates = std::size(g_Templates);
+int g_cTemplates{ static_cast<int>(std::size(g_Templates)) };
 
-STDAPI DllRegisterServer()
-{
+STDAPI DllRegisterServer() {
 	/*CStringW clsid = CStringFromGUID(__uuidof(CSubtitleSourcePreview));
 
 	SetRegKeyValue(
@@ -97,8 +102,7 @@ STDAPI DllRegisterServer()
 	return AMovieDllRegisterServer2(TRUE);
 }
 
-STDAPI DllUnregisterServer()
-{
+STDAPI DllUnregisterServer() {
 	DeleteRegKey(L"Media Type\\Extensions", L".sub");
 	DeleteRegKey(L"Media Type\\Extensions", L".srt");
 	DeleteRegKey(L"Media Type\\Extensions", L".smi");
@@ -115,7 +119,7 @@ STDAPI DllUnregisterServer()
 class CSubtitleSourceApp : public CFilterApp
 {
 public:
-	BOOL InitInstance() {
+	[[nodiscard]] BOOL InitInstance() {
 		if (!__super::InitInstance()) {
 			return FALSE;
 		}
@@ -142,8 +146,8 @@ CSubtitleSourceApp theApp;
 // CSubtitleSource
 //
 
-CSubtitleSource::CSubtitleSource(LPUNKNOWN lpunk, HRESULT* phr, const CLSID& clsid)
-	: CSource(L"CSubtitleSource", lpunk, clsid)
+CSubtitleSource::CSubtitleSource(const LPUNKNOWN lpunk, [[maybe_unused]] HRESULT* const phr, const CLSID& clsid)
+	: CSource{L"CSubtitleSource", lpunk, clsid}
 {
 }
 
@@ -151,8 +155,7 @@ CSubtitleSource::~CSubtitleSource()
 {
 }
 
-STDMETHODIMP CSubtitleSource::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CSubtitleSource::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	CheckPointer(ppv, E_POINTER);
 
 	return
@@ -163,13 +166,12 @@ STDMETHODIMP CSubtitleSource::NonDelegatingQueryInterface(REFIID riid, void** pp
 
 // IFileSourceFilter
 
-STDMETHODIMP CSubtitleSource::Load(LPCOLESTR pszFileName, const AM_MEDIA_TYPE* pmt)
-{
+[[nodiscard]] STDMETHODIMP CSubtitleSource::Load(const LPCOLESTR pszFileName, [[maybe_unused]] const AM_MEDIA_TYPE* const pmt) {
 	if (GetPinCount() > 0) {
 		return VFW_E_ALREADY_CONNECTED;
 	}
 
-	HRESULT hr = S_OK;
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 	if (!(DNew CSubtitleStream(pszFileName, this, &hr))) {
 		return E_OUTOFMEMORY;
 	}
@@ -183,30 +185,27 @@ STDMETHODIMP CSubtitleSource::Load(LPCOLESTR pszFileName, const AM_MEDIA_TYPE* p
 	return S_OK;
 }
 
-STDMETHODIMP CSubtitleSource::GetCurFile(LPOLESTR* ppszFileName, AM_MEDIA_TYPE* pmt)
-{
+[[nodiscard]] STDMETHODIMP CSubtitleSource::GetCurFile(LPOLESTR* const ppszFileName, [[maybe_unused]] AM_MEDIA_TYPE* const pmt){
 	CheckPointer(ppszFileName, E_POINTER);
 
-	size_t nCount = m_fn.GetLength() + 1;
-	*ppszFileName = (LPOLESTR)CoTaskMemAlloc(nCount * sizeof(WCHAR));
+	const std::size_t nCount{ static_cast<std::size_t>(m_fn.GetLength() + 1) };
+	*ppszFileName = reinterpret_cast<LPOLESTR>(const_cast<void*>(static_cast<const void*>(::CoTaskMemAlloc(nCount * sizeof(WCHAR)))));
 	CheckPointer(*ppszFileName, E_OUTOFMEMORY);
 
-	wcscpy_s(*ppszFileName, nCount, m_fn);
+	::wcscpy_s(*ppszFileName, nCount, m_fn);
 	return S_OK;
 }
 
 // IAMFilterMiscFlags
 
-ULONG CSubtitleSource::GetMiscFlags()
-{
+[[nodiscard]] ULONG CSubtitleSource::GetMiscFlags() {
 	return AM_FILTER_MISC_FLAGS_IS_SOURCE;
 }
 
-STDMETHODIMP CSubtitleSource::QueryFilterInfo(FILTER_INFO* pInfo)
-{
+[[nodiscard]] STDMETHODIMP CSubtitleSource::QueryFilterInfo(FILTER_INFO* const pInfo){
 	CheckPointer(pInfo, E_POINTER);
 	ValidateReadWritePtr(pInfo, sizeof(FILTER_INFO));
-	wcscpy_s(pInfo->achName, SubtitleSourceName);
+	::wcscpy_s(pInfo->achName, SubtitleSourceName);
 	pInfo->pGraph = m_pGraph;
 	if (m_pGraph) {
 		m_pGraph->AddRef();
@@ -219,14 +218,14 @@ STDMETHODIMP CSubtitleSource::QueryFilterInfo(FILTER_INFO* pInfo)
 // CSubtitleStream
 //
 
-CSubtitleStream::CSubtitleStream(const WCHAR* wfn, CSubtitleSource* pParent, HRESULT* phr)
-	: CSourceStream(L"SubtitleStream", phr, pParent, L"Output")
-	, CSourceSeeking(L"SubtitleStream", (IPin*)this, phr, &m_cSharedState)
-	, m_rts(nullptr)
+CSubtitleStream::CSubtitleStream(const WCHAR* const wfn, CSubtitleSource* const pParent, HRESULT* const phr)
+	: CSourceStream{L"SubtitleStream", phr, pParent, L"Output"}
+	, CSourceSeeking{L"SubtitleStream", reinterpret_cast<IPin*>(const_cast<void*>(static_cast<const void*>(this))), phr, &m_cSharedState}
+	, m_rts{nullptr}
 {
 	CAutoLock cAutoLock(&m_cSharedState);
 
-	CStringW fn(wfn);
+	const CStringW fn{wfn};
 
 	if (!m_rts.Open(fn, CP_ACP, false, {}, {})) {
 		if (phr) {
@@ -239,8 +238,8 @@ CSubtitleStream::CSubtitleStream(const WCHAR* wfn, CSubtitleSource* pParent, HRE
 	m_rts.ConvertToTimeBased(25);
 	m_rts.Sort();
 
-	int farEnd = 0;
-	for (size_t i = 0, cnt = m_rts.GetCount(); i < cnt; i++) {
+	int farEnd{ 0 };
+	for (std::size_t i{ 0U }, cnt{ m_rts.GetCount() }; i < cnt; ++i) {
 		if (m_rts[i].end > farEnd) {
 			farEnd = m_rts[i].end;
 		}
@@ -258,16 +257,14 @@ CSubtitleStream::~CSubtitleStream()
 	CAutoLock cAutoLock(&m_cSharedState);
 }
 
-STDMETHODIMP CSubtitleStream::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CSubtitleStream::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	CheckPointer(ppv, E_POINTER);
 
 	return (riid == IID_IMediaSeeking) ? CSourceSeeking::NonDelegatingQueryInterface(riid, ppv) //GetInterface((IMediaSeeking*)this, ppv)
 		   : CSourceStream::NonDelegatingQueryInterface(riid, ppv);
 }
 
-void CSubtitleStream::UpdateFromSeek()
-{
+void CSubtitleStream::UpdateFromSeek() {
 	if (ThreadExists()) {
 		// next time around the loop, the worker thread will
 		// pick up the position change.
@@ -289,8 +286,7 @@ void CSubtitleStream::UpdateFromSeek()
 	}
 }
 
-HRESULT CSubtitleStream::SetRate(double dRate)
-{
+[[nodiscard]] HRESULT CSubtitleStream::SetRate(const double dRate) {
 	if (dRate <= 0) {
 		return E_INVALIDARG;
 	}
@@ -305,14 +301,12 @@ HRESULT CSubtitleStream::SetRate(double dRate)
 	return S_OK;
 }
 
-HRESULT CSubtitleStream::OnThreadStartPlay()
-{
+[[nodiscard]] HRESULT CSubtitleStream::OnThreadStartPlay() {
 	m_bDiscontinuity = TRUE;
 	return DeliverNewSegment(m_rtStart, m_rtStop, m_dRateSeeking);
 }
 
-HRESULT CSubtitleStream::ChangeStart()
-{
+[[nodiscard]] HRESULT CSubtitleStream::ChangeStart() {
 	{
 		CAutoLock lock(CSourceSeeking::m_pLock);
 
@@ -340,8 +334,7 @@ HRESULT CSubtitleStream::ChangeStart()
 	return S_OK;
 }
 
-HRESULT CSubtitleStream::ChangeStop()
-{
+[[nodiscard]] HRESULT CSubtitleStream::ChangeStop() {
 /*{
 	CAutoLock lock(CSourceSeeking::m_pLock);
 	if (m_rtPosition < m_rtStop)
@@ -353,41 +346,39 @@ HRESULT CSubtitleStream::ChangeStop()
 	return S_OK;
 }
 
-HRESULT CSubtitleStream::OnThreadCreate()
-{
+[[nodiscard]] HRESULT CSubtitleStream::OnThreadCreate() {
 	CAutoLock cAutoLockShared(&m_cSharedState);
 
-	if (m_mt.majortype == MEDIATYPE_Video && m_mt.subtype == MEDIASUBTYPE_ARGB32) {
-		m_nPosition = (int)(m_rtStart/_ATPF);
-	} else if (m_mt.majortype == MEDIATYPE_Video && m_mt.subtype == MEDIASUBTYPE_RGB32) {
-		int m_nSegments = 0;
-		if (!m_rts.SearchSubs((int)(m_rtStart/10000), 10000000.0/_ATPF, &m_nPosition, &m_nSegments)) {
+	if ((m_mt.majortype == MEDIATYPE_Video) && (m_mt.subtype == MEDIASUBTYPE_ARGB32)) {
+		m_nPosition = static_cast<int>((m_rtStart/_ATPF));
+	} else if ((m_mt.majortype == MEDIATYPE_Video) && (m_mt.subtype == MEDIASUBTYPE_RGB32)) {
+		int m_nSegments{ 0 };
+		if (!m_rts.SearchSubs(static_cast<int>((m_rtStart/10000)), 10000000.0/_ATPF, &m_nPosition, &m_nSegments)) {
 			m_nPosition = m_nSegments;
 		}
 	} else {
-		m_nPosition = m_rts.SearchSub((int)(m_rtStart/10000), 25);
+		m_nPosition = m_rts.SearchSub(static_cast<int>((m_rtStart/10000)), 25);
 		if (m_nPosition < 0) {
 			m_nPosition = 0;
-		} else if (m_rts[m_nPosition].end <= (int)(m_rtStart/10000)) {
-			m_nPosition++;
+		} else if (m_rts[m_nPosition].end <= static_cast<int>((m_rtStart/10000))) {
+			++m_nPosition;
 		}
 	}
 
 	return CSourceStream::OnThreadCreate();
 }
 
-HRESULT CSubtitleStream::DecideBufferSize(IMemAllocator* pAlloc, ALLOCATOR_PROPERTIES* pProperties)
-{
+[[nodiscard]] HRESULT CSubtitleStream::DecideBufferSize(IMemAllocator* const pAlloc, ALLOCATOR_PROPERTIES* const pProperties){
 	//CAutoLock cAutoLock(m_pFilter->pStateLock());
 
 	ASSERT(pAlloc);
 	ASSERT(pProperties);
 
-	HRESULT hr = NOERROR;
+	HRESULT hr{ static_cast<HRESULT>(NOERROR) };
 
 	if (m_mt.majortype == MEDIATYPE_Video) {
 		pProperties->cBuffers = 2;
-		pProperties->cbBuffer = ((VIDEOINFOHEADER*)m_mt.pbFormat)->bmiHeader.biSizeImage;
+		pProperties->cbBuffer = (reinterpret_cast<VIDEOINFOHEADER*>(m_mt.pbFormat))->bmiHeader.biSizeImage;
 	} else {
 		pProperties->cBuffers = 1;
 		pProperties->cbBuffer = 0x10000;
@@ -406,36 +397,35 @@ HRESULT CSubtitleStream::DecideBufferSize(IMemAllocator* pAlloc, ALLOCATOR_PROPE
 	return NOERROR;
 }
 
-HRESULT CSubtitleStream::FillBuffer(IMediaSample* pSample)
-{
+[[nodiscard]] HRESULT CSubtitleStream::FillBuffer(IMediaSample* const pSample){
 	HRESULT hr;
 
 	{
 		CAutoLock cAutoLockShared(&m_cSharedState);
 
-		BYTE* pData = nullptr;
-		if (FAILED(hr = pSample->GetPointer(&pData)) || !pData) {
+		BYTE* pData{ nullptr };
+		if ((FAILED(hr = pSample->GetPointer(&pData))) || !pData) {
 			return S_FALSE;
 		}
 
 		AM_MEDIA_TYPE* pmt;
-		if (SUCCEEDED(pSample->GetMediaType(&pmt)) && pmt) {
+		if ((SUCCEEDED(pSample->GetMediaType(&pmt))) && pmt) {
 			CMediaType mt(*pmt);
 			SetMediaType(&mt);
 			DeleteMediaType(pmt);
 		}
 
-		int len = 0;
+		int len{ 0 };
 		REFERENCE_TIME rtStart, rtStop;
 
-		if (m_mt.majortype == MEDIATYPE_Video && m_mt.subtype == MEDIASUBTYPE_ARGB32) {
-			rtStart = (REFERENCE_TIME)((m_nPosition*_ATPF - m_rtStart) / m_dRateSeeking);
-			rtStop = (REFERENCE_TIME)(((m_nPosition+1)*_ATPF - m_rtStart) / m_dRateSeeking);
+		if ((m_mt.majortype == MEDIATYPE_Video) && (m_mt.subtype == MEDIASUBTYPE_ARGB32)) {
+			rtStart = static_cast<REFERENCE_TIME>(((m_nPosition*_ATPF - m_rtStart) / m_dRateSeeking));
+			rtStop = static_cast<REFERENCE_TIME>((((m_nPosition+1)*_ATPF - m_rtStart) / m_dRateSeeking));
 			if (m_rtStart+rtStart >= m_rtDuration) {
 				return S_FALSE;
 			}
 
-			BITMAPINFOHEADER& bmi = ((VIDEOINFOHEADER*)m_mt.pbFormat)->bmiHeader;
+			BITMAPINFOHEADER& bmi{ (reinterpret_cast<VIDEOINFOHEADER*>(m_mt.pbFormat))->bmiHeader };
 
 			SubPicDesc spd;
 			spd.w = _WIDTH;
@@ -446,26 +436,26 @@ HRESULT CSubtitleStream::FillBuffer(IMediaSample* pSample)
 
 			len = spd.h*spd.pitch;
 
-			for (int y = 0; y < spd.h; y++) {
-				fill_u32((DWORD*)(pData + spd.pitch*y), 0xff000000, spd.w);
+			for (int y{ 0 }; y < spd.h; ++y) {
+				fill_u32(reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>((pData + spd.pitch*y)))), 0xff000000, spd.w);
 			}
 
 			RECT bbox;
 			m_rts.Render(spd, m_nPosition*_ATPF, 10000000.0/_ATPF, bbox);
 
-			for (int y = 0; y < spd.h; y++) {
-				DWORD* p = (DWORD*)(pData + spd.pitch*y);
-				for (int x = 0; x < spd.w; x++, p++) {
+			for (int y{ 0 }; y < spd.h; ++y) {
+				DWORD* p{ reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>((pData + spd.pitch*y)))) };
+				for (int x{ 0 }; x < spd.w; ++x, ++p) {
 					*p = (0xff000000-(*p&0xff000000))|(*p&0xffffff);
 				}
 			}
-		} else if (m_mt.majortype == MEDIATYPE_Video && m_mt.subtype == MEDIASUBTYPE_RGB32) {
-			const STSSegment* stss = m_rts.GetSegment(m_nPosition);
+		} else if ((m_mt.majortype == MEDIATYPE_Video) && (m_mt.subtype == MEDIASUBTYPE_RGB32)) {
+			const STSSegment* const stss{ m_rts.GetSegment(m_nPosition) };
 			if (!stss) {
 				return S_FALSE;
 			}
 
-			BITMAPINFOHEADER& bmi = ((VIDEOINFOHEADER*)m_mt.pbFormat)->bmiHeader;
+			BITMAPINFOHEADER& bmi{ (reinterpret_cast<VIDEOINFOHEADER*>(m_mt.pbFormat))->bmiHeader };
 
 			SubPicDesc spd;
 			spd.w = _WIDTH;
@@ -476,13 +466,13 @@ HRESULT CSubtitleStream::FillBuffer(IMediaSample* pSample)
 
 			len = spd.h*spd.pitch;
 
-			for (int y = 0; y < spd.h; y++) {
-				DWORD c1 = 0xff606060, c2 = 0xffa0a0a0;
+			for (int y{ 0 }; y < spd.h; ++y) {
+				DWORD c1{ 0xff606060U }, c2{ 0xffa0a0a0U };
 				if (y&32) {
 					c1 ^= c2, c2 ^= c1, c1 ^= c2;
 				}
-				DWORD* p = (DWORD*)(pData + spd.pitch*y);
-				for (int x = 0; x < spd.w; x+=32, p+=32) {
+				DWORD* p{ reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>((pData + spd.pitch*y)))) };
+				for (int x{ 0 }; x < spd.w; x+=32, p+=32) {
 					fill_u32(p, (x&32) ? c1 : c2, std::min(spd.w-x, 32));
 				}
 			}
@@ -490,46 +480,46 @@ HRESULT CSubtitleStream::FillBuffer(IMediaSample* pSample)
 			RECT bbox;
 			m_rts.Render(spd, 10000i64*(stss->start+stss->end)/2, 10000000.0/_ATPF, bbox);
 
-			rtStart = (REFERENCE_TIME)((10000i64*stss->start - m_rtStart) / m_dRateSeeking);
-			rtStop = (REFERENCE_TIME)((10000i64*stss->end - m_rtStart) / m_dRateSeeking);
+			rtStart = static_cast<REFERENCE_TIME>(((10000i64*stss->start - m_rtStart) / m_dRateSeeking));
+			rtStop = static_cast<REFERENCE_TIME>(((10000i64*stss->end - m_rtStart) / m_dRateSeeking));
 		} else {
-			if ((size_t)m_nPosition >= m_rts.GetCount()) {
+			if (static_cast<std::size_t>(m_nPosition) >= m_rts.GetCount()) {
 				return S_FALSE;
 			}
 
-			STSEntry& stse = m_rts[m_nPosition];
+			STSEntry& stse{ m_rts[m_nPosition] };
 
 			if (stse.start >= m_rtStop/10000) {
 				return S_FALSE;
 			}
 
-			if (m_mt.majortype == MEDIATYPE_Subtitle && m_mt.subtype == MEDIASUBTYPE_UTF8) {
-				CStringA str = WStrToUTF8(m_rts.GetStrW(m_nPosition, false));
-				memcpy((char*)pData, str, len = str.GetLength());
-			} else if (m_mt.majortype == MEDIATYPE_Subtitle && (m_mt.subtype == MEDIASUBTYPE_SSA || m_mt.subtype == MEDIASUBTYPE_ASS)) {
+			if ((m_mt.majortype == MEDIATYPE_Subtitle) && (m_mt.subtype == MEDIASUBTYPE_UTF8)) {
+				const CStringA str{ WStrToUTF8(m_rts.GetStrW(m_nPosition, false)) };
+				std::memcpy(reinterpret_cast<char*>(const_cast<void*>(static_cast<const void*>(pData))), str, len = str.GetLength());
+			} else if ((m_mt.majortype == MEDIATYPE_Subtitle) && ((m_mt.subtype == MEDIASUBTYPE_SSA) || (m_mt.subtype == MEDIASUBTYPE_ASS))) {
 				CStringW line;
 				line.Format(L"%d,%d,%s,%s,%d,%d,%d,%s,%s",
 							stse.readorder, stse.layer, CStringW(stse.style), CStringW(stse.actor),
 							stse.marginRect.left, stse.marginRect.right, (stse.marginRect.top+stse.marginRect.bottom)/2,
 							CStringW(stse.effect), m_rts.GetStrW(m_nPosition, true));
 
-				CStringA str = WStrToUTF8(line);
-				memcpy((char*)pData, str, len = str.GetLength());
-			} else if (m_mt.majortype == MEDIATYPE_Text && m_mt.subtype == MEDIASUBTYPE_NULL) {
-				CStringA str = m_rts.GetStrA(m_nPosition, false);
-				memcpy((char*)pData, str, len = str.GetLength());
+				const CStringA str{ WStrToUTF8(line) };
+				std::memcpy(reinterpret_cast<char*>(const_cast<void*>(static_cast<const void*>(pData))), str, len = str.GetLength());
+			} else if ((m_mt.majortype == MEDIATYPE_Text) && (m_mt.subtype == MEDIASUBTYPE_NULL)) {
+				const CStringA str{ m_rts.GetStrA(m_nPosition, false) };
+				std::memcpy(reinterpret_cast<char*>(const_cast<void*>(static_cast<const void*>(pData))), str, len = str.GetLength());
 			} else {
 				return S_FALSE;
 			}
 
-			rtStart = (REFERENCE_TIME)((10000i64*stse.start - m_rtStart) / m_dRateSeeking);
-			rtStop = (REFERENCE_TIME)((10000i64*stse.end - m_rtStart) / m_dRateSeeking);
+			rtStart = static_cast<REFERENCE_TIME>(((10000i64*stse.start - m_rtStart) / m_dRateSeeking));
+			rtStop = static_cast<REFERENCE_TIME>(((10000i64*stse.end - m_rtStart) / m_dRateSeeking));
 		}
 
 		pSample->SetTime(&rtStart, &rtStop);
 		pSample->SetActualDataLength(len);
 
-		m_nPosition++;
+		++m_nPosition;
 	}
 
 	pSample->SetSyncPoint(TRUE);
@@ -542,27 +532,24 @@ HRESULT CSubtitleStream::FillBuffer(IMediaSample* pSample)
 	return S_OK;
 }
 
-HRESULT CSubtitleStream::GetMediaType(CMediaType* pmt)
-{
+[[nodiscard]] HRESULT CSubtitleStream::GetMediaType(CMediaType* const pmt){
 	return (static_cast<CSubtitleSource*>(m_pFilter))->GetMediaType(pmt);
 }
 
-HRESULT CSubtitleStream::CheckMediaType(const CMediaType* pmt)
-{
+[[nodiscard]] HRESULT CSubtitleStream::CheckMediaType(const CMediaType* const pmt) {
 	CAutoLock lock(m_pFilter->pStateLock());
 
 	CMediaType mt;
 	GetMediaType(&mt);
 
-	if (mt.majortype == pmt->majortype && mt.subtype == pmt->subtype) {
+	if ((mt.majortype == pmt->majortype) && (mt.subtype == pmt->subtype)) {
 		return NOERROR;
 	}
 
 	return E_FAIL;
 }
 
-STDMETHODIMP CSubtitleStream::Notify(IBaseFilter* pSender, Quality q)
-{
+[[nodiscard]] STDMETHODIMP CSubtitleStream::Notify([[maybe_unused]] IBaseFilter* const pSender, [[maybe_unused]] const Quality q) {
 	return E_NOTIMPL;
 }
 
@@ -570,13 +557,12 @@ STDMETHODIMP CSubtitleStream::Notify(IBaseFilter* pSender, Quality q)
 // CSubtitleSourceASCII
 //
 
-CSubtitleSourceASCII::CSubtitleSourceASCII(LPUNKNOWN lpunk, HRESULT* phr)
-	: CSubtitleSource(lpunk, phr, __uuidof(this))
+CSubtitleSourceASCII::CSubtitleSourceASCII(const LPUNKNOWN lpunk, HRESULT* const phr)
+	: CSubtitleSource{lpunk, phr, __uuidof(this)}
 {
 }
 
-HRESULT CSubtitleSourceASCII::GetMediaType(CMediaType* pmt)
-{
+[[nodiscard]] HRESULT CSubtitleSourceASCII::GetMediaType(CMediaType* const pmt) {
 	CAutoLock cAutoLock(pStateLock());
 
 	pmt->InitMediaType();
@@ -592,22 +578,21 @@ HRESULT CSubtitleSourceASCII::GetMediaType(CMediaType* pmt)
 // CSubtitleSourceUTF8
 //
 
-CSubtitleSourceUTF8::CSubtitleSourceUTF8(LPUNKNOWN lpunk, HRESULT* phr)
-	: CSubtitleSource(lpunk, phr, __uuidof(this))
+CSubtitleSourceUTF8::CSubtitleSourceUTF8(const LPUNKNOWN lpunk, HRESULT* const phr)
+	: CSubtitleSource{lpunk, phr, __uuidof(this)}
 {
 }
 
-HRESULT CSubtitleSourceUTF8::GetMediaType(CMediaType* pmt)
-{
+[[nodiscard]] HRESULT CSubtitleSourceUTF8::GetMediaType(CMediaType* const pmt) {
 	CAutoLock cAutoLock(pStateLock());
 
 	pmt->InitMediaType();
 	pmt->SetType(&MEDIATYPE_Subtitle);
 	pmt->SetSubtype(&MEDIASUBTYPE_UTF8);
 	pmt->SetFormatType(&FORMAT_SubtitleInfo);
-	SUBTITLEINFO* psi = (SUBTITLEINFO*)pmt->AllocFormatBuffer(sizeof(SUBTITLEINFO));
-	memset(psi, 0, pmt->FormatLength());
-	strcpy_s(psi->IsoLang, "eng");
+	SUBTITLEINFO* const psi{ reinterpret_cast<SUBTITLEINFO*>(const_cast<void*>(static_cast<const void*>(pmt->AllocFormatBuffer(sizeof(SUBTITLEINFO))))) };
+	std::memset(psi, 0, pmt->FormatLength());
+	::strcpy_s(psi->IsoLang, "eng");
 
 	return NOERROR;
 }
@@ -616,13 +601,12 @@ HRESULT CSubtitleSourceUTF8::GetMediaType(CMediaType* pmt)
 // CSubtitleSourceSSA
 //
 
-CSubtitleSourceSSA::CSubtitleSourceSSA(LPUNKNOWN lpunk, HRESULT* phr)
-	: CSubtitleSource(lpunk, phr, __uuidof(this))
+CSubtitleSourceSSA::CSubtitleSourceSSA(const LPUNKNOWN lpunk, HRESULT* const phr)
+	: CSubtitleSource{lpunk, phr, __uuidof(this)}
 {
 }
 
-HRESULT CSubtitleSourceSSA::GetMediaType(CMediaType* pmt)
-{
+[[nodiscard]] HRESULT CSubtitleSourceSSA::GetMediaType(CMediaType* const pmt) {
 	CAutoLock cAutoLock(pStateLock());
 
 	pmt->InitMediaType();
@@ -635,29 +619,30 @@ HRESULT CSubtitleSourceSSA::GetMediaType(CMediaType* pmt)
 	sts.RemoveAll();
 
 	CFile f;
-	WCHAR path[MAX_PATH], fn[MAX_PATH];
-	if (!GetTempPathW(MAX_PATH, path) || !GetTempFileNameW(path, L"mpc_sts", 0, fn)) {
+	std::array<WCHAR, MAX_PATH> path{};
+	std::array<WCHAR, MAX_PATH> fn{};
+	if (!::GetTempPathW(MAX_PATH, path.data()) || !::GetTempFileNameW(path.data(), L"mpc_sts", 0, fn.data())) {
 		return E_FAIL;
 	}
 
-	_wremove(fn);
-	wcscat_s(fn, L".ssa");
+	_wremove(fn.data());
+	::wcscat_s(fn.data(), fn.size(), L".ssa");
 
-	if (!sts.SaveAs(fn, Subtitle::SSA, -1, 0, CP_UTF8, false) || !f.Open(fn, CFile::modeRead)) {
+	if (!sts.SaveAs(fn.data(), Subtitle::SSA, -1, 0, CP_UTF8, false) || !f.Open(fn.data(), CFile::modeRead)) {
 		return E_FAIL;
 	}
 
-	int len = (int)f.GetLength() - 3;
+	const int len{ static_cast<int>(static_cast<int>(f.GetLength()) - 3) };
 	f.Seek(3, CFile::begin);
 
-	SUBTITLEINFO* psi = (SUBTITLEINFO*)pmt->AllocFormatBuffer(sizeof(SUBTITLEINFO) + len);
-	memset(psi, 0, pmt->FormatLength());
+	SUBTITLEINFO* const psi{ reinterpret_cast<SUBTITLEINFO*>(const_cast<void*>(static_cast<const void*>(pmt->AllocFormatBuffer(sizeof(SUBTITLEINFO) + len)))) };
+	std::memset(psi, 0, pmt->FormatLength());
 	psi->dwOffset = sizeof(SUBTITLEINFO);
-	strcpy_s(psi->IsoLang, "eng");
+	::strcpy_s(psi->IsoLang, "eng");
 	f.Read(pmt->pbFormat + psi->dwOffset, len);
 	f.Close();
 
-	_wremove(fn);
+	_wremove(fn.data());
 
 	return NOERROR;
 }
@@ -666,13 +651,12 @@ HRESULT CSubtitleSourceSSA::GetMediaType(CMediaType* pmt)
 // CSubtitleSourceASS
 //
 
-CSubtitleSourceASS::CSubtitleSourceASS(LPUNKNOWN lpunk, HRESULT* phr)
-	: CSubtitleSource(lpunk, phr, __uuidof(this))
+CSubtitleSourceASS::CSubtitleSourceASS(const LPUNKNOWN lpunk, HRESULT* const phr)
+	: CSubtitleSource{lpunk, phr, __uuidof(this)}
 {
 }
 
-HRESULT CSubtitleSourceASS::GetMediaType(CMediaType* pmt)
-{
+[[nodiscard]] HRESULT CSubtitleSourceASS::GetMediaType(CMediaType* const pmt) {
 	CAutoLock cAutoLock(pStateLock());
 
 	pmt->InitMediaType();
@@ -685,29 +669,30 @@ HRESULT CSubtitleSourceASS::GetMediaType(CMediaType* pmt)
 	sts.RemoveAll();
 
 	CFile f;
-	WCHAR path[MAX_PATH], fn[MAX_PATH];
-	if (!GetTempPathW(MAX_PATH, path) || !GetTempFileNameW(path, L"mpc_sts", 0, fn)) {
+	std::array<WCHAR, MAX_PATH> path{};
+	std::array<WCHAR, MAX_PATH> fn{};
+	if (!::GetTempPathW(MAX_PATH, path.data()) || !::GetTempFileNameW(path.data(), L"mpc_sts", 0, fn.data())) {
 		return E_FAIL;
 	}
 
-	_wremove(fn);
+	_wremove(fn.data());
 
-	wcscat_s(fn, L".ass");
+	::wcscat_s(fn.data(), fn.size(), L".ass");
 
-	if (!sts.SaveAs(fn, Subtitle::ASS, -1, CP_UTF8) || !f.Open(fn, CFile::modeRead)) {
+	if (!sts.SaveAs(fn.data(), Subtitle::ASS, -1, CP_UTF8) || !f.Open(fn.data(), CFile::modeRead)) {
 		return E_FAIL;
 	}
 
-	int len = (int)f.GetLength();
+	const int len{ static_cast<int>(f.GetLength()) };
 
-	SUBTITLEINFO* psi = (SUBTITLEINFO*)pmt->AllocFormatBuffer(sizeof(SUBTITLEINFO) + len);
-	memset(psi, 0, pmt->FormatLength());
+	SUBTITLEINFO* const psi{ reinterpret_cast<SUBTITLEINFO*>(const_cast<void*>(static_cast<const void*>(pmt->AllocFormatBuffer(sizeof(SUBTITLEINFO) + len)))) };
+	std::memset(psi, 0, pmt->FormatLength());
 	psi->dwOffset = sizeof(SUBTITLEINFO);
-	strcpy_s(psi->IsoLang, "eng");
+	::strcpy_s(psi->IsoLang, "eng");
 	f.Read(pmt->pbFormat + psi->dwOffset, len);
 	f.Close();
 
-	_wremove(fn);
+	_wremove(fn.data());
 
 	return NOERROR;
 }
@@ -716,22 +701,21 @@ HRESULT CSubtitleSourceASS::GetMediaType(CMediaType* pmt)
 // CSubtitleSourceUSF
 //
 
-CSubtitleSourceUSF::CSubtitleSourceUSF(LPUNKNOWN lpunk, HRESULT* phr)
-	: CSubtitleSource(lpunk, phr, __uuidof(this))
+CSubtitleSourceUSF::CSubtitleSourceUSF(const LPUNKNOWN lpunk, HRESULT* const phr)
+	: CSubtitleSource{lpunk, phr, __uuidof(this)}
 {
 }
 
-HRESULT CSubtitleSourceUSF::GetMediaType(CMediaType* pmt)
-{
+[[nodiscard]] HRESULT CSubtitleSourceUSF::GetMediaType(CMediaType* const pmt) {
 	CAutoLock cAutoLock(pStateLock());
 
 	pmt->InitMediaType();
 	pmt->SetType(&MEDIATYPE_Subtitle);
 	pmt->SetSubtype(&MEDIASUBTYPE_USF);
 	pmt->SetFormatType(&FORMAT_SubtitleInfo);
-	SUBTITLEINFO* psi = (SUBTITLEINFO*)pmt->AllocFormatBuffer(sizeof(SUBTITLEINFO));
-	memset(psi, 0, pmt->FormatLength());
-	strcpy_s(psi->IsoLang, "eng");
+	SUBTITLEINFO* const psi{ reinterpret_cast<SUBTITLEINFO*>(const_cast<void*>(static_cast<const void*>(pmt->AllocFormatBuffer(sizeof(SUBTITLEINFO))))) };
+	std::memset(psi, 0, pmt->FormatLength());
+	::strcpy_s(psi->IsoLang, "eng");
 	// TODO: ...
 
 	return NOERROR;
@@ -741,21 +725,20 @@ HRESULT CSubtitleSourceUSF::GetMediaType(CMediaType* pmt)
 // CSubtitleSourcePreview
 //
 
-CSubtitleSourcePreview::CSubtitleSourcePreview(LPUNKNOWN lpunk, HRESULT* phr)
-	: CSubtitleSource(lpunk, phr, __uuidof(this))
+CSubtitleSourcePreview::CSubtitleSourcePreview(const LPUNKNOWN lpunk, HRESULT* const phr)
+	: CSubtitleSource{lpunk, phr, __uuidof(this)}
 {
 }
 
-HRESULT CSubtitleSourcePreview::GetMediaType(CMediaType* pmt)
-{
+[[nodiscard]] HRESULT CSubtitleSourcePreview::GetMediaType(CMediaType* const pmt) {
 	CAutoLock cAutoLock(pStateLock());
 
 	pmt->InitMediaType();
 	pmt->SetType(&MEDIATYPE_Video);
 	pmt->SetSubtype(&MEDIASUBTYPE_RGB32);
 	pmt->SetFormatType(&FORMAT_VideoInfo);
-	VIDEOINFOHEADER* pvih = (VIDEOINFOHEADER*)pmt->AllocFormatBuffer(sizeof(VIDEOINFOHEADER));
-	memset(pvih, 0, pmt->FormatLength());
+	VIDEOINFOHEADER* const pvih{ reinterpret_cast<VIDEOINFOHEADER*>(const_cast<void*>(static_cast<const void*>(pmt->AllocFormatBuffer(sizeof(VIDEOINFOHEADER))))) };
+	std::memset(pvih, 0, pmt->FormatLength());
 	pvih->bmiHeader.biSize = sizeof(pvih->bmiHeader);
 	pvih->bmiHeader.biWidth = _WIDTH;
 	pvih->bmiHeader.biHeight = _HEIGHT;
@@ -771,21 +754,20 @@ HRESULT CSubtitleSourcePreview::GetMediaType(CMediaType* pmt)
 // CSubtitleSourceARGB
 //
 
-CSubtitleSourceARGB::CSubtitleSourceARGB(LPUNKNOWN lpunk, HRESULT* phr)
-	: CSubtitleSource(lpunk, phr, __uuidof(this))
+CSubtitleSourceARGB::CSubtitleSourceARGB(const LPUNKNOWN lpunk, HRESULT* const phr)
+	: CSubtitleSource{lpunk, phr, __uuidof(this)}
 {
 }
 
-HRESULT CSubtitleSourceARGB::GetMediaType(CMediaType* pmt)
-{
+[[nodiscard]] HRESULT CSubtitleSourceARGB::GetMediaType(CMediaType* const pmt) {
 	CAutoLock cAutoLock(pStateLock());
 
 	pmt->InitMediaType();
 	pmt->SetType(&MEDIATYPE_Video);
 	pmt->SetSubtype(&MEDIASUBTYPE_ARGB32);
 	pmt->SetFormatType(&FORMAT_VideoInfo);
-	VIDEOINFOHEADER* pvih = (VIDEOINFOHEADER*)pmt->AllocFormatBuffer(sizeof(VIDEOINFOHEADER));
-	memset(pvih, 0, pmt->FormatLength());
+	VIDEOINFOHEADER* const pvih{ reinterpret_cast<VIDEOINFOHEADER*>(const_cast<void*>(static_cast<const void*>(pmt->AllocFormatBuffer(sizeof(VIDEOINFOHEADER))))) };
+	std::memset(pvih, 0, pmt->FormatLength());
 	pvih->bmiHeader.biSize = sizeof(pvih->bmiHeader);
 	// TODO: read w,h,fps from a config file or registry
 	pvih->bmiHeader.biWidth = _WIDTH;
@@ -793,7 +775,7 @@ HRESULT CSubtitleSourceARGB::GetMediaType(CMediaType* pmt)
 	pvih->bmiHeader.biBitCount = 32;
 	pvih->bmiHeader.biCompression = BI_RGB;
 	pvih->bmiHeader.biPlanes = 1;
-	pvih->bmiHeader.biSizeImage = pvih->bmiHeader.biWidth*abs(pvih->bmiHeader.biHeight)*pvih->bmiHeader.biBitCount>>3;
+	pvih->bmiHeader.biSizeImage = pvih->bmiHeader.biWidth*std::abs(pvih->bmiHeader.biHeight)*pvih->bmiHeader.biBitCount>>3;
 
 	return NOERROR;
 }

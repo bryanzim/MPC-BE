@@ -25,11 +25,11 @@
 class CRealTextParser
 {
 public:
-	CRealTextParser();
+	explicit CRealTextParser();
 	virtual ~CRealTextParser();
 
 	struct Tag {
-		Tag(): m_bOpen(false), m_bClose(false), m_bComment(false), m_bText(false) {}
+		explicit Tag(): m_bOpen{false}, m_bClose{false}, m_bComment{false}, m_bText{false} {}
 
 		std::wstring m_szName;
 
@@ -43,7 +43,7 @@ public:
 	};
 
 	struct Subtitles {
-		Subtitles(): m_WindowTag(), m_FontTag(), m_bCenter(false) {}
+		explicit Subtitles(): m_WindowTag{}, m_FontTag{}, m_bCenter{false} {}
 
 		Tag m_WindowTag;
 		Tag m_FontTag;
@@ -53,32 +53,32 @@ public:
 		std::map<std::pair<int, int>, std::wstring> m_mapLines;
 	};
 
-	bool ParseRealText(std::wstring p_szFile);
+	[[nodiscard]] bool ParseRealText(const std::wstring p_szFile);
 
-	const Subtitles& GetParsedSubtitles();
+	[[nodiscard]] const Subtitles& GetParsedSubtitles() const;
 
-	bool OutputSRT(std::wostream& p_rOutput);
+	[[nodiscard]] bool OutputSRT(std::wostream& p_rOutput) const;
 
 private:
-	bool ExtractTag(std::wstring& p_rszLine, Tag& p_rTag);
-	bool ExtractTextTag(std::wstring& p_rszLine, Tag& p_rTag);
-	bool ExtractString(std::wstring& p_rszLine, std::wstring& p_rszString);
-	bool SkipSpaces(std::wstring& p_rszLine, unsigned int& p_riPos);
-	bool GetString(std::wstring& p_rszLine, unsigned int& p_riPos, std::wstring& p_rszString, const std::wstring& p_crszEndChars);
-	bool GetAttributes(std::wstring& p_rszLine, unsigned int& p_riPos, std::map<std::wstring, std::wstring>& p_rmapAttributes);
+	[[nodiscard]] bool ExtractTag(std::wstring& p_rszLine, Tag& p_rTag) const;
+	[[nodiscard]] bool ExtractTextTag(std::wstring& p_rszLine, Tag& p_rTag) const;
+	[[nodiscard]] bool ExtractString(std::wstring& p_rszLine, std::wstring& p_rszString) const;
+	[[nodiscard]] bool SkipSpaces(std::wstring& p_rszLine, unsigned int& p_riPos) const;
+	[[nodiscard]] bool GetString(std::wstring& p_rszLine, unsigned int& p_riPos, std::wstring& p_rszString, const std::wstring& p_crszEndChars) const;
+	[[nodiscard]] bool GetAttributes(std::wstring& p_rszLine, unsigned int& p_riPos, std::map<std::wstring, std::wstring>& p_rmapAttributes) const;
 
-	int GetTimecode(const std::wstring& p_crszTimecode);
-	std::wstring FormatTimecode(int iTimecode,
-						   int iMillisecondPrecision = 3,
-						   bool p_bPadZeroes = true,
+	[[nodiscard]] int GetTimecode(const std::wstring& p_crszTimecode) const;
+	[[nodiscard]] std::wstring FormatTimecode(const int iTimecode,
+						   const int iMillisecondPrecision = 3,
+						   const bool p_bPadZeroes = true,
 						   const std::wstring& p_crszSeparator = L":",
-						   const std::wstring& p_crszMillisecondSeparator = L".");
+						   const std::wstring& p_crszMillisecondSeparator = L".") const;
 
-	std::wstring StringToLower(const std::wstring& p_crszString);
+	[[nodiscard]] std::wstring StringToLower(const std::wstring& p_crszString) const;
 
-	std::wstring RenderTags(const std::list<Tag>& p_crlTags);
+	std::wstring RenderTags(const std::list<Tag>& p_crlTags) const;
 
-	void PopTag(std::list<Tag>& p_rlistTags, const std::wstring& p_crszTagName);
+	void PopTag(std::list<Tag>& p_rlistTags, const std::wstring& p_crszTagName) const;
 
 	// Filter out for example multiple font tags opened previously
 	// (font tags are not always terminated properly in realtext and can build up)

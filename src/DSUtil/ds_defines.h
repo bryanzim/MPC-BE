@@ -23,14 +23,14 @@
 #define LCID_NOSUBTITLES    -1
 
 #define SAFE_RELEASE(p)      { if (p) { (p)->Release(); (p) = nullptr; } }
-#define SAFE_CLOSE_HANDLE(p) { if (p) { if ((p) != INVALID_HANDLE_VALUE) VERIFY(CloseHandle(p)); (p) = nullptr; } }
+#define SAFE_CLOSE_HANDLE(p) { if (p) { if ((p) != INVALID_HANDLE_VALUE) VERIFY(::CloseHandle(p)); (p) = nullptr; } }
 
 #define EXIT_ON_ERROR(hres)  { if (FAILED(hres)) return hres; }
 
-#define IsWaveFormatExtensible(wfe) (wfe->wFormatTag == WAVE_FORMAT_EXTENSIBLE && wfe->cbSize == 22)
+#define IsWaveFormatExtensible(wfe) ((wfe->wFormatTag == WAVE_FORMAT_EXTENSIBLE) && (wfe->cbSize == 22))
 
-#define QI(i)  (riid == __uuidof(i)) ? GetInterface((i*)this, ppv) :
-#define QI2(i) (riid == IID_##i) ? GetInterface((i*)this, ppv) :
+#define QI(i)  (riid == __uuidof(i)) ? GetInterface(reinterpret_cast<i*>(const_cast<void*>(static_cast<const void*>(this))), ppv) :
+#define QI2(i) (riid == IID_##i) ? GetInterface(reinterpret_cast<i*>(const_cast<void*>(static_cast<const void*>(this))), ppv) :
 
 #define BeginEnumFilters(pFilterGraph, pEnumFilters, pBaseFilter) \
 	{CComPtr<IEnumFilters> pEnumFilters; \
@@ -64,7 +64,7 @@
 	{CComPtr<IEnumMediaTypes> pEnumMediaTypes; \
 	if (pPin && SUCCEEDED(pPin->EnumMediaTypes(&pEnumMediaTypes))) \
 	{ \
-		AM_MEDIA_TYPE* pMediaType = nullptr; \
+		AM_MEDIA_TYPE* pMediaType { nullptr }; \
 		for (; S_OK == pEnumMediaTypes->Next(1, &pMediaType, nullptr); DeleteMediaType(pMediaType), pMediaType = nullptr) \
 		{ \
 

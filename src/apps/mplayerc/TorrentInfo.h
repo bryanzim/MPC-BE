@@ -21,28 +21,31 @@
 
 #pragma once
 
+#include <cstddef>
+
+
 struct bt_node;
 
 class CTorrentInfo
 {
 public:
-	CTorrentInfo() = default;
+	explicit CTorrentInfo() = default;
 	~CTorrentInfo();
 
-	const bool Read(const wchar_t* fileName);
-	std::wstring Magnet() const;
+	[[nodiscard]] const bool Read(const wchar_t* const fileName);
+	[[nodiscard]] std::wstring Magnet() const;
 
 private:
-	bt_node* Decode();
-	const __int64 ReadInteger();
-	std::string ReadString();
-	const bt_node* Search(const char* nodeName, const bt_node* nodeParent) const;
+	[[nodiscard]] bt_node* Decode();
+	[[nodiscard]] const __int64 ReadInteger();
+	[[nodiscard]] std::string ReadString();
+	[[nodiscard]] const bt_node* Search(const char* const nodeName, const bt_node* const nodeParent) const;
 
-	std::wstring CalcInfoHash() const;
-	void GetAnnounceList(const bt_node* nodeAnnounce, std::list<std::string>& list) const;
+	[[nodiscard]] std::wstring CalcInfoHash() const;
+	void GetAnnounceList(const bt_node* const nodeAnnounce, std::list<std::string>& list) const;
 
 private:
-	bt_node*                   m_root = nullptr;
-	size_t                     m_offset = 0;
+	bt_node* m_root{ nullptr };
+	std::size_t                     m_offset{ 0U };
 	std::vector<unsigned char> m_data;
 };

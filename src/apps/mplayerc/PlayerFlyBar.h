@@ -70,37 +70,37 @@ private:
 	CToolTipCtrl m_tooltip;
 	CImageList *m_pButtonImages = nullptr;
 
-	int m_btIdx = 0;
+	int m_btIdx{ 0 };
 
-	bool m_bTrackingMouseLeave = false;
+	bool m_bTrackingMouseLeave{ false };
 
 public:
-	CFlyBar(CMainFrame* pMainFrame);
+	explicit CFlyBar(CMainFrame* const pMainFrame);
 	~CFlyBar();
 
-	HRESULT Create(CWnd* pWnd);
+	[[nodiscard]] HRESULT Create(CWnd* const pWnd);
 
-	int iw = 0;
+	int iw{ 0 };
 
 	void CalcButtonsRect();
 	void Scale();
-	bool UpdateButtonImages();
+	[[nodiscard]] bool UpdateButtonImages();
 
 private:
-	void DrawButton(CDC *pDC, int nImage, int x, int z);
-	void UpdateWnd(CPoint point);
+	void DrawButton(CDC * const pDC, const int nImage, const int x, const int z);
+	void UpdateWnd(const CPoint point);
 	void DrawWnd();
 
 protected:
 	DECLARE_MESSAGE_MAP()
 
 	virtual BOOL PreCreateWindow(CREATESTRUCT& cs);
-	virtual BOOL PreTranslateMessage(MSG* pMsg);
+	[[nodiscard]] virtual BOOL PreTranslateMessage(MSG* const pMsg);
 
-	afx_msg int OnCreate(LPCREATESTRUCT lpCreateStruct);
-	afx_msg void OnLButtonUp(UINT nFlags, CPoint point);
-	afx_msg void OnMouseMove(UINT nFlags, CPoint point);
+	afx_msg int OnCreate(const LPCREATESTRUCT lpCreateStruct);
+	afx_msg void OnLButtonUp(const UINT nFlags, const CPoint point);
+	afx_msg void OnMouseMove(const UINT nFlags, const CPoint point);
 	afx_msg void OnMouseLeave();
 	afx_msg void OnPaint();
-	afx_msg BOOL OnEraseBkgnd(CDC* pDC);
+	afx_msg BOOL OnEraseBkgnd(CDC* const pDC);
 };

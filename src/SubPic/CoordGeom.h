@@ -21,39 +21,43 @@
 
 #pragma once
 
+#include <array>
+#include <cstddef>
+
+
 class Vector
 {
 public:
 	float x, y, z;
 
-	Vector() { x = y = z = 0.0f; }
-	Vector(float x, float y, float z);
-	void Set(float x, float y, float z);
+	explicit Vector() noexcept { x = y = z = 0.0f; }
+	Vector(const float x, const float y, const float z);
+	void Set(const float x, const float y, const float z);
 
-	Vector Normal(const Vector& a, const Vector& b) const;
-	float Angle(const Vector& a, const Vector& b) const;
-	float Angle(const Vector& a) const;
+	[[nodiscard]] Vector Normal(const Vector& a, const Vector& b) const;
+	[[nodiscard]] float Angle(const Vector& a, const Vector& b) const;
+	[[nodiscard]] float Angle(const Vector& a) const;
 	void Angle(float& u, float& v) const;   // returns spherical coords in radian, -M_PI_2 <= u <= M_PI_2, -M_PI <= v <= M_PI
-	Vector Angle() const;                   // does like prev., returns 'u' in 'ret.x', and 'v' in 'ret.y'
+	[[nodiscard]] Vector Angle() const;                   // does like prev., returns 'u' in 'ret.x', and 'v' in 'ret.y'
 
-	Vector Unit() const;
-	Vector& Unitalize();
-	float Length() const;
-	float Sum() const;                      // x + y + z
-	float CrossSum() const;                 // xy + xz + yz
-	Vector Cross() const;                   // xy, xz, yz
-	Vector Pow(float exp) const;
+	[[nodiscard]] Vector Unit() const;
+	[[nodiscard]] Vector& Unitalize();
+	[[nodiscard]] float Length() const;
+	[[nodiscard]] float Sum() const;                      // x + y + z
+	[[nodiscard]] float CrossSum() const;                 // xy + xz + yz
+	[[nodiscard]] Vector Cross() const;                   // xy, xz, yz
+	[[nodiscard]] Vector Pow(const float exp) const;
 
-	Vector& Min(const Vector& a);
-	Vector& Max(const Vector& a);
-	Vector Abs() const;
+	[[nodiscard]] Vector& Min(const Vector& a);
+	[[nodiscard]] Vector& Max(const Vector& a);
+	[[nodiscard]] Vector Abs() const;
 
-	Vector Reflect(const Vector& n) const;
-	Vector Refract(const Vector& n, float nFront, float nBack, float* nOut = nullptr) const;
-	Vector Refract2(const Vector& n, float nFrom, float nTo, float* nOut = nullptr) const;
+	[[nodiscard]] Vector Reflect(const Vector& n) const;
+	[[nodiscard]] Vector Refract(const Vector& n, const float nFront, const float nBack, float* const nOut = nullptr) const;
+	[[nodiscard]] Vector Refract2(const Vector& n, const float nFrom, const float nTo, float* const nOut = nullptr) const;
 
 	Vector operator - () const;
-	float& operator [](size_t i);
+	float& operator [](std::size_t i);
 
 	float operator | (const Vector& v) const;   // dot
 	Vector operator % (const Vector& v) const;  // cross
@@ -78,7 +82,7 @@ public:
 	Vector& operator /= (float d);
 	Vector& operator /= (const Vector& v);
 
-	template<typename T> static float DegToRad(T angle) { return (float)(angle * M_PI / 180); }
+	template<typename T> static float DegToRad(const T angle) { return static_cast<float>((angle * M_PI / 180)); }
 };
 
 class Ray
@@ -86,12 +90,12 @@ class Ray
 public:
 	Vector p, d;
 
-	Ray() = default;
+	explicit Ray() = default;
 	Ray(const Vector& p, const Vector& d);
 	void Set(const Vector& p, const Vector& d);
 
-	float GetDistanceFrom(const Ray& r) const;      // r = plane
-	float GetDistanceFrom(const Vector& v) const;   // v = point
+	[[nodiscard]] float GetDistanceFrom(const Ray& r) const;      // r = plane
+	[[nodiscard]] float GetDistanceFrom(const Vector& v) const;   // v = point
 
 	Vector operator [](float t) const;
 };
@@ -101,9 +105,9 @@ class XForm
 	class Matrix
 	{
 	public:
-		float mat[4][4];
+		std::array<std::array<float, 4U>, 4U> mat{};
 
-		Matrix();
+		explicit Matrix();
 
 		Matrix operator * (const Matrix& m) const;
 		Matrix& operator *= (Matrix& m);
@@ -113,8 +117,8 @@ class XForm
 	bool m_isWorldToLocal;
 
 public:
-	XForm() : m_isWorldToLocal(false) {}
-	XForm(const Ray& r, const Vector& s, bool isWorldToLocal = true);
+	explicit XForm() : m_isWorldToLocal{false} {}
+	XForm(const Ray& r, const Vector& s, const bool isWorldToLocal = true);
 
 	void operator *= (const Vector& s);         // scale
 	void operator += (const Vector& t);         // translate

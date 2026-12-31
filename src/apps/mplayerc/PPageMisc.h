@@ -29,42 +29,42 @@ class CPPageMisc : public CPPageBase
 	DECLARE_DYNAMIC(CPPageMisc)
 
 private:
-	int m_nJumpDistS = 0;
-	int m_nJumpDistM = 0;
-	int m_nJumpDistL = 0;
+	int m_nJumpDistS{ 0 };
+	int m_nJumpDistM{ 0 };
+	int m_nJumpDistL{ 0 };
 
-	BOOL m_fDontUseSearchInFolder    = FALSE;
-	BOOL m_fPreventMinimize          = FALSE;
-	BOOL m_bHideWindowedMousePointer = FALSE;
-	BOOL m_bShowZeroHours            = FALSE;
-	int  m_nMinMPlsDuration          = 3;
+	BOOL m_fDontUseSearchInFolder{ static_cast<BOOL>(FALSE) };
+	BOOL m_fPreventMinimize{ static_cast<BOOL>(FALSE) };
+	BOOL m_bHideWindowedMousePointer{ static_cast<BOOL>(FALSE) };
+	BOOL m_bShowZeroHours{ static_cast<BOOL>(FALSE) };
+	int  m_nMinMPlsDuration{ 3 };
 	CSpinButtonCtrl m_spnMinMPlsDuration;
-	BOOL m_fLCDSupport       = FALSE;
-	BOOL m_bWinMediaControls = FALSE;
-	BOOL m_fMiniDump         = FALSE;
+	BOOL m_fLCDSupport{ static_cast<BOOL>(FALSE) };
+	BOOL m_bWinMediaControls{ static_cast<BOOL>(FALSE) };
+	BOOL m_fMiniDump{ static_cast<BOOL>(FALSE) };
 	CComboBox m_cbFFmpegExePath;
 
 	CButton m_updaterAutoCheckCtrl;
 	CEdit m_updaterDelayCtrl;
 	CSpinButtonCtrl m_updaterDelaySpin;
-	int m_nUpdaterDelay = 7;
+	int m_nUpdaterDelay{ 7 };
 
 public:
-	CPPageMisc();
+	explicit CPPageMisc();
 	virtual ~CPPageMisc();
 
 	enum { IDD = IDD_PPAGEMISC };
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL OnInitDialog();
-	virtual BOOL OnApply();
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL OnInitDialog();
+	[[nodiscard]] virtual BOOL OnApply();
 
 	DECLARE_MESSAGE_MAP()
 
 public:
 	afx_msg void OnBnClickedButton1();
-	afx_msg void OnUpdateDelayEditBox(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateDelayEditBox(CCmdUI* const pCmdUI);
 	afx_msg void OnResetSettings();
 	afx_msg void OnExportSettings();
 };

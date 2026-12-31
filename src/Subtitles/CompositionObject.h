@@ -20,15 +20,17 @@
 
 #pragma once
 
+#include <array>
+
 #include "Rasterizer.h"
 #include "ColorConvert.h"
 
 struct HDMV_PALETTE {
-	BYTE entry_id	= 0;
-	BYTE Y			= 0;
-	BYTE Cr			= 0;
-	BYTE Cb			= 0;
-	BYTE T			= 0; // HDMV rule : 0 transparent, 255 opaque (compatible DirectX)
+	BYTE entry_id{ 0U };
+	BYTE Y{ 0U };
+	BYTE Cr{ 0U };
+	BYTE Cb{ 0U };
+	BYTE T{ 0U }; // HDMV rule : 0 transparent, 255 opaque (compatible DirectX)
 };
 
 class CGolombBuffer;
@@ -36,48 +38,48 @@ class CGolombBuffer;
 class CompositionObject : Rasterizer
 {
 public :
-	SHORT			m_object_id_ref					= 0;
-	SHORT			m_window_id_ref					= 0;
-	bool			m_object_cropped_flag			= false;
-	bool			m_forced_on_flag				= false;
-	BYTE			m_version_number				= 0;
+	SHORT		 m_object_id_ref{ 0 };
+	SHORT		 m_window_id_ref{ 0 };
+	bool		 m_object_cropped_flag{ false };
+	bool		 m_forced_on_flag{ false };
+	BYTE		 m_version_number{ 0U };
 
-	SHORT			m_horizontal_position			= 0;
-	SHORT			m_vertical_position				= 0;
-	SHORT			m_width							= 0;
-	SHORT			m_height						= 0;
+	SHORT		 m_horizontal_position{ 0 };
+	SHORT		 m_vertical_position{ 0 };
+	SHORT		 m_width{ 0 };
+	SHORT		 m_height{ 0 };
 
-	SHORT			m_cropping_horizontal_position	= 0;
-	SHORT			m_cropping_vertical_position	= 0;
-	SHORT			m_cropping_width				= 0;
-	SHORT			m_cropping_height				= 0;
+	SHORT		 m_cropping_horizontal_position{ 0 };
+	SHORT		 m_cropping_vertical_position{ 0 };
+	SHORT		 m_cropping_width{ 0 };
+	SHORT		 m_cropping_height{ 0 };
 
-	SHORT			m_compositionNumber				= -1;
+	SHORT m_compositionNumber{ -1 };
 
-	REFERENCE_TIME	m_rtStart						= INVALID_TIME;
-	REFERENCE_TIME	m_rtStop						= INVALID_TIME;
+	REFERENCE_TIME m_rtStart{ INVALID_TIME };
+	REFERENCE_TIME m_rtStop{ INVALID_TIME };
 
-	CompositionObject();
+	explicit CompositionObject();
 	~CompositionObject();
 
-	void				SetRLEData(const BYTE* pBuffer, int nSize, int nTotalSize);
-	void				AppendRLEData(const BYTE* pBuffer, int nSize);
-	int					GetRLEDataSize() const{ return m_nRLEDataSize; };
-	const BYTE*			GetRLEData() { return m_pRLEData; };
-	bool				IsRLEComplete() const { return m_nRLEPos >= m_nRLEDataSize; };
+	void SetRLEData(const BYTE* const pBuffer, const int nSize, const int nTotalSize);
+	void AppendRLEData(const BYTE* const pBuffer, const int nSize);
+	[[nodiscard]] constexpr int GetRLEDataSize() const noexcept { return m_nRLEDataSize; };
+	[[nodiscard]] const constexpr BYTE* GetRLEData() const noexcept { return m_pRLEData; };
+	[[nodiscard]] constexpr bool IsRLEComplete() const   noexcept { return m_nRLEPos >= m_nRLEDataSize; };
 
-	void				RenderHdmv(SubPicDesc& spd, SubPicDesc* spdResized);
-	void				RenderDvb(SubPicDesc& spd, SHORT nX, SHORT nY, SubPicDesc* spdResized);
-	void				RenderXSUB(SubPicDesc& spd);
+	void RenderHdmv(SubPicDesc& spd, SubPicDesc* const spdResized);
+	void RenderDvb(SubPicDesc& spd, const SHORT nX, const SHORT nY, SubPicDesc* const spdResized);
+	void RenderXSUB(SubPicDesc& spd);
 
-	void				SetPalette(int nNbEntry, HDMV_PALETTE* pPalette, const ColorConvert::Converter& conv);
-	void				SetPaletteRGBA(int nNbEntry, HDMV_PALETTE* pPalette);
-	const bool			HavePalette() const { return m_nColorNumber > 0; };
+	void SetPalette(const int nNbEntry, HDMV_PALETTE* const pPalette, const ColorConvert::Converter& conv);
+	void SetPaletteRGBA(const int nNbEntry, HDMV_PALETTE* const pPalette);
+	[[nodiscard]] const constexpr bool HavePalette() const   noexcept { return m_nColorNumber > 0; };
 
-	CompositionObject* Copy() {
-		CompositionObject* pCompositionObject = DNew CompositionObject(*this);
+	[[nodiscard]] CompositionObject* Copy() const {
+		CompositionObject* const pCompositionObject{ DNew CompositionObject(*this) };
 		if (m_pRLEData) {
-			pCompositionObject->m_pRLEData = NULL;
+			pCompositionObject->m_pRLEData = nullptr;
 			pCompositionObject->SetRLEData(m_pRLEData, m_nRLEDataSize, m_nRLEDataSize);
 		}
 
@@ -85,14 +87,14 @@ public :
 	}
 
 private :
-	BYTE*	m_pRLEData		= NULL;
-	int		m_nRLEDataSize	= 0;
-	int		m_nRLEPos		= 0;
-	int		m_nColorNumber	= 0;
-	DWORD	m_Colors[256];
+	BYTE* m_pRLEData{ nullptr };
+	int	 m_nRLEDataSize{ 0 };
+	int	 m_nRLEPos{ 0 };
+	int	 m_nColorNumber{ 0 };
+	std::array<DWORD, 256U> m_Colors{};
 
-	void	DvbRenderField(SubPicDesc& spd, CGolombBuffer& gb, SHORT nXStart, SHORT nYStart, SHORT nLength);
-	void	Dvb2PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb, SHORT& nX, SHORT& nY);
-	void	Dvb4PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb, SHORT& nX, SHORT& nY);
-	void	Dvb8PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb, SHORT& nX, SHORT& nY);
+	void DvbRenderField(SubPicDesc& spd, CGolombBuffer& gb, const SHORT nXStart, const SHORT nYStart, const SHORT nLength);
+	void Dvb2PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb, SHORT& nX, SHORT& nY);
+	void Dvb4PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb, SHORT& nX, SHORT& nY);
+	void Dvb8PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb, SHORT& nX, SHORT& nY);
 };

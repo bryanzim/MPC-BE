@@ -19,6 +19,13 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cmath>
+#include <cstdint>
+#include <cstddef>
+
 #pragma warning(push)
 #pragma warning(disable: 5033) // warning C5033: 'register' is no longer a supported storage class
 #include <ExtLib/lcms2/include/lcms2.h>
@@ -31,8 +38,8 @@
 
 #define RELEASE_PTR_ARRAY(a) for (auto& item : a) { item.Release(); }
 
-constexpr unsigned g_Lut3DSize = 64; // 64x64x64 LUT is enough for high-quality color management
-constexpr unsigned g_Lut3DEntryCount = g_Lut3DSize * g_Lut3DSize * g_Lut3DSize;
+constexpr unsigned g_Lut3DSize{ 64U }; // 64x64x64 LUT is enough for high-quality color management
+constexpr unsigned g_Lut3DEntryCount{ static_cast<unsigned>(g_Lut3DSize * g_Lut3DSize * g_Lut3DSize) };
 
 #pragma pack(push, 1)
 template<unsigned texcoords>
@@ -51,15 +58,15 @@ struct MYD3DVERTEX<0> {
 #pragma pack(pop)
 
 template<unsigned texcoords>
-static void AdjustQuad(MYD3DVERTEX<texcoords>* v, double dx, double dy)
+static void AdjustQuad(MYD3DVERTEX<texcoords>* const v, const double dx, const double dy)
 {
-	for (int i = 0; i < 4; i++) {
+	for (int i{ 0 }; i < 4; ++i) {
 		v[i].x -= 0.5f;
 		v[i].y -= 0.5f;
 
-		for (int j = 0; j < max(texcoords - 1, 1); j++) {
-			v[i].t[j].u -= (float)(0.5f*dx);
-			v[i].t[j].v -= (float)(0.5f*dy);
+		for (int j{ 0 }; j < max(texcoords - 1, 1); ++j) {
+			v[i].t[j].u -= static_cast<float>((0.5f*dx));
+			v[i].t[j].v -= static_cast<float>((0.5f*dy));
 		}
 
 		if (texcoords > 1) {
@@ -70,13 +77,13 @@ static void AdjustQuad(MYD3DVERTEX<texcoords>* v, double dx, double dy)
 }
 
 template<unsigned texcoords>
-static HRESULT TextureBlt(IDirect3DDevice9* pD3DDev, MYD3DVERTEX<texcoords> v[4], D3DTEXTUREFILTERTYPE filter)
+static HRESULT TextureBlt(IDirect3DDevice9* const pD3DDev, MYD3DVERTEX<texcoords> v[4], const D3DTEXTUREFILTERTYPE filter)
 {
 	if (!pD3DDev) {
 		return E_POINTER;
 	}
 
-	DWORD FVF = 0;
+	DWORD FVF{ 0U };
 
 	switch (texcoords) {
 	case 1: FVF = D3DFVF_TEX1; break;
@@ -102,7 +109,7 @@ static HRESULT TextureBlt(IDirect3DDevice9* pD3DDev, MYD3DVERTEX<texcoords> v[4]
 	hr = pD3DDev->SetRenderState(D3DRS_SCISSORTESTENABLE, FALSE);
 	hr = pD3DDev->SetRenderState(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALPHA | D3DCOLORWRITEENABLE_BLUE | D3DCOLORWRITEENABLE_GREEN | D3DCOLORWRITEENABLE_RED);
 
-	for (unsigned i = 0; i < texcoords; i++) {
+	for (unsigned i{ 0U }; i < texcoords; ++i) {
 		hr = pD3DDev->SetSamplerState(i, D3DSAMP_MAGFILTER, filter);
 		hr = pD3DDev->SetSamplerState(i, D3DSAMP_MINFILTER, filter);
 		hr = pD3DDev->SetSamplerState(i, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
@@ -116,7 +123,7 @@ static HRESULT TextureBlt(IDirect3DDevice9* pD3DDev, MYD3DVERTEX<texcoords> v[4]
 	std::swap(v[2], v[3]);
 	hr = pD3DDev->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, 2, v, sizeof(v[0]));
 
-	for (unsigned i = 0; i < texcoords; i++) {
+	for (unsigned i{ 0U }; i < texcoords; ++i) {
 		pD3DDev->SetTexture(i, nullptr);
 	}
 
@@ -126,24 +133,23 @@ static HRESULT TextureBlt(IDirect3DDevice9* pD3DDev, MYD3DVERTEX<texcoords> v[4]
 
 using namespace DSObjects;
 
-CDX9RenderingEngine::CDX9RenderingEngine(HWND hWnd, HRESULT& hr, CString *_pError)
-	: CAllocatorPresenterImpl(hWnd, hr, _pError)
+CDX9RenderingEngine::CDX9RenderingEngine(const HWND hWnd, HRESULT& hr, CString * const _pError)
+	: CAllocatorPresenterImpl{hWnd, hr, _pError}
 {
-	m_hDxva2Lib = LoadLibraryW(L"dxva2.dll");
+	m_hDxva2Lib = ::LoadLibraryW(L"dxva2.dll");
 	DLogIf(!m_hDxva2Lib, L"Failed to load dxva2.dll");
 }
 
 CDX9RenderingEngine::~CDX9RenderingEngine()
 {
 	if (m_hDxva2Lib) {
-		FreeLibrary(m_hDxva2Lib);
+		::FreeLibrary(m_hDxva2Lib);
 	}
 }
 
-void CDX9RenderingEngine::InitRenderingEngine()
-{
+void CDX9RenderingEngine::InitRenderingEngine() {
 	// Get the device caps
-	ZeroMemory(&m_Caps, sizeof(m_Caps));
+	std::memset(&m_Caps, 0, sizeof(m_Caps));
 	m_pDevice9Ex->GetDeviceCaps(&m_Caps);
 
 	DLogIf(m_Caps.PixelShaderVersion < D3DPS_VERSION(3, 0), L"WARNING: Pixel shaders 3.0 not supported!");
@@ -152,8 +158,7 @@ void CDX9RenderingEngine::InitRenderingEngine()
 	m_pPSC.reset(DNew CPixelShaderCompiler(m_pDevice9Ex, true));
 }
 
-void CDX9RenderingEngine::CleanupRenderingEngine()
-{
+void CDX9RenderingEngine::CleanupRenderingEngine() {
 	m_pPSC.reset();
 
 	RELEASE_PTR_ARRAY(m_pResizerPixelShaders);
@@ -179,8 +184,7 @@ void CDX9RenderingEngine::CleanupRenderingEngine()
 	FreeVideoSurfaces();
 }
 
-HRESULT CDX9RenderingEngine::CreateVideoSurfaces()
-{
+[[nodiscard]] HRESULT CDX9RenderingEngine::CreateVideoSurfaces() {
 	HRESULT hr;
 
 	// Free previously allocated video surfaces
@@ -194,7 +198,7 @@ HRESULT CDX9RenderingEngine::CreateVideoSurfaces()
 		// on Intel EVR-Mixer can work with X8R8G8B8 surface only
 		m_VideoBufferFmt = D3DFMT_X8R8G8B8;
 	}
-	else if (m_D3D9VendorId == PCIV_nVidia && m_nativeVideoSize.cy == 1088 && m_SurfaceFmt == D3DFMT_A16B16G16R16F) {
+	else if ((m_D3D9VendorId == PCIV_nVidia) && (m_nativeVideoSize.cy == 1088) && (m_SurfaceFmt == D3DFMT_A16B16G16R16F)) {
 		// fix Nvidia driver bug ('Integer division by zero' in nvd3dum.dll)
 		m_VideoBufferFmt = D3DFMT_A2R10G10B10;
 	}
@@ -203,7 +207,7 @@ HRESULT CDX9RenderingEngine::CreateVideoSurfaces()
 	}
 	m_strMixerOutputFmt = GetD3DFormatStr(m_VideoBufferFmt);
 
-	for (unsigned i = 0; i < m_nSurfaces; i++) {
+	for (unsigned i{ 0U }; i < m_nSurfaces; ++i) {
 		if (FAILED(hr = m_pDevice9Ex->CreateTexture(
 							m_nativeVideoSize.cx, m_nativeVideoSize.cy, 1,
 							D3DUSAGE_RENDERTARGET, m_VideoBufferFmt,
@@ -221,21 +225,18 @@ HRESULT CDX9RenderingEngine::CreateVideoSurfaces()
 	return S_OK;
 }
 
-void CDX9RenderingEngine::FreeVideoSurfaces()
-{
-	for (unsigned i = 0; i < m_nSurfaces; i++) {
+void CDX9RenderingEngine::FreeVideoSurfaces() {
+	for (unsigned i{ 0U }; i < m_nSurfaces; ++i) {
 		m_pVideoTextures[i].Release();
 		m_pVideoSurfaces[i].Release();
 	}
 }
 
-void CDX9RenderingEngine::FreeScreenTextures()
-{
+void CDX9RenderingEngine::FreeScreenTextures() {
 	RELEASE_PTR_ARRAY(m_pScreenSpaceTextures);
 }
 
-HRESULT CDX9RenderingEngine::RenderVideo(IDirect3DSurface9* pRenderTarget, const CRect& srcRect, const CRect& destRect)
-{
+[[nodiscard]] HRESULT CDX9RenderingEngine::RenderVideo(IDirect3DSurface9* const pRenderTarget, const CRect& srcRect, const CRect& destRect){
 	if (destRect.IsRectEmpty()) {
 		return S_OK;
 	}
@@ -245,17 +246,17 @@ HRESULT CDX9RenderingEngine::RenderVideo(IDirect3DSurface9* pRenderTarget, const
 		return E_ABORT;
 	}
 
-	HRESULT hr = S_OK;
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 	// Initialize the processing pipeline
-	bool bCustomPixelShaders = false;
-	bool bCustomScreenSpacePixelShaders = false;
-	bool bFinalPass = false;
-	int iRotation = m_iRotation;
-	bool bFlip = m_bFlip;
+	bool bCustomPixelShaders{ false };
+	bool bCustomScreenSpacePixelShaders{ false };
+	bool bFinalPass{ false };
+	const int iRotation{ static_cast<int>(m_iRotation) };
+	const bool bFlip{ static_cast<bool>(m_bFlip) };
 
 	{
-		unsigned screenSpacePassCount = 0;
+		unsigned screenSpacePassCount{ 0U };
 
 		// Final pass. Must be initialized first!
 		hr = InitFinalPass();
@@ -266,11 +267,11 @@ HRESULT CDX9RenderingEngine::RenderVideo(IDirect3DSurface9* pRenderTarget, const
 		}
 
 		if (bFinalPass) {
-			screenSpacePassCount++;
+			++screenSpacePassCount;
 		}
 
 		if (!pRenderTarget) {
-			screenSpacePassCount++;
+			++screenSpacePassCount;
 		}
 
 		// Custom screen space pixel shaders
@@ -294,18 +295,18 @@ HRESULT CDX9RenderingEngine::RenderVideo(IDirect3DSurface9* pRenderTarget, const
 	}
 
 	// Apply the custom pixel shaders if there are any. Result: pVideoTexture
-	CComPtr<IDirect3DTexture9> pVideoTexture = m_pVideoTextures[m_iCurSurface];
+	CComPtr<IDirect3DTexture9> pVideoTexture{ m_pVideoTextures[m_iCurSurface] };
 	D3DSURFACE_DESC videoDesc;
 	m_pVideoTextures[m_iCurSurface]->GetLevelDesc(0, &videoDesc);
 
-	unsigned src = 1;
-	unsigned dst = 0;
-	bool first = true;
+	unsigned src{ 1U };
+	unsigned dst{ 0U };
+	bool first{ true };
 
 	// fix incorrect conversion in EVR mixer
 	if (m_pPSCorrection) {
-		const float fConstData[4] = {1.0f / videoDesc.Width, 1.0f / videoDesc.Height, 0, 0};
-		hr = m_pDevice9Ex->SetPixelShaderConstantF(0, fConstData, 1);
+		const std::array<float, 4U> fConstData{1.0f / videoDesc.Width, 1.0f / videoDesc.Height, 0, 0};
+		hr = m_pDevice9Ex->SetPixelShaderConstantF(0, fConstData.data(), 1);
 
 		CComPtr<IDirect3DSurface9> pTemporarySurface;
 		hr = m_pFrameTextures[dst]->GetSurfaceLevel(0, &pTemporarySurface);
@@ -318,29 +319,29 @@ HRESULT CDX9RenderingEngine::RenderVideo(IDirect3DSurface9* pRenderTarget, const
 	}
 
 	if (bCustomPixelShaders) {
-		static __int64 counter = 0;
-		static long start = clock();
+		static __int64 counter{ 0 };
+		static long start{ static_cast<long>(std::clock()) };
 
-		long stop = clock();
-		long diff = stop - start;
+		const long stop{ static_cast<long>(std::clock()) };
+		const long diff{ static_cast<long>(stop - start) };
 
 		if (diff >= 10*60*CLOCKS_PER_SEC) {
 			start = stop;    // reset after 10 min (ps float has its limits in both range and accuracy)
 		}
 
 #if 1
-		float fConstData[][4] = {
-			{(float)videoDesc.Width, (float)videoDesc.Height, (float)(counter++), (float)diff / CLOCKS_PER_SEC},
+		std::array<std::array<float, 4U>, 2U> fConstData{{
+			{static_cast<float>(videoDesc.Width), static_cast<float>(videoDesc.Height), static_cast<float>((counter++)), static_cast<float>(diff) / CLOCKS_PER_SEC},
 			{1.0f / videoDesc.Width, 1.0f / videoDesc.Height, 0, 0},
-		};
+		}};
 #else
-		CSize VideoSize = m_nativeVideoSize;
-		float fConstData[][4] = {
-			{(float)VideoSize.cx, (float)VideoSize.cy, (float)(counter++), (float)diff / CLOCKS_PER_SEC},
+		const CSize VideoSize{ m_nativeVideoSize };
+		std::array<std::array<float, 4U>, 2U> fConstData{{
+			{static_cast<float>(VideoSize.cx), static_cast<float>(VideoSize.cy), static_cast<float>((counter++)), static_cast<float>(diff) / CLOCKS_PER_SEC},
 			{1.0f / VideoSize.cx, 1.0f / VideoSize.cy, 0, 0},
-		};
+		}};
 #endif
-		hr = m_pDevice9Ex->SetPixelShaderConstantF(0, (float*)fConstData, std::size(fConstData));
+		hr = m_pDevice9Ex->SetPixelShaderConstantF(0, reinterpret_cast<float*>(const_cast<void*>(static_cast<const void*>(fConstData.data()))), std::size(fConstData));
 
 		for (auto& Shader : m_pCustomPixelShaders) {
 			CComPtr<IDirect3DSurface9> pTemporarySurface;
@@ -366,35 +367,35 @@ HRESULT CDX9RenderingEngine::RenderVideo(IDirect3DSurface9* pRenderTarget, const
 	}
 
 	if (iRotation || bFlip) {
-		Vector dest[4];
+		std::array<Vector, 4U> dest;
 		CComPtr<IDirect3DSurface9> pTemporarySurface;
 		switch (iRotation) {
 		case 0:
 			dest[0].Set(0.0f, 0.0f, 0.5f);
-			dest[1].Set((float)videoDesc.Width, 0.0f, 0.5f);
-			dest[2].Set(0.0f, (float)videoDesc.Height, 0.5f);
-			dest[3].Set((float)videoDesc.Width, (float)videoDesc.Height, 0.5f);
+			dest[1].Set(static_cast<float>(videoDesc.Width), 0.0f, 0.5f);
+			dest[2].Set(0.0f, static_cast<float>(videoDesc.Height), 0.5f);
+			dest[3].Set(static_cast<float>(videoDesc.Width), static_cast<float>(videoDesc.Height), 0.5f);
 			hr = m_pFrameTextures[dst]->GetSurfaceLevel(0, &pTemporarySurface);
 			break;
 		case 90:
-			dest[0].Set((float)videoDesc.Width, 0.0f, 0.5f);
-			dest[1].Set((float)videoDesc.Width, (float)videoDesc.Height, 0.5f);
+			dest[0].Set(static_cast<float>(videoDesc.Width), 0.0f, 0.5f);
+			dest[1].Set(static_cast<float>(videoDesc.Width), static_cast<float>(videoDesc.Height), 0.5f);
 			dest[2].Set(0.0f, 0.0f, 0.5f);
-			dest[3].Set(0.0f, (float)videoDesc.Height, 0.5f);
+			dest[3].Set(0.0f, static_cast<float>(videoDesc.Height), 0.5f);
 			hr = m_pRotateTexture->GetSurfaceLevel(0, &pTemporarySurface);
 			break;
 		case 180:
-			dest[0].Set((float)videoDesc.Width, (float)videoDesc.Height, 0.5f);
-			dest[1].Set(0.0f, (float)videoDesc.Height, 0.5f);
-			dest[2].Set((float)videoDesc.Width, 0.0f, 0.5f);
+			dest[0].Set(static_cast<float>(videoDesc.Width), static_cast<float>(videoDesc.Height), 0.5f);
+			dest[1].Set(0.0f, static_cast<float>(videoDesc.Height), 0.5f);
+			dest[2].Set(static_cast<float>(videoDesc.Width), 0.0f, 0.5f);
 			dest[3].Set(0.0f, 0.0f, 0.5f);
 			hr = m_pFrameTextures[dst]->GetSurfaceLevel(0, &pTemporarySurface);
 			break;
 		case 270:
-			dest[0].Set(0.0f, (float)videoDesc.Height, 0.5f);
+			dest[0].Set(0.0f, static_cast<float>(videoDesc.Height), 0.5f);
 			dest[1].Set(0.0f, 0.0f, 0.5f);
-			dest[2].Set((float)videoDesc.Width, (float)videoDesc.Height, 0.5f);
-			dest[3].Set((float)videoDesc.Width, 0.0f, 0.5f);
+			dest[2].Set(static_cast<float>(videoDesc.Width), static_cast<float>(videoDesc.Height), 0.5f);
+			dest[3].Set(static_cast<float>(videoDesc.Width), 0.0f, 0.5f);
 			hr = m_pRotateTexture->GetSurfaceLevel(0, &pTemporarySurface);
 			break;
 		}
@@ -405,18 +406,18 @@ HRESULT CDX9RenderingEngine::RenderVideo(IDirect3DSurface9* pRenderTarget, const
 
 		hr = m_pDevice9Ex->SetRenderTarget(0, pTemporarySurface);
 
-		MYD3DVERTEX<1> v[] = {
+		std::array<MYD3DVERTEX<1>, 4U> v{{
 			{ dest[0].x - 0.5f, dest[0].y - 0.5f, 0.5f, 2.0f, 0.0f, 0.0f },
 			{ dest[1].x - 0.5f, dest[1].y - 0.5f, 0.5f, 2.0f, 1.0f, 0.0f },
 			{ dest[2].x - 0.5f, dest[2].y - 0.5f, 0.5f, 2.0f, 0.0f, 1.0f },
 			{ dest[3].x - 0.5f, dest[3].y - 0.5f, 0.5f, 2.0f, 1.0f, 1.0f },
-		};
+		}};
 
 		hr = m_pDevice9Ex->SetTexture(0, pVideoTexture);
 		hr = m_pDevice9Ex->SetPixelShader(nullptr);
-		hr = TextureBlt(m_pDevice9Ex, v, D3DTEXF_LINEAR);
+		hr = TextureBlt(m_pDevice9Ex, v.data(), D3DTEXF_LINEAR);
 
-		if (iRotation == 90 || iRotation == 270) {
+		if ((iRotation == 90) || (iRotation == 270)) {
 			pVideoTexture = m_pRotateTexture;
 		}
 		else { // 0+flip and 180
@@ -444,29 +445,29 @@ HRESULT CDX9RenderingEngine::RenderVideo(IDirect3DSurface9* pRenderTarget, const
 
 	// Apply the custom screen size pixel shaders
 	if (bCustomScreenSpacePixelShaders) {
-		static __int64 counter = 555;
-		static long start = clock() + 333;
+		static __int64 counter{ 555 };
+		static long start{ static_cast<long>(std::clock() + 333) };
 
-		long stop = clock() + 333;
-		long diff = stop - start;
+		const long stop{ static_cast<long>(std::clock() + 333) };
+		const long diff{ static_cast<long>(stop - start) };
 
 		if (diff >= 10*60*CLOCKS_PER_SEC) {
 			start = stop;    // reset after 10 min (ps float has its limits in both range and accuracy)
 		}
 
-		float fConstData[][4] = {
-			{(float)m_ScreenSpaceTexWidth, (float)m_ScreenSpaceTexHeight, (float)(counter++), (float)diff / CLOCKS_PER_SEC},
+		std::array<std::array<float, 4U>, 2U> fConstData{{
+			{static_cast<float>(m_ScreenSpaceTexWidth), static_cast<float>(m_ScreenSpaceTexHeight), static_cast<float>((counter++)), static_cast<float>(diff) / CLOCKS_PER_SEC},
 			{1.0f / m_ScreenSpaceTexWidth, 1.0f / m_ScreenSpaceTexHeight, 0, 0},
-		};
+		}};
 
-		hr = m_pDevice9Ex->SetPixelShaderConstantF(0, (float*)fConstData, std::size(fConstData));
+		hr = m_pDevice9Ex->SetPixelShaderConstantF(0, reinterpret_cast<float*>(const_cast<void*>(static_cast<const void*>(fConstData.data()))), std::size(fConstData));
 
 		if (m_pCustomScreenSpacePixelShaders.size()) {
-			const auto it_last = --m_pCustomScreenSpacePixelShaders.end();
+			const auto it_last{ --m_pCustomScreenSpacePixelShaders.end() };
 
-			for (auto it = m_pCustomScreenSpacePixelShaders.begin(), end = m_pCustomScreenSpacePixelShaders.end(); it != end; ++it) {
+			for (auto it{ m_pCustomScreenSpacePixelShaders.begin() }, end{ m_pCustomScreenSpacePixelShaders.end() }; it != end; ++it) {
 
-				if (it != it_last || bFinalPass || !pRenderTarget) {
+				if ((it != it_last) || bFinalPass || !pRenderTarget) {
 					CComPtr<IDirect3DSurface9> pTemporarySurface;
 					hr = m_pScreenSpaceTextures[dst]->GetSurfaceLevel(0, &pTemporarySurface);
 					if (SUCCEEDED(hr)) {
@@ -477,7 +478,7 @@ HRESULT CDX9RenderingEngine::RenderVideo(IDirect3DSurface9* pRenderTarget, const
 					hr = m_pDevice9Ex->SetRenderTarget(0, pRenderTarget);
 				}
 
-				auto& Shader = *it;
+				auto& Shader{ *it };
 				if (!Shader.m_pPixelShader) {
 					Shader.Compile(m_pPSC.get());
 				}
@@ -510,13 +511,12 @@ HRESULT CDX9RenderingEngine::RenderVideo(IDirect3DSurface9* pRenderTarget, const
 	return hr;
 }
 
-HRESULT CDX9RenderingEngine::Stereo3DTransform(IDirect3DSurface9* pRenderTarget, const CRect& destRect)
-{
-	if (destRect.IsRectEmpty() || m_Caps.PixelShaderVersion < D3DPS_VERSION(3, 0)) {
+[[nodiscard]] HRESULT CDX9RenderingEngine::Stereo3DTransform(IDirect3DSurface9* const pRenderTarget, const CRect& destRect){
+	if (destRect.IsRectEmpty() || (m_Caps.PixelShaderVersion < D3DPS_VERSION(3, 0))) {
 		return S_OK;
 	}
 
-	HRESULT hr = S_OK;
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 	if (m_Stereo3DSets.iTransform == STEREO3D_HalfOverUnder_to_Interlace) {
 		if (!m_pConvertToInterlacePixelShader) {
@@ -524,10 +524,10 @@ HRESULT CDX9RenderingEngine::Stereo3DTransform(IDirect3DSurface9* pRenderTarget,
 		}
 
 		if (m_pConvertToInterlacePixelShader) {
-			float fConstData[][4] = {
-				{ (float)m_ScreenSpaceTexHeight, 0, (float)destRect.top / m_ScreenSpaceTexHeight, (float)destRect.bottom / m_ScreenSpaceTexHeight },
-			};
-			hr = m_pDevice9Ex->SetPixelShaderConstantF(0, (float*)fConstData, std::size(fConstData));
+			std::array<std::array<float, 4U>, 1U> fConstData{{
+				{ static_cast<float>(m_ScreenSpaceTexHeight), 0, static_cast<float>(destRect.top) / m_ScreenSpaceTexHeight, static_cast<float>(destRect.bottom) / m_ScreenSpaceTexHeight },
+			}};
+			hr = m_pDevice9Ex->SetPixelShaderConstantF(0, reinterpret_cast<float*>(const_cast<void*>(static_cast<const void*>(fConstData.data()))), std::size(fConstData));
 			hr = m_pDevice9Ex->SetPixelShader(m_pConvertToInterlacePixelShader);
 			hr = m_pDevice9Ex->SetRenderTarget(0, pRenderTarget);
 			hr = TextureCopy(m_pScreenSpaceTextures[m_iScreenTex]);
@@ -539,28 +539,27 @@ HRESULT CDX9RenderingEngine::Stereo3DTransform(IDirect3DSurface9* pRenderTarget,
 }
 
 #if DXVA2VP || DXVAHDVP
-const UINT VIDEO_FPS     = 60;
+const UINT VIDEO_FPS{ 60U };
 #endif
 #if DXVA2VP
-const UINT VIDEO_MSPF    = (1000 + VIDEO_FPS / 2) / VIDEO_FPS;
-const UINT VIDEO_100NSPF = VIDEO_MSPF * 10000;
+const UINT VIDEO_MSPF{ static_cast<UINT>((1000 + VIDEO_FPS / 2) / VIDEO_FPS) };
+const UINT VIDEO_100NSPF{ static_cast<UINT>(VIDEO_MSPF * 10000) };
 
-BOOL CDX9RenderingEngine::InitializeDXVA2VP(int width, int height)
-{
+[[nodiscard]] BOOL CDX9RenderingEngine::InitializeDXVA2VP(const int width, const int height) {
 	if (!m_hDxva2Lib) {
 		return FALSE;
 	}
 	DLog(L"InitializeDXVA2VP: start");
 
 	HRESULT (WINAPI *pfDXVA2CreateVideoService)(IDirect3DDevice9* pDD, REFIID riid, void** ppService);
-	(FARPROC &)pfDXVA2CreateVideoService = GetProcAddress(m_hDxva2Lib, "DXVA2CreateVideoService");
+	const_cast<FARPROC &>(reinterpret_cast<const FARPROC&>(pfDXVA2CreateVideoService)) = ::GetProcAddress(m_hDxva2Lib, "DXVA2CreateVideoService");
 	if (!pfDXVA2CreateVideoService) {
 		return FALSE;
 	}
 
-	HRESULT hr = S_OK;
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 	// Create DXVA2 Video Processor Service.
-	hr = pfDXVA2CreateVideoService(m_pDevice9Ex, IID_IDirectXVideoProcessorService, (VOID**)&m_pDXVA2_VPService);
+	hr = pfDXVA2CreateVideoService(m_pDevice9Ex, IID_IDirectXVideoProcessorService, reinterpret_cast<VOID**>(const_cast<void*>(static_cast<const void*>(&m_pDXVA2_VPService))));
 	if (FAILED(hr)) {
 		DLog(L"DXVA2CreateVideoService failed with error 0x%x.", hr);
 		return FALSE;
@@ -594,8 +593,7 @@ BOOL CDX9RenderingEngine::InitializeDXVA2VP(int width, int height)
 	return TRUE;
 }
 
-BOOL CDX9RenderingEngine::CreateDXVA2VPDevice(REFGUID guid)
-{
+[[nodiscard]] BOOL CDX9RenderingEngine::CreateDXVA2VPDevice(REFGUID guid) {
 	HRESULT hr;
 
 	if (guid == DXVA2_VideoProcSoftwareDevice) {
@@ -604,18 +602,18 @@ BOOL CDX9RenderingEngine::CreateDXVA2VPDevice(REFGUID guid)
 
 	// Query the supported render target format.
 	UINT i, count;
-	D3DFORMAT* formats = nullptr;
+	D3DFORMAT* formats{ nullptr };
 	hr = m_pDXVA2_VPService->GetVideoProcessorRenderTargets(guid, &m_VideoDesc, &count, &formats);
 	if (FAILED(hr)) {
 		DLog(L"GetVideoProcessorRenderTargets failed with error 0x%x.", hr);
 		return FALSE;
 	}
-	for (i = 0; i < count; i++) {
+	for (i = 0; i < count; ++i) {
 		if (formats[i] == m_BackbufferFmt) {
 			break;
 		}
 	}
-	CoTaskMemFree(formats);
+	::CoTaskMemFree(formats);
 	if (i >= count) {
 		DLog(L"GetVideoProcessorRenderTargets doesn't support that format.");
 		return FALSE;
@@ -635,13 +633,13 @@ BOOL CDX9RenderingEngine::CreateDXVA2VPDevice(REFGUID guid)
 	}
 
 	// This is a progressive device and we cannot provide any reference sample.
-	if (m_VPCaps.NumForwardRefSamples > 0 || m_VPCaps.NumBackwardRefSamples > 0) {
+	if ((m_VPCaps.NumForwardRefSamples > 0) || (m_VPCaps.NumBackwardRefSamples > 0)) {
 		DLog(L"NumForwardRefSamples or NumBackwardRefSamples is greater than 0.");
 		return FALSE;
 	}
 
 	// Check to see if the device supports all the VP operations we want.
-	const UINT VIDEO_REQUIED_OP = DXVA2_VideoProcess_StretchX | DXVA2_VideoProcess_StretchY;
+	const UINT VIDEO_REQUIED_OP{ static_cast<UINT>(DXVA2_VideoProcess_StretchX | DXVA2_VideoProcess_StretchY) };
 	if ((m_VPCaps.VideoProcessorOperations & VIDEO_REQUIED_OP) != VIDEO_REQUIED_OP) {
 		DLog(L"The DXVA2 device doesn't support the VP operations.");
 		return FALSE;
@@ -649,7 +647,7 @@ BOOL CDX9RenderingEngine::CreateDXVA2VPDevice(REFGUID guid)
 
 	// Query ProcAmp ranges.
 	DXVA2_ValueRange range;
-	for (i = 0; i < ARRAYSIZE(m_ProcAmpValues); i++) {
+	for (i = 0; i < m_ProcAmpValues.size(); ++i) {
 		if (m_VPCaps.ProcAmpControlCaps & (1 << i)) {
 			hr = m_pDXVA2_VPService->GetProcAmpRange(guid,
 											 &m_VideoDesc,
@@ -667,7 +665,7 @@ BOOL CDX9RenderingEngine::CreateDXVA2VPDevice(REFGUID guid)
 
 	// Query Noise Filter ranges.
 	if (m_VPCaps.VideoProcessorOperations & DXVA2_VideoProcess_NoiseFilter) {
-		for (i = 0; i < ARRAYSIZE(m_NFilterValues); i++) {
+		for (i = 0; i < m_NFilterValues.size(); ++i) {
 			hr = m_pDXVA2_VPService->GetFilterPropertyRange(guid,
 													&m_VideoDesc,
 													m_BackbufferFmt,
@@ -684,7 +682,7 @@ BOOL CDX9RenderingEngine::CreateDXVA2VPDevice(REFGUID guid)
 
 	// Query Detail Filter ranges.
 	if (m_VPCaps.VideoProcessorOperations & DXVA2_VideoProcess_DetailFilter) {
-		for (i = 0; i < ARRAYSIZE(m_DFilterValues); i++) {
+		for (i = 0; i < m_DFilterValues.size(); ++i) {
 			hr = m_pDXVA2_VPService->GetFilterPropertyRange(guid,
 													&m_VideoDesc,
 													m_BackbufferFmt,
@@ -709,12 +707,11 @@ BOOL CDX9RenderingEngine::CreateDXVA2VPDevice(REFGUID guid)
 	return TRUE;
 }
 
-HRESULT CDX9RenderingEngine::TextureResizeDXVA2(IDirect3DTexture9* pTexture, const CRect& srcRect, const CRect& destRect)
-{
-	HRESULT hr = S_OK;
+[[nodiscard]] HRESULT CDX9RenderingEngine::TextureResizeDXVA2(IDirect3DTexture9* const pTexture, const CRect& srcRect, const CRect& destRect){
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 	D3DSURFACE_DESC desc;
-	if (!pTexture || FAILED(pTexture->GetLevelDesc(0, &desc))) {
+	if (!pTexture || (FAILED(pTexture->GetLevelDesc(0, &desc)))) {
 		return E_FAIL;
 	}
 
@@ -722,18 +719,18 @@ HRESULT CDX9RenderingEngine::TextureResizeDXVA2(IDirect3DTexture9* pTexture, con
 		return E_FAIL;
 	}
 
-	DXVA2_VideoProcessBltParams blt = {0};
-	DXVA2_VideoSample samples[1] = {0};
+	DXVA2_VideoProcessBltParams blt {0};
+	std::array<DXVA2_VideoSample, 1U> samples{};
 
-	static DWORD frame = 0;
-	LONGLONG start_100ns = frame * LONGLONG(VIDEO_100NSPF);
-	LONGLONG end_100ns   = start_100ns + LONGLONG(VIDEO_100NSPF);
-	frame++;
+	static DWORD frame{ 0U };
+	const LONGLONG start_100ns{ static_cast<LONGLONG>(frame * static_cast<LONGLONG>(VIDEO_100NSPF)) };
+	const LONGLONG end_100ns{ static_cast<LONGLONG>(start_100ns + static_cast<LONGLONG>(VIDEO_100NSPF)) };
+	++frame;
 
 	CComPtr<IDirect3DSurface9> pRenderTarget;
 	m_pDevice9Ex->GetRenderTarget(0, &pRenderTarget);
-	CRect rSrcRect(srcRect);
-	CRect rDstRect(destRect);
+	CRect rSrcRect{srcRect};
+	CRect rDstRect{destRect};
 	ClipToSurface(pRenderTarget, rSrcRect, rDstRect);
 
 	// Initialize VPBlt parameters.
@@ -811,13 +808,13 @@ HRESULT CDX9RenderingEngine::TextureResizeDXVA2(IDirect3DTexture9* pTexture, con
 
 	// clear pRenderTarget, need for Nvidia graphics cards and Intel mobile graphics
 	CRect clientRect;
-	if (rDstRect.left > 0 || rDstRect.top > 0 ||
-			GetClientRect(m_hWnd, clientRect) && (rDstRect.right < clientRect.Width() || rDstRect.bottom < clientRect.Height())) {
+	if ((rDstRect.left > 0) || (rDstRect.top > 0) ||
+			(GetClientRect(m_hWnd, clientRect) && ((rDstRect.right < clientRect.Width()) || (rDstRect.bottom < clientRect.Height())))) {
 		//m_pDevice9Ex->Clear(0, nullptr, D3DCLEAR_TARGET, 0, 1.0f, 0); //  not worked
 		m_pDevice9Ex->ColorFill(pRenderTarget, nullptr, 0);
 	}
 
-	hr = m_pDXVA2_VP->VideoProcessBlt(pRenderTarget, &blt, samples, 1, nullptr);
+	hr = m_pDXVA2_VP->VideoProcessBlt(pRenderTarget, &blt, samples.data(), 1, nullptr);
 	if (FAILED(hr)) {
 		DLog(L"TextureResizeDXVA2: VideoProcessBlt() failed with error 0x%x.", hr);
 	}
@@ -827,89 +824,83 @@ HRESULT CDX9RenderingEngine::TextureResizeDXVA2(IDirect3DTexture9* pTexture, con
 #endif
 
 #if DXVAHDVP
-HRESULT DXVAHD_SetStreamFormat(IDXVAHD_VideoProcessor *pVP, UINT stream, D3DFORMAT format)
-{
-	DXVAHD_STREAM_STATE_D3DFORMAT_DATA d3dformat = { format };
+[[nodiscard]] HRESULT DXVAHD_SetStreamFormat(IDXVAHD_VideoProcessor * const pVP, const UINT stream, const D3DFORMAT format) {
+	DXVAHD_STREAM_STATE_D3DFORMAT_DATA d3dformat { format };
 
-	HRESULT hr = pVP->SetVideoProcessStreamState(
+	const HRESULT hr { pVP->SetVideoProcessStreamState(
 		stream,
 		DXVAHD_STREAM_STATE_D3DFORMAT,
 		sizeof(d3dformat),
 		&d3dformat
-	);
+	)};
 
 	return hr;
 }
 
-HRESULT DXVAHD_SetFrameFormat(IDXVAHD_VideoProcessor *pVP, UINT stream, DXVAHD_FRAME_FORMAT format)
-{
-	DXVAHD_STREAM_STATE_FRAME_FORMAT_DATA frame_format = { format };
+[[nodiscard]] HRESULT DXVAHD_SetFrameFormat(IDXVAHD_VideoProcessor * const pVP, const UINT stream, const DXVAHD_FRAME_FORMAT format) {
+	DXVAHD_STREAM_STATE_FRAME_FORMAT_DATA frame_format { format };
 
-	HRESULT hr = pVP->SetVideoProcessStreamState(
+	const HRESULT hr { pVP->SetVideoProcessStreamState(
 		stream,
 		DXVAHD_STREAM_STATE_FRAME_FORMAT,
 		sizeof(frame_format),
 		&frame_format
-	);
+	)};
 
 	return hr;
 }
 
-HRESULT DXVAHD_SetTargetRect(IDXVAHD_VideoProcessor *pVP, BOOL bEnable, const RECT &rect)
-{
-	DXVAHD_BLT_STATE_TARGET_RECT_DATA tr = { bEnable, rect };
+[[nodiscard]] HRESULT DXVAHD_SetTargetRect(IDXVAHD_VideoProcessor * const pVP, const BOOL bEnable, const RECT &rect) {
+	DXVAHD_BLT_STATE_TARGET_RECT_DATA tr { bEnable, rect };
 
-	HRESULT hr = pVP->SetVideoProcessBltState(
+	const HRESULT hr { pVP->SetVideoProcessBltState(
 		DXVAHD_BLT_STATE_TARGET_RECT,
 		sizeof(tr),
 		&tr
-	);
+	)};
 
 	return hr;
 }
 
-HRESULT DXVAHD_SetSourceRect(IDXVAHD_VideoProcessor *pVP, UINT stream, BOOL bEnable, const RECT& rect)
-{
-	DXVAHD_STREAM_STATE_SOURCE_RECT_DATA src = { bEnable, rect };
+[[nodiscard]] HRESULT DXVAHD_SetSourceRect(IDXVAHD_VideoProcessor * const pVP, const UINT stream, const BOOL bEnable, const RECT& rect) {
+	DXVAHD_STREAM_STATE_SOURCE_RECT_DATA src { bEnable, rect };
 
-	HRESULT hr = pVP->SetVideoProcessStreamState(
+	const HRESULT hr { pVP->SetVideoProcessStreamState(
 		stream,
 		DXVAHD_STREAM_STATE_SOURCE_RECT,
 		sizeof(src),
 		&src
-	);
+	)};
 
 	return hr;
 }
 
-HRESULT DXVAHD_SetDestinationRect(IDXVAHD_VideoProcessor *pVP, UINT stream, BOOL bEnable, const RECT &rect)
-{
-	DXVAHD_STREAM_STATE_DESTINATION_RECT_DATA DstRect = { bEnable, rect };
+[[nodiscard]] HRESULT DXVAHD_SetDestinationRect(IDXVAHD_VideoProcessor * const pVP, const UINT stream, const BOOL bEnable, const RECT &rect) {
+	DXVAHD_STREAM_STATE_DESTINATION_RECT_DATA DstRect { bEnable, rect };
 
-	HRESULT hr = pVP->SetVideoProcessStreamState(
+	const HRESULT hr { pVP->SetVideoProcessStreamState(
 		stream,
 		DXVAHD_STREAM_STATE_DESTINATION_RECT,
 		sizeof(DstRect),
 		&DstRect
-	);
+	)};
 
 	return hr;
 }
 
-BOOL CDX9RenderingEngine::InitializeDXVAHDVP(int width, int height)
-{
+[[nodiscard]] BOOL CDX9RenderingEngine::InitializeDXVAHDVP(const int width, const int height) {
 	if (!m_hDxva2Lib) {
 		return FALSE;
 	}
 	DLog(L"InitializeDXVAHDVP: start");
 
 	HRESULT(WINAPI *pDXVAHD_CreateDevice)(IDirect3DDevice9Ex  *pD3DDevice, const DXVAHD_CONTENT_DESC *pContentDesc, DXVAHD_DEVICE_USAGE Usage, PDXVAHDSW_Plugin pPlugin, IDXVAHD_Device **ppDevice);
-	(FARPROC &)pDXVAHD_CreateDevice = GetProcAddress(m_hDxva2Lib, "DXVAHD_CreateDevice");
+	const_cast<FARPROC &>(reinterpret_cast<const FARPROC&>(pDXVAHD_CreateDevice)) = ::GetProcAddress(m_hDxva2Lib, "DXVAHD_CreateDevice");
 	if (!pDXVAHD_CreateDevice) {
 		return FALSE;
 	}
 
-	HRESULT hr = S_OK;
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 	DXVAHD_CONTENT_DESC desc;
 	desc.InputFrameFormat = DXVAHD_FRAME_FORMAT_PROGRESSIVE;
@@ -930,9 +921,9 @@ BOOL CDX9RenderingEngine::InitializeDXVAHDVP(int width, int height)
 	}
 
 	// Get the DXVA-HD device caps.
-	DXVAHD_VPDEVCAPS caps = {};
+	DXVAHD_VPDEVCAPS caps{};
 	hr = m_pDXVAHD_Device->GetVideoProcessorDeviceCaps(&caps);
-	if (FAILED(hr) || caps.MaxInputStreams < 1) {
+	if (FAILED(hr) || (caps.MaxInputStreams < 1)) {
 		return FALSE;
 	}
 
@@ -946,7 +937,7 @@ BOOL CDX9RenderingEngine::InitializeDXVAHDVP(int width, int height)
 	}
 #if _DEBUG
 	{
-		CString dbgstr = L"DXVA-HD output formats:";
+		CString dbgstr{ L"DXVA-HD output formats:" };
 		for (const auto& format : Formats) {
 			dbgstr.AppendFormat(L"\n%s", D3DFormatToString(format));
 		}
@@ -965,7 +956,7 @@ BOOL CDX9RenderingEngine::InitializeDXVAHDVP(int width, int height)
 	}
 #if _DEBUG
 	{
-		CString dbgstr = L"DXVA-HD input formats:";
+		CString dbgstr{ L"DXVA-HD input formats:" };
 		for (const auto& format : Formats) {
 			dbgstr.AppendFormat(L"\n%s", D3DFormatToString(format));
 		}
@@ -1005,12 +996,11 @@ BOOL CDX9RenderingEngine::InitializeDXVAHDVP(int width, int height)
 	return TRUE;
 }
 
-HRESULT CDX9RenderingEngine::TextureResizeDXVAHD(IDirect3DTexture9* pTexture, const CRect& srcRect, const CRect& destRect)
-{
-	HRESULT hr = S_OK;
+[[nodiscard]] HRESULT CDX9RenderingEngine::TextureResizeDXVAHD(IDirect3DTexture9* const pTexture, const CRect& srcRect, const CRect& destRect){
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 	D3DSURFACE_DESC desc;
-	if (!pTexture || FAILED(pTexture->GetLevelDesc(0, &desc))) {
+	if (!pTexture || (FAILED(pTexture->GetLevelDesc(0, &desc)))) {
 		return E_FAIL;
 	}
 
@@ -1018,7 +1008,7 @@ HRESULT CDX9RenderingEngine::TextureResizeDXVAHD(IDirect3DTexture9* pTexture, co
 		return E_FAIL;
 	}
 
-	static DWORD frame = 0;
+	static DWORD frame{ 0U };
 
 	CComPtr<IDirect3DSurface9> pRenderTarget;
 	hr = m_pDevice9Ex->GetRenderTarget(0, &pRenderTarget);
@@ -1026,7 +1016,7 @@ HRESULT CDX9RenderingEngine::TextureResizeDXVAHD(IDirect3DTexture9* pTexture, co
 	CComPtr<IDirect3DSurface9> pSurface;
 	hr = pTexture->GetSurfaceLevel(0, &pSurface);
 
-	DXVAHD_STREAM_DATA stream_data = {};
+	DXVAHD_STREAM_DATA stream_data{};
 	stream_data.Enable = TRUE;
 	stream_data.OutputIndex = 0;
 	stream_data.InputFrameOrField = frame;
@@ -1044,29 +1034,28 @@ HRESULT CDX9RenderingEngine::TextureResizeDXVAHD(IDirect3DTexture9* pTexture, co
 	if (FAILED(hr)) {
 		DLog(L"TextureResizeDXVAHD: VideoProcessBltHD() failed with error 0x%x.", hr);
 	}
-	frame++;
+	++frame;
 
 	return hr;
 }
 #endif
 
-HRESULT CDX9RenderingEngine::InitVideoTextures()
-{
-	HRESULT hr = S_OK;
+[[nodiscard]] HRESULT CDX9RenderingEngine::InitVideoTextures() {
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
-	size_t count = m_pCustomPixelShaders.size();
+	std::size_t count{ static_cast<std::size_t>(m_pCustomPixelShaders.size()) };
 
 	if (m_pPSCorrection) {
-		count++;
+		++count;
 	}
-	if (m_iRotation == 180 || !m_iRotation && m_bFlip) {
-		count++;
+	if ((m_iRotation == 180) || (!m_iRotation && m_bFlip)) {
+		++count;
 	}
 	if (count > std::size(m_pFrameTextures)) {
 		count = std::size(m_pFrameTextures);
 	}
 
-	for (size_t i = 0; i < count; i++) {
+	for (std::size_t i{ 0U }; i < count; ++i) {
 		if (m_pFrameTextures[i] == nullptr) {
 			hr = m_pDevice9Ex->CreateTexture(
 					 m_nativeVideoSize.cx, m_nativeVideoSize.cy, 1, D3DUSAGE_RENDERTARGET, m_SurfaceFmt,
@@ -1082,13 +1071,13 @@ HRESULT CDX9RenderingEngine::InitVideoTextures()
 	}
 
 	// Free unnecessary textures
-	for (size_t i = count; i < std::size(m_pFrameTextures); i++) {
+	for (std::size_t i{ static_cast<std::size_t>(count) }; i < std::size(m_pFrameTextures); ++i) {
 		m_pFrameTextures[i].Release();
 	}
 
-	if (m_iRotation == 90 || m_iRotation == 270) {
+	if ((m_iRotation == 90) || (m_iRotation == 270)) {
 		if (m_pRotateTexture == nullptr) {
-			UINT a = std::max(m_nativeVideoSize.cx, m_nativeVideoSize.cy);
+			const UINT a{ static_cast<UINT>(std::max(m_nativeVideoSize.cx, m_nativeVideoSize.cy)) };
 			hr = m_pDevice9Ex->CreateTexture(
 				 a, a, 1, D3DUSAGE_RENDERTARGET, m_SurfaceFmt,
 				 D3DPOOL_DEFAULT, &m_pRotateTexture, nullptr);
@@ -1101,17 +1090,17 @@ HRESULT CDX9RenderingEngine::InitVideoTextures()
 	return hr;
 }
 
-HRESULT CDX9RenderingEngine::InitScreenSpaceTextures(unsigned count)
-{
-	HRESULT hr = S_OK;
-	if (count > std::size(m_pScreenSpaceTextures)) {
-		count = std::size(m_pScreenSpaceTextures);
+[[nodiscard]] HRESULT CDX9RenderingEngine::InitScreenSpaceTextures(const unsigned count) {
+	unsigned textureCount{ count };
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
+	if (textureCount > std::size(m_pScreenSpaceTextures)) {
+		textureCount = std::size(m_pScreenSpaceTextures);
 	}
 
-	m_ScreenSpaceTexWidth = std::min(m_ScreenSize.cx, (LONG)m_Caps.MaxTextureWidth);
-	m_ScreenSpaceTexHeight = std::min(m_ScreenSize.cy, (LONG)m_Caps.MaxTextureHeight);
+	m_ScreenSpaceTexWidth = std::min(m_ScreenSize.cx, static_cast<LONG>(m_Caps.MaxTextureWidth));
+	m_ScreenSpaceTexHeight = std::min(m_ScreenSize.cy, static_cast<LONG>(m_Caps.MaxTextureHeight));
 
-	for (unsigned i = 0; i < count; i++) {
+	for (unsigned i{ 0U }; i < textureCount; ++i) {
 		if (m_pScreenSpaceTextures[i] == nullptr) {
 			hr = m_pDevice9Ex->CreateTexture(
 					m_ScreenSpaceTexWidth, m_ScreenSpaceTexHeight, 1, D3DUSAGE_RENDERTARGET, m_SurfaceFmt,
@@ -1127,16 +1116,15 @@ HRESULT CDX9RenderingEngine::InitScreenSpaceTextures(unsigned count)
 	}
 
 	// Free unnecessary textures
-	for (unsigned i = count; i < std::size(m_pScreenSpaceTextures); i++) {
+	for (unsigned i{ static_cast<unsigned>(textureCount) }; i < std::size(m_pScreenSpaceTextures); ++i) {
 		m_pScreenSpaceTextures[i].Release();
 	}
 
 	return hr;
 }
 
-HRESULT CDX9RenderingEngine::InitShaderResizer(int resizer)
-{
-	int iShader = -1;
+[[nodiscard]] HRESULT CDX9RenderingEngine::InitShaderResizer(const int resizer) {
+	int iShader{ -1 };
 
 	switch (resizer) {
 	case RESIZER_NEAREST:
@@ -1170,7 +1158,7 @@ HRESULT CDX9RenderingEngine::InitShaderResizer(int resizer)
 		return E_FAIL;
 	}
 
-	UINT resid = 0;
+	UINT resid{ 0U };
 
 	switch (iShader) {
 	case shader_bspline_x:             resid = IDF_SHADER_RESIZER_BSPLINE4_X;    break;
@@ -1191,7 +1179,7 @@ HRESULT CDX9RenderingEngine::InitShaderResizer(int resizer)
 		return E_INVALIDARG;
 	}
 
-	HRESULT hr = CreateShaderFromResource(m_pDevice9Ex, &m_pResizerPixelShaders[iShader], resid);
+	HRESULT hr{ static_cast<HRESULT>(CreateShaderFromResource(m_pDevice9Ex, &m_pResizerPixelShaders[iShader], resid)) };
 	if (S_OK == hr) {
 		hr = CreateShaderFromResource(m_pDevice9Ex, &m_pResizerPixelShaders[iShader + 1], resid + 1);
 	}
@@ -1205,81 +1193,78 @@ HRESULT CDX9RenderingEngine::InitShaderResizer(int resizer)
 	return S_OK;
 }
 
-HRESULT CDX9RenderingEngine::TextureResize(IDirect3DTexture9* pTexture, const CRect& srcRect, const CRect& destRect, D3DTEXTUREFILTERTYPE filter)
-{
+[[nodiscard]] HRESULT CDX9RenderingEngine::TextureResize(IDirect3DTexture9* const pTexture, const CRect& srcRect, const CRect& destRect, const D3DTEXTUREFILTERTYPE filter){
 	HRESULT hr;
 
 	D3DSURFACE_DESC desc;
-	if (!pTexture || FAILED(pTexture->GetLevelDesc(0, &desc))) {
+	if (!pTexture || (FAILED(pTexture->GetLevelDesc(0, &desc)))) {
 		return E_FAIL;
 	}
 
-	float dx = 1.0f / desc.Width;
-	float dy = 1.0f / desc.Height;
+	const float dx{ static_cast<float>(1.0f / desc.Width) };
+	const float dy{ static_cast<float>(1.0f / desc.Height) };
 
-	MYD3DVERTEX<1> v[] = {
-		{(float)destRect.left - 0.5f,  (float)destRect.top - 0.5f,    0.5f, 2.0f, {srcRect.left  * dx, srcRect.top    * dy} },
-		{(float)destRect.right - 0.5f, (float)destRect.top - 0.5f,    0.5f, 2.0f, {srcRect.right * dx, srcRect.top    * dy} },
-		{(float)destRect.left - 0.5f,  (float)destRect.bottom - 0.5f, 0.5f, 2.0f, {srcRect.left  * dx, srcRect.bottom * dy} },
-		{(float)destRect.right - 0.5f, (float)destRect.bottom - 0.5f, 0.5f, 2.0f, {srcRect.right * dx, srcRect.bottom * dy} },
-	};
+	std::array<MYD3DVERTEX<1>, 4U> v{{
+		{static_cast<float>(destRect.left) - 0.5f,  static_cast<float>(destRect.top) - 0.5f,    0.5f, 2.0f, {srcRect.left  * dx, srcRect.top    * dy} },
+		{static_cast<float>(destRect.right) - 0.5f, static_cast<float>(destRect.top) - 0.5f,    0.5f, 2.0f, {srcRect.right * dx, srcRect.top    * dy} },
+		{static_cast<float>(destRect.left) - 0.5f,  static_cast<float>(destRect.bottom) - 0.5f, 0.5f, 2.0f, {srcRect.left  * dx, srcRect.bottom * dy} },
+		{static_cast<float>(destRect.right) - 0.5f, static_cast<float>(destRect.bottom) - 0.5f, 0.5f, 2.0f, {srcRect.right * dx, srcRect.bottom * dy} },
+	}};
 
 	hr = m_pDevice9Ex->SetTexture(0, pTexture);
 	hr = m_pDevice9Ex->SetPixelShader(nullptr);
-	hr = TextureBlt(m_pDevice9Ex, v, filter);
+	hr = TextureBlt(m_pDevice9Ex, v.data(), filter);
 
 	return hr;
 }
 
-HRESULT CDX9RenderingEngine::TextureResizeShader(IDirect3DTexture9* pTexture, const CRect& srcRect, const CRect& destRect, int iShader)
-{
-	HRESULT hr = S_OK;
+[[nodiscard]] HRESULT CDX9RenderingEngine::TextureResizeShader(IDirect3DTexture9* const pTexture, const CRect& srcRect, const CRect& destRect, const int iShader){
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 	D3DSURFACE_DESC desc;
-	if (!pTexture || FAILED(pTexture->GetLevelDesc(0, &desc))) {
+	if (!pTexture || (FAILED(pTexture->GetLevelDesc(0, &desc)))) {
 		return E_FAIL;
 	}
 
-	const float dx = 1.0f / desc.Width;
-	const float dy = 1.0f / desc.Height;
+	const float dx{ static_cast<float>(1.0f / desc.Width) };
+	const float dy{ static_cast<float>(1.0f / desc.Height) };
 
-	const float scale_x = (float)srcRect.Width() / destRect.Width();
-	const float scale_y = (float)srcRect.Height() / destRect.Height();
-	const float steps_x = floor(scale_x + 0.5f);
-	const float steps_y = floor(scale_y + 0.5f);
+	const float scale_x{ static_cast<float>(static_cast<float>(srcRect.Width()) / destRect.Width()) };
+	const float scale_y{ static_cast<float>(static_cast<float>(srcRect.Height()) / destRect.Height()) };
+	const float steps_x{ static_cast<float>(std::floor(scale_x + 0.5f)) };
+	const float steps_y{ static_cast<float>(std::floor(scale_y + 0.5f)) };
 
-	const float tx0 = (float)srcRect.left - 0.5f;
-	const float ty0 = (float)srcRect.top - 0.5f;
-	const float tx1 = (float)srcRect.right - 0.5f;
-	const float ty1 = (float)srcRect.bottom - 0.5f;
+	const float tx0{ static_cast<float>(static_cast<float>(srcRect.left) - 0.5f) };
+	const float ty0{ static_cast<float>(static_cast<float>(srcRect.top) - 0.5f) };
+	const float tx1{ static_cast<float>(static_cast<float>(srcRect.right) - 0.5f) };
+	const float ty1{ static_cast<float>(static_cast<float>(srcRect.bottom) - 0.5f) };
 
-	MYD3DVERTEX<1> v[] = {
-		{(float)destRect.left - 0.5f,  (float)destRect.top - 0.5f,    0.5f, 2.0f, { tx0, ty0 } },
-		{(float)destRect.right - 0.5f, (float)destRect.top - 0.5f,    0.5f, 2.0f, { tx1, ty0 } },
-		{(float)destRect.left - 0.5f,  (float)destRect.bottom - 0.5f, 0.5f, 2.0f, { tx0, ty1 } },
-		{(float)destRect.right - 0.5f, (float)destRect.bottom - 0.5f, 0.5f, 2.0f, { tx1, ty1 } },
-	};
+	std::array<MYD3DVERTEX<1>, 4U> v{{
+		{static_cast<float>(destRect.left) - 0.5f,  static_cast<float>(destRect.top) - 0.5f,    0.5f, 2.0f, { tx0, ty0 } },
+		{static_cast<float>(destRect.right) - 0.5f, static_cast<float>(destRect.top) - 0.5f,    0.5f, 2.0f, { tx1, ty0 } },
+		{static_cast<float>(destRect.left) - 0.5f,  static_cast<float>(destRect.bottom) - 0.5f, 0.5f, 2.0f, { tx0, ty1 } },
+		{static_cast<float>(destRect.right) - 0.5f, static_cast<float>(destRect.bottom) - 0.5f, 0.5f, 2.0f, { tx1, ty1 } },
+	}};
 
-	float fConstData[][4] = {
+	std::array<std::array<float, 4U>, 3U> fConstData{{
 		{ dx, dy, 0, 0 },
 		{ scale_x, scale_y, 0, 0 },
 		{ steps_x, steps_y, 0, 0 },
-	};
-	hr = m_pDevice9Ex->SetPixelShaderConstantF(0, (float*)fConstData, std::size(fConstData));
+	}};
+	hr = m_pDevice9Ex->SetPixelShaderConstantF(0, reinterpret_cast<float*>(const_cast<void*>(static_cast<const void*>(fConstData.data()))), std::size(fConstData));
 	hr = m_pDevice9Ex->SetPixelShader(m_pResizerPixelShaders[iShader]);
 
 	hr = m_pDevice9Ex->SetTexture(0, pTexture);
-	hr = TextureBlt(m_pDevice9Ex, v, D3DTEXF_POINT);
+	hr = TextureBlt(m_pDevice9Ex, v.data(), D3DTEXF_POINT);
 	m_pDevice9Ex->SetPixelShader(nullptr);
 
 	return hr;
 }
 
-HRESULT CDX9RenderingEngine::ApplyResize(IDirect3DTexture9* pTexture, const CRect& srcRect, const CRect& destRect, int resizer, int y)
-{
-	HRESULT hr = S_OK;
+[[nodiscard]] HRESULT CDX9RenderingEngine::ApplyResize(IDirect3DTexture9* const pTexture, const CRect& srcRect, const CRect& destRect, const int resizer, const int y){
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
-	const wchar_t* wsResizer = nullptr;
+	const wchar_t* wsResizer{ nullptr };
 
 	switch (resizer) {
 	case RESIZER_NEAREST:
@@ -1369,13 +1354,12 @@ HRESULT CDX9RenderingEngine::ApplyResize(IDirect3DTexture9* pTexture, const CRec
 	return hr;
 }
 
-HRESULT CDX9RenderingEngine::Resize(IDirect3DTexture9* pTexture, const CRect& srcRect, const CRect& destRect)
-{
+[[nodiscard]] HRESULT CDX9RenderingEngine::Resize(IDirect3DTexture9* const pTexture, const CRect& srcRect, const CRect& destRect){
 	m_wsResizer = nullptr;
 	m_wsResizer2 = nullptr;
 
-	int iResizer = m_ExtraSets.iResizer;
-	int iDownscaler = m_ExtraSets.iDownscaler;
+	int iResizer{ static_cast<int>(m_ExtraSets.iResizer) };
+	int iDownscaler{ static_cast<int>(m_ExtraSets.iDownscaler) };
 	if (FAILED(InitShaderResizer(iResizer))) {
 		iResizer = RESIZER_BILINEAR;
 	}
@@ -1383,35 +1367,35 @@ HRESULT CDX9RenderingEngine::Resize(IDirect3DTexture9* pTexture, const CRect& sr
 		iDownscaler = RESIZER_BILINEAR;
 	}
 
-	const int w1 = srcRect.Width();
-	const int h1 = srcRect.Height();
-	const int w2 = destRect.Width();
-	const int h2 = destRect.Height();
-	HRESULT hr = S_OK;
+	const int w1{ static_cast<int>(srcRect.Width()) };
+	const int h1{ static_cast<int>(srcRect.Height()) };
+	const int w2{ static_cast<int>(destRect.Width()) };
+	const int h2{ static_cast<int>(destRect.Height()) };
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
-	const int resizerX = (w1 == w2) ? -1 : (w1 > 2 * w2) ? iDownscaler : iResizer;
-	const int resizerY = (h1 == h2) ? -1 : (h1 > 2 * h2) ? iDownscaler : iResizer;
+	const int resizerX{ static_cast<int>((w1 == w2) ? -1 : (w1 > 2 * w2) ? iDownscaler : iResizer) };
+	const int resizerY{ static_cast<int>((h1 == h2) ? -1 : (h1 > 2 * h2) ? iDownscaler : iResizer) };
 
-	if (resizerX < 0 && resizerY < 0) {
+	if ((resizerX < 0) && (resizerY < 0)) {
 		// no resize
 		return TextureResize(pTexture, srcRect, destRect, D3DTEXF_POINT);
 	}
 
-	if (resizerX == resizerY && (resizerX <= RESIZER_DXVA2 || resizerX == RESIZER_DXVAHD)) {
+	if ((resizerX == resizerY) && ((resizerX <= RESIZER_DXVA2) || (resizerX == RESIZER_DXVAHD))) {
 		// one pass texture or dxva resize
 		return ApplyResize(pTexture, srcRect, destRect, resizerX, 0);
 	}
 
-	if (resizerX >= 0 && resizerY >= 0) {
+	if ((resizerX >= 0) && (resizerY >= 0)) {
 		// two pass resize
 
 		// check intermediate texture
-		UINT texWidth = std::min<UINT>(w2, m_Caps.MaxTextureWidth);
-		UINT texHeight = std::min<UINT>(m_nativeVideoSize.cy, m_Caps.MaxTextureHeight);
+		const UINT texWidth{ static_cast<UINT>(std::min<UINT>(w2, m_Caps.MaxTextureWidth)) };
+		const UINT texHeight{ static_cast<UINT>(std::min<UINT>(m_nativeVideoSize.cy, m_Caps.MaxTextureHeight)) };
 		D3DSURFACE_DESC desc;
 
-		if (m_pResizeTexture && m_pResizeTexture->GetLevelDesc(0, &desc) == D3D_OK) {
-			if (texWidth != desc.Width || texHeight != desc.Height) {
+		if (m_pResizeTexture && (m_pResizeTexture->GetLevelDesc(0, &desc) == D3D_OK)) {
+			if ((texWidth != desc.Width) || (texHeight != desc.Height)) {
 				m_pResizeTexture.Release(); // need new texture
 			}
 		}
@@ -1421,13 +1405,13 @@ HRESULT CDX9RenderingEngine::Resize(IDirect3DTexture9* pTexture, const CRect& sr
 				texWidth, texHeight, 1, D3DUSAGE_RENDERTARGET,
 				D3DFMT_A16B16G16R16F, // use only float textures here
 				D3DPOOL_DEFAULT, &m_pResizeTexture, nullptr);
-			if (FAILED(hr) || FAILED(m_pResizeTexture->GetLevelDesc(0, &desc))) {
+			if (FAILED(hr) || (FAILED(m_pResizeTexture->GetLevelDesc(0, &desc)))) {
 				m_pResizeTexture.Release();
 				return TextureResize(pTexture, srcRect, destRect, D3DTEXF_LINEAR);
 			}
 		}
 
-		CRect resizeRect(0, 0, desc.Width, desc.Height);
+		CRect resizeRect{0, 0, static_cast<int>(desc.Width), static_cast<int>(desc.Height)};
 
 		// remember current RenderTarget
 		CComPtr<IDirect3DSurface9> pRenderTarget;
@@ -1458,27 +1442,26 @@ HRESULT CDX9RenderingEngine::Resize(IDirect3DTexture9* pTexture, const CRect& sr
 	return hr;
 }
 
-HRESULT CDX9RenderingEngine::InitFinalPass()
-{
+[[nodiscard]] HRESULT CDX9RenderingEngine::InitFinalPass() {
 	HRESULT hr;
 
-	const bool bColorManagement = m_bFP16Support && m_ExtraSets.bColorManagementEnable && m_SurfaceFmt != D3DFMT_X8R8G8B8;
-	VideoSystem inputVideoSystem = (VideoSystem)m_ExtraSets.iColorManagementInput;
-	AmbientLight ambientLight = (AmbientLight)m_ExtraSets.iColorManagementAmbientLight;
-	ColorRenderingIntent renderingIntent = (ColorRenderingIntent)m_ExtraSets.iColorManagementIntent;
+	const bool bColorManagement{ static_cast<bool>(m_bFP16Support && m_ExtraSets.bColorManagementEnable && (m_SurfaceFmt != D3DFMT_X8R8G8B8)) };
+	const VideoSystem inputVideoSystem{ static_cast<VideoSystem>(m_ExtraSets.iColorManagementInput) };
+	const AmbientLight ambientLight{ static_cast<AmbientLight>(m_ExtraSets.iColorManagementAmbientLight) };
+	const ColorRenderingIntent renderingIntent{ static_cast<ColorRenderingIntent>(m_ExtraSets.iColorManagementIntent) };
 
-	const bool bDither = (m_bFP16Support && m_SurfaceFmt != D3DFMT_X8R8G8B8 && m_SurfaceFmt != m_DisplayFmt);
+	const bool bDither{ static_cast<bool>((m_bFP16Support && (m_SurfaceFmt != D3DFMT_X8R8G8B8) && (m_SurfaceFmt != m_DisplayFmt))) };
 
 	if (!bColorManagement && !bDither) {
 		m_bFinalPass = false;
 		return S_FALSE;
 	}
 
-	bool bInitRequired = false;
-	if (bColorManagement != m_bColorManagement || bDither != m_bDither ) {
+	bool bInitRequired{ false };
+	if ((bColorManagement != m_bColorManagement) || (bDither != m_bDither) ) {
 		bInitRequired = true;
 	}
-	else if (bColorManagement && (m_InputVideoSystem != inputVideoSystem || m_RenderingIntent != renderingIntent || m_AmbientLight != ambientLight)) {
+	else if (bColorManagement && ((m_InputVideoSystem != inputVideoSystem) || (m_RenderingIntent != renderingIntent) || (m_AmbientLight != ambientLight))) {
 		bInitRequired = true;
 	}
 
@@ -1523,11 +1506,11 @@ HRESULT CDX9RenderingEngine::InitFinalPass()
 			return hr;
 		}
 
-		char* outputRowIterator = static_cast<char*>(lockedRect.pBits);
-		for (int y = 0; y < DITHER_MATRIX_SIZE; y++) {
-			unsigned short* outputIterator = reinterpret_cast<unsigned short*>(outputRowIterator);
-			for (int x = 0; x < DITHER_MATRIX_SIZE; x++) {
-				for (int i = 0; i < 4; i++) {
+		char* outputRowIterator{ static_cast<char*>(lockedRect.pBits) };
+		for (int y{ 0 }; y < DITHER_MATRIX_SIZE; ++y) {
+			unsigned short* outputIterator{ reinterpret_cast<unsigned short*>(outputRowIterator) };
+			for (int x{ 0 }; x < DITHER_MATRIX_SIZE; ++x) {
+				for (int i{ 0 }; i < 4; ++i) {
 					*outputIterator++ = DITHER_MATRIX[y][x];
 				}
 			}
@@ -1546,16 +1529,16 @@ HRESULT CDX9RenderingEngine::InitFinalPass()
 	if (m_bColorManagement) {
 		// Get the ICC profile path
 		CStringW iccProfilePath;
-		HMONITOR hMonitor = MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST);
+		const HMONITOR hMonitor{ ::MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST) };
 		MONITORINFOEXW miex;
 		miex.cbSize = sizeof(miex);
-		GetMonitorInfoW(hMonitor, &miex);
-		HDC hDC = CreateDCW(L"DISPLAY", miex.szDevice, nullptr, nullptr);
+		::GetMonitorInfoW(hMonitor, &miex);
+		const HDC hDC{ CreateDCW(L"DISPLAY", miex.szDevice, nullptr, nullptr) };
 
 		hr = E_NOT_VALID_STATE;
 
 		if (hDC) {
-			DWORD icmProfilePathSize = 0;
+			DWORD icmProfilePathSize{ 0U };
 			GetICMProfileW(hDC, &icmProfilePathSize, nullptr);
 
 			GetICMProfileW(hDC, &icmProfilePathSize, iccProfilePath.GetBuffer(icmProfilePathSize));
@@ -1565,7 +1548,7 @@ HRESULT CDX9RenderingEngine::InitFinalPass()
 				hr = S_OK;
 			}
 
-			DeleteDC(hDC);
+			::DeleteDC(hDC);
 		}
 
 		if (SUCCEEDED(hr)) {
@@ -1590,22 +1573,22 @@ HRESULT CDX9RenderingEngine::InitFinalPass()
 		if (SUCCEEDED(hr)) {
 			lut3DFloat16 = std::make_unique<DirectX::PackedVector::HALF[]>(g_Lut3DEntryCount * 3);
 			DirectX::PackedVector::XMConvertFloatToHalfStream(lut3DFloat16.get(), sizeof(lut3DFloat16[0]), lut3DFloat32.get(), sizeof(lut3DFloat32[0]), g_Lut3DEntryCount * 3);
-			DirectX::PackedVector::HALF oneFloat16 = DirectX::PackedVector::XMConvertFloatToHalf(1.0f);
+			const DirectX::PackedVector::HALF oneFloat16{ DirectX::PackedVector::XMConvertFloatToHalf(1.0f) };
 
 			D3DLOCKED_BOX lockedBox;
 			hr = m_pLut3DTexture->LockBox(0, &lockedBox, nullptr, D3DLOCK_DISCARD);
 			if (SUCCEEDED(hr)) {
-				DirectX::PackedVector::HALF* lut3DFloat16Iterator = lut3DFloat16.get();
-				char* outputSliceIterator = static_cast<char*>(lockedBox.pBits);
-				for (unsigned b = 0; b < g_Lut3DSize; b++) {
-					char* outputRowIterator = outputSliceIterator;
+				DirectX::PackedVector::HALF* lut3DFloat16Iterator{ lut3DFloat16.get() };
+				char* outputSliceIterator{ static_cast<char*>(lockedBox.pBits) };
+				for (unsigned b{ 0U }; b < g_Lut3DSize; ++b) {
+					char* outputRowIterator{ outputSliceIterator };
 
-					for (unsigned g = 0; g < g_Lut3DSize; g++) {
-						DirectX::PackedVector::HALF* outputIterator = reinterpret_cast<DirectX::PackedVector::HALF*>(outputRowIterator);
+					for (unsigned g{ 0U }; g < g_Lut3DSize; ++g) {
+						DirectX::PackedVector::HALF* outputIterator{ reinterpret_cast<DirectX::PackedVector::HALF*>(outputRowIterator) };
 
-						for (unsigned r = 0; r < g_Lut3DSize; r++) {
+						for (unsigned r{ 0U }; r < g_Lut3DSize; ++r) {
 							// R, G, B
-							for (int i = 0; i < 3; i++) {
+							for (int i{ 0 }; i < 3; ++i) {
 								*outputIterator++ = *lut3DFloat16Iterator++;
 							}
 							// A
@@ -1636,18 +1619,18 @@ HRESULT CDX9RenderingEngine::InitFinalPass()
 		return E_FAIL;
 	}
 
-	D3D_SHADER_MACRO ShaderMacros[5] = {}; // number of macros + 1
-	size_t i = 0;
+	std::array<D3D_SHADER_MACRO, 5U> ShaderMacros{}; // number of macros + 1
+	std::size_t i{ 0U };
 
 	ShaderMacros[i++] = { "QUANTIZATION", m_DisplayFmt == D3DFMT_A2R10G10B10 ? "1023.0" : "255.0" }; // 10-bit or 8-bit
 	ShaderMacros[i++] = { "LUT3D_ENABLED", m_bColorManagement ? "1" : "0" };
-	static char lut3DSizeStr[8];
-	sprintf_s(lut3DSizeStr, "%u", g_Lut3DSize);
-	ShaderMacros[i++] = { "LUT3D_SIZE", lut3DSizeStr };
+	static std::array<char, 8U> lut3DSizeStr{};
+	::sprintf_s(lut3DSizeStr.data(), lut3DSizeStr.size(), "%u", g_Lut3DSize);
+	ShaderMacros[i++] = { "LUT3D_SIZE", lut3DSizeStr.data() };
 	ShaderMacros[i++] = { "DITHER_ENABLED", m_bDither ? "1" : "0" };
 
 	CString ErrorMessage;
-	hr = m_pPSC->CompileShader(srcdata, "main", "ps_3_0", 0, ShaderMacros, &m_pFinalPixelShader, &ErrorMessage);
+	hr = m_pPSC->CompileShader(srcdata, "main", "ps_3_0", 0, ShaderMacros.data(), &m_pFinalPixelShader, &ErrorMessage);
 	if (FAILED(hr)) {
 		DLog(L"CDX9RenderingEngine::InitFinalPass() : shader compilation failed\n%s", ErrorMessage.GetString());
 		ASSERT(0);
@@ -1660,8 +1643,7 @@ HRESULT CDX9RenderingEngine::InitFinalPass()
 	return S_OK;
 }
 
-void CDX9RenderingEngine::UpdateFinalPassStr()
-{
+void CDX9RenderingEngine::UpdateFinalPassStr() {
 	if (m_strFinalPass.IsEmpty()) {
 		if (m_bColorManagement) {
 			m_strFinalPass = L" ColorManagement(";
@@ -1688,8 +1670,7 @@ void CDX9RenderingEngine::UpdateFinalPassStr()
 	}
 }
 
-void CDX9RenderingEngine::CleanupFinalPass()
-{
+void CDX9RenderingEngine::CleanupFinalPass() {
 	m_bDither = false;
 	m_bFinalPass = false;
 	m_bColorManagement = false;
@@ -1699,27 +1680,26 @@ void CDX9RenderingEngine::CleanupFinalPass()
 	m_strFinalPass.Empty();
 }
 
-HRESULT CDX9RenderingEngine::CreateIccProfileLut(wchar_t* profilePath, float* lut3D)
-{
+[[nodiscard]] HRESULT CDX9RenderingEngine::CreateIccProfileLut(wchar_t* const profilePath, float* const lut3D){
 	// Get the input video system
 	VideoSystem videoSystem;
 
 	if (m_InputVideoSystem == VIDEO_SYSTEM_UNKNOWN) {
 		// DVD-Video and D-1
-		static const long ntscSizes[][2] = { {720, 480}, {704, 480}, {352, 480}, {352, 240}, {720, 486} };
-		static const long palSizes[][2] = { {720, 576}, {704, 576}, {352, 576}, {352, 288} };
+		static const std::array<std::array<long, 2U>, 5U> ntscSizes{{ {720, 480}, {704, 480}, {352, 480}, {352, 240}, {720, 486} }};
+		static const std::array<std::array<long, 2U>, 4U> palSizes{{ {720, 576}, {704, 576}, {352, 576}, {352, 288} }};
 
 		videoSystem = VIDEO_SYSTEM_HDTV; // default
 
-		for (unsigned i = 0; i < std::size(ntscSizes); i++) {
-			if (m_nativeVideoSize.cx == ntscSizes[i][0] && m_nativeVideoSize.cy == ntscSizes[i][1]) {
+		for (unsigned i{ 0U }; i < std::size(ntscSizes); ++i) {
+			if ((m_nativeVideoSize.cx == ntscSizes[i][0]) && (m_nativeVideoSize.cy == ntscSizes[i][1])) {
 				videoSystem = VIDEO_SYSTEM_SDTV_NTSC;
 				break;
 			}
 		}
 
-		for (unsigned i = 0; i < std::size(palSizes); i++) {
-			if (m_nativeVideoSize.cx == palSizes[i][0] && m_nativeVideoSize.cy == palSizes[i][1]) {
+		for (unsigned i{ 0U }; i < std::size(palSizes); ++i) {
+			if ((m_nativeVideoSize.cx == palSizes[i][0]) && (m_nativeVideoSize.cy == palSizes[i][1])) {
 				videoSystem = VIDEO_SYSTEM_SDTV_PAL;
 				break;
 			}
@@ -1802,12 +1782,12 @@ HRESULT CDX9RenderingEngine::CreateIccProfileLut(wchar_t* profilePath, float* lu
 
 	// Set the input gamma, which is the gamma of a reference studio display we want to simulate
 	// For more information, see the paper at http://www.poynton.com/notes/PU-PR-IS/Poynton-PU-PR-IS.pdf
-	cmsToneCurve* transferFunction = cmsBuildGamma(0, gamma);
+	cmsToneCurve* const transferFunction{ cmsBuildGamma(0, gamma) };
 
-	cmsToneCurve* transferFunctionRGB[3] = { transferFunction, transferFunction, transferFunction};
+	std::array<cmsToneCurve*, 3U> transferFunctionRGB{ transferFunction, transferFunction, transferFunction};
 
 	// Create the input profile
-	cmsHPROFILE hInputProfile = cmsCreateRGBProfile(&whitePoint, &primaries, transferFunctionRGB);
+	cmsHPROFILE hInputProfile{ cmsCreateRGBProfile(&whitePoint, &primaries, transferFunctionRGB.data()) };
 	cmsFreeToneCurve(transferFunction);
 
 	if (hInputProfile == nullptr) {
@@ -1819,7 +1799,7 @@ HRESULT CDX9RenderingEngine::CreateIccProfileLut(wchar_t* profilePath, float* lu
 	FILE* outputProfileStream;
 
 	if (profilePath && *profilePath) {
-		if (_wfopen_s(&outputProfileStream, profilePath, L"rb") != 0) {
+		if (::_wfopen_s(&outputProfileStream, profilePath, L"rb") != 0) {
 			cmsCloseProfile(hInputProfile);
 			return E_FAIL;
 		}
@@ -1831,7 +1811,7 @@ HRESULT CDX9RenderingEngine::CreateIccProfileLut(wchar_t* profilePath, float* lu
 
 	if (hOutputProfile == nullptr) {
 		if (profilePath != 0) {
-			fclose(outputProfileStream);
+			std::fclose(outputProfileStream);
 		}
 
 		cmsCloseProfile(hInputProfile);
@@ -1839,12 +1819,12 @@ HRESULT CDX9RenderingEngine::CreateIccProfileLut(wchar_t* profilePath, float* lu
 	}
 
 	// Create the transform
-	cmsHTRANSFORM hTransform = cmsCreateTransform(hInputProfile, TYPE_RGB_16, hOutputProfile, TYPE_RGB_16, intent, cmsFLAGS_HIGHRESPRECALC);
+	cmsHTRANSFORM hTransform{ cmsCreateTransform(hInputProfile, TYPE_RGB_16, hOutputProfile, TYPE_RGB_16, intent, cmsFLAGS_HIGHRESPRECALC) };
 
 	cmsCloseProfile(hOutputProfile);
 
 	if (profilePath != 0) {
-		fclose(outputProfileStream);
+		std::fclose(outputProfileStream);
 	}
 
 	cmsCloseProfile(hInputProfile);
@@ -1853,15 +1833,15 @@ HRESULT CDX9RenderingEngine::CreateIccProfileLut(wchar_t* profilePath, float* lu
 		return E_FAIL;
 	}
 
-	auto lut3DOutput = std::make_unique<uint16_t[]>(g_Lut3DEntryCount * 3);
-	auto lut3DInput  = std::make_unique<uint16_t[]>(g_Lut3DEntryCount * 3);
+	const auto lut3DOutput{ std::make_unique<std::uint16_t[]>(g_Lut3DEntryCount * 3) };
+	const auto lut3DInput{ std::make_unique<std::uint16_t[]>(g_Lut3DEntryCount * 3) };
 
 	// Create the 3D LUT input
-	uint16_t* lut3DInputIterator = lut3DInput.get();
+	std::uint16_t* lut3DInputIterator{ lut3DInput.get() };
 
-	for (unsigned b = 0; b < g_Lut3DSize; b++) {
-		for (unsigned g = 0; g < g_Lut3DSize; g++) {
-			for (unsigned r = 0; r < g_Lut3DSize; r++) {
+	for (unsigned b{ 0U }; b < g_Lut3DSize; ++b) {
+		for (unsigned g{ 0U }; g < g_Lut3DSize; ++g) {
+			for (unsigned r{ 0U }; r < g_Lut3DSize; ++r) {
 				*lut3DInputIterator++ = r * 65535 / (g_Lut3DSize - 1);
 				*lut3DInputIterator++ = g * 65535 / (g_Lut3DSize - 1);
 				*lut3DInputIterator++ = b * 65535 / (g_Lut3DSize - 1);
@@ -1873,7 +1853,7 @@ HRESULT CDX9RenderingEngine::CreateIccProfileLut(wchar_t* profilePath, float* lu
 	cmsDoTransform(hTransform, lut3DInput.get(), lut3DOutput.get(), g_Lut3DEntryCount);
 
 	// Convert the output to floating point
-	for (unsigned i = 0; i < g_Lut3DEntryCount * 3; i++) {
+	for (unsigned i{ 0U }; i < g_Lut3DEntryCount * 3; ++i) {
 		lut3D[i] = static_cast<float>(lut3DOutput[i]) * (1.0f / 65535.0f);
 	}
 
@@ -1883,24 +1863,23 @@ HRESULT CDX9RenderingEngine::CreateIccProfileLut(wchar_t* profilePath, float* lu
 	return S_OK;
 }
 
-HRESULT CDX9RenderingEngine::FinalPass(IDirect3DTexture9* pTexture)
-{
+[[nodiscard]] HRESULT CDX9RenderingEngine::FinalPass(IDirect3DTexture9* const pTexture){
 	HRESULT hr;
 
 	D3DSURFACE_DESC desc;
-	if (!pTexture || FAILED(pTexture->GetLevelDesc(0, &desc))) {
+	if (!pTexture || (FAILED(pTexture->GetLevelDesc(0, &desc)))) {
 		return E_FAIL;
 	}
 
-	float w = (float)desc.Width;
-	float h = (float)desc.Height;
+	const float w{ static_cast<float>(desc.Width) };
+	const float h{ static_cast<float>(desc.Height) };
 
-	MYD3DVERTEX<1> v[] = {
+	std::array<MYD3DVERTEX<1>, 4U> v{{
 		{   -0.5f,    -0.5f, 0.5f, 2.0f, 0, 0},
 		{w - 0.5f,    -0.5f, 0.5f, 2.0f, 1, 0},
 		{   -0.5f, h - 0.5f, 0.5f, 2.0f, 0, 1},
 		{w - 0.5f, h - 0.5f, 0.5f, 2.0f, 1, 1},
-	};
+	}};
 
 	hr = m_pDevice9Ex->SetPixelShader(m_pFinalPixelShader);
 
@@ -1937,12 +1916,12 @@ HRESULT CDX9RenderingEngine::FinalPass(IDirect3DTexture9* pTexture)
 	}
 
 	// Set constants
-	float fConstData[][4] = {
+	std::array<std::array<float, 4U>, 1U> fConstData{{
 		{w / DITHER_MATRIX_SIZE, h / DITHER_MATRIX_SIZE, 0.0f, 0.0f}
-	};
-	hr = m_pDevice9Ex->SetPixelShaderConstantF(0, (float*)fConstData, std::size(fConstData));
+	}};
+	hr = m_pDevice9Ex->SetPixelShaderConstantF(0, reinterpret_cast<float*>(const_cast<void*>(static_cast<const void*>(fConstData.data()))), std::size(fConstData));
 
-	hr = TextureBlt(m_pDevice9Ex, v, D3DTEXF_POINT);
+	hr = TextureBlt(m_pDevice9Ex, v.data(), D3DTEXF_POINT);
 
 	hr = m_pDevice9Ex->SetTexture(1, nullptr);
 
@@ -1953,43 +1932,41 @@ HRESULT CDX9RenderingEngine::FinalPass(IDirect3DTexture9* pTexture)
 	return hr;
 }
 
-HRESULT CDX9RenderingEngine::TextureCopy(IDirect3DTexture9* pTexture)
-{
+[[nodiscard]] HRESULT CDX9RenderingEngine::TextureCopy(IDirect3DTexture9* const pTexture){
 	HRESULT hr;
 
 	D3DSURFACE_DESC desc;
-	if (!pTexture || FAILED(pTexture->GetLevelDesc(0, &desc))) {
+	if (!pTexture || (FAILED(pTexture->GetLevelDesc(0, &desc)))) {
 		return E_FAIL;
 	}
 
-	float w = (float)desc.Width - 0.5f;
-	float h = (float)desc.Height - 0.5f;
+	const float w{ static_cast<float>(static_cast<float>(desc.Width) - 0.5f) };
+	const float h{ static_cast<float>(static_cast<float>(desc.Height) - 0.5f) };
 
-	MYD3DVERTEX<1> v[] = {
+	std::array<MYD3DVERTEX<1>, 4U> v{{
 		{-0.5f, -0.5f, 0.5f, 2.0f, 0, 0},
 		{    w, -0.5f, 0.5f, 2.0f, 1, 0},
 		{-0.5f,     h, 0.5f, 2.0f, 0, 1},
 		{    w,     h, 0.5f, 2.0f, 1, 1},
-	};
+	}};
 
 	hr = m_pDevice9Ex->SetTexture(0, pTexture);
 
-	return TextureBlt(m_pDevice9Ex, v, D3DTEXF_POINT);
+	return TextureBlt(m_pDevice9Ex, v.data(), D3DTEXF_POINT);
 }
 
-bool CDX9RenderingEngine::ClipToSurface(IDirect3DSurface9* pSurface, CRect& s, CRect& d)
-{
+[[nodiscard]] bool CDX9RenderingEngine::ClipToSurface(IDirect3DSurface9* const pSurface, CRect& s, CRect& d){
 	D3DSURFACE_DESC d3dsd;
 	if (FAILED(pSurface->GetDesc(&d3dsd))) {
 		return false;
 	}
 
-	int w = d3dsd.Width, h = d3dsd.Height;
-	int sw = s.Width(), sh = s.Height();
-	int dw = d.Width(), dh = d.Height();
+	const int w{ static_cast<int>(d3dsd.Width) }, h{ static_cast<int>(d3dsd.Height) };
+	const int sw{ s.Width() }, sh{ s.Height() };
+	const int dw{ d.Width() }, dh{ d.Height() };
 
-	if (d.left >= w || d.right < 0 || d.top >= h || d.bottom < 0
-			|| sw <= 0 || sh <= 0 || dw <= 0 || dh <= 0) {
+	if ((d.left >= w) || (d.right < 0) || (d.top >= h) || (d.bottom < 0)
+			|| (sw <= 0) || (sh <= 0) || (dw <= 0) || (dh <= 0)) {
 		s.SetRectEmpty();
 		d.SetRectEmpty();
 		return true;
@@ -2015,25 +1992,24 @@ bool CDX9RenderingEngine::ClipToSurface(IDirect3DSurface9* pSurface, CRect& s, C
 	return true;
 }
 
-HRESULT CDX9RenderingEngine::DrawRect(const D3DCOLOR _Color, const CRect &_Rect)
-{
+[[nodiscard]] HRESULT CDX9RenderingEngine::DrawRect(const D3DCOLOR _Color, const CRect &_Rect) {
 	if (!m_pDevice9Ex) {
 		return E_POINTER;
 	}
 
-	MYD3DVERTEX<0> v[] = {
-		{float(_Rect.left), float(_Rect.top), 0.5f, 2.0f, _Color},
-		{float(_Rect.right), float(_Rect.top), 0.5f, 2.0f, _Color},
-		{float(_Rect.left), float(_Rect.bottom), 0.5f, 2.0f, _Color},
-		{float(_Rect.right), float(_Rect.bottom), 0.5f, 2.0f, _Color},
-	};
+	std::array<MYD3DVERTEX<0>, 4U> v{{
+		{static_cast<float>(_Rect.left), static_cast<float>(_Rect.top), 0.5f, 2.0f, _Color},
+		{static_cast<float>(_Rect.right), static_cast<float>(_Rect.top), 0.5f, 2.0f, _Color},
+		{static_cast<float>(_Rect.left), static_cast<float>(_Rect.bottom), 0.5f, 2.0f, _Color},
+		{static_cast<float>(_Rect.right), static_cast<float>(_Rect.bottom), 0.5f, 2.0f, _Color},
+	}};
 
-	for (unsigned i = 0; i < std::size(v); i++) {
+	for (unsigned i{ 0U }; i < std::size(v); ++i) {
 		v[i].x -= 0.5f;
 		v[i].y -= 0.5f;
 	}
 
-	HRESULT hr = m_pDevice9Ex->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
+	HRESULT hr{ static_cast<HRESULT>(m_pDevice9Ex->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE)) };
 	hr = m_pDevice9Ex->SetRenderState(D3DRS_LIGHTING, FALSE);
 	hr = m_pDevice9Ex->SetRenderState(D3DRS_ZENABLE, FALSE);
 	hr = m_pDevice9Ex->SetRenderState(D3DRS_STENCILENABLE, FALSE);
@@ -2049,18 +2025,17 @@ HRESULT CDX9RenderingEngine::DrawRect(const D3DCOLOR _Color, const CRect &_Rect)
 	hr = m_pDevice9Ex->SetFVF(D3DFVF_XYZRHW | D3DFVF_TEX0 | D3DFVF_DIFFUSE);
 	// hr = m_pD3DDev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, v, sizeof(v[0]));
 	std::swap(v[2], v[3]);
-	hr = m_pDevice9Ex->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, 2, v, sizeof(v[0]));
+	hr = m_pDevice9Ex->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, 2, v.data(), sizeof(v[0]));
 
 	return S_OK;
 }
 
-HRESULT CDX9RenderingEngine::AlphaBlt(RECT* pSrc, RECT* pDst, IDirect3DTexture9* pTexture)
-{
+[[nodiscard]] HRESULT CDX9RenderingEngine::AlphaBlt(RECT* const pSrc, RECT* const pDst, IDirect3DTexture9* const pTexture){
 	if (!pSrc || !pDst) {
 		return E_POINTER;
 	}
 
-	CRect src(*pSrc), dst(*pDst);
+	CRect src{*pSrc}, dst{*pDst};
 
 	HRESULT hr;
 
@@ -2069,19 +2044,20 @@ HRESULT CDX9RenderingEngine::AlphaBlt(RECT* pSrc, RECT* pDst, IDirect3DTexture9*
 		return E_FAIL;
 	}
 
-	float w = (float)d3dsd.Width;
-	float h = (float)d3dsd.Height;
+	const float w{ static_cast<float>(d3dsd.Width) };
+	const float h{ static_cast<float>(d3dsd.Height) };
 
-	struct {
+	struct pVertices_t {
 		float x, y, z, rhw;
 		float tu, tv;
-	}
-	pVertices[] = {
-		{(float)dst.left,  (float)dst.top,    0.5f, 2.0f, (float)src.left / w,  (float)src.top / h},
-		{(float)dst.right, (float)dst.top,    0.5f, 2.0f, (float)src.right / w, (float)src.top / h},
-		{(float)dst.left,  (float)dst.bottom, 0.5f, 2.0f, (float)src.left / w,  (float)src.bottom / h},
-		{(float)dst.right, (float)dst.bottom, 0.5f, 2.0f, (float)src.right / w, (float)src.bottom / h},
 	};
+
+	std::array<pVertices_t, 4U> pVertices{{
+		{static_cast<float>(dst.left),  static_cast<float>(dst.top),    0.5f, 2.0f, static_cast<float>(src.left) / w,  static_cast<float>(src.top) / h},
+		{static_cast<float>(dst.right), static_cast<float>(dst.top),    0.5f, 2.0f, static_cast<float>(src.right) / w, static_cast<float>(src.top) / h},
+		{static_cast<float>(dst.left),  static_cast<float>(dst.bottom), 0.5f, 2.0f, static_cast<float>(src.left) / w,  static_cast<float>(src.bottom) / h},
+		{static_cast<float>(dst.right), static_cast<float>(dst.bottom), 0.5f, 2.0f, static_cast<float>(src.right) / w, static_cast<float>(src.bottom) / h},
+	}};
 
 	for (auto& pVertice : pVertices) {
 		pVertice.x -= 0.5f;
@@ -2094,11 +2070,11 @@ HRESULT CDX9RenderingEngine::AlphaBlt(RECT* pSrc, RECT* pDst, IDirect3DTexture9*
 	// so we need to provide default values in case GetRenderState fails
 	DWORD abe, sb, db;
 	if (FAILED(m_pDevice9Ex->GetRenderState(D3DRS_ALPHABLENDENABLE, &abe)))
-		abe = FALSE;
+		{ abe = FALSE; }
 	if (FAILED(m_pDevice9Ex->GetRenderState(D3DRS_SRCBLEND, &sb)))
-		sb = D3DBLEND_ONE;
+		{ sb = D3DBLEND_ONE; }
 	if (FAILED(m_pDevice9Ex->GetRenderState(D3DRS_DESTBLEND, &db)))
-		db = D3DBLEND_ZERO;
+		{ db = D3DBLEND_ZERO; }
 
 	hr = m_pDevice9Ex->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
 	hr = m_pDevice9Ex->SetRenderState(D3DRS_LIGHTING, FALSE);
@@ -2124,7 +2100,7 @@ HRESULT CDX9RenderingEngine::AlphaBlt(RECT* pSrc, RECT* pDst, IDirect3DTexture9*
 	hr = m_pD3DDev->GetDeviceCaps(&d3dcaps9);
 	if (d3dcaps9.AlphaCmpCaps & D3DPCMPCAPS_LESS)
 	{
-	hr = m_pD3DDev->SetRenderState(D3DRS_ALPHAREF, (DWORD)0x000000FE);
+	hr = m_pD3DDev->SetRenderState(D3DRS_ALPHAREF, static_cast<DWORD>(0x000000FE));
 	hr = m_pD3DDev->SetRenderState(D3DRS_ALPHATESTENABLE, TRUE);
 	hr = m_pD3DDev->SetRenderState(D3DRS_ALPHAFUNC, D3DPCMPCAPS_LESS);
 	}
@@ -2134,7 +2110,7 @@ HRESULT CDX9RenderingEngine::AlphaBlt(RECT* pSrc, RECT* pDst, IDirect3DTexture9*
 	hr = m_pDevice9Ex->SetPixelShader(nullptr);
 
 	hr = m_pDevice9Ex->SetFVF(D3DFVF_XYZRHW | D3DFVF_TEX1);
-	hr = m_pDevice9Ex->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, pVertices, sizeof(pVertices[0]));
+	hr = m_pDevice9Ex->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, pVertices.data(), sizeof(pVertices[0]));
 
 	//
 
@@ -2147,8 +2123,7 @@ HRESULT CDX9RenderingEngine::AlphaBlt(RECT* pSrc, RECT* pDst, IDirect3DTexture9*
 	return S_OK;
 }
 
-HRESULT CDX9RenderingEngine::ClearCustomPixelShaders(int target)
-{
+[[nodiscard]] HRESULT CDX9RenderingEngine::ClearCustomPixelShaders(const int target) {
 	if (target == TARGET_FRAME) {
 		m_pCustomPixelShaders.clear();
 	} else if (target == TARGET_SCREEN) {
@@ -2161,8 +2136,7 @@ HRESULT CDX9RenderingEngine::ClearCustomPixelShaders(int target)
 	return S_OK;
 }
 
-HRESULT CDX9RenderingEngine::AddCustomPixelShader(int target, LPCSTR sourceCode, LPCSTR profile)
-{
+[[nodiscard]] HRESULT CDX9RenderingEngine::AddCustomPixelShader(const int target, const LPCSTR sourceCode, const LPCSTR profile) {
 	std::list<CExternalPixelShader> *pPixelShaders;
 	if (target == TARGET_FRAME) {
 		pPixelShaders = &m_pCustomPixelShaders;
@@ -2176,10 +2150,10 @@ HRESULT CDX9RenderingEngine::AddCustomPixelShader(int target, LPCSTR sourceCode,
 		return E_INVALIDARG;
 	}
 
-	if (strcmp(profile, "ps_3_0") != 0
-			&& strcmp(profile, "ps_2_0") != 0
-			&& strcmp(profile, "ps_2_a") != 0
-			&& strcmp(profile, "ps_2_b") != 0) {
+	if ((std::strcmp(profile, "ps_3_0") != 0)
+			&& (std::strcmp(profile, "ps_2_0") != 0)
+			&& (std::strcmp(profile, "ps_2_a") != 0)
+			&& (std::strcmp(profile, "ps_2_b") != 0)) {
 		return E_INVALIDARG;
 	}
 
@@ -2187,7 +2161,7 @@ HRESULT CDX9RenderingEngine::AddCustomPixelShader(int target, LPCSTR sourceCode,
 	Shader.m_SourceCode = sourceCode;
 	Shader.m_Profile = "ps_3_0";
 
-	HRESULT hr = Shader.Compile(m_pPSC.get());
+	const HRESULT hr{ static_cast<HRESULT>(Shader.Compile(m_pPSC.get())) };
 	if (FAILED(hr)) {
 		return hr;
 	}
@@ -2199,20 +2173,19 @@ HRESULT CDX9RenderingEngine::AddCustomPixelShader(int target, LPCSTR sourceCode,
 	return S_OK;
 }
 
-HRESULT CDX9RenderingEngine::InitCorrectionPass(const AM_MEDIA_TYPE& input_mt)
-{
+[[nodiscard]] HRESULT CDX9RenderingEngine::InitCorrectionPass(const AM_MEDIA_TYPE& input_mt) {
 	if (m_Caps.PixelShaderVersion < D3DPS_VERSION(3, 0)) {
 		return E_ABORT;
 	}
 
-	HRESULT hr = S_OK;
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
-	DXVA2_ExtendedFormat extformat = {};
+	DXVA2_ExtendedFormat extformat{};
 	if (input_mt.formattype == FORMAT_VideoInfo2) {
-		extformat.value = ((VIDEOINFOHEADER2*)input_mt.pbFormat)->dwControlFlags;
+		extformat.value = (reinterpret_cast<VIDEOINFOHEADER2*>(input_mt.pbFormat))->dwControlFlags;
 	}
 
-	if (m_inputExtFormat.value != extformat.value || !m_pPSCorrection) {
+	if ((m_inputExtFormat.value != extformat.value) || !m_pPSCorrection) {
 		m_wsCorrection = nullptr;
 
 		// DXVA2_ExtendedFormat was chaged
@@ -2231,7 +2204,7 @@ HRESULT CDX9RenderingEngine::InitCorrectionPass(const AM_MEDIA_TYPE& input_mt)
 			hr = CreateShaderFromResource(m_pDevice9Ex, &m_pPSCorrection, IDF_SHADER_CONVERT_2020_TO_709);
 			m_wsCorrection = L"Convert BT.2020 to BT.709";
 		}
-		else if (m_D3D9VendorId == PCIV_nVidia && (input_mt.subtype == MEDIASUBTYPE_YUY2 || input_mt.subtype == MEDIASUBTYPE_UYVY)) {
+		else if ((m_D3D9VendorId == PCIV_nVidia) && ((input_mt.subtype == MEDIASUBTYPE_YUY2) || (input_mt.subtype == MEDIASUBTYPE_UYVY))) {
 			hr = CreateShaderFromResource(m_pDevice9Ex, &m_pPSCorrection, IDF_SHADER_CORRECTION_422);
 			m_wsCorrection = L"Fix Nvidia YUY2";
 		}
@@ -2244,9 +2217,9 @@ HRESULT CDX9RenderingEngine::InitCorrectionPass(const AM_MEDIA_TYPE& input_mt)
 
 STDMETHODIMP_(SIZE) CDX9RenderingEngine::GetVideoSize()
 {
-	SIZE size = __super::GetVideoSize();
+	SIZE size{ __super::GetVideoSize() };
 
-	if (m_iRotation == 90 || m_iRotation == 270) {
+	if ((m_iRotation == 90) || (m_iRotation == 270)) {
 		std::swap(size.cx, size.cy);
 	}
 
@@ -2255,20 +2228,20 @@ STDMETHODIMP_(SIZE) CDX9RenderingEngine::GetVideoSize()
 
 STDMETHODIMP_(SIZE) CDX9RenderingEngine::GetVideoSizeAR()
 {
-	SIZE size = __super::GetVideoSizeAR();
+	SIZE size{ __super::GetVideoSizeAR() };
 
-	if (m_iRotation == 90 || m_iRotation == 270) {
+	if ((m_iRotation == 90) || (m_iRotation == 270)) {
 		std::swap(size.cx, size.cy);
 	}
 
 	return size;
 }
 
-STDMETHODIMP CDX9RenderingEngine::SetRotation(int rotation)
-{
-	if (AngleStep90(rotation)) {
-		if (rotation != m_iRotation) {
-			m_iRotation = rotation;
+[[nodiscard]] STDMETHODIMP CDX9RenderingEngine::SetRotation(const int rotation) {
+	int angle{ rotation };
+	if (AngleStep90(angle)) {
+		if (angle != m_iRotation) {
+			m_iRotation = angle;
 			m_bOtherTransform = true;
 		}
 
@@ -2283,8 +2256,7 @@ STDMETHODIMP_(int) CDX9RenderingEngine::GetRotation()
 	return m_iRotation;
 }
 
-STDMETHODIMP CDX9RenderingEngine::SetFlip(bool flip)
-{
+[[nodiscard]] STDMETHODIMP CDX9RenderingEngine::SetFlip(const bool flip) {
 	if (flip != m_bFlip) {
 		m_bFlip = flip;
 		m_bOtherTransform = true;
@@ -2300,16 +2272,15 @@ STDMETHODIMP_(bool) CDX9RenderingEngine::GetFlip()
 
 // ISubRenderOptions
 
-STDMETHODIMP CDX9RenderingEngine::GetInt(LPCSTR field, int* value)
-{
+[[nodiscard]] STDMETHODIMP CDX9RenderingEngine::GetInt(const LPCSTR field, int* const value){
 	CheckPointer(value, E_POINTER);
-	if (strcmp(field, "rotation") == 0) {
+	if (std::strcmp(field, "rotation") == 0) {
 		*value = m_iRotation;
 
 		return S_OK;
 	}
 
-	if (strcmp(field, "supportedLevels") == 0) {
+	if (std::strcmp(field, "supportedLevels") == 0) {
 		if (m_ExtraSets.iEVROutputRange == 1) {
 			*value = 3; // TV preferred
 		} else {
@@ -2322,22 +2293,21 @@ STDMETHODIMP CDX9RenderingEngine::GetInt(LPCSTR field, int* value)
 	return __super::GetInt(field, value);
 }
 
-STDMETHODIMP CDX9RenderingEngine::GetString(LPCSTR field, LPWSTR* value, int* chars)
-{
+[[nodiscard]] STDMETHODIMP CDX9RenderingEngine::GetString(const LPCSTR field, LPWSTR* const value, int* const chars){
 	CheckPointer(value, E_POINTER);
 	CheckPointer(chars, E_POINTER);
 
-	if (!strcmp(field, "name")) {
-		CStringW ret = L"MPC-BE: EVR (custom presenter)";
-		int len = ret.GetLength();
-		size_t sz = (len + 1) * sizeof(WCHAR);
-		LPWSTR buf = (LPWSTR)LocalAlloc(LPTR, sz);
+	if (!std::strcmp(field, "name")) {
+		const CStringW ret{ L"MPC-BE: EVR (custom presenter)" };
+		const int len{ static_cast<int>(ret.GetLength()) };
+		const std::size_t sz{ static_cast<std::size_t>((len + 1) * sizeof(WCHAR)) };
+		const LPWSTR buf{ static_cast<LPWSTR>(::LocalAlloc(LPTR, sz)) };
 
 		if (!buf) {
 			return E_OUTOFMEMORY;
 		}
 
-		wcscpy_s(buf, len + 1, ret);
+		::wcscpy_s(buf, len + 1, ret);
 		*chars = len;
 		*value = buf;
 

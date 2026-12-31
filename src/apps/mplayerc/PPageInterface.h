@@ -32,15 +32,15 @@ class CPPageInterface : public CPPageBase
 	DECLARE_DYNAMIC(CPPageInterface)
 
 public:
-	CPPageInterface();
+	explicit CPPageInterface();
 	virtual ~CPPageInterface();
 
 	enum { IDD = IDD_PPAGEINTERFACE };
-	int  m_nThemeBrightness = 0;
-	int  m_nThemeRed        = 255;
-	int  m_nThemeGreen      = 255;
-	int  m_nThemeBlue       = 255;
-	BOOL m_fUseWin7TaskBar  = TRUE;
+	int  m_nThemeBrightness{ 0 };
+	int  m_nThemeRed{ 255 };
+	int  m_nThemeGreen{ 255 };
+	int  m_nThemeBlue{ 255 };
+	BOOL m_fUseWin7TaskBar{ static_cast<BOOL>(TRUE) };
 
 	CButton m_UseDarkThemeCtrl;
 	CSliderCtrl m_ThemeBrightnessCtrl;
@@ -51,14 +51,14 @@ public:
 	CButton     m_chkDarkTitle;
 	CButton     m_chkDarkDialogs;
 
-	BOOL      m_fUseTimeTooltip  = TRUE;
+	BOOL      m_fUseTimeTooltip{ static_cast<BOOL>(TRUE) };
 	CComboBox m_TimeTooltipPosition;
-	BOOL      m_fSmartSeek       = FALSE;
-	BOOL      m_bSmartSeekOnline = FALSE;
+	BOOL      m_fSmartSeek{ static_cast<BOOL>(FALSE) };
+	BOOL      m_bSmartSeekOnline{ static_cast<BOOL>(FALSE) };
 	CIntEdit  m_edSmartSeekSize;
 	CComboBox m_SmartSeekVR;
-	BOOL      m_fChapterMarker   = FALSE;
-	BOOL      m_fFlybar          = TRUE;
+	BOOL      m_fChapterMarker{ static_cast<BOOL>(FALSE) };
+	BOOL      m_fFlybar{ static_cast<BOOL>(TRUE) };
 	CIntEdit  m_edPlsFontPercent;
 	CComboBox m_cbToolbarSize;
 
@@ -67,16 +67,16 @@ public:
 	int m_nThemeGreen_Old;
 	int m_nThemeBlue_Old;
 
-	COLORREF m_clrFaceABGR    = 0x00ffffff;
-	COLORREF m_clrOutlineABGR = 0x00868686;
+	COLORREF m_clrFaceABGR{ 0x00ffffff };
+	COLORREF m_clrOutlineABGR{ 0x00868686 };
 
 	COLORREF m_clrFaceABGR_Old;
 	COLORREF m_clrOutlineABGR_Old;
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL OnInitDialog();
-	virtual BOOL OnApply();
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL OnInitDialog();
+	[[nodiscard]] virtual BOOL OnApply();
 	void OnCancel();
 
 	DECLARE_MESSAGE_MAP()
@@ -84,18 +84,18 @@ protected:
 	void ApplyOSDTransparent();
 
 public:
-	afx_msg void OnUpdateCheck3(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateCheck3(CCmdUI* const pCmdUI);
 	afx_msg void OnClickClrDefault();
 	afx_msg void OnClickClrFace();
 	afx_msg void OnClickClrOutline();
-	afx_msg void OnCustomDrawBtns(NMHDR *pNMHDR, LRESULT *pResult);
+	afx_msg void OnCustomDrawBtns(NMHDR * const pNMHDR, LRESULT * const pResult);
 	afx_msg void OnUseTimeTooltipClicked();
 	afx_msg void OnUsePreview();
 	afx_msg void OnUseWin7TaskBar();
-	afx_msg void OnUpdateThemeBrightness(CCmdUI* pCmdUI);
-	afx_msg void OnUpdateThemeRed(CCmdUI* pCmdUI);
-	afx_msg void OnUpdateThemeGreen(CCmdUI* pCmdUI);
-	afx_msg void OnUpdateThemeBlue(CCmdUI* pCmdUI);
-	afx_msg void OnHScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar);
+	afx_msg void OnUpdateThemeBrightness(CCmdUI* const pCmdUI);
+	afx_msg void OnUpdateThemeRed(CCmdUI* const pCmdUI);
+	afx_msg void OnUpdateThemeGreen(CCmdUI* const pCmdUI);
+	afx_msg void OnUpdateThemeBlue(CCmdUI* const pCmdUI);
+	afx_msg void OnHScroll(const UINT nSBCode, const UINT nPos, CScrollBar* const pScrollBar);
 	afx_msg void OnThemeChange();
 };

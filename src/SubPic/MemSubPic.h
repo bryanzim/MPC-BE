@@ -55,19 +55,19 @@ protected:
 	SubPicDesc m_spd;
 
 public:
-	CMemSubPic(SubPicDesc& spd);
+	explicit CMemSubPic(SubPicDesc& spd);
 	virtual ~CMemSubPic();
 
 	// ISubPic
 protected:
 	STDMETHODIMP_(void*) GetObject() override; // returns SubPicDesc*
 public:
-	STDMETHODIMP GetDesc(SubPicDesc& spd) override;
-	STDMETHODIMP CopyTo(ISubPic* pSubPic) override;
-	STDMETHODIMP ClearDirtyRect() override;
-	STDMETHODIMP Lock(SubPicDesc& spd) override;
-	STDMETHODIMP Unlock(RECT* pDirtyRect) override;
-	STDMETHODIMP AlphaBlt(RECT* pSrc, RECT* pDst, SubPicDesc* pTarget) override;
+	[[nodiscard]] STDMETHODIMP GetDesc(SubPicDesc& spd)override;
+	[[nodiscard]] STDMETHODIMP CopyTo(ISubPic* const pSubPic)override;
+	[[nodiscard]] STDMETHODIMP ClearDirtyRect()override;
+	[[nodiscard]] STDMETHODIMP Lock(SubPicDesc& spd)override;
+	[[nodiscard]] STDMETHODIMP Unlock(RECT* const pDirtyRect)override;
+	[[nodiscard]] STDMETHODIMP AlphaBlt(RECT* const pSrc, RECT* const pDst, SubPicDesc* const pTarget)override;
 };
 
 // CMemSubPicAllocator
@@ -79,8 +79,8 @@ protected:
 	CSize m_maxsize;
 
 	// CSubPicAllocatorImpl
-	bool Alloc(bool fStatic, ISubPic** ppSubPic) override;
+	[[nodiscard]] bool Alloc(const bool fStatic, ISubPic** const ppSubPic)override;
 
 public:
-	CMemSubPicAllocator(SIZE maxsize);
+	explicit CMemSubPicAllocator(const SIZE maxsize);
 };

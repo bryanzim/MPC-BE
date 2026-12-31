@@ -41,18 +41,18 @@
 class __declspec(uuid("93230DD0-7B3C-4efb-AFBB-DC380FEC9E6B"))
 	CAVI2AC3Filter : public CTransformFilter
 {
-	bool CheckAC3(const CMediaType* pmt);
-	bool CheckDTS(const CMediaType* pmt);
-	bool CheckWAVEAC3(const CMediaType* pmt);
-	bool CheckWAVEDTS(const CMediaType* pmt);
+	[[nodiscard]] bool CheckAC3(const CMediaType* const pmt);
+	[[nodiscard]] bool CheckDTS(const CMediaType* const pmt);
+	[[nodiscard]] bool CheckWAVEAC3(const CMediaType* const pmt);
+	[[nodiscard]] bool CheckWAVEDTS(const CMediaType* const pmt);
 
 public:
-	CAVI2AC3Filter(LPUNKNOWN lpunk, HRESULT* phr);
+	CAVI2AC3Filter(const LPUNKNOWN lpunk, HRESULT* const phr);
 	virtual ~CAVI2AC3Filter();
 
-	HRESULT Transform(IMediaSample* pIn, IMediaSample* pOut);
-	HRESULT CheckInputType(const CMediaType* mtIn);
-	HRESULT CheckTransform(const CMediaType* mtIn, const CMediaType* mtOut);
-	HRESULT DecideBufferSize(IMemAllocator* pAllocator, ALLOCATOR_PROPERTIES* pProperties);
-	HRESULT GetMediaType(int iPosition, CMediaType* pMediaType);
+	[[nodiscard]] HRESULT Transform(IMediaSample* const pIn, IMediaSample* const pOut);
+	[[nodiscard]] HRESULT CheckInputType(const CMediaType* const mtIn);
+	[[nodiscard]] HRESULT CheckTransform(const CMediaType* const mtIn, const CMediaType* const mtOut);
+	[[nodiscard]] HRESULT DecideBufferSize(IMemAllocator* const pAllocator, ALLOCATOR_PROPERTIES* const pProperties);
+	[[nodiscard]] HRESULT GetMediaType(const int iPosition, CMediaType* const pMediaType);
 };

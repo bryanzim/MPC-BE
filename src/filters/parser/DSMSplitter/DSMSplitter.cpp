@@ -20,6 +20,8 @@
  */
 
 #include "stdafx.h"
+#include <cstddef>
+
 #include "DSMSplitter.h"
 #include "DSUtil/DSUtil.h"
 
@@ -33,8 +35,8 @@ const AMOVIESETUP_MEDIATYPE sudPinTypesIn[] = {
 };
 
 const AMOVIESETUP_PIN sudpPins[] = {
-	{(LPWSTR)L"Input", FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn), sudPinTypesIn},
-	{(LPWSTR)L"Output", FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, 0, nullptr}
+	{const_cast<LPWSTR>(L"Input"), FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn), sudPinTypesIn},
+	{const_cast<LPWSTR>(L"Output"), FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, 0, nullptr}
 };
 
 const AMOVIESETUP_FILTER sudFilter[] = {
@@ -47,10 +49,9 @@ CFactoryTemplate g_Templates[] = {
 	{sudFilter[1].strName, sudFilter[1].clsID, CreateInstance<CDSMSourceFilter>, nullptr, &sudFilter[1]},
 };
 
-int g_cTemplates = std::size(g_Templates);
+int g_cTemplates{ static_cast<int>(std::size(g_Templates)) };
 
-STDAPI DllRegisterServer()
-{
+STDAPI DllRegisterServer() {
 	CString str;
 	str.Format(L"0,%d,,%%0%dI64x", DSMSW_SIZE, DSMSW_SIZE*2);
 	str.Format(CString(str), DSMSW);
@@ -63,8 +64,7 @@ STDAPI DllRegisterServer()
 	return AMovieDllRegisterServer2(TRUE);
 }
 
-STDAPI DllUnregisterServer()
-{
+STDAPI DllUnregisterServer() {
 	UnRegisterSourceFilter(MEDIASUBTYPE_DirectShowMedia);
 
 	return AMovieDllRegisterServer2(FALSE);
@@ -80,8 +80,8 @@ CFilterApp theApp;
 // CDSMSplitterFilter
 //
 
-CDSMSplitterFilter::CDSMSplitterFilter(LPUNKNOWN pUnk, HRESULT* phr)
-	: CBaseSplitterFilter(L"CDSMSplitterFilter", pUnk, phr, __uuidof(this))
+CDSMSplitterFilter::CDSMSplitterFilter(const LPUNKNOWN pUnk, HRESULT* const phr)
+	: CBaseSplitterFilter{L"CDSMSplitterFilter", pUnk, phr, __uuidof(this)}
 {
 }
 
@@ -89,15 +89,14 @@ CDSMSplitterFilter::~CDSMSplitterFilter()
 {
 }
 
-STDMETHODIMP CDSMSplitterFilter::QueryFilterInfo(FILTER_INFO* pInfo)
-{
+[[nodiscard]] STDMETHODIMP CDSMSplitterFilter::QueryFilterInfo(FILTER_INFO* const pInfo){
 	CheckPointer(pInfo, E_POINTER);
 	ValidateReadWritePtr(pInfo, sizeof(FILTER_INFO));
 
-	if (m_pName && m_pName[0]==L'M' && m_pName[1]==L'P' && m_pName[2]==L'C') {
-		(void)StringCchCopyW(pInfo->achName, NUMELMS(pInfo->achName), m_pName);
+	if (m_pName && (m_pName[0]==L'M') && (m_pName[1]==L'P') && (m_pName[2]==L'C')) {
+		static_cast<void>(StringCchCopyW(pInfo->achName, NUMELMS(pInfo->achName), m_pName));
 	} else {
-		wcscpy_s(pInfo->achName, DSMSourceName);
+		::wcscpy_s(pInfo->achName, DSMSourceName);
 	}
 	pInfo->pGraph = m_pGraph;
 	if (m_pGraph) {
@@ -107,11 +106,10 @@ STDMETHODIMP CDSMSplitterFilter::QueryFilterInfo(FILTER_INFO* pInfo)
 	return S_OK;
 }
 
-HRESULT CDSMSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
-{
+[[nodiscard]] HRESULT CDSMSplitterFilter::CreateOutputs(IAsyncReader* const pAsyncReader){
 	CheckPointer(pAsyncReader, E_POINTER);
 
-	HRESULT hr = E_FAIL;
+	HRESULT hr{ static_cast<HRESULT>(E_FAIL) };
 
 	m_pFile.reset(DNew CDSMSplitterFile(pAsyncReader, hr, *this, *this));
 	if (!m_pFile) {
@@ -135,9 +133,9 @@ HRESULT CDSMSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 	std::sort(ids.begin(), ids.end());
 
-	for (size_t i = 0; i < ids.size(); i++) {
-		BYTE id = ids[i];
-		CMediaType& mt = m_pFile->m_mts[id];
+	for (std::size_t i{ 0U }; i < ids.size(); ++i) {
+		const BYTE id{ static_cast<BYTE>(ids[i]) };
+		CMediaType& mt{ m_pFile->m_mts[id] };
 
 		CStringW name, lang;
 		name.Format(L"Output %02d", id);
@@ -145,7 +143,7 @@ HRESULT CDSMSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 		std::vector<CMediaType> mts;
 		mts.push_back(mt);
 
-		std::unique_ptr<CBaseSplitterOutputPin> pPinOut(DNew CBaseSplitterOutputPin(mts, name, this, this, &hr));
+		std::unique_ptr<CBaseSplitterOutputPin> pPinOut{DNew CBaseSplitterOutputPin(mts, name, this, this, &hr)};
 
 		name.Empty();
 
@@ -155,9 +153,9 @@ HRESULT CDSMSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 			if (key == "NAME") {
 				name = value;
 			}
-			if (key == "LANG") if ((lang = ISO6392ToLanguage(CStringA(value))).IsEmpty()) {
+			if (key == "LANG") { if ((lang = ISO6392ToLanguage(CStringA(value))).IsEmpty()) {
 					lang = value;
-				}
+				} }
 		}
 
 		if (!name.IsEmpty() || !lang.IsEmpty()) {
@@ -178,34 +176,31 @@ HRESULT CDSMSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 		SetProperty(CStringW(key), value);
 	}
 
-	for (size_t i = 0; i < m_resources.size(); i++) {
-		const CDSMResource& r = m_resources[i];
-		if (r.mime == L"application/x-truetype-font" ||
-				r.mime == L"application/x-font-ttf" ||
-				r.mime == L"application/vnd.ms-opentype") {
+	for (std::size_t i{ 0U }; i < m_resources.size(); ++i) {
+		const CDSMResource& r{ m_resources[i] };
+		if ((r.mime == L"application/x-truetype-font") ||
+				(r.mime == L"application/x-font-ttf") ||
+				(r.mime == L"application/vnd.ms-opentype")) {
 			m_fontinst.InstallFontMemory(r.data.data(), r.data.size());
 		}
 	}
 
-	return m_pOutputs.size() > 0 ? S_OK : E_FAIL;
+	return m_pOutputs.size() > 0U ? S_OK : E_FAIL;
 }
 
-bool CDSMSplitterFilter::DemuxInit()
-{
-	SetThreadName((DWORD)-1, "CDSMSplitterFilter");
+[[nodiscard]] bool CDSMSplitterFilter::DemuxInit() {
+	SetThreadName(static_cast<DWORD>(-1), "CDSMSplitterFilter");
 	return true;
 }
 
-void CDSMSplitterFilter::DemuxSeek(REFERENCE_TIME rt)
-{
+void CDSMSplitterFilter::DemuxSeek(const REFERENCE_TIME rt) {
 	m_pFile->Seek(m_pFile->FindSyncPoint(rt));
 }
 
-bool CDSMSplitterFilter::DemuxLoop()
-{
-	HRESULT hr = S_OK;
+[[nodiscard]] bool CDSMSplitterFilter::DemuxLoop() {
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
-	while (SUCCEEDED(hr) && !CheckRequest(nullptr) && m_pFile->GetRemaining()) {
+	while (SUCCEEDED(hr) && !CheckRequest(nullptr) && (m_pFile->GetRemaining())) {
 		dsmp_t type;
 		UINT64 len;
 
@@ -213,10 +208,10 @@ bool CDSMSplitterFilter::DemuxLoop()
 			continue;
 		}
 
-		__int64 pos = m_pFile->GetPos();
+		const __int64 pos{ static_cast<__int64>(m_pFile->GetPos()) };
 
 		if (type == DSMP_SAMPLE) {
-			std::unique_ptr<CPacket> p(DNew CPacket());
+			std::unique_ptr<CPacket> p{DNew CPacket()};
 			if (m_pFile->Read(len, p.get())) {
 				if (p->rtStart != INVALID_TIME) {
 					p->rtStart -= m_pFile->m_rtFirst;
@@ -235,15 +230,13 @@ bool CDSMSplitterFilter::DemuxLoop()
 
 // IKeyFrameInfo
 
-STDMETHODIMP CDSMSplitterFilter::GetKeyFrameCount(UINT& nKFs)
-{
+[[nodiscard]] STDMETHODIMP CDSMSplitterFilter::GetKeyFrameCount(UINT& nKFs) {
 	CheckPointer(m_pFile, E_UNEXPECTED);
 	nKFs = m_pFile->m_sps.size();
 	return S_OK;
 }
 
-STDMETHODIMP CDSMSplitterFilter::GetKeyFrames(const GUID* pFormat, REFERENCE_TIME* pKFs, UINT& nKFs)
-{
+[[nodiscard]] STDMETHODIMP CDSMSplitterFilter::GetKeyFrames(const GUID* const pFormat, REFERENCE_TIME* const pKFs, UINT& nKFs){
 	CheckPointer(pFormat, E_POINTER);
 	CheckPointer(pKFs, E_POINTER);
 	CheckPointer(m_pFile, E_UNEXPECTED);
@@ -253,7 +246,7 @@ STDMETHODIMP CDSMSplitterFilter::GetKeyFrames(const GUID* pFormat, REFERENCE_TIM
 	}
 
 	// these aren't really the keyframes, but quicky accessable points in the stream
-	for (nKFs = 0; nKFs < m_pFile->m_sps.size(); nKFs++) {
+	for (nKFs = 0; nKFs < m_pFile->m_sps.size(); ++nKFs) {
 		pKFs[nKFs] = m_pFile->m_sps[nKFs].rt;
 	}
 
@@ -264,8 +257,8 @@ STDMETHODIMP CDSMSplitterFilter::GetKeyFrames(const GUID* pFormat, REFERENCE_TIM
 // CDSMSourceFilter
 //
 
-CDSMSourceFilter::CDSMSourceFilter(LPUNKNOWN pUnk, HRESULT* phr)
-	: CDSMSplitterFilter(pUnk, phr)
+CDSMSourceFilter::CDSMSourceFilter(const LPUNKNOWN pUnk, HRESULT* const phr)
+	: CDSMSplitterFilter{pUnk, phr}
 {
 	m_clsid = __uuidof(this);
 	m_pInput.reset();

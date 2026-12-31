@@ -19,6 +19,9 @@
  */
 
 #include "stdafx.h"
+#include <cmath>
+#include <cstdint>
+
 #include "AudioHelper.h"
 #include <MMReg.h>
 #include "DSUtil/Utils.h"
@@ -26,11 +29,10 @@
 
 // CBassRedirect
 
-void CBassRedirect::CalcAB()
-{
+void CBassRedirect::CalcAB() {
 	if (m_samplerate > 0) {
-		double Fc = (double)m_cutoff_freq / m_samplerate;
-		float X = exp(-2.0 * M_PI * Fc);
+		const double Fc{ static_cast<double>(static_cast<double>(m_cutoff_freq) / m_samplerate) };
+		const float X{ static_cast<float>(std::exp(-2.0 * M_PI * Fc)) };
 		A = 1.0f - X;
 		B = X;
 	}
@@ -41,8 +43,8 @@ void CBassRedirect::CalcAB()
 #define LOWPASSPROCESS(fmt) \
 void CBassRedirect::Process_##fmt(fmt##_t* p, const int samples) \
 { \
-    for (int i = 0; i < samples; i++) { \
-        float sample = 0.5 * (SAMPLE_##fmt##_to_float(p[0]) + SAMPLE_##fmt##_to_float(p[1])); \
+    for (int i{ 0 }; i < samples; ++i) { \
+        const float sample{ static_cast<float>(0.5 * (SAMPLE_##fmt##_to_float(p[0]) + SAMPLE_##fmt##_to_float(p[1]))) }; \
         m_sample = sample * A + m_sample * B; \
         p[m_lfepos] = SAMPLE_float_to_##fmt(m_sample); \
         p += m_chanels; \
@@ -56,35 +58,33 @@ LOWPASSPROCESS(int32)
 LOWPASSPROCESS(float)
 LOWPASSPROCESS(double)
 
-void CBassRedirect::Process_int24(BYTE* p, const int samples)
-{
-	for (int i = 0; i < samples; i++) {
-		int32_t L = (uint32_t)p[0] << 8 | (uint32_t)p[1] << 16 | p[2] << 24;
-		int32_t R = (uint32_t)p[3] << 8 | (uint32_t)p[4] << 16 | p[5] << 24;
+void CBassRedirect::Process_int24(BYTE* const p, const int samples){
+	BYTE* pPtr{ p };
+	for (int i{ 0 }; i < samples; ++i) {
+		const std::int32_t L{ static_cast<std::int32_t>(static_cast<std::uint32_t>(pPtr[0]) << 8 | static_cast<std::uint32_t>(pPtr[1]) << 16 | pPtr[2] << 24) };
+		const std::int32_t R{ static_cast<std::int32_t>(static_cast<std::uint32_t>(pPtr[3]) << 8 | static_cast<std::uint32_t>(pPtr[4]) << 16 | pPtr[5] << 24) };
 
-		float sample = 0.5 * (SAMPLE_int32_to_float(L) + SAMPLE_int32_to_float(R));
+		const float sample{ static_cast<float>(0.5 * (SAMPLE_int32_to_float(L) + SAMPLE_int32_to_float(R))) };
 		m_sample = sample * A + m_sample * B;
 
-		int32_t LFE = SAMPLE_float_to_int32(m_sample);
-		BYTE* pLFE = (BYTE*)&LFE;
-		p[3*m_lfepos] = pLFE[1];
-		p[3*m_lfepos + 1] = pLFE[2];
-		p[3*m_lfepos + 2] = pLFE[3];
+		std::int32_t LFE{ static_cast<std::int32_t>(SAMPLE_float_to_int32(m_sample)) };
+		BYTE* const pLFE{ reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&LFE))) };
+		pPtr[3*m_lfepos] = pLFE[1];
+		pPtr[3*m_lfepos + 1] = pLFE[2];
+		pPtr[3*m_lfepos + 2] = pLFE[3];
 
-		p += m_chanels * 3;
+		pPtr += m_chanels * 3;
 	}
 }
 
-void CBassRedirect::SetOptions(int cutoff_freq)
-{
+void CBassRedirect::SetOptions(const int cutoff_freq) {
 	if (cutoff_freq != m_cutoff_freq) {
 		m_cutoff_freq = cutoff_freq;
 		CalcAB();
 	}
 }
 
-void CBassRedirect::UpdateInput(SampleFormat sf, uint32_t layout, int samplerate)
-{
+void CBassRedirect::UpdateInput(const SampleFormat sf, const std::uint32_t layout, const int samplerate) {
 	m_sf = sf;
 
 	if (layout != m_layout) {
@@ -100,27 +100,26 @@ void CBassRedirect::UpdateInput(SampleFormat sf, uint32_t layout, int samplerate
 	}
 }
 
-void CBassRedirect::Process(BYTE* p, const int samples)
-{
+void CBassRedirect::Process(BYTE* const p, const int samples){
 	if (CHL_CONTAINS_ALL(m_layout, SPEAKER_FRONT_LEFT|SPEAKER_FRONT_RIGHT|SPEAKER_LOW_FREQUENCY)) {
 		switch (m_sf) {
 		case SAMPLE_FMT_U8:
-			Process_uint8((uint8_t*)p, samples);
+			Process_uint8(reinterpret_cast<std::uint8_t*>(const_cast<void*>(static_cast<const void*>(p))), samples);
 			break;
 		case SAMPLE_FMT_S16:
-			Process_int16((int16_t*)p, samples);
+			Process_int16(reinterpret_cast<std::int16_t*>(const_cast<void*>(static_cast<const void*>(p))), samples);
 			break;
 		case SAMPLE_FMT_S24:
 			Process_int24(p, samples);
 			break;
 		case SAMPLE_FMT_S32:
-			Process_int32((int32_t*)p, samples);
+			Process_int32(reinterpret_cast<std::int32_t*>(const_cast<void*>(static_cast<const void*>(p))), samples);
 			break;
 		case SAMPLE_FMT_FLT:
-			Process_float((float*)p, samples);
+			Process_float(reinterpret_cast<float*>(const_cast<void*>(static_cast<const void*>(p))), samples);
 			break;
 		case SAMPLE_FMT_DBL:
-			Process_double((double*)p, samples);
+			Process_double(reinterpret_cast<double*>(const_cast<void*>(static_cast<const void*>(p))), samples);
 			break;
 		}
 	}

@@ -46,8 +46,7 @@ CRegisterCopyDataApp theApp;
 
 // CRegisterCopyDataApp initialization
 
-BOOL CRegisterCopyDataApp::InitInstance()
-{
+[[nodiscard]] BOOL CRegisterCopyDataApp::InitInstance() {
 	AfxEnableControlContainer();
 
 	// Standard initialization
@@ -57,7 +56,7 @@ BOOL CRegisterCopyDataApp::InitInstance()
 
 	CRegisterCopyDataDlg dlg;
 	m_pMainWnd = &dlg;
-	INT_PTR nResponse = dlg.DoModal();
+	const INT_PTR nResponse{ dlg.DoModal() };
 
 	if (nResponse == IDOK) {
 		// TODO: Place code here to handle when the dialog is

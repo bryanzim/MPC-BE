@@ -39,17 +39,17 @@ namespace ColorConvert {
 
 	class Converter {
 	public:
-		void Set(ColorSpace cs, ConvertType type);
+		void Set(const ColorSpace cs, const ConvertType type);
 
-		DWORD YCrCbToRGB(BYTE A, BYTE Y, BYTE Cr, BYTE Cb) const;
+		[[nodiscard]] DWORD YCrCbToRGB(const BYTE A, const BYTE Y, const BYTE Cr, const BYTE Cb) const;
 
 	private:
 		std::array<double, 256> m_ry, m_gy, m_by;
 		std::array<double, 256> m_rv, m_gu, m_gv, m_bu;
-		double m_rgb_low = 0.0;
-		double m_rgb_high = 255.0;
+		double m_rgb_low{ 0.0 };
+		double m_rgb_high{ 255.0 };
 
-		ColorSpace m_cs = ColorSpace::Unknown;
-		ConvertType m_type = ConvertType::TV_2_TV;
+		ColorSpace m_cs{ ColorSpace::Unknown };
+		ConvertType m_type{ ConvertType::TV_2_TV };
 	};
 } // namespace ColorConvert

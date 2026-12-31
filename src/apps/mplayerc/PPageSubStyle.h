@@ -21,6 +21,8 @@
 
 #pragma once
 
+#include <array>
+
 #include "PPageBase.h"
 #include "Subtitles/STS.h"
 
@@ -34,17 +36,16 @@ private:
 	CString m_title;
 	STSStyle* m_stss;
 	STSStyle m_stss_init;
-	BOOL m_bUseDefaultStyle = TRUE;
+	BOOL m_bUseDefaultStyle{ static_cast<BOOL>(TRUE) };
 
-	void AskColor(int i);
+	void AskColor(const int i);
 
 public:
-	CPPageSubStyle();
+	explicit CPPageSubStyle();
 	virtual ~CPPageSubStyle();
 
-	void InitSubStyle(CString title, STSStyle* stss);
-	void GetSubStyle(STSStyle* stss) {
-		stss = m_stss;
+	void InitSubStyle(const CString title, STSStyle* const stss);
+	void GetSubStyle([[maybe_unused]] STSStyle* const stss) const {
 	}
 
 	enum { IDD = IDD_PPAGESUBSTYLE };
@@ -56,10 +57,10 @@ public:
 	CSpinButtonCtrl m_scalexspin;
 	CIntEdit m_scaley;
 	CSpinButtonCtrl m_scaleyspin;
-	int m_borderstyle = 0;
+	int m_borderstyle{ 0 };
 	CFloatEdit m_borderwidth;
 	CFloatEdit m_shadowdepth;
-	int m_screenalignment = 0;
+	int m_screenalignment{ 0 };
 	CIntEdit m_marginleft;
 	CIntEdit m_marginright;
 	CIntEdit m_margintop;
@@ -68,15 +69,15 @@ public:
 	CSpinButtonCtrl m_marginrightspin;
 	CSpinButtonCtrl m_margintopspin;
 	CSpinButtonCtrl m_marginbottomspin;
-	int m_alpha[4];
-	CSliderCtrl m_alphasliders[4];
-	BOOL m_linkalphasliders = FALSE;
-	BOOL m_relativeTo = FALSE;
+	std::array<int, 4U> m_alpha{};
+	std::array<CSliderCtrl, 4U> m_alphasliders;
+	BOOL m_linkalphasliders{ static_cast<BOOL>(FALSE) };
+	BOOL m_relativeTo{ static_cast<BOOL>(FALSE) };
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL OnInitDialog();
-	virtual BOOL OnApply();
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL OnInitDialog();
+	[[nodiscard]] virtual BOOL OnApply();
 
 	DECLARE_MESSAGE_MAP()
 	afx_msg void OnBnClickedButton1();
@@ -86,8 +87,8 @@ protected:
 	afx_msg void OnStnClickedColoroutl();
 	afx_msg void OnStnClickedColorshad();
 	afx_msg void OnBnClickedCheck1();
-	afx_msg void OnCustomDrawBtns(NMHDR *pNMHDR, LRESULT *pResult);
-	afx_msg void OnHScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar);
+	afx_msg void OnCustomDrawBtns(NMHDR * const pNMHDR, LRESULT * const pResult);
+	afx_msg void OnHScroll(const UINT nSBCode, const UINT nPos, CScrollBar* const pScrollBar);
 
 	void Init();
 

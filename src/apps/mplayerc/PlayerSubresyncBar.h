@@ -21,6 +21,9 @@
 
 #pragma once
 
+#include <cstddef>
+
+
 #include <afxcview.h>
 #include "PlayerBar.h"
 #include "PlayerListCtrl.h"
@@ -41,12 +44,12 @@ private:
 	CPlayerListCtrl m_list;
 	CFont m_font;
 
-	CCritSec* m_pSubLock = nullptr;
+	CCritSec* m_pSubLock{ nullptr };
 	CComPtr<ISubStream> m_pSubStream;
-	double m_fps = 0.0;
+	double m_fps{ 0.0 };
 
-	int m_lastSegment = -1;
-	REFERENCE_TIME m_rt = 0;
+	int m_lastSegment{ -1 };
+	REFERENCE_TIME m_rt{ 0 };
 
 	enum {
 		// TEXTSUB
@@ -72,9 +75,9 @@ private:
 		VOBSUB,
 		TEXTSUB
 	};
-	int m_mode = 0;
+	int m_mode{ 0 };
 
-	bool m_fUnlink = false;
+	bool m_fUnlink{ false };
 
 	struct SubTime {
 		int orgstart, newstart, orgend, newend;
@@ -84,8 +87,8 @@ private:
 	//  CRenderedTextSubtitle m_sts;
 	CSimpleTextSubtitle m_sts;
 
-	int GetStartTime(int iItem), GetEndTime(int iItem);
-	void FormatTime(int iItem, WCHAR* buff, size_t buffLen, int time /* 0:start, 1:newstart, 2:preview */, bool fEnd);
+	[[nodiscard]] int GetStartTime(const int iItem), GetEndTime(const int iItem);
+	void FormatTime(const int iItem, WCHAR* const buff, const std::size_t buffLen, const int time /* 0:start, 1:newstart, 2:preview */, const bool fEnd) const;
 
 	void UpdatePreview(), UpdateStrings();
 
@@ -97,57 +100,57 @@ private:
 		TSEP  = 0x80000000
 	};
 
-	void SetSTS0(int& start, int end, int ti0);
-	void SetSTS1(int& start, int end, int ti0, double m, int i0);
+	void SetSTS0(int& start, const int end, const int ti0);
+	void SetSTS1(int& start, const int end, const int ti0, const double m, const int i0);
 
-	void GetCheck(int iItem, bool& fStartMod, bool& fEndMod, bool& fStartAdj, bool& fEndAdj);
-	void SetCheck(int iItem, bool fStart, bool fEnd);
+	void GetCheck(const int iItem, bool& fStartMod, bool& fEndMod, bool& fStartAdj, bool& fEndAdj) const;
+	void SetCheck(const int iItem, const bool fStart, const bool fEnd);
 
-	bool ModStart(int iItem, int t, bool fReset = false);
-	bool ModEnd(int iItem, int t, bool fReset = false);
+	[[nodiscard]] bool ModStart(const int iItem, const int t, const bool fReset = false);
+	[[nodiscard]] bool ModEnd(const int iItem, const int t, const bool fReset = false);
 
 public:
-	CPlayerSubresyncBar(CMainFrame* pMainFrame);
+	explicit CPlayerSubresyncBar(CMainFrame* const pMainFrame);
 	virtual ~CPlayerSubresyncBar();
 
-	BOOL Create(CWnd* pParentWnd, UINT defDockBarID, CCritSec* pSubLock);
+	[[nodiscard]] BOOL Create(CWnd* const pParentWnd, const UINT defDockBarID, CCritSec* const pSubLock);
 
 	virtual void ReloadTranslatableResources();
 
-	void SetTime(REFERENCE_TIME rt);
-	void SetFPS(double fps);
+	void SetTime(const REFERENCE_TIME rt);
+	void SetFPS(const double fps);
 
-	void SetSubtitle(ISubStream* pSubStream, double fps);
+	void SetSubtitle(ISubStream* const pSubStream, const double fps);
 	void ReloadSubtitle();
 	void ResetSubtitle();
 	void SaveSubtitle();
 
-	int FindNearestSub(REFERENCE_TIME& rtPos, bool bForward);
-	bool ShiftSubtitle(int nItem, long lValue, REFERENCE_TIME& rtPos);
-	bool SaveToDisk();
+	[[nodiscard]] int FindNearestSub(REFERENCE_TIME& rtPos, const bool bForward) const;
+	[[nodiscard]] bool ShiftSubtitle(const int nItem, const long lValue, REFERENCE_TIME& rtPos);
+	[[nodiscard]] bool SaveToDisk();
 
 	// Re-applies or strips the dark theme on the list to match the current "Use dark theme" state.
 	// The list is themed once in Create; without this it stays dark (dark header/border/background,
 	// light rows) after the theme is toggled off. Called from the Interface page's toggle handler.
 	void RefreshListDarkTheme();
-	void RefreshDarkTheme() override { __super::RefreshDarkTheme(); RefreshListDarkTheme(); }
+	void RefreshDarkTheme()override   { __super::RefreshDarkTheme(); RefreshListDarkTheme(); }
 
 
 protected:
-	virtual BOOL PreCreateWindow(CREATESTRUCT& cs);
-	virtual BOOL PreTranslateMessage(MSG* pMsg);
+	[[nodiscard]] virtual BOOL PreCreateWindow(CREATESTRUCT& cs);
+	[[nodiscard]] virtual BOOL PreTranslateMessage(MSG* const pMsg);
 
-	bool IsShortCut(const MSG* pMsg);
+	[[nodiscard]] bool IsShortCut(const MSG* const pMsg);
 
 	DECLARE_MESSAGE_MAP()
 
 public:
-	afx_msg void OnSize(UINT nType, int cx, int cy);
-	afx_msg void OnBeginlabeleditList(NMHDR* pNMHDR, LRESULT* pResult);
-	afx_msg void OnDolabeleditList(NMHDR* pNMHDR, LRESULT* pResult);
-	afx_msg void OnEndlabeleditList(NMHDR* pNMHDR, LRESULT* pResult);
-	afx_msg void OnRclickList(NMHDR* pNMHDR, LRESULT* pResult);
-	afx_msg void OnNMDblclkList(NMHDR* pNMHDR, LRESULT* pResult);
-	afx_msg void OnLvnKeydownList(NMHDR* pNMHDR, LRESULT* pResult);
-	afx_msg void OnCustomdrawList(NMHDR* pNMHDR, LRESULT* pResult);
+	afx_msg void OnSize(const UINT nType, const int cx, const int cy);
+	afx_msg void OnBeginlabeleditList(NMHDR* const pNMHDR, LRESULT* const pResult);
+	afx_msg void OnDolabeleditList(NMHDR* const pNMHDR, LRESULT* const pResult);
+	afx_msg void OnEndlabeleditList(NMHDR* const pNMHDR, LRESULT* const pResult);
+	afx_msg void OnRclickList(NMHDR* const pNMHDR, LRESULT* const pResult);
+	afx_msg void OnNMDblclkList(NMHDR* const pNMHDR, LRESULT* const pResult);
+	afx_msg void OnLvnKeydownList(NMHDR* const pNMHDR, LRESULT* const pResult);
+	afx_msg void OnCustomdrawList(NMHDR* const pNMHDR, LRESULT* const pResult);
 };

@@ -24,17 +24,16 @@
 
 extern "C" {
 	// hack to avoid error "unresolved external symbol" when linking
-	void __mingw_raise_matherr(int typ, const char *name, double a1, double a2, double rslt) {}
+	void __mingw_raise_matherr([[maybe_unused]] const int typ, [[maybe_unused]] const char * const name, [[maybe_unused]] const double a1, [[maybe_unused]] const double a2, [[maybe_unused]] const double rslt) {}
 }
 
-extern "C" BOOL WINAPI DllEntryPoint(HINSTANCE, ULONG, LPVOID);
+extern "C" BOOL WINAPI DllEntryPoint(const HINSTANCE hInstance, const ULONG ulReason, const LPVOID pv);
 
 CFilterApp::CFilterApp()
 {
 }
 
-BOOL CFilterApp::InitInstance()
-{
+[[nodiscard]] BOOL CFilterApp::InitInstance() {
 	if (!__super::InitInstance()) {
 		return FALSE;
 	}
@@ -46,8 +45,7 @@ BOOL CFilterApp::InitInstance()
 	return TRUE;
 }
 
-BOOL CFilterApp::ExitInstance()
-{
+[[nodiscard]] BOOL CFilterApp::ExitInstance() {
 	DllEntryPoint(AfxGetInstanceHandle(), DLL_PROCESS_DETACH, 0);
 
 	return __super::ExitInstance();

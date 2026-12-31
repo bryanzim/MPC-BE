@@ -26,10 +26,10 @@
 #define MINDVDRATE -16.0
 #define MAXDVDRATE 16.0
 
-double GetNextRate(double rate, int step_pct = 0);
-double GetPreviousRate(double rate, int step_pct = 0);
+[[nodiscard]] double GetNextRate(const double rate, const int step_pct = 0);
+[[nodiscard]] double GetPreviousRate(const double rate, const int step_pct = 0);
 
-double GetNextDVDRate(double rate);
-double GetPreviousDVDRate(double rate);
+[[nodiscard]] double GetNextDVDRate(const double rate);
+[[nodiscard]] double GetPreviousDVDRate(const double rate);
 
-CString Rate2String(double rate);
+[[nodiscard]] CString Rate2String(const double rate);

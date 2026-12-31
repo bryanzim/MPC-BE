@@ -56,7 +56,7 @@ class CTreePropSheetTreeCtrl : public CTreeCtrl
 	DECLARE_DYNAMIC(CTreePropSheetTreeCtrl)
 
 public:
-	CTreePropSheetTreeCtrl();
+	explicit CTreePropSheetTreeCtrl();
 	virtual ~CTreePropSheetTreeCtrl();
 
 protected:
@@ -71,7 +71,7 @@ class CPPageSheet : public TreePropSheet::CTreePropSheet
 	DECLARE_DYNAMIC(CPPageSheet)
 
 private:
-	bool m_bLockPage = false;
+	bool m_bLockPage{ false };
 
 	CPPagePlayer          m_player;
 	CPPageFormats         m_formats;
@@ -100,18 +100,18 @@ private:
 	CPPageFiltersPriority m_filterspriority;
 	CPPageMisc            m_misc;
 
-	CTreeCtrl* CreatePageTreeObject();
+	[[nodiscard]] CTreeCtrl* CreatePageTreeObject();
 
 public:
-	CPPageSheet(LPCWSTR pszCaption, CWnd* pParentWnd, UINT idPage = 0);
+	CPPageSheet(const LPCWSTR pszCaption, CWnd* const pParentWnd, const UINT idPage = 0U);
 	virtual ~CPPageSheet();
-	afx_msg void OnContextMenu(CWnd *pWnd, CPoint point);
+	afx_msg void OnContextMenu(CWnd * const pWnd, const CPoint point);
 
-	void LockPage() {m_bLockPage = true;};
+	void LockPage() noexcept {m_bLockPage = true;};
 protected:
 	DECLARE_MESSAGE_MAP()
 public:
 	virtual BOOL OnInitDialog();
-	afx_msg HBRUSH OnCtlColor(CDC* pDC, CWnd* pWnd, UINT nCtlColor);
-	afx_msg BOOL OnEraseBkgnd(CDC* pDC);
+	afx_msg HBRUSH OnCtlColor(CDC* const pDC, CWnd* const pWnd, const UINT nCtlColor);
+	afx_msg BOOL OnEraseBkgnd(CDC* const pDC);
 };

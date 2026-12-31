@@ -24,7 +24,7 @@
 #include <afxwin.h>
 #include <ExtLib/compat/ResizableLib/ResizableDialog.h>
 
-CString GetMediaTypeName(const GUID& guid);
+[[nodiscard]] CString GetMediaTypeName(const GUID& guid);
 
 // CSelectMediaType dialog
 
@@ -36,7 +36,7 @@ private:
 	const std::vector<GUID>& m_guids;
 
 public:
-	CSelectMediaType(const std::vector<GUID>& guids, GUID guid, CWnd* pParent = nullptr);
+	CSelectMediaType(const std::vector<GUID>& guids, const GUID guid, CWnd* const pParent = nullptr);
 	virtual ~CSelectMediaType();
 
 	GUID m_guid;
@@ -46,12 +46,12 @@ public:
 	CComboBox m_guidsctrl;
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL OnInitDialog();
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL OnInitDialog();
 	virtual void OnOK();
 
 	DECLARE_MESSAGE_MAP()
 public:
 	afx_msg void OnCbnEditchangeCombo1();
-	afx_msg void OnUpdateOK(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateOK(CCmdUI* const pCmdUI);
 };

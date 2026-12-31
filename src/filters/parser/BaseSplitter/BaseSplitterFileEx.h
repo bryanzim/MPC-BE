@@ -21,6 +21,10 @@
 
 #pragma once
 
+#include <cstring>
+#include <cstdint>
+
+
 #include "BaseSplitterFile.h"
 #include "DSUtil/Mpeg2Def.h"
 #include "DSUtil/SimpleBuffer.h"
@@ -37,10 +41,10 @@ class CBaseSplitterFileEx : public CBaseSplitterFile
 	CSimpleBuffer<BYTE> m_tmpBuffer;
 
 public:
-	CBaseSplitterFileEx(IAsyncReader* pReader, HRESULT& hr, int fmode = FM_FILE);
+	CBaseSplitterFileEx(IAsyncReader* const pReader, HRESULT& hr, const int fmode = FM_FILE);
 	~CBaseSplitterFileEx() = default;
 
-	bool NextMpegStartCode(BYTE& b, __int64 len = 65536);
+	[[nodiscard]] bool NextMpegStartCode(BYTE& b, const __int64 len = 65536);
 
 	enum mpeg_t {
 		mpegunk,
@@ -79,8 +83,8 @@ public:
 		//
 		std::vector<BYTE> data;
 
-		seqhdr() {
-			memset(&hdr, 0, sizeof(hdr));
+		explicit seqhdr() {
+			std::memset(&hdr, 0, sizeof(hdr));
 		}
 	};
 
@@ -104,11 +108,11 @@ public:
 		REFERENCE_TIME rtDuration;
 
 		bool operator == (const struct mpahdr& h) const {
-			return (sync == h.sync
-					&& version == h.version
-					&& layer == h.layer
-					&& freq == h.freq
-					&& channels == h.channels);
+			return ((sync == h.sync)
+					&& (version == h.version)
+					&& (layer == h.layer)
+					&& (freq == h.freq)
+					&& (channels == h.channels));
 		}
 	};
 
@@ -140,11 +144,11 @@ public:
 		REFERENCE_TIME rtDuration;
 
 		bool operator == (const struct aachdr& h) const {
-			return (sync == h.sync
-					&& version == h.version
-					&& profile == h.profile
-					&& freq == h.freq
-					&& channel_index == h.channel_index);
+			return ((sync == h.sync)
+					&& (version == h.version)
+					&& (profile == h.profile)
+					&& (freq == h.freq)
+					&& (channel_index == h.channel_index));
 		}
 	};
 
@@ -157,8 +161,8 @@ public:
 		REFERENCE_TIME rtDuration;
 
 		bool operator == (const struct latm_aachdr& h) const {
-			return (samplerate == h.samplerate
-					&& channels == h.channels);
+			return ((samplerate == h.samplerate)
+					&& (channels == h.channels));
 		}
 	};
 
@@ -187,11 +191,11 @@ public:
 		// the rest is unimportant for us
 
 		bool operator == (const struct ac3hdr& h) const {
-			return (frame_size == h.frame_size
-					&& fscod == h.fscod
-					&& frmsizecod == h.frmsizecod
-					&& acmod == h.acmod
-					&& lfeon == h.lfeon);
+			return ((frame_size == h.frame_size)
+					&& (fscod == h.fscod)
+					&& (frmsizecod == h.frmsizecod)
+					&& (acmod == h.acmod)
+					&& (lfeon == h.lfeon));
 		}
 	};
 
@@ -207,8 +211,8 @@ public:
 
 		bool operator == (const struct ac4hdr& h) const {
 			return (samplerate == h.samplerate)
-					&& channels == h.channels
-					&& objectCoding == h.objectCoding;
+					&& (channels == h.channels)
+					&& (objectCoding == h.objectCoding);
 		}
 
 	};
@@ -304,7 +308,7 @@ public:
 	};
 
 	struct avchdr {
-		bool bMixedMVC = false;
+		bool bMixedMVC{ false };
 	};
 
 	struct hevchdr {
@@ -331,56 +335,56 @@ public:
 	};
 
 	struct avs3_ts_hdr {
-		uint8_t bitdepth = 0;
+		std::uint8_t bitdepth{ 0U };
 	};
 
 #pragma pack(pop)
 
-	bool Read(seqhdr& h, int len, CMediaType* pmt = nullptr, bool find_sync = true);
-	bool Read(seqhdr& h, std::vector<BYTE>& buf, CMediaType* pmt = nullptr, bool find_sync = true);
-	bool Read(mpahdr& h, int len, CMediaType* pmt = nullptr, bool fAllowV25 = false, bool find_sync = false);
-	bool Read(aachdr& h, int len, CMediaType* pmt = nullptr, bool find_sync = true);
-	bool Read(latm_aachdr& h, int len, CMediaType* pmt = nullptr);
-	bool Read(ac3hdr& h, int len, CMediaType* pmt = nullptr, bool find_sync = true, bool AC3CoreOnly = true);
-	bool Read(ac4hdr& h, int len, CMediaType* pmt = nullptr, bool find_sync = false);
-	bool Read(dtshdr& h, int len, CMediaType* pmt = nullptr, bool find_sync = true);
-	bool Read(dtslbr_hdr& h, int len, CMediaType* pmt = nullptr);
-	bool Read(mlphdr& h, int len, CMediaType* pmt = nullptr, bool find_sync = false);
-	bool Read(dvdspuhdr& h, CMediaType* pmt = nullptr);
-	bool Read(svcdspuhdr& h, CMediaType* pmt = nullptr);
-	bool Read(cvdspuhdr& h, CMediaType* pmt = nullptr);
-	bool Read(ps2audhdr& h, CMediaType* pmt = nullptr);
-	bool Read(ps2subhdr& h, CMediaType* pmt = nullptr);
-	bool Read(vc1hdr& h, int len, CMediaType* pmt = nullptr);
-	bool Read(dirachdr& h, int len, CMediaType* pmt = nullptr);
+	bool Read(seqhdr& h, const int len, CMediaType* const pmt = nullptr, const bool find_sync = true);
+	bool Read(seqhdr& h, std::vector<BYTE>& buf, CMediaType* const pmt = nullptr, const bool find_sync = true);
+	bool Read(mpahdr& h, const int len, CMediaType* const pmt = nullptr, const bool fAllowV25 = false, const bool find_sync = false);
+	bool Read(aachdr& h, const int len, CMediaType* const pmt = nullptr, const bool find_sync = true);
+	[[nodiscard]] bool Read(latm_aachdr& h, const int len, CMediaType* const pmt = nullptr);
+	bool Read(ac3hdr& h, const int len, CMediaType* const pmt = nullptr, const bool find_sync = true, const bool AC3CoreOnly = true);
+	bool Read(ac4hdr& h, const int len, CMediaType* const pmt = nullptr, const bool find_sync = false);
+	bool Read(dtshdr& h, const int len, CMediaType* const pmt = nullptr, const bool find_sync = true);
+	[[nodiscard]] bool Read(dtslbr_hdr& h, const int len, CMediaType* const pmt = nullptr);
+	bool Read(mlphdr& h, const int len, CMediaType* const pmt = nullptr, const bool find_sync = false);
+	bool Read(dvdspuhdr& h, CMediaType* const pmt = nullptr);
+	bool Read(svcdspuhdr& h, CMediaType* const pmt = nullptr);
+	bool Read(cvdspuhdr& h, CMediaType* const pmt = nullptr);
+	bool Read(ps2audhdr& h, CMediaType* const pmt = nullptr);
+	bool Read(ps2subhdr& h, CMediaType* const pmt = nullptr);
+	bool Read(vc1hdr& h, const int len, CMediaType* const pmt = nullptr);
+	bool Read(dirachdr& h, const int len, CMediaType* const pmt = nullptr);
 
-	bool Read(hdmvsubhdr& h, CMediaType* pmt, LPCSTR ISO_639_codes);
-	bool Read(dvbsubhdr& h, int len, CMediaType* pmt, LPCSTR ISO_639_codes, bool bCheckFormat = true);
-	bool Read(teletextsubhdr& h, int len, CMediaType* pmt, LPCSTR ISO_639_codes, bool bCheckFormat = true);
+	bool Read(hdmvsubhdr& h, CMediaType* const pmt, const LPCSTR ISO_639_codes);
+	bool Read(dvbsubhdr& h, const int len, CMediaType* const pmt, const LPCSTR ISO_639_codes, const bool bCheckFormat = true);
+	bool Read(teletextsubhdr& h, const int len, CMediaType* const pmt, const LPCSTR ISO_639_codes, const bool bCheckFormat = true);
 
-	bool Read(avchdr& h, std::vector<BYTE>& pData, CMediaType* pmt = nullptr);
-	bool Read(avchdr& h, int len, CMediaType* pmt = nullptr);
-	bool Read(avchdr& h, int len, std::vector<BYTE>& pData, CMediaType* pmt = nullptr);
+	bool Read(avchdr& h, std::vector<BYTE>& pData, CMediaType* const pmt = nullptr);
+	bool Read(avchdr& h, const int len, CMediaType* const pmt = nullptr);
+	bool Read(avchdr& h, const int len, std::vector<BYTE>& pData, CMediaType* const pmt = nullptr);
 
-	bool Read(hevchdr& h, std::vector<BYTE>& pData, CMediaType* pmt = nullptr);
-	bool Read(hevchdr& h, int len, CMediaType* pmt = nullptr);
-	bool Read(hevchdr& h, int len, std::vector<BYTE>& pData, CMediaType* pmt = nullptr);
+	bool Read(hevchdr& h, std::vector<BYTE>& pData, CMediaType* const pmt = nullptr);
+	bool Read(hevchdr& h, const int len, CMediaType* const pmt = nullptr);
+	bool Read(hevchdr& h, const int len, std::vector<BYTE>& pData, CMediaType* const pmt = nullptr);
 
-	bool Read(vvchdr& h, std::vector<BYTE>& pData, CMediaType* pmt = nullptr);
-	bool Read(vvchdr& h, int len, CMediaType* pmt = nullptr);
-	bool Read(vvchdr& h, int len, std::vector<BYTE>& pData, CMediaType* pmt = nullptr);
+	bool Read(vvchdr& h, std::vector<BYTE>& pData, CMediaType* const pmt = nullptr);
+	bool Read(vvchdr& h, const int len, CMediaType* const pmt = nullptr);
+	bool Read(vvchdr& h, const int len, std::vector<BYTE>& pData, CMediaType* const pmt = nullptr);
 
-	bool Read(mpeg4videohdr& h, int len, CMediaType* pmt = nullptr);
+	bool Read(mpeg4videohdr& h, const int len, CMediaType* const pmt = nullptr);
 
-	bool Read(adx_adpcm_hdr& h, int len, CMediaType* pmt = nullptr);
-	bool Read(pcm_law_hdr& h, bool bAlaw, CMediaType* pmt = nullptr);
-	bool Read(opus_ts_hdr& h, int len, const std::vector<BYTE>& extradata, CMediaType* pmt = nullptr);
-	bool Read(aes3_ts_hdr& h, int len, CMediaType* pmt = nullptr);
+	[[nodiscard]] bool Read(adx_adpcm_hdr& h, const int len, CMediaType* const pmt = nullptr);
+	[[nodiscard]] bool Read(pcm_law_hdr& h, const bool bAlaw, CMediaType* const pmt = nullptr);
+	bool Read(opus_ts_hdr& h, const int len, const std::vector<BYTE>& extradata, CMediaType* const pmt = nullptr);
+	[[nodiscard]] bool Read(aes3_ts_hdr& h, const int len, CMediaType* const pmt = nullptr);
 
-	bool Read(avs3_ts_hdr& h, int len, CMediaType* pmt = nullptr);
+	[[nodiscard]] bool Read(avs3_ts_hdr& h, const int len, CMediaType* const pmt = nullptr);
 
 	// LPCM
-	bool ReadDVDLPCMHdr(CMediaType* pmt = nullptr);
-	bool ReadDVDALPCMHdr(CMediaType* pmt = nullptr);
-	bool ReadHDMVLPCMHdr(CMediaType* pmt = nullptr);
+	[[nodiscard]] bool ReadDVDLPCMHdr(CMediaType* const pmt = nullptr);
+	[[nodiscard]] bool ReadDVDALPCMHdr(CMediaType* const pmt = nullptr);
+	[[nodiscard]] bool ReadHDMVLPCMHdr(CMediaType* const pmt = nullptr);
 };

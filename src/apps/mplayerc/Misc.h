@@ -20,21 +20,23 @@
 
 #pragma once
 
-bool    SetPrivilege(LPCWSTR privilege, bool bEnable = true);
-bool    ExploreToFile(CString path);
-BOOL    IsUserAdmin();
-CString GetLastErrorMsg(LPWSTR lpszFunction, DWORD dw = GetLastError());
+#include <array>
 
-HICON LoadFileIcon(const CStringW& fn, bool fSmall);
-bool  LoadType(const CString& fn, CString& type);
-bool  LoadResource(UINT resid, CStringA& str, LPCWSTR restype);
-HRESULT LoadResourceFile(UINT resid, BYTE** ppData, UINT& size);
+[[nodiscard]] bool SetPrivilege(const LPCWSTR privilege, const bool bEnable = true);
+[[nodiscard]] bool ExploreToFile(const CString path);
+[[nodiscard]] BOOL IsUserAdmin();
+[[nodiscard]] CString GetLastErrorMsg(const LPWSTR lpszFunction, const DWORD dw = ::GetLastError());
 
-CStringW GetDragQueryFileName(HDROP hDrop, UINT iFile);
+[[nodiscard]] HICON LoadFileIcon(const CStringW& fn, const bool fSmall);
+[[nodiscard]] bool LoadType(const CString& fn, CString& type);
+[[nodiscard]] bool LoadResource(const UINT resid, CStringA& str, const LPCWSTR restype);
+[[nodiscard]] HRESULT LoadResourceFile(const UINT resid, BYTE** const ppData, UINT& size);
+
+[[nodiscard]] CStringW GetDragQueryFileName(const HDROP hDrop, const UINT iFile);
 
 void ConvertLongPath(CStringW& path);
 
-WORD AssignedKeyToCmd(UINT keyValue);
+[[nodiscard]] WORD AssignedKeyToCmd(const UINT keyValue);
 
 HACCEL HandlerForCreateAcceleratorTable(std::vector<ACCEL>& Accel);
 
@@ -51,14 +53,14 @@ enum :UINT {
 	MOUSE_WHEEL_RIGHT,
 };
 
-WORD AssignedMouseToCmd(UINT mouseValue, UINT nFlags);
+[[nodiscard]] WORD AssignedMouseToCmd(const UINT mouseValue, const UINT nFlags);
 
 void SetAudioRenderer(const CStringW& str);
-void ThemeRGB(int iR, int iG, int iB, int& iRed, int& iGreen, int& iBlue);
-COLORREF ThemeRGB(const int iR, const int iG, const int iB);
+void ThemeRGB(const int iR, const int iG, const int iB, int& iRed, int& iGreen, int& iBlue);
+[[nodiscard]] COLORREF ThemeRGB(const int iR, const int iG, const int iB);
 
-const LPCWSTR MonospaceFonts[] = {L"Consolas", L"Lucida Console", L"Courier New", L"" };
-bool IsFontInstalled(LPCWSTR lpszFont);
+inline constexpr std::array<LPCWSTR, 4U> MonospaceFonts{ L"Consolas", L"Lucida Console", L"Courier New", L"" };
+[[nodiscard]] bool IsFontInstalled(const LPCWSTR lpszFont);
 
 enum cdrom_t {
 	CDROM_NotFound,
@@ -69,7 +71,7 @@ enum cdrom_t {
 	CDROM_DVDAudio,
 	CDROM_Unknown
 };
-cdrom_t GetCDROMType(const WCHAR drive, std::list<CStringW>& files);
+[[nodiscard]] cdrom_t GetCDROMType(const WCHAR drive, std::list<CStringW>& files);
 
 //
 // CMPCGradient
@@ -78,13 +80,13 @@ cdrom_t GetCDROMType(const WCHAR drive, std::list<CStringW>& files);
 class CMPCGradient
 {
 	std::unique_ptr<BYTE[]> m_pData;
-	UINT m_size = 0;
-	UINT m_width = 0;
-	UINT m_height = 0;
+	UINT m_size{ 0U };
+	UINT m_width{ 0U };
+	UINT m_height{ 0U };
 
 public:
-	UINT Size();
+	[[nodiscard]] constexpr UINT Size() const noexcept { return m_size; }
 	void Clear();
-	HRESULT Create(IWICBitmapSource* pBitmapSource);
-	bool Paint(CDC* dc, CRect r, int ptop, int br = -1, int rc = -1, int gc = -1, int bc = -1);
+	[[nodiscard]] HRESULT Create(IWICBitmapSource* const pBitmapSource);
+	[[nodiscard]] bool Paint(CDC* const dc, const CRect r, const int ptop, const int br = -1, const int rc = -1, const int gc = -1, const int bc = -1);
 };

@@ -25,7 +25,7 @@
 CMPCBEShellExtModule _AtlModule;
 
 // DLL Entry Point
-extern "C" BOOL WINAPI DllMain(HINSTANCE hInstance, DWORD dwReason, LPVOID lpReserved)
+extern "C" BOOL WINAPI DllMain([[maybe_unused]] const HINSTANCE hInstance, const DWORD dwReason, [[maybe_unused]] const LPVOID lpReserved)
 {
 	return _AtlModule.DllMain(dwReason, lpReserved);
 }

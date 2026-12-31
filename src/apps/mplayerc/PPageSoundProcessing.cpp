@@ -28,7 +28,7 @@
 
 IMPLEMENT_DYNAMIC(CPPageSoundProcessing, CPPageBase)
 CPPageSoundProcessing::CPPageSoundProcessing()
-	: CPPageBase(CPPageSoundProcessing::IDD, CPPageSoundProcessing::IDD)
+	: CPPageBase{CPPageSoundProcessing::IDD, CPPageSoundProcessing::IDD}
 {
 }
 
@@ -36,60 +36,54 @@ CPPageSoundProcessing::~CPPageSoundProcessing()
 {
 }
 
-void CPPageSoundProcessing::UpdateCenterInfo()
-{
-	double center = m_sldCenter.GetPos() / 10.0f;
+void CPPageSoundProcessing::UpdateCenterInfo() {
+	const double center{ static_cast<double>(m_sldCenter.GetPos() / 10.0f) };
 	CString str;
 	str.Format(ResStr(IDS_CENTER_LEVEL), center);
 	m_stcCenter.SetWindowTextW(str);
 
-	if (CComQIPtr<IAudioSwitcherFilter> pASF = AfxGetMainFrame()->m_pSwitcherFilter.p) {
+	if (CComQIPtr<IAudioSwitcherFilter> pASF{ AfxGetMainFrame()->m_pSwitcherFilter.p }) {
 		pASF->SetLevels(center, m_sldSurround.GetPos() / 10.0f);
 	}
 };
 
-void CPPageSoundProcessing::UpdateSurroundInfo()
-{
-	double surround = m_sldSurround.GetPos() / 10.0f;
+void CPPageSoundProcessing::UpdateSurroundInfo() {
+	const double surround{ static_cast<double>(m_sldSurround.GetPos() / 10.0f) };
 	CString str;
 	str.Format(ResStr(IDS_SURROUND_LEVEL), surround);
 	m_stcSurround.SetWindowTextW(str);
 
-	if (CComQIPtr<IAudioSwitcherFilter> pASF = AfxGetMainFrame()->m_pSwitcherFilter.p) {
+	if (CComQIPtr<IAudioSwitcherFilter> pASF{ AfxGetMainFrame()->m_pSwitcherFilter.p }) {
 		pASF->SetLevels(m_sldCenter.GetPos() / 10.0f, surround);
 	}
 };
 
-void CPPageSoundProcessing::UpdateGainInfo()
-{
-	double gain = m_sldGain.GetPos() / 10.0f;
+void CPPageSoundProcessing::UpdateGainInfo() {
+	const double gain{ static_cast<double>(m_sldGain.GetPos() / 10.0f) };
 	CString str;
 	str.Format(ResStr(IDS_AUDIO_GAIN), gain);
 	m_stcGain.SetWindowTextW(str);
 
-	if (CComQIPtr<IAudioSwitcherFilter> pASF = AfxGetMainFrame()->m_pSwitcherFilter.p) {
+	if (CComQIPtr<IAudioSwitcherFilter> pASF{ AfxGetMainFrame()->m_pSwitcherFilter.p }) {
 		pASF->SetAudioGain(gain);
 	}
 };
 
-void CPPageSoundProcessing::UpdateNormLevelInfo()
-{
+void CPPageSoundProcessing::UpdateNormLevelInfo() {
 	CString str;
 	str.Format(ResStr(IDS_AUDIO_LEVEL), m_sldNormLevel.GetPos());
 	m_stcNormLevel.SetWindowTextW(str);
 };
 
-void CPPageSoundProcessing::UpdateNormRealeaseTimeInfo()
-{
+void CPPageSoundProcessing::UpdateNormRealeaseTimeInfo() {
 	CString str;
 	str.Format(ResStr(IDS_AUDIO_RELEASETIME), m_sldNormRealeaseTime.GetPos());
 	m_stcNormRealeaseTime.SetWindowTextW(str);
 };
 
 
-int CPPageSoundProcessing::GetSampleFormats()
-{
-	int sampleformats = 0;
+[[nodiscard]] int CPPageSoundProcessing::GetSampleFormats() const {
+	int sampleformats{ 0 };
 	if (m_chkInt16.GetCheck() == BST_CHECKED) { sampleformats += SFMT_INT16; }
 	if (m_chkInt24.GetCheck() == BST_CHECKED) { sampleformats += SFMT_INT24; }
 	if (m_chkInt32.GetCheck() == BST_CHECKED) { sampleformats += SFMT_INT32; }
@@ -98,8 +92,7 @@ int CPPageSoundProcessing::GetSampleFormats()
 	return sampleformats;
 }
 
-void CPPageSoundProcessing::DoDataExchange(CDataExchange* pDX)
-{
+void CPPageSoundProcessing::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 
 	DDX_Control(pDX, IDC_CHECK7, m_chkMixer);
@@ -155,13 +148,12 @@ END_MESSAGE_MAP()
 
 // CPPageSoundProcessing message handlers
 
-BOOL CPPageSoundProcessing::OnInitDialog()
-{
+[[nodiscard]] BOOL CPPageSoundProcessing::OnInitDialog() {
 	__super::OnInitDialog();
 
 	CorrectCWndWidth(&m_chkAudioFilters);
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	m_chkMixer.SetCheck(s.bAudioMixer);
 	AddStringData(m_cmbMixerLayout, ResStr(IDS_MPADEC_MONO),   SPK_MONO);
@@ -174,12 +166,12 @@ BOOL CPPageSoundProcessing::OnInitDialog()
 	m_chkStereoFromDecoder.SetCheck(s.bAudioStereoFromDecoder);
 	m_chkBassRedirect.SetCheck(s.bAudioBassRedirect);
 	m_sldCenter.SetRange(APP_AUDIOLEVEL_MIN * 10, APP_AUDIOLEVEL_MAX * 10, TRUE);
-	m_sldCenter.SetPos((int)std::round(s.dAudioCenter_dB * 10));
+	m_sldCenter.SetPos(static_cast<int>(std::round(s.dAudioCenter_dB * 10)));
 	m_sldSurround.SetRange(APP_AUDIOLEVEL_MIN * 10, APP_AUDIOLEVEL_MAX * 10, TRUE);
-	m_sldSurround.SetPos((int)std::round(s.dAudioSurround_dB * 10));
+	m_sldSurround.SetPos(static_cast<int>(std::round(s.dAudioSurround_dB * 10)));
 
 	m_sldGain.SetRange(APP_AUDIOGAIN_MIN * 10, APP_AUDIOGAIN_MAX * 10, TRUE);
-	m_sldGain.SetPos((int)std::round(s.dAudioGain_dB * 10));
+	m_sldGain.SetPos(static_cast<int>(std::round(s.dAudioGain_dB * 10)));
 
 	m_chkAutoVolumeControl.SetCheck(s.bAudioAutoVolumeControl);
 	m_chkNormBoostAudio.SetCheck(s.bAudioNormBoost);
@@ -195,7 +187,7 @@ BOOL CPPageSoundProcessing::OnInitDialog()
 	if (s.strAudioFilter1.GetLength()) {
 		CStringW flt_name;
 		CStringW flt_args;
-		int k = s.strAudioFilter1.Find("=");
+		const int k{ static_cast<int>(s.strAudioFilter1.Find("=")) };
 		if (k < 0) {
 			flt_name = s.strAudioFilter1;
 		}
@@ -204,7 +196,7 @@ BOOL CPPageSoundProcessing::OnInitDialog()
 			flt_args = s.strAudioFilter1.Mid(k + 1);
 		}
 
-		const int idx = m_cmbFilter1Name.FindStringExact(1, flt_name);
+		const int idx{ static_cast<int>(m_cmbFilter1Name.FindStringExact(1, flt_name)) };
 		if (idx != CB_ERR ) {
 			m_cmbFilter1Name.SetCurSel(idx);
 			m_edtFilter1Args.SetWindowText(flt_args);
@@ -239,11 +231,10 @@ BOOL CPPageSoundProcessing::OnInitDialog()
 	return TRUE;
 }
 
-BOOL CPPageSoundProcessing::OnApply()
-{
+[[nodiscard]] BOOL CPPageSoundProcessing::OnApply() {
 	UpdateData();
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	s.bAudioMixer				= !!m_chkMixer.GetCheck();
 	s.nAudioMixerLayout			= GetCurItemData(m_cmbMixerLayout);
@@ -260,7 +251,7 @@ BOOL CPPageSoundProcessing::OnApply()
 	s.iAudioNormRealeaseTime	= m_sldNormRealeaseTime.GetPos();
 
 	s.bAudioFilters				= !!m_chkAudioFilters.GetCheck();
-	const int k = m_cmbFilter1Name.GetCurSel();
+	const int k{ static_cast<int>(m_cmbFilter1Name.GetCurSel()) };
 	if (k== 0) {
 		s.strAudioFilter1.Empty();
 	} else {
@@ -277,19 +268,19 @@ BOOL CPPageSoundProcessing::OnApply()
 	s.bAudioTimeShift			= !!m_chkTimeShift.GetCheck();
 	s.iAudioTimeShift			= m_edtTimeShift;
 
-	if (IFilterGraph* pFG = AfxGetMainFrame()->m_pGB) {
+	if (IFilterGraph* pFG{ AfxGetMainFrame()->m_pGB }) {
 		BeginEnumFilters(pFG, pEF, pBF) {
 			CLSID clsid;
-			if (SUCCEEDED(pBF->GetClassID(&clsid)) && __uuidof(CMpaDecFilter) == clsid) {
-				if (CComQIPtr<IExFilterConfig> pEFC = pBF.p) {
-					pEFC->Flt_SetBool("stereodownmix", s.bAudioMixer && s.nAudioMixerLayout == SPK_STEREO && s.bAudioStereoFromDecoder);
+			if ((SUCCEEDED(pBF->GetClassID(&clsid))) && (__uuidof(CMpaDecFilter) == clsid)) {
+				if (CComQIPtr<IExFilterConfig> pEFC{ pBF.p }) {
+					pEFC->Flt_SetBool("stereodownmix", s.bAudioMixer && (s.nAudioMixerLayout == SPK_STEREO) && s.bAudioStereoFromDecoder);
 				}
 			}
 		}
 		EndEnumFilters
 	}
 
-	if (CComQIPtr<IAudioSwitcherFilter> pASF = AfxGetMainFrame()->m_pSwitcherFilter.p) {
+	if (CComQIPtr<IAudioSwitcherFilter> pASF{ AfxGetMainFrame()->m_pSwitcherFilter.p }) {
 		pASF->SetChannelMixer(s.bAudioMixer, s.nAudioMixerLayout);
 		pASF->SetBassRedirect(s.bAudioBassRedirect);
 		pASF->SetLevels(s.dAudioCenter_dB, s.dAudioSurround_dB);
@@ -308,26 +299,23 @@ BOOL CPPageSoundProcessing::OnApply()
 	return __super::OnApply();
 }
 
-void CPPageSoundProcessing::OnMixerCheck()
-{
+void CPPageSoundProcessing::OnMixerCheck() {
 	m_cmbMixerLayout.EnableWindow(m_chkMixer.GetCheck());
-	m_chkStereoFromDecoder.EnableWindow(m_chkMixer.GetCheck() && GetCurItemData(m_cmbMixerLayout) == SPK_STEREO);
+	m_chkStereoFromDecoder.EnableWindow(m_chkMixer.GetCheck() && (GetCurItemData(m_cmbMixerLayout) == SPK_STEREO));
 
 	SetModified();
 }
 
-void CPPageSoundProcessing::OnMixerLayoutChange()
-{
-	const int CurentMixerLayout = GetCurItemData(m_cmbMixerLayout);
-	m_chkStereoFromDecoder.EnableWindow(m_chkMixer.GetCheck() && CurentMixerLayout == SPK_STEREO);
+void CPPageSoundProcessing::OnMixerLayoutChange() {
+	const int CurentMixerLayout{ static_cast<int>(GetCurItemData(m_cmbMixerLayout)) };
+	m_chkStereoFromDecoder.EnableWindow(m_chkMixer.GetCheck() && (CurentMixerLayout == SPK_STEREO));
 
 	if (CurentMixerLayout != AfxGetAppSettings().nAudioMixerLayout) {
 		SetModified();
 	}
 }
 
-void CPPageSoundProcessing::OnAutoVolumeControlCheck()
-{
+void CPPageSoundProcessing::OnAutoVolumeControlCheck() {
 	if (m_chkAutoVolumeControl.GetCheck()) {
 		m_stcGain.EnableWindow(FALSE);
 		m_sldGain.EnableWindow(FALSE);
@@ -351,9 +339,8 @@ void CPPageSoundProcessing::OnAutoVolumeControlCheck()
 	SetModified();
 }
 
-void CPPageSoundProcessing::OnFilter1NameChange()
-{
-	const int k = m_cmbFilter1Name.GetCurSel();
+void CPPageSoundProcessing::OnFilter1NameChange() {
+	const int k{ static_cast<int>(m_cmbFilter1Name.GetCurSel()) };
 
 	if (k == 0) {
 		m_edtFilter1Args.EnableWindow(FALSE);
@@ -366,8 +353,7 @@ void CPPageSoundProcessing::OnFilter1NameChange()
 	SetModified();
 }
 
-void CPPageSoundProcessing::OnInt16Check()
-{
+void CPPageSoundProcessing::OnInt16Check() {
 	if (GetSampleFormats() == 0) {
 		m_chkInt16.SetCheck(BST_CHECKED);
 	} else {
@@ -375,8 +361,7 @@ void CPPageSoundProcessing::OnInt16Check()
 	}
 }
 
-void CPPageSoundProcessing::OnInt24Check()
-{
+void CPPageSoundProcessing::OnInt24Check() {
 	if (GetSampleFormats() == 0) {
 		m_chkInt24.SetCheck(BST_CHECKED);
 	} else {
@@ -384,8 +369,7 @@ void CPPageSoundProcessing::OnInt24Check()
 	}
 }
 
-void CPPageSoundProcessing::OnInt32Check()
-{
+void CPPageSoundProcessing::OnInt32Check() {
 	if (GetSampleFormats() == 0) {
 		m_chkInt32.SetCheck(BST_CHECKED);
 	} else {
@@ -393,8 +377,7 @@ void CPPageSoundProcessing::OnInt32Check()
 	}
 }
 
-void CPPageSoundProcessing::OnFloatCheck()
-{
+void CPPageSoundProcessing::OnFloatCheck() {
 	if (GetSampleFormats() == 0) {
 		m_chkFloat.SetCheck(BST_CHECKED);
 	} else {
@@ -402,8 +385,7 @@ void CPPageSoundProcessing::OnFloatCheck()
 	}
 }
 
-void CPPageSoundProcessing::OnTimeShiftCheck()
-{
+void CPPageSoundProcessing::OnTimeShiftCheck() {
 	if (m_chkTimeShift.GetCheck()) {
 		m_edtTimeShift.EnableWindow();
 		m_spnTimeShift.EnableWindow();
@@ -415,8 +397,7 @@ void CPPageSoundProcessing::OnTimeShiftCheck()
 	SetModified();
 }
 
-void CPPageSoundProcessing::OnBnClickedPresets()
-{
+void CPPageSoundProcessing::OnBnClickedPresets() {
 	enum {
 		M_PRESET_1 = 1,
 	};
@@ -428,13 +409,13 @@ void CPPageSoundProcessing::OnBnClickedPresets()
 	CRect wrect;
 	GetDlgItem(IDC_BUTTON1)->GetWindowRect(&wrect);
 
-	int id = menu.TrackPopupMenu(TPM_LEFTBUTTON | TPM_RETURNCMD, wrect.left, wrect.bottom, this);
+	const int id{ static_cast<int>(menu.TrackPopupMenu(TPM_LEFTBUTTON | TPM_RETURNCMD, wrect.left, wrect.bottom, this)) };
 
 	if (id == M_PRESET_1) {
 		// https://ffmpeg.org/ffmpeg-filters.html#compand
 		// "Another example for audio with whisper and explosion parts:"
 		// "compand=0|0:1|1:-90/-900|-70/-70|-30/-9|0/-3:6:0:0:0"
-		const int idx = m_cmbFilter1Name.FindStringExact(1, L"compand");
+		const int idx{ static_cast<int>(m_cmbFilter1Name.FindStringExact(1, L"compand")) };
 		if (idx != CB_ERR) {
 			m_cmbFilter1Name.SetCurSel(idx);
 			m_edtFilter1Args.SetWindowText(L"0|0:1|1:-90/-900|-70/-70|-30/-9|0/-3:6:0:0:0");
@@ -443,8 +424,7 @@ void CPPageSoundProcessing::OnBnClickedPresets()
 	}
 }
 
-void CPPageSoundProcessing::OnBnClickedStereoSpeakers()
-{
+void CPPageSoundProcessing::OnBnClickedStereoSpeakers() {
 	m_chkMixer.SetCheck(BST_CHECKED);
 	SelectByItemData(m_cmbMixerLayout, SPK_STEREO);
 	m_chkStereoFromDecoder.SetCheck(BST_UNCHECKED);
@@ -456,7 +436,7 @@ void CPPageSoundProcessing::OnBnClickedStereoSpeakers()
 	m_chkAutoVolumeControl.SetCheck(BST_UNCHECKED);
 
 	m_chkAudioFilters.SetCheck(BST_CHECKED);
-	const int idx = m_cmbFilter1Name.FindStringExact(1, L"compand");
+	const int idx{ static_cast<int>(m_cmbFilter1Name.FindStringExact(1, L"compand")) };
 	if (idx != CB_ERR) {
 		m_cmbFilter1Name.SetCurSel(idx);
 		m_edtFilter1Args.SetWindowText(L"0|0:1|1:-90/-900|-70/-70|-30/-9|0/-3:6:0:0:0");
@@ -471,8 +451,7 @@ void CPPageSoundProcessing::OnBnClickedStereoSpeakers()
 	OnAutoVolumeControlCheck();
 }
 
-void CPPageSoundProcessing::OnBnClickedDefault()
-{
+void CPPageSoundProcessing::OnBnClickedDefault() {
 	m_chkMixer.SetCheck(BST_UNCHECKED);
 	SelectByItemData(m_cmbMixerLayout, SPK_STEREO);
 	m_chkStereoFromDecoder.SetCheck(BST_UNCHECKED);
@@ -508,8 +487,7 @@ void CPPageSoundProcessing::OnBnClickedDefault()
 	OnFilter1NameChange();
 }
 
-void CPPageSoundProcessing::OnHScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar)
-{
+void CPPageSoundProcessing::OnHScroll(const UINT nSBCode, const UINT nPos, CScrollBar* const pScrollBar){
 	if (*pScrollBar == m_sldCenter) {
 		UpdateCenterInfo();
 	}
@@ -531,11 +509,10 @@ void CPPageSoundProcessing::OnHScroll(UINT nSBCode, UINT nPos, CScrollBar* pScro
 	__super::OnHScroll(nSBCode, nPos, pScrollBar);
 }
 
-void CPPageSoundProcessing::OnCancel()
-{
-	CAppSettings& s = AfxGetAppSettings();
+void CPPageSoundProcessing::OnCancel() {
+	CAppSettings& s{ AfxGetAppSettings() };
 
-	if (CComQIPtr<IAudioSwitcherFilter> pASF = AfxGetMainFrame()->m_pSwitcherFilter.p) {
+	if (CComQIPtr<IAudioSwitcherFilter> pASF{ AfxGetMainFrame()->m_pSwitcherFilter.p }) {
 		pASF->SetLevels(s.dAudioCenter_dB, s.dAudioSurround_dB);
 		pASF->SetAudioGain(s.dAudioGain_dB);
 	}

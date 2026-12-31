@@ -29,20 +29,19 @@ extern "C" char *GetFFmpegCompiler();
 extern "C" char *GetlibavcodecVersion();
 
 CAboutDlg::CAboutDlg()
-	: CDialog(CAboutDlg::IDD)
+	: CDialog{CAboutDlg::IDD}
 {
-	m_hIcon = (HICON)LoadImageW(AfxGetInstanceHandle(), MAKEINTRESOURCEW(IDR_MAINFRAME), IMAGE_ICON, 0, 0, LR_DEFAULTSIZE);
+	m_hIcon = reinterpret_cast<HICON>(const_cast<void*>(static_cast<const void*>(LoadImageW(AfxGetInstanceHandle(), MAKEINTRESOURCEW(IDR_MAINFRAME), IMAGE_ICON, 0, 0, LR_DEFAULTSIZE))));
 }
 
 CAboutDlg::~CAboutDlg()
 {
 	if (m_hIcon) {
-		DestroyIcon(m_hIcon);
+		::DestroyIcon(m_hIcon);
 	}
 }
 
-BOOL CAboutDlg::OnInitDialog()
-{
+[[nodiscard]] BOOL CAboutDlg::OnInitDialog() {
 	UpdateData();
 
 	__super::OnInitDialog();
@@ -100,8 +99,7 @@ BOOL CAboutDlg::OnInitDialog()
 	return FALSE;
 }
 
-void CAboutDlg::DoDataExchange(CDataExchange* pDX)
-{
+void CAboutDlg::DoDataExchange(CDataExchange* const pDX){
 	CDialog::DoDataExchange(pDX);
 	DDX_Text(pDX, IDC_STATIC1, m_appname);
 	DDX_Text(pDX, IDC_VERSION_NUMBER, m_strVersionNumber);
@@ -118,23 +116,20 @@ BEGIN_MESSAGE_MAP(CAboutDlg, CDialog)
 	ON_NOTIFY(NM_CLICK, IDC_GITHUB_LINK, OnGitHub)
 END_MESSAGE_MAP()
 
-void CAboutDlg::OnAuthors(NMHDR* pNMHDR, LRESULT* pResult)
-{
-	ShellExecuteW(m_hWnd, L"open", m_AuthorsPath, nullptr, nullptr, SW_SHOWDEFAULT);
+void CAboutDlg::OnAuthors([[maybe_unused]] NMHDR* const pNMHDR, LRESULT* const pResult) {
+	::ShellExecuteW(m_hWnd, L"open", m_AuthorsPath, nullptr, nullptr, SW_SHOWDEFAULT);
 
 	*pResult = 0;
 }
 
-void CAboutDlg::OnHomepage(NMHDR *pNMHDR, LRESULT *pResult)
-{
-	ShellExecuteW(m_hWnd, L"open", L"https://sourceforge.net/projects/mpcbe/", nullptr, nullptr, SW_SHOWDEFAULT);
+void CAboutDlg::OnHomepage([[maybe_unused]] NMHDR * const pNMHDR, LRESULT * const pResult) {
+	::ShellExecuteW(m_hWnd, L"open", L"https://sourceforge.net/projects/mpcbe/", nullptr, nullptr, SW_SHOWDEFAULT);
 
 	*pResult = 0;
 }
 
-void CAboutDlg::OnGitHub(NMHDR *pNMHDR, LRESULT *pResult)
-{
-	ShellExecuteW(m_hWnd, L"open", L"https://github.com/Aleksoid1978/MPC-BE", nullptr, nullptr, SW_SHOWDEFAULT);
+void CAboutDlg::OnGitHub([[maybe_unused]] NMHDR * const pNMHDR, LRESULT * const pResult) {
+	::ShellExecuteW(m_hWnd, L"open", L"https://github.com/Aleksoid1978/MPC-BE", nullptr, nullptr, SW_SHOWDEFAULT);
 
 	*pResult = 0;
 }

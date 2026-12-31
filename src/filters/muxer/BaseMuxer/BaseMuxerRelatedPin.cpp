@@ -27,7 +27,7 @@
 //
 
 CBaseMuxerRelatedPin::CBaseMuxerRelatedPin()
-	: m_pRelatedPin(nullptr)
+	: m_pRelatedPin{nullptr}
 {
 }
 
@@ -37,8 +37,7 @@ CBaseMuxerRelatedPin::~CBaseMuxerRelatedPin()
 
 // IBaseMuxerRelatedPin
 
-STDMETHODIMP CBaseMuxerRelatedPin::SetRelatedPin(CBasePin* pPin)
-{
+[[nodiscard]] STDMETHODIMP CBaseMuxerRelatedPin::SetRelatedPin(CBasePin* const pPin) {
 	m_pRelatedPin = pPin;
 	return S_OK;
 }

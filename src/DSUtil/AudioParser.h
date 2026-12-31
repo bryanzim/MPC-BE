@@ -20,6 +20,10 @@
 
 #pragma once
 
+#include <cstring>
+#include <cstdint>
+
+
 #include <MMReg.h>
 
 #define AC3_SYNCWORD                 0x770B
@@ -79,64 +83,64 @@ enum {
 	IEC61937_TRUEHD             = 0x16,          ///< TrueHD data
 };
 
-DWORD GetDefChannelMask(WORD nChannels);
-DWORD GetVorbisChannelMask(WORD nChannels);
+[[nodiscard]] DWORD GetDefChannelMask(const WORD nChannels);
+[[nodiscard]] DWORD GetVorbisChannelMask(const WORD nChannels);
 
 struct audioframe_t {
-	int size       = {};
-	int samplerate = {};
-	int channels   = {};
-	int samples    = {};
-	int param1     = {};
-	int param2     = {};
-	int param3     = {};
+	int size{};
+	int samplerate{};
+	int channels{};
+	int samples{};
+	int param1{};
+	int param2{};
+	int param3{};
 
 	void Empty() {
-		memset(this, 0, sizeof(*this));
+		std::memset(this, 0, sizeof(*this));
 	}
 };
 
-int CalcBitrate(const audioframe_t& audioframe);
+[[nodiscard]] int CalcBitrate(const audioframe_t& audioframe);
 
 // need >= 8 bytes
-int ParseAC3IEC61937Header (const BYTE* buf);
+[[nodiscard]] int ParseAC3IEC61937Header(const BYTE* const buf);
 
 // need >= 4 bytes, param1 = bitrate, param2 = MP3 flag
-int ParseMPAHeader         (const BYTE* buf, audioframe_t* audioframe = nullptr);
+[[nodiscard]] int ParseMPAHeader(const BYTE* const buf, audioframe_t* const audioframe = nullptr);
 
 // need >= 4 bytes
-int ParseMPEG1Header       (const BYTE* buf, MPEG1WAVEFORMAT* mpeg1wf);
+[[nodiscard]] int ParseMPEG1Header(const BYTE* const buf, MPEG1WAVEFORMAT* const mpeg1wf);
 
 // need >= 4 bytes
-int ParseMP3Header         (const BYTE* buf, MPEGLAYER3WAVEFORMAT* mp3wf);
+[[nodiscard]] int ParseMP3Header(const BYTE* const buf, MPEGLAYER3WAVEFORMAT* const mp3wf);
 
 // need >= 7 bytes, param1 = bitrate
-int ParseAC3Header         (const BYTE* buf, audioframe_t* audioframe = nullptr);
+[[nodiscard]] int ParseAC3Header(const BYTE* const buf, audioframe_t* const audioframe = nullptr);
 
 // need >= 6 bytes, param1 = eac3 frame type, param2 = Atmos flag
-int ParseEAC3Header        (const BYTE* buf, audioframe_t* audioframe = nullptr, const int buffsize = 0);
+[[nodiscard]] int ParseEAC3Header(const BYTE* const buf, audioframe_t* const audioframe = nullptr, const int buffsize = 0);
 
-void ParseEAC3HeaderForAtmosDetect(const BYTE* buf, const int buffsize,
-								   int frame_type, int fscod, int num_blocks, int acmod, int lfeon,
+void ParseEAC3HeaderForAtmosDetect(const BYTE* const buf, const int buffsize,
+								   const int frame_type, const int fscod, const int num_blocks, const int acmod, const int lfeon,
 								   bool& atmos_flag);
 
 // need >= 22 bytes, param1 = bitdepth, param2 = TrueHD flag, param3 = TrueHD Atmos flag
-int ParseMLPHeader         (const BYTE* buf, audioframe_t* audioframe = nullptr);
+[[nodiscard]] int ParseMLPHeader(const BYTE* const buf, audioframe_t* const audioframe = nullptr);
 
 // need >= 10 bytes, param2 = x96k extension flag
-int ParseDTSHeader         (const BYTE* buf, audioframe_t* audioframe = nullptr);
+[[nodiscard]] int ParseDTSHeader(const BYTE* const buf, audioframe_t* const audioframe = nullptr);
 
 // need >= 40 bytes, param1 = bitdepth, param2 = profile
-int ParseDTSHDHeader       (const BYTE* buf, const int buffsize = 0, audioframe_t* audioframe = nullptr);
+[[nodiscard]] int ParseDTSHDHeader(const BYTE* const buf, const int buffsize = 0, audioframe_t* const audioframe = nullptr);
 
 // need >= 4 bytes, param1 = bitdepth, param2 = bytes per frame
-int ParseHdmvLPCMHeader    (const BYTE* buf, audioframe_t* audioframe = nullptr);
-LPCWSTR GetDTSHDDescription(const BYTE profile);
+[[nodiscard]] int ParseHdmvLPCMHeader(const BYTE* const buf, audioframe_t* const audioframe = nullptr);
+[[nodiscard]] LPCWSTR GetDTSHDDescription(const BYTE profile);
 
 // need >= 7 bytes, param1 = header size, param2 = MPEG-4 Audio Object Type
-int ParseADTSAACHeader     (const BYTE* buf, audioframe_t* audioframe = nullptr);
+[[nodiscard]] int ParseADTSAACHeader(const BYTE* const buf, audioframe_t* const audioframe = nullptr);
 
-int ParseAACLatmHeader     (const BYTE* buf, int len, audioframe_t* audioframe = nullptr, std::vector<BYTE>* extra = nullptr);
+int ParseAACLatmHeader(const BYTE* const buf, const int len, audioframe_t* const audioframe = nullptr, std::vector<BYTE>* const extra = nullptr);
 
 // need >= 8 bytes, param1 = Object coding (currently not supported in decoder)
-uint32_t ParseAC4Header(const BYTE* buf, int len, audioframe_t* audioframe = nullptr);
+[[nodiscard]] std::uint32_t ParseAC4Header(const BYTE* const buf, const int len, audioframe_t* const audioframe = nullptr);

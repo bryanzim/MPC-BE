@@ -20,6 +20,10 @@
  */
 
 #include "stdafx.h"
+#include <array>
+#include <cstring>
+#include <cmath>
+
 #include <moreuuids.h>
 #include "DSUtil/PixelUtils.h"
 #include "RoQSplitter.h"
@@ -47,8 +51,8 @@ const AMOVIESETUP_MEDIATYPE sudPinTypesIn[] =
 
 const AMOVIESETUP_PIN sudpPins[] =
 {
-	{(LPWSTR)L"Input", FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn), sudPinTypesIn},
-	{(LPWSTR)L"Output", FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, 0, nullptr}
+	{const_cast<LPWSTR>(L"Input"), FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn), sudPinTypesIn},
+	{const_cast<LPWSTR>(L"Output"), FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, 0, nullptr}
 };
 
 const AMOVIESETUP_MEDIATYPE sudPinTypesIn2[] =
@@ -63,8 +67,8 @@ const AMOVIESETUP_MEDIATYPE sudPinTypesOut2[] =
 
 const AMOVIESETUP_PIN sudpPins2[] =
 {
-	{(LPWSTR)L"Input", FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn2), sudPinTypesIn2},
-	{(LPWSTR)L"Output", FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesOut2), sudPinTypesOut2}
+	{const_cast<LPWSTR>(L"Input"), FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn2), sudPinTypesIn2},
+	{const_cast<LPWSTR>(L"Output"), FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesOut2), sudPinTypesOut2}
 };
 
 const AMOVIESETUP_MEDIATYPE sudPinTypesIn3[] =
@@ -79,8 +83,8 @@ const AMOVIESETUP_MEDIATYPE sudPinTypesOut3[] =
 
 const AMOVIESETUP_PIN sudpPins3[] =
 {
-	{(LPWSTR)L"Input", FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn3), sudPinTypesIn3},
-	{(LPWSTR)L"Output", FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesOut3), sudPinTypesOut3}
+	{const_cast<LPWSTR>(L"Input"), FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn3), sudPinTypesIn3},
+	{const_cast<LPWSTR>(L"Output"), FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesOut3), sudPinTypesOut3}
 };
 
 const AMOVIESETUP_FILTER sudFilter[] =
@@ -99,17 +103,15 @@ CFactoryTemplate g_Templates[] =
 	{sudFilter[3].strName, sudFilter[3].clsID, CreateInstance<CRoQAudioDecoder>, nullptr, &sudFilter[3]},
 };
 
-int g_cTemplates = std::size(g_Templates);
+int g_cTemplates{ static_cast<int>(std::size(g_Templates)) };
 
-STDAPI DllRegisterServer()
-{
+STDAPI DllRegisterServer() {
 	RegisterSourceFilter(CLSID_AsyncReader, MEDIASUBTYPE_RoQ, L"0,8,,8410FFFFFFFF1E00");
 
 	return AMovieDllRegisterServer2(TRUE);
 }
 
-STDAPI DllUnregisterServer()
-{
+STDAPI DllUnregisterServer() {
 	UnRegisterSourceFilter(MEDIASUBTYPE_RoQ);
 
 	return AMovieDllRegisterServer2(FALSE);
@@ -130,17 +132,16 @@ struct roq_info { WORD w, h, unk1, unk2; };
 // CRoQSplitterFilter
 //
 
-CRoQSplitterFilter::CRoQSplitterFilter(LPUNKNOWN pUnk, HRESULT* phr)
-	: CBaseSplitterFilter(L"CRoQSplitterFilter", pUnk, phr, __uuidof(this))
+CRoQSplitterFilter::CRoQSplitterFilter(const LPUNKNOWN pUnk, HRESULT* const phr)
+	: CBaseSplitterFilter{L"CRoQSplitterFilter", pUnk, phr, __uuidof(this)}
 {
 }
 
-STDMETHODIMP CRoQSplitterFilter::QueryFilterInfo(FILTER_INFO* pInfo)
-{
+[[nodiscard]] STDMETHODIMP CRoQSplitterFilter::QueryFilterInfo(FILTER_INFO* const pInfo){
 	CheckPointer(pInfo, E_POINTER);
 	ValidateReadWritePtr(pInfo, sizeof(FILTER_INFO));
 
-	wcscpy_s(pInfo->achName, RoQSplitterName);
+	::wcscpy_s(pInfo->achName, RoQSplitterName);
 
 	pInfo->pGraph = m_pGraph;
 	if (m_pGraph) {
@@ -150,16 +151,15 @@ STDMETHODIMP CRoQSplitterFilter::QueryFilterInfo(FILTER_INFO* pInfo)
 	return S_OK;
 }
 
-HRESULT CRoQSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
-{
+[[nodiscard]] HRESULT CRoQSplitterFilter::CreateOutputs(IAsyncReader* const pAsyncReader){
 	CheckPointer(pAsyncReader, E_POINTER);
 
-	HRESULT hr = E_FAIL;
+	HRESULT hr{ static_cast<HRESULT>(E_FAIL) };
 
 	m_pAsyncReader = pAsyncReader;
 
-	UINT64 hdr = 0;
-	m_pAsyncReader->SyncRead(0, 8, (BYTE*)&hdr);
+	UINT64 hdr{ 0U };
+	m_pAsyncReader->SyncRead(0, 8, reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&hdr))));
 	if (hdr != 0x001effffffff1084) {
 		return E_FAIL;
 	}
@@ -174,31 +174,31 @@ HRESULT CRoQSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 	CMediaType mt;
 	std::vector<CMediaType> mts;
 
-	int iHasVideo = 0;
-	int iHasAudio = 0;
+	int iHasVideo{ 0 };
+	int iHasAudio{ 0 };
 
 	m_index.clear();
-	__int64 audiosamples = 0;
+	__int64 audiosamples{ 0 };
 
 	roq_info ri;
-	memset(&ri, 0, sizeof(ri));
+	std::memset(&ri, 0, sizeof(ri));
 
 	roq_chunk rc;
 
-	UINT64 pos = 8;
+	UINT64 pos{ 8U };
 
-	while(S_OK == m_pAsyncReader->SyncRead(pos, sizeof(rc), (BYTE*)&rc))
+	while(S_OK == m_pAsyncReader->SyncRead(pos, sizeof(rc), reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&rc)))))
 	{
 		pos += sizeof(rc);
 
 		if(rc.id == RoQ_INFO)
 		{
-			if(S_OK != m_pAsyncReader->SyncRead(pos, sizeof(ri), (BYTE*)&ri) || ri.w == 0 || ri.h == 0)
-				break;
+			if((S_OK != m_pAsyncReader->SyncRead(pos, sizeof(ri), reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&ri))))) || (ri.w == 0) || (ri.h == 0))
+				{ break; }
 		}
-		else if(rc.id == RoQ_QUAD_CODEBOOK || rc.id == RoQ_QUAD_VQ)
+		else if((rc.id == RoQ_QUAD_CODEBOOK) || (rc.id == RoQ_QUAD_VQ))
 		{
-			if(!iHasVideo && ri.w > 0 && ri.h > 0)
+			if(!iHasVideo && (ri.w > 0) && (ri.h > 0))
 			{
 				mts.clear();
 
@@ -207,26 +207,26 @@ HRESULT CRoQSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 				mt.subtype = MEDIASUBTYPE_RoQV;
 				mt.formattype = FORMAT_VideoInfo;
 				VIDEOINFOHEADER vih;
-				memset(&vih, 0, sizeof(vih));
+				std::memset(&vih, 0, sizeof(vih));
 				vih.AvgTimePerFrame = 10000000i64/30;
 				vih.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
 				vih.bmiHeader.biWidth = ri.w;
 				vih.bmiHeader.biHeight = ri.h;
 				vih.bmiHeader.biCompression = MEDIASUBTYPE_RoQV.Data1;
-				mt.SetFormat((BYTE*)&vih, sizeof(vih));
+				mt.SetFormat(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&vih))), sizeof(vih));
 				mt.bFixedSizeSamples = FALSE;
 				mt.bTemporalCompression = TRUE;
 				mt.lSampleSize = 1;
 
 				mts.push_back(mt);
 
-				std::unique_ptr<CBaseSplitterOutputPin> pPinOut(DNew CBaseSplitterOutputPin(mts, L"Video", this, this, &hr));
+				std::unique_ptr<CBaseSplitterOutputPin> pPinOut{DNew CBaseSplitterOutputPin(mts, L"Video", this, this, &hr)};
 				AddOutputPin(0, pPinOut);
 			}
 
 			if(rc.id == RoQ_QUAD_CODEBOOK)
 			{
-				iHasVideo++;
+				++iHasVideo;
 
 				index i;
 				i.rtv = 10000000i64*m_index.size()/30;
@@ -235,7 +235,7 @@ HRESULT CRoQSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 				m_index.push_back(i);
 			}
 		}
-		else if(rc.id == RoQ_SOUND_MONO || rc.id == RoQ_SOUND_STEREO)
+		else if((rc.id == RoQ_SOUND_MONO) || (rc.id == RoQ_SOUND_STEREO))
 		{
 			if(!iHasAudio)
 			{
@@ -246,20 +246,20 @@ HRESULT CRoQSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 				mt.subtype = MEDIASUBTYPE_RoQA;
 				mt.formattype = FORMAT_WaveFormatEx;
 				WAVEFORMATEX wfe;
-				memset(&wfe, 0, sizeof(wfe));
-				wfe.wFormatTag = (WORD)MEDIASUBTYPE_RoQA.Data1; // cut into half, hehe, like anyone would care
+				std::memset(&wfe, 0, sizeof(wfe));
+				wfe.wFormatTag = static_cast<WORD>(MEDIASUBTYPE_RoQA.Data1); // cut into half, hehe, like anyone would care
 				wfe.nChannels = (rc.id&1)+1;
 				wfe.nSamplesPerSec = 22050;
 				wfe.wBitsPerSample = 16;
-				mt.SetFormat((BYTE*)&wfe, sizeof(wfe));
+				mt.SetFormat(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&wfe))), sizeof(wfe));
 				mt.lSampleSize = 1;
 				mts.push_back(mt);
 
-				std::unique_ptr<CBaseSplitterOutputPin> pPinOut(DNew CBaseSplitterOutputPin(mts, L"Audio", this, this, &hr));
+				std::unique_ptr<CBaseSplitterOutputPin> pPinOut{DNew CBaseSplitterOutputPin(mts, L"Audio", this, this, &hr)};
 				AddOutputPin(1, pPinOut);
 			}
 
-			iHasAudio++;
+			++iHasAudio;
 
 			audiosamples += rc.size / ((rc.id&1)+1);
 		}
@@ -271,19 +271,17 @@ HRESULT CRoQSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 	m_rtNewStop = m_rtStop = m_rtDuration = 10000000i64*iHasVideo/30;
 
-	return m_pOutputs.size() > 0 ? S_OK : E_FAIL;
+	return m_pOutputs.size() > 0U ? S_OK : E_FAIL;
 }
 
-bool CRoQSplitterFilter::DemuxInit()
-{
-	SetThreadName((DWORD)-1, "CRoQSplitterFilter");
+[[nodiscard]] bool CRoQSplitterFilter::DemuxInit() {
+	SetThreadName(static_cast<DWORD>(-1), "CRoQSplitterFilter");
 	m_indexpos = m_index.cbegin();
 
 	return(true);
 }
 
-void CRoQSplitterFilter::DemuxSeek(REFERENCE_TIME rt)
-{
+void CRoQSplitterFilter::DemuxSeek(const REFERENCE_TIME rt) {
 	if(rt <= 0)
 	{
 		m_indexpos = m_index.cbegin();
@@ -291,40 +289,39 @@ void CRoQSplitterFilter::DemuxSeek(REFERENCE_TIME rt)
 	else
 	{
 		m_indexpos = m_index.cend();
-		while(m_indexpos != m_index.cbegin() && (--m_indexpos)->rtv > rt);
+		while((m_indexpos != m_index.cbegin()) && ((--m_indexpos)->rtv > rt));
 		//m_indexpos = --std::lower_bound(m_index.cbegin(), m_index.cend(), rt, [](const index& item, REFERENCE_TIME rt) {return item.rtv < rt; });
 	}
 }
 
-bool CRoQSplitterFilter::DemuxLoop()
-{
-	if(m_indexpos == m_index.cend()) return(true);
+[[nodiscard]] bool CRoQSplitterFilter::DemuxLoop() {
+	if(m_indexpos == m_index.cend()) { return(true); }
 
-	const index& i = *m_indexpos;
+	const index& i{ *m_indexpos };
 
-	REFERENCE_TIME rtVideo = i.rtv, rtAudio = i.rta;
+	REFERENCE_TIME rtVideo{ i.rtv }, rtAudio{ i.rta };
 
-	HRESULT hr = S_OK;
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
-	UINT64 pos = i.fp;
+	UINT64 pos{ static_cast<UINT64>(i.fp) };
 
 	roq_chunk rc;
-	while(S_OK == (hr = m_pAsyncReader->SyncRead(pos, sizeof(rc), (BYTE*)&rc))
+	while((S_OK == (hr = m_pAsyncReader->SyncRead(pos, sizeof(rc), reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&rc))))))
 		&& !CheckRequest(nullptr))
 	{
 		pos += sizeof(rc);
 
-		std::unique_ptr<CPacket> p(DNew CPacket());
+		std::unique_ptr<CPacket> p{DNew CPacket()};
 
-		if(rc.id == RoQ_QUAD_CODEBOOK || rc.id == RoQ_QUAD_VQ || rc.id == RoQ_SOUND_MONO || rc.id == RoQ_SOUND_STEREO)
+		if((rc.id == RoQ_QUAD_CODEBOOK) || (rc.id == RoQ_QUAD_VQ) || (rc.id == RoQ_SOUND_MONO) || (rc.id == RoQ_SOUND_STEREO))
 		{
 			p->resize(sizeof(rc) + rc.size);
-			memcpy(p->data(), &rc, sizeof(rc));
+			std::memcpy(p->data(), &rc, sizeof(rc));
 			if(S_OK != (hr = m_pAsyncReader->SyncRead(pos, rc.size, p->data() + sizeof(rc))))
-				break;
+				{ break; }
 		}
 
-		if(rc.id == RoQ_QUAD_CODEBOOK || rc.id == RoQ_QUAD_VQ)
+		if((rc.id == RoQ_QUAD_CODEBOOK) || (rc.id == RoQ_QUAD_VQ))
 		{
 			p->TrackNumber = 0;
 			p->bSyncPoint = rtVideo == 0;
@@ -332,9 +329,9 @@ bool CRoQSplitterFilter::DemuxLoop()
 			p->rtStop = rtVideo += (rc.id == RoQ_QUAD_VQ ? 10000000i64/30 : 0);
 			TRACE_ROQ(L"v: %I64d - %I64d (%Iu)", p->rtStart/10000, p->rtStop/10000, p->size());
 		}
-		else if(rc.id == RoQ_SOUND_MONO || rc.id == RoQ_SOUND_STEREO)
+		else if((rc.id == RoQ_SOUND_MONO) || (rc.id == RoQ_SOUND_STEREO))
 		{
-			int nChannels = (rc.id&1)+1;
+			const int nChannels{ static_cast<int>((rc.id&1)+1) };
 
 			p->TrackNumber = 1;
 			p->bSyncPoint = TRUE;
@@ -343,7 +340,7 @@ bool CRoQSplitterFilter::DemuxLoop()
 			TRACE_ROQ(L"a: %I64d - %I64d (%Iu)", p->rtStart/10000, p->rtStop/10000, p->size());
 		}
 
-		if(rc.id == RoQ_QUAD_CODEBOOK || rc.id == RoQ_QUAD_VQ || rc.id == RoQ_SOUND_MONO || rc.id == RoQ_SOUND_STEREO)
+		if((rc.id == RoQ_QUAD_CODEBOOK) || (rc.id == RoQ_QUAD_VQ) || (rc.id == RoQ_SOUND_MONO) || (rc.id == RoQ_SOUND_STEREO))
 		{
 			hr = DeliverPacket(std::move(p));
 		}
@@ -358,19 +355,18 @@ bool CRoQSplitterFilter::DemuxLoop()
 // CRoQSourceFilter
 //
 
-CRoQSourceFilter::CRoQSourceFilter(LPUNKNOWN pUnk, HRESULT* phr)
-	: CRoQSplitterFilter(pUnk, phr)
+CRoQSourceFilter::CRoQSourceFilter(const LPUNKNOWN pUnk, HRESULT* const phr)
+	: CRoQSplitterFilter{pUnk, phr}
 {
 	m_clsid = __uuidof(this);
 	m_pInput.reset();
 }
 
-STDMETHODIMP CRoQSourceFilter::QueryFilterInfo(FILTER_INFO* pInfo)
-{
+[[nodiscard]] STDMETHODIMP CRoQSourceFilter::QueryFilterInfo(FILTER_INFO* const pInfo){
 	CheckPointer(pInfo, E_POINTER);
 	ValidateReadWritePtr(pInfo, sizeof(FILTER_INFO));
 
-	wcscpy_s(pInfo->achName, RoQSourceName);
+	::wcscpy_s(pInfo->achName, RoQSourceName);
 
 	pInfo->pGraph = m_pGraph;
 	if (m_pGraph) {
@@ -384,18 +380,17 @@ STDMETHODIMP CRoQSourceFilter::QueryFilterInfo(FILTER_INFO* pInfo)
 // CRoQVideoDecoder
 //
 
-CRoQVideoDecoder::CRoQVideoDecoder(LPUNKNOWN lpunk, HRESULT* phr)
-	: CTransformFilter(L"CRoQVideoDecoder", lpunk, __uuidof(this))
+CRoQVideoDecoder::CRoQVideoDecoder(const LPUNKNOWN lpunk, HRESULT* const phr)
+	: CTransformFilter{L"CRoQVideoDecoder", lpunk, __uuidof(this)}
 {
-	if(phr) *phr = S_OK;
+	if(phr) { *phr = S_OK; }
 }
 
 CRoQVideoDecoder::~CRoQVideoDecoder()
 {
 }
 
-void CRoQVideoDecoder::apply_vector_2x2(int x, int y, roq_cell* cell)
-{
+void CRoQVideoDecoder::apply_vector_2x2(const int x, const int y, roq_cell* const cell) {
 	unsigned char* yptr;
 	yptr = m_y[0] + (y * m_pitch) + x;
 	*yptr++ = cell->y0;
@@ -407,8 +402,7 @@ void CRoQVideoDecoder::apply_vector_2x2(int x, int y, roq_cell* cell)
 	m_v[0][(y/2) * (m_pitch/2) + x/2] = cell->v;
 }
 
-void CRoQVideoDecoder::apply_vector_4x4(int x, int y, roq_cell* cell)
-{
+void CRoQVideoDecoder::apply_vector_4x4(const int x, const int y, roq_cell* const cell) {
 	unsigned long row_inc, c_row_inc;
 	unsigned char y0, y1, u, v;
 	unsigned char *yptr, *uptr, *vptr;
@@ -446,8 +440,7 @@ void CRoQVideoDecoder::apply_vector_4x4(int x, int y, roq_cell* cell)
 	*yptr++ = y1;
 }
 
-void CRoQVideoDecoder::apply_motion_4x4(int x, int y, unsigned char mv, char mean_x, char mean_y)
-{
+void CRoQVideoDecoder::apply_motion_4x4(const int x, const int y, const unsigned char mv, const char mean_x, const char mean_y) {
 	int i, mx, my;
 	unsigned char *pa, *pb;
 
@@ -456,7 +449,7 @@ void CRoQVideoDecoder::apply_motion_4x4(int x, int y, unsigned char mv, char mea
 
 	pa = m_y[0] + (y * m_pitch) + x;
 	pb = m_y[1] + (my * m_pitch) + mx;
-	for(i = 0; i < 4; i++)
+	for(i = 0; i < 4; ++i)
 	{
 		pa[0] = pb[0];
 		pa[1] = pb[1];
@@ -468,7 +461,7 @@ void CRoQVideoDecoder::apply_motion_4x4(int x, int y, unsigned char mv, char mea
 
 	pa = m_u[0] + (y/2) * (m_pitch/2) + x/2;
 	pb = m_u[1] + (my/2) * (m_pitch/2) + (mx + 1)/2;
-	for(i = 0; i < 2; i++)
+	for(i = 0; i < 2; ++i)
 	{
 		pa[0] = pb[0];
 		pa[1] = pb[1];
@@ -478,7 +471,7 @@ void CRoQVideoDecoder::apply_motion_4x4(int x, int y, unsigned char mv, char mea
 
 	pa = m_v[0] + (y/2) * (m_pitch/2) + x/2;
 	pb = m_v[1] + (my/2) * (m_pitch/2) + (mx + 1)/2;
-	for(i = 0; i < 2; i++)
+	for(i = 0; i < 2; ++i)
 	{
 		pa[0] = pb[0];
 		pa[1] = pb[1];
@@ -487,8 +480,7 @@ void CRoQVideoDecoder::apply_motion_4x4(int x, int y, unsigned char mv, char mea
 	}
 }
 
-void CRoQVideoDecoder::apply_motion_8x8(int x, int y, unsigned char mv, char mean_x, char mean_y)
-{
+void CRoQVideoDecoder::apply_motion_8x8(const int x, const int y, const unsigned char mv, const char mean_x, const char mean_y) {
 	int mx, my, i;
 	unsigned char *pa, *pb;
 
@@ -497,7 +489,7 @@ void CRoQVideoDecoder::apply_motion_8x8(int x, int y, unsigned char mv, char mea
 
 	pa = m_y[0] + (y * m_pitch) + x;
 	pb = m_y[1] + (my * m_pitch) + mx;
-	for(i = 0; i < 8; i++)
+	for(i = 0; i < 8; ++i)
 	{
 		pa[0] = pb[0];
 		pa[1] = pb[1];
@@ -513,7 +505,7 @@ void CRoQVideoDecoder::apply_motion_8x8(int x, int y, unsigned char mv, char mea
 
 	pa = m_u[0] + (y/2) * (m_pitch/2) + x/2;
 	pb = m_u[1] + (my/2) * (m_pitch/2) + (mx + 1)/2;
-	for(i = 0; i < 4; i++)
+	for(i = 0; i < 4; ++i)
 	{
 		pa[0] = pb[0];
 		pa[1] = pb[1];
@@ -525,7 +517,7 @@ void CRoQVideoDecoder::apply_motion_8x8(int x, int y, unsigned char mv, char mea
 
 	pa = m_v[0] + (y/2) * (m_pitch/2) + x/2;
 	pb = m_v[1] + (my/2) * (m_pitch/2) + (mx + 1)/2;
-	for(i = 0; i < 4; i++)
+	for(i = 0; i < 4; ++i)
 	{
 		pa[0] = pb[0];
 		pa[1] = pb[1];
@@ -536,8 +528,7 @@ void CRoQVideoDecoder::apply_motion_8x8(int x, int y, unsigned char mv, char mea
 	}
 }
 
-HRESULT CRoQVideoDecoder::NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate)
-{
+[[nodiscard]] HRESULT CRoQVideoDecoder::NewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate) {
 	CAutoLock cAutoLock(&m_csReceive);
 
 	m_rtStart = tStart;
@@ -545,90 +536,89 @@ HRESULT CRoQVideoDecoder::NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop
 	BITMAPINFOHEADER bih;
 	ExtractBIH(&m_pInput->CurrentMediaType(), &bih);
 
-	int size = bih.biWidth*bih.biHeight;
+	const int size{ static_cast<int>(bih.biWidth*bih.biHeight) };
 
-	memset(m_y[0], 0, size);
-	memset(m_u[0], 0x80, size/2);
-	memset(m_y[1], 0, size);
-	memset(m_u[1], 0x80, size/2);
+	std::memset(m_y[0], 0, size);
+	std::memset(m_u[0], 0x80, size/2);
+	std::memset(m_y[1], 0, size);
+	std::memset(m_u[1], 0x80, size/2);
 
 	return __super::NewSegment(tStart, tStop, dRate);
 }
 
-HRESULT CRoQVideoDecoder::Transform(IMediaSample* pIn, IMediaSample* pOut)
-{
+[[nodiscard]] HRESULT CRoQVideoDecoder::Transform(IMediaSample* const pIn, IMediaSample* const pOut){
 	CAutoLock cAutoLock(&m_csReceive);
 
 	HRESULT hr;
 
 	AM_MEDIA_TYPE* pmt;
-	if(SUCCEEDED(pOut->GetMediaType(&pmt)) && pmt)
+	if((SUCCEEDED(pOut->GetMediaType(&pmt))) && pmt)
 	{
 		CMediaType mt(*pmt);
 		m_pOutput->SetMediaType(&mt);
 		DeleteMediaType(pmt);
 	}
 
-	BYTE* pDataIn = nullptr;
+	BYTE* pDataIn{ nullptr };
 	if (FAILED(hr = pIn->GetPointer(&pDataIn))) {
 		return hr;
 	}
 
-	long len = pIn->GetActualDataLength();
+	const long len{ static_cast<long>(pIn->GetActualDataLength()) };
 	if (len <= 0) {
 		return S_OK; // nothing to do
 	}
 
-	REFERENCE_TIME rtStart = 0, rtStop = 0;
+	REFERENCE_TIME rtStart{ 0 }, rtStop{ 0 };
 	pIn->GetTime(&rtStart, &rtStop);
 
-	if (pIn->IsPreroll() == S_OK || rtStart < 0) {
+	if ((pIn->IsPreroll() == S_OK) || (rtStart < 0)) {
 		return S_OK;
 	}
 
-	BYTE* pDataOut = nullptr;
+	BYTE* pDataOut{ nullptr };
 	if (FAILED(hr = pOut->GetPointer(&pDataOut))) {
 		return hr;
 	}
 
-	auto pBihIn = GetBitmapInfoHeader(&m_pInput->CurrentMediaType());
+	const auto pBihIn{ GetBitmapInfoHeader(&m_pInput->CurrentMediaType()) };
 
-	const int w = pBihIn->biWidth;
-	const int h = pBihIn->biHeight;
+	const int w{ static_cast<int>(pBihIn->biWidth) };
+	const int h{ static_cast<int>(pBihIn->biHeight) };
 
-	roq_chunk* rc = (roq_chunk*)pDataIn;
+	roq_chunk* const rc{ reinterpret_cast<roq_chunk*>(const_cast<void*>(static_cast<const void*>(pDataIn))) };
 	pDataIn += sizeof(roq_chunk);
 
 	if(rc->id == RoQ_QUAD_CODEBOOK)
 	{
-		DWORD nv1 = rc->arg>>8;
-		if(nv1 == 0) nv1 = 256;
+		DWORD nv1{ static_cast<DWORD>(rc->arg>>8) };
+		if(nv1 == 0) { nv1 = 256; }
 
-		DWORD nv2 = rc->arg&0xff;
-		if(nv2 == 0 && nv1 * 6 < rc->size) nv2 = 256;
+		DWORD nv2{ static_cast<DWORD>(rc->arg&0xff) };
+		if((nv2 == 0) && (nv1 * 6 < rc->size)) { nv2 = 256; }
 
-		memcpy(m_cells, pDataIn, sizeof(m_cells[0])*nv1);
+		std::memcpy(m_cells.data(), pDataIn, sizeof(m_cells[0])*nv1);
 		pDataIn += sizeof(m_cells[0])*nv1;
 
-		for(int i = 0; i < (int)nv2; i++)
-			for(int j = 0; j < 4; j++)
-				m_qcells[i].idx[j] = &m_cells[*pDataIn++];
+		for (int i{ 0 }; i < static_cast<int>(nv2); ++i)
+			{ for (int j{ 0 }; j < 4; ++j)
+				{ m_qcells[i].idx[j] = &m_cells[*pDataIn++]; } }
 
 		return S_FALSE;
 	}
 	else if(rc->id == RoQ_QUAD_VQ)
 	{
-		int bpos = 0, xpos = 0, ypos = 0;
-		int vqflg = 0, vqflg_pos = -1, vqid;
-		roq_qcell* qcell = nullptr;
+		int bpos{ 0 }, xpos{ 0 }, ypos{ 0 };
+		int vqflg{ 0 }, vqflg_pos{ -1 }, vqid;
+		roq_qcell* qcell{ nullptr };
 
-		BYTE* buf = pDataIn;
+		BYTE* const buf{ pDataIn };
 
-		while(bpos < (int)rc->size && ypos < h)
+		while((bpos < static_cast<int>(rc->size)) && (ypos < h))
 		{
-			for(int yp = ypos; yp < ypos + 16; yp += 8)
+			for (int yp{ static_cast<int>(ypos) }; yp < ypos + 16; yp += 8)
 			{
-				for(int xp = xpos; xp < xpos + 16; xp += 8)
+				for (int xp{ static_cast<int>(xpos) }; xp < xpos + 16; xp += 8)
 				{
 					if(vqflg_pos < 0)
 					{
@@ -638,7 +628,7 @@ HRESULT CRoQVideoDecoder::Transform(IMediaSample* pIn, IMediaSample* pOut)
 					}
 
 					vqid = (vqflg >> (vqflg_pos * 2)) & 3;
-					vqflg_pos--;
+					--vqflg_pos;
 
 					switch(vqid)
 					{
@@ -648,18 +638,18 @@ HRESULT CRoQVideoDecoder::Transform(IMediaSample* pIn, IMediaSample* pOut)
 						apply_motion_8x8(xp, yp, buf[bpos++], rc->arg >> 8, rc->arg & 0xff);
 						break;
 					case 2:
-						qcell = m_qcells + buf[bpos++];
+						qcell = m_qcells.data() + buf[bpos++];
 						apply_vector_4x4(xp, yp, qcell->idx[0]);
 						apply_vector_4x4(xp+4, yp, qcell->idx[1]);
 						apply_vector_4x4(xp, yp+4, qcell->idx[2]);
 						apply_vector_4x4(xp+4, yp+4, qcell->idx[3]);
 						break;
 					case 3:
-						for(int k = 0; k < 4; k++)
+						for (int k{ 0 }; k < 4; ++k)
 						{
-							int x = xp, y = yp;
-							if(k&1) x += 4;
-							if(k&2) y += 4;
+							int x{ xp }, y{ yp };
+							if(k&1) { x += 4; }
+							if(k&2) { y += 4; }
 
 							if(vqflg_pos < 0)
 							{
@@ -669,7 +659,7 @@ HRESULT CRoQVideoDecoder::Transform(IMediaSample* pIn, IMediaSample* pOut)
 							}
 
 							vqid = (vqflg >> (vqflg_pos * 2)) & 3;
-							vqflg_pos--;
+							--vqflg_pos;
 
 							switch(vqid)
 							{
@@ -679,7 +669,7 @@ HRESULT CRoQVideoDecoder::Transform(IMediaSample* pIn, IMediaSample* pOut)
 								apply_motion_4x4(x, y, buf[bpos++], rc->arg >> 8, rc->arg & 0xff);
 								break;
 							case 2:
-								qcell = m_qcells + buf[bpos++];
+								qcell = m_qcells.data() + buf[bpos++];
 								apply_vector_2x2(x, y, qcell->idx[0]);
 								apply_vector_2x2(x+2, y, qcell->idx[1]);
 								apply_vector_2x2(x, y+2, qcell->idx[2]);
@@ -704,7 +694,7 @@ HRESULT CRoQVideoDecoder::Transform(IMediaSample* pIn, IMediaSample* pOut)
 
 		if(m_rtStart+rtStart == 0)
 		{
-			memcpy(m_y[1], m_y[0], w*h*3/2);
+			std::memcpy(m_y[1], m_y[0], w*h*3/2);
 		}
 		else
 		{
@@ -718,19 +708,19 @@ HRESULT CRoQVideoDecoder::Transform(IMediaSample* pIn, IMediaSample* pOut)
 		return E_UNEXPECTED;
 	}
 
-	const BYTE* const src[3] = { m_y[1], m_u[1], m_v[1] };
+	const std::array<const BYTE*, 3U> src{ m_y[1], m_u[1], m_v[1] };
 
-	auto pBihOut =GetBitmapInfoHeader(&m_pOutput->CurrentMediaType());
+	const auto pBihOut{ GetBitmapInfoHeader(&m_pOutput->CurrentMediaType()) };
 
 	switch(pBihOut->biCompression) {
 	case FCC('NV12'):
-		CopyYUV420PtoNV12(w, h, pDataOut, pBihOut->biWidth, src, w);
+		CopyYUV420PtoNV12(w, h, pDataOut, pBihOut->biWidth, src.data(), w);
 		break;
 	case FCC('YV12'):
-		CopyYUV420PSwapUV(h, pDataOut, pBihOut->biWidth, src, w);
+		CopyYUV420PSwapUV(h, pDataOut, pBihOut->biWidth, src.data(), w);
 		break;
 	case FCC('YUY2'):
-		ConvertYUV420PtoYUY2(h, pDataOut, pBihOut->biWidth * 2, src, w, false);
+		ConvertYUV420PtoYUY2(h, pDataOut, pBihOut->biWidth * 2, src.data(), w, false);
 		break;
 	}
 
@@ -739,34 +729,31 @@ HRESULT CRoQVideoDecoder::Transform(IMediaSample* pIn, IMediaSample* pOut)
 	return S_OK;
 }
 
-HRESULT CRoQVideoDecoder::CheckInputType(const CMediaType* mtIn)
-{
-	return mtIn->majortype == MEDIATYPE_Video && mtIn->subtype == MEDIASUBTYPE_RoQV
+[[nodiscard]] HRESULT CRoQVideoDecoder::CheckInputType(const CMediaType* const mtIn) {
+	return (mtIn->majortype == MEDIATYPE_Video) && (mtIn->subtype == MEDIASUBTYPE_RoQV)
 		? S_OK
 		: VFW_E_TYPE_NOT_ACCEPTED;
 }
 
-HRESULT CRoQVideoDecoder::CheckTransform(const CMediaType* mtIn, const CMediaType* mtOut)
-{
-	if(m_pOutput && m_pOutput->IsConnected())
+[[nodiscard]] HRESULT CRoQVideoDecoder::CheckTransform(const CMediaType* const mtIn, const CMediaType* const mtOut){
+	if(m_pOutput && (m_pOutput->IsConnected()))
 	{
 		BITMAPINFOHEADER bih1, bih2;
-		if(ExtractBIH(mtOut, &bih1) && ExtractBIH(&m_pOutput->CurrentMediaType(), &bih2)
-		&& abs(bih1.biHeight) != abs(bih2.biHeight))
-			return VFW_E_TYPE_NOT_ACCEPTED;
+		if(ExtractBIH(mtOut, &bih1) && (ExtractBIH(&m_pOutput->CurrentMediaType(), &bih2))
+		&& (std::abs(bih1.biHeight) != std::abs(bih2.biHeight)))
+			{ return VFW_E_TYPE_NOT_ACCEPTED; }
 	}
 
 	return SUCCEEDED(CheckInputType(mtIn))
-		&& mtOut->majortype == MEDIATYPE_Video
-		&& (mtOut->subtype == MEDIASUBTYPE_NV12
-		|| mtOut->subtype == MEDIASUBTYPE_YV12
-		|| mtOut->subtype == MEDIASUBTYPE_YUY2)
+		&& (mtOut->majortype == MEDIATYPE_Video)
+		&& ((mtOut->subtype == MEDIASUBTYPE_NV12)
+		|| (mtOut->subtype == MEDIASUBTYPE_YV12)
+		|| (mtOut->subtype == MEDIASUBTYPE_YUY2))
 		? S_OK
 		: VFW_E_TYPE_NOT_ACCEPTED;
 }
 
-HRESULT CRoQVideoDecoder::DecideBufferSize(IMemAllocator* pAllocator, ALLOCATOR_PROPERTIES* pProperties)
-{
+[[nodiscard]] HRESULT CRoQVideoDecoder::DecideBufferSize(IMemAllocator* const pAllocator, ALLOCATOR_PROPERTIES* const pProperties){
 	if (m_pInput->IsConnected() == FALSE) {
 		return E_UNEXPECTED;
 	}
@@ -783,34 +770,35 @@ HRESULT CRoQVideoDecoder::DecideBufferSize(IMemAllocator* pAllocator, ALLOCATOR_
 	ALLOCATOR_PROPERTIES Actual;
 
 	if(FAILED(hr = pAllocator->SetProperties(pProperties, &Actual)))
-		return hr;
+		{ return hr; }
 
-	return(pProperties->cBuffers > Actual.cBuffers || pProperties->cbBuffer > Actual.cbBuffer
+	return((pProperties->cBuffers > Actual.cBuffers) || (pProperties->cbBuffer > Actual.cbBuffer)
 		? E_FAIL
 		: NOERROR);
 }
 
-HRESULT CRoQVideoDecoder::GetMediaType(int iPosition, CMediaType* pmt)
-{
+[[nodiscard]] HRESULT CRoQVideoDecoder::GetMediaType(const int iPosition, CMediaType* const pmt) {
 	if (m_pInput->IsConnected() == FALSE) {
 		return E_UNEXPECTED;
 	}
 
-	struct {
+	struct fmts_t {
 		const GUID* subtype;
 		WORD biPlanes;
 		WORD biBitCount;
 		DWORD biCompression;
-	} fmts[] = {
+	};
+
+	std::array<fmts_t, 3U> fmts{{
 		{&MEDIASUBTYPE_NV12, 3, 12, FCC('NV12')},
 		{&MEDIASUBTYPE_YV12, 3, 12, FCC('YV12')},
 		{&MEDIASUBTYPE_YUY2, 1, 16, FCC('YUY2')},
-	};
+	}};
 
 	if (iPosition < 0) {
 		return E_INVALIDARG;
 	}
-	if (iPosition >= (int)std::size(fmts)) {
+	if (iPosition >= static_cast<int>(std::size(fmts))) {
 		return VFW_S_NO_MORE_ITEMS;
 	}
 
@@ -822,7 +810,7 @@ HRESULT CRoQVideoDecoder::GetMediaType(int iPosition, CMediaType* pmt)
 	pmt->formattype = FORMAT_VideoInfo2;
 
 	BITMAPINFOHEADER bihOut;
-	memset(&bihOut, 0, sizeof(bihOut));
+	std::memset(&bihOut, 0, sizeof(bihOut));
 	bihOut.biSize        = sizeof(bihOut);
 	bihOut.biWidth       = bih.biWidth;
 	bihOut.biHeight      = bih.biHeight;
@@ -836,8 +824,8 @@ HRESULT CRoQVideoDecoder::GetMediaType(int iPosition, CMediaType* pmt)
 	exfmt.NominalRange = DXVA2_NominalRange_0_255;
 	exfmt.VideoTransferMatrix = DXVA2_VideoTransferMatrix_BT601;
 
-	VIDEOINFOHEADER2* pVIH2 = (VIDEOINFOHEADER2*)pmt->AllocFormatBuffer(sizeof(VIDEOINFOHEADER2));
-	memset(pVIH2, 0, sizeof(VIDEOINFOHEADER2));
+	VIDEOINFOHEADER2* const pVIH2{ reinterpret_cast<VIDEOINFOHEADER2*>(const_cast<void*>(static_cast<const void*>(pmt->AllocFormatBuffer(sizeof(VIDEOINFOHEADER2))))) };
+	std::memset(pVIH2, 0, sizeof(VIDEOINFOHEADER2));
 
 	pVIH2->bmiHeader = bihOut;
 	pVIH2->dwControlFlags = exfmt.value;
@@ -845,12 +833,11 @@ HRESULT CRoQVideoDecoder::GetMediaType(int iPosition, CMediaType* pmt)
 	return S_OK;
 }
 
-HRESULT CRoQVideoDecoder::StartStreaming()
-{
+[[nodiscard]] HRESULT CRoQVideoDecoder::StartStreaming() {
 	BITMAPINFOHEADER bih;
 	ExtractBIH(&m_pInput->CurrentMediaType(), &bih);
 
-	int size = bih.biWidth*bih.biHeight;
+	const int size{ static_cast<int>(bih.biWidth*bih.biHeight) };
 
 	m_y[0] = DNew BYTE[size*3/2];
 	m_u[0] = m_y[0] + size;
@@ -864,8 +851,7 @@ HRESULT CRoQVideoDecoder::StartStreaming()
 	return __super::StartStreaming();
 }
 
-HRESULT CRoQVideoDecoder::StopStreaming()
-{
+[[nodiscard]] HRESULT CRoQVideoDecoder::StopStreaming() {
 	delete [] m_y[0]; m_y[0] = nullptr;
 	delete [] m_y[1]; m_y[1] = nullptr;
 
@@ -876,90 +862,88 @@ HRESULT CRoQVideoDecoder::StopStreaming()
 // CRoQAudioDecoder
 //
 
-CRoQAudioDecoder::CRoQAudioDecoder(LPUNKNOWN lpunk, HRESULT* phr)
-	: CTransformFilter(L"CRoQAudioDecoder", lpunk, __uuidof(this))
+CRoQAudioDecoder::CRoQAudioDecoder(const LPUNKNOWN lpunk, HRESULT* const phr)
+	: CTransformFilter{L"CRoQAudioDecoder", lpunk, __uuidof(this)}
 {
-	if(phr) *phr = S_OK;
+	if(phr) { *phr = S_OK; }
 }
 
 CRoQAudioDecoder::~CRoQAudioDecoder()
 {
 }
 
-HRESULT CRoQAudioDecoder::Transform(IMediaSample* pIn, IMediaSample* pOut)
-{
+[[nodiscard]] HRESULT CRoQAudioDecoder::Transform(IMediaSample* const pIn, IMediaSample* const pOut){
 	HRESULT hr;
 
 	AM_MEDIA_TYPE* pmt;
-	if(SUCCEEDED(pOut->GetMediaType(&pmt)) && pmt)
+	if((SUCCEEDED(pOut->GetMediaType(&pmt))) && pmt)
 	{
 		CMediaType mt(*pmt);
 		m_pOutput->SetMediaType(&mt);
 		DeleteMediaType(pmt);
 	}
 
-	WAVEFORMATEX* pwfe = (WAVEFORMATEX*)m_pOutput->CurrentMediaType().Format();
-	UNREFERENCED_PARAMETER(pwfe);
+	[[maybe_unused]] WAVEFORMATEX* const pwfe{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(m_pOutput->CurrentMediaType().Format()))) };
 
-	BYTE* pDataIn = nullptr;
+	BYTE* pDataIn{ nullptr };
 	if(FAILED(hr = pIn->GetPointer(&pDataIn)))
-		return hr;
+		{ return hr; }
 
-	long len = pIn->GetActualDataLength();
-	if(len <= 0) return S_OK;
+	const long len{ static_cast<long>(pIn->GetActualDataLength()) };
+	if(len <= 0) { return S_OK; }
 
 	REFERENCE_TIME rtStart, rtStop;
 	pIn->GetTime(&rtStart, &rtStop);
 
-	if(pIn->IsPreroll() == S_OK || rtStart < 0)
-		return S_OK;
+	if((pIn->IsPreroll() == S_OK) || (rtStart < 0))
+		{ return S_OK; }
 
-	BYTE* pDataOut = nullptr;
+	BYTE* pDataOut{ nullptr };
 	if(FAILED(hr = pOut->GetPointer(&pDataOut)))
-		return hr;
+		{ return hr; }
 
-	long size = pOut->GetSize();
+	const long size{ static_cast<long>(pOut->GetSize()) };
 	if(size <= 0)
-		return E_FAIL;
+		{ return E_FAIL; }
 
-	roq_chunk* rc = (roq_chunk*)pDataIn;
+	roq_chunk* const rc{ reinterpret_cast<roq_chunk*>(const_cast<void*>(static_cast<const void*>(pDataIn))) };
 
-	WAVEFORMATEX* wfe = (WAVEFORMATEX*)m_pOutput->CurrentMediaType().Format();
+	WAVEFORMATEX* const wfe{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(m_pOutput->CurrentMediaType().Format()))) };
 
 	if(wfe->nChannels == 1)
 	{
-		int mono = (short)rc->arg;
-		unsigned char* src = pDataIn + sizeof(roq_chunk);
-		short* dst = (short*)pDataOut;
-		for(int i = sizeof(roq_chunk); i < len; i++, src++, dst++)
+		int mono{ static_cast<int>(static_cast<short>(rc->arg)) };
+		unsigned char* src{ pDataIn + sizeof(roq_chunk) };
+		short* dst{ reinterpret_cast<short*>(const_cast<void*>(static_cast<const void*>(pDataOut))) };
+		for (int i{ static_cast<int>(sizeof(roq_chunk)) }; i < len; ++i, ++src, ++dst)
 		{
-			short diff = (*src&0x7f)*(*src&0x7f);
-			if(*src&0x80) diff = -diff;
+			short diff{ static_cast<short>((*src&0x7f)*(*src&0x7f)) };
+			if(*src&0x80) { diff = -diff; }
 			mono += diff;
-			*dst = (short)mono;
+			*dst = static_cast<short>(mono);
 		}
 	}
 	else if(wfe->nChannels == 2)
 	{
-		int left = (char)(rc->arg>>8)<<8;
-		int right = (char)(rc->arg)<<8;
-		unsigned char* src = pDataIn + sizeof(roq_chunk);
-		short* dst = (short*)pDataOut;
-		for(int i = sizeof(roq_chunk); i < len; i+=2, src++, dst++)
+		int left{ static_cast<int>(static_cast<char>((rc->arg>>8))<<8) };
+		int right{ static_cast<int>(static_cast<char>((rc->arg))<<8) };
+		unsigned char* src{ pDataIn + sizeof(roq_chunk) };
+		short* dst{ reinterpret_cast<short*>(const_cast<void*>(static_cast<const void*>(pDataOut))) };
+		for (int i{ static_cast<int>(sizeof(roq_chunk)) }; i < len; i+=2, ++src, ++dst)
 		{
-			short diff = (*src&0x7f)*(*src&0x7f);
-			if(*src&0x80) diff = -diff;
-			ASSERT((int)left + diff <= SHRT_MAX && (int)left + diff >= SHRT_MIN);
+			short diff{ static_cast<short>((*src&0x7f)*(*src&0x7f)) };
+			if(*src&0x80) { diff = -diff; }
+			ASSERT((static_cast<int>(left) + diff <= SHRT_MAX) && (static_cast<int>(left) + diff >= SHRT_MIN));
 			left += diff;
-			*dst = (short)left;
+			*dst = static_cast<short>(left);
 
-			src++; dst++;
+			++src; ++dst;
 
 			diff = (*src&0x7f)*(*src&0x7f);
-			if(*src&0x80) diff = -diff;
-			ASSERT((int)right + diff <= SHRT_MAX && (int)right + diff >= SHRT_MIN);
+			if(*src&0x80) { diff = -diff; }
+			ASSERT((static_cast<int>(right) + diff <= SHRT_MAX) && (static_cast<int>(right) + diff >= SHRT_MIN));
 			right += diff;
-			*dst = (short)right;
+			*dst = static_cast<short>(right);
 		}
 	}
 	else
@@ -974,23 +958,20 @@ HRESULT CRoQAudioDecoder::Transform(IMediaSample* pIn, IMediaSample* pOut)
 	return S_OK;
 }
 
-HRESULT CRoQAudioDecoder::CheckInputType(const CMediaType* mtIn)
-{
-	return mtIn->majortype == MEDIATYPE_Audio && mtIn->subtype == MEDIASUBTYPE_RoQA
+[[nodiscard]] HRESULT CRoQAudioDecoder::CheckInputType(const CMediaType* const mtIn) {
+	return (mtIn->majortype == MEDIATYPE_Audio) && (mtIn->subtype == MEDIASUBTYPE_RoQA)
 		? S_OK
 		: VFW_E_TYPE_NOT_ACCEPTED;
 }
 
-HRESULT CRoQAudioDecoder::CheckTransform(const CMediaType* mtIn, const CMediaType* mtOut)
-{
+[[nodiscard]] HRESULT CRoQAudioDecoder::CheckTransform(const CMediaType* const mtIn, const CMediaType* const mtOut){
 	return SUCCEEDED(CheckInputType(mtIn))
-		&& mtOut->majortype == MEDIATYPE_Audio && mtOut->subtype == MEDIASUBTYPE_PCM
+		&& (mtOut->majortype == MEDIATYPE_Audio) && (mtOut->subtype == MEDIASUBTYPE_PCM)
 		? S_OK
 		: VFW_E_TYPE_NOT_ACCEPTED;
 }
 
-HRESULT CRoQAudioDecoder::DecideBufferSize(IMemAllocator* pAllocator, ALLOCATOR_PROPERTIES* pProperties)
-{
+[[nodiscard]] HRESULT CRoQAudioDecoder::DecideBufferSize(IMemAllocator* const pAllocator, ALLOCATOR_PROPERTIES* const pProperties){
 	if (m_pInput->IsConnected() == FALSE) {
 		return E_UNEXPECTED;
 	}
@@ -1001,7 +982,7 @@ HRESULT CRoQAudioDecoder::DecideBufferSize(IMemAllocator* pAllocator, ALLOCATOR_
 		return E_UNEXPECTED;
 	}
 
-	WAVEFORMATEX* wfe = (WAVEFORMATEX*)m_pOutput->CurrentMediaType().Format();
+	WAVEFORMATEX* const wfe{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(m_pOutput->CurrentMediaType().Format()))) };
 
 	// ok, maybe this is too much...
 	pProperties->cBuffers = 8;
@@ -1013,15 +994,14 @@ HRESULT CRoQAudioDecoder::DecideBufferSize(IMemAllocator* pAllocator, ALLOCATOR_
 	ALLOCATOR_PROPERTIES Actual;
 
 	if(FAILED(hr = pAllocator->SetProperties(pProperties, &Actual)))
-		return hr;
+		{ return hr; }
 
-	return pProperties->cBuffers > Actual.cBuffers || pProperties->cbBuffer > Actual.cbBuffer
+	return (pProperties->cBuffers > Actual.cBuffers) || (pProperties->cbBuffer > Actual.cbBuffer)
 		? E_FAIL
 		: NOERROR;
 }
 
-HRESULT CRoQAudioDecoder::GetMediaType(int iPosition, CMediaType* pmt)
-{
+[[nodiscard]] HRESULT CRoQAudioDecoder::GetMediaType(const int iPosition, CMediaType* const pmt) {
 	if (m_pInput->IsConnected() == FALSE) {
 		return E_UNEXPECTED;
 	}
@@ -1036,7 +1016,7 @@ HRESULT CRoQAudioDecoder::GetMediaType(int iPosition, CMediaType* pmt)
 	*pmt = m_pInput->CurrentMediaType();
 	pmt->subtype = MEDIASUBTYPE_PCM;
 
-	WAVEFORMATEX* wfe = (WAVEFORMATEX*)pmt->ReallocFormatBuffer(sizeof(WAVEFORMATEX));
+	WAVEFORMATEX* const wfe{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(pmt->ReallocFormatBuffer(sizeof(WAVEFORMATEX))))) };
 	wfe->cbSize = 0;
 	wfe->wFormatTag = WAVE_FORMAT_PCM;
 	wfe->nBlockAlign = wfe->nChannels*wfe->wBitsPerSample>>3;

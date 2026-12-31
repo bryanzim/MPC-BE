@@ -21,6 +21,8 @@
 
 #pragma once
 
+#include <array>
+
 #define FlicSourceName   L"MPC FLIC Source"
 
 enum {
@@ -105,21 +107,21 @@ class __declspec(uuid("17DB5CF6-39BB-4d5b-B0AA-BEBA44673AD4"))
 	CStringW m_fn;
 
 public:
-	CFLICSource(LPUNKNOWN lpunk, HRESULT* phr);
+	CFLICSource(const LPUNKNOWN lpunk, HRESULT* const phr);
 	virtual ~CFLICSource();
 
 	DECLARE_IUNKNOWN;
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
 	// IFileSourceFilter
-	STDMETHODIMP Load(LPCOLESTR pszFileName, const AM_MEDIA_TYPE* pmt);
-	STDMETHODIMP GetCurFile(LPOLESTR* ppszFileName, AM_MEDIA_TYPE* pmt);
+	[[nodiscard]] STDMETHODIMP Load(const LPCOLESTR pszFileName, const AM_MEDIA_TYPE* const pmt);
+	[[nodiscard]] STDMETHODIMP GetCurFile(LPOLESTR* const ppszFileName, AM_MEDIA_TYPE* const pmt);
 
 	// IAMFilterMiscFlags
 	STDMETHODIMP_(ULONG) GetMiscFlags();
 
 	// CBaseFilter
-	STDMETHODIMP QueryFilterInfo(FILTER_INFO* pInfo);
+	[[nodiscard]] STDMETHODIMP QueryFilterInfo(FILTER_INFO* const pInfo);
 };
 
 class CFLICStream
@@ -133,50 +135,50 @@ class CFLICStream
 	CCritSec m_cSharedState;
 
 	REFERENCE_TIME m_AvgTimePerFrame;
-	REFERENCE_TIME m_rtSampleTime = 0;
-	REFERENCE_TIME m_rtPosition   = 0;
+	REFERENCE_TIME m_rtSampleTime{ 0 };
+	REFERENCE_TIME m_rtPosition{ 0 };
 
-	BOOL m_bDiscontinuity = FALSE;
-	BOOL m_bFlushing = FALSE;
+	BOOL m_bDiscontinuity{ static_cast<BOOL>(FALSE) };
+	BOOL m_bFlushing{ static_cast<BOOL>(FALSE) };
 
-	HRESULT OnThreadStartPlay();
-	HRESULT OnThreadCreate();
+	[[nodiscard]] HRESULT OnThreadStartPlay();
+	[[nodiscard]] HRESULT OnThreadCreate();
 
 	void UpdateFromSeek();
-	STDMETHODIMP SetRate(double dRate);
+	[[nodiscard]] STDMETHODIMP SetRate(const double dRate);
 
-	HRESULT ChangeStart();
-	HRESULT ChangeStop();
-	HRESULT ChangeRate() {
+	[[nodiscard]] HRESULT ChangeStart();
+	[[nodiscard]] HRESULT ChangeStop();
+	[[nodiscard]] HRESULT ChangeRate() {
 		return S_OK;
 	}
 
 private:
 	int m_nLastFrameNum;
-	DWORD m_pPalette[256];
+	std::array<DWORD, 256U> m_pPalette{};
 	std::unique_ptr<BYTE[]> m_pFrameBuffer;
 	int m_nBufferSize;
 
-	void SeekToNearestKeyFrame(int nFrame);
-	void ExtractFrame(int nFrame);
+	void SeekToNearestKeyFrame(const int nFrame);
+	void ExtractFrame(const int nFrame);
 	void _blackchunk();
 	void _copychunk();
-	bool _colorchunk(bool f64);
+	[[nodiscard]] bool _colorchunk(const bool f64);
 	void _brunchunk();
 	void _lcchunk();
 	void _deltachunk();
 
 public:
-	CFLICStream(const WCHAR* wfn, CFLICSource* pParent, HRESULT* phr);
+	CFLICStream(const WCHAR* const wfn, CFLICSource* const pParent, HRESULT* const phr);
 	virtual ~CFLICStream();
 
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
-	HRESULT DecideBufferSize(IMemAllocator* pIMemAlloc, ALLOCATOR_PROPERTIES* pProperties);
-	HRESULT FillBuffer(IMediaSample* pSample);
-	HRESULT CheckConnect(IPin* pPin);
-	HRESULT CheckMediaType(const CMediaType* pMediaType);
-	HRESULT GetMediaType(int iPosition, CMediaType* pmt);
+	[[nodiscard]] HRESULT DecideBufferSize(IMemAllocator* const pIMemAlloc, ALLOCATOR_PROPERTIES* const pProperties);
+	[[nodiscard]] HRESULT FillBuffer(IMediaSample* const pSample);
+	[[nodiscard]] HRESULT CheckConnect(IPin* const pPin);
+	[[nodiscard]] HRESULT CheckMediaType(const CMediaType* const pMediaType);
+	[[nodiscard]] HRESULT GetMediaType(const int iPosition, CMediaType* const pmt);
 
-	STDMETHODIMP Notify(IBaseFilter* pSender, Quality q);
+	[[nodiscard]] STDMETHODIMP Notify(IBaseFilter* const pSender, const Quality q);
 };

@@ -21,6 +21,9 @@
 
 #pragma once
 
+#include <cstddef>
+
+
 struct PresentFollowing {
 	CString cPresent;
 	CString SummaryDesc;
@@ -49,7 +52,7 @@ public IFilterGraph2 {
 interface __declspec(uuid("43CDA93D-6A4E-4A07-BD3E-49D161073EE7"))
 IGraphBuilderDeadEnd :
 public IUnknown {
-	STDMETHOD_(size_t, GetCount)() PURE;
+	STDMETHOD_(std::size_t, GetCount)() PURE;
 	STDMETHOD(GetDeadEnd) (int iIndex, std::list<CStringW>& path, std::list<CMediaType>& mts) PURE;
 };
 
@@ -82,11 +85,11 @@ public IUnknown {
 class CPlayerWindow : public CWnd
 {
 public:
-	CPlayerWindow() {}
+	explicit CPlayerWindow() {}
 
 protected:
-	virtual BOOL PreCreateWindow(CREATESTRUCT& cs);
-	afx_msg BOOL OnEraseBkgnd(CDC* pDC);
+	[[nodiscard]] virtual BOOL PreCreateWindow(CREATESTRUCT& cs);
+	afx_msg BOOL OnEraseBkgnd(CDC* const pDC);
 	DECLARE_MESSAGE_MAP()
 };
 
@@ -106,9 +109,9 @@ class CBaseGraph
 	, public IBasicAudio
 	, public IAMOpenProgress
 {
-	OAHWND m_hNotifyWnd = NULL;
-	long m_lNotifyMsg = 0;
-	LONG_PTR m_lNotifyInstData = NULL;
+	OAHWND m_hNotifyWnd{ 0 };
+	long m_lNotifyMsg{ 0 };
+	LONG_PTR m_lNotifyInstData{ 0 };
 
 	struct GMSG {
 		long m_lEventCode;
@@ -120,181 +123,181 @@ protected:
 	void ClearMessageQueue();
 
 public:
-	CBaseGraph();
+	explicit CBaseGraph();
 	virtual ~CBaseGraph();
 
 	DECLARE_IUNKNOWN;
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
-	void NotifyEvent(long lEventCode, LONG_PTR lParam1 = 0, LONG_PTR lParam2 = 0);
+	void NotifyEvent(const long lEventCode, const LONG_PTR lParam1 = 0, const LONG_PTR lParam2 = 0);
 
 protected:
 	// IDispatch
-	STDMETHODIMP GetTypeInfoCount(UINT* pctinfo);
-	STDMETHODIMP GetTypeInfo(UINT iTInfo, LCID lcid, ITypeInfo** ppTInfo);
-	STDMETHODIMP GetIDsOfNames(REFIID riid, LPOLESTR* rgszNames, UINT cNames, LCID lcid, DISPID* rgDispId);
-	STDMETHODIMP Invoke(DISPID dispIdMember, REFIID riid, LCID lcid, WORD wFlags, DISPPARAMS* pDispParams, VARIANT* pVarResult, EXCEPINFO* pExcepInfo, UINT* puArgErr);
+	[[nodiscard]] STDMETHODIMP GetTypeInfoCount(UINT* const pctinfo);
+	[[nodiscard]] STDMETHODIMP GetTypeInfo(const UINT iTInfo, const LCID lcid, ITypeInfo** const ppTInfo);
+	[[nodiscard]] STDMETHODIMP GetIDsOfNames(REFIID riid, LPOLESTR* const rgszNames, const UINT cNames, const LCID lcid, DISPID* const rgDispId);
+	[[nodiscard]] STDMETHODIMP Invoke(const DISPID dispIdMember, REFIID riid, const LCID lcid, const WORD wFlags, DISPPARAMS* const pDispParams, VARIANT* const pVarResult, EXCEPINFO* const pExcepInfo, UINT* const puArgErr);
 
 	// IFilterGraph
-	STDMETHODIMP AddFilter(IBaseFilter* pFilter, LPCWSTR pName);
-	STDMETHODIMP RemoveFilter(IBaseFilter* pFilter);
-	STDMETHODIMP EnumFilters(IEnumFilters** ppEnum);
-	STDMETHODIMP FindFilterByName(LPCWSTR pName, IBaseFilter** ppFilter);
-	STDMETHODIMP ConnectDirect(IPin* ppinOut, IPin* ppinIn, const AM_MEDIA_TYPE* pmt);
-	STDMETHODIMP Reconnect(IPin* ppin);
-	STDMETHODIMP Disconnect(IPin* ppin);
-	STDMETHODIMP SetDefaultSyncSource();
+	[[nodiscard]] STDMETHODIMP AddFilter(IBaseFilter* const pFilter, const LPCWSTR pName);
+	[[nodiscard]] STDMETHODIMP RemoveFilter(IBaseFilter* const pFilter);
+	[[nodiscard]] STDMETHODIMP EnumFilters(IEnumFilters** const ppEnum);
+	[[nodiscard]] STDMETHODIMP FindFilterByName(const LPCWSTR pName, IBaseFilter** const ppFilter);
+	[[nodiscard]] STDMETHODIMP ConnectDirect(IPin* const ppinOut, IPin* const ppinIn, const AM_MEDIA_TYPE* const pmt);
+	[[nodiscard]] STDMETHODIMP Reconnect(IPin* const ppin);
+	[[nodiscard]] STDMETHODIMP Disconnect(IPin* const ppin);
+	[[nodiscard]] STDMETHODIMP SetDefaultSyncSource();
 
 	// IGraphBuilder
-	STDMETHODIMP Connect(IPin* ppinOut, IPin* ppinIn);
-	STDMETHODIMP Render(IPin* ppinOut);
-	STDMETHODIMP RenderFile(LPCWSTR lpcwstrFile, LPCWSTR lpcwstrPlayList);
-	STDMETHODIMP AddSourceFilter(LPCWSTR lpcwstrFileName, LPCWSTR lpcwstrFilterName, IBaseFilter** ppFilter);
-	STDMETHODIMP SetLogFile(DWORD_PTR hFile);
-	STDMETHODIMP Abort();
-	STDMETHODIMP ShouldOperationContinue();
+	[[nodiscard]] STDMETHODIMP Connect(IPin* const ppinOut, IPin* const ppinIn);
+	[[nodiscard]] STDMETHODIMP Render(IPin* const ppinOut);
+	[[nodiscard]] STDMETHODIMP RenderFile(const LPCWSTR lpcwstrFile, const LPCWSTR lpcwstrPlayList);
+	[[nodiscard]] STDMETHODIMP AddSourceFilter(const LPCWSTR lpcwstrFileName, const LPCWSTR lpcwstrFilterName, IBaseFilter** const ppFilter);
+	[[nodiscard]] STDMETHODIMP SetLogFile(const DWORD_PTR hFile);
+	[[nodiscard]] STDMETHODIMP Abort();
+	[[nodiscard]] STDMETHODIMP ShouldOperationContinue();
 
 	// IFilterGraph2
-	STDMETHODIMP AddSourceFilterForMoniker(IMoniker* pMoniker, IBindCtx* pCtx, LPCWSTR lpcwstrFilterName, IBaseFilter** ppFilter);
-	STDMETHODIMP ReconnectEx(IPin* ppin, const AM_MEDIA_TYPE* pmt);
-	STDMETHODIMP RenderEx(IPin* pPinOut, DWORD dwFlags, DWORD* pvContext);
+	[[nodiscard]] STDMETHODIMP AddSourceFilterForMoniker(IMoniker* const pMoniker, IBindCtx* const pCtx, const LPCWSTR lpcwstrFilterName, IBaseFilter** const ppFilter);
+	[[nodiscard]] STDMETHODIMP ReconnectEx(IPin* const ppin, const AM_MEDIA_TYPE* const pmt);
+	[[nodiscard]] STDMETHODIMP RenderEx(IPin* const pPinOut, const DWORD dwFlags, DWORD* const pvContext);
 
 	// IGraphBuilder2
-	STDMETHODIMP IsPinDirection(IPin* pPin, PIN_DIRECTION dir);
-	STDMETHODIMP IsPinConnected(IPin* pPin);
-	STDMETHODIMP ConnectFilter(IBaseFilter* pBF, IPin* pPinIn);
-	STDMETHODIMP ConnectFilter(IPin* pPinOut, IBaseFilter* pBF);
-	STDMETHODIMP ConnectFilterDirect(IPin* pPinOut, IBaseFilter* pBF, const AM_MEDIA_TYPE* pmt);
-	STDMETHODIMP NukeDownstream(IUnknown* pUnk);
-	STDMETHODIMP FindInterface(REFIID iid, void** ppv, BOOL bRemove);
-	STDMETHODIMP AddToROT();
-	STDMETHODIMP RemoveFromROT();
+	[[nodiscard]] STDMETHODIMP IsPinDirection(IPin* const pPin, const PIN_DIRECTION dir);
+	[[nodiscard]] STDMETHODIMP IsPinConnected(IPin* const pPin);
+	[[nodiscard]] STDMETHODIMP ConnectFilter(IBaseFilter* const pBF, IPin* const pPinIn);
+	[[nodiscard]] STDMETHODIMP ConnectFilter(IPin* const pPinOut, IBaseFilter* const pBF);
+	[[nodiscard]] STDMETHODIMP ConnectFilterDirect(IPin* const pPinOut, IBaseFilter* const pBF, const AM_MEDIA_TYPE* const pmt);
+	[[nodiscard]] STDMETHODIMP NukeDownstream(IUnknown* const pUnk);
+	[[nodiscard]] STDMETHODIMP FindInterface(REFIID iid, void** const ppv, const BOOL bRemove);
+	[[nodiscard]] STDMETHODIMP AddToROT();
+	[[nodiscard]] STDMETHODIMP RemoveFromROT();
 
 	// IMediaControl
-	STDMETHODIMP Run();
-	STDMETHODIMP Pause();
-	STDMETHODIMP Stop();
-	STDMETHODIMP GetState(LONG msTimeout, OAFilterState* pfs);
-	STDMETHODIMP RenderFile(BSTR strFilename);
-	STDMETHODIMP AddSourceFilter(BSTR strFilename, IDispatch** ppUnk);
-	STDMETHODIMP get_FilterCollection(IDispatch** ppUnk);
-	STDMETHODIMP get_RegFilterCollection(IDispatch** ppUnk);
-	STDMETHODIMP StopWhenReady();
+	[[nodiscard]] STDMETHODIMP Run();
+	[[nodiscard]] STDMETHODIMP Pause();
+	[[nodiscard]] STDMETHODIMP Stop();
+	[[nodiscard]] STDMETHODIMP GetState(const LONG msTimeout, OAFilterState* const pfs);
+	[[nodiscard]] STDMETHODIMP RenderFile(const BSTR strFilename);
+	[[nodiscard]] STDMETHODIMP AddSourceFilter(const BSTR strFilename, IDispatch** const ppUnk);
+	[[nodiscard]] STDMETHODIMP get_FilterCollection(IDispatch** const ppUnk);
+	[[nodiscard]] STDMETHODIMP get_RegFilterCollection(IDispatch** const ppUnk);
+	[[nodiscard]] STDMETHODIMP StopWhenReady();
 
 	// IMediaEvent
-	STDMETHODIMP GetEventHandle(OAEVENT* hEvent);
-	STDMETHODIMP GetEvent(long* lEventCode, LONG_PTR* lParam1, LONG_PTR* lParam2, long msTimeout);
-	STDMETHODIMP WaitForCompletion(long msTimeout, long* pEvCode);
-	STDMETHODIMP CancelDefaultHandling(long lEvCode);
-	STDMETHODIMP RestoreDefaultHandling(long lEvCode);
-	STDMETHODIMP FreeEventParams(long lEvCode, LONG_PTR lParam1, LONG_PTR lParam2);
+	[[nodiscard]] STDMETHODIMP GetEventHandle(OAEVENT* const hEvent);
+	[[nodiscard]] STDMETHODIMP GetEvent(long* const lEventCode, LONG_PTR* const lParam1, LONG_PTR* const lParam2, const long msTimeout);
+	[[nodiscard]] STDMETHODIMP WaitForCompletion(const long msTimeout, long* const pEvCode);
+	[[nodiscard]] STDMETHODIMP CancelDefaultHandling(const long lEvCode);
+	[[nodiscard]] STDMETHODIMP RestoreDefaultHandling(const long lEvCode);
+	[[nodiscard]] STDMETHODIMP FreeEventParams(const long lEvCode, const LONG_PTR lParam1, const LONG_PTR lParam2);
 
 	// IMediaEventEx
-	STDMETHODIMP SetNotifyWindow(OAHWND hwnd, long lMsg, LONG_PTR lInstanceData);
-	STDMETHODIMP SetNotifyFlags(long lNoNotifyFlags);
-	STDMETHODIMP GetNotifyFlags(long* lplNoNotifyFlags);
+	[[nodiscard]] STDMETHODIMP SetNotifyWindow(const OAHWND hwnd, const long lMsg, const LONG_PTR lInstanceData);
+	[[nodiscard]] STDMETHODIMP SetNotifyFlags(const long lNoNotifyFlags);
+	[[nodiscard]] STDMETHODIMP GetNotifyFlags(long* const lplNoNotifyFlags);
 
 	// IMediaSeeking
-	STDMETHODIMP GetCapabilities(DWORD* pCapabilities);
-	STDMETHODIMP CheckCapabilities(DWORD* pCapabilities);
-	STDMETHODIMP IsFormatSupported(const GUID* pFormat);
-	STDMETHODIMP QueryPreferredFormat(GUID* pFormat);
-	STDMETHODIMP GetTimeFormat(GUID* pFormat);
-	STDMETHODIMP IsUsingTimeFormat(const GUID* pFormat);
-	STDMETHODIMP SetTimeFormat(const GUID* pFormat);
-	STDMETHODIMP GetDuration(LONGLONG* pDuration);
-	STDMETHODIMP GetStopPosition(LONGLONG* pStop);
-	STDMETHODIMP GetCurrentPosition(LONGLONG* pCurrent);
-	STDMETHODIMP ConvertTimeFormat(LONGLONG* pTarget, const GUID* pTargetFormat, LONGLONG Source, const GUID* pSourceFormat);
-	STDMETHODIMP SetPositions(LONGLONG* pCurrent, DWORD dwCurrentFlags, LONGLONG* pStop, DWORD dwStopFlags);
-	STDMETHODIMP GetPositions(LONGLONG* pCurrent, LONGLONG* pStop);
-	STDMETHODIMP GetAvailable(LONGLONG* pEarliest, LONGLONG* pLatest);
-	STDMETHODIMP SetRate(double dRate);
-	STDMETHODIMP GetRate(double* pdRate);
-	STDMETHODIMP GetPreroll(LONGLONG* pllPreroll);
+	[[nodiscard]] STDMETHODIMP GetCapabilities(DWORD* const pCapabilities);
+	[[nodiscard]] STDMETHODIMP CheckCapabilities(DWORD* const pCapabilities);
+	[[nodiscard]] STDMETHODIMP IsFormatSupported(const GUID* const pFormat);
+	[[nodiscard]] STDMETHODIMP QueryPreferredFormat(GUID* const pFormat);
+	[[nodiscard]] STDMETHODIMP GetTimeFormat(GUID* const pFormat);
+	[[nodiscard]] STDMETHODIMP IsUsingTimeFormat(const GUID* const pFormat);
+	[[nodiscard]] STDMETHODIMP SetTimeFormat(const GUID* const pFormat);
+	[[nodiscard]] STDMETHODIMP GetDuration(LONGLONG* const pDuration);
+	[[nodiscard]] STDMETHODIMP GetStopPosition(LONGLONG* const pStop);
+	[[nodiscard]] STDMETHODIMP GetCurrentPosition(LONGLONG* const pCurrent);
+	[[nodiscard]] STDMETHODIMP ConvertTimeFormat(LONGLONG* const pTarget, const GUID* const pTargetFormat, const LONGLONG Source, const GUID* const pSourceFormat);
+	[[nodiscard]] STDMETHODIMP SetPositions(LONGLONG* const pCurrent, const DWORD dwCurrentFlags, LONGLONG* const pStop, const DWORD dwStopFlags);
+	[[nodiscard]] STDMETHODIMP GetPositions(LONGLONG* const pCurrent, LONGLONG* const pStop);
+	[[nodiscard]] STDMETHODIMP GetAvailable(LONGLONG* const pEarliest, LONGLONG* const pLatest);
+	[[nodiscard]] STDMETHODIMP SetRate(const double dRate);
+	[[nodiscard]] STDMETHODIMP GetRate(double* const pdRate);
+	[[nodiscard]] STDMETHODIMP GetPreroll(LONGLONG* const pllPreroll);
 
 	// IVideoWindow
-	STDMETHODIMP put_Caption(BSTR strCaption);
-	STDMETHODIMP get_Caption(BSTR* strCaption);
-	STDMETHODIMP put_WindowStyle(long WindowStyle);
-	STDMETHODIMP get_WindowStyle(long* WindowStyle);
-	STDMETHODIMP put_WindowStyleEx(long WindowStyleEx);
-	STDMETHODIMP get_WindowStyleEx(long* WindowStyleEx);
-	STDMETHODIMP put_AutoShow(long AutoShow);
-	STDMETHODIMP get_AutoShow(long* AutoShow);
-	STDMETHODIMP put_WindowState(long WindowState);
-	STDMETHODIMP get_WindowState(long* WindowState);
-	STDMETHODIMP put_BackgroundPalette(long BackgroundPalette);
-	STDMETHODIMP get_BackgroundPalette(long* pBackgroundPalette);
-	STDMETHODIMP put_Visible(long Visible);
-	STDMETHODIMP get_Visible(long* pVisible);
-	STDMETHODIMP put_Left(long Left);
-	STDMETHODIMP get_Left(long* pLeft);
-	STDMETHODIMP put_Width(long Width);
-	STDMETHODIMP get_Width(long* pWidth);
-	STDMETHODIMP put_Top(long Top);
-	STDMETHODIMP get_Top(long* pTop);
-	STDMETHODIMP put_Height(long Height);
-	STDMETHODIMP get_Height(long* pHeight);
-	STDMETHODIMP put_Owner(OAHWND Owner);
-	STDMETHODIMP get_Owner(OAHWND* Owner);
-	STDMETHODIMP put_MessageDrain(OAHWND Drain);
-	STDMETHODIMP get_MessageDrain(OAHWND* Drain);
-	STDMETHODIMP get_BorderColor(long* Color);
-	STDMETHODIMP put_BorderColor(long Color);
-	STDMETHODIMP get_FullScreenMode(long* FullScreenMode);
-	STDMETHODIMP put_FullScreenMode(long FullScreenMode);
-	STDMETHODIMP SetWindowForeground(long Focus);
-	STDMETHODIMP NotifyOwnerMessage(OAHWND hwnd, long uMsg, LONG_PTR wParam, LONG_PTR lParam);
-	STDMETHODIMP SetWindowPosition(long Left, long Top, long Width, long Height);
-	STDMETHODIMP GetWindowPosition(long* pLeft, long* pTop, long* pWidth, long* pHeight);
-	STDMETHODIMP GetMinIdealImageSize(long* pWidth, long* pHeight);
-	STDMETHODIMP GetMaxIdealImageSize(long* pWidth, long* pHeight);
-	STDMETHODIMP GetRestorePosition(long* pLeft, long* pTop, long* pWidth, long* pHeight);
-	STDMETHODIMP HideCursor(long HideCursor);
-	STDMETHODIMP IsCursorHidden(long* CursorHidden);
+	[[nodiscard]] STDMETHODIMP put_Caption(const BSTR strCaption);
+	[[nodiscard]] STDMETHODIMP get_Caption(BSTR* const strCaption);
+	[[nodiscard]] STDMETHODIMP put_WindowStyle(const long WindowStyle);
+	[[nodiscard]] STDMETHODIMP get_WindowStyle(long* const WindowStyle);
+	[[nodiscard]] STDMETHODIMP put_WindowStyleEx(const long WindowStyleEx);
+	[[nodiscard]] STDMETHODIMP get_WindowStyleEx(long* const WindowStyleEx);
+	[[nodiscard]] STDMETHODIMP put_AutoShow(const long AutoShow);
+	[[nodiscard]] STDMETHODIMP get_AutoShow(long* const AutoShow);
+	[[nodiscard]] STDMETHODIMP put_WindowState(const long WindowState);
+	[[nodiscard]] STDMETHODIMP get_WindowState(long* const WindowState);
+	[[nodiscard]] STDMETHODIMP put_BackgroundPalette(const long BackgroundPalette);
+	[[nodiscard]] STDMETHODIMP get_BackgroundPalette(long* const pBackgroundPalette);
+	[[nodiscard]] STDMETHODIMP put_Visible(const long Visible);
+	[[nodiscard]] STDMETHODIMP get_Visible(long* const pVisible);
+	[[nodiscard]] STDMETHODIMP put_Left(const long Left);
+	[[nodiscard]] STDMETHODIMP get_Left(long* const pLeft);
+	[[nodiscard]] STDMETHODIMP put_Width(const long Width);
+	[[nodiscard]] STDMETHODIMP get_Width(long* const pWidth);
+	[[nodiscard]] STDMETHODIMP put_Top(const long Top);
+	[[nodiscard]] STDMETHODIMP get_Top(long* const pTop);
+	[[nodiscard]] STDMETHODIMP put_Height(const long Height);
+	[[nodiscard]] STDMETHODIMP get_Height(long* const pHeight);
+	[[nodiscard]] STDMETHODIMP put_Owner(const OAHWND Owner);
+	[[nodiscard]] STDMETHODIMP get_Owner(OAHWND* const Owner);
+	[[nodiscard]] STDMETHODIMP put_MessageDrain(const OAHWND Drain);
+	[[nodiscard]] STDMETHODIMP get_MessageDrain(OAHWND* const Drain);
+	[[nodiscard]] STDMETHODIMP get_BorderColor(long* const Color);
+	[[nodiscard]] STDMETHODIMP put_BorderColor(const long Color);
+	[[nodiscard]] STDMETHODIMP get_FullScreenMode(long* const FullScreenMode);
+	[[nodiscard]] STDMETHODIMP put_FullScreenMode(const long FullScreenMode);
+	[[nodiscard]] STDMETHODIMP SetWindowForeground(const long Focus);
+	[[nodiscard]] STDMETHODIMP NotifyOwnerMessage(const OAHWND hwnd, const long uMsg, const LONG_PTR wParam, const LONG_PTR lParam);
+	[[nodiscard]] STDMETHODIMP SetWindowPosition(const long Left, const long Top, const long Width, const long Height);
+	[[nodiscard]] STDMETHODIMP GetWindowPosition(long* const pLeft, long* const pTop, long* const pWidth, long* const pHeight);
+	[[nodiscard]] STDMETHODIMP GetMinIdealImageSize(long* const pWidth, long* const pHeight);
+	[[nodiscard]] STDMETHODIMP GetMaxIdealImageSize(long* const pWidth, long* const pHeight);
+	[[nodiscard]] STDMETHODIMP GetRestorePosition(long* const pLeft, long* const pTop, long* const pWidth, long* const pHeight);
+	[[nodiscard]] STDMETHODIMP HideCursor(const long HideCursor);
+	[[nodiscard]] STDMETHODIMP IsCursorHidden(long* const CursorHidden);
 
 	// IBasicVideo
-	STDMETHODIMP get_AvgTimePerFrame(REFTIME* pAvgTimePerFrame);
-	STDMETHODIMP get_BitRate(long* pBitRate);
-	STDMETHODIMP get_BitErrorRate(long* pBitErrorRate);
-	STDMETHODIMP get_VideoWidth(long* pVideoWidth);
-	STDMETHODIMP get_VideoHeight(long* pVideoHeight);
-	STDMETHODIMP put_SourceLeft(long SourceLeft);
-	STDMETHODIMP get_SourceLeft(long* pSourceLeft);
-	STDMETHODIMP put_SourceWidth(long SourceWidth);
-	STDMETHODIMP get_SourceWidth(long* pSourceWidth);
-	STDMETHODIMP put_SourceTop(long SourceTop);
-	STDMETHODIMP get_SourceTop(long* pSourceTop);
-	STDMETHODIMP put_SourceHeight(long SourceHeight);
-	STDMETHODIMP get_SourceHeight(long* pSourceHeight);
-	STDMETHODIMP put_DestinationLeft(long DestinationLeft);
-	STDMETHODIMP get_DestinationLeft(long* pDestinationLeft);
-	STDMETHODIMP put_DestinationWidth(long DestinationWidth);
-	STDMETHODIMP get_DestinationWidth(long* pDestinationWidth);
-	STDMETHODIMP put_DestinationTop(long DestinationTop);
-	STDMETHODIMP get_DestinationTop(long* pDestinationTop);
-	STDMETHODIMP put_DestinationHeight(long DestinationHeight);
-	STDMETHODIMP get_DestinationHeight(long* pDestinationHeight);
-	STDMETHODIMP SetSourcePosition(long Left, long Top, long Width, long Height);
-	STDMETHODIMP GetSourcePosition(long* pLeft, long* pTop, long* pWidth, long* pHeight);
-	STDMETHODIMP SetDefaultSourcePosition();
-	STDMETHODIMP SetDestinationPosition(long Left, long Top, long Width, long Height);
-	STDMETHODIMP GetDestinationPosition(long* pLeft, long* pTop, long* pWidth, long* pHeight);
-	STDMETHODIMP SetDefaultDestinationPosition();
-	STDMETHODIMP GetVideoSize(long* pWidth, long* pHeight);
-	STDMETHODIMP GetVideoPaletteEntries(long StartIndex, long Entries, long* pRetrieved, long* pPalette);
-	STDMETHODIMP GetCurrentImage(long* pBufferSize, long* pDIBImage);
-	STDMETHODIMP IsUsingDefaultSource();
-	STDMETHODIMP IsUsingDefaultDestination();
+	[[nodiscard]] STDMETHODIMP get_AvgTimePerFrame(REFTIME* const pAvgTimePerFrame);
+	[[nodiscard]] STDMETHODIMP get_BitRate(long* const pBitRate);
+	[[nodiscard]] STDMETHODIMP get_BitErrorRate(long* const pBitErrorRate);
+	[[nodiscard]] STDMETHODIMP get_VideoWidth(long* const pVideoWidth);
+	[[nodiscard]] STDMETHODIMP get_VideoHeight(long* const pVideoHeight);
+	[[nodiscard]] STDMETHODIMP put_SourceLeft(const long SourceLeft);
+	[[nodiscard]] STDMETHODIMP get_SourceLeft(long* const pSourceLeft);
+	[[nodiscard]] STDMETHODIMP put_SourceWidth(const long SourceWidth);
+	[[nodiscard]] STDMETHODIMP get_SourceWidth(long* const pSourceWidth);
+	[[nodiscard]] STDMETHODIMP put_SourceTop(const long SourceTop);
+	[[nodiscard]] STDMETHODIMP get_SourceTop(long* const pSourceTop);
+	[[nodiscard]] STDMETHODIMP put_SourceHeight(const long SourceHeight);
+	[[nodiscard]] STDMETHODIMP get_SourceHeight(long* const pSourceHeight);
+	[[nodiscard]] STDMETHODIMP put_DestinationLeft(const long DestinationLeft);
+	[[nodiscard]] STDMETHODIMP get_DestinationLeft(long* const pDestinationLeft);
+	[[nodiscard]] STDMETHODIMP put_DestinationWidth(const long DestinationWidth);
+	[[nodiscard]] STDMETHODIMP get_DestinationWidth(long* const pDestinationWidth);
+	[[nodiscard]] STDMETHODIMP put_DestinationTop(const long DestinationTop);
+	[[nodiscard]] STDMETHODIMP get_DestinationTop(long* const pDestinationTop);
+	[[nodiscard]] STDMETHODIMP put_DestinationHeight(const long DestinationHeight);
+	[[nodiscard]] STDMETHODIMP get_DestinationHeight(long* const pDestinationHeight);
+	[[nodiscard]] STDMETHODIMP SetSourcePosition(const long Left, const long Top, const long Width, const long Height);
+	[[nodiscard]] STDMETHODIMP GetSourcePosition(long* const pLeft, long* const pTop, long* const pWidth, long* const pHeight);
+	[[nodiscard]] STDMETHODIMP SetDefaultSourcePosition();
+	[[nodiscard]] STDMETHODIMP SetDestinationPosition(const long Left, const long Top, const long Width, const long Height);
+	[[nodiscard]] STDMETHODIMP GetDestinationPosition(long* const pLeft, long* const pTop, long* const pWidth, long* const pHeight);
+	[[nodiscard]] STDMETHODIMP SetDefaultDestinationPosition();
+	[[nodiscard]] STDMETHODIMP GetVideoSize(long* const pWidth, long* const pHeight);
+	[[nodiscard]] STDMETHODIMP GetVideoPaletteEntries(const long StartIndex, const long Entries, long* const pRetrieved, long* const pPalette);
+	[[nodiscard]] STDMETHODIMP GetCurrentImage(long* const pBufferSize, long* const pDIBImage);
+	[[nodiscard]] STDMETHODIMP IsUsingDefaultSource();
+	[[nodiscard]] STDMETHODIMP IsUsingDefaultDestination();
 
 	// IBasicAudio
-	STDMETHODIMP put_Volume(long lVolume);
-	STDMETHODIMP get_Volume(long* plVolume);
-	STDMETHODIMP put_Balance(long lBalance);
-	STDMETHODIMP get_Balance(long* plBalance);
+	[[nodiscard]] STDMETHODIMP put_Volume(const long lVolume);
+	[[nodiscard]] STDMETHODIMP get_Volume(long * const plVolume);
+	[[nodiscard]] STDMETHODIMP put_Balance(const long lBalance);
+	[[nodiscard]] STDMETHODIMP get_Balance(long * const plBalance);
 
 	// IAMOpenProgress
-	STDMETHODIMP QueryProgress(LONGLONG* pllTotal, LONGLONG* pllCurrent);
-	STDMETHODIMP AbortOperation();
+	[[nodiscard]] STDMETHODIMP QueryProgress(LONGLONG* const pllTotal, LONGLONG* const pllCurrent);
+	[[nodiscard]] STDMETHODIMP AbortOperation();
 };

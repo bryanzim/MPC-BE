@@ -21,6 +21,8 @@
 
 #pragma once
 
+#include <array>
+
 #include "MP4SplitterFile.h"
 #include "../BaseSplitter/BaseSplitter.h"
 #include "filters/filters/FilterInterfacesImpl.h"
@@ -43,64 +45,64 @@ class __declspec(uuid("61F47056-E400-43d3-AF1E-AB7DFFD4C4AD"))
 
 	std::vector<SyncPoint> m_sps;
 
-	BOOL bSelectMoofSuccessfully = TRUE;
+	BOOL bSelectMoofSuccessfully{ static_cast<BOOL>(TRUE) };
 
-	int m_interlaced = -1; // 0 - Progressive, 1 - Interlaced TFF, 2 - Interlaced BFF
-	int m_dtsonly = 0; // 0 - no, 1 - yes
-	int m_video_delay = 0;
+	int m_interlaced{ -1 }; // 0 - Progressive, 1 - Interlaced TFF, 2 - Interlaced BFF
+	int m_dtsonly{ 0 }; // 0 - no, 1 - yes
+	int m_video_delay{ 0 };
 
-	bool m_bHasPalette = false;
-	unsigned int m_Palette[256] = {};
+	bool m_bHasPalette{ false };
+	std::array<unsigned int, 256U> m_Palette{};
 
-	ColorSpace* m_ColorSpace = nullptr;
-	MediaSideDataHDR* m_MasterDataHDR = nullptr;
-	MediaSideDataHDRContentLightLevel* m_HDRContentLightLevel = nullptr;
+	ColorSpace* m_ColorSpace{ nullptr };
+	MediaSideDataHDR* m_MasterDataHDR{ nullptr };
+	MediaSideDataHDRContentLightLevel* m_HDRContentLightLevel{ nullptr };
 
-	int m_pix_fmt = -1;
+	int m_pix_fmt{ -1 };
 
-	REFERENCE_TIME m_rtMovieOffset = MAXLONGLONG;
+	REFERENCE_TIME m_rtMovieOffset{ MAXLONGLONG };
 
 protected:
 	std::unique_ptr<CMP4SplitterFile> m_pFile;
-	HRESULT CreateOutputs(IAsyncReader* pAsyncReader);
+	[[nodiscard]] HRESULT CreateOutputs(IAsyncReader* const pAsyncReader);
 
-	bool DemuxInit();
-	void DemuxSeek(REFERENCE_TIME rt);
-	bool DemuxLoop();
+	[[nodiscard]] bool DemuxInit();
+	void DemuxSeek(const REFERENCE_TIME rt);
+	[[nodiscard]] bool DemuxLoop();
 
 public:
-	CMP4SplitterFilter(LPUNKNOWN pUnk, HRESULT* phr);
+	CMP4SplitterFilter(const LPUNKNOWN pUnk, HRESULT* const phr);
 	virtual ~CMP4SplitterFilter();
 
 	DECLARE_IUNKNOWN;
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
 	// CBaseFilter
-	STDMETHODIMP_(HRESULT) QueryFilterInfo(FILTER_INFO* pInfo);
+	STDMETHODIMP_(HRESULT) QueryFilterInfo(FILTER_INFO* const pInfo);
 
 	// IKeyFrameInfo
 	STDMETHODIMP_(HRESULT) GetKeyFrameCount(UINT& nKFs);
-	STDMETHODIMP_(HRESULT) GetKeyFrames(const GUID* pFormat, REFERENCE_TIME* pKFs, UINT& nKFs);
+	STDMETHODIMP_(HRESULT) GetKeyFrames(const GUID* const pFormat, REFERENCE_TIME* const pKFs, UINT& nKFs);
 
 	// IExFilterInfo
-	STDMETHODIMP GetPropertyInt(LPCSTR field, int *value) override;
-	STDMETHODIMP GetPropertyBin(LPCSTR field, LPVOID *value, unsigned *size) override;
+	[[nodiscard]] STDMETHODIMP GetPropertyInt(const LPCSTR field, int * const value)override;
+	[[nodiscard]] STDMETHODIMP GetPropertyBin(const LPCSTR field, LPVOID * const value, unsigned * const size)override;
 };
 
 class __declspec(uuid("3CCC052E-BDEE-408a-BEA7-90914EF2964B"))
 	CMP4SourceFilter : public CMP4SplitterFilter
 {
 public:
-	CMP4SourceFilter(LPUNKNOWN pUnk, HRESULT* phr);
+	CMP4SourceFilter(const LPUNKNOWN pUnk, HRESULT* const phr);
 };
 
 class CMP4SplitterOutputPin : public CBaseSplitterOutputPin, protected CCritSec
 {
 public:
-	CMP4SplitterOutputPin(std::vector<CMediaType>& mts, LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr);
+	CMP4SplitterOutputPin(std::vector<CMediaType>& mts, LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr);
 	virtual ~CMP4SplitterOutputPin();
 
-	HRESULT DeliverNewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate);
+	[[nodiscard]] HRESULT DeliverNewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate);
 	HRESULT DeliverPacket(std::unique_ptr<CPacket> p);
-	HRESULT DeliverEndFlush();
+	[[nodiscard]] HRESULT DeliverEndFlush();
 };

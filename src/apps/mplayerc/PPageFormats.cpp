@@ -20,6 +20,8 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
 #include "Misc.h"
 #include "DSUtil/FileHandle.h"
 #include "DSUtil/SysVersion.h"
@@ -32,9 +34,9 @@
 #include <vssym32.h> // BP_CHECKBOX / CBS_*
 #pragma comment(lib, "uxtheme.lib")
 
-static constexpr auto previousRegistration = L"PreviousRegistration";
-static constexpr auto registeredAppName    = L"MPC-BE";
-static constexpr auto registeredKey        = L"Software\\Clients\\Media\\MPC-BE\\Capabilities";
+static constexpr auto previousRegistration{ L"PreviousRegistration" };
+static constexpr auto registeredAppName{ L"MPC-BE" };
+static constexpr auto registeredKey{ L"Software\\Clients\\Media\\MPC-BE\\Capabilities" };
 
 // Renders the native themed dark checkbox — the same celeste-accent glyph the rest of
 // the dark Options dialog uses (Internal Filters, Fullscreen) — into a 3-state image
@@ -44,8 +46,7 @@ static constexpr auto registeredKey        = L"Software\\Clients\\Media\\MPC-BE\
 // premultiplied alpha instead darkened the celeste and left the unchecked box white.
 // Because the app runs in force-dark mode, OpenThemeData(..., "BUTTON") resolves to the
 // dark (celeste) checkbox.
-static bool MakeThemedCheckImageList(CImageList& il, int h, HWND hRef, bool bDark)
-{
+[[nodiscard]] static bool MakeThemedCheckImageList(CImageList& il, const int h, const HWND hRef, const bool bDark) {
 	if (bDark) {
 		DarkTheme::AllowDarkModeForApp();     // force-dark app mode
 		DarkTheme::ApplyThemeToControl(hRef); // allow dark mode on the list *now* — this runs at
@@ -56,7 +57,7 @@ static bool MakeThemedCheckImageList(CImageList& il, int h, HWND hRef, bool bDar
 	// In light mode the control keeps its default theme, so OpenThemeData resolves to the native
 	// light checkbox glyph — the same one the other checklists show when the dark theme is off.
 
-	HTHEME hTheme = ::OpenThemeData(hRef, L"BUTTON");
+	const HTHEME hTheme{ ::OpenThemeData(hRef, L"BUTTON") };
 	if (!hTheme) {
 		return false;
 	}
@@ -71,13 +72,13 @@ static bool MakeThemedCheckImageList(CImageList& il, int h, HWND hRef, bool bDar
 	// the rounded corners stay transparent (a plain opaque draw left 4 white corner dots).
 	::BufferedPaintInit();
 
-	const int states[3] = { CBS_UNCHECKEDNORMAL, CBS_CHECKEDNORMAL, CBS_MIXEDNORMAL };
-	HDC hdcScreen = ::GetDC(nullptr);
-	HDC hdcMem    = ::CreateCompatibleDC(hdcScreen);
-	bool ok = true;
+	const std::array<int, 3U> states{ CBS_UNCHECKEDNORMAL, CBS_CHECKEDNORMAL, CBS_MIXEDNORMAL };
+	const HDC hdcScreen{ ::GetDC(nullptr) };
+	const HDC hdcMem{ ::CreateCompatibleDC(hdcScreen) };
+	bool ok{ true };
 
-	for (int i = 0; i < 3 && ok; ++i) {
-		BITMAPINFO bmi = {};
+	for (int i{ 0 }; (i < 3) && ok; ++i) {
+		BITMAPINFO bmi{};
 		bmi.bmiHeader.biSize        = sizeof(BITMAPINFOHEADER);
 		bmi.bmiHeader.biWidth       = h;
 		bmi.bmiHeader.biHeight      = -h; // top-down
@@ -85,25 +86,25 @@ static bool MakeThemedCheckImageList(CImageList& il, int h, HWND hRef, bool bDar
 		bmi.bmiHeader.biBitCount    = 32;
 		bmi.bmiHeader.biCompression = BI_RGB;
 
-		void* pBits = nullptr;
-		HBITMAP hDib = ::CreateDIBSection(hdcScreen, &bmi, DIB_RGB_COLORS, &pBits, nullptr, 0);
+		void* pBits{ nullptr };
+		const HBITMAP hDib{ ::CreateDIBSection(hdcScreen, &bmi, DIB_RGB_COLORS, &pBits, nullptr, 0) };
 		if (!hDib) {
 			ok = false;
 			break;
 		}
-		HBITMAP hOldBmp = (HBITMAP)::SelectObject(hdcMem, hDib);
+		const HBITMAP hOldBmp{ reinterpret_cast<HBITMAP>(::SelectObject(hdcMem, hDib)) };
 
-		RECT rcFull = { 0, 0, h, h };
-		BP_PAINTPARAMS pp = { sizeof(pp) };
+		RECT rcFull { 0, 0, h, h };
+		BP_PAINTPARAMS pp { sizeof(pp) };
 		pp.dwFlags = BPPF_ERASE;
-		HDC hdcPaint = nullptr;
-		HPAINTBUFFER hbp = ::BeginBufferedPaint(hdcMem, &rcFull, BPBF_TOPDOWNDIB, &pp, &hdcPaint);
+		HDC hdcPaint{ nullptr };
+		HPAINTBUFFER hbp{ ::BeginBufferedPaint(hdcMem, &rcFull, BPBF_TOPDOWNDIB, &pp, &hdcPaint) };
 		if (hbp) {
-			SIZE gsz = { h, h };
+			SIZE gsz { h, h };
 			::GetThemePartSize(hTheme, hdcPaint, BP_CHECKBOX, states[i], nullptr, TS_DRAW, &gsz);
 			// Clamp to the cell so the glyph is never clipped (its natural size can be a
 			// couple of pixels larger than the cell, which cut off part of the checkbox).
-			int sz = std::min(std::min((int)gsz.cx, (int)gsz.cy), h);
+			int sz{ static_cast<int>(std::min(std::min(static_cast<int>(gsz.cx), static_cast<int>(gsz.cy)), h)) };
 			if (sz < 1) { sz = h; }
 			RECT rg;
 			rg.left   = (h - sz) / 2;
@@ -118,7 +119,7 @@ static bool MakeThemedCheckImageList(CImageList& il, int h, HWND hRef, bool bDar
 
 		::SelectObject(hdcMem, hOldBmp);
 		if (ok) {
-			il.Add(CBitmap::FromHandle(hDib), (CBitmap*)nullptr); // 32bpp: keeps per-pixel alpha
+			il.Add(CBitmap::FromHandle(hDib), nullptr); // 32bpp: keeps per-pixel alpha
 		}
 		::DeleteObject(hDib);
 	}
@@ -128,7 +129,7 @@ static bool MakeThemedCheckImageList(CImageList& il, int h, HWND hRef, bool bDar
 	::BufferedPaintUnInit();
 	::CloseThemeData(hTheme);
 
-	if (ok && il.GetImageCount() == 3) {
+	if (ok && (il.GetImageCount() == 3)) {
 		return true;
 	}
 	il.DeleteImageList();
@@ -137,44 +138,43 @@ static bool MakeThemedCheckImageList(CImageList& il, int h, HWND hRef, bool bDar
 
 // Fallback (used only if the themed glyph above is unavailable): a hand-drawn dark box
 // with a celeste checkmark, matching the palette of the rest of the dark dialog.
-static void MakeDarkCheckImageList(CImageList& il, int h, HWND hRef)
-{
+static void MakeDarkCheckImageList(CImageList& il, const int h, const HWND hRef) {
 	if (MakeThemedCheckImageList(il, h, hRef, true)) {
 		return;
 	}
 
-	const COLORREF mask   = RGB(255, 0, 255);   // transparent key colour
-	const COLORREF back   = DarkTheme::CtrlBackColor();
-	const COLORREF border = DarkTheme::CtrlBorderColor();
-	const COLORREF mark   = RGB(76, 194, 255);  // celeste, Win11 dark-mode accent glyph
+	const COLORREF mask{ static_cast<COLORREF>(RGB(255, 0, 255)) };   // transparent key colour
+	const COLORREF back{ static_cast<COLORREF>(DarkTheme::CtrlBackColor()) };
+	const COLORREF border{ static_cast<COLORREF>(DarkTheme::CtrlBorderColor()) };
+	const COLORREF mark{ static_cast<COLORREF>(RGB(76, 194, 255)) };  // celeste, Win11 dark-mode accent glyph
 
 	CClientDC screen(nullptr);
 	CDC dc;
 	dc.CreateCompatibleDC(&screen);
 	CBitmap bmp;
 	bmp.CreateCompatibleBitmap(&screen, h * 3, h);
-	CBitmap* pOld = dc.SelectObject(&bmp);
+	CBitmap* const pOld{ dc.SelectObject(&bmp) };
 
 	dc.FillSolidRect(0, 0, h * 3, h, mask);
 
-	for (int i = 0; i < 3; ++i) {
-		CRect box(i * h, 0, i * h + h, h);
+	for (int i{ 0 }; i < 3; ++i) {
+		CRect box{i * h, 0, i * h + h, h};
 		box.DeflateRect(1, 1);
 		dc.FillSolidRect(box, back);
 		dc.Draw3dRect(box, border, border);
 
 		if (i == 1) {
 			// checkmark
-			CPen pen(PS_SOLID, 2, mark);
-			CPen* pp = dc.SelectObject(&pen);
-			const int l = box.left, t = box.top, w = box.Width(), hh = box.Height();
+			CPen pen{PS_SOLID, 2, mark};
+			CPen* const pp{ dc.SelectObject(&pen) };
+			const int l{ box.left }, t{ box.top }, w{ box.Width() }, hh{ box.Height() };
 			dc.MoveTo(l + w * 3 / 10,  t + hh * 5 / 10);
 			dc.LineTo(l + w * 45 / 100, t + hh * 7 / 10);
 			dc.LineTo(l + w * 75 / 100, t + hh * 28 / 100);
 			dc.SelectObject(pp);
 		} else if (i == 2) {
 			// partial: a small filled square
-			CRect inner = box;
+			CRect inner{ box };
 			inner.DeflateRect(box.Width() / 4, box.Height() / 4);
 			dc.FillSolidRect(inner, mark);
 		}
@@ -200,23 +200,21 @@ CComPtr<IApplicationAssociationRegistration> CPPageFormats::m_pAAR;
 
 IMPLEMENT_DYNAMIC(CPPageFormats, CPPageBase)
 CPPageFormats::CPPageFormats()
-	: CPPageBase(CPPageFormats::IDD, CPPageFormats::IDD)
-	, m_list(0)
-	, m_bInsufficientPrivileges(false)
-	, m_bFileExtChanged(false)
+	: CPPageBase{CPPageFormats::IDD, CPPageFormats::IDD}
+	, m_list{0}
+	, m_bInsufficientPrivileges{false}
+	, m_bFileExtChanged{false}
 {
 	if (!m_pAAR && !SysVersion::IsWin10orLater()) {
 		// Default manager (requires at least Vista)
-		HRESULT hr = CoCreateInstance(CLSID_ApplicationAssociationRegistration,
+		[[maybe_unused]] const HRESULT hr { ::CoCreateInstance(CLSID_ApplicationAssociationRegistration,
 									  nullptr,
 									  CLSCTX_INPROC,
-									  IID_PPV_ARGS(&m_pAAR));
-		UNREFERENCED_PARAMETER(hr);
+									  IID_PPV_ARGS(&m_pAAR))};
 	}
 }
 
-void CPPageFormats::DoDataExchange(CDataExchange* pDX)
-{
+void CPPageFormats::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 	DDX_Control(pDX, IDC_LIST1, m_list);
 	DDX_Text(pDX, IDC_EDIT1, m_exts);
@@ -230,34 +228,30 @@ void CPPageFormats::DoDataExchange(CDataExchange* pDX)
 	DDX_Control(pDX, IDC_CHECK8, m_chAssociatedWithIcons);
 }
 
-int CPPageFormats::GetChecked(int iItem)
-{
+[[nodiscard]] int CPPageFormats::GetChecked(const int iItem) const {
 	// The check state lives in the item's state-image index (1-based). Using the state image
 	// instead of the small icon keeps the checkbox out of the row's selection highlight, like a
 	// native list-view checkbox (the small icon shares the item cell and gets the highlight).
-	const UINT st = m_list.GetItemState(iItem, LVIS_STATEIMAGEMASK);
-	return (int)(st >> 12) - 1; // 0 = none, 1 = all, 2 = partial
+	const UINT st{ static_cast<UINT>(m_list.GetItemState(iItem, LVIS_STATEIMAGEMASK)) };
+	return static_cast<int>((st >> 12))- 1; // 0 = none, 1 = all, 2 = partial
 }
 
-void CPPageFormats::SetChecked(int iItem, int iChecked)
-{
+void CPPageFormats::SetChecked(const int iItem, const int iChecked) {
 	m_list.SetItemState(iItem, INDEXTOSTATEIMAGEMASK(iChecked + 1), LVIS_STATEIMAGEMASK);
 }
 
-CString CPPageFormats::GetEnqueueCommand()
-{
+[[nodiscard]] CString CPPageFormats::GetEnqueueCommand() {
 	return L"\"" + GetProgramPath() + L"\" /add \"%1\"";
 }
 
-CString CPPageFormats::GetOpenCommand()
-{
+[[nodiscard]] CString CPPageFormats::GetOpenCommand() {
 	return L"\"" + GetProgramPath() + L"\" \"%1\"";
 }
 
-bool CPPageFormats::IsRegistered(CString ext, bool bCheckProgId/* = false*/)
+bool CPPageFormats::IsRegistered(const CString ext, const bool bCheckProgId/* = false*/)
 {
-	BOOL    bIsDefault = FALSE;
-	CString strProgID  = PROGID + ext;
+	BOOL    bIsDefault{ static_cast<BOOL>(FALSE) };
+	const CString strProgID{ PROGID + ext };
 
 	if (m_pAAR) {
 		// The Vista/7/8 way
@@ -265,43 +259,43 @@ bool CPPageFormats::IsRegistered(CString ext, bool bCheckProgId/* = false*/)
 	} else {
 		// The 2000/XP/10 way
 		CRegKey key;
-		WCHAR   buff[MAX_PATH] = {};
-		ULONG   len = std::size(buff);
+		std::array<WCHAR, MAX_PATH> buff{};
+		ULONG len{ static_cast<ULONG>(std::size(buff)) };
 
 		if (ERROR_SUCCESS != key.Open(HKEY_CLASSES_ROOT, ext, KEY_READ)) {
 			return false;
 		}
 
-		if (ERROR_SUCCESS != key.QueryStringValue(nullptr, buff, &len) && !CString(buff).Trim().IsEmpty()) {
+		if ((ERROR_SUCCESS != key.QueryStringValue(nullptr, buff.data(), &len)) && !CString(buff.data()).Trim().IsEmpty()) {
 			return false;
 		}
 
-		bIsDefault = (buff == strProgID);
+		bIsDefault = (buff.data() == strProgID);
 	}
 
 	// Check if association is for this instance of MPC
 	if (bIsDefault) {
 		CRegKey key;
-		WCHAR   buff[MAX_PATH] = {};
-		ULONG   len = std::size(buff);
+		std::array<WCHAR, MAX_PATH> buff{};
+		ULONG len{ static_cast<ULONG>(std::size(buff)) };
 
 		bIsDefault = FALSE;
 		if (ERROR_SUCCESS == key.Open(HKEY_CLASSES_ROOT, strProgID + L"\\shell\\open\\command", KEY_READ)) {
-			CString strCommand = GetOpenCommand();
-			if (ERROR_SUCCESS == key.QueryStringValue(nullptr, buff, &len)) {
-				bIsDefault = (strCommand.CompareNoCase(CString(buff)) == 0);
+			const CString strCommand{ GetOpenCommand() };
+			if (ERROR_SUCCESS == key.QueryStringValue(nullptr, buff.data(), &len)) {
+				bIsDefault = (strCommand.CompareNoCase(CString(buff.data())) == 0);
 			}
 		}
 	}
 
 	if (bIsDefault && SysVersion::IsWin10orLater() && bCheckProgId) {
 		CRegKey key;
-		WCHAR   buff[MAX_PATH] = {};
-		ULONG   len = std::size(buff);
+		std::array<WCHAR, MAX_PATH> buff{};
+		ULONG len{ static_cast<ULONG>(std::size(buff)) };
 
 		if (ERROR_SUCCESS == key.Open(HKEY_CURRENT_USER, CString(L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\" + ext + L"\\UserChoice"), KEY_READ)) {
-			if (ERROR_SUCCESS == key.QueryStringValue(L"ProgId", buff, &len)) {
-				bIsDefault = (strProgID.CompareNoCase(CString(buff)) == 0);
+			if (ERROR_SUCCESS == key.QueryStringValue(L"ProgId", buff.data(), &len)) {
+				bIsDefault = (strProgID.CompareNoCase(CString(buff.data())) == 0);
 			}
 		}
 	}
@@ -309,14 +303,13 @@ bool CPPageFormats::IsRegistered(CString ext, bool bCheckProgId/* = false*/)
 	return !!bIsDefault;
 }
 
-typedef int (*GetIconIndexFunc)(LPCWSTR);
-static int GetIconIndex(LPCWSTR ext)
-{
-	int iconindex = -1;
+using GetIconIndexFunc = int (*)(LPCWSTR);
+[[nodiscard]] static int GetIconIndex(const LPCWSTR ext) {
+	int iconindex{ -1 };
 
-	static HMODULE mpciconlib = LoadLibraryW(L"mpciconlib.dll");
+	static const HMODULE mpciconlib{ ::LoadLibraryW(L"mpciconlib.dll") };
 	if (mpciconlib) {
-		static GetIconIndexFunc pGetIconIndexFunc = (GetIconIndexFunc)GetProcAddress(mpciconlib, "get_icon_index");
+		static GetIconIndexFunc pGetIconIndexFunc{ reinterpret_cast<GetIconIndexFunc>(::GetProcAddress(mpciconlib, "get_icon_index")) };
 		if (pGetIconIndexFunc) {
 			iconindex = pGetIconIndexFunc(ext);
 		}
@@ -325,8 +318,7 @@ static int GetIconIndex(LPCWSTR ext)
 	return iconindex;
 }
 
-bool CPPageFormats::RegisterApp()
-{
+[[nodiscard]] bool CPPageFormats::RegisterApp() {
 	CString AppIcon;
 
 	AppIcon = GetProgramPath();
@@ -352,12 +344,12 @@ bool CPPageFormats::RegisterApp()
 	return true;
 }
 
-bool CPPageFormats::RegisterExt(CString ext, CString strLabel, filetype_t filetype, bool SetContextFiles/* = false*/, bool setAssociatedWithIcon/* = true*/)
+bool CPPageFormats::RegisterExt(const CString ext, const CString strLabel, const filetype_t filetype, const bool SetContextFiles/* = false*/, const bool setAssociatedWithIcon/* = true*/)
 {
 	CRegKey key;
-	CString strProgID = PROGID + ext;
+	const CString strProgID{ PROGID + ext };
 
-	bool bSetValue = true || (ERROR_SUCCESS != key.Open(HKEY_CLASSES_ROOT, strProgID + L"\\shell\\open\\command", KEY_READ));
+	const bool bSetValue{ static_cast<bool>(true || (ERROR_SUCCESS != key.Open(HKEY_CLASSES_ROOT, strProgID + L"\\shell\\open\\command", KEY_READ))) };
 	// Why bSetValue?
 
 	// Create ProgID for this file type
@@ -427,15 +419,15 @@ bool CPPageFormats::RegisterExt(CString ext, CString strLabel, filetype_t filety
 		CString AppIcon;
 
 		// first look for the icon
-		CString ext_icon = GetProgramDir();
+		CString ext_icon{ GetProgramDir() };
 		ext_icon.AppendFormat(L"icons\\%s.ico", CString(ext).TrimLeft('.'));
 		if (::PathFileExistsW(ext_icon)) {
 			AppIcon.Format(L"\"%s\",0", ext_icon);
 		} else {
 			// then look for the iconlib
-			CString mpciconlib = GetProgramDir() + L"mpciconlib.dll";
+			const CString mpciconlib{ GetProgramDir() + L"mpciconlib.dll" };
 			if (::PathFileExistsW(mpciconlib)) {
-				int icon_index = GetIconIndex(ext);
+				int icon_index{ static_cast<int>(GetIconIndex(ext)) };
 				if (icon_index < 0) {
 					if (filetype == TAudio) {
 						icon_index = GetIconIndex(L":audio");
@@ -447,7 +439,7 @@ bool CPPageFormats::RegisterExt(CString ext, CString strLabel, filetype_t filety
 						icon_index = GetIconIndex(L":video");
 					}
 				}
-				if (icon_index >= 0 && ExtractIconW(AfxGetApp()->m_hInstance,(LPCWSTR)mpciconlib, icon_index)) {
+				if ((icon_index >= 0) && (ExtractIconW(AfxGetApp()->m_hInstance,static_cast<LPCWSTR>(mpciconlib), icon_index))) {
 					AppIcon.Format(L"\"%s\",%d", mpciconlib, icon_index);
 				}
 			}
@@ -479,10 +471,9 @@ bool CPPageFormats::RegisterExt(CString ext, CString strLabel, filetype_t filety
 	return true;
 }
 
-bool CPPageFormats::UnRegisterExt(CString ext)
-{
+[[nodiscard]] bool CPPageFormats::UnRegisterExt(const CString ext) {
 	CRegKey key;
-	CString strProgID = PROGID + ext;
+	const CString strProgID{ PROGID + ext };
 
 	if (IsRegistered(ext)) {
 		SetFileAssociation(ext, strProgID, false);
@@ -499,15 +490,14 @@ bool CPPageFormats::UnRegisterExt(CString ext)
 	return true;
 }
 
-HRESULT CPPageFormats::RegisterUI()
-{
-	int nRegisteredExtCount = 0;
+[[nodiscard]] HRESULT CPPageFormats::RegisterUI() {
+	int nRegisteredExtCount{ 0 };
 	for (const auto& mfc : AfxGetAppSettings().m_Formats) {
-		int j = 0;
-		const CString str = mfc.GetExtsWithPeriod();
-		for (CString ext = str.Tokenize(L" ", j); !ext.IsEmpty(); ext = str.Tokenize(L" ", j)) {
+		int j{ 0 };
+		const CString str{ mfc.GetExtsWithPeriod() };
+		for (CString ext{ str.Tokenize(L" ", j) }; !ext.IsEmpty(); ext = str.Tokenize(L" ", j)) {
 			if (IsRegistered(ext)) {
-				nRegisteredExtCount++;
+				++nRegisteredExtCount;
 			}
 		}
 	}
@@ -516,11 +506,11 @@ HRESULT CPPageFormats::RegisterUI()
 		return S_FALSE;
 	}
 
-	HRESULT hr = E_FAIL;
+	HRESULT hr{ static_cast<HRESULT>(E_FAIL) };
 
 	if (SysVersion::IsWin10orLater()) {
-		IOpenControlPanel* pCP = nullptr;
-		hr = CoCreateInstance(CLSID_OpenControlPanel,
+		IOpenControlPanel* pCP{ nullptr };
+		hr = ::CoCreateInstance(CLSID_OpenControlPanel,
 							  nullptr,
 							  CLSCTX_INPROC,
 							  IID_PPV_ARGS(&pCP));
@@ -530,8 +520,8 @@ HRESULT CPPageFormats::RegisterUI()
 			pCP->Release();
 		}
 	} else if (SysVersion::IsWin8orLater()) {
-		IApplicationAssociationRegistrationUI* pUI = nullptr;
-		hr = CoCreateInstance(CLSID_ApplicationAssociationRegistrationUI,
+		IApplicationAssociationRegistrationUI* pUI{ nullptr };
+		hr = ::CoCreateInstance(CLSID_ApplicationAssociationRegistrationUI,
 							  nullptr,
 							  CLSCTX_INPROC,
 							  IID_PPV_ARGS(&pUI));
@@ -545,45 +535,43 @@ HRESULT CPPageFormats::RegisterUI()
 	return hr;
 }
 
-static CStringW SystemPath()
-{
-	auto GetSystemPath = [] {
+[[nodiscard]] static CStringW SystemPath() {
+	auto GetSystemPath { [] {
 		CString ret;
 
-		PWSTR pathSystem = nullptr;
-		HRESULT hr = SHGetKnownFolderPath(FOLDERID_System, 0, nullptr, &pathSystem);
+		PWSTR pathSystem{ nullptr };
+		const HRESULT hr{ static_cast<HRESULT>(::SHGetKnownFolderPath(FOLDERID_System, 0, nullptr, &pathSystem)) };
 		if (SUCCEEDED(hr)) {
 			ret.Format(L"%s\\", pathSystem);
 		}
-		CoTaskMemFree(pathSystem);
+		::CoTaskMemFree(pathSystem);
 
 		return ret;
-	};
+	}};
 
-	static auto path = GetSystemPath();
+	static const auto path{ GetSystemPath() };
 	return path;
 }
 
-static void Execute(CStringW commandLine)
-{
-	STARTUPINFOW startup_info = {};
+static void Execute(const CStringW commandLine) {
+	CStringW commandLineValue{ commandLine };
+	STARTUPINFOW startup_info{};
 	startup_info.cb = sizeof(STARTUPINFO);
 	startup_info.wShowWindow = SW_HIDE;
-	PROCESS_INFORMATION proc_info = {};
+	PROCESS_INFORMATION proc_info{};
 
-	if (CreateProcessW(nullptr, commandLine.GetBuffer(), nullptr, nullptr, FALSE,
+	if (CreateProcessW(nullptr, commandLineValue.GetBuffer(), nullptr, nullptr, FALSE,
 					   0, nullptr, nullptr, &startup_info, &proc_info)) {
-		WaitForSingleObject(proc_info.hProcess, INFINITE);
+		::WaitForSingleObject(proc_info.hProcess, INFINITE);
 
-		CloseHandle(proc_info.hProcess);
-		CloseHandle(proc_info.hThread);
+		::CloseHandle(proc_info.hProcess);
+		::CloseHandle(proc_info.hThread);
 	}
 }
 
-typedef HRESULT (WINAPI *tpDllRegisterServer)();
-typedef HRESULT (WINAPI *tpDllUnRegisterServer)();
-bool CPPageFormats::RegisterShellExt(LPCWSTR lpszLibrary)
-{
+using tpDllRegisterServer = HRESULT (WINAPI *)();
+using tpDllUnRegisterServer = HRESULT (WINAPI *)();
+[[nodiscard]] bool CPPageFormats::RegisterShellExt(const LPCWSTR lpszLibrary) {
 	if (!::PathFileExistsW(lpszLibrary)) {
 		return false;
 	}
@@ -598,7 +586,7 @@ bool CPPageFormats::RegisterShellExt(LPCWSTR lpszLibrary)
 		key.Close();
 	}
 
-	HINSTANCE hDLL = LoadLibraryW(lpszLibrary);
+	const HINSTANCE hDLL{ ::LoadLibraryW(lpszLibrary) };
 	if (hDLL == nullptr) {
 		if (::PathFileExistsW(lpszLibrary)) {
 			CString strParameters;
@@ -610,26 +598,25 @@ bool CPPageFormats::RegisterShellExt(LPCWSTR lpszLibrary)
 		return false;
 	}
 
-	auto pDllRegisterServer = (tpDllRegisterServer)GetProcAddress(hDLL, "DllRegisterServer");
+	const auto pDllRegisterServer{ reinterpret_cast<tpDllRegisterServer>(::GetProcAddress(hDLL, "DllRegisterServer")) };
 	if (pDllRegisterServer == nullptr) {
-		FreeLibrary(hDLL);
+		::FreeLibrary(hDLL);
 		return false;
 	}
 
-	HRESULT hr = pDllRegisterServer();
+	const HRESULT hr{ static_cast<HRESULT>(pDllRegisterServer()) };
 
-	FreeLibrary(hDLL);
+	::FreeLibrary(hDLL);
 
 	return SUCCEEDED(hr);
 }
 
-bool CPPageFormats::UnRegisterShellExt(LPCWSTR lpszLibrary)
-{
+[[nodiscard]] bool CPPageFormats::UnRegisterShellExt(const LPCWSTR lpszLibrary) {
 	if (!::PathFileExistsW(lpszLibrary)) {
 		return false;
 	}
 
-	HINSTANCE hDLL = LoadLibraryW(lpszLibrary);
+	const HINSTANCE hDLL{ ::LoadLibraryW(lpszLibrary) };
 	if (hDLL == nullptr) {
 		if (::PathFileExistsW(lpszLibrary)) {
 			CString strParameters;
@@ -641,21 +628,20 @@ bool CPPageFormats::UnRegisterShellExt(LPCWSTR lpszLibrary)
 		return false;
 	}
 
-	auto pDllUnRegisterServer = (tpDllUnRegisterServer)GetProcAddress(hDLL, "DllUnregisterServer");
+	const auto pDllUnRegisterServer{ reinterpret_cast<tpDllUnRegisterServer>(::GetProcAddress(hDLL, "DllUnregisterServer")) };
 	if (pDllUnRegisterServer == nullptr) {
-		FreeLibrary(hDLL);
+		::FreeLibrary(hDLL);
 		return false;
 	}
 
-	HRESULT hr = pDllUnRegisterServer();
+	const HRESULT hr{ static_cast<HRESULT>(pDllUnRegisterServer()) };
 
-	FreeLibrary(hDLL);
+	::FreeLibrary(hDLL);
 
 	return SUCCEEDED(hr);
 }
 
-BOOL CPPageFormats::ShellExtExists()
-{
+[[nodiscard]] BOOL CPPageFormats::ShellExtExists() {
 	if (SysVersion::IsW64()) {
 		return ::PathFileExistsW(ShellExt64);
 	}
@@ -663,22 +649,23 @@ BOOL CPPageFormats::ShellExtExists()
 	return ::PathFileExistsW(ShellExt);
 }
 
-static struct {
+static struct handlers_t {
 	LPCSTR verb, cmd;
 	UINT action;
-} handlers[] = {
+};
+
+static std::array<handlers_t, 5U> handlers{{
 	{"VideoFiles",	" %1",		IDS_AUTOPLAY_PLAYVIDEO},
 	{"MusicFiles",	" %1",		IDS_AUTOPLAY_PLAYMUSIC},
 	{"CDAudio",		" %1 /cd",	IDS_AUTOPLAY_PLAYAUDIOCD},
 	{"DVDMovie",	" %1 /dvd",	IDS_AUTOPLAY_PLAYDVDMOVIE},
 	{"BluRay",		" %1",		IDS_AUTOPLAY_PLAYBDMOVIE},
-};
+}};
 
-void CPPageFormats::AddAutoPlayToRegistry(autoplay_t ap, bool fRegister)
-{
-	CString exe = GetProgramPath();
+void CPPageFormats::AddAutoPlayToRegistry(const autoplay_t ap, const bool fRegister) {
+	const CString exe{ GetProgramPath() };
 
-	unsigned i = (unsigned)ap;
+	const unsigned i{ static_cast<unsigned>(ap) };
 	if (i >= std::size(handlers)) {
 		return;
 	}
@@ -723,9 +710,8 @@ void CPPageFormats::AddAutoPlayToRegistry(autoplay_t ap, bool fRegister)
 	}
 }
 
-bool CPPageFormats::IsAutoPlayRegistered(autoplay_t ap)
-{
-	unsigned i = (unsigned)ap;
+[[nodiscard]] bool CPPageFormats::IsAutoPlayRegistered(const autoplay_t ap) const {
+	const unsigned i{ static_cast<unsigned>(ap) };
 	if (i >= std::size(handlers)) {
 		return false;
 	}
@@ -738,14 +724,14 @@ bool CPPageFormats::IsAutoPlayRegistered(autoplay_t ap)
 		return false;
 	}
 
-	WCHAR buff[MAX_PATH] = {};
-	ULONG len = std::size(buff);
+	std::array<WCHAR, MAX_PATH> buff{};
+	ULONG len{ static_cast<ULONG>(std::size(buff)) };
 
-	CString exe = GetProgramPath();
+	const CString exe{ GetProgramPath() };
 
 	if (ERROR_SUCCESS != key.QueryStringValue(
 				CString(L"MPCBEPlay") + handlers[i].verb + L"OnArrival",
-				buff, &len)) {
+				buff.data(), &len)) {
 		return false;
 	}
 	key.Close();
@@ -756,37 +742,36 @@ bool CPPageFormats::IsAutoPlayRegistered(autoplay_t ap)
 		return false;
 	}
 	len = std::size(buff);
-	if (ERROR_SUCCESS != key.QueryStringValue(nullptr, buff, &len)) {
+	if (ERROR_SUCCESS != key.QueryStringValue(nullptr, buff.data(), &len)) {
 		return false;
 	}
-	if (_wcsnicmp(L"\"" + exe, buff, exe.GetLength() + 1)) {
+	if (_wcsnicmp(L"\"" + exe, buff.data(), exe.GetLength() + 1)) {
 		return false;
 	}
 
 	return true;
 }
 
-void CPPageFormats::SetListItemState(int nItem)
-{
+void CPPageFormats::SetListItemState(const int nItem) {
 	if (nItem < 0) {
 		return;
 	}
 
-	const CString str = AfxGetAppSettings().m_Formats[(int)m_list.GetItemData(nItem)].GetExtsWithPeriod();
+	const CString str{ AfxGetAppSettings().m_Formats[static_cast<int>(m_list.GetItemData(nItem))].GetExtsWithPeriod() };
 
 	std::list<CString> exts;
 	ExplodeMin(str, exts, ' ');
 
-	int cnt = 0;
+	int cnt{ 0 };
 
 	for (const auto& ext : exts) {
 		if (IsRegistered(ext, true)) {
-			cnt++;
+			++cnt;
 		}
 	}
 
 	if (cnt != 0) {
-		cnt = (cnt == (int)exts.size() ? 1 : 2);
+		cnt = (cnt == static_cast<int>(exts.size()) ? 1 : 2);
 	}
 
 	SetChecked(nItem, cnt);
@@ -813,10 +798,9 @@ END_MESSAGE_MAP()
 
 // CPPageFormats message handlers
 
-void CPPageFormats::BuildCheckImageList()
-{
-	int chkH = 0;
-	if (CDPI* pDpi = dynamic_cast<CDPI*>(AfxGetMainWnd())) {
+void CPPageFormats::BuildCheckImageList() {
+	int chkH{ 0 };
+	if (CDPI* pDpi{ dynamic_cast<CDPI*>(AfxGetMainWnd()) }) {
 		chkH = pDpi->ScaleY(12);
 	} else {
 		// this panel can be created without the main window.
@@ -834,9 +818,9 @@ void CPPageFormats::BuildCheckImageList()
 		// change's to alter.)
 		CSvgImage svgImage;
 		if (svgImage.Load(IDF_SVG_ONOFF)) {
-			int w = 0;
-			int h = chkH;
-			if (HBITMAP hBitmap = svgImage.Rasterize(w, h)) {
+			int w{ 0 };
+			int h{ static_cast<int>(chkH) };
+			if (HBITMAP hBitmap{ svgImage.Rasterize(w, h) }) {
 				if (w == h * 3) {
 					m_onoff.Create(h, h, ILC_COLOR32 | ILC_MASK, 3, 0);
 					ImageList_Add(m_onoff.GetSafeHandle(), hBitmap, nullptr);
@@ -850,9 +834,8 @@ void CPPageFormats::BuildCheckImageList()
 	m_onoffDark = DarkTheme::IsActive();
 }
 
-BOOL CPPageFormats::OnSetActive()
-{
-	const BOOL bRet = __super::OnSetActive();
+[[nodiscard]] BOOL CPPageFormats::OnSetActive() {
+	const BOOL bRet{ static_cast<BOOL>(__super::OnSetActive()) };
 
 	// The checkbox glyphs are baked into an image list at init time; if the dark theme was
 	// toggled since then, rebuild them so unchecked boxes don't stay dark on a light dialog.
@@ -864,8 +847,7 @@ BOOL CPPageFormats::OnSetActive()
 	return bRet;
 }
 
-BOOL CPPageFormats::OnInitDialog()
-{
+[[nodiscard]] BOOL CPPageFormats::OnInitDialog() {
 	__super::OnInitDialog();
 
 	SetCursor(m_hWnd, IDC_BUTTON1, IDC_HAND);
@@ -878,17 +860,17 @@ BOOL CPPageFormats::OnInitDialog()
 
 	BuildCheckImageList();
 
-	CMediaFormats& mf = AfxGetAppSettings().m_Formats;
+	CMediaFormats& mf{ AfxGetAppSettings().m_Formats };
 	mf.UpdateData(false);
-	int i = 0;
+	int i{ 0 };
 	for (const auto& mfc : mf) {
 		CString label;
 		label.Format (L"%s (%s)", mfc.GetDescription(), mfc.GetExts());
 
-		int iItem = m_list.InsertItem(i, label);
+		const int iItem{ static_cast<int>(m_list.InsertItem(i, label)) };
 		m_list.SetItemData(iItem, i);
 
-		i++;
+		++i;
 	}
 
 	m_list.SetColumnWidth(COL_CATEGORY, LVSCW_AUTOSIZE);
@@ -904,13 +886,13 @@ BOOL CPPageFormats::OnInitDialog()
 
 	m_list.SetSelectionMark(0);
 	m_list.SetItemState(0, LVIS_SELECTED, LVIS_SELECTED);
-	m_exts = mf[(int)m_list.GetItemData(0)].GetExts();
+	m_exts = mf[static_cast<int>(m_list.GetItemData(0))].GetExts();
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	UpdateData(FALSE);
 
-	for (int i = 0; i < m_list.GetItemCount(); i++) {
+	for (int i{ 0 }; i < m_list.GetItemCount(); ++i) {
 		SetListItemState(i);
 	}
 
@@ -953,13 +935,13 @@ BOOL CPPageFormats::OnInitDialog()
 	// EXCEPTION: OCX Property Pages should return FALSE
 }
 
-BOOL CPPageFormats::SetFileAssociation(CString strExt, CString strProgID, bool bRegister)
-{
+
+[[nodiscard]] BOOL CPPageFormats::SetFileAssociation(const CString strExt, const CString strProgID, const bool bRegister) {
 	CString extoldreg;
 	CRegKey key;
-	HRESULT hr = S_OK;
-	WCHAR   buff[MAX_PATH] = {};
-	ULONG   len = std::size(buff);
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
+	std::array<WCHAR, MAX_PATH> buff{};
+	ULONG len{ static_cast<ULONG>(std::size(buff)) };
 
 	if (m_pAAR) {
 		// The Vista/7/8 way
@@ -992,7 +974,7 @@ BOOL CPPageFormats::SetFileAssociation(CString strExt, CString strProgID, bool b
 					}
 				}
 				*/
-				CoTaskMemFree(pszCurrentAssociation);
+				::CoTaskMemFree(pszCurrentAssociation);
 			}
 			strNewApp = registeredAppName;
 		} else {
@@ -1000,8 +982,8 @@ BOOL CPPageFormats::SetFileAssociation(CString strExt, CString strProgID, bool b
 				return false;
 			}
 
-			if (ERROR_SUCCESS == key.QueryStringValue(previousRegistration, buff, &len)) {
-				strNewApp = buff;
+			if (ERROR_SUCCESS == key.QueryStringValue(previousRegistration, buff.data(), &len)) {
+				strNewApp = buff.data();
 			}
 
 			// TODO : retrieve registered app name from previous association (or find Bill function for that...)
@@ -1016,8 +998,8 @@ BOOL CPPageFormats::SetFileAssociation(CString strExt, CString strProgID, bool b
 				return false;
 			}
 
-			if (ERROR_SUCCESS == key.QueryStringValue(nullptr, buff, &len) && !CString(buff).Trim().IsEmpty()) {
-				extoldreg = buff;
+			if ((ERROR_SUCCESS == key.QueryStringValue(nullptr, buff.data(), &len)) && !CString(buff.data()).Trim().IsEmpty()) {
+				extoldreg = buff.data();
 			}
 			if (ERROR_SUCCESS != key.SetStringValue(nullptr, strProgID)) {
 				return false;
@@ -1048,17 +1030,17 @@ BOOL CPPageFormats::SetFileAssociation(CString strExt, CString strProgID, bool b
 			*/
 
 			if (SysVersion::IsWin10v1803orLater()) {
-				const auto keyName = L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\" + strExt + L"\\UserChoice";
+				const auto keyName{ L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\" + strExt + L"\\UserChoice" };
 				if (ERROR_SUCCESS == key.Open(HKEY_CURRENT_USER, keyName.GetString(), KEY_READ)) {
 					// generate UserChoice Hash
-					static auto sid = UserChoice::GetCurrentUserStringSid();
-					SYSTEMTIME systemTime = {};
-					GetSystemTime(&systemTime);
+					static const auto sid{ UserChoice::GetCurrentUserStringSid() };
+					SYSTEMTIME systemTime{};
+					::GetSystemTime(&systemTime);
 
-					auto hash = UserChoice::GenerateUserChoiceHash(strExt.GetString(), sid.get(), strProgID.GetString(), systemTime);
+					const auto hash{ UserChoice::GenerateUserChoiceHash(strExt.GetString(), sid.get(), strProgID.GetString(), systemTime) };
 					if (hash &&
-							ERROR_SUCCESS == RegDeleteKeyW(HKEY_CURRENT_USER, keyName.GetString()) &&
-							ERROR_SUCCESS == key.Create(HKEY_CURRENT_USER, keyName.GetString())) {
+							(ERROR_SUCCESS == ::RegDeleteKeyW(HKEY_CURRENT_USER, keyName.GetString())) &&
+							(ERROR_SUCCESS == key.Create(HKEY_CURRENT_USER, keyName.GetString()))) {
 						key.SetStringValue(L"ProgId", strProgID.GetString());
 						key.SetStringValue(L"Hash", hash.get());
 					}
@@ -1069,8 +1051,8 @@ BOOL CPPageFormats::SetFileAssociation(CString strExt, CString strProgID, bool b
 			if (ERROR_SUCCESS != key.Create(HKEY_CLASSES_ROOT, strProgID)) {
 				return false;
 			}
-			if (ERROR_SUCCESS == key.QueryStringValue(previousRegistration, buff, &len) && !CString(buff).Trim().IsEmpty()) {
-				extoldreg = buff;
+			if ((ERROR_SUCCESS == key.QueryStringValue(previousRegistration, buff.data(), &len)) && !CString(buff.data()).Trim().IsEmpty()) {
+				extoldreg = buff.data();
 			}
 
 			// Set previous association
@@ -1084,7 +1066,7 @@ BOOL CPPageFormats::SetFileAssociation(CString strExt, CString strProgID, bool b
 	return SUCCEEDED(hr);
 }
 
-void GetUnRegisterExts(CString saved_ext, CString new_ext, std::list<CString>& UnRegisterExts)
+void GetUnRegisterExts(const CString saved_ext, const CString new_ext, std::list<CString>& UnRegisterExts)
 {
 	if (saved_ext.CompareNoCase(new_ext) != 0) {
 		std::list<CString> saved_exts;
@@ -1093,9 +1075,9 @@ void GetUnRegisterExts(CString saved_ext, CString new_ext, std::list<CString>& U
 		Explode(new_ext, new_exts, L' ');
 
 		for (const auto& ext : saved_exts) {
-			auto it = std::find_if(new_exts.cbegin(), new_exts.cend(), [&ext](const CString& item) {
+			auto it { std::find_if(new_exts.cbegin(), new_exts.cend(), [&ext](const CString& item) {
 				return (item.CompareNoCase(ext) == 0);
-			});
+			})};
 
 			if (it == new_exts.cend()) {
 				UnRegisterExts.emplace_back(L"." + ext);
@@ -1104,20 +1086,19 @@ void GetUnRegisterExts(CString saved_ext, CString new_ext, std::list<CString>& U
 	}
 }
 
-BOOL CPPageFormats::OnApply()
-{
-	bool bSetAssociatedWithIconOld	= !!m_chAssociatedWithIcons.GetCheck();
-	bool bSetContextFileOld			= !!m_chContextFiles.GetCheck();
+[[nodiscard]] BOOL CPPageFormats::OnApply() {
+	const bool bSetAssociatedWithIconOld{ static_cast<bool>(!!m_chAssociatedWithIcons.GetCheck()) };
+	const bool bSetContextFileOld{ static_cast<bool>(!!m_chContextFiles.GetCheck()) };
 
 	UpdateData();
 
-	CAppSettings& s = AfxGetAppSettings();
-	CMediaFormats& mf = s.m_Formats;
+	CAppSettings& s{ AfxGetAppSettings() };
+	CMediaFormats& mf{ s.m_Formats };
 
 	{
-		int i = m_list.GetSelectionMark();
+		int i{ static_cast<int>(m_list.GetSelectionMark()) };
 		if (i >= 0) {
-			i = (int)m_list.GetItemData(i);
+			i = static_cast<int>(m_list.GetItemData(i));
 		}
 		if (i >= 0) {
 			GetUnRegisterExts(mf[i].GetExts(), m_exts, m_lUnRegisterExts);
@@ -1133,25 +1114,25 @@ BOOL CPPageFormats::OnApply()
 
 	RegisterApp();
 
-	bool bSetAssociatedWithIcon	= !!m_chAssociatedWithIcons.GetCheck();
-	bool bSetContextFile		= !!m_chContextFiles.GetCheck();
+	const bool bSetAssociatedWithIcon{ static_cast<bool>(!!m_chAssociatedWithIcons.GetCheck()) };
+	const bool bSetContextFile{ static_cast<bool>(!!m_chContextFiles.GetCheck()) };
 
-	m_bFileExtChanged = m_bFileExtChanged || (bSetContextFileOld != bSetContextFile || bSetAssociatedWithIconOld != bSetAssociatedWithIcon);
+	m_bFileExtChanged = m_bFileExtChanged || ((bSetContextFileOld != bSetContextFile) || (bSetAssociatedWithIconOld != bSetAssociatedWithIcon));
 
 	if (m_bFileExtChanged) {
-		for (int i = 0; i < m_list.GetItemCount(); i++) {
-			int iChecked = GetChecked(i);
+		for (int i{ 0 }; i < m_list.GetItemCount(); ++i) {
+			const int iChecked{ static_cast<int>(GetChecked(i)) };
 
 			if (iChecked == 2) {
 				continue;
 			}
 
 			std::list<CString> exts;
-			Explode(mf[(int)m_list.GetItemData(i)].GetExtsWithPeriod(), exts, L' ');
+			Explode(mf[static_cast<int>(m_list.GetItemData(i))].GetExtsWithPeriod(), exts, L' ');
 
 			for (const auto& ext : exts) {
 				if (iChecked) {
-					RegisterExt(ext, mf[(int)m_list.GetItemData(i)].GetDescription(), mf[i].GetFileType(), bSetContextFile, bSetAssociatedWithIcon);
+					RegisterExt(ext, mf[static_cast<int>(m_list.GetItemData(i))].GetDescription(), mf[i].GetFileType(), bSetContextFile, bSetAssociatedWithIcon);
 				} else {
 					UnRegisterExt(ext);
 				}
@@ -1160,8 +1141,8 @@ BOOL CPPageFormats::OnApply()
 	}
 
 	if ((m_bFileExtChanged
-			|| !!m_chContextFiles.GetCheck() != s.bSetContextFiles
-			|| !!m_chContextDir.GetCheck() != s.bSetContextDir) && ShellExtExists()) {
+			|| (!!m_chContextFiles.GetCheck() != s.bSetContextFiles)
+			|| (!!m_chContextDir.GetCheck() != s.bSetContextDir)) && ShellExtExists()) {
 		CRegKey key;
 		if (ERROR_SUCCESS == key.Create(HKEY_CURRENT_USER, shellExtKeyName)) {
 			key.SetStringValue(L"Play", ResStr(IDS_OPEN_WITH_MPC));
@@ -1187,7 +1168,7 @@ BOOL CPPageFormats::OnApply()
 			key.Close();
 		}
 
-		const bool bIs64 = SysVersion::IsW64();
+		const bool bIs64{ static_cast<bool>(SysVersion::IsW64()) };
 		UnRegisterShellExt(ShellExt);
 		if (bIs64) {
 			UnRegisterShellExt(ShellExt64);
@@ -1251,12 +1232,11 @@ BOOL CPPageFormats::OnApply()
 	return __super::OnApply();
 }
 
-void CPPageFormats::OnNMClickList1(NMHDR* pNMHDR, LRESULT* pResult)
-{
-	LPNMLISTVIEW lpnmlv = (LPNMLISTVIEW)pNMHDR;
+void CPPageFormats::OnNMClickList1(NMHDR* const pNMHDR, LRESULT* const pResult){
+	const LPNMLISTVIEW lpnmlv{ reinterpret_cast<LPNMLISTVIEW>(const_cast<void*>(static_cast<const void*>(pNMHDR))) };
 
-	if (lpnmlv->iItem >= 0 && lpnmlv->iSubItem == COL_CATEGORY) {
-		LVHITTESTINFO hti = {};
+	if ((lpnmlv->iItem >= 0) && (lpnmlv->iSubItem == COL_CATEGORY)) {
+		LVHITTESTINFO hti{};
 		hti.pt = lpnmlv->ptAction;
 		m_list.HitTest(&hti);
 		if (hti.flags & LVHT_ONITEMSTATEICON) {
@@ -1273,23 +1253,21 @@ void CPPageFormats::OnNMClickList1(NMHDR* pNMHDR, LRESULT* pResult)
 	*pResult = 0;
 }
 
-void CPPageFormats::OnLvnItemchangedList1(NMHDR *pNMHDR, LRESULT *pResult)
-{
-	LPNMLISTVIEW pNMLV = reinterpret_cast<LPNMLISTVIEW>(pNMHDR);
+void CPPageFormats::OnLvnItemchangedList1(NMHDR * const pNMHDR, LRESULT * const pResult){
+	const LPNMLISTVIEW pNMLV{ reinterpret_cast<LPNMLISTVIEW>(pNMHDR) };
 
-	if (pNMLV->iItem >= 0 && pNMLV->iSubItem == COL_CATEGORY
+	if ((pNMLV->iItem >= 0) && (pNMLV->iSubItem == COL_CATEGORY)
 			&& (pNMLV->uChanged&LVIF_STATE) && (pNMLV->uNewState&LVIS_SELECTED)) {
-		m_exts = AfxGetAppSettings().m_Formats[(int)m_list.GetItemData(pNMLV->iItem)].GetExts();
+		m_exts = AfxGetAppSettings().m_Formats[static_cast<int>(m_list.GetItemData(pNMLV->iItem))].GetExts();
 		UpdateData(FALSE);
 	}
 
 	*pResult = 0;
 }
 
-void CPPageFormats::OnBeginlabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
-{
-	NMLVDISPINFOW* pDispInfo = (NMLVDISPINFOW*)pNMHDR;
-	LVITEMW* pItem = &pDispInfo->item;
+void CPPageFormats::OnBeginlabeleditList(NMHDR* const pNMHDR, LRESULT* const pResult){
+	NMLVDISPINFOW* pDispInfo{ reinterpret_cast<NMLVDISPINFOW*>(const_cast<void*>(static_cast<const void*>(pNMHDR))) };
+	LVITEMW* const pItem{ &pDispInfo->item };
 
 	*pResult = FALSE;
 
@@ -1300,10 +1278,9 @@ void CPPageFormats::OnBeginlabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
 	//... process other columns
 }
 
-void CPPageFormats::OnDolabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
-{
-	NMLVDISPINFOW* pDispInfo = (NMLVDISPINFOW*)pNMHDR;
-	LVITEMW* pItem = &pDispInfo->item;
+void CPPageFormats::OnDolabeleditList(NMHDR* const pNMHDR, LRESULT* const pResult){
+	NMLVDISPINFOW* pDispInfo{ reinterpret_cast<NMLVDISPINFOW*>(const_cast<void*>(static_cast<const void*>(pNMHDR))) };
+	LVITEMW* const pItem{ &pDispInfo->item };
 
 	*pResult = FALSE;
 
@@ -1314,10 +1291,9 @@ void CPPageFormats::OnDolabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
 	//... process other columns
 }
 
-void CPPageFormats::OnEndlabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
-{
-	NMLVDISPINFOW* pDispInfo = (NMLVDISPINFOW*)pNMHDR;
-	LVITEMW* pItem = &pDispInfo->item;
+void CPPageFormats::OnEndlabeleditList(NMHDR* const pNMHDR, LRESULT* const pResult){
+	NMLVDISPINFOW* pDispInfo{ reinterpret_cast<NMLVDISPINFOW*>(const_cast<void*>(static_cast<const void*>(pNMHDR))) };
+	LVITEMW* const pItem{ &pDispInfo->item };
 
 	*pResult = FALSE;
 
@@ -1332,9 +1308,8 @@ void CPPageFormats::OnEndlabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
 	//... process other columns
 }
 
-void CPPageFormats::OnBnClickedAll()
-{
-	for (int i = 0, j = m_list.GetItemCount(); i < j; i++) {
+void CPPageFormats::OnBnClickedAll() {
+	for (int i{ 0 }, j{ m_list.GetItemCount() }; i < j; ++i) {
 		SetChecked(i, 1);
 	}
 	m_bFileExtChanged = true;
@@ -1342,42 +1317,39 @@ void CPPageFormats::OnBnClickedAll()
 	SetModified();
 }
 
-void CPPageFormats::OnBnClickedVideo()
-{
-	const CMediaFormats& mf = AfxGetAppSettings().m_Formats;
+void CPPageFormats::OnBnClickedVideo() {
+	const CMediaFormats& mf{ AfxGetAppSettings().m_Formats };
 
-	for (int i = 0, j = m_list.GetItemCount(); i < j; i++) {
-		SetChecked(i, mf[(int)m_list.GetItemData(i)].GetFileType() == TVideo ? 1 : 0);
+	for (int i{ 0 }, j{ m_list.GetItemCount() }; i < j; ++i) {
+		SetChecked(i, mf[static_cast<int>(m_list.GetItemData(i))].GetFileType() == TVideo ? 1 : 0);
 	}
 	m_bFileExtChanged = true;
 
 	SetModified();
 }
 
-void CPPageFormats::OnBnClickedAudio()
-{
-	const CMediaFormats& mf = AfxGetAppSettings().m_Formats;
+void CPPageFormats::OnBnClickedAudio() {
+	const CMediaFormats& mf{ AfxGetAppSettings().m_Formats };
 
-	for (int i = 0, j = m_list.GetItemCount(); i < j; i++) {
-		SetChecked(i, mf[(int)m_list.GetItemData(i)].GetFileType() == TAudio ? 1 : 0);
+	for (int i{ 0 }, j{ m_list.GetItemCount() }; i < j; ++i) {
+		SetChecked(i, mf[static_cast<int>(m_list.GetItemData(i))].GetFileType() == TAudio ? 1 : 0);
 	}
 	m_bFileExtChanged = true;
 
 	SetModified();
 }
 
-void CPPageFormats::OnBnRunAdmin()
-{
+void CPPageFormats::OnBnRunAdmin() {
 	CString strCmd;
 	strCmd.Format(L"/adminoption %d", IDD);
 
 	AfxGetMyApp()->RunAsAdministrator(GetProgramPath(), strCmd, true);
 
-	for (int i = 0; i < m_list.GetItemCount(); i++) {
+	for (int i{ 0 }; i < m_list.GetItemCount(); ++i) {
 		SetListItemState(i);
 	}
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 	s.LoadFormats(false);
 
 	m_chContextFiles.SetCheck(s.bSetContextFiles);
@@ -1390,9 +1362,8 @@ void CPPageFormats::OnBnRunAdmin()
 	m_apdvd.SetCheck(IsAutoPlayRegistered(AP_DVDMOVIE));
 }
 
-void CPPageFormats::OnBnClickedNone()
-{
-	for (int i = 0, j = m_list.GetItemCount(); i < j; i++) {
+void CPPageFormats::OnBnClickedNone() {
+	for (int i{ 0 }, j{ m_list.GetItemCount() }; i < j; ++i) {
 		SetChecked(i, 0);
 	}
 	m_bFileExtChanged = true;
@@ -1400,12 +1371,11 @@ void CPPageFormats::OnBnClickedNone()
 	SetModified();
 }
 
-void CPPageFormats::OnBnClickedDefault()
-{
-	int iItem = m_list.GetSelectionMark();
+void CPPageFormats::OnBnClickedDefault() {
+	const int iItem{ static_cast<int>(m_list.GetSelectionMark()) };
 	if (iItem >= 0) {
-		DWORD_PTR i = m_list.GetItemData(iItem);
-		auto& mfc = AfxGetAppSettings().m_Formats[i];
+		const DWORD_PTR i{ m_list.GetItemData(iItem) };
+		auto& mfc{ AfxGetAppSettings().m_Formats[i] };
 
 		mfc.RestoreDefaultExts();
 		GetUnRegisterExts(m_exts, mfc.GetExts(), m_lUnRegisterExts);
@@ -1425,14 +1395,13 @@ void CPPageFormats::OnBnClickedDefault()
 	}
 }
 
-void CPPageFormats::OnBnClickedSet()
-{
+void CPPageFormats::OnBnClickedSet() {
 	UpdateData();
 
-	int iItem = m_list.GetSelectionMark();
+	const int iItem{ static_cast<int>(m_list.GetSelectionMark()) };
 	if (iItem >= 0) {
-		DWORD_PTR i = m_list.GetItemData(iItem);
-		auto& mfc = AfxGetAppSettings().m_Formats[i];
+		const DWORD_PTR i{ m_list.GetItemData(iItem) };
+		auto& mfc{ AfxGetAppSettings().m_Formats[i] };
 
 		GetUnRegisterExts(mfc.GetExts(), m_exts, m_lUnRegisterExts);
 		mfc.SetExts(m_exts);
@@ -1452,20 +1421,18 @@ void CPPageFormats::OnBnClickedSet()
 	}
 }
 
-void CPPageFormats::OnFilesAssocModified()
-{
+void CPPageFormats::OnFilesAssocModified() {
 	m_bFileExtChanged = true;
 	SetModified();
 }
 
-void CPPageFormats::OnUpdateButtonDefault(CCmdUI* pCmdUI)
-{
-	int i = m_list.GetSelectionMark();
+void CPPageFormats::OnUpdateButtonDefault(CCmdUI* const pCmdUI) {
+	int i{ static_cast<int>(m_list.GetSelectionMark()) };
 	if (i < 0) {
 		pCmdUI->Enable(FALSE);
 		return;
 	}
-	i = (int)m_list.GetItemData(i);
+	i = static_cast<int>(m_list.GetItemData(i));
 
 	CString orgexts, newexts;
 	GetDlgItem(IDC_EDIT1)->GetWindowTextW(newexts);
@@ -1475,14 +1442,13 @@ void CPPageFormats::OnUpdateButtonDefault(CCmdUI* pCmdUI)
 	pCmdUI->Enable(!!newexts.CompareNoCase(orgexts));
 }
 
-void CPPageFormats::OnUpdateButtonSet(CCmdUI* pCmdUI)
-{
-	int i = m_list.GetSelectionMark();
+void CPPageFormats::OnUpdateButtonSet(CCmdUI* const pCmdUI) {
+	int i{ static_cast<int>(m_list.GetSelectionMark()) };
 	if (i < 0) {
 		pCmdUI->Enable(FALSE);
 		return;
 	}
-	i = (int)m_list.GetItemData(i);
+	i = static_cast<int>(m_list.GetItemData(i));
 
 	CString orgexts, newexts;
 	GetDlgItem(IDC_EDIT1)->GetWindowTextW(newexts);

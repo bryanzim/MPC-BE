@@ -20,6 +20,13 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cmath>
+#include <cstdint>
+#include <cstddef>
+
 #include <wmcodecdsp.h>
 #include <moreuuids.h>
 #include <basestruct.h>
@@ -62,8 +69,8 @@ const AMOVIESETUP_MEDIATYPE sudPinTypesIn[] = {
 };
 
 const AMOVIESETUP_PIN sudpPins[] = {
-	{(LPWSTR)L"Input", FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn), sudPinTypesIn},
-	{(LPWSTR)L"Output", FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, 0, nullptr}
+	{const_cast<LPWSTR>(L"Input"), FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn), sudPinTypesIn},
+	{const_cast<LPWSTR>(L"Output"), FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, 0, nullptr}
 };
 
 const AMOVIESETUP_FILTER sudFilter[] = {
@@ -76,14 +83,13 @@ CFactoryTemplate g_Templates[] = {
 	{sudFilter[1].strName, sudFilter[1].clsID, CreateInstance<CMP4SourceFilter>, nullptr, &sudFilter[1]},
 };
 
-int g_cTemplates = std::size(g_Templates);
+int g_cTemplates{ static_cast<int>(std::size(g_Templates)) };
 
-STDAPI DllRegisterServer()
-{
+STDAPI DllRegisterServer() {
 	DeleteRegKey(L"Media Type\\Extensions\\", L".mp4");
 	DeleteRegKey(L"Media Type\\Extensions\\", L".mov");
 
-	const std::vector<LPCWSTR> chkbytes = {
+	const std::vector<LPCWSTR> chkbytes {
 		L"4,4,,66747970", // '....ftyp'
 		L"4,4,,6d6f6f76", // '....moov'
 		L"4,4,,6d646174", // '....mdat'
@@ -98,8 +104,7 @@ STDAPI DllRegisterServer()
 	return AMovieDllRegisterServer2(TRUE);
 }
 
-STDAPI DllUnregisterServer()
-{
+STDAPI DllUnregisterServer() {
 	UnRegisterSourceFilter(MEDIASUBTYPE_MP4);
 
 	return AMovieDllRegisterServer2(FALSE);
@@ -115,8 +120,8 @@ CFilterApp theApp;
 // CMP4SplitterFilter
 //
 
-CMP4SplitterFilter::CMP4SplitterFilter(LPUNKNOWN pUnk, HRESULT* phr)
-	: CBaseSplitterFilter(L"CMP4SplitterFilter", pUnk, phr, __uuidof(this))
+CMP4SplitterFilter::CMP4SplitterFilter(const LPUNKNOWN pUnk, HRESULT* const phr)
+	: CBaseSplitterFilter{L"CMP4SplitterFilter", pUnk, phr, __uuidof(this)}
 {
 	m_nFlag |= SOURCE_SUPPORT_URL;
 }
@@ -128,8 +133,7 @@ CMP4SplitterFilter::~CMP4SplitterFilter()
 	SAFE_DELETE(m_HDRContentLightLevel);
 }
 
-STDMETHODIMP CMP4SplitterFilter::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CMP4SplitterFilter::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	CheckPointer(ppv, E_POINTER);
 
 	return
@@ -137,15 +141,14 @@ STDMETHODIMP CMP4SplitterFilter::NonDelegatingQueryInterface(REFIID riid, void**
 		__super::NonDelegatingQueryInterface(riid, ppv);
 }
 
-STDMETHODIMP CMP4SplitterFilter::QueryFilterInfo(FILTER_INFO* pInfo)
-{
+[[nodiscard]] STDMETHODIMP CMP4SplitterFilter::QueryFilterInfo(FILTER_INFO* const pInfo){
 	CheckPointer(pInfo, E_POINTER);
 	ValidateReadWritePtr(pInfo, sizeof(FILTER_INFO));
 
-	if (m_pName && m_pName[0]==L'M' && m_pName[1]==L'P' && m_pName[2]==L'C') {
-		(void)StringCchCopyW(pInfo->achName, NUMELMS(pInfo->achName), m_pName);
+	if (m_pName && (m_pName[0]==L'M') && (m_pName[1]==L'P') && (m_pName[2]==L'C')) {
+		static_cast<void>(StringCchCopyW(pInfo->achName, NUMELMS(pInfo->achName), m_pName));
 	} else {
-		wcscpy_s(pInfo->achName, MP4SourceName);
+		::wcscpy_s(pInfo->achName, MP4SourceName);
 	}
 	pInfo->pGraph = m_pGraph;
 	if (m_pGraph) {
@@ -155,8 +158,7 @@ STDMETHODIMP CMP4SplitterFilter::QueryFilterInfo(FILTER_INFO* pInfo)
 	return S_OK;
 }
 
-static void SetPictAR(CSize& pictAR, LONG width, LONG height, LONG codec_width, LONG codec_height, VIDEOINFOHEADER2* vih2)
-{
+static void SetPictAR(CSize& pictAR, const LONG width, const LONG height, const LONG codec_width, const LONG codec_height, VIDEOINFOHEADER2* const vih2){
 	if (!pictAR.cx || !pictAR.cy) {
 		if (width && height) {
 			pictAR.cx = width;
@@ -174,12 +176,11 @@ static void SetPictAR(CSize& pictAR, LONG width, LONG height, LONG codec_width, 
 	}
 }
 
-static const DWORD GetFourcc(AP4_VisualSampleEntry* vse)
-{
-	DWORD fourcc = -1;
+[[nodiscard]] static const DWORD GetFourcc(AP4_VisualSampleEntry* const vse) {
+	DWORD fourcc{ static_cast<DWORD>(-1) };
 
-	const AP4_Atom::Type type = vse->GetType();
-	const CString tname = UTF8ToWStr(vse->GetCompressorName());
+	const AP4_Atom::Type type{ vse->GetType() };
+	const CString tname{ UTF8ToWStr(vse->GetCompressorName()) };
 
 	switch (type) {
 	// RAW video
@@ -281,11 +282,10 @@ static const DWORD GetFourcc(AP4_VisualSampleEntry* vse)
 	return fourcc;
 }
 
-HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
-{
+[[nodiscard]] HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* const pAsyncReader){
 	CheckPointer(pAsyncReader, E_POINTER);
 
-	HRESULT hr = E_FAIL;
+	HRESULT hr{ static_cast<HRESULT>(E_FAIL) };
 
 	m_trackpos.clear();
 
@@ -301,28 +301,28 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 	m_rtNewStart = m_rtCurrent = 0;
 	m_rtNewStop = m_rtStop = m_rtDuration = 0;
-	REFERENCE_TIME rtVideoDuration = 0;
+	REFERENCE_TIME rtVideoDuration{ 0 };
 
 	CSize videoSize;
 
-	int nRotation = 0;
+	int nRotation{ 0 };
 	AP4_Array<AP4_UI32> ChapterTrackEntries;
 
-	if (AP4_Movie* movie = m_pFile->GetMovie()) {
-		int iAudio = 0;
-		int iSubtitle = 0;
+	if (AP4_Movie* movie{ m_pFile->GetMovie() }) {
+		int iAudio{ 0 };
+		int iSubtitle{ 0 };
 
 		// looking for main video track (skip tracks with motionless frames)
-		AP4_UI32 mainvideoID = 0;
-		for (AP4_List<AP4_Track>::Item* item = movie->GetTracks().FirstItem();
+		AP4_UI32 mainvideoID{ 0 };
+		for (AP4_List<AP4_Track>::Item* item{ movie->GetTracks().FirstItem() };
 				item;
 				item = item->GetNext()) {
-			AP4_Track* track = item->GetData();
+			AP4_Track* const track{ item->GetData() };
 
 			if (track->GetType() != AP4_Track::TYPE_VIDEO) {
 				continue;
 			}
-			if (m_pFile->GetPlayback()->GetSampleCount(track) == 1 && m_pFile->GetPlayback()->GetDuration(track) == 0) {
+			if ((m_pFile->GetPlayback()->GetSampleCount(track) == 1) && (m_pFile->GetPlayback()->GetDuration(track) == 0)) {
 				// broken video track that can't be played
 				continue;
 			}
@@ -330,8 +330,8 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 			if (!mainvideoID) {
 				mainvideoID = track->GetId();
 			}
-			if (AP4_StssAtom* stss = dynamic_cast<AP4_StssAtom*>(Ap4MpcFindChild(track, "mdia/minf/stbl/stss"))) {
-				const AP4_Array<AP4_UI32>& entries = stss->GetEntries();
+			if (AP4_StssAtom* stss{ dynamic_cast<AP4_StssAtom*>(Ap4MpcFindChild(track, "mdia/minf/stbl/stss")) }) {
+				const AP4_Array<AP4_UI32>& entries{ stss->GetEntries() };
 				if (entries.ItemCount() > 0) {
 					mainvideoID = track->GetId();
 					break;
@@ -340,34 +340,34 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 		}
 
 		// process the tracks
-		for (AP4_List<AP4_Track>::Item* item = movie->GetTracks().FirstItem();
+		for (AP4_List<AP4_Track>::Item* item{ movie->GetTracks().FirstItem() };
 				item;
 				item = item->GetNext()) {
-			AP4_Track* track = item->GetData();
+			AP4_Track* const track{ item->GetData() };
 
-			if (track->GetType() != AP4_Track::TYPE_VIDEO
-					&& track->GetType() != AP4_Track::TYPE_AUDIO
-					&& track->GetType() != AP4_Track::TYPE_TEXT
-					&& !m_pFile->GetPlayback()->IsSubpicture(track)) {
+			if ((track->GetType() != AP4_Track::TYPE_VIDEO)
+					&& (track->GetType() != AP4_Track::TYPE_AUDIO)
+					&& (track->GetType() != AP4_Track::TYPE_TEXT)
+					&& (!m_pFile->GetPlayback()->IsSubpicture(track))) {
 				continue;
 			}
 
-			if (track->GetType() == AP4_Track::TYPE_VIDEO && track->GetId() != mainvideoID) {
+			if ((track->GetType() == AP4_Track::TYPE_VIDEO) && (track->GetId() != mainvideoID)) {
 				continue;
 			}
 
 			AP4_Sample sample;
 
-			if (!AP4_SUCCEEDED(m_pFile->GetPlayback()->GetSample(track, 0, sample)) || sample.GetDescriptionIndex() == 0xFFFFFFFF) {
+			if ((!AP4_SUCCEEDED(m_pFile->GetPlayback()->GetSample(track, 0, sample))) || (sample.GetDescriptionIndex() == 0xFFFFFFFF)) {
 				continue;
 			}
 
-			if (AP4_TrefTypeAtom* chap = dynamic_cast<AP4_TrefTypeAtom*>(Ap4MpcFindChild(track, "tref/chap"))) {
+			if (AP4_TrefTypeAtom* chap{ dynamic_cast<AP4_TrefTypeAtom*>(Ap4MpcFindChild(track, "tref/chap")) }) {
 				ChapterTrackEntries = chap->GetTrackIds();
 			} else {
-				bool bFoundChapterTrack = false;
-				for (AP4_Cardinal i = 0; i < ChapterTrackEntries.ItemCount(); i++) {
-					const AP4_UI32& ChapterTrackId = ChapterTrackEntries[i];
+				bool bFoundChapterTrack{ false };
+				for (AP4_Cardinal i{ 0 }; i < ChapterTrackEntries.ItemCount(); ++i) {
+					const AP4_UI32& ChapterTrackId{ ChapterTrackEntries[i] };
 					if (ChapterTrackId == track->GetId()) {
 						bFoundChapterTrack = true;
 						break;
@@ -379,19 +379,19 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 			}
 
 			CString TrackName;
-			if (const auto nameAtom = dynamic_cast<AP4_DataInfoAtom*>(Ap4MpcFindChild(track, "udta/name"))) {
-				auto name_data = nameAtom->GetData();
+			if (const auto nameAtom{ dynamic_cast<AP4_DataInfoAtom*>(Ap4MpcFindChild(track, "udta/name")) }) {
+				const auto name_data{ nameAtom->GetData() };
 				if (name_data->GetDataSize() > 0) {
-					CStringA tmp((char*)name_data->GetData(), name_data->GetDataSize());
+					const CStringA tmp(reinterpret_cast<char*>(const_cast<void*>(static_cast<const void*>(name_data->GetData()))), name_data->GetDataSize());
 					TrackName = AltUTF8ToWStr(tmp);
 				}
 			}
 			TrackName.Trim();
 			if (TrackName.IsEmpty()) {
 				// We use the atom "mdia/hdlr" with restrictions.
-				auto hdlrName = AltUTF8ToWStr(track->GetTrackName());
+				const auto hdlrName{ AltUTF8ToWStr(track->GetTrackName()) };
 				if (!hdlrName.IsEmpty()) {
-					constexpr static LPCWSTR restrictions[] = {
+					static constexpr std::array<LPCWSTR, 2U> restrictions{
 						L"handle",
 						L"google"
 					};
@@ -399,7 +399,7 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					auto lower(hdlrName);
 					lower.MakeLower();
 
-					bool bRestrictionFound = false;
+					bool bRestrictionFound{ false };
 					for (auto restriction : restrictions) {
 						if (lower.Find(restriction) != -1) {
 							bRestrictionFound = true;
@@ -413,17 +413,17 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 				}
 			}
 
-			CStringA TrackLanguage = track->GetTrackLanguage();
+			const CStringA TrackLanguage{ track->GetTrackLanguage() };
 			CStringW outputDesc;
 
 			CSize PictAR;
-			AP4_UI32 width = 0;
-			AP4_UI32 height = 0;
-			REFERENCE_TIME AvgTimePerFrame = 0;
-			AP4_UI32 tkhd_flags = 0;
+			AP4_UI32 width{ 0 };
+			AP4_UI32 height{ 0 };
+			REFERENCE_TIME AvgTimePerFrame{ 0 };
+			AP4_UI32 tkhd_flags{ 0 };
 
 			if (track->GetType() == AP4_Track::TYPE_VIDEO) {
-				if (AP4_TkhdAtom* tkhd = dynamic_cast<AP4_TkhdAtom*>(track->GetTrakAtom()->GetChild(AP4_ATOM_TYPE_TKHD))) {
+				if (AP4_TkhdAtom* tkhd{ dynamic_cast<AP4_TkhdAtom*>(track->GetTrakAtom()->GetChild(AP4_ATOM_TYPE_TKHD)) }) {
 					width = tkhd->GetWidth() >> 16;
 					height = tkhd->GetHeight() >> 16;
 
@@ -440,39 +440,39 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 				}
 
 				if (!PictAR.cx || !PictAR.cy) {
-					if (AP4_DataInfoAtom* clef = dynamic_cast<AP4_DataInfoAtom*>(Ap4MpcFindChild(track, "tapt/clef"))) {
-						const AP4_DataBuffer* clef_data = clef->GetData();
+					if (AP4_DataInfoAtom* clef{ dynamic_cast<AP4_DataInfoAtom*>(Ap4MpcFindChild(track, "tapt/clef")) }) {
+						const AP4_DataBuffer* const clef_data{ clef->GetData() };
 						if (clef_data->GetDataSize() == 12) { // 20 bytes(size) - 8 bytes(header)
-							const uint32_t* data = (uint32_t*)clef_data->GetData();
+							std::uint32_t* const data{ reinterpret_cast<std::uint32_t*>(const_cast<void*>(static_cast<const void*>(clef_data->GetData()))) };
 							if (data[1] && data[2]) {
-								uint32_t clef_x = _byteswap_ulong(data[1]) >> 16;
-								uint32_t clef_y = _byteswap_ulong(data[2]) >> 16;
-								if (clef_x > 0 && clef_y > 0) {
+								std::uint32_t clef_x{ static_cast<std::uint32_t>(_byteswap_ulong(data[1]) >> 16) };
+								std::uint32_t clef_y{ static_cast<std::uint32_t>(_byteswap_ulong(data[2]) >> 16) };
+								if ((clef_x > 0) && (clef_y > 0)) {
 									ReduceDim(clef_x, clef_y);
-									PictAR = { (long)clef_x, (long)clef_y };
+									PictAR = { static_cast<long>(clef_x), static_cast<long>(clef_y) };
 								}
 							}
 						}
 					}
 				}
 
-				AvgTimePerFrame = m_pFile->GetPlayback()->GetSampleCount(track) ? REFERENCE_TIME(m_pFile->GetPlayback()->GetDurationHighPrecision(track) * 10000.0 / (m_pFile->GetPlayback()->GetSampleCount(track))) : 0;
-				if (AP4_SttsAtom* stts = dynamic_cast<AP4_SttsAtom*>(Ap4MpcFindChild(track, "mdia/minf/stbl/stts"))) {
-					AP4_UI64 totalDuration = 0;
-					AP4_UI32 totalFrames = 0;
+				AvgTimePerFrame = m_pFile->GetPlayback()->GetSampleCount(track) ? static_cast<REFERENCE_TIME>(m_pFile->GetPlayback()->GetDurationHighPrecision(track) * 10000.0 / (m_pFile->GetPlayback()->GetSampleCount(track))) : 0;
+				if (AP4_SttsAtom* stts{ dynamic_cast<AP4_SttsAtom*>(Ap4MpcFindChild(track, "mdia/minf/stbl/stts")) }) {
+					AP4_UI64 totalDuration{ 0 };
+					AP4_UI32 totalFrames{ 0 };
 					Ap4MpcGetSttsTotals(stts, totalDuration, totalFrames);
 					if (totalDuration && totalFrames) {
 						AvgTimePerFrame = 10000000.0 / track->GetMediaTimeScale() * totalDuration / totalFrames;
 					}
 				}
 
-				if (!movie->HasFragments()
-						&& Ap4MpcFindChild(track, "mdia/minf/stbl/ctts") == nullptr) {
+				if ((!movie->HasFragments())
+						&& (Ap4MpcFindChild(track, "mdia/minf/stbl/ctts") == nullptr)) {
 					m_dtsonly = 1;
 				}
 			}
 			else if (track->GetType() == AP4_Track::TYPE_TEXT) {
-				if (AP4_TkhdAtom* tkhd = dynamic_cast<AP4_TkhdAtom*>(track->GetTrakAtom()->GetChild(AP4_ATOM_TYPE_TKHD))) {
+				if (AP4_TkhdAtom* tkhd{ dynamic_cast<AP4_TkhdAtom*>(track->GetTrakAtom()->GetChild(AP4_ATOM_TYPE_TKHD)) }) {
 					tkhd_flags = tkhd->GetFlags();
 				}
 			}
@@ -482,30 +482,30 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 			CMediaType mt;
 			mt.SetSampleSize(1);
 
-			VIDEOINFOHEADER2* vih2 = nullptr;
-			WAVEFORMATEX* wfe      = nullptr;
+			VIDEOINFOHEADER2* vih2{ nullptr };
+			WAVEFORMATEX* wfe{ nullptr };
 
 			AP4_DataBuffer empty;
 
-			if (AP4_SampleDescription* desc = track->GetSampleDescription(sample.GetDescriptionIndex())) {
-				AP4_MpegSampleDescription* mpeg_desc = nullptr;
+			if (AP4_SampleDescription* desc{ track->GetSampleDescription(sample.GetDescriptionIndex()) }) {
+				AP4_MpegSampleDescription* mpeg_desc{ nullptr };
 
 				if (desc->GetType() == AP4_SampleDescription::TYPE_MPEG) {
 					mpeg_desc = dynamic_cast<AP4_MpegSampleDescription*>(desc);
 				} else if (desc->GetType() == AP4_SampleDescription::TYPE_PROTECTED) {
-					AP4_ProtectedSampleDescription* isma_desc = dynamic_cast<AP4_ProtectedSampleDescription*>(desc);
+					AP4_ProtectedSampleDescription* const isma_desc{ dynamic_cast<AP4_ProtectedSampleDescription*>(desc) };
 					mpeg_desc = dynamic_cast<AP4_MpegSampleDescription*>(isma_desc->GetOriginalSampleDescription());
 				}
 
 				// AP4_MpegVideoSampleDescription
-				if (auto* video_desc = dynamic_cast<AP4_MpegVideoSampleDescription*>(mpeg_desc)) {
-					const AP4_DataBuffer* di = &video_desc->GetDecoderInfo();
+				if (auto* video_desc{ dynamic_cast<AP4_MpegVideoSampleDescription*>(mpeg_desc) }) {
+					const AP4_DataBuffer* di{ &video_desc->GetDecoderInfo() };
 					if (!di) {
 						di = &empty;
 					}
 
-					LONG biWidth = (LONG)video_desc->GetWidth();
-					LONG biHeight = (LONG)video_desc->GetHeight();
+					LONG biWidth{ static_cast<LONG>(video_desc->GetWidth()) };
+					LONG biHeight{ static_cast<LONG>(video_desc->GetHeight()) };
 
 					if (!biWidth || !biHeight) {
 						biWidth = width;
@@ -519,28 +519,28 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					mt.majortype	= MEDIATYPE_Video;
 					mt.formattype	= FORMAT_VideoInfo2;
 
-					vih2 = (VIDEOINFOHEADER2*)mt.AllocFormatBuffer(sizeof(VIDEOINFOHEADER2) + di->GetDataSize());
-					memset(vih2, 0, mt.FormatLength());
+					vih2 = reinterpret_cast<VIDEOINFOHEADER2*>(const_cast<void*>(static_cast<const void*>(mt.AllocFormatBuffer(sizeof(VIDEOINFOHEADER2) + di->GetDataSize()))));
+					std::memset(vih2, 0, mt.FormatLength());
 					vih2->dwBitRate            = video_desc->GetAvgBitrate()/8;
 					vih2->bmiHeader.biSize     = sizeof(vih2->bmiHeader);
 					vih2->bmiHeader.biWidth    = biWidth;
 					vih2->bmiHeader.biHeight   = biHeight;
 					vih2->bmiHeader.biBitCount = video_desc->GetDepth();
-					vih2->rcSource             = vih2->rcTarget = CRect(0, 0, biWidth, biHeight);
+					vih2->rcSource             = vih2->rcTarget = CRect{0, 0, biWidth, biHeight};
 					vih2->AvgTimePerFrame      = AvgTimePerFrame;
 
 					SetPictAR(PictAR, width, height, vih2->bmiHeader.biWidth, vih2->bmiHeader.biHeight, vih2);
 
-					memcpy(vih2 + 1, di->GetData(), di->GetDataSize());
+					std::memcpy(vih2 + 1, di->GetData(), di->GetDataSize());
 
 					switch (video_desc->GetObjectTypeId()) {
 						case AP4_MPEG4_VISUAL_OTI:
 							{
-								BYTE* data			= (BYTE*)di->GetData();
-								size_t size			= (size_t)di->GetDataSize();
+								BYTE* const data{ reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(di->GetData()))) };
+								const std::size_t size{ static_cast<std::size_t>(di->GetDataSize()) };
 
 								BITMAPINFOHEADER pbmi;
-								memset(&pbmi, 0, sizeof(BITMAPINFOHEADER));
+								std::memset(&pbmi, 0, sizeof(BITMAPINFOHEADER));
 								pbmi.biSize			= sizeof(pbmi);
 								pbmi.biWidth		= biWidth;
 								pbmi.biHeight		= biHeight;
@@ -553,18 +553,18 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 								mt.SetSampleSize(pbmi.biSizeImage);
 								mts.push_back(mt);
 
-								MPEG2VIDEOINFO* mvih	= (MPEG2VIDEOINFO*)mt.pbFormat;
+								MPEG2VIDEOINFO* const mvih{ reinterpret_cast<MPEG2VIDEOINFO*>(mt.pbFormat) };
 								mt.subtype				= FOURCCMap(mvih->hdr.bmiHeader.biCompression = 'V4PM');
 								mts.push_back(mt);
 							}
 							break;
 						case AP4_JPEG_OTI:
 							{
-								BYTE* data			= (BYTE*)di->GetData();
-								size_t size			= (size_t)di->GetDataSize();
+								BYTE* const data{ reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(di->GetData()))) };
+								const std::size_t size{ static_cast<std::size_t>(di->GetDataSize()) };
 
 								BITMAPINFOHEADER pbmi;
-								memset(&pbmi, 0, sizeof(BITMAPINFOHEADER));
+								std::memset(&pbmi, 0, sizeof(BITMAPINFOHEADER));
 								pbmi.biSize			= sizeof(pbmi);
 								pbmi.biWidth		= biWidth;
 								pbmi.biHeight		= biHeight;
@@ -625,8 +625,8 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					DLogIf(mt.subtype == GUID_NULL, L"Unknown video OBI: %02x", video_desc->GetObjectTypeId());
 				}
 				// AP4_MpegAudioSampleDescription
-				else if (auto audio_desc = dynamic_cast<AP4_MpegAudioSampleDescription*>(mpeg_desc)) {
-					const AP4_DataBuffer* di = &audio_desc->GetDecoderInfo();
+				else if (auto audio_desc{ dynamic_cast<AP4_MpegAudioSampleDescription*>(mpeg_desc) }) {
+					const AP4_DataBuffer* di{ &audio_desc->GetDecoderInfo() };
 					if (!di) {
 						di = &empty;
 					}
@@ -634,8 +634,8 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					mt.majortype	= MEDIATYPE_Audio;
 					mt.formattype	= FORMAT_WaveFormatEx;
 
-					wfe = (WAVEFORMATEX*)mt.AllocFormatBuffer(sizeof(WAVEFORMATEX) + di->GetDataSize());
-					memset(wfe, 0, mt.FormatLength());
+					wfe = reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.AllocFormatBuffer(sizeof(WAVEFORMATEX) + di->GetDataSize()))));
+					std::memset(wfe, 0, mt.FormatLength());
 					wfe->nSamplesPerSec		= audio_desc->GetSampleRate();
 					if (!wfe->nSamplesPerSec) {
 						wfe->nSamplesPerSec	= track->GetMediaTimeScale();
@@ -643,27 +643,27 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					wfe->nAvgBytesPerSec	= audio_desc->GetAvgBitrate()/8;
 					wfe->nChannels			= audio_desc->GetChannelCount();
 					wfe->wBitsPerSample		= audio_desc->GetSampleSize();
-					wfe->cbSize				= (WORD)di->GetDataSize();
-					wfe->nBlockAlign		= (WORD)((wfe->nChannels * wfe->wBitsPerSample) / 8);
+					wfe->cbSize				= static_cast<WORD>(di->GetDataSize());
+					wfe->nBlockAlign		= static_cast<WORD>(((wfe->nChannels * wfe->wBitsPerSample) / 8));
 
-					memcpy(wfe + 1, di->GetData(), di->GetDataSize());
+					std::memcpy(wfe + 1, di->GetData(), di->GetDataSize());
 
-					AP4_UI08 Mpeg4AudioObjectType = 0;
+					[[maybe_unused]] const AP4_UI08 Mpeg4AudioObjectType{ 0 };
 
 					switch (audio_desc->GetObjectTypeId()) {
 						case AP4_MPEG4_AUDIO_OTI:
 							{
-								const AP4_MpegAudioSampleDescription::Mpeg4AudioObjectType objectType = audio_desc->GetMpeg4AudioObjectType();
-								if (objectType == AOT_AAC_LC
-										|| objectType == AOT_AAC_MAIN
-										|| objectType == AOT_SBR
-										|| objectType == AOT_PS
-										|| objectType == AOT_USAC) {
+								const AP4_MpegAudioSampleDescription::Mpeg4AudioObjectType objectType{ audio_desc->GetMpeg4AudioObjectType() };
+								if ((objectType == AOT_AAC_LC)
+										|| (objectType == AOT_AAC_MAIN)
+										|| (objectType == AOT_SBR)
+										|| (objectType == AOT_PS)
+										|| (objectType == AOT_USAC)) {
 									CMP4AudioDecoderConfig MP4AudioDecoderConfig;
 									if (MP4AudioDecoderConfig.Parse(di->GetData(), di->GetDataSize())) {
 										if (MP4AudioDecoderConfig.m_ChannelCount != wfe->nChannels) {
 											wfe->nChannels = MP4AudioDecoderConfig.m_ChannelCount;
-											wfe->nBlockAlign = (WORD)((wfe->nChannels * wfe->wBitsPerSample) / 8);
+											wfe->nBlockAlign = static_cast<WORD>(((wfe->nChannels * wfe->wBitsPerSample) / 8));
 										}
 										if (MP4AudioDecoderConfig.m_SamplingFrequency != wfe->nSamplesPerSec) {
 											wfe->nSamplesPerSec = MP4AudioDecoderConfig.m_SamplingFrequency;
@@ -711,17 +711,17 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 									AP4_DataBuffer data;
 									if (AP4_SUCCEEDED(sample.ReadData(data))) {
-										const BYTE* start = data.GetData();
-										const BYTE* end = start + data.GetDataSize();
-										int size = ParseDTSHeader(start);
+										const BYTE* const start{ data.GetData() };
+										const BYTE* const end{ start + data.GetDataSize() };
+										const int size{ static_cast<int>(ParseDTSHeader(start)) };
 										if (size) {
 											if (start + size + 40 <= end) {
 												audioframe_t aframe;
-												int sizehd = ParseDTSHDHeader(start + size, end - start - size, &aframe);
+												const int sizehd{ static_cast<int>(ParseDTSHDHeader(start + size, end - start - size, &aframe)) };
 												if (sizehd) {
-													wfe = (WAVEFORMATEX*)mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + 1);
+													wfe = reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + 1))));
 													wfe->cbSize = 1;
-													((BYTE *)(wfe + 1))[0] = (BYTE)aframe.param2;
+													(reinterpret_cast<BYTE *>(const_cast<void*>(static_cast<const void*>((wfe + 1)))))[0] = static_cast<BYTE>(aframe.param2);
 
 													wfe->nSamplesPerSec = aframe.samplerate;
 													wfe->nChannels = aframe.channels;
@@ -729,7 +729,7 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 														wfe->wBitsPerSample = aframe.param1;
 													}
 													wfe->nBlockAlign = (wfe->nChannels * wfe->wBitsPerSample) / 8;
-													if (aframe.param2 == DCA_PROFILE_HD_HRA || aframe.param2 == DCA_PROFILE_HD_HRA_X || aframe.param2 == DCA_PROFILE_HD_HRA_X_IMAX) {
+													if ((aframe.param2 == DCA_PROFILE_HD_HRA) || (aframe.param2 == DCA_PROFILE_HD_HRA_X) || (aframe.param2 == DCA_PROFILE_HD_HRA_X_IMAX)) {
 														wfe->nAvgBytesPerSec += CalcBitrate(aframe) / 8;
 													} else {
 														wfe->nAvgBytesPerSec = 0;
@@ -744,21 +744,21 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 							break;
 						case AP4_VORBIS_OTI:
 							CreateVorbisMediaType(mt, mts,
-												  (DWORD)audio_desc->GetChannelCount(),
-												  (DWORD)(audio_desc->GetSampleRate() ? audio_desc->GetSampleRate() : track->GetMediaTimeScale()),
-												  (DWORD)audio_desc->GetSampleSize(), di->GetData(), di->GetDataSize());
+												  static_cast<DWORD>(audio_desc->GetChannelCount()),
+												  static_cast<DWORD>((audio_desc->GetSampleRate() ? audio_desc->GetSampleRate() : track->GetMediaTimeScale())),
+												  static_cast<DWORD>(audio_desc->GetSampleSize()), di->GetData(), di->GetDataSize());
 							break;
 					}
 
 					if (mt.subtype != GUID_NULL) {
-						iAudio++;
+						++iAudio;
 						outputDesc.Format(L"Audio %d", iAudio);
 					}
 					DLogIf(mt.subtype == GUID_NULL, L"Unknown audio OBI: %02x", audio_desc->GetObjectTypeId());
 				}
 				// AP4_MpegSystemSampleDescription
-				else if (auto system_desc = dynamic_cast<AP4_MpegSystemSampleDescription*>(desc)) {
-					const AP4_DataBuffer* di = &system_desc->GetDecoderInfo();
+				else if (auto system_desc{ dynamic_cast<AP4_MpegSystemSampleDescription*>(desc) }) {
+					const AP4_DataBuffer* di{ &system_desc->GetDecoderInfo() };
 					if (!di) {
 						di = &empty;
 					}
@@ -766,27 +766,27 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					switch (system_desc->GetObjectTypeId()) {
 						case AP4_NERO_VOBSUB:
 							if (di->GetDataSize() >= 16 * 4) {
-								CSize size(videoSize);
-								if (AP4_TkhdAtom* tkhd = dynamic_cast<AP4_TkhdAtom*>(track->GetTrakAtom()->GetChild(AP4_ATOM_TYPE_TKHD))) {
-									if (tkhd->GetWidth() && tkhd->GetHeight()) {
+								CSize size{videoSize};
+								if (AP4_TkhdAtom* tkhd{ dynamic_cast<AP4_TkhdAtom*>(track->GetTrakAtom()->GetChild(AP4_ATOM_TYPE_TKHD)) }) {
+									if ((tkhd->GetWidth()) && (tkhd->GetHeight())) {
 										size.cx = tkhd->GetWidth() >> 16;
 										size.cy = tkhd->GetHeight() >> 16;
 									}
 								}
 
-								if (size == CSize(0, 0)) {
-									size = CSize(720, 576);
+								if (size == CSize{0, 0}) {
+									size = CSize{720, 576};
 								}
 
-								const AP4_Byte* pal = di->GetData();
+								const AP4_Byte* const pal{ di->GetData() };
 								std::list<CStringA> sl;
-								for (int i = 0; i < 16 * 4; i += 4) {
-									BYTE y = (pal[i + 1] - 16) * 255 / 219;
-									BYTE u = pal[i + 2];
-									BYTE v = pal[i + 3];
-									BYTE r = (BYTE)std::clamp(1.0 * y + 1.4022 * (v - 128), 0.0, 255.0);
-									BYTE g = (BYTE)std::clamp(1.0 * y - 0.3456 * (u - 128) - 0.7145 * (v - 128), 0.0, 255.0);
-									BYTE b = (BYTE)std::clamp(1.0 * y + 1.7710 * (u - 128), 0.0, 255.0);
+								for (int i{ 0 }; i < 16 * 4; i += 4) {
+									const BYTE y{ static_cast<BYTE>((pal[i + 1] - 16) * 255 / 219) };
+									const BYTE u{ static_cast<BYTE>(pal[i + 2]) };
+									const BYTE v{ static_cast<BYTE>(pal[i + 3]) };
+									const BYTE r{ static_cast<BYTE>(std::clamp(1.0 * y + 1.4022 * (v - 128), 0.0, 255.0)) };
+									const BYTE g{ static_cast<BYTE>(std::clamp(1.0 * y - 0.3456 * (u - 128) - 0.7145 * (v - 128), 0.0, 255.0)) };
+									const BYTE b{ static_cast<BYTE>(std::clamp(1.0 * y + 1.7710 * (u - 128), 0.0, 255.0)) };
 									CStringA str;
 									str.Format("%02x%02x%02x", r, g, b);
 									sl.push_back(str);
@@ -804,39 +804,39 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 								mt.subtype		= MEDIASUBTYPE_VOBSUB;
 								mt.formattype	= FORMAT_SubtitleInfo;
 
-								SUBTITLEINFO* psi	= (SUBTITLEINFO*)mt.AllocFormatBuffer(sizeof(SUBTITLEINFO) + hdr.GetLength());
-								memset(psi, 0, mt.FormatLength());
+								SUBTITLEINFO* const psi{ reinterpret_cast<SUBTITLEINFO*>(const_cast<void*>(static_cast<const void*>(mt.AllocFormatBuffer(sizeof(SUBTITLEINFO) + hdr.GetLength())))) };
+								std::memset(psi, 0, mt.FormatLength());
 								psi->dwOffset		= sizeof(SUBTITLEINFO);
-								strncpy_s(psi->IsoLang, TrackLanguage, std::size(psi->IsoLang) - 1);
-								wcsncpy_s(psi->TrackName, TrackName, std::size(psi->TrackName) - 1);
-								memcpy(psi + 1, (LPCSTR)hdr, hdr.GetLength());
+								::strncpy_s(psi->IsoLang, TrackLanguage, std::size(psi->IsoLang) - 1);
+								::wcsncpy_s(psi->TrackName, TrackName, std::size(psi->TrackName) - 1);
+								std::memcpy(psi + 1, static_cast<LPCSTR>(hdr), hdr.GetLength());
 								mts.push_back(mt);
 							}
 							break;
 					}
 
 					if (mt.subtype != GUID_NULL) {
-						iSubtitle++;
+						++iSubtitle;
 						outputDesc.Format(L"Subtitle %d", iSubtitle);
 					}
 					DLogIf(mt.subtype == GUID_NULL, L"Unknown system OBI: %02x", system_desc->GetObjectTypeId());
 				}
 				// AP4_UnknownSampleDescription
-				else if (auto unknown_desc = dynamic_cast<AP4_UnknownSampleDescription*>(desc)) { // TEMP
-					AP4_SampleEntry* sample_entry = const_cast<AP4_SampleEntry*>(dynamic_cast<const AP4_SampleEntry*>(unknown_desc->GetAtom()));
+				else if (auto unknown_desc{ dynamic_cast<AP4_UnknownSampleDescription*>(desc) }) { // TEMP
+					AP4_SampleEntry* const sample_entry{ const_cast<AP4_SampleEntry*>(dynamic_cast<const AP4_SampleEntry*>(unknown_desc->GetAtom())) };
 
-					if (dynamic_cast<AP4_TextSampleEntry*>(sample_entry)
-							|| dynamic_cast<AP4_Tx3gSampleEntry*>(sample_entry)) {
+					if ((dynamic_cast<AP4_TextSampleEntry*>(sample_entry))
+							|| (dynamic_cast<AP4_Tx3gSampleEntry*>(sample_entry))) {
 						mt.majortype = MEDIATYPE_Subtitle;
 						mt.subtype = MEDIASUBTYPE_UTF8;
 						mt.formattype = FORMAT_SubtitleInfo;
-						SUBTITLEINFO* si = (SUBTITLEINFO*)mt.AllocFormatBuffer(sizeof(SUBTITLEINFO));
-						memset(si, 0, mt.FormatLength());
+						SUBTITLEINFO* const si{ reinterpret_cast<SUBTITLEINFO*>(const_cast<void*>(static_cast<const void*>(mt.AllocFormatBuffer(sizeof(SUBTITLEINFO))))) };
+						std::memset(si, 0, mt.FormatLength());
 						si->dwOffset = sizeof(SUBTITLEINFO);
-						strcpy_s(si->IsoLang, std::size(si->IsoLang), CStringA(TrackLanguage));
-						BOOL forced = 0;
-						if (AP4_Tx3gSampleEntry* tx3g = dynamic_cast<AP4_Tx3gSampleEntry*>(sample_entry)) {
-							const AP4_Tx3gSampleEntry::AP4_Tx3gDescription& description = tx3g->GetDescription();
+						::strcpy_s(si->IsoLang, std::size(si->IsoLang), CStringA(TrackLanguage));
+						BOOL forced{ 0 };
+						if (AP4_Tx3gSampleEntry* tx3g{ dynamic_cast<AP4_Tx3gSampleEntry*>(sample_entry) }) {
+							const AP4_Tx3gSampleEntry::AP4_Tx3gDescription& description{ tx3g->GetDescription() };
 							forced = description.DisplayFlags & 0x80000000;
 						}
 
@@ -851,38 +851,38 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 							TrackName += L" [Forced]";
 						}
 
-						wcscpy_s(si->TrackName, std::size(si->TrackName), TrackName);
+						::wcscpy_s(si->TrackName, std::size(si->TrackName), TrackName);
 						mts.push_back(mt);
 
-						iSubtitle++;
+						++iSubtitle;
 						outputDesc.Format(L"Subtitle %d", iSubtitle);
 					}
 				}
-			} else if (AP4_StsdAtom* stsd = dynamic_cast<AP4_StsdAtom*>(Ap4MpcFindChild(track, "mdia/minf/stbl/stsd"))) {
+			} else if (AP4_StsdAtom* stsd{ dynamic_cast<AP4_StsdAtom*>(Ap4MpcFindChild(track, "mdia/minf/stbl/stsd")) }) {
 				AP4_DataBuffer db;
 				Ap4MpcStsdPayload(stsd, db);
 
-				int k = 0;
-				for (AP4_List<AP4_Atom>::Item* items = stsd->GetChildren().FirstItem();
+				int k{ 0 };
+				for (AP4_List<AP4_Atom>::Item* items{ stsd->GetChildren().FirstItem() };
 						items;
 						items = items->GetNext(), ++k) {
 
-					AP4_Atom* atom = items->GetData();
-					AP4_Atom::Type type = atom->GetType();
+					AP4_Atom* const atom{ items->GetData() };
+					AP4_Atom::Type type{ atom->GetType() };
 
-					if (k == 0 && stsd->GetChildren().ItemCount() > 1 && type == AP4_ATOM_TYPE_JPEG) {
+					if ((k == 0) && (stsd->GetChildren().ItemCount() > 1) && (type == AP4_ATOM_TYPE_JPEG)) {
 						continue; // Multiple fourcc, we skip first JPEG.
 					}
 
 					// AP4_VisualSampleEntry
-					if (auto vse = dynamic_cast<AP4_VisualSampleEntry*>(atom)) {
-						const DWORD fourcc = GetFourcc(vse);
-						AP4_DataBuffer* pData = (AP4_DataBuffer*)&db;
+					if (auto vse{ dynamic_cast<AP4_VisualSampleEntry*>(atom) }) {
+						DWORD fourcc{ static_cast<DWORD>(GetFourcc(vse)) };
+						AP4_DataBuffer* pData{ reinterpret_cast<AP4_DataBuffer*>(const_cast<void*>(static_cast<const void*>(&db))) };
 
-						char buff[5] = { 0 };
-						memcpy(buff, &fourcc, 4);
+						std::array<char, 5U> buff{};
+						std::memcpy(buff.data(), &fourcc, 4);
 
-						if ((buff[0] == 'x' || buff[0] == 'h') && buff[1] == 'd') {
+						if (((buff[0] == 'x') || (buff[0] == 'h')) && (buff[1] == 'd')) {
 							// Apple HDV/XDCAM
 							m_pFile->Seek(sample.GetOffset());
 							CBaseSplitterFileEx::seqhdr h;
@@ -893,19 +893,19 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 						}
 
 						if (fourcc == FCC('WVC1')) {
-							if (AP4_Dvc1Atom* Dvc1 = dynamic_cast<AP4_Dvc1Atom*>(vse->GetChild(AP4_ATOM_TYPE_DVC1))) {
-								pData = (AP4_DataBuffer*)Dvc1->GetDecoderInfo();
+							if (AP4_Dvc1Atom* Dvc1{ dynamic_cast<AP4_Dvc1Atom*>(vse->GetChild(AP4_ATOM_TYPE_DVC1)) }) {
+								pData = reinterpret_cast<AP4_DataBuffer*>(const_cast<void*>(static_cast<const void*>(Dvc1->GetDecoderInfo())));
 							}
 						}
 
-						AP4_Size ExtraSize = pData->GetDataSize();
-						if (type == AP4_ATOM_TYPE_FFV1
-								|| type == AP4_ATOM_TYPE_H263) {
+						AP4_Size ExtraSize{ pData->GetDataSize() };
+						if ((type == AP4_ATOM_TYPE_FFV1)
+								|| (type == AP4_ATOM_TYPE_H263)) {
 							ExtraSize = 0;
 						}
 
-						BOOL bVC1ExtraData = FALSE;
-						if (type == AP4_ATOM_TYPE_OVC1 && ExtraSize > 198) {
+						BOOL bVC1ExtraData{ static_cast<BOOL>(FALSE) };
+						if ((type == AP4_ATOM_TYPE_OVC1) && (ExtraSize > 198)) {
 							ExtraSize -= 198;
 							bVC1ExtraData = TRUE;
 						}
@@ -913,25 +913,25 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 						mt.majortype	= MEDIATYPE_Video;
 						mt.formattype	= FORMAT_VideoInfo2;
 
-						vih2							= (VIDEOINFOHEADER2*)mt.AllocFormatBuffer(sizeof(VIDEOINFOHEADER2) + ExtraSize);
-						memset(vih2, 0, mt.FormatLength());
+						vih2							= reinterpret_cast<VIDEOINFOHEADER2*>(const_cast<void*>(static_cast<const void*>(mt.AllocFormatBuffer(sizeof(VIDEOINFOHEADER2) + ExtraSize))));
+						std::memset(vih2, 0, mt.FormatLength());
 						vih2->bmiHeader.biSize			= sizeof(vih2->bmiHeader);
-						vih2->bmiHeader.biWidth			= (LONG)vse->GetWidth();
-						vih2->bmiHeader.biHeight		= (LONG)vse->GetHeight();
+						vih2->bmiHeader.biWidth			= static_cast<LONG>(vse->GetWidth());
+						vih2->bmiHeader.biHeight		= static_cast<LONG>(vse->GetHeight());
 						vih2->bmiHeader.biPlanes		= 1;
-						vih2->bmiHeader.biBitCount		= (LONG)vse->GetDepth();
+						vih2->bmiHeader.biBitCount		= static_cast<LONG>(vse->GetDepth());
 						vih2->bmiHeader.biCompression	= fourcc;
 						vih2->bmiHeader.biSizeImage		= DIBSIZE(vih2->bmiHeader);
-						vih2->rcSource					= vih2->rcTarget = CRect(0, 0, vih2->bmiHeader.biWidth, vih2->bmiHeader.biHeight);
+						vih2->rcSource					= vih2->rcTarget = CRect{0, 0, vih2->bmiHeader.biWidth, vih2->bmiHeader.biHeight};
 						vih2->AvgTimePerFrame			= AvgTimePerFrame;
 
 						if (!PictAR.cx || !PictAR.cy) {
-							if (AP4_PaspAtom* pasp = dynamic_cast<AP4_PaspAtom*>(vse->GetChild(AP4_ATOM_TYPE_PASP))) {
-								if (pasp->GetHSpacing() > 0 && pasp->GetVSpacing() > 0) {
-									auto pictAR_x = (uint64_t)vse->GetWidth() * pasp->GetHSpacing();
-									auto pictAR_y = (uint64_t)vse->GetHeight() * pasp->GetVSpacing();
+							if (AP4_PaspAtom* pasp{ dynamic_cast<AP4_PaspAtom*>(vse->GetChild(AP4_ATOM_TYPE_PASP)) }) {
+								if ((pasp->GetHSpacing() > 0) && (pasp->GetVSpacing() > 0)) {
+									auto pictAR_x{ static_cast<std::uint64_t>(vse->GetWidth()) * pasp->GetHSpacing() };
+									auto pictAR_y{ static_cast<std::uint64_t>(vse->GetHeight()) * pasp->GetVSpacing() };
 									ReduceDim(pictAR_x, pictAR_y);
-									PictAR = { (long)pictAR_x, (long)pictAR_y };
+									PictAR = { static_cast<long>(pictAR_x), static_cast<long>(pictAR_y) };
 								}
 							}
 						}
@@ -942,9 +942,9 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 						if (ExtraSize) {
 							if (bVC1ExtraData) {
-								memcpy(vih2 + 1, pData->GetData() + 198, ExtraSize);
+								std::memcpy(vih2 + 1, pData->GetData() + 198, ExtraSize);
 							} else {
-								memcpy(vih2 + 1, pData->GetData(), ExtraSize);
+								std::memcpy(vih2 + 1, pData->GetData(), ExtraSize);
 							}
 						}
 
@@ -968,10 +968,10 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 						mts.push_back(mt);
 						outputDesc.SetString(L"Video 1");
 
-						if (fourcc == FCC('yuv2')
-								|| fourcc == FCC('b16g')
-								|| fourcc == FCC('b48r')
-								|| fourcc == FCC('b64a')
+						if ((fourcc == FCC('yuv2'))
+								|| (fourcc == FCC('b16g'))
+								|| (fourcc == FCC('b48r'))
+								|| (fourcc == FCC('b64a'))
 							) {
 							mt.subtype = MEDIASUBTYPE_LAV_RAWVIDEO;
 							mts.push_back(mt);
@@ -983,33 +983,33 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 							mts.insert(mts.cbegin(), mt);
 						}
 
-						_strlwr_s(buff);
-						DWORD typelwr = GETU32(buff);
+						::_strlwr_s(buff.data(), buff.size());
+						const DWORD typelwr{ static_cast<DWORD>(GETU32(buff.data())) };
 						if (typelwr != fourcc) {
 							mt.subtype = FOURCCMap(vih2->bmiHeader.biCompression = typelwr);
 							mts.push_back(mt);
 						}
 
-						_strupr_s(buff);
-						DWORD typeupr = GETU32(buff);
+						::_strupr_s(buff.data(), buff.size());
+						const DWORD typeupr{ static_cast<DWORD>(GETU32(buff.data())) };
 						if (typeupr != fourcc) {
 							mt.subtype = FOURCCMap(vih2->bmiHeader.biCompression = typeupr);
 							mts.push_back(mt);
 						}
 
-						if (Ap4MpcReadPalette(vse, m_Palette)) {
+						if (Ap4MpcReadPalette(vse, m_Palette.data())) {
 							m_bHasPalette = TRUE;
 						}
 
-						if (AP4_DataInfoAtom* fiel = dynamic_cast<AP4_DataInfoAtom*>(vse->GetChild(AP4_ATOM_TYPE_FIEL))) {
-							const AP4_DataBuffer* fiel_data = fiel->GetData();
+						if (AP4_DataInfoAtom* fiel{ dynamic_cast<AP4_DataInfoAtom*>(vse->GetChild(AP4_ATOM_TYPE_FIEL)) }) {
+							const AP4_DataBuffer* const fiel_data{ fiel->GetData() };
 							if (fiel_data->GetDataSize() >= 2) {
-								const BYTE fields = fiel_data->GetData()[0];
-								const BYTE detail = fiel_data->GetData()[1];
+								const BYTE fields{ static_cast<BYTE>(fiel_data->GetData()[0]) };
+								const BYTE detail{ static_cast<BYTE>(fiel_data->GetData()[1]) };
 								if (fields == 0x01) {
 									m_interlaced = 0;
 								} else if (fields == 0x02) {
-									m_interlaced = (detail == 1 || detail == 9) ? 1 : 2;
+									m_interlaced = ((detail == 1) || (detail == 9)) ? 1 : 2;
 								}
 							}
 						}
@@ -1038,36 +1038,36 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 							case AP4_ATOM_TYPE_AIVX:
 							case AP4_ATOM_TYPE_AVIN:
 								{ // H.264/AVC
-									const AP4_DataBuffer* di = nullptr;
-									if (AP4_DataInfoAtom* avcC = dynamic_cast<AP4_DataInfoAtom*>(vse->GetChild(AP4_ATOM_TYPE_AVCC))) {
+									const AP4_DataBuffer* di{ nullptr };
+									if (AP4_DataInfoAtom* avcC{ dynamic_cast<AP4_DataInfoAtom*>(vse->GetChild(AP4_ATOM_TYPE_AVCC)) }) {
 										di = avcC->GetData();
 									}
 									if (!di) {
 										di = &empty;
 									}
 
-									auto data = (BYTE*)di->GetData();
-									const auto size = (const size_t)di->GetDataSize();
+									auto data{ reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(di->GetData()))) };
+									const auto size{ static_cast<const std::size_t>(di->GetDataSize()) };
 
 									if (size > 9) {
 										vc_params_t params;
 										AVCParser::ParseSequenceParameterSet(data + 9, size - 9, params);
-										const auto& codecAvgTimePerFrame = params.AvgTimePerFrame;
-										const auto& bInterlaced = params.interlaced;
+										const auto& codecAvgTimePerFrame{ params.AvgTimePerFrame };
+										const auto& bInterlaced{ params.interlaced };
 
 										if (bInterlaced && codecAvgTimePerFrame) {
 											// hack for interlaced video
-											const auto factor = (double)AvgTimePerFrame / (double)codecAvgTimePerFrame;
-											if (factor > 0.4 && factor < 0.6) {
+											const auto factor{ static_cast<double>(AvgTimePerFrame) / static_cast<double>(codecAvgTimePerFrame) };
+											if ((factor > 0.4) && (factor < 0.6)) {
 												AvgTimePerFrame = codecAvgTimePerFrame;
 											}
 										}
 									}
 
-									BITMAPINFOHEADER pbmi = {};
+									BITMAPINFOHEADER pbmi{};
 									pbmi.biSize        = sizeof(pbmi);
-									pbmi.biWidth       = (LONG)vse->GetWidth();
-									pbmi.biHeight      = (LONG)vse->GetHeight();
+									pbmi.biWidth       = static_cast<LONG>(vse->GetWidth());
+									pbmi.biHeight      = static_cast<LONG>(vse->GetHeight());
 									pbmi.biCompression = FCC('AVC1');
 									pbmi.biPlanes      = 1;
 									pbmi.biBitCount    = 24;
@@ -1098,7 +1098,7 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 											case AP4_ATOM_TYPE_AIVX:
 											case AP4_ATOM_TYPE_AVIN: {
 													// code from ffmpeg/libavformat/utils.c -> ff_generate_avci_extradata()
-													static const uint8_t avci100_1080p_extradata[] = {
+													static const std::array<std::uint8_t, 81U> avci100_1080p_extradata{
 														// SPS
 														0x00, 0x00, 0x00, 0x01, 0x67, 0x7a, 0x10, 0x29,
 														0xb6, 0xd4, 0x20, 0x22, 0x33, 0x19, 0xc6, 0x63,
@@ -1113,7 +1113,7 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 														0x00, 0x00, 0x00, 0x01, 0x68, 0xce, 0x33, 0x48,
 														0xd0
 													};
-													static const uint8_t avci100_1080i_extradata[] = {
+													static const std::array<std::uint8_t, 97U> avci100_1080i_extradata{
 														// SPS
 														0x00, 0x00, 0x00, 0x01, 0x67, 0x7a, 0x10, 0x29,
 														0xb6, 0xd4, 0x20, 0x22, 0x33, 0x19, 0xc6, 0x63,
@@ -1130,7 +1130,7 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 														0x00, 0x00, 0x00, 0x01, 0x68, 0xce, 0x33, 0x48,
 														0xd0
 													};
-													static const uint8_t avci50_1080p_extradata[] = {
+													static const std::array<std::uint8_t, 81U> avci50_1080p_extradata{
 														// SPS
 														0x00, 0x00, 0x00, 0x01, 0x67, 0x6e, 0x10, 0x28,
 														0xa6, 0xd4, 0x20, 0x32, 0x33, 0x0c, 0x71, 0x18,
@@ -1145,7 +1145,7 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 														0x00, 0x00, 0x00, 0x01, 0x68, 0xee, 0x31, 0x12,
 														0x11
 													};
-													static const uint8_t avci50_1080i_extradata[] = {
+													static const std::array<std::uint8_t, 97U> avci50_1080i_extradata{
 														// SPS
 														0x00, 0x00, 0x00, 0x01, 0x67, 0x6e, 0x10, 0x28,
 														0xa6, 0xd4, 0x20, 0x32, 0x33, 0x0c, 0x71, 0x18,
@@ -1162,7 +1162,7 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 														0x00, 0x00, 0x00, 0x01, 0x68, 0xee, 0x31, 0x12,
 														0x11
 													};
-													static const uint8_t avci100_720p_extradata[] = {
+													[[maybe_unused]] static const std::array<std::uint8_t, 89U> avci100_720p_extradata{
 														// SPS
 														0x00, 0x00, 0x00, 0x01, 0x67, 0x7a, 0x10, 0x29,
 														0xb6, 0xd4, 0x20, 0x2a, 0x33, 0x1d, 0xc7, 0x62,
@@ -1178,7 +1178,7 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 														0x00, 0x00, 0x00, 0x01, 0x68, 0xce, 0x31, 0x12,
 														0x11
 													};
-													static const uint8_t avci50_720p_extradata[] = {
+													static const std::array<std::uint8_t, 81U> avci50_720p_extradata{
 														// SPS
 														0x00, 0x00, 0x00, 0x01, 0x67, 0x6e, 0x10, 0x20,
 														0xa6, 0xd4, 0x20, 0x32, 0x33, 0x0c, 0x71, 0x18,
@@ -1194,7 +1194,7 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 														0x11
 													};
 
-													bool field_order_progressive = true;
+													bool field_order_progressive{ true };
 													switch (type) {
 														case AP4_ATOM_TYPE_AI15:
 														case AP4_ATOM_TYPE_AI16:
@@ -1204,42 +1204,42 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 															field_order_progressive = false;
 													}
 
-													AP4_UI16 width = vse->GetWidth();
+													AP4_UI16 width{ vse->GetWidth() };
 
-													if (AP4_DataInfoAtom* ares = dynamic_cast<AP4_DataInfoAtom*>(vse->GetChild(AP4_ATOM_TYPE_ARES))) {
-														const AP4_DataBuffer* ares_data = ares->GetData();
+													if (AP4_DataInfoAtom* ares{ dynamic_cast<AP4_DataInfoAtom*>(vse->GetChild(AP4_ATOM_TYPE_ARES)) }) {
+														const AP4_DataBuffer* const ares_data{ ares->GetData() };
 														if (ares_data->GetDataSize() > 11) {
-															const WORD cid = _byteswap_ushort(GETU16(ares_data->GetData() + 10));
-															if (cid == 0xd4d || cid == 0xd4e) {
+															const WORD cid{ static_cast<WORD>(_byteswap_ushort(GETU16(ares_data->GetData() + 10))) };
+															if ((cid == 0xd4d) || (cid == 0xd4e)) {
 																width = 1440;
 															}
 														}
 													}
 
-													BYTE* data  = nullptr;
-													size_t size = 0;
+													BYTE* data{ nullptr };
+													std::size_t size{ 0U };
 													switch (width) {
 														case 1920:
 															if (field_order_progressive) {
-																data = (BYTE*)avci100_1080p_extradata;
+																data = reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(avci100_1080p_extradata.data())));
 																size = sizeof(avci100_1080p_extradata);
 															} else {
-																data = (BYTE*)avci100_1080i_extradata;
+																data = reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(avci100_1080i_extradata.data())));
 																size = sizeof(avci100_1080i_extradata);
 															}
 															break;
 														case 1440:
 															if (field_order_progressive) {
-																data = (BYTE*)avci50_1080p_extradata;
+																data = reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(avci50_1080p_extradata.data())));
 																size = sizeof(avci50_1080p_extradata);
 															} else {
-																data = (BYTE*)avci50_1080i_extradata;
+																data = reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(avci50_1080i_extradata.data())));
 																size = sizeof(avci50_1080i_extradata);
 															}
 															break;
 														case 1280:
 														case  960:
-															data = (BYTE*)avci50_720p_extradata;
+															data = reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(avci50_720p_extradata.data())));
 															size = sizeof(avci50_720p_extradata);
 															break;
 													}
@@ -1249,10 +1249,10 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 													}
 
 													BITMAPINFOHEADER pbmi;
-													memset(&pbmi, 0, sizeof(BITMAPINFOHEADER));
+													std::memset(&pbmi, 0, sizeof(BITMAPINFOHEADER));
 													pbmi.biSize        = sizeof(pbmi);
-													pbmi.biWidth       = (LONG)width;
-													pbmi.biHeight      = (LONG)vse->GetHeight();
+													pbmi.biWidth       = static_cast<LONG>(width);
+													pbmi.biHeight      = static_cast<LONG>(vse->GetHeight());
 													pbmi.biCompression = FCC('H264');
 													pbmi.biPlanes      = 1;
 													pbmi.biBitCount    = 24;
@@ -1278,8 +1278,8 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 									// code from libavformat/mov.c
 									#define MAX_REORDER_DELAY 16
-									AP4_SI64 pts_buf[MAX_REORDER_DELAY + 1];
-									for (size_t i = 0; i < MAX_REORDER_DELAY + 1; i++) {
+									std::array<AP4_SI64, MAX_REORDER_DELAY + 1> pts_buf{};
+									for (std::size_t i{ 0U }; i < MAX_REORDER_DELAY + 1; ++i) {
 										pts_buf[i] = INT64_MIN;
 									}
 
@@ -1287,23 +1287,23 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 									int j, r, buf_start = 0;
 									AP4_Sample sample_tmp;
-									for (AP4_Ordinal index = 0; index < 150; index++) {
-										if (!AP4_SUCCEEDED(m_pFile->GetPlayback()->GetSample(track, index, sample_tmp)) || sample_tmp.GetDescriptionIndex() == 0xFFFFFFFF) {
+									for (AP4_Ordinal index{ 0 }; index < 150; ++index) {
+										if ((!AP4_SUCCEEDED(m_pFile->GetPlayback()->GetSample(track, index, sample_tmp))) || (sample_tmp.GetDescriptionIndex() == 0xFFFFFFFF)) {
 											break;
 										}
 
 										j = buf_start;
-										buf_start++;
+										++buf_start;
 										if (buf_start == MAX_REORDER_DELAY + 1) {
 											buf_start = 0;
 										}
 
 										pts_buf[j] = sample_tmp.GetCts();
 
-										int num_swaps = 0;
+										int num_swaps{ 0 };
 										while (j != buf_start) {
 											r = j - 1;
-											if (r < 0) r = MAX_REORDER_DELAY;
+											if (r < 0) { r = MAX_REORDER_DELAY; }
 											if (pts_buf[j] < pts_buf[r]) {
 												std::swap(pts_buf[j], pts_buf[r]);
 												++num_swaps;
@@ -1322,28 +1322,28 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 							case AP4_ATOM_TYPE_DVHE:
 							case AP4_ATOM_TYPE_DVH1:
 								{ // HEVC/H.265
-									const AP4_DataBuffer* di = nullptr;
-									if (AP4_DataInfoAtom* hvcC = dynamic_cast<AP4_DataInfoAtom*>(vse->GetChild(AP4_ATOM_TYPE_HVCC))) {
+									const AP4_DataBuffer* di{ nullptr };
+									if (AP4_DataInfoAtom* hvcC{ dynamic_cast<AP4_DataInfoAtom*>(vse->GetChild(AP4_ATOM_TYPE_HVCC)) }) {
 										di = hvcC->GetData();
 									}
 									if (!di) {
 										di = &empty;
 									}
 
-									BYTE* data         = (BYTE*)di->GetData();
-									size_t size        = (size_t)di->GetDataSize();
+									BYTE* data{ reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(di->GetData()))) };
+									std::size_t size{ static_cast<std::size_t>(di->GetDataSize()) };
 
 									BITMAPINFOHEADER pbmi;
-									memset(&pbmi, 0, sizeof(BITMAPINFOHEADER));
+									std::memset(&pbmi, 0, sizeof(BITMAPINFOHEADER));
 									pbmi.biSize        = sizeof(pbmi);
-									pbmi.biWidth       = (LONG)vse->GetWidth();
-									pbmi.biHeight      = (LONG)vse->GetHeight();
+									pbmi.biWidth       = static_cast<LONG>(vse->GetWidth());
+									pbmi.biHeight      = static_cast<LONG>(vse->GetHeight());
 									pbmi.biCompression = FCC('HVC1');
 									pbmi.biPlanes      = 1;
 									pbmi.biBitCount    = 24;
 									pbmi.biSizeImage   = DIBSIZE(pbmi);
 
-									vc_params_t params = { 0 };
+									vc_params_t params { 0 };
 									HEVCParser::ParseHEVCDecoderConfigurationRecord(data, size, params, false);
 
 									CreateMPEG2VISimple(&mt, &pbmi, AvgTimePerFrame, PictAR, data, size, params.profile, params.level, params.nal_length_size);
@@ -1363,7 +1363,7 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 										m_pFile->Seek(sample.GetOffset());
 										AP4_DataBuffer data;
 										if (AP4_SUCCEEDED(sample.ReadData(data))) {
-											std::vector<uint8_t> new_record;
+											std::vector<std::uint8_t> new_record;
 											if (HEVCParser::ReconstructHEVCDecoderConfigurationRecord(data.GetData(), data.GetDataSize(), params.nal_length_size,
 																									  di->GetData(), di->GetDataSize(),
 																									  new_record)) {
@@ -1379,24 +1379,24 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 							case AP4_ATOM_TYPE_VVC1:
 							case AP4_ATOM_TYPE_VVI1:
 								{ // H.266/VVC
-									const AP4_DataBuffer* di = nullptr;
-									if (AP4_DataInfoAtom* vvcC = dynamic_cast<AP4_DataInfoAtom*>(vse->GetChild(AP4_ATOM_TYPE_VVCC))) {
+									const AP4_DataBuffer* di{ nullptr };
+									if (AP4_DataInfoAtom* vvcC{ dynamic_cast<AP4_DataInfoAtom*>(vse->GetChild(AP4_ATOM_TYPE_VVCC)) }) {
 										di = vvcC->GetData();
 									}
 									if (!di) {
 										di = &empty;
 									}
 
-									BYTE* data  = (BYTE*)di->GetData();
-									size_t size = (size_t)di->GetDataSize();
+									BYTE* data{ reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(di->GetData()))) };
+									std::size_t size{ static_cast<std::size_t>(di->GetDataSize()) };
 									if (size > 4) {
 										size -= 4;
 										data += 4;
 
-										BITMAPINFOHEADER pbmi = {};
+										BITMAPINFOHEADER pbmi{};
 										pbmi.biSize        = sizeof(pbmi);
-										pbmi.biWidth       = (LONG)vse->GetWidth();
-										pbmi.biHeight      = (LONG)vse->GetHeight();
+										pbmi.biWidth       = static_cast<LONG>(vse->GetWidth());
+										pbmi.biHeight      = static_cast<LONG>(vse->GetHeight());
 										pbmi.biCompression = FCC('VVC1');
 										pbmi.biPlanes      = 1;
 										pbmi.biBitCount    = 24;
@@ -1412,13 +1412,13 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 								break;
 							case AP4_ATOM_TYPE_vp08:
 							case AP4_ATOM_TYPE_vp09:
-								if (AP4_DataInfoAtom* vpcC = dynamic_cast<AP4_DataInfoAtom*>(vse->GetChild(AP4_ATOM_TYPE_VPCC))) {
-									const AP4_DataBuffer* di = vpcC->GetData();
+								if (AP4_DataInfoAtom* vpcC{ dynamic_cast<AP4_DataInfoAtom*>(vse->GetChild(AP4_ATOM_TYPE_VPCC)) }) {
+									const AP4_DataBuffer* const di{ vpcC->GetData() };
 									if (di->GetDataSize() >= 12) {
-										vih2 = (VIDEOINFOHEADER2*)mt.ReallocFormatBuffer(sizeof(VIDEOINFOHEADER2) + di->GetDataSize() + 4);
-										BYTE *extra = (BYTE*)(vih2 + 1);
-										memcpy(extra, "vpcC", 4);
-										memcpy(extra + 4, di->GetData(), di->GetDataSize());
+										vih2 = reinterpret_cast<VIDEOINFOHEADER2*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(sizeof(VIDEOINFOHEADER2) + di->GetDataSize() + 4))));
+										BYTE *extra = reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>((vih2 + 1))));
+										std::memcpy(extra, "vpcC", 4);
+										std::memcpy(extra + 4, di->GetData(), di->GetDataSize());
 
 										mts.clear();
 										mt.subtype = FOURCCMap(vih2->bmiHeader.biCompression = fourcc);
@@ -1429,18 +1429,18 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 							case AP4_ATOM_TYPE_av01:
 							case AP4_ATOM_TYPE_dav1:
 								{
-									bool bReadAV1C = false;
+									bool bReadAV1C{ false };
 									// https://aomediacodec.github.io/av1-isobmff/#av1codecconfigurationbox-section
-									if (AP4_DataInfoAtom* av1C = dynamic_cast<AP4_DataInfoAtom*>(vse->GetChild(AP4_ATOM_TYPE_AV1C))) {
-										const AP4_DataBuffer* di = av1C->GetData();
+									if (AP4_DataInfoAtom* av1C{ dynamic_cast<AP4_DataInfoAtom*>(vse->GetChild(AP4_ATOM_TYPE_AV1C)) }) {
+										const AP4_DataBuffer* const di{ av1C->GetData() };
 										if (di->GetDataSize() >= 4) {
-											const auto version = di->GetData()[0];
+											const auto version{ di->GetData()[0] };
 											if (version != 0x81) { // marker = 1(1), version = 1(7)
 												DLog(L"CMP4SplitterFilter::CreateOutputs() : Unknown AV1 Codec Configuration Box version - 0x%02x", version);
 											} else {
-												vih2 = (VIDEOINFOHEADER2*)mt.ReallocFormatBuffer(sizeof(VIDEOINFOHEADER2) + di->GetDataSize());
-												BYTE* extra = (BYTE*)(vih2 + 1);
-												memcpy(extra, di->GetData(), di->GetDataSize());
+												vih2 = reinterpret_cast<VIDEOINFOHEADER2*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(sizeof(VIDEOINFOHEADER2) + di->GetDataSize()))));
+												BYTE* const extra{ reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>((vih2 + 1)))) };
+												std::memcpy(extra, di->GetData(), di->GetDataSize());
 
 												mt.subtype = FOURCCMap(vih2->bmiHeader.biCompression = fourcc);
 												mts.insert(mts.cbegin(), mt);
@@ -1454,10 +1454,10 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 										AP4_DataBuffer data;
 										if (AP4_SUCCEEDED(sample.ReadData(data))) {
 											AV1Parser::AV1SequenceParameters seq_params;
-											std::vector<uint8_t> obu_sequence_header;
+											std::vector<std::uint8_t> obu_sequence_header;
 											if (AV1Parser::ParseOBU(data.GetData(), data.GetDataSize(), seq_params, obu_sequence_header)) {
-												vih2 = (VIDEOINFOHEADER2*)mt.ReallocFormatBuffer(sizeof(VIDEOINFOHEADER2) + 4 + obu_sequence_header.size());
-												BYTE* extra = (BYTE*)(vih2 + 1);
+												vih2 = reinterpret_cast<VIDEOINFOHEADER2*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(sizeof(VIDEOINFOHEADER2) + 4 + obu_sequence_header.size()))));
+												BYTE* const extra{ reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>((vih2 + 1)))) };
 
 												CBitsWriter bw(extra, 4);
 												bw.writeBits(1, 1); // marker
@@ -1473,7 +1473,7 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 												bw.writeBits(2, seq_params.chroma_sample_position);
 												bw.writeBits(8, 0); // padding
 
-												memcpy(extra + 4, obu_sequence_header.data(), obu_sequence_header.size());
+												std::memcpy(extra + 4, obu_sequence_header.data(), obu_sequence_header.size());
 
 												mts.insert(mts.cbegin(), mt);
 											}
@@ -1486,19 +1486,19 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 								{
 									AP4_DataBuffer data;
 									if (AP4_SUCCEEDED(sample.ReadData(data))) {
-										const auto size = data.GetDataSize();
+										const auto size{ data.GetDataSize() };
 										if (size >= 0x280) {
-											const auto buf = data.GetData();
-											uint8_t bitdepth = 0;
+											const auto buf{ data.GetData() };
+											std::uint8_t bitdepth{ 0U };
 											switch (buf[0x21] >> 5) {
 												case 1: bitdepth = 8;  break;
 												case 2: bitdepth = 10; break;
 												case 3: bitdepth = 12; break;
 											}
 											if (bitdepth) {
-												const bool b444Format = (buf[0x2C] >> 6) & 1;
+												const bool b444Format{ static_cast<bool>((buf[0x2C] >> 6) & 1) };
 												if (b444Format) {
-													const bool act = buf[0x2C] & 1;
+													const bool act{ static_cast<bool>(buf[0x2C] & 1) };
 													if (bitdepth == 10) {
 														m_pix_fmt = act ? AV_PIX_FMT_YUV444P10 : AV_PIX_FMT_GBRP10;
 													} else if (bitdepth == 12) {
@@ -1518,29 +1518,29 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 								break;
 						}
 
-						if (AP4_DataInfoAtom* clap = dynamic_cast<AP4_DataInfoAtom*>(vse->GetChild(AP4_ATOM_TYPE_CLAP))) {
-							const AP4_DataBuffer* clap_data = clap->GetData();
+						if (AP4_DataInfoAtom* clap{ dynamic_cast<AP4_DataInfoAtom*>(vse->GetChild(AP4_ATOM_TYPE_CLAP)) }) {
+							const AP4_DataBuffer* const clap_data{ clap->GetData() };
 							if (clap_data->GetDataSize() == 32) { // 40 bytes(size) - 8 bytes(header)
-								const uint32_t* data = (uint32_t*)clap_data->GetData();
+								std::uint32_t* const data{ reinterpret_cast<std::uint32_t*>(const_cast<void*>(static_cast<const void*>(clap_data->GetData()))) };
 								if (data[1] && data[3] && data[5] && data[7]) {
-									const double apertureWidth  = (double)_byteswap_ulong(data[0]) / _byteswap_ulong(data[1]);
-									const double apertureHeight = (double)_byteswap_ulong(data[2]) / _byteswap_ulong(data[3]);
-									const double horizOff = (double)_byteswap_ulong(data[4]) / _byteswap_ulong(data[5]);
-									const double vertOff  = (double)_byteswap_ulong(data[6]) / _byteswap_ulong(data[7]);
+									const double apertureWidth{ static_cast<double>(static_cast<double>(_byteswap_ulong(data[0])) / _byteswap_ulong(data[1])) };
+									const double apertureHeight{ static_cast<double>(static_cast<double>(_byteswap_ulong(data[2])) / _byteswap_ulong(data[3])) };
+									const double horizOff{ static_cast<double>(static_cast<double>(_byteswap_ulong(data[4])) / _byteswap_ulong(data[5])) };
+									const double vertOff{ static_cast<double>(static_cast<double>(_byteswap_ulong(data[6])) / _byteswap_ulong(data[7])) };
 
-									const double x = ((double)vse->GetWidth() - apertureWidth)/2 + horizOff;
-									const double y = ((double)vse->GetHeight() - apertureHeight)/2 + vertOff;
+									const double x{ static_cast<double>((static_cast<double>(vse->GetWidth()) - apertureWidth)/2 + horizOff) };
+									const double y{ static_cast<double>((static_cast<double>(vse->GetHeight()) - apertureHeight)/2 + vertOff) };
 									for (auto& item : mts) {
-										if (item.formattype == FORMAT_VideoInfo
-												|| item.formattype == FORMAT_VideoInfo2
-												|| item.formattype == FORMAT_MPEG2Video
-												|| item.formattype == FORMAT_MPEGVideo) {
-											auto vih = (VIDEOINFOHEADER*)item.Format();
+										if ((item.formattype == FORMAT_VideoInfo)
+												|| (item.formattype == FORMAT_VideoInfo2)
+												|| (item.formattype == FORMAT_MPEG2Video)
+												|| (item.formattype == FORMAT_MPEGVideo)) {
+											const auto vih{ reinterpret_cast<VIDEOINFOHEADER*>(const_cast<void*>(static_cast<const void*>(item.Format()))) };
 											vih->rcSource = vih->rcTarget = {
-												(LONG)std::round(x),
-												(LONG)std::round(y),
-												(LONG)std::round(x + apertureWidth),
-												(LONG)std::round(y + apertureHeight)
+												static_cast<LONG>(std::round(x)),
+												static_cast<LONG>(std::round(y)),
+												static_cast<LONG>(std::round(x + apertureWidth)),
+												static_cast<LONG>(std::round(y + apertureHeight))
 											};
 										}
 									}
@@ -1550,35 +1550,35 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 							}
 						}
 
-						if (AP4_DataInfoAtom* colr = dynamic_cast<AP4_DataInfoAtom*>(vse->GetChild(AP4_ATOM_TYPE_COLR))) {
-							const AP4_DataBuffer* colr_data = colr->GetData();
+						if (AP4_DataInfoAtom* colr{ dynamic_cast<AP4_DataInfoAtom*>(vse->GetChild(AP4_ATOM_TYPE_COLR)) }) {
+							const AP4_DataBuffer* const colr_data{ colr->GetData() };
 							if (colr_data->GetDataSize() > 4) {
-								const auto color_parameter_type = GETU32(colr_data->GetData());
-								if (color_parameter_type == FCC('nclc') || color_parameter_type == FCC('nclx')) {
+								const auto color_parameter_type{ GETU32(colr_data->GetData()) };
+								if ((color_parameter_type == FCC('nclc')) || (color_parameter_type == FCC('nclx'))) {
 									if (colr_data->GetDataSize() >= 10) {
-										const auto color_primaries = _byteswap_ushort(GETU16(colr_data->GetData() + 4));
-										const auto color_transfer_function = _byteswap_ushort(GETU16(colr_data->GetData() + 6));
-										const auto color_matrix = _byteswap_ushort(GETU16(colr_data->GetData() + 8));
-										auto color_range = AVCOL_RANGE_MPEG;
-										if (color_parameter_type == FCC('nclx') && colr_data->GetDataSize() >= 11) {
-											const auto range = colr_data->GetData()[10] >> 7;
+										const auto color_primaries{ _byteswap_ushort(GETU16(colr_data->GetData() + 4)) };
+										const auto color_transfer_function{ _byteswap_ushort(GETU16(colr_data->GetData() + 6)) };
+										const auto color_matrix{ _byteswap_ushort(GETU16(colr_data->GetData() + 8)) };
+										auto color_range{ AVCOL_RANGE_MPEG };
+										if ((color_parameter_type == FCC('nclx')) && (colr_data->GetDataSize() >= 11)) {
+											const auto range{ colr_data->GetData()[10] >> 7 };
 											if (range) {
 												color_range = AVCOL_RANGE_JPEG;
 											}
 										}
 
 										m_ColorSpace = DNew(ColorSpace);
-										ZeroMemory(m_ColorSpace, sizeof(ColorSpace));
+										std::memset(m_ColorSpace, 0, sizeof(ColorSpace));
 										if (color_matrix != AVCOL_SPC_RESERVED) {
 											m_ColorSpace->MatrixCoefficients = color_matrix;
 										}
-										if (color_primaries != AVCOL_PRI_RESERVED
-												&& color_primaries != AVCOL_PRI_RESERVED0) {
+										if ((color_primaries != AVCOL_PRI_RESERVED)
+												&& (color_primaries != AVCOL_PRI_RESERVED0)) {
 											m_ColorSpace->Primaries = color_primaries;
 										}
 										m_ColorSpace->Range = color_range;
-										if (color_transfer_function != AVCOL_TRC_RESERVED
-												&& color_transfer_function != AVCOL_TRC_RESERVED0) {
+										if ((color_transfer_function != AVCOL_TRC_RESERVED)
+												&& (color_transfer_function != AVCOL_TRC_RESERVED0)) {
 											m_ColorSpace->TransferCharacteristics = color_transfer_function;
 										}
 									}
@@ -1586,13 +1586,13 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 							}
 						}
 
-						if (AP4_DataInfoAtom* mdcv = dynamic_cast<AP4_DataInfoAtom*>(vse->GetChild(AP4_ATOM_TYPE_MDCV))) {
-							const AP4_DataBuffer* mdcv_data = mdcv->GetData();
+						if (AP4_DataInfoAtom* mdcv{ dynamic_cast<AP4_DataInfoAtom*>(vse->GetChild(AP4_ATOM_TYPE_MDCV)) }) {
+							const AP4_DataBuffer* const mdcv_data{ mdcv->GetData() };
 							if (mdcv_data->GetDataSize() == 24) {
 								m_MasterDataHDR = DNew(MediaSideDataHDR);
-								ZeroMemory(m_MasterDataHDR, sizeof(MediaSideDataHDR));
+								std::memset(m_MasterDataHDR, 0, sizeof(MediaSideDataHDR));
 
-								auto data = mdcv_data->GetData();
+								const auto data{ mdcv_data->GetData() };
 
 								m_MasterDataHDR->display_primaries_x[0] = AV_RB16(data)     * (1.0/50000);
 								m_MasterDataHDR->display_primaries_y[0] = AV_RB16(data + 2) * (1.0/50000);
@@ -1608,13 +1608,13 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 							}
 						}
 
-						if (AP4_DataInfoAtom* clli = dynamic_cast<AP4_DataInfoAtom*>(vse->GetChild(AP4_ATOM_TYPE_CLLI))) {
-							const AP4_DataBuffer* clli_data = clli->GetData();
+						if (AP4_DataInfoAtom* clli{ dynamic_cast<AP4_DataInfoAtom*>(vse->GetChild(AP4_ATOM_TYPE_CLLI)) }) {
+							const AP4_DataBuffer* const clli_data{ clli->GetData() };
 							if (clli_data->GetDataSize() == 4) {
 								m_HDRContentLightLevel = DNew(MediaSideDataHDRContentLightLevel);
-								ZeroMemory(m_HDRContentLightLevel, sizeof(MediaSideDataHDRContentLightLevel));
+								std::memset(m_HDRContentLightLevel, 0, sizeof(MediaSideDataHDRContentLightLevel));
 
-								auto data = clli_data->GetData();
+								const auto data{ clli_data->GetData() };
 
 								m_HDRContentLightLevel->MaxCLL  = AV_RB16(data);
 								m_HDRContentLightLevel->MaxFALL = AV_RB16(data + 2);
@@ -1624,15 +1624,15 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 						break;
 					}
 					// AP4_AudioSampleEntry
-					else if (auto ase = dynamic_cast<AP4_AudioSampleEntry*>(atom)) {
-						DWORD fourcc        = _byteswap_ulong(ase->GetType());
-						DWORD samplerate    = ase->GetSampleRate();
-						WORD  channels      = ase->GetChannelCount();
-						WORD  bitspersample = ase->GetSampleSize();
-						AP4_UI32 samplesPerPacket = 0;
-						AP4_UI32 bytesPerFrame = 0;
-						AP4_UI16 sampleEndian = static_cast<AP4_UI16>(ENDIAN_NOTSET);
-						AP4_UI32 formatFlags = 0;
+					else if (auto ase{ dynamic_cast<AP4_AudioSampleEntry*>(atom) }) {
+						DWORD fourcc{ static_cast<DWORD>(_byteswap_ulong(ase->GetType())) };
+						DWORD samplerate{ static_cast<DWORD>(ase->GetSampleRate()) };
+						WORD channels{ static_cast<WORD>(ase->GetChannelCount()) };
+						WORD bitspersample{ static_cast<WORD>(ase->GetSampleSize()) };
+						AP4_UI32 samplesPerPacket{ 0 };
+						AP4_UI32 bytesPerFrame{ 0 };
+						AP4_UI16 sampleEndian{ static_cast<AP4_UI16>(ENDIAN_NOTSET) };
+						AP4_UI32 formatFlags{ 0 };
 						Ap4MpcReadAudioFields(ase, bitspersample, samplesPerPacket, bytesPerFrame, sampleEndian, formatFlags);
 
 						// overwrite audio fourc
@@ -1644,7 +1644,7 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 							fourcc = WAVE_FORMAT_MULAW;
 						} else if (type == AP4_ATOM_TYPE__MP3) {
 							fourcc = WAVE_FORMAT_MPEGLAYER3;
-						} else if (type == AP4_ATOM_TYPE_ac_3 || type == AP4_ATOM_TYPE_AC_3 || type == AP4_ATOM_TYPE_SAC3) {
+						} else if ((type == AP4_ATOM_TYPE_ac_3) || (type == AP4_ATOM_TYPE_AC_3) || (type == AP4_ATOM_TYPE_SAC3)) {
 							fourcc = WAVE_FORMAT_DOLBY_AC3;
 						} else if (type == AP4_ATOM_TYPE_EAC3) {
 							fourcc = WAVE_FORMAT_UNKNOWN;
@@ -1656,29 +1656,29 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 							fourcc = MAKEFOURCC('a','l','a','c');
 						} else if (type == AP4_ATOM_TYPE_SPEX) {
 							fourcc = 0xa109;
-						} else if ((type == AP4_ATOM_TYPE_NONE || type == AP4_ATOM_TYPE_RAW) && bitspersample == 8 ||
-								    type == AP4_ATOM_TYPE_SOWT && bitspersample == 16 ||
-								   (type == AP4_ATOM_TYPE_IN24 || type == AP4_ATOM_TYPE_IN32) && sampleEndian == ENDIAN_LITTLE) {
+						} else if ((((type == AP4_ATOM_TYPE_NONE) || (type == AP4_ATOM_TYPE_RAW)) && (bitspersample == 8)) ||
+								    ((type == AP4_ATOM_TYPE_SOWT) && (bitspersample == 16)) ||
+								   (((type == AP4_ATOM_TYPE_IN24) || (type == AP4_ATOM_TYPE_IN32)) && (sampleEndian == ENDIAN_LITTLE))) {
 							if (type == AP4_ATOM_TYPE_IN24) {
 								bitspersample = 24;
 							} else if (type == AP4_ATOM_TYPE_IN32) {
 								bitspersample = 32;
 							}
 							fourcc = type = WAVE_FORMAT_PCM;
-						} else if ((type == AP4_ATOM_TYPE_FL32 || type == AP4_ATOM_TYPE_FL64) && sampleEndian == ENDIAN_LITTLE) {
+						} else if (((type == AP4_ATOM_TYPE_FL32) || (type == AP4_ATOM_TYPE_FL64)) && (sampleEndian == ENDIAN_LITTLE)) {
 							fourcc = type = WAVE_FORMAT_IEEE_FLOAT;
-						} else if (type == AP4_ATOM_TYPE_LPCM || type == AP4_ATOM_TYPE_IPCM) {
-							DWORD flags = formatFlags;
-							const bool floating = (type == AP4_ATOM_TYPE_LPCM) && (flags & 1); // floating point
-							const bool bBigEndian = (flags & 2) || (type == AP4_ATOM_TYPE_IPCM && sampleEndian != ENDIAN_LITTLE);
+						} else if ((type == AP4_ATOM_TYPE_LPCM) || (type == AP4_ATOM_TYPE_IPCM)) {
+							const DWORD flags{ static_cast<DWORD>(formatFlags) };
+							const bool floating{ static_cast<bool>((type == AP4_ATOM_TYPE_LPCM) && (flags & 1)) }; // floating point
+							const bool bBigEndian{ static_cast<bool>((flags & 2) || ((type == AP4_ATOM_TYPE_IPCM) && (sampleEndian != ENDIAN_LITTLE))) };
 							if (bBigEndian) {
 								if (floating) {
-									if      (bitspersample == 32) type = AP4_ATOM_TYPE_FL32;
-									else if (bitspersample == 64) type = AP4_ATOM_TYPE_FL64;
+									if      (bitspersample == 32) { type = AP4_ATOM_TYPE_FL32; }
+									else if (bitspersample == 64) { type = AP4_ATOM_TYPE_FL64; }
 								} else {
-									if      (bitspersample == 16) type = AP4_ATOM_TYPE_TWOS;
-									else if (bitspersample == 24) type = AP4_ATOM_TYPE_IN24;
-									else if (bitspersample == 32) type = AP4_ATOM_TYPE_IN32;
+									if      (bitspersample == 16) { type = AP4_ATOM_TYPE_TWOS; }
+									else if (bitspersample == 24) { type = AP4_ATOM_TYPE_IN24; }
+									else if (bitspersample == 32) { type = AP4_ATOM_TYPE_IN32; }
 								}
 								fourcc = ((type >> 24) & 0x000000ff) |
 										 ((type >>  8) & 0x0000ff00) |
@@ -1695,8 +1695,8 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 							fourcc = WAVE_FORMAT_FLAC;
 						} else if (type == AP4_ATOM_TYPE_Opus) {
 							fourcc = WAVE_FORMAT_OPUS;
-						} else if (type == AP4_ATOM_TYPE_DTSC || type == AP4_ATOM_TYPE_DTSE
-								|| type == AP4_ATOM_TYPE_DTSH || type == AP4_ATOM_TYPE_DTSL) {
+						} else if ((type == AP4_ATOM_TYPE_DTSC) || (type == AP4_ATOM_TYPE_DTSE)
+								|| (type == AP4_ATOM_TYPE_DTSH) || (type == AP4_ATOM_TYPE_DTSL)) {
 							fourcc = type = WAVE_FORMAT_DTS2;
 						} else if (type == AP4_ATOM_TYPE_MP2) {
 							fourcc = WAVE_FORMAT_MPEG;
@@ -1706,10 +1706,10 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 						mt.majortype = MEDIATYPE_Audio;
 						mt.formattype = FORMAT_WaveFormatEx;
-						wfe = (WAVEFORMATEX*)mt.AllocFormatBuffer(sizeof(WAVEFORMATEX));
-						memset(wfe, 0, mt.FormatLength());
+						wfe = reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.AllocFormatBuffer(sizeof(WAVEFORMATEX)))));
+						std::memset(wfe, 0, mt.FormatLength());
 						if (!(fourcc & 0xffff0000)) {
-							wfe->wFormatTag = (WORD)fourcc;
+							wfe->wFormatTag = static_cast<WORD>(fourcc);
 						}
 						wfe->nSamplesPerSec  = samplerate;
 						wfe->nChannels       = channels;
@@ -1723,17 +1723,17 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 							m_pFile->Seek(sample.GetOffset());
 							AP4_DataBuffer data;
-							if (AP4_SUCCEEDED(sample.ReadData(data)) && data.GetDataSize() >= 12) {
+							if (AP4_SUCCEEDED(sample.ReadData(data)) && (data.GetDataSize() >= 12)) {
 								audioframe_t aframe;
-								int size = ParseEAC3Header(data.GetData(), &aframe, static_cast<int>(data.GetDataSize()));
-								if (!size || aframe.param1 == EAC3_FRAME_TYPE_DEPENDENT) {
+								int size{ static_cast<int>(ParseEAC3Header(data.GetData(), &aframe, static_cast<int>(data.GetDataSize()))) };
+								if (!size || (aframe.param1 == EAC3_FRAME_TYPE_DEPENDENT)) {
 									size = ParseAC3Header(data.GetData(), &aframe);
 								}
-								if (size && size + 8 <= static_cast<int>(data.GetDataSize())) {
+								if (size && (size + 8 <= static_cast<int>(data.GetDataSize()))) {
 									ParseEAC3Header(data.GetData() + size, &aframe, static_cast<int>(data.GetDataSize()) - size);
 								}
 								if (aframe.param2) {
-									wfe = (WAVEFORMATEX*)mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + 1);
+									wfe = reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + 1))));
 									wfe->cbSize = 1;
 									(reinterpret_cast<BYTE*>(wfe + 1))[0] = 1;
 								}
@@ -1743,47 +1743,47 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 							m_pFile->Seek(sample.GetOffset());
 							AP4_DataBuffer data;
-							if (AP4_SUCCEEDED(sample.ReadData(data)) && data.GetDataSize() >= 22) {
+							if (AP4_SUCCEEDED(sample.ReadData(data)) && (data.GetDataSize() >= 22)) {
 								audioframe_t aframe;
 								if (ParseMLPHeader(data.GetData(), &aframe) && aframe.param3) {
-									wfe = (WAVEFORMATEX*)mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + 1);
+									wfe = reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + 1))));
 									wfe->cbSize = 1;
 									(reinterpret_cast<BYTE*>(wfe + 1))[0] = 1;
 								}
 							}
 						} else if (type == AP4_ATOM_TYPE('m', 's', 0x00, 0x02)) {
-							const WORD numcoef = 7;
-							static ADPCMCOEFSET coef[] = { {256, 0}, {512, -256}, {0,0}, {192,64}, {240,0}, {460, -208}, {392,-232} };
-							const ULONG size = sizeof(ADPCMWAVEFORMAT) + (numcoef * sizeof(ADPCMCOEFSET));
-							ADPCMWAVEFORMAT* format = (ADPCMWAVEFORMAT*)mt.ReallocFormatBuffer(size);
+							const WORD numcoef{ 7U };
+							static std::array<ADPCMCOEFSET, 7U> coef{{ {256, 0}, {512, -256}, {0,0}, {192,64}, {240,0}, {460, -208}, {392,-232} }};
+							const ULONG size{ static_cast<ULONG>(sizeof(ADPCMWAVEFORMAT) + (numcoef * sizeof(ADPCMCOEFSET))) };
+							ADPCMWAVEFORMAT* const format{ reinterpret_cast<ADPCMWAVEFORMAT*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(size)))) };
 							if (format != nullptr) {
 								format->wfx.wFormatTag = WAVE_FORMAT_ADPCM;
 								format->wfx.wBitsPerSample = 4;
-								format->wfx.cbSize = (WORD)(size - sizeof(WAVEFORMATEX));
+								format->wfx.cbSize = static_cast<WORD>((size - sizeof(WAVEFORMATEX)));
 								format->wSamplesPerBlock = format->wfx.nBlockAlign * 2 / format->wfx.nChannels - 12;
 								format->wNumCoef = numcoef;
-								memcpy( format->aCoef, coef, sizeof(coef) );
+								std::memcpy( format->aCoef, coef.data(), sizeof(coef) );
 							}
 						} else if (type == AP4_ATOM_TYPE('m', 's', 0x00, 0x11)) {
-							IMAADPCMWAVEFORMAT* format = (IMAADPCMWAVEFORMAT*)mt.ReallocFormatBuffer(sizeof(IMAADPCMWAVEFORMAT));
+							IMAADPCMWAVEFORMAT* const format{ reinterpret_cast<IMAADPCMWAVEFORMAT*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(sizeof(IMAADPCMWAVEFORMAT))))) };
 							if (format != nullptr) {
 								format->wfx.wFormatTag = WAVE_FORMAT_IMA_ADPCM;
 								format->wfx.wBitsPerSample = 4;
-								format->wfx.cbSize = (WORD)(sizeof(IMAADPCMWAVEFORMAT) - sizeof(WAVEFORMATEX));
-								int X = (format->wfx.nBlockAlign - (4 * format->wfx.nChannels)) * 8;
-								int Y = format->wfx.wBitsPerSample * format->wfx.nChannels;
+								format->wfx.cbSize = static_cast<WORD>((sizeof(IMAADPCMWAVEFORMAT) - sizeof(WAVEFORMATEX)));
+								const int X{ static_cast<int>((format->wfx.nBlockAlign - (4 * format->wfx.nChannels)) * 8) };
+								const int Y{ static_cast<int>(format->wfx.wBitsPerSample * format->wfx.nChannels) };
 								format->wSamplesPerBlock = (X / Y) + 1;
 							}
 						} else if (type == AP4_ATOM_TYPE_ALAC) {
-							const AP4_Byte* data = db.GetData();
-							AP4_Size size = db.GetDataSize();
+							const AP4_Byte* data{ db.GetData() };
+							AP4_Size size{ db.GetDataSize() };
 
 							while (size >= 36) {
 								if ((GETU32(data) == 0x24000000) && (GETU32(data+4) == 0x63616c61)) {
 									break;
 								}
-								size--;
-								data++;
+								--size;
+								++data;
 							}
 
 							if (size >= 36) {
@@ -1794,14 +1794,14 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 								wfe->nChannels       = channels;
 								wfe->nAvgBytesPerSec = samplesPerPacket ? wfe->nSamplesPerSec * wfe->nBlockAlign / samplesPerPacket : 0;
 
-								wfe = (WAVEFORMATEX*)mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + 36);
+								wfe = reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + 36))));
 								wfe->cbSize = 36;
-								memcpy(wfe+1, data, 36);
+								std::memcpy(wfe+1, data, 36);
 							}
 						} else if (type == WAVE_FORMAT_PCM) {
 							mt.SetSampleSize(wfe->nBlockAlign);
-							if (channels > 2 || bitspersample > 16) {
-								WAVEFORMATEXTENSIBLE* wfex = (WAVEFORMATEXTENSIBLE*)mt.ReallocFormatBuffer(sizeof(WAVEFORMATEXTENSIBLE));
+							if ((channels > 2) || (bitspersample > 16)) {
+								WAVEFORMATEXTENSIBLE* const wfex{ reinterpret_cast<WAVEFORMATEXTENSIBLE*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(sizeof(WAVEFORMATEXTENSIBLE))))) };
 								if (wfex != nullptr) {
 									wfex->Format.wFormatTag = WAVE_FORMAT_EXTENSIBLE;
 									wfex->Format.cbSize = 22;
@@ -1813,7 +1813,7 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 						} else if (type == WAVE_FORMAT_IEEE_FLOAT) {
 							mt.SetSampleSize(wfe->nBlockAlign);
 							if (channels > 2) {
-								WAVEFORMATEXTENSIBLE* wfex = (WAVEFORMATEXTENSIBLE*)mt.ReallocFormatBuffer(sizeof(WAVEFORMATEXTENSIBLE));
+								WAVEFORMATEXTENSIBLE* const wfex{ reinterpret_cast<WAVEFORMATEXTENSIBLE*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(sizeof(WAVEFORMATEXTENSIBLE))))) };
 								if (wfex != nullptr) {
 									wfex->Format.wFormatTag = WAVE_FORMAT_EXTENSIBLE;
 									wfex->Format.cbSize = 22;
@@ -1822,25 +1822,25 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 									wfex->SubFormat = MEDIASUBTYPE_IEEE_FLOAT;
 								}
 							}
-						} else if (type == AP4_ATOM_TYPE_MP4A ||
-								   type == AP4_ATOM_TYPE_ALAW ||
-								   type == AP4_ATOM_TYPE_ULAW) {
+						} else if ((type == AP4_ATOM_TYPE_MP4A) ||
+								   (type == AP4_ATOM_TYPE_ALAW) ||
+								   (type == AP4_ATOM_TYPE_ULAW)) {
 							// not need any extra data for ALAW, ULAW
 							// also extra data is not required for IMA4, MAC3, MAC6
-						} else if (type == AP4_ATOM_TYPE_OWMA && db.GetDataSize() > 36) {
+						} else if ((type == AP4_ATOM_TYPE_OWMA) && (db.GetDataSize() > 36)) {
 							// skip unknown first 36 bytes
-							const AP4_Size size = db.GetDataSize() - 36;
-							const AP4_Byte* pData = db.GetData() + 36;
+							const AP4_Size size{ db.GetDataSize() - 36 };
+							const AP4_Byte* const pData{ db.GetData() + 36 };
 
-							wfe = (WAVEFORMATEX*)mt.ReallocFormatBuffer(size);
-							memcpy(wfe, pData, size);
+							wfe = reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(size))));
+							std::memcpy(wfe, pData, size);
 
 							mt.subtype = FOURCCMap(wfe->wFormatTag);
 						} else if (type == AP4_ATOM_TYPE_FLAC) {
 							mt.subtype = MEDIASUBTYPE_FLAC_FRAMED;
 							AP4_DataBuffer extraData;
-							AP4_UI32 flacRate = 0;
-							AP4_UI16 flacChannels = 0;
+							AP4_UI32 flacRate{ 0 };
+							AP4_UI16 flacChannels{ 0 };
 							if (Ap4MpcReadFlacConfig(ase, extraData, flacRate, flacChannels)) {
 								if (flacRate) {
 									wfe->nSamplesPerSec = flacRate;
@@ -1848,26 +1848,26 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 								if (flacChannels) {
 									wfe->nChannels = flacChannels;
 								}
-								wfe = (WAVEFORMATEX*)mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + extraData.GetDataSize());
+								wfe = reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + extraData.GetDataSize()))));
 								wfe->cbSize = static_cast<WORD>(extraData.GetDataSize());
-								memcpy(wfe + 1, extraData.GetData(), extraData.GetDataSize());
+								std::memcpy(wfe + 1, extraData.GetData(), extraData.GetDataSize());
 							}
 							mts.push_back(mt);
 
 							mt.subtype = MEDIASUBTYPE_FLAC;
 						} else if (type == WAVE_FORMAT_DTS2) {
-							BYTE profile = 0;
+							BYTE profile{ 0U };
 
 							m_pFile->Seek(sample.GetOffset());
 							AP4_DataBuffer data;
 							if (AP4_SUCCEEDED(sample.ReadData(data))) {
-								const BYTE* start = data.GetData();
-								const BYTE* end = start + data.GetDataSize();
+								const BYTE* const start{ data.GetData() };
+								const BYTE* const end{ start + data.GetDataSize() };
 								audioframe_t aframe;
-								const int size = ParseDTSHeader(start);
+								const int size{ static_cast<int>(ParseDTSHeader(start)) };
 								if (size) {
 									if (start + size + 40 <= end) {
-										const int sizehd = ParseDTSHDHeader(start + size, end - start - size, &aframe);
+										const int sizehd{ static_cast<int>(ParseDTSHDHeader(start + size, end - start - size, &aframe)) };
 										if (sizehd) {
 											profile = aframe.param2;
 
@@ -1877,7 +1877,7 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 												wfe->wBitsPerSample = aframe.param1;
 											}
 											wfe->nBlockAlign = (wfe->nChannels * wfe->wBitsPerSample) / 8;
-											if (aframe.param2 == DCA_PROFILE_HD_HRA || aframe.param2 == DCA_PROFILE_HD_HRA_X || aframe.param2 == DCA_PROFILE_HD_HRA_X_IMAX) {
+											if ((aframe.param2 == DCA_PROFILE_HD_HRA) || (aframe.param2 == DCA_PROFILE_HD_HRA_X) || (aframe.param2 == DCA_PROFILE_HD_HRA_X_IMAX)) {
 												// DTS-HD High Resolution Audio
 												wfe->nAvgBytesPerSec += CalcBitrate(aframe) / 8;
 											} else {
@@ -1886,7 +1886,7 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 											}
 										}
 									}
-								} else if (ParseDTSHDHeader(start, end - start, &aframe) && aframe.param2 == DCA_PROFILE_EXPRESS) {
+								} else if (ParseDTSHDHeader(start, end - start, &aframe) && (aframe.param2 == DCA_PROFILE_EXPRESS)) {
 									// DTS Express
 									profile = aframe.param2;
 
@@ -1899,32 +1899,32 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 							}
 
 							if (profile) {
-								wfe = (WAVEFORMATEX*)mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + 1);
+								wfe = reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + 1))));
 								wfe->cbSize = 1;
-								((BYTE *)(wfe + 1))[0] = profile;
+								(reinterpret_cast<BYTE *>(const_cast<void*>(static_cast<const void*>((wfe + 1)))))[0] = profile;
 							}
 						} else if (type == AP4_ATOM_TYPE_Opus) {
 							mt.subtype = MEDIASUBTYPE_OPUS;
 
-							if (AP4_DataInfoAtom* dOpsAtom = dynamic_cast<AP4_DataInfoAtom*>(ase->GetChild(AP4_ATOM_TYPE_DOPS))) {
-								const AP4_DataBuffer* di = dOpsAtom->GetData();
-								if (di->GetDataSize() >= 11 && di->GetData()[0] == 0) {
-									const BYTE* src = di->GetData() + 1;
-									const size_t size = di->GetDataSize() + 8;
+							if (AP4_DataInfoAtom* dOpsAtom{ dynamic_cast<AP4_DataInfoAtom*>(ase->GetChild(AP4_ATOM_TYPE_DOPS)) }) {
+								const AP4_DataBuffer* const di{ dOpsAtom->GetData() };
+								if ((di->GetDataSize() >= 11) && (di->GetData()[0] == 0)) {
+									const BYTE* const src{ di->GetData() + 1 };
+									const std::size_t size{ static_cast<std::size_t>(di->GetDataSize() + 8) };
 									std::vector<BYTE> extradata;
 									extradata.resize(size);
-									BYTE* dst = extradata.data();
+									BYTE* const dst{ extradata.data() };
 
-									memcpy(dst, "OpusHead", 8);
+									std::memcpy(dst, "OpusHead", 8);
 									AV_WB8(dst + 8, 1); // OpusHead version
-									memcpy(dst + 9, src, size - 9);
+									std::memcpy(dst + 9, src, size - 9);
 									AV_WL16(dst + 10, AV_RB16(dst + 10));
 									AV_WL32(dst + 12, AV_RB32(dst + 12));
 									AV_WL16(dst + 16, AV_RB16(dst + 16));
 
-									wfe = (WAVEFORMATEX*)mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + size);
-									wfe->cbSize = (WORD)size;
-									memcpy(wfe + 1, dst, size);
+									wfe = reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + size))));
+									wfe->cbSize = static_cast<WORD>(size);
+									std::memcpy(wfe + 1, dst, size);
 								}
 							}
 						} else if (type == AP4_ATOM_TYPE_MP2) {
@@ -1932,43 +1932,43 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 							m_pFile->Seek(sample.GetOffset());
 							AP4_DataBuffer data;
-							if (AP4_SUCCEEDED(sample.ReadData(data)) && data.GetDataSize() >= 4) {
-								MPEG1WAVEFORMAT mpeg1wf = {};
+							if (AP4_SUCCEEDED(sample.ReadData(data)) && (data.GetDataSize() >= 4)) {
+								MPEG1WAVEFORMAT mpeg1wf{};
 								if (ParseMPEG1Header(data.GetData(), &mpeg1wf)) {
-									MPEG1WAVEFORMAT* f = (MPEG1WAVEFORMAT*)mt.ReallocFormatBuffer(sizeof(MPEG1WAVEFORMAT));
-									memcpy(f, &mpeg1wf, sizeof(MPEG1WAVEFORMAT));
+									MPEG1WAVEFORMAT* const f{ reinterpret_cast<MPEG1WAVEFORMAT*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(sizeof(MPEG1WAVEFORMAT))))) };
+									std::memcpy(f, &mpeg1wf, sizeof(MPEG1WAVEFORMAT));
 								}
 							}
 						} else if (type == AP4_ATOM_TYPE_AC_4) {
 							mt.subtype = MEDIASUBTYPE_DOLBY_AC4;
 						} else if (db.GetDataSize() > 0) {
 							//always needed extra data for QDM2
-							wfe = (WAVEFORMATEX*)mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + db.GetDataSize());
+							wfe = reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + db.GetDataSize()))));
 							wfe->cbSize = db.GetDataSize();
-							memcpy(wfe + 1, db.GetData(), db.GetDataSize());
+							std::memcpy(wfe + 1, db.GetData(), db.GetDataSize());
 						}
 
-						iAudio++;
+						++iAudio;
 						outputDesc.Format(L"Audio %d", iAudio);
 						mts.push_back(mt);
 
-						if (AP4_DataInfoAtom* WfexAtom = dynamic_cast<AP4_DataInfoAtom*>(ase->GetChild(AP4_ATOM_TYPE_WFEX))) {
-							const AP4_DataBuffer* di = WfexAtom->GetData();
+						if (AP4_DataInfoAtom* WfexAtom{ dynamic_cast<AP4_DataInfoAtom*>(ase->GetChild(AP4_ATOM_TYPE_WFEX)) }) {
+							const AP4_DataBuffer* const di{ WfexAtom->GetData() };
 							if (di->GetDataSize()) {
-								wfe = (WAVEFORMATEX*)mt.ReallocFormatBuffer(di->GetDataSize());
-								memcpy(wfe, di->GetData(), di->GetDataSize());
+								wfe = reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(di->GetDataSize()))));
+								std::memcpy(wfe, di->GetData(), di->GetDataSize());
 
 								mt.subtype = FOURCCMap(wfe->wFormatTag);
 								mts.insert(mts.cbegin(), mt);
 							}
 						}
 
-						if (AP4_DataInfoAtom* glblAtom = dynamic_cast<AP4_DataInfoAtom*>(ase->GetChild(AP4_ATOM_TYPE_GLBL))) {
-							const AP4_DataBuffer* di = glblAtom->GetData();
+						if (AP4_DataInfoAtom* glblAtom{ dynamic_cast<AP4_DataInfoAtom*>(ase->GetChild(AP4_ATOM_TYPE_GLBL)) }) {
+							const AP4_DataBuffer* const di{ glblAtom->GetData() };
 							if (di->GetDataSize()) {
-								wfe = (WAVEFORMATEX*)mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + di->GetDataSize());
+								wfe = reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + di->GetDataSize()))));
 								wfe->cbSize = di->GetDataSize();
-								memcpy(wfe + 1, di->GetData(), di->GetDataSize());
+								std::memcpy(wfe + 1, di->GetData(), di->GetDataSize());
 
 								mts.insert(mts.cbegin(), mt);
 							}
@@ -1986,21 +1986,21 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 				continue;
 			}
 
-			REFERENCE_TIME rtDuration = 10000i64 * m_pFile->GetPlayback()->GetDurationHighPrecision(track);
+			const REFERENCE_TIME rtDuration{ static_cast<REFERENCE_TIME>(10000i64 * m_pFile->GetPlayback()->GetDurationHighPrecision(track)) };
 			if (m_rtDuration < rtDuration) {
 				m_rtDuration = rtDuration;
 			}
-			if (rtVideoDuration < rtDuration && AP4_Track::TYPE_VIDEO == track->GetType())
-				rtVideoDuration = rtDuration; // get the max video duration
+			if ((rtVideoDuration < rtDuration) && (AP4_Track::TYPE_VIDEO == track->GetType()))
+				{ rtVideoDuration = rtDuration; } // get the max video duration
 
-			DWORD id = track->GetId();
+			const DWORD id{ static_cast<DWORD>(track->GetId()) };
 
 			CStringW pinName;
 
 			if (TrackLanguage.GetLength()) {
 				if (TrackLanguage != "und") {
 					pinName = ISO6392ToLanguage(TrackLanguage).Trim();
-					CStringW lng(TrackLanguage);
+					const CStringW lng{TrackLanguage};
 					if (!StartsWithNoCase(pinName, lng)) {
 						pinName.AppendFormat(L" (%s)", lng);
 					}
@@ -2021,17 +2021,17 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 				}
 			}
 
-			if (AP4_Track::TYPE_VIDEO == track->GetType() && videoSize == CSize(0, 0)) {
-				for (int i = 0, j = mts.size(); i < j; ++i) {
-					if (auto pBIH = GetBitmapInfoHeader(&mts[i])) {
+			if ((AP4_Track::TYPE_VIDEO == track->GetType()) && (videoSize == CSize{0, 0})) {
+				for (int i{ 0 }, j{ static_cast<int>(mts.size()) }; i < j; ++i) {
+					if (auto pBIH{ GetBitmapInfoHeader(&mts[i]) }) {
 						videoSize.cx = pBIH->biWidth;
-						videoSize.cy = abs(pBIH->biHeight);
+						videoSize.cy = std::abs(pBIH->biHeight);
 						break;
 					}
 				}
 			}
 
-			std::unique_ptr<CBaseSplitterOutputPin> pPinOut(DNew CMP4SplitterOutputPin(mts, pinName, this, this, &hr));
+			std::unique_ptr<CBaseSplitterOutputPin> pPinOut{DNew CMP4SplitterOutputPin(mts, pinName, this, this, &hr)};
 
 			if (!TrackName.IsEmpty()) {
 				pPinOut->SetProperty(L"NAME", TrackName);
@@ -2045,27 +2045,27 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 			m_trackpos[id] = trackpos();
 		}
 
-		if (AP4_ChplAtom* chpl = dynamic_cast<AP4_ChplAtom*>(movie->GetMoovAtom()->FindChild("udta/chpl"))) {
-			AP4_Array<AP4_ChplAtom::AP4_Chapter>& chapters = chpl->GetChapters();
+		if (AP4_ChplAtom* chpl{ dynamic_cast<AP4_ChplAtom*>(movie->GetMoovAtom()->FindChild("udta/chpl")) }) {
+			AP4_Array<AP4_ChplAtom::AP4_Chapter>& chapters{ chpl->GetChapters() };
 
-			for (AP4_Cardinal i = 0; i < chapters.ItemCount(); ++i) {
-				AP4_ChplAtom::AP4_Chapter& chapter = chapters[i];
+			for (AP4_Cardinal i{ 0 }; i < chapters.ItemCount(); ++i) {
+				AP4_ChplAtom::AP4_Chapter& chapter{ chapters[i] };
 
-				CString ChapterName = UTF8orLocalToWStr(chapter.Name.GetChars());
+				const CString ChapterName{ UTF8orLocalToWStr(chapter.Name.GetChars()) };
 				ChapAppend(chapter.Time, ChapterName);
 			}
 		} else if (ChapterTrackEntries.ItemCount()) {
-			for (AP4_List<AP4_Track>::Item* item = movie->GetTracks().FirstItem();
+			for (AP4_List<AP4_Track>::Item* item{ movie->GetTracks().FirstItem() };
 					item;
 					item = item->GetNext()) {
-				AP4_Track* track = item->GetData();
+				AP4_Track* const track{ item->GetData() };
 				if (track->GetType() != AP4_Track::TYPE_TEXT) {
 					continue;
 				}
 
-				bool bFoundChapterTrack = false;
-				for (AP4_Cardinal i = 0; i < ChapterTrackEntries.ItemCount(); i++) {
-					const AP4_UI32& ChapterTrackId = ChapterTrackEntries[i];
+				bool bFoundChapterTrack{ false };
+				for (AP4_Cardinal i{ 0 }; i < ChapterTrackEntries.ItemCount(); ++i) {
+					const AP4_UI32& ChapterTrackId{ ChapterTrackEntries[i] };
 					if (ChapterTrackId == track->GetId()) {
 						bFoundChapterTrack = true;
 						break;
@@ -2073,26 +2073,26 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 				}
 
 				if (bFoundChapterTrack) {
-					char* buff = nullptr;
-					for (AP4_Cardinal i = 0; i < m_pFile->GetPlayback()->GetSampleCount(track); i++) {
+					char* buff{ nullptr };
+					for (AP4_Cardinal i{ 0 }; i < m_pFile->GetPlayback()->GetSampleCount(track); ++i) {
 						AP4_Sample sample;
 						AP4_DataBuffer data;
 						m_pFile->GetPlayback()->ReadSample(track, i, sample, data);
 
-						const AP4_Byte* ptr  = data.GetData();
-						const AP4_Size avail = data.GetDataSize();
+						const AP4_Byte* ptr{ data.GetData() };
+						const AP4_Size avail{ data.GetDataSize() };
 						CString ChapterName;
 
 						if (avail > 2) {
-							size_t size = (ptr[0] << 8) | ptr[1];
+							std::size_t size{ static_cast<std::size_t>((ptr[0] << 8) | ptr[1]) };
 							if (size > avail - 2) {
 								size = avail - 2;
 							}
 
-							bool bUTF16LE = false;
-							bool bUTF16BE = false;
+							bool bUTF16LE{ false };
+							bool bUTF16BE{ false };
 							if (avail > 4) {
-								const WORD bom = (ptr[2] << 8) | ptr[3];
+								const WORD bom{ static_cast<WORD>((ptr[2] << 8) | ptr[3]) };
 								if (bom == 0xfffe) {
 									bUTF16LE = true;
 								} else if (bom == 0xfeff) {
@@ -2101,15 +2101,15 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 							}
 
 							if (bUTF16LE || bUTF16BE) {
-								memcpy((BYTE*)ChapterName.GetBufferSetLength(size / 2), &ptr[2], size);
+								std::memcpy(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(ChapterName.GetBufferSetLength(size / 2)))), &ptr[2], size);
 								if (bUTF16BE) {
-									for (int i = 0, j = ChapterName.GetLength(); i < j; i++) {
+									for (int i{ 0 }, j{ ChapterName.GetLength() }; i < j; ++i) {
 										ChapterName.SetAt(i, (ChapterName[i] << 8) | (ChapterName[i] >> 8));
 									}
 								}
 							} else {
 								buff = DNew char[size + 1];
-								memcpy(buff, &ptr[2], size);
+								std::memcpy(buff, &ptr[2], size);
 								buff[size] = 0;
 
 								ChapterName = UTF8orLocalToWStr(buff);
@@ -2117,7 +2117,7 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 								SAFE_DELETE_ARRAY(buff);
 							}
 
-							const REFERENCE_TIME rtStart = RescaleI64x32(sample.GetCts(), UNITS, track->GetMediaTimeScale());
+							const REFERENCE_TIME rtStart{ RescaleI64x32(sample.GetCts(), UNITS, track->GetMediaTimeScale()) };
 							ChapAppend(rtStart, ChapterName);
 						}
 					}
@@ -2131,59 +2131,59 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 			ChapSort();
 		}
 
-		if (AP4_ContainerAtom* ilst = dynamic_cast<AP4_ContainerAtom*>(movie->GetMoovAtom()->FindChild("udta/meta/ilst"))) {
+		if (AP4_ContainerAtom* ilst{ dynamic_cast<AP4_ContainerAtom*>(movie->GetMoovAtom()->FindChild("udta/meta/ilst")) }) {
 			CStringW title, artist, writer, album, year, appl, desc, gen, track, copyright;
 
-			for (AP4_List<AP4_Atom>::Item* item = ilst->GetChildren().FirstItem();
+			for (AP4_List<AP4_Atom>::Item* item{ ilst->GetChildren().FirstItem() };
 					item;
 					item = item->GetNext()) {
-				if (AP4_ContainerAtom* atom = dynamic_cast<AP4_ContainerAtom*>(item->GetData())) {
+				if (AP4_ContainerAtom* atom{ dynamic_cast<AP4_ContainerAtom*>(item->GetData()) }) {
 					if (atom->GetType() == AP4_ATOM_TYPE_COVR) {
-						for (AP4_List<AP4_Atom>::Item* itemChild = atom->GetChildren().FirstItem();
+						for (AP4_List<AP4_Atom>::Item* itemChild{ atom->GetChildren().FirstItem() };
 							itemChild;
 							itemChild = itemChild->GetNext()) {
-							if (AP4_DataAtom* data = dynamic_cast<AP4_DataAtom*>(itemChild->GetData())) {
+							if (AP4_DataAtom* data{ dynamic_cast<AP4_DataAtom*>(itemChild->GetData()) }) {
 								AP4_DataBuffer bytes;
-								if (AP4_SUCCEEDED(data->LoadBytes(bytes)) && (bytes.GetDataSize() > 10)) {
-									const auto dataType = data->GetDataType();
+								if ((AP4_SUCCEEDED(data->LoadBytes(bytes))) && (bytes.GetDataSize() > 10)) {
+									const auto dataType{ data->GetDataType() };
 									if (dataType == 0x1b) {
-										ResAppend(L"cover.bmp", L"cover", L"image/bmp", (BYTE*)bytes.GetData(), (DWORD)bytes.GetDataSize());
+										ResAppend(L"cover.bmp", L"cover", L"image/bmp", reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(bytes.GetData()))), static_cast<DWORD>(bytes.GetDataSize()));
 									} else {
-										DWORD sync = GETU32(bytes.GetData());
+										const DWORD sync{ static_cast<DWORD>(GETU32(bytes.GetData())) };
 										if ((sync & 0x00ffffff) == 0x00FFD8FF) { // SOI segment + first byte of next segment
-											ResAppend(L"cover.jpg", L"cover", L"image/jpeg", (BYTE*)bytes.GetData(), (DWORD)bytes.GetDataSize());
+											ResAppend(L"cover.jpg", L"cover", L"image/jpeg", reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(bytes.GetData()))), static_cast<DWORD>(bytes.GetDataSize()));
 										} else if (sync == MAKEFOURCC(0x89, 'P', 'N', 'G')) {
-											ResAppend(L"cover.png", L"cover", L"image/png", (BYTE*)bytes.GetData(), (DWORD)bytes.GetDataSize());
+											ResAppend(L"cover.png", L"cover", L"image/png", reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(bytes.GetData()))), static_cast<DWORD>(bytes.GetDataSize()));
 										}
 									}
 								}
 							}
 						}
-					} else if (AP4_DataAtom* data = dynamic_cast<AP4_DataAtom*>(atom->GetChild(AP4_ATOM_TYPE_DATA))) {
+					} else if (AP4_DataAtom* data{ dynamic_cast<AP4_DataAtom*>(atom->GetChild(AP4_ATOM_TYPE_DATA)) }) {
 						AP4_DataBuffer bytes;
 						data->LoadBytes(bytes);
-						const AP4_DataBuffer* db = &bytes;
+						const AP4_DataBuffer* const db{ &bytes };
 
 						if (db->GetDataSize() > 0) {
 							if (atom->GetType() == AP4_ATOM_TYPE_TRKN) {
 								if (db->GetDataSize() >= 4) {
-									unsigned short n = (db->GetData()[2] << 8) | db->GetData()[3];
-									if (n > 0 && n < 100) {
+									const unsigned short n{ static_cast<unsigned short>((db->GetData()[2] << 8) | db->GetData()[3]) };
+									if ((n > 0) && (n < 100)) {
 										track.Format(L"%02d", n);
 									} else if (n >= 100) {
 										track.Format(L"%d", n);
 									}
 								}
 							} else {
-								CStringW str = UTF8ToWStr(CStringA((LPCSTR)db->GetData(), db->GetDataSize()));
+								CStringW str{ UTF8ToWStr(CStringA(reinterpret_cast<LPCSTR>(const_cast<void*>(static_cast<const void*>(db->GetData()))), db->GetDataSize())) };
 
-								auto SetValue = [](CStringW& value, const CStringW& str) {
+								auto SetValue { [](CStringW& value, const CStringW& str) {
 									if (value.IsEmpty()) {
 										value = str;
 									} else {
 										value += L" / " + str;
 									}
-								};
+								}};
 
 								switch (atom->GetType()) {
 									case AP4_ATOM_TYPE_NAM:
@@ -2252,29 +2252,29 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 			}
 		}
 
-		const AP4_Duration fragmentdurationms = m_pFile->GetPlayback()->GetFragmentsDurationMs();
+		const AP4_Duration fragmentdurationms{ m_pFile->GetPlayback()->GetFragmentsDurationMs() };
 		if (fragmentdurationms) {
 			// override duration from 'sidx' atom
-			const REFERENCE_TIME rtDuration = 10000i64 * fragmentdurationms;
+			const REFERENCE_TIME rtDuration{ static_cast<REFERENCE_TIME>(10000i64 * fragmentdurationms) };
 			m_rtDuration = rtVideoDuration = rtDuration;
 		}
 	}
 
-	if (rtVideoDuration > 0 && rtVideoDuration < m_rtDuration / 2) {
+	if ((rtVideoDuration > 0) && (rtVideoDuration < m_rtDuration / 2)) {
 		m_rtDuration = rtVideoDuration; // fix incorrect duration
 	}
 
 	m_rtNewStop = m_rtStop = m_rtDuration;
 
 	if (m_pOutputs.size()) {
-		AP4_Movie* movie = m_pFile->GetMovie();
+		AP4_Movie* const movie{ m_pFile->GetMovie() };
 
 		for (auto& [id, tp] : m_trackpos) {
-			AP4_Track* track = movie->GetTrack(id);
+			AP4_Track* const track{ movie->GetTrack(id) };
 
 			AP4_Sample sample;
 			if (AP4_SUCCEEDED(m_pFile->GetPlayback()->GetSample(track, 0, sample))) {
-				const auto rt = RescaleI64x32(sample.GetCts(), UNITS, track->GetMediaTimeScale());
+				const auto rt{ RescaleI64x32(sample.GetCts(), UNITS, track->GetMediaTimeScale()) };
 				m_rtMovieOffset = std::min(m_rtMovieOffset, std::max(rt, 0i64));
 			}
 		}
@@ -2283,20 +2283,20 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 		}
 
 		if (m_pFile->GetPlayback()->HasFragmentsIndex()) {
-			const AP4_Array<AP4_IndexTableEntry>& entries = m_pFile->GetPlayback()->GetFragmentsIndexEntries();
-			for (AP4_Cardinal i = 0; i < entries.ItemCount(); ++i) {
+			const AP4_Array<AP4_IndexTableEntry>& entries{ m_pFile->GetPlayback()->GetFragmentsIndexEntries() };
+			for (AP4_Cardinal i{ 0 }; i < entries.ItemCount(); ++i) {
 				m_sps.emplace_back(entries[i].m_rt - m_rtMovieOffset, static_cast<__int64>(entries[i].m_offset));
 			}
 		} else {
 			for (const auto& tp : m_trackpos) {
-				AP4_Track* track = movie->GetTrack(tp.first);
+				AP4_Track* const track{ movie->GetTrack(tp.first) };
 
 				if (!m_pFile->GetPlayback()->HasIndex(track)) {
 					continue;
 				}
 
-				const AP4_Array<AP4_IndexTableEntry>& entries = m_pFile->GetPlayback()->GetIndexEntries(track);
-				for (AP4_Cardinal i = 0; i < entries.ItemCount(); ++i) {
+				const AP4_Array<AP4_IndexTableEntry>& entries{ m_pFile->GetPlayback()->GetIndexEntries(track) };
+				for (AP4_Cardinal i{ 0 }; i < entries.ItemCount(); ++i) {
 					m_sps.emplace_back(entries[i].m_rt - m_rtMovieOffset, static_cast<__int64>(entries[i].m_offset));
 				}
 
@@ -2307,19 +2307,18 @@ HRESULT CMP4SplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 	SetID3TagProperties(this, m_pFile->m_pID3Tag);
 
-	return m_pOutputs.size() > 0 ? S_OK : E_FAIL;
+	return m_pOutputs.size() > 0U ? S_OK : E_FAIL;
 }
 
-bool CMP4SplitterFilter::DemuxInit()
-{
-	AP4_Movie* movie = m_pFile->GetMovie();
+[[nodiscard]] bool CMP4SplitterFilter::DemuxInit() {
+	AP4_Movie* const movie{ m_pFile->GetMovie() };
 
 	for (auto& [id, tp] : m_trackpos) {
 		tp.index = 0;
 		tp.ts = 0;
 		tp.offset = 0;
 
-		AP4_Track* track = movie->GetTrack(id);
+		AP4_Track* const track{ movie->GetTrack(id) };
 
 		AP4_Sample sample;
 		if (AP4_SUCCEEDED(m_pFile->GetPlayback()->GetSample(track, 0, sample))) {
@@ -2331,33 +2330,32 @@ bool CMP4SplitterFilter::DemuxInit()
 	return true;
 }
 
-void CMP4SplitterFilter::DemuxSeek(REFERENCE_TIME rt)
-{
-	if (m_pFile->IsStreaming() || m_rtDuration <= 0) {
+void CMP4SplitterFilter::DemuxSeek(const REFERENCE_TIME rt) {
+	if ((m_pFile->IsStreaming()) || (m_rtDuration <= 0)) {
 		return;
 	}
 
-	AP4_Movie* movie = m_pFile->GetMovie();
+	AP4_Movie* const movie{ m_pFile->GetMovie() };
 
-	if (m_pFile->GetPlayback()->HasFragmentsIndex()
+	if ((m_pFile->GetPlayback()->HasFragmentsIndex())
 			&& (AP4_FAILED(m_pFile->GetPlayback()->SelectMoof(rt)))) {
 		bSelectMoofSuccessfully = FALSE;
 		return;
 	}
 	bSelectMoofSuccessfully = TRUE;
 
-	if (rt <= 0 || m_pFile->GetPlayback()->HasFragmentsIndex()) {
+	if ((rt <= 0) || (m_pFile->GetPlayback()->HasFragmentsIndex())) {
 		DemuxInit();
 		return;
 	}
 
 	for (auto& [id, tp] : m_trackpos) {
-		AP4_Track* track = movie->GetTrack(id);
+		AP4_Track* const track{ movie->GetTrack(id) };
 
-		if (m_pFile->GetPlayback()->HasIndex(track) && m_pFile->GetPlayback()->GetIndexEntries(track).ItemCount()) {
-			AP4_Ordinal index = tp.index;
-			AP4_SI64 cts = tp.ts;
-			AP4_Offset offset = tp.offset;
+		if ((m_pFile->GetPlayback()->HasIndex(track)) && (m_pFile->GetPlayback()->GetIndexEntries(track).ItemCount())) {
+			AP4_Ordinal index{ tp.index };
+			AP4_SI64 cts{ tp.ts };
+			AP4_Offset offset{ static_cast<AP4_Offset>(tp.offset) };
 			if (AP4_FAILED(m_pFile->GetPlayback()->GetIndexForRefTime(track, rt + m_rtMovieOffset, index, cts, offset))) {
 				continue;
 			}
@@ -2365,7 +2363,7 @@ void CMP4SplitterFilter::DemuxSeek(REFERENCE_TIME rt)
 			tp.ts = cts;
 			tp.offset = offset;
 		} else {
-			AP4_Ordinal index = tp.index;
+			AP4_Ordinal index{ tp.index };
 			if (AP4_FAILED(m_pFile->GetPlayback()->GetSampleIndexForRefTime(track, rt, index))) {
 				continue;
 			}
@@ -2380,38 +2378,37 @@ void CMP4SplitterFilter::DemuxSeek(REFERENCE_TIME rt)
 	}
 }
 
-bool CMP4SplitterFilter::DemuxLoop()
-{
-	HRESULT hr = S_OK;
+[[nodiscard]] bool CMP4SplitterFilter::DemuxLoop() {
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 	if (!bSelectMoofSuccessfully) {
 		return true;
 	}
 
 	m_pFile->Seek(0);
-	AP4_Movie* movie = m_pFile->GetMovie();
+	AP4_Movie* const movie{ m_pFile->GetMovie() };
 
-	const auto rtDiffMaximum = MILLISECONDS_TO_100NS_UNITS(m_iQueueDuration);
+	const auto rtDiffMaximum{ MILLISECONDS_TO_100NS_UNITS(m_iQueueDuration) };
 
 	while (SUCCEEDED(hr) && !CheckRequest(nullptr)) {
-		std::pair<const DWORD, trackpos>* pNext = nullptr;
-		REFERENCE_TIME rtNext = _I64_MAX;
-		ULONGLONG nextOffset = 0;
+		std::pair<const DWORD, trackpos>* pNext{ nullptr };
+		REFERENCE_TIME rtNext{ _I64_MAX };
+		ULONGLONG nextOffset{ 0U };
 
 		for (auto& tp : m_trackpos) {
-			AP4_Track* track = movie->GetTrack(tp.first);
+			AP4_Track* const track{ movie->GetTrack(tp.first) };
 
-			CBaseSplitterOutputPin* pPin = GetOutputPin((DWORD)track->GetId());
+			CBaseSplitterOutputPin* const pPin{ GetOutputPin(static_cast<DWORD>(track->GetId())) };
 			if (!pPin->IsConnected()) {
 				continue;
 			}
 
 			if (tp.second.index < m_pFile->GetPlayback()->GetSampleCount(track)) {
-				const REFERENCE_TIME rt = RescaleI64x32(tp.second.ts, UNITS, track->GetMediaTimeScale());
-				auto const rtDiff = llabs(rtNext - rt);
+				const REFERENCE_TIME rt{ RescaleI64x32(tp.second.ts, UNITS, track->GetMediaTimeScale()) };
+				const auto rtDiff{ std::llabs(rtNext - rt) };
 				if (!pNext
-						|| (rtDiff <= rtDiffMaximum && tp.second.offset < nextOffset)
-						|| (rtDiff > rtDiffMaximum && rt < rtNext)) {
+						|| ((rtDiff <= rtDiffMaximum) && (tp.second.offset < nextOffset))
+						|| ((rtDiff > rtDiffMaximum) && (rt < rtNext))) {
 					pNext = &tp;
 					nextOffset = tp.second.offset;
 					rtNext = rt;
@@ -2420,7 +2417,7 @@ bool CMP4SplitterFilter::DemuxLoop()
 		}
 
 		if (!pNext) {
-			if (m_pFile->GetPlayback()->HasFragmentsIndex()
+			if ((m_pFile->GetPlayback()->HasFragmentsIndex())
 					&& (AP4_SUCCEEDED(m_pFile->GetPlayback()->SwitchNextMoof()))) {
 				DemuxInit();
 				continue;
@@ -2429,76 +2426,76 @@ bool CMP4SplitterFilter::DemuxLoop()
 			}
 		}
 
-		AP4_Track* track = movie->GetTrack(pNext->first);
+		AP4_Track* const track{ movie->GetTrack(pNext->first) };
 
-		CBaseSplitterOutputPin* pPin = GetOutputPin((DWORD)track->GetId());
+		CBaseSplitterOutputPin* const pPin{ GetOutputPin(static_cast<DWORD>(track->GetId())) };
 
 		AP4_Sample sample;
 		AP4_DataBuffer data;
 
-		if (pPin && pPin->IsConnected() && AP4_SUCCEEDED(m_pFile->GetPlayback()->ReadSample(track, pNext->second.index, sample, data))) {
-			const CMediaType& mt = pPin->CurrentMediaType();
+		if (pPin && (pPin->IsConnected()) && (AP4_SUCCEEDED(m_pFile->GetPlayback()->ReadSample(track, pNext->second.index, sample, data)))) {
+			const CMediaType& mt{ pPin->CurrentMediaType() };
 
-			std::unique_ptr<CPacket> p(DNew CPacket());
-			p->TrackNumber = (DWORD)track->GetId();
+			std::unique_ptr<CPacket> p{DNew CPacket()};
+			p->TrackNumber = static_cast<DWORD>(track->GetId());
 			p->rtStart = RescaleI64x32(sample.GetCts(), UNITS, track->GetMediaTimeScale());
 			p->rtStop = RescaleI64x32(sample.GetCts() + sample.GetDuration(), UNITS, track->GetMediaTimeScale());
-			if (p->rtStop == p->rtStart && p->rtStart != INVALID_TIME) {
-				p->rtStop++;
+			if ((p->rtStop == p->rtStart) && (p->rtStart != INVALID_TIME)) {
+				++p->rtStop;
 			}
 			p->bSyncPoint = sample.IsSync();
 
-			REFERENCE_TIME duration = p->rtStop - p->rtStart;
+			REFERENCE_TIME duration{ p->rtStop - p->rtStart };
 
-			if (track->GetType() == AP4_Track::TYPE_AUDIO
-					&& mt.subtype != MEDIASUBTYPE_RAW_AAC1
-					&& mt.subtype != MEDIASUBTYPE_Vorbis2
-					&& mt.subtype != MEDIASUBTYPE_OPUS
-					&& duration < 100000) { // duration < 10 ms (hack for PCM, ADPCM, Law and other)
+			if ((track->GetType() == AP4_Track::TYPE_AUDIO)
+					&& (mt.subtype != MEDIASUBTYPE_RAW_AAC1)
+					&& (mt.subtype != MEDIASUBTYPE_Vorbis2)
+					&& (mt.subtype != MEDIASUBTYPE_OPUS)
+					&& (duration < 100000)) { // duration < 10 ms (hack for PCM, ADPCM, Law and other)
 
 				p->SetData(data.GetData(), data.GetDataSize());
 
-				while (duration < 500000 && AP4_SUCCEEDED(m_pFile->GetPlayback()->ReadSample(track, pNext->second.index + 1, sample, data))) {
+				while ((duration < 500000) && (AP4_SUCCEEDED(m_pFile->GetPlayback()->ReadSample(track, pNext->second.index + 1, sample, data)))) {
 					p->insert(p->cend(), data.GetData(), data.GetData() + data.GetDataSize());
 
 					p->rtStop = RescaleI64x32(sample.GetCts() + sample.GetDuration(), UNITS, track->GetMediaTimeScale());
 
 					duration = p->rtStop - p->rtStart;
 
-					pNext->second.index++;
+					++pNext->second.index;
 				}
 			}
 			else if (track->GetType() == AP4_Track::TYPE_TEXT) {
-				const AP4_Byte* ptr = data.GetData();
-				AP4_Size avail = data.GetDataSize();
+				const AP4_Byte* ptr{ data.GetData() };
+				const AP4_Size avail{ data.GetDataSize() };
 
 				if (avail > 2) {
-					AP4_UI16 size = (ptr[0] << 8) | ptr[1];
+					AP4_UI16 size{ static_cast<AP4_UI16>((ptr[0] << 8) | ptr[1]) };
 
 					if (size <= avail-2) {
 						CStringA str;
 
-						if (size >= 2 && ptr[2] == 0xfe && ptr[3] == 0xff) {
-							CStringW wstr = CStringW((LPCWSTR)&ptr[2], size/2);
-							for (int i = 0; i < wstr.GetLength(); ++i) {
-								wstr.SetAt(i, ((WORD)wstr[i] >> 8) | ((WORD)wstr[i] << 8));
+						if ((size >= 2) && (ptr[2] == 0xfe) && (ptr[3] == 0xff)) {
+							CStringW wstr{ CStringW(reinterpret_cast<LPCWSTR>(const_cast<void*>(static_cast<const void*>(&ptr[2]))), size/2) };
+							for (int i{ 0 }; i < wstr.GetLength(); ++i) {
+								wstr.SetAt(i, (static_cast<WORD>(wstr[i]) >> 8) | (static_cast<WORD>(wstr[i]) << 8));
 							}
 							str = WStrToUTF8(wstr);
 						} else {
-							str = CStringA((LPCSTR)&ptr[2], size);
+							str = CStringA(reinterpret_cast<LPCSTR>(const_cast<void*>(static_cast<const void*>(&ptr[2]))), size);
 						}
 
-						CStringA dlgln = str;
+						CStringA dlgln{ str };
 						dlgln.Replace("\r", "");
 						dlgln.Replace("\n", "\\N");
 
-						p->SetData((LPCSTR)dlgln, dlgln.GetLength());
+						p->SetData(static_cast<LPCSTR>(dlgln), dlgln.GetLength());
 					}
 				}
 			}
 			else if (mt.subtype == MEDIASUBTYPE_APV1) {
 				if (data.GetDataSize() > 4) {
-					auto size = AV_RB32(data.GetData());
+					const auto size{ AV_RB32(data.GetData()) };
 					p->SetData(data.GetData() + 4, size);
 				}
 			}
@@ -2529,16 +2526,14 @@ bool CMP4SplitterFilter::DemuxLoop()
 
 // IKeyFrameInfo
 
-STDMETHODIMP CMP4SplitterFilter::GetKeyFrameCount(UINT& nKFs)
-{
+[[nodiscard]] STDMETHODIMP CMP4SplitterFilter::GetKeyFrameCount(UINT& nKFs) {
 	CheckPointer(m_pFile, E_UNEXPECTED);
 
 	nKFs = m_sps.size();
 	return S_OK;
 }
 
-STDMETHODIMP CMP4SplitterFilter::GetKeyFrames(const GUID* pFormat, REFERENCE_TIME* pKFs, UINT& nKFs)
-{
+[[nodiscard]] STDMETHODIMP CMP4SplitterFilter::GetKeyFrames(const GUID* const pFormat, REFERENCE_TIME* const pKFs, UINT& nKFs){
 	CheckPointer(pFormat, E_POINTER);
 	CheckPointer(pKFs, E_POINTER);
 	CheckPointer(m_pFile, E_UNEXPECTED);
@@ -2547,7 +2542,7 @@ STDMETHODIMP CMP4SplitterFilter::GetKeyFrames(const GUID* pFormat, REFERENCE_TIM
 		return E_INVALIDARG;
 	}
 
-	for (nKFs = 0; nKFs < m_sps.size(); nKFs++) {
+	for (nKFs = 0; nKFs < m_sps.size(); ++nKFs) {
 		pKFs[nKFs] = m_sps[nKFs].rt;
 	}
 
@@ -2556,28 +2551,27 @@ STDMETHODIMP CMP4SplitterFilter::GetKeyFrames(const GUID* pFormat, REFERENCE_TIM
 
 // IExFilterInfo
 
-STDMETHODIMP CMP4SplitterFilter::GetPropertyInt(LPCSTR field, int *value)
-{
+[[nodiscard]] STDMETHODIMP CMP4SplitterFilter::GetPropertyInt(const LPCSTR field, int * const value){
 	CheckPointer(value, E_POINTER);
 
-	if (!strcmp(field, "VIDEO_INTERLACED")) {
+	if (!std::strcmp(field, "VIDEO_INTERLACED")) {
 		if (m_interlaced != -1) {
 			*value = m_interlaced;
 			return S_OK;
 		}
 		return E_ABORT;
 	}
-	else if (!strcmp(field, "VIDEO_PIXEL_FORMAT")) {
+	else if (!std::strcmp(field, "VIDEO_PIXEL_FORMAT")) {
 		if (m_pix_fmt != -1) {
 			*value = m_pix_fmt;
 			return S_OK;
 		}
 		return E_ABORT;
 	}
-	else if (!strcmp(field, "VIDEO_FLAG_ONLY_DTS")) {
+	else if (!std::strcmp(field, "VIDEO_FLAG_ONLY_DTS")) {
 		*value = m_dtsonly;
 		return S_OK;
-	} else if (!strcmp(field, "VIDEO_DELAY")) {
+	} else if (!std::strcmp(field, "VIDEO_DELAY")) {
 		if (m_video_delay != 0) {
 			*value = m_video_delay;
 			return S_OK;
@@ -2588,49 +2582,48 @@ STDMETHODIMP CMP4SplitterFilter::GetPropertyInt(LPCSTR field, int *value)
 	return E_INVALIDARG;
 }
 
-STDMETHODIMP CMP4SplitterFilter::GetPropertyBin(LPCSTR field, LPVOID *value, unsigned *size)
-{
+[[nodiscard]] STDMETHODIMP CMP4SplitterFilter::GetPropertyBin(const LPCSTR field, LPVOID * const value, unsigned * const size){
 	CheckPointer(value, E_POINTER);
 	CheckPointer(size, E_POINTER);
 
-	if (!strcmp(field, "PALETTE")) {
+	if (!std::strcmp(field, "PALETTE")) {
 		if (m_bHasPalette) {
 			*size = sizeof(m_Palette);
-			*value = (LPVOID)LocalAlloc(LPTR, *size);
-			memcpy(*value, m_Palette, *size);
+			*value = reinterpret_cast<LPVOID>(const_cast<void*>(static_cast<const void*>(::LocalAlloc(LPTR, *size))));
+			std::memcpy(*value, m_Palette.data(), *size);
 
 			return S_OK;
 		}
 		return E_ABORT;
 	}
 
-	if (!strcmp(field, "VIDEO_COLOR_SPACE")) {
+	if (!std::strcmp(field, "VIDEO_COLOR_SPACE")) {
 		if (m_ColorSpace) {
 			*size = sizeof(*m_ColorSpace);
-			*value = (LPVOID)LocalAlloc(LPTR, *size);
-			memcpy(*value, m_ColorSpace, *size);
+			*value = reinterpret_cast<LPVOID>(const_cast<void*>(static_cast<const void*>(::LocalAlloc(LPTR, *size))));
+			std::memcpy(*value, m_ColorSpace, *size);
 
 			return S_OK;
 		}
 		return E_ABORT;
 	}
 
-	if (!strcmp(field, "HDR_MASTERING_METADATA")) {
+	if (!std::strcmp(field, "HDR_MASTERING_METADATA")) {
 		if (m_MasterDataHDR) {
 			*size = sizeof(*m_MasterDataHDR);
-			*value = (LPVOID)LocalAlloc(LPTR, *size);
-			memcpy(*value, m_MasterDataHDR, *size);
+			*value = reinterpret_cast<LPVOID>(const_cast<void*>(static_cast<const void*>(::LocalAlloc(LPTR, *size))));
+			std::memcpy(*value, m_MasterDataHDR, *size);
 
 			return S_OK;
 		}
 		return E_ABORT;
 	}
 
-	if (!strcmp(field, "HDR_CONTENT_LIGHT_LEVEL")) {
+	if (!std::strcmp(field, "HDR_CONTENT_LIGHT_LEVEL")) {
 		if (m_HDRContentLightLevel) {
 			*size = sizeof(*m_HDRContentLightLevel);
-			*value = (LPVOID)LocalAlloc(LPTR, *size);
-			memcpy(*value, m_HDRContentLightLevel, *size);
+			*value = reinterpret_cast<LPVOID>(const_cast<void*>(static_cast<const void*>(::LocalAlloc(LPTR, *size))));
+			std::memcpy(*value, m_HDRContentLightLevel, *size);
 
 			return S_OK;
 		}
@@ -2644,8 +2637,8 @@ STDMETHODIMP CMP4SplitterFilter::GetPropertyBin(LPCSTR field, LPVOID *value, uns
 // CMP4SourceFilter
 //
 
-CMP4SourceFilter::CMP4SourceFilter(LPUNKNOWN pUnk, HRESULT* phr)
-	: CMP4SplitterFilter(pUnk, phr)
+CMP4SourceFilter::CMP4SourceFilter(const LPUNKNOWN pUnk, HRESULT* const phr)
+	: CMP4SplitterFilter{pUnk, phr}
 {
 	m_clsid = __uuidof(this);
 	m_pInput.reset();
@@ -2655,8 +2648,8 @@ CMP4SourceFilter::CMP4SourceFilter(LPUNKNOWN pUnk, HRESULT* phr)
 // CMP4SplitterOutputPin
 //
 
-CMP4SplitterOutputPin::CMP4SplitterOutputPin(std::vector<CMediaType>& mts, LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr)
-	: CBaseSplitterOutputPin(mts, pName, pFilter, pLock, phr)
+CMP4SplitterOutputPin::CMP4SplitterOutputPin(std::vector<CMediaType>& mts, LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr)
+	: CBaseSplitterOutputPin{mts, pName, pFilter, pLock, phr}
 {
 }
 
@@ -2664,14 +2657,12 @@ CMP4SplitterOutputPin::~CMP4SplitterOutputPin()
 {
 }
 
-HRESULT CMP4SplitterOutputPin::DeliverNewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate)
-{
+[[nodiscard]] HRESULT CMP4SplitterOutputPin::DeliverNewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate) {
 	CAutoLock cAutoLock(this);
 	return __super::DeliverNewSegment(tStart, tStop, dRate);
 }
 
-HRESULT CMP4SplitterOutputPin::DeliverEndFlush()
-{
+[[nodiscard]] HRESULT CMP4SplitterOutputPin::DeliverEndFlush() {
 	CAutoLock cAutoLock(this);
 	return __super::DeliverEndFlush();
 }
@@ -2680,38 +2671,38 @@ HRESULT CMP4SplitterOutputPin::DeliverPacket(std::unique_ptr<CPacket> p)
 {
 	CAutoLock cAutoLock(this);
 
-	if (p && m_mt.subtype == MEDIASUBTYPE_VP90) {
-		REFERENCE_TIME rtStartTmp = p->rtStart;
-		REFERENCE_TIME rtStopTmp  = p->rtStop;
+	if (p && (m_mt.subtype == MEDIASUBTYPE_VP90)) {
+		REFERENCE_TIME rtStartTmp{ p->rtStart };
+		REFERENCE_TIME rtStopTmp{ p->rtStop };
 
-		const BYTE* pData = p->data();
-		size_t size = p->size();
+		const BYTE* pData{ p->data() };
+		std::size_t size{ static_cast<std::size_t>(p->size()) };
 
-		const BYTE marker = pData[size - 1];
+		const BYTE marker{ static_cast<BYTE>(pData[size - 1]) };
 		if ((marker & 0xe0) == 0xc0) {
-			HRESULT hr = S_OK;
+			HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
-			const BYTE nbytes = 1 + ((marker >> 3) & 0x3);
-			BYTE n_frames = 1 + (marker & 0x7);
-			const size_t idx_sz = 2 + n_frames * nbytes;
-			if (size >= idx_sz && pData[size - idx_sz] == marker && nbytes >= 1 && nbytes <= 4) {
+			const BYTE nbytes{ static_cast<BYTE>(1U + ((marker >> 3) & 0x3)) };
+			BYTE n_frames{ static_cast<BYTE>(1U + (marker & 0x7)) };
+			const std::size_t idx_sz{ static_cast<std::size_t>(2U + n_frames * nbytes) };
+			if ((size >= idx_sz) && (pData[size - idx_sz] == marker) && (nbytes >= 1) && (nbytes <= 4)) {
 				const BYTE *idx = pData + size + 1 - idx_sz;
 
 				while (n_frames--) {
-					size_t sz = 0;
+					std::size_t sz{ 0U };
 					switch(nbytes) {
-						case 1: sz = (BYTE)*idx; break;
+						case 1: sz = static_cast<BYTE>(*idx); break;
 						case 2: sz = AV_RL16(idx); break;
 						case 3: sz = AV_RL24(idx); break;
 						case 4: sz = AV_RL32(idx); break;
 					}
 
 					idx += nbytes;
-					if (sz > size || !sz) {
+					if ((sz > size) || !sz) {
 						break;
 					}
 
-					std::unique_ptr<CPacket> packet(DNew CPacket());
+					std::unique_ptr<CPacket> packet{DNew CPacket()};
 					packet->SetData(pData, sz);
 
 					packet->TrackNumber    = p->TrackNumber;

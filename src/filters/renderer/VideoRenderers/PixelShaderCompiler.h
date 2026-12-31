@@ -28,24 +28,24 @@
 
 class CPixelShaderCompiler
 {
-	pD3DCompile m_fnD3DCompile = nullptr;
-	pD3DDisassemble m_fnD3DDisassemble = nullptr;
+	pD3DCompile m_fnD3DCompile{ nullptr };
+	pD3DDisassemble m_fnD3DDisassemble{ nullptr };
 
 	CComPtr<IDirect3DDevice9> m_pD3DDev;
 
 public:
-	explicit CPixelShaderCompiler(IDirect3DDevice9* pD3DDev, bool fStaySilent = false);
+	explicit CPixelShaderCompiler(IDirect3DDevice9* const pD3DDev, const bool fStaySilent = false);
 	virtual ~CPixelShaderCompiler();
 
-	HRESULT CompileShader(
-		LPCSTR pSrcData,
-		LPCSTR pFunctionName,
-		LPCSTR pProfile,
-		DWORD Flags,
-		const D3D_SHADER_MACRO* pDefines,
-		IDirect3DPixelShader9** ppPixelShader,
-		CString* errmsg = nullptr,
-		CString* disasm = nullptr);
+	[[nodiscard]] HRESULT CompileShader(
+		const LPCSTR pSrcData,
+		const LPCSTR pFunctionName,
+		const LPCSTR pProfile,
+		const DWORD Flags,
+		const D3D_SHADER_MACRO* const pDefines,
+		IDirect3DPixelShader9** const ppPixelShader,
+		CString* const errmsg = nullptr,
+		CString* const disasm = nullptr);
 };
 
 // CExternalPixelShader
@@ -57,11 +57,11 @@ public:
 	CStringA m_SourceCode;
 	CStringA m_Profile;
 
-	HRESULT Compile(CPixelShaderCompiler* pCompiler);
+	[[nodiscard]] HRESULT Compile(CPixelShaderCompiler* const pCompiler);
 };
 
 //
 
-HRESULT CreateShaderFromResource(IDirect3DDevice9* pD3DDev, IDirect3DPixelShader9** ppPixelShader, UINT resid);
+[[nodiscard]] HRESULT CreateShaderFromResource(IDirect3DDevice9* const pD3DDev, IDirect3DPixelShader9** const ppPixelShader, const UINT resid);
 
-extern bool LoadResource(UINT resid, CStringA& str, LPCWSTR restype);
+[[nodiscard]] extern bool LoadResource(const UINT resid, CStringA& str, const LPCWSTR restype);

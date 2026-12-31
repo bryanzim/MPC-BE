@@ -20,6 +20,8 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
 
 #include <d3d9.h>
 #include <dxva.h>
@@ -83,10 +85,10 @@ struct IMemInputPinCVtbl {
 	ULONG ( STDMETHODCALLTYPE *AddRef )( IPinC * This );
 	ULONG ( STDMETHODCALLTYPE *Release )( IPinC * This );
 	HRESULT ( STDMETHODCALLTYPE *GetAllocator )( IMemInputPinC * This, IMemAllocator **ppAllocator);
-	HRESULT ( STDMETHODCALLTYPE *NotifyAllocator )( IMemInputPinC * This, IMemAllocator *pAllocator, BOOL bReadOnly);
+	HRESULT ( STDMETHODCALLTYPE *NotifyAllocator )( IMemInputPinC * This, IMemAllocator *pAllocator, const BOOL bReadOnly);
 	HRESULT ( STDMETHODCALLTYPE *GetAllocatorRequirements )( IMemInputPinC * This, ALLOCATOR_PROPERTIES *pProps);
 	HRESULT ( STDMETHODCALLTYPE *Receive )( IMemInputPinC * This, IMediaSample *pSample);
-	HRESULT ( STDMETHODCALLTYPE *ReceiveMultiple )( IMemInputPinC * This, IMediaSample **pSamples, long nSamples, long *nSamplesProcessed);
+	HRESULT ( STDMETHODCALLTYPE *ReceiveMultiple )( IMemInputPinC * This, IMediaSample **pSamples, const long nSamples, long *nSamplesProcessed);
 	HRESULT ( STDMETHODCALLTYPE *ReceiveCanBlock )( IMemInputPinC * This);
 	END_INTERFACE
 };
@@ -95,39 +97,39 @@ interface IMemInputPinC {
 	CONST_VTBL struct IMemInputPinCVtbl *lpVtbl;
 };
 
-IPinCVtbl*         g_pPinCVtbl         = nullptr;
-IMemInputPinCVtbl* g_pMemInputPinCVtbl = nullptr;
-IPinC*             g_pPinC             = nullptr;
+IPinCVtbl* g_pPinCVtbl{ nullptr };
+IMemInputPinCVtbl* g_pMemInputPinCVtbl{ nullptr };
+IPinC* g_pPinC{ nullptr };
 
 // DirectShow hooks
 static HRESULT (STDMETHODCALLTYPE* NewSegmentOrg)(IPinC * This, /* [in] */ REFERENCE_TIME tStart, /* [in] */ REFERENCE_TIME tStop, /* [in] */ double dRate) PURE;
-static HRESULT STDMETHODCALLTYPE NewSegmentMine(IPinC * This, /* [in] */ REFERENCE_TIME tStart, /* [in] */ REFERENCE_TIME tStop, /* [in] */ double dRate)
+static HRESULT STDMETHODCALLTYPE NewSegmentMine(IPinC * const This, /* [in] */ const REFERENCE_TIME tStart, /* [in] */ const REFERENCE_TIME tStop, /* [in] */ const double dRate)
 {
 	if (g_pPinC == This) {
 		g_dRate         = dRate;
 		g_tSegmentStart = tStart;
 		g_nFrameType    = PICT_NONE;
-		SetEvent(g_hNewSegmentEvent);
+		::SetEvent(g_hNewSegmentEvent);
 	}
 
 	return NewSegmentOrg(This, tStart, tStop, dRate);
 }
 
 static HRESULT (STDMETHODCALLTYPE* ReceiveConnectionOrg)(IPinC* This, /* [in] */ IPinC* pConnector, /* [in] */ const AM_MEDIA_TYPE* pmt) PURE;
-static HRESULT STDMETHODCALLTYPE ReceiveConnectionMine(IPinC* This, /* [in] */ IPinC* pConnector, /* [in] */ const AM_MEDIA_TYPE* pmt)
+static HRESULT STDMETHODCALLTYPE ReceiveConnectionMine(IPinC* const This, /* [in] */ IPinC* const pConnector, /* [in] */ const AM_MEDIA_TYPE* const pmt)
 {
 	if (pmt) {
 		// Force the renderer to always reject the P010(except the DXVA) and P016 pixel format
 		if (pmt->subtype == MEDIASUBTYPE_P010) {
-			if (SysVersion::IsWin10orLater() || GetCLSID((IPin*)pConnector) == GUID_LAVVideoDecoder) {
+			if (SysVersion::IsWin10orLater() || (GetCLSID(reinterpret_cast<IPin*>(const_cast<void*>(static_cast<const void*>(pConnector)))) == GUID_LAVVideoDecoder)) {
 				// 1) EVR supports software P010 input only on Windows 10
 				// 2) LAV Video Decoder used biCompression equal 'P010' for DXVA :(
 				return ReceiveConnectionOrg(This, pConnector, pmt);
 			}
 
 			if (pmt->pbFormat) {
-				VIDEOINFOHEADER2& vih2 = *(VIDEOINFOHEADER2*)pmt->pbFormat;
-				BITMAPINFOHEADER* bih = &vih2.bmiHeader;
+				VIDEOINFOHEADER2& vih2{ *reinterpret_cast<VIDEOINFOHEADER2*>(const_cast<void*>(static_cast<const void*>(pmt->pbFormat))) };
+				BITMAPINFOHEADER* const bih{ &vih2.bmiHeader };
 				switch (bih->biCompression) {
 					case FCC('dxva'):
 					case FCC('DXVA'):
@@ -149,13 +151,13 @@ static HRESULT STDMETHODCALLTYPE ReceiveConnectionMine(IPinC* This, /* [in] */ I
 }
 
 static HRESULT (STDMETHODCALLTYPE* ReceiveOrg)(IMemInputPinC * This, IMediaSample *pSample) PURE;
-static HRESULT STDMETHODCALLTYPE ReceiveMineI(IMemInputPinC * This, IMediaSample *pSample)
+static HRESULT STDMETHODCALLTYPE ReceiveMineI(IMemInputPinC * const This, IMediaSample * const pSample)
 {
 	if (pSample) {
 		// Get frame type
-		if (CComQIPtr<IMediaSample2> pMS2 = pSample) {
+		if (CComQIPtr<IMediaSample2> pMS2{ pSample }) {
 			AM_SAMPLE2_PROPERTIES props;
-			if (SUCCEEDED(pMS2->GetProperties(sizeof(props), (BYTE*)&props))) {
+			if (SUCCEEDED(pMS2->GetProperties(sizeof(props), reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&props)))))) {
 				g_nFrameType = PICT_BOTTOM_FIELD;
 				if (props.dwTypeSpecificFlags & AM_VIDEO_FLAG_WEAVE) {
 					g_nFrameType = PICT_FRAME;
@@ -169,10 +171,9 @@ static HRESULT STDMETHODCALLTYPE ReceiveMineI(IMemInputPinC * This, IMediaSample
 	return ReceiveOrg(This, pSample);
 }
 
-void UnhookNewSegmentAndReceive()
-{
+void UnhookNewSegmentAndReceive() {
 	BOOL res;
-	DWORD flOldProtect = 0;
+	DWORD flOldProtect{ 0U };
 
 	// Casimir666 : unhook previous VTables
 	if (g_pPinCVtbl && g_pMemInputPinCVtbl) {
@@ -202,11 +203,10 @@ void UnhookNewSegmentAndReceive()
 	}
 }
 
-bool HookNewSegmentAndReceive(IPin* pPin, const bool bMadVR)
-{
-	IPinC* pPinC = (IPinC*)pPin;
-	CComQIPtr<IMemInputPin> pMemInputPin = pPin;
-	IMemInputPinC* pMemInputPinC = (IMemInputPinC*)(IMemInputPin*)pMemInputPin;
+[[nodiscard]] bool HookNewSegmentAndReceive(IPin* const pPin, const bool bMadVR){
+	IPinC* const pPinC{ reinterpret_cast<IPinC*>(const_cast<void*>(static_cast<const void*>(pPin))) };
+	const CComQIPtr<IMemInputPin> pMemInputPin{ pPin };
+	IMemInputPinC* const pMemInputPinC{ reinterpret_cast<IMemInputPinC*>(static_cast<void*>(reinterpret_cast<IMemInputPin*>(static_cast<void*>(pMemInputPin)))) };
 
 	if (!pPinC || !pMemInputPinC) {
 		return false;
@@ -216,7 +216,7 @@ bool HookNewSegmentAndReceive(IPin* pPin, const bool bMadVR)
 	g_tSegmentStart = 0;
 
 	BOOL res;
-	DWORD flOldProtect = 0;
+	DWORD flOldProtect{ 0U };
 
 	UnhookNewSegmentAndReceive();
 
@@ -254,46 +254,43 @@ bool HookNewSegmentAndReceive(IPin* pPin, const bool bMadVR)
 }
 
 #if defined(_DEBUG) && DXVA_LOGFILE_A
-static void LOG_TOFILE(LPCWSTR FileName, LPCWSTR fmt, ...)
-{
+static void LOG_TOFILE(const LPCWSTR FileName, const LPCWSTR fmt, ...) {
 	va_list args;
 	va_start(args, fmt);
-	int nCount = _vsctprintf(fmt, args) + 1;
-	if (WCHAR* buff = DNew WCHAR[nCount]) {
+	const int nCount{ static_cast<int>(_vsctprintf(fmt, args) + 1) };
+	if (WCHAR* buff{ DNew WCHAR[nCount] }) {
 		FILE* f;
-		vswprintf_s(buff, nCount, fmt, args);
-		if (_wfopen_s(&f, FileName, L"at") == 0) {
-			fseek(f, 0, 2);
+		::vswprintf_s(buff, nCount, fmt, args);
+		if (::_wfopen_s(&f, FileName, L"at") == 0) {
+			std::fseek(f, 0, 2);
 			fwprintf_s(f, L"%s\n", buff);
-			fclose(f);
+			std::fclose(f);
 		}
 		delete [] buff;
 	}
 	va_end(args);
 }
 
-static void LOG(LPCWSTR fmt, ...)
-{
+static void LOG(const LPCWSTR fmt, ...) {
 	va_list args;
 	va_start(args, fmt);
 	//int   nCount = _vsctprintf(fmt, args) + 1;
-	WCHAR buff[3000];
+	std::array<WCHAR, 3000U> buff{};
 	FILE* f;
-	vswprintf_s(buff, std::size(buff), fmt, args);
-	if (_wfopen_s(&f, LOG_FILE_DXVA, L"at") == 0) {
-		fseek(f, 0, 2);
-		fwprintf_s(f, L"%s\n", buff);
-		fclose(f);
+	::vswprintf_s(buff.data(), std::size(buff), fmt, args);
+	if (::_wfopen_s(&f, LOG_FILE_DXVA, L"at") == 0) {
+		std::fseek(f, 0, 2);
+		fwprintf_s(f, L"%s\n", buff.data());
+		std::fclose(f);
 	}
 
 	va_end(args);
 }
 
-static void LogDXVA_PicParams_H264(DXVA_PicParams_H264* pPic)
-{
+static void LogDXVA_PicParams_H264(DXVA_PicParams_H264* const pPic) {
 	CString			strRes;
 	int				i;
-	static bool		bFirstParam	= true;
+	static bool	 bFirstParam{ true };
 
 	if (bFirstParam) {
 		LOG_TOFILE (LOG_FILE_PICTURE, L"RefPicFlag,wFrameWidthInMbsMinus1,wFrameHeightInMbsMinus1,CurrPic.Index7Bits,num_ref_frames,wBitFields,bit_depth_luma_minus8,bit_depth_chroma_minus8,Reserved16Bits,StatusReportFeedbackNumber,RFL.Index7Bits[0]," \
@@ -327,7 +324,7 @@ static void LogDXVA_PicParams_H264(DXVA_PicParams_H264* pPic)
 	strRes.AppendFormat(L"%d,", pPic->Reserved16Bits);
 	strRes.AppendFormat(L"%d,", pPic->StatusReportFeedbackNumber);
 
-	for (i = 0; i < 16; i++) {
+	for (i = 0; i < 16; ++i) {
 		//strRes.AppendFormat(L"%d,", pPic->RefFrameList[i].AssociatedFlag);
 		//strRes.AppendFormat(L"%d,", pPic->RefFrameList[i].bPicEntry);
 		strRes.AppendFormat(L"%d,", pPic->RefFrameList[i].Index7Bits);
@@ -335,7 +332,7 @@ static void LogDXVA_PicParams_H264(DXVA_PicParams_H264* pPic)
 
 	strRes.AppendFormat(L"%d, %d,", pPic->CurrFieldOrderCnt[0], pPic->CurrFieldOrderCnt[1]);
 
-	for (int i = 0; i < 16; i++) {
+	for (int i{ 0 }; i < 16; ++i) {
 		strRes.AppendFormat(L"%d, %d,", pPic->FieldOrderCntList[i][0], pPic->FieldOrderCntList[i][1]);
 	}
 	//strRes.AppendFormat(L"%d,", pPic->FieldOrderCntList[16][2]);
@@ -351,7 +348,7 @@ static void LogDXVA_PicParams_H264(DXVA_PicParams_H264* pPic)
 	strRes.AppendFormat(L"%d,", pPic->num_ref_idx_l1_active_minus1);
 	strRes.AppendFormat(L"%d,", pPic->Reserved8BitsA);
 
-	for (int i=0; i<16; i++) {
+	for (int i{ 0 }; i<16; ++i) {
 		strRes.AppendFormat(L"%d,", pPic->FrameNumList[i]);
 	}
 
@@ -430,10 +427,9 @@ static void LogDXVA_PicParams_H264(DXVA_PicParams_H264* pPic)
 
 }
 
-static void LogH264SliceShort(DXVA_Slice_H264_Short* pSlice, int nCount)
-{
+static void LogH264SliceShort(DXVA_Slice_H264_Short* const pSlice, const int nCount) {
 	CString		strRes;
-	static bool	bFirstSlice = true;
+	static bool bFirstSlice{ true };
 
 	if (bFirstSlice) {
 		strRes = L"nCnt, BSNALunitDataLocation, SliceBytesInBuffer, wBadSliceChopping";
@@ -442,7 +438,7 @@ static void LogH264SliceShort(DXVA_Slice_H264_Short* pSlice, int nCount)
 		bFirstSlice = false;
 	}
 
-	for (int i = 0; i < nCount; i++) {
+	for (int i{ 0 }; i < nCount; ++i) {
 		strRes.AppendFormat(L"%d,", i);
 		strRes.AppendFormat(L"%d,", pSlice[i].BSNALunitDataLocation);
 		strRes.AppendFormat(L"%d,", pSlice[i].SliceBytesInBuffer);
@@ -453,10 +449,9 @@ static void LogH264SliceShort(DXVA_Slice_H264_Short* pSlice, int nCount)
 	}
 }
 
-static void LogSliceInfo(DXVA_SliceInfo* pSlice, int nCount)
-{
+static void LogSliceInfo(DXVA_SliceInfo* const pSlice, const int nCount) {
 	CString		strRes;
-	static bool	bFirstSlice = true;
+	static bool bFirstSlice{ true };
 
 	if (bFirstSlice) {
 		strRes = L"nCnt, wHorizontalPosition, wVerticalPosition, dwSliceBitsInBuffer,dwSliceDataLocation, bStartCodeBitOffset, bReservedBits, wMBbitOffset, wNumberMBsInSlice, wQuantizerScaleCode, wBadSliceChopping";
@@ -466,7 +461,7 @@ static void LogSliceInfo(DXVA_SliceInfo* pSlice, int nCount)
 		bFirstSlice = false;
 	}
 
-	for (int i = 0; i < nCount; i++) {
+	for (int i{ 0 }; i < nCount; ++i) {
 		strRes.AppendFormat(L"%d,", i);
 		strRes.AppendFormat(L"%d,", pSlice[i].wHorizontalPosition);
 		strRes.AppendFormat(L"%d,", pSlice[i].wVerticalPosition);
@@ -484,9 +479,8 @@ static void LogSliceInfo(DXVA_SliceInfo* pSlice, int nCount)
 	}
 }
 
-static void LogH264SliceLong(DXVA_Slice_H264_Long* pSlice, int nCount)
-{
-	static bool	bFirstSlice = true;
+static void LogH264SliceLong(DXVA_Slice_H264_Long* const pSlice, const int nCount) {
+	static bool bFirstSlice{ true };
 	CString		strRes;
 
 	if (bFirstSlice) {
@@ -496,18 +490,18 @@ static void LogH264SliceLong(DXVA_Slice_H264_Long* pSlice, int nCount)
 				 L"Reserved8Bits,slice_qs_delta,slice_qp_delta,redundant_pic_cnt,direct_spatial_mv_pred_flag,cabac_init_idc," \
 				 L"disable_deblocking_filter_idc,slice_id,";
 
-		for (int i=0; i<2; i++) {	/* L0 & L1 */
-			for (int j=0; j<32; j++) {
+		for (int i{ 0 }; i<2; ++i) {	/* L0 & L1 */
+			for (int j{ 0 }; j<32; ++j) {
 				strRes.AppendFormat(L"R[%d][%d].AssociatedFlag,", i, j);
 				strRes.AppendFormat(L"R[%d][%d].bPicEntry,",		 i, j);
 				strRes.AppendFormat(L"R[%d][%d].Index7Bits,",	 i, j);
 			}
 		}
 
-		for (int a=0; a<2; a++) {	/* L0 & L1; Y, Cb, Cr */
-			for (int b=0; b<32; b++) {
-				for (int c=0; c<3; c++) {
-					for (int d=0; d<2; d++) {
+		for (int a{ 0 }; a<2; ++a) {	/* L0 & L1; Y, Cb, Cr */
+			for (int b{ 0 }; b<32; ++b) {
+				for (int c{ 0 }; c<3; ++c) {
+					for (int d{ 0 }; d<2; ++d) {
 						strRes.AppendFormat(L"W[%d][%d][%d][%d],", a,b,c,d);
 					}
 				}
@@ -520,7 +514,7 @@ static void LogH264SliceLong(DXVA_Slice_H264_Long* pSlice, int nCount)
 	}
 	bFirstSlice = false;
 
-	for (int i = 0; i < nCount; i++) {
+	for (int i{ 0 }; i < nCount; ++i) {
 		strRes.AppendFormat(L"%d,", i);
 		strRes.AppendFormat(L"%d,", pSlice[i].BSNALunitDataLocation);
 		strRes.AppendFormat(L"%d,", pSlice[i].SliceBytesInBuffer);
@@ -549,18 +543,18 @@ static void LogH264SliceLong(DXVA_Slice_H264_Long* pSlice, int nCount)
 		strRes.AppendFormat(L"%d,", pSlice[i].disable_deblocking_filter_idc);
 		strRes.AppendFormat(L"%d,", pSlice[i].slice_id);
 
-		for (int a=0; a<2; a++) {	/* L0 & L1 */
-			for (int b=0; b<32; b++) {
+		for (int a{ 0 }; a<2; ++a) {	/* L0 & L1 */
+			for (int b{ 0 }; b<32; ++b) {
 				strRes.AppendFormat(L"%d,", pSlice[i].RefPicList[a][b].AssociatedFlag);
 				strRes.AppendFormat(L"%d,", pSlice[i].RefPicList[a][b].bPicEntry);
 				strRes.AppendFormat(L"%d,", pSlice[i].RefPicList[a][b].Index7Bits);
 			}
 		}
 
-		for (int a=0; a<2; a++) {	/* L0 & L1; Y, Cb, Cr */
-			for (int b=0; b<32; b++) {
-				for (int c=0; c<3; c++) {
-					for (int d=0; d<2; d++) {
+		for (int a{ 0 }; a<2; ++a) {	/* L0 & L1; Y, Cb, Cr */
+			for (int b{ 0 }; b<32; ++b) {
+				for (int c{ 0 }; c<3; ++c) {
+					for (int d{ 0 }; d<2; ++d) {
 						strRes.AppendFormat(L"%d,", pSlice[i].Weights[a][b][c][d]);
 					}
 				}
@@ -572,9 +566,8 @@ static void LogH264SliceLong(DXVA_Slice_H264_Long* pSlice, int nCount)
 	}
 }
 
-static void LogDXVA_PictureParameters(DXVA_PictureParameters* pPic)
-{
-	static bool	bFirstPictureParam = true;
+static void LogDXVA_PictureParameters(DXVA_PictureParameters* const pPic) {
+	static bool bFirstPictureParam{ true };
 	CString		strRes;
 
 	if (bFirstPictureParam) {
@@ -623,10 +616,9 @@ static void LogDXVA_PictureParameters(DXVA_PictureParameters* pPic)
 	LOG_TOFILE (LOG_FILE_PICTURE, strRes);
 }
 
-void LogDXVA_Bitstream(BYTE* pBuffer, int nSize)
-{
+void LogDXVA_Bitstream(BYTE* const pBuffer, const int nSize) {
 	CString		strRes;
-	static bool	bFirstBitstream = true;
+	static bool bFirstBitstream{ true };
 
 	if (bFirstBitstream) {
 		LOG_TOFILE (LOG_FILE_BITSTREAM, L"Size,Start, Stop");
@@ -635,7 +627,7 @@ void LogDXVA_Bitstream(BYTE* pBuffer, int nSize)
 
 	strRes.Format (L"%d, -", nSize);
 
-	for (int i=0; i<20; i++) {
+	for (int i{ 0 }; i<20; ++i) {
 		if (i < nSize) {
 			strRes.AppendFormat (L" %02x", pBuffer[i]);
 		} else {
@@ -644,7 +636,7 @@ void LogDXVA_Bitstream(BYTE* pBuffer, int nSize)
 	}
 
 	strRes.Append (L", -", nSize);
-	for (int i=0; i<20; i++) {
+	for (int i{ 0 }; i<20; ++i) {
 		if (nSize-i >= 0) {
 			strRes.AppendFormat (L" %02x", pBuffer[i]);
 		} else {
@@ -658,9 +650,9 @@ void LogDXVA_Bitstream(BYTE* pBuffer, int nSize)
 
 #else
 inline static void LOG(...) {}
-inline static void LogDXVA_PicParams_H264(DXVA_PicParams_H264* pPic) {}
-inline static void LogDXVA_PictureParameters(DXVA_PictureParameters* pPic) {}
-inline static void LogDXVA_Bitstream(BYTE* pBuffer, int nSize) {}
+inline static void LogDXVA_PicParams_H264([[maybe_unused]] DXVA_PicParams_H264* const pPic) {}
+inline static void LogDXVA_PictureParameters([[maybe_unused]] DXVA_PictureParameters* const pPic) {}
+inline static void LogDXVA_Bitstream([[maybe_unused]] BYTE* const pBuffer, [[maybe_unused]] const int nSize) {}
 #endif
 
 // DXVA2 hooks
@@ -669,8 +661,7 @@ inline static void LogDXVA_Bitstream(BYTE* pBuffer, int nSize) {}
 
 #define MAX_BUFFER_TYPE 15
 
-static void LogDecodeBufferDesc(DXVA2_DecodeBufferDesc* pDecodeBuff)
-{
+static void LogDecodeBufferDesc(DXVA2_DecodeBufferDesc* const pDecodeBuff){
 	LOG(L"DecodeBufferDesc type : %d   Size=%d   NumMBsInBuffer=%d", pDecodeBuff->CompressedBufferType, pDecodeBuff->DataSize, pDecodeBuff->NumMBsInBuffer);
 }
 
@@ -678,12 +669,12 @@ class CFakeDirectXVideoDecoder : public CUnknown, public IDirectXVideoDecoder
 {
 private :
 	CComPtr<IDirectXVideoDecoder> m_pDec;
-	BYTE* m_ppBuffer[MAX_BUFFER_TYPE] = {};
-	UINT  m_ppBufferLen[MAX_BUFFER_TYPE] = {};
+	std::array<BYTE*, MAX_BUFFER_TYPE> m_ppBuffer{};
+	std::array<UINT, MAX_BUFFER_TYPE> m_ppBufferLen{};
 
 public :
-	CFakeDirectXVideoDecoder(LPUNKNOWN pUnk, IDirectXVideoDecoder* pDec)
-		: CUnknown(L"Fake DXVA2 Dec", pUnk)
+	CFakeDirectXVideoDecoder(const LPUNKNOWN pUnk, IDirectXVideoDecoder* const pDec)
+		: CUnknown{L"Fake DXVA2 Dec", pUnk}
 	{
 		m_pDec.Attach(pDec);
 	}
@@ -694,32 +685,32 @@ public :
 
 	DECLARE_IUNKNOWN;
 
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv) {
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 		if (riid == __uuidof(IDirectXVideoDecoder)) {
-			return GetInterface((IDirectXVideoDecoder*)this, ppv);
+			return GetInterface(reinterpret_cast<IDirectXVideoDecoder*>(const_cast<void*>(static_cast<const void*>(this))), ppv);
 		} else {
 			return __super::NonDelegatingQueryInterface(riid, ppv);
 		}
 	}
 
-	virtual HRESULT STDMETHODCALLTYPE GetVideoDecoderService(IDirectXVideoDecoderService **ppService) {
-		HRESULT hr = m_pDec->GetVideoDecoderService(ppService);
+	virtual HRESULT STDMETHODCALLTYPE GetVideoDecoderService(IDirectXVideoDecoderService ** const ppService) {
+		const HRESULT hr{ static_cast<HRESULT>(m_pDec->GetVideoDecoderService(ppService)) };
 		LOG(L"IDirectXVideoDecoder::GetVideoDecoderService  hr = %08x\n", hr);
 		return hr;
 	}
 
-	virtual HRESULT STDMETHODCALLTYPE GetCreationParameters(GUID *pDeviceGuid, DXVA2_VideoDesc *pVideoDesc, DXVA2_ConfigPictureDecode *pConfig, IDirect3DSurface9 ***pDecoderRenderTargets, UINT *pNumSurfaces) {
-		HRESULT hr = m_pDec->GetCreationParameters(pDeviceGuid, pVideoDesc, pConfig, pDecoderRenderTargets, pNumSurfaces);
+	virtual HRESULT STDMETHODCALLTYPE GetCreationParameters(GUID * const pDeviceGuid, DXVA2_VideoDesc * const pVideoDesc, DXVA2_ConfigPictureDecode * const pConfig, IDirect3DSurface9 *** const pDecoderRenderTargets, UINT * const pNumSurfaces) {
+		const HRESULT hr{ static_cast<HRESULT>(m_pDec->GetCreationParameters(pDeviceGuid, pVideoDesc, pConfig, pDecoderRenderTargets, pNumSurfaces)) };
 		LOG(L"IDirectXVideoDecoder::GetCreationParameters hr = %08x\n", hr);
 		return hr;
 	}
 
 
-	virtual HRESULT STDMETHODCALLTYPE GetBuffer(UINT BufferType, void **ppBuffer, UINT *pBufferSize) {
-		HRESULT hr = m_pDec->GetBuffer(BufferType, ppBuffer, pBufferSize);
+	virtual HRESULT STDMETHODCALLTYPE GetBuffer(const UINT BufferType, void ** const ppBuffer, UINT * const pBufferSize) {
+		const HRESULT hr{ static_cast<HRESULT>(m_pDec->GetBuffer(BufferType, ppBuffer, pBufferSize)) };
 
 		if (BufferType < MAX_BUFFER_TYPE) {
-			m_ppBuffer[BufferType]    = (BYTE*)*ppBuffer;
+			m_ppBuffer[BufferType]    = reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(*ppBuffer)));
 			m_ppBufferLen[BufferType] = *pBufferSize;
 		}
 		//			LOG(L"IDirectXVideoDecoder::GetBuffer Type = %d,  hr = %08x", BufferType, hr);
@@ -727,28 +718,28 @@ public :
 		return hr;
 	}
 
-	virtual HRESULT STDMETHODCALLTYPE ReleaseBuffer(UINT BufferType) {
-		HRESULT hr = m_pDec->ReleaseBuffer(BufferType);
+	virtual HRESULT STDMETHODCALLTYPE ReleaseBuffer(const UINT BufferType) {
+		const HRESULT hr{ static_cast<HRESULT>(m_pDec->ReleaseBuffer(BufferType)) };
 		//			LOG(L"IDirectXVideoDecoder::ReleaseBuffer Type = %d,  hr = %08x", BufferType, hr);
 		return hr;
 	}
 
-	virtual HRESULT STDMETHODCALLTYPE BeginFrame(IDirect3DSurface9 *pRenderTarget, void *pvPVPData) {
-		HRESULT hr = m_pDec->BeginFrame(pRenderTarget, pvPVPData);
+	virtual HRESULT STDMETHODCALLTYPE BeginFrame(IDirect3DSurface9 * const pRenderTarget, void * const pvPVPData) {
+		const HRESULT hr{ static_cast<HRESULT>(m_pDec->BeginFrame(pRenderTarget, pvPVPData)) };
 		LOG(L"IDirectXVideoDecoder::BeginFrame pRenderTarget = %08x,  hr = %08x", pRenderTarget, hr);
 		return hr;
 	}
 
-	virtual HRESULT STDMETHODCALLTYPE EndFrame(HANDLE *pHandleComplete) {
-		HRESULT hr = m_pDec->EndFrame(pHandleComplete);
+	virtual HRESULT STDMETHODCALLTYPE EndFrame(HANDLE * const pHandleComplete) {
+		const HRESULT hr{ static_cast<HRESULT>(m_pDec->EndFrame(pHandleComplete)) };
 		LOG(L"IDirectXVideoDecoder::EndFrame  Handle=0x%08x  hr = %08x\n", pHandleComplete, hr);
 		return hr;
 	}
 
-	virtual HRESULT STDMETHODCALLTYPE Execute(const DXVA2_DecodeExecuteParams *pExecuteParams) {
+	virtual HRESULT STDMETHODCALLTYPE Execute(const DXVA2_DecodeExecuteParams *const pExecuteParams) {
 
 #if defined(_DEBUG) && DXVA_LOGFILE_A
-		for (DWORD i = 0; i < pExecuteParams->NumCompBuffers; i++) {
+		for (DWORD i{ 0U }; i < pExecuteParams->NumCompBuffers; ++i) {
 			CString		strBuffer;
 
 			LogDecodeBufferDesc (&pExecuteParams->pCompressedBuffers[i]);
@@ -764,42 +755,42 @@ public :
 			LOG (strBuffer);*/
 
 			if (pExecuteParams->pCompressedBuffers[i].CompressedBufferType == DXVA2_PictureParametersBufferType) {
-				if (DXVAState::GetDecoderGUID() == DXVA2_ModeH264_E || DXVAState::GetDecoderGUID() == DXVA2_Intel_H264_ClearVideo) {
-					LogDXVA_PicParams_H264((DXVA_PicParams_H264*)m_ppBuffer[pExecuteParams->pCompressedBuffers[i].CompressedBufferType]);
-				} else if (DXVAState::GetDecoderGUID() == DXVA2_ModeVC1_D || DXVAState::GetDecoderGUID() == DXVA2_ModeMPEG2_VLD || DXVAState::GetDecoderGUID() == DXVA2_Intel_VC1_ClearVideo || DXVAState::GetDecoderGUID() == DXVA2_ModeVC1_D2010) {
-					LogDXVA_PictureParameters((DXVA_PictureParameters*)m_ppBuffer[pExecuteParams->pCompressedBuffers[i].CompressedBufferType]);
+				if ((DXVAState::GetDecoderGUID() == DXVA2_ModeH264_E) || (DXVAState::GetDecoderGUID() == DXVA2_Intel_H264_ClearVideo)) {
+					LogDXVA_PicParams_H264(reinterpret_cast<DXVA_PicParams_H264*>(const_cast<void*>(static_cast<const void*>(m_ppBuffer[pExecuteParams->pCompressedBuffers[i].CompressedBufferType]))));
+				} else if ((DXVAState::GetDecoderGUID() == DXVA2_ModeVC1_D) || (DXVAState::GetDecoderGUID() == DXVA2_ModeMPEG2_VLD) || (DXVAState::GetDecoderGUID() == DXVA2_Intel_VC1_ClearVideo) || (DXVAState::GetDecoderGUID() == DXVA2_ModeVC1_D2010)) {
+					LogDXVA_PictureParameters(reinterpret_cast<DXVA_PictureParameters*>(const_cast<void*>(static_cast<const void*>(m_ppBuffer[pExecuteParams->pCompressedBuffers[i].CompressedBufferType]))));
 				}
 			}
 
-			if (DXVAState::GetDecoderGUID() == DXVA2_ModeH264_E || DXVAState::GetDecoderGUID() == DXVA2_Intel_H264_ClearVideo) {
+			if ((DXVAState::GetDecoderGUID() == DXVA2_ModeH264_E) || (DXVAState::GetDecoderGUID() == DXVA2_Intel_H264_ClearVideo)) {
 				if (pExecuteParams->pCompressedBuffers[i].CompressedBufferType == DXVA2_SliceControlBufferType) {
 					if (pExecuteParams->pCompressedBuffers[i].DataSize % sizeof(DXVA_Slice_H264_Long) == 0) {
-						DXVA_Slice_H264_Long*	pSlice = (DXVA_Slice_H264_Long*)m_ppBuffer[pExecuteParams->pCompressedBuffers[i].CompressedBufferType];
+						DXVA_Slice_H264_Long* const pSlice{ reinterpret_cast<DXVA_Slice_H264_Long*>(const_cast<void*>(static_cast<const void*>(m_ppBuffer[pExecuteParams->pCompressedBuffers[i].CompressedBufferType]))) };
 						LogH264SliceLong(pSlice, pExecuteParams->pCompressedBuffers[i].DataSize / sizeof(DXVA_Slice_H264_Long));
 					} else if (pExecuteParams->pCompressedBuffers[i].DataSize % sizeof(DXVA_Slice_H264_Short) == 0) {
-						DXVA_Slice_H264_Short*	pSlice = (DXVA_Slice_H264_Short*)m_ppBuffer[pExecuteParams->pCompressedBuffers[i].CompressedBufferType];
+						DXVA_Slice_H264_Short* const pSlice{ reinterpret_cast<DXVA_Slice_H264_Short*>(const_cast<void*>(static_cast<const void*>(m_ppBuffer[pExecuteParams->pCompressedBuffers[i].CompressedBufferType]))) };
 						LogH264SliceShort(pSlice, pExecuteParams->pCompressedBuffers[i].DataSize / sizeof(DXVA_Slice_H264_Short));
 					}
 				}
-			} else if (DXVAState::GetDecoderGUID() == DXVA2_ModeVC1_D || DXVAState::GetDecoderGUID() == DXVA2_ModeMPEG2_VLD || DXVAState::GetDecoderGUID() == DXVA2_Intel_VC1_ClearVideo || DXVAState::GetDecoderGUID() == DXVA2_ModeVC1_D2010) {
+			} else if ((DXVAState::GetDecoderGUID() == DXVA2_ModeVC1_D) || (DXVAState::GetDecoderGUID() == DXVA2_ModeMPEG2_VLD) || (DXVAState::GetDecoderGUID() == DXVA2_Intel_VC1_ClearVideo) || (DXVAState::GetDecoderGUID() == DXVA2_ModeVC1_D2010)) {
 				if (pExecuteParams->pCompressedBuffers[i].CompressedBufferType == DXVA2_SliceControlBufferType) {
-					DXVA_SliceInfo*	pSlice = (DXVA_SliceInfo*)m_ppBuffer[pExecuteParams->pCompressedBuffers[i].CompressedBufferType];
+					DXVA_SliceInfo* const pSlice{ reinterpret_cast<DXVA_SliceInfo*>(const_cast<void*>(static_cast<const void*>(m_ppBuffer[pExecuteParams->pCompressedBuffers[i].CompressedBufferType]))) };
 					LogSliceInfo(pSlice, pExecuteParams->pCompressedBuffers[i].DataSize / sizeof(DXVA_SliceInfo));
 				}
 			}
 
 #if LOG_MATRIX
 			if (pExecuteParams->pCompressedBuffers[i].CompressedBufferType == DXVA2_InverseQuantizationMatrixBufferType) {
-				WCHAR strFile[MAX_PATH];
-				static int nNb = 1;
-				swprintf_s(strFile, L"C:\\TEMP\\Matrix%03d.bin", nNb++);
+				std::array<WCHAR, MAX_PATH> strFile{};
+				static int nNb{ 1 };
+				::swprintf_s(strFile.data(), strFile.size(), L"C:\\TEMP\\Matrix%03d.bin", nNb++);
 				FILE* hFile;
-				if (_wfopen_s(&hFile, strFile, L"wb") == 0) {
-					fwrite(m_ppBuffer[pExecuteParams->pCompressedBuffers[i].CompressedBufferType],
+				if (::_wfopen_s(&hFile, strFile.data(), L"wb") == 0) {
+					std::fwrite(m_ppBuffer[pExecuteParams->pCompressedBuffers[i].CompressedBufferType],
 						   1,
 						   pExecuteParams->pCompressedBuffers[i].DataSize,
 						   hFile);
-					fclose(hFile);
+					std::fclose(hFile);
 				}
 			}
 #endif
@@ -808,23 +799,23 @@ public :
 				LogDXVA_Bitstream(m_ppBuffer[pExecuteParams->pCompressedBuffers[i].CompressedBufferType], pExecuteParams->pCompressedBuffers[i].DataSize);
 
 #if LOG_BITSTREAM
-				WCHAR strFile[MAX_PATH];
-				static int nNb = 1;
-				swprintf_s(strFile, L"C:\\TEMP\\BitStream%03d.bin", nNb++);
+				std::array<WCHAR, MAX_PATH> strFile{};
+				static int nNb{ 1 };
+				::swprintf_s(strFile.data(), strFile.size(), L"C:\\TEMP\\BitStream%03d.bin", nNb++);
 				FILE* hFile;
-				if (_wfopen_s(&hFile, strFile, L"wb") == 0) {
-					fwrite(m_ppBuffer[pExecuteParams->pCompressedBuffers[i].CompressedBufferType],
+				if (::_wfopen_s(&hFile, strFile.data(), L"wb") == 0) {
+					std::fwrite(m_ppBuffer[pExecuteParams->pCompressedBuffers[i].CompressedBufferType],
 						   1,
 						   pExecuteParams->pCompressedBuffers[i].DataSize,
 						   hFile);
-					fclose(hFile);
+					std::fclose(hFile);
 				}
 #endif
 			}
 		}
 #endif
 
-		HRESULT hr = m_pDec->Execute (pExecuteParams);
+		const HRESULT hr{ static_cast<HRESULT>(m_pDec->Execute (pExecuteParams)) };
 
 #ifdef _DEBUG
 		if (pExecuteParams->pExtensionData) {
@@ -887,7 +878,7 @@ interface IDirectXVideoDecoderServiceC {
 	CONST_VTBL struct IDirectXVideoDecoderServiceCVtbl *lpVtbl;
 };
 
-IDirectXVideoDecoderServiceCVtbl* g_pIDirectXVideoDecoderServiceCVtbl = nullptr;
+IDirectXVideoDecoderServiceCVtbl* g_pIDirectXVideoDecoderServiceCVtbl{ nullptr };
 static HRESULT (STDMETHODCALLTYPE* CreateVideoDecoderOrg )(IDirectXVideoDecoderServiceC* pThis, __in  REFGUID Guid, __in  const DXVA2_VideoDesc* pVideoDesc, __in  const DXVA2_ConfigPictureDecode* pConfig, __in_ecount(NumRenderTargets)  IDirect3DSurface9 **ppDecoderRenderTargets, __in  UINT NumRenderTargets, __deref_out  IDirectXVideoDecoder** ppDecode) PURE;
 #ifdef _DEBUG
 static HRESULT (STDMETHODCALLTYPE* GetDecoderDeviceGuidsOrg)(IDirectXVideoDecoderServiceC* pThis, __out  UINT* pCount, __deref_out_ecount_opt(*pCount)  GUID** pGuids) PURE;
@@ -895,8 +886,7 @@ static HRESULT (STDMETHODCALLTYPE* GetDecoderConfigurationsOrg)(IDirectXVideoDec
 #endif
 
 #ifdef _DEBUG
-static void LogDXVA2Config(const DXVA2_ConfigPictureDecode* pConfig)
-{
+static void LogDXVA2Config(const DXVA2_ConfigPictureDecode* const pConfig){
 	LOG(L"Config");
 	LOG(L"    - Config4GroupedCoefs               %d", pConfig->Config4GroupedCoefs);
 	LOG(L"    - ConfigBitstreamRaw                %d", pConfig->ConfigBitstreamRaw);
@@ -917,8 +907,7 @@ static void LogDXVA2Config(const DXVA2_ConfigPictureDecode* pConfig)
 	LOG(L"    - guidConfigResidDiffEncryption     %s", CStringFromGUID(pConfig->guidConfigResidDiffEncryption));
 }
 
-static void LogDXVA2VideoDesc(const DXVA2_VideoDesc* pVideoDesc)
-{
+static void LogDXVA2VideoDesc(const DXVA2_VideoDesc* const pVideoDesc){
 	LOG(L"VideoDesc");
 	LOG(L"    - Format                            %s  (0x%08x)", D3DFormatToString(pVideoDesc->Format), pVideoDesc->Format);
 	LOG(L"    - InputSampleFreq                   %d/%d", pVideoDesc->InputSampleFreq.Numerator, pVideoDesc->InputSampleFreq.Denominator);
@@ -930,13 +919,13 @@ static void LogDXVA2VideoDesc(const DXVA2_VideoDesc* pVideoDesc)
 }
 #endif
 
-static HRESULT STDMETHODCALLTYPE CreateVideoDecoderMine(IDirectXVideoDecoderServiceC*					pThis,
+static HRESULT STDMETHODCALLTYPE CreateVideoDecoderMine(IDirectXVideoDecoderServiceC*					const pThis,
 														__in  REFGUID									Guid,
-														__in  const DXVA2_VideoDesc*					pVideoDesc,
-														__in  const DXVA2_ConfigPictureDecode*			pConfig,
-														__in_ecount(NumRenderTargets)  IDirect3DSurface9 **ppDecoderRenderTargets,
-														__in  UINT										NumRenderTargets,
-														__deref_out  IDirectXVideoDecoder**				ppDecode)
+														__in  const DXVA2_VideoDesc*					const pVideoDesc,
+														__in  const DXVA2_ConfigPictureDecode*			const pConfig,
+														__in_ecount(NumRenderTargets)  IDirect3DSurface9 **const ppDecoderRenderTargets,
+														__in  const UINT								NumRenderTargets,
+														__deref_out  IDirectXVideoDecoder**				const ppDecode)
 {
 	//	DebugBreak();
 	//	((DXVA2_VideoDesc*)pVideoDesc)->Format = (D3DFORMAT)0x3231564E;
@@ -948,7 +937,7 @@ static HRESULT STDMETHODCALLTYPE CreateVideoDecoderMine(IDirectXVideoDecoderServ
 	LogDXVA2Config(pConfig);
 #endif
 
-	HRESULT hr = CreateVideoDecoderOrg(pThis, Guid, pVideoDesc, pConfig, ppDecoderRenderTargets, NumRenderTargets, ppDecode);
+	const HRESULT hr{ static_cast<HRESULT>(CreateVideoDecoderOrg(pThis, Guid, pVideoDesc, pConfig, ppDecoderRenderTargets, NumRenderTargets, ppDecode)) };
 
 	if (FAILED(hr)) {
 		DXVAState::ClearState();
@@ -965,7 +954,7 @@ static HRESULT STDMETHODCALLTYPE CreateVideoDecoderMine(IDirectXVideoDecoderServ
 			(*ppDecode)->AddRef();
 		}
 
-		for (UINT i = 0; i < NumRenderTargets; i++) {
+		for (UINT i{ 0U }; i < NumRenderTargets; ++i) {
 			LOG(L" - Surf %d : %08x", i, ppDecoderRenderTargets[i]);
 		}
 	}
@@ -979,24 +968,24 @@ static HRESULT STDMETHODCALLTYPE CreateVideoDecoderMine(IDirectXVideoDecoderServ
 }
 
 #ifdef _DEBUG
-static HRESULT STDMETHODCALLTYPE GetDecoderDeviceGuidsMine(IDirectXVideoDecoderServiceC*			pThis,
-															__out  UINT*							pCount,
-															__deref_out_ecount_opt(*pCount) GUID**	pGuids)
+static HRESULT STDMETHODCALLTYPE GetDecoderDeviceGuidsMine(IDirectXVideoDecoderServiceC*			const pThis,
+															__out  UINT*							const pCount,
+															__deref_out_ecount_opt(*pCount) GUID** const	pGuids)
 {
-	HRESULT hr = GetDecoderDeviceGuidsOrg(pThis, pCount, pGuids);
+	const HRESULT hr{ static_cast<HRESULT>(GetDecoderDeviceGuidsOrg(pThis, pCount, pGuids)) };
 	LOG(L"IDirectXVideoDecoderService::GetDecoderDeviceGuids  hr = %08x\n", hr);
 
 	return hr;
 }
 
-static HRESULT STDMETHODCALLTYPE GetDecoderConfigurationsMine(IDirectXVideoDecoderServiceC*		pThis,
+static HRESULT STDMETHODCALLTYPE GetDecoderConfigurationsMine(IDirectXVideoDecoderServiceC*		const pThis,
 															  __in  REFGUID						Guid,
-															  __in  const DXVA2_VideoDesc*		pVideoDesc,
-															  __reserved  void*					pReserved,
-															  __out  UINT*						pCount,
-															  __deref_out_ecount_opt(*pCount)	DXVA2_ConfigPictureDecode **ppConfigs)
+															  __in  const DXVA2_VideoDesc*		const pVideoDesc,
+															  __reserved  void*					const pReserved,
+															  __out  UINT*						const pCount,
+															  __deref_out_ecount_opt(*pCount)	DXVA2_ConfigPictureDecode ** const ppConfigs)
 {
-	HRESULT hr = GetDecoderConfigurationsOrg(pThis, Guid, pVideoDesc, pReserved, pCount, ppConfigs);
+	const HRESULT hr{ static_cast<HRESULT>(GetDecoderConfigurationsOrg(pThis, Guid, pVideoDesc, pReserved, pCount, ppConfigs)) };
 
 	// Force LongSlice decoding !
 	//	memcpy (&(*ppConfigs)[1], &(*ppConfigs)[0], sizeof(DXVA2_ConfigPictureDecode));
@@ -1005,14 +994,13 @@ static HRESULT STDMETHODCALLTYPE GetDecoderConfigurationsMine(IDirectXVideoDecod
 }
 #endif
 
-void HookDirectXVideoDecoderService(void* pIDirectXVideoDecoderService)
-{
+void HookDirectXVideoDecoderService(void* const pIDirectXVideoDecoderService){
 	UnHookDirectXVideoDecoderService();
 
-	IDirectXVideoDecoderServiceC* pIDirectXVideoDecoderServiceC = (IDirectXVideoDecoderServiceC*)pIDirectXVideoDecoderService;
+	IDirectXVideoDecoderServiceC* const pIDirectXVideoDecoderServiceC{ reinterpret_cast<IDirectXVideoDecoderServiceC*>(const_cast<void*>(static_cast<const void*>(pIDirectXVideoDecoderService))) };
 
 	BOOL ret;
-	DWORD flOldProtect = 0;
+	DWORD flOldProtect{ 0U };
 
 #if defined(_DEBUG) && DXVA_LOGFILE_A
 	::DeleteFile (LOG_FILE_DXVA);
@@ -1040,11 +1028,10 @@ void HookDirectXVideoDecoderService(void* pIDirectXVideoDecoderService)
 	}
 }
 
-void UnHookDirectXVideoDecoderService()
-{
+void UnHookDirectXVideoDecoderService() {
 	if (g_pIDirectXVideoDecoderServiceCVtbl) {
 		BOOL ret;
-		DWORD flOldProtect = 0;
+		DWORD flOldProtect{ 0U };
 		ret = VirtualProtect(g_pIDirectXVideoDecoderServiceCVtbl, sizeof(IDirectXVideoDecoderServiceCVtbl), PAGE_WRITECOPY, &flOldProtect);
 		if (g_pIDirectXVideoDecoderServiceCVtbl->CreateVideoDecoder == CreateVideoDecoderMine) {
 			g_pIDirectXVideoDecoderServiceCVtbl->CreateVideoDecoder = CreateVideoDecoderOrg;

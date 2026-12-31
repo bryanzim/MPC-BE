@@ -37,11 +37,10 @@ CCPUUsage::CCPUUsage()
 * If the method is recalled to quickly, the previous value
 * is returned.
 ***********************************************/
-const short CCPUUsage::GetUsage()
-{
+[[nodiscard]] const short CCPUUsage::GetUsage() {
 	//create a local copy to protect against race conditions in setting the
 	//member variable
-	short nCpuCopy = m_nCPUUsage;
+	short nCpuCopy{ static_cast<short>(m_nCPUUsage) };
 	if (::InterlockedIncrement(&m_lRunCount) == 1) {
 		/*
 		If this is called too often, the measurement itself will greatly affect the
@@ -57,7 +56,7 @@ const short CCPUUsage::GetUsage()
 		FILETIME ftProcCreation, ftProcExit, ftProcKernel, ftProcUser;
 
 		if (!GetSystemTimes(&ftSysIdle, &ftSysKernel, &ftSysUser) ||
-			!GetProcessTimes(GetCurrentProcess(), &ftProcCreation, &ftProcExit, &ftProcKernel, &ftProcUser)) {
+			!GetProcessTimes(::GetCurrentProcess(), &ftProcCreation, &ftProcExit, &ftProcKernel, &ftProcUser)) {
 
 			::InterlockedDecrement(&m_lRunCount);
 			return nCpuCopy;
@@ -69,17 +68,17 @@ const short CCPUUsage::GetUsage()
 			since the last measurement (made up of kernel + user) and the total
 			amount of time the process has run (kernel + user).
 			*/
-			ULONGLONG ftSysKernelDiff	= SubtractTimes(ftSysKernel, m_ftPrevSysKernel);
-			ULONGLONG ftSysUserDiff		= SubtractTimes(ftSysUser, m_ftPrevSysUser);
+			const ULONGLONG ftSysKernelDiff{ static_cast<ULONGLONG>(SubtractTimes(ftSysKernel, m_ftPrevSysKernel)) };
+			const ULONGLONG ftSysUserDiff{ static_cast<ULONGLONG>(SubtractTimes(ftSysUser, m_ftPrevSysUser)) };
 
-			ULONGLONG ftProcKernelDiff	= SubtractTimes(ftProcKernel, m_ftPrevProcKernel);
-			ULONGLONG ftProcUserDiff	= SubtractTimes(ftProcUser, m_ftPrevProcUser);
+			const ULONGLONG ftProcKernelDiff{ static_cast<ULONGLONG>(SubtractTimes(ftProcKernel, m_ftPrevProcKernel)) };
+			const ULONGLONG ftProcUserDiff{ static_cast<ULONGLONG>(SubtractTimes(ftProcUser, m_ftPrevProcUser)) };
 
-			ULONGLONG nTotalSys			=  ftSysKernelDiff + ftSysUserDiff;
-			ULONGLONG nTotalProc		= ftProcKernelDiff + ftProcUserDiff;
+			const ULONGLONG nTotalSys{ static_cast<ULONGLONG>(ftSysKernelDiff + ftSysUserDiff) };
+			const ULONGLONG nTotalProc{ static_cast<ULONGLONG>(ftProcKernelDiff + ftProcUserDiff) };
 
 			if (nTotalSys > 0) {
-				m_nCPUUsage = (short)((100.0 * nTotalProc) / nTotalSys);
+				m_nCPUUsage = static_cast<short>(((100.0 * nTotalProc) / nTotalSys));
 			}
 		}
 
@@ -88,7 +87,7 @@ const short CCPUUsage::GetUsage()
 		m_ftPrevProcKernel	= ftProcKernel;
 		m_ftPrevProcUser	= ftProcUser;
 
-		m_LastRun = GetTickCount64();
+		m_LastRun = ::GetTickCount64();
 
 		nCpuCopy = m_nCPUUsage;
 	}
@@ -98,8 +97,7 @@ const short CCPUUsage::GetUsage()
 	return nCpuCopy;
 }
 
-ULONGLONG CCPUUsage::SubtractTimes(const FILETIME& ftA, const FILETIME& ftB)
-{
+[[nodiscard]] ULONGLONG CCPUUsage::SubtractTimes(const FILETIME& ftA, const FILETIME& ftB) {
 	LARGE_INTEGER a, b;
 	a.LowPart	= ftA.dwLowDateTime;
 	a.HighPart	= ftA.dwHighDateTime;
@@ -110,8 +108,7 @@ ULONGLONG CCPUUsage::SubtractTimes(const FILETIME& ftA, const FILETIME& ftB)
 	return a.QuadPart - b.QuadPart;
 }
 
-bool CCPUUsage::EnoughTimePassed()
-{
-	const ULONGLONG minElapsedMS = 1000;
-	return (GetTickCount64() - m_LastRun) >= minElapsedMS;
+[[nodiscard]] bool CCPUUsage::EnoughTimePassed() {
+	const ULONGLONG minElapsedMS{ 1000U };
+	return (::GetTickCount64() - m_LastRun) >= minElapsedMS;
 }

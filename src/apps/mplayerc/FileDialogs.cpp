@@ -28,15 +28,15 @@
 
 IMPLEMENT_DYNAMIC(COpenFileDialog, CFileDialog)
 COpenFileDialog::COpenFileDialog(
-		LPCWSTR lpszDefExt,
-		LPCWSTR lpszFileName,
-		DWORD dwFlags,
-		LPCWSTR lpszFilter,
-		CWnd* pParentWnd)
-	: CFileDialog(TRUE, lpszDefExt, lpszFileName, dwFlags, lpszFilter, pParentWnd)
+		const LPCWSTR lpszDefExt,
+		const LPCWSTR lpszFileName,
+		const DWORD dwFlags,
+		const LPCWSTR lpszFilter,
+		CWnd* const pParentWnd)
+	: CFileDialog{TRUE, lpszDefExt, lpszFileName, dwFlags, lpszFilter, pParentWnd}
 {
-	CAppSettings& s = AfxGetAppSettings();
-	CStringW path(lpszFileName);
+	CAppSettings& s{ AfxGetAppSettings() };
+	CStringW path{lpszFileName};
 	if (s.bKeepHistory && (path.IsEmpty() || ::PathIsURLW(path))) {
 		path = s.strLastOpenFile;
 	}
@@ -46,26 +46,25 @@ COpenFileDialog::COpenFileDialog(
 
 	if (dwFlags & OFN_ALLOWMULTISELECT) {
 		// https://learn.microsoft.com/en-us/cpp/mfc/reference/cfiledialog-class?view=msvc-170#remarks
-		const int bufferlen = 100000; // needed to receive a large number of files
+		const int bufferlen{ 100000 }; // needed to receive a large number of files
 		m_pOFN->lpstrFile = m_strFileBuffer.GetBuffer(bufferlen);
 		m_pOFN->nMaxFile  = bufferlen;
 	}
 }
 
-CStringW COpenFileDialog::GetPathName()
-{
+[[nodiscard]] CStringW COpenFileDialog::GetPathName() {
 	CStringW filepath;
 
-	CComPtr<IFileOpenDialog> pFileOpenDialog = GetIFileOpenDialog();
+	const CComPtr<IFileOpenDialog> pFileOpenDialog{ GetIFileOpenDialog() };
 	if (pFileOpenDialog) {
 		CComPtr<IShellItem> pShellItem;
-		HRESULT hr = pFileOpenDialog->GetResult(&pShellItem);
+		HRESULT hr{ static_cast<HRESULT>(pFileOpenDialog->GetResult(&pShellItem)) };
 		if (SUCCEEDED(hr)) {
-			LPWSTR pszName = nullptr;
+			LPWSTR pszName{ nullptr };
 			hr = pShellItem->GetDisplayName(SIGDN_FILESYSPATH, &pszName);
 			if (SUCCEEDED(hr)) {
 				filepath = pszName;
-				CoTaskMemFree(pszName);
+				::CoTaskMemFree(pszName);
 			}
 		}
 	}
@@ -77,23 +76,23 @@ void COpenFileDialog::GetFilePaths(std::list<CStringW>& filepaths)
 {
 	filepaths.clear();
 
-	CComPtr<IFileOpenDialog> pFileOpenDialog = GetIFileOpenDialog();
+	const CComPtr<IFileOpenDialog> pFileOpenDialog{ GetIFileOpenDialog() };
 	if (pFileOpenDialog) {
 		CComPtr<IShellItemArray> pItemArray;
-		HRESULT hr = pFileOpenDialog->GetResults(&pItemArray);
+		HRESULT hr{ static_cast<HRESULT>(pFileOpenDialog->GetResults(&pItemArray)) };
 		if (SUCCEEDED(hr)) {
-			DWORD dwNumItems = 0;
+			DWORD dwNumItems{ 0U };
 			hr = pItemArray->GetCount(&dwNumItems);
 			if (SUCCEEDED(hr)) {
-				for (DWORD i = 0; i < dwNumItems; ++i) {
+				for (DWORD i{ 0U }; i < dwNumItems; ++i) {
 					CComPtr<IShellItem> pItem;
 					hr = pItemArray->GetItemAt(i, &pItem);
 					if (SUCCEEDED(hr)) {
-						LPWSTR pszName = nullptr;
+						LPWSTR pszName{ nullptr };
 						hr = pItem->GetDisplayName(SIGDN_FILESYSPATH, &pszName);
 						if (SUCCEEDED(hr)) {
 							filepaths.emplace_back(pszName);
-							CoTaskMemFree(pszName);
+							::CoTaskMemFree(pszName);
 						}
 					}
 				}
@@ -108,31 +107,30 @@ void COpenFileDialog::GetFilePaths(std::list<CStringW>& filepaths)
 
 IMPLEMENT_DYNAMIC(CSaveFileDialog, CFileDialog)
 CSaveFileDialog::CSaveFileDialog(
-		LPCWSTR lpszDefExt,
-		LPCWSTR lpszFileName,
-		DWORD dwFlags,
-		LPCWSTR lpszFilter,
-		CWnd* pParentWnd)
-	: CFileDialog(FALSE, lpszDefExt, lpszFileName, dwFlags, lpszFilter, pParentWnd)
+		const LPCWSTR lpszDefExt,
+		const LPCWSTR lpszFileName,
+		const DWORD dwFlags,
+		const LPCWSTR lpszFilter,
+		CWnd* const pParentWnd)
+	: CFileDialog{FALSE, lpszDefExt, lpszFileName, dwFlags, lpszFilter, pParentWnd}
 {
 	m_strInitialDir = ::GetFolderPath(lpszFileName);
 	m_pOFN->lpstrInitialDir = m_strInitialDir.GetString();
 }
 
-CStringW CSaveFileDialog::GetPathName()
-{
+[[nodiscard]] CStringW CSaveFileDialog::GetPathName() {
 	CStringW filepath;
 
-	CComPtr<IFileSaveDialog> pFileSaveDialog = GetIFileSaveDialog();
+	const CComPtr<IFileSaveDialog> pFileSaveDialog{ GetIFileSaveDialog() };
 	if (pFileSaveDialog) {
 		CComPtr<IShellItem> pItem;
-		HRESULT hr = pFileSaveDialog->GetResult(&pItem);
+		HRESULT hr{ static_cast<HRESULT>(pFileSaveDialog->GetResult(&pItem)) };
 		if (SUCCEEDED(hr)) {
-			LPWSTR pszName = nullptr;
+			LPWSTR pszName{ nullptr };
 			hr = pItem->GetDisplayName(SIGDN_FILESYSPATH, &pszName);
 			if (SUCCEEDED(hr)) {
 				filepath = pszName;
-				CoTaskMemFree(pszName);
+				::CoTaskMemFree(pszName);
 			}
 		}
 	}

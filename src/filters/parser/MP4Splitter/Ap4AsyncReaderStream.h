@@ -33,15 +33,15 @@ class AP4_AsyncReaderStream : public AP4_ByteStream
 	CBaseSplitterFile* m_pFile;
 
 public:
-	AP4_AsyncReaderStream(CBaseSplitterFile* pFile);
+	explicit AP4_AsyncReaderStream(CBaseSplitterFile* const pFile);
 	virtual ~AP4_AsyncReaderStream();
 
 	void AddReference();
 	void Release();
 
-	AP4_Result ReadPartial(void* buffer, AP4_Size bytesToRead, AP4_Size& bytesRead) override;
-	AP4_Result WritePartial(const void* buffer, AP4_Size bytesToWrite, AP4_Size& bytesWritten) override;
-	AP4_Result Seek(AP4_Position position) override;
-	AP4_Result Tell(AP4_Position& position) override;
-	AP4_Result GetSize(AP4_LargeSize& size) override;
+	[[nodiscard]] AP4_Result ReadPartial(void* const buffer, const AP4_Size bytesToRead, AP4_Size& bytesRead)override;
+	[[nodiscard]] AP4_Result WritePartial(const void* const buffer, const AP4_Size bytesToWrite, AP4_Size& bytesWritten)override;
+	[[nodiscard]] AP4_Result Seek(const AP4_Position position)override;
+	[[nodiscard]] AP4_Result Tell(AP4_Position& position)override;
+	[[nodiscard]] AP4_Result GetSize(AP4_LargeSize& size)override;
 };

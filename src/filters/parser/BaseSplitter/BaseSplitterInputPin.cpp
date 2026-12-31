@@ -27,8 +27,8 @@
 // CBaseSplitterInputPin
 //
 
-CBaseSplitterInputPin::CBaseSplitterInputPin(LPCWSTR pName, CBaseSplitterFilter* pFilter, CCritSec* pLock, HRESULT* phr)
-	: CBasePin(pName, pFilter, pLock, phr, L"Input", PINDIR_INPUT)
+CBaseSplitterInputPin::CBaseSplitterInputPin(const LPCWSTR pName, CBaseSplitterFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr)
+	: CBasePin{pName, pFilter, pLock, phr, L"Input", PINDIR_INPUT}
 {
 }
 
@@ -36,8 +36,7 @@ CBaseSplitterInputPin::~CBaseSplitterInputPin()
 {
 }
 
-HRESULT CBaseSplitterInputPin::GetAsyncReader(IAsyncReader** ppAsyncReader)
-{
+[[nodiscard]] HRESULT CBaseSplitterInputPin::GetAsyncReader(IAsyncReader** const ppAsyncReader) const {
 	CheckPointer(ppAsyncReader, E_POINTER);
 	*ppAsyncReader = nullptr;
 	CheckPointer(m_pAsyncReader, VFW_E_NOT_CONNECTED);
@@ -45,21 +44,18 @@ HRESULT CBaseSplitterInputPin::GetAsyncReader(IAsyncReader** ppAsyncReader)
 	return S_OK;
 }
 
-STDMETHODIMP CBaseSplitterInputPin::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterInputPin::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	CheckPointer(ppv, E_POINTER);
 
 	return
 		__super::NonDelegatingQueryInterface(riid, ppv);
 }
 
-HRESULT CBaseSplitterInputPin::CheckMediaType(const CMediaType* pmt)
-{
+[[nodiscard]] HRESULT CBaseSplitterInputPin::CheckMediaType([[maybe_unused]] const CMediaType* const pmt) {
 	return S_OK;
 }
 
-HRESULT CBaseSplitterInputPin::CheckConnect(IPin* pPin)
-{
+[[nodiscard]] HRESULT CBaseSplitterInputPin::CheckConnect(IPin* const pPin){
 	HRESULT hr;
 	if (FAILED(hr = __super::CheckConnect(pPin))) {
 		return hr;
@@ -68,8 +64,7 @@ HRESULT CBaseSplitterInputPin::CheckConnect(IPin* pPin)
 	return CComQIPtr<IAsyncReader>(pPin) ? S_OK : E_NOINTERFACE;
 }
 
-HRESULT CBaseSplitterInputPin::BreakConnect()
-{
+[[nodiscard]] HRESULT CBaseSplitterInputPin::BreakConnect() {
 	HRESULT hr;
 
 	if (FAILED(hr = __super::BreakConnect())) {
@@ -85,8 +80,7 @@ HRESULT CBaseSplitterInputPin::BreakConnect()
 	return S_OK;
 }
 
-HRESULT CBaseSplitterInputPin::CompleteConnect(IPin* pPin)
-{
+[[nodiscard]] HRESULT CBaseSplitterInputPin::CompleteConnect(IPin* const pPin){
 	HRESULT hr;
 
 	if (FAILED(hr = __super::CompleteConnect(pPin))) {
@@ -104,12 +98,10 @@ HRESULT CBaseSplitterInputPin::CompleteConnect(IPin* pPin)
 	return S_OK;
 }
 
-STDMETHODIMP CBaseSplitterInputPin::BeginFlush()
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterInputPin::BeginFlush() {
 	return E_UNEXPECTED;
 }
 
-STDMETHODIMP CBaseSplitterInputPin::EndFlush()
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterInputPin::EndFlush() {
 	return E_UNEXPECTED;
 }

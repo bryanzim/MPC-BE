@@ -19,16 +19,18 @@
  */
 
 #include "stdafx.h"
+#include <cstddef>
+
 #include "HTTPAsync.h"
 #include "Log.h"
 #include "text.h"
 #include <ExtLib/zlib/zlib.h>
 
-void CALLBACK CHTTPAsync::Callback(_In_ HINTERNET hInternet,
-								   __in_opt DWORD_PTR dwContext,
-								   __in DWORD dwInternetStatus,
-								   __in_opt LPVOID lpvStatusInformation,
-								   __in DWORD dwStatusInformationLength)
+void CALLBACK CHTTPAsync::Callback([[maybe_unused]] _In_ const HINTERNET hInternet,
+								   __in const DWORD_PTR dwContext,
+								   __in const DWORD dwInternetStatus,
+								   __in_opt const LPVOID lpvStatusInformation,
+								   __in const DWORD dwStatusInformationLength)
 {
 	if (dwInternetStatus == INTERNET_STATUS_HANDLE_CLOSING) {
 		// there is no point in processing further.
@@ -39,8 +41,8 @@ void CALLBACK CHTTPAsync::Callback(_In_ HINTERNET hInternet,
 		return;
 	}
 
-	auto pHTTPAsync   = reinterpret_cast<CHTTPAsync*>(dwContext);
-	auto pAsyncResult = reinterpret_cast<INTERNET_ASYNC_RESULT*>(lpvStatusInformation);
+	const auto pHTTPAsync{ reinterpret_cast<CHTTPAsync*>(dwContext) };
+	const auto pAsyncResult{ reinterpret_cast<INTERNET_ASYNC_RESULT*>(lpvStatusInformation) };
 
 	if (pHTTPAsync->m_bClosing) {
 		return;
@@ -50,7 +52,7 @@ void CALLBACK CHTTPAsync::Callback(_In_ HINTERNET hInternet,
 		case Context::CONTEXT_CONNECT:
 			if (dwInternetStatus == INTERNET_STATUS_HANDLE_CREATED) {
 				pHTTPAsync->m_hConnect = reinterpret_cast<HINTERNET>(pAsyncResult->dwResult);
-				SetEvent(pHTTPAsync->m_hConnectedEvent);
+				::SetEvent(pHTTPAsync->m_hConnectedEvent);
 			}
 			break;
 		case Context::CONTEXT_REQUEST:
@@ -59,11 +61,11 @@ void CALLBACK CHTTPAsync::Callback(_In_ HINTERNET hInternet,
 					case INTERNET_STATUS_HANDLE_CREATED:
 						pHTTPAsync->m_hRequest = reinterpret_cast<HINTERNET>(pAsyncResult->dwResult);
 						pHTTPAsync->m_bRequestComplete = TRUE;
-						SetEvent(pHTTPAsync->m_hRequestOpenedEvent);
+						::SetEvent(pHTTPAsync->m_hRequestOpenedEvent);
 						break;
 					case INTERNET_STATUS_REQUEST_COMPLETE:
 						pHTTPAsync->m_bRequestComplete = TRUE;
-						SetEvent(pHTTPAsync->m_hRequestCompleteEvent);
+						::SetEvent(pHTTPAsync->m_hRequestCompleteEvent);
 						break;
 					case INTERNET_STATUS_REDIRECT:
 						pHTTPAsync->m_url_redirect_str.SetString(reinterpret_cast<LPCWSTR>(lpvStatusInformation), dwStatusInformationLength);
@@ -73,16 +75,15 @@ void CALLBACK CHTTPAsync::Callback(_In_ HINTERNET hInternet,
 	}
 }
 
-CStringA CHTTPAsync::QueryInfoStr(DWORD dwInfoLevel) const
-{
+[[nodiscard]] CStringA CHTTPAsync::QueryInfoStr(const DWORD dwInfoLevel) const   {
 	CheckPointer(m_hRequest, "");
 
 	CStringA queryInfo;
-	DWORD   dwLen = 0;
+	DWORD   dwLen{ 0U };
 	if (!HttpQueryInfoA(m_hRequest, dwInfoLevel, nullptr, &dwLen, nullptr) && dwLen) {
-		const DWORD dwError = GetLastError();
-		if (dwError == ERROR_INSUFFICIENT_BUFFER
-				&& HttpQueryInfoA(m_hRequest, dwInfoLevel, (LPVOID)queryInfo.GetBuffer(dwLen), &dwLen, nullptr)) {
+		const DWORD dwError{ static_cast<DWORD>(::GetLastError()) };
+		if ((dwError == ERROR_INSUFFICIENT_BUFFER)
+				&& (HttpQueryInfoA(m_hRequest, dwInfoLevel, reinterpret_cast<LPVOID>(const_cast<void*>(static_cast<const void*>(queryInfo.GetBuffer(dwLen)))), &dwLen, nullptr))) {
 			queryInfo.ReleaseBuffer(dwLen);
 		}
 	}
@@ -90,12 +91,11 @@ CStringA CHTTPAsync::QueryInfoStr(DWORD dwInfoLevel) const
 	return queryInfo;
 }
 
-DWORD CHTTPAsync::QueryInfoDword(DWORD dwInfoLevel) const
-{
+[[nodiscard]] DWORD CHTTPAsync::QueryInfoDword(const DWORD dwInfoLevel) const   {
 	CheckPointer(m_hRequest, 0);
 
-	DWORD dwStatusCode = 0;
-	DWORD dwStatusLen  = sizeof(dwStatusCode);
+	DWORD dwStatusCode{ 0U };
+	DWORD dwStatusLen{ static_cast<DWORD>(sizeof(dwStatusCode)) };
 	HttpQueryInfoW(m_hRequest, HTTP_QUERY_FLAG_NUMBER | dwInfoLevel, &dwStatusCode, &dwStatusLen, 0);
 
 	return dwStatusCode;
@@ -103,9 +103,9 @@ DWORD CHTTPAsync::QueryInfoDword(DWORD dwInfoLevel) const
 
 CHTTPAsync::CHTTPAsync()
 {
-	m_hConnectedEvent       = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-	m_hRequestOpenedEvent   = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-	m_hRequestCompleteEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+	m_hConnectedEvent       = ::CreateEventW(nullptr, FALSE, FALSE, nullptr);
+	m_hRequestOpenedEvent   = ::CreateEventW(nullptr, FALSE, FALSE, nullptr);
+	m_hRequestCompleteEvent = ::CreateEventW(nullptr, FALSE, FALSE, nullptr);
 }
 
 CHTTPAsync::~CHTTPAsync()
@@ -113,38 +113,38 @@ CHTTPAsync::~CHTTPAsync()
 	Close();
 
 	if (m_hConnectedEvent) {
-		CloseHandle(m_hConnectedEvent);
+		::CloseHandle(m_hConnectedEvent);
 	}
 	if (m_hRequestOpenedEvent) {
-		CloseHandle(m_hRequestOpenedEvent);
+		::CloseHandle(m_hRequestOpenedEvent);
 	}
 	if (m_hRequestCompleteEvent) {
-		CloseHandle(m_hRequestCompleteEvent);
+		::CloseHandle(m_hRequestCompleteEvent);
 	}
 }
 
-static CStringW FormatErrorMessage(DWORD dwError)
-{
+[[nodiscard]] static CStringW FormatErrorMessage(const DWORD dwError) {
+	DWORD errorCode{ dwError };
 	CStringW errMsg;
 
-	LPVOID lpMsgBuf = nullptr;
-	if (FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_IGNORE_INSERTS |
+	LPVOID lpMsgBuf{ nullptr };
+	if (::FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_IGNORE_INSERTS |
 					   FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_FROM_HMODULE,
-					   GetModuleHandleW(L"wininet"), dwError,
+					   ::GetModuleHandleW(L"wininet"), dwError,
 					   MAKELANGID(LANG_ENGLISH, SUBLANG_ENGLISH_US),
-					   (LPWSTR)&lpMsgBuf, 0, nullptr) > 0) {
-		errMsg = (LPWSTR)lpMsgBuf;
+					   reinterpret_cast<LPWSTR>(const_cast<void*>(static_cast<const void*>(&lpMsgBuf))), 0, nullptr) > 0) {
+		errMsg = reinterpret_cast<LPWSTR>(const_cast<void*>(static_cast<const void*>(lpMsgBuf)));
 		errMsg.TrimRight(L"\r\n");
-		LocalFree(lpMsgBuf);
+		::LocalFree(lpMsgBuf);
 	}
 
 	if (dwError == ERROR_INTERNET_EXTENDED_ERROR) {
 		CStringW internetInfo;
-		DWORD   dwLen = 0;
-		if (!InternetGetLastResponseInfoW(&dwError, nullptr, &dwLen) && dwLen) {
-			const DWORD dwLastError = GetLastError();
-			if (dwLastError == ERROR_INSUFFICIENT_BUFFER
-					&& InternetGetLastResponseInfoW(&dwError, internetInfo.GetBuffer(dwLen), &dwLen)) {
+		DWORD   dwLen{ 0U };
+		if (!InternetGetLastResponseInfoW(&errorCode, nullptr, &dwLen) && dwLen) {
+			const DWORD dwLastError{ static_cast<DWORD>(::GetLastError()) };
+			if ((dwLastError == ERROR_INSUFFICIENT_BUFFER)
+					&& InternetGetLastResponseInfoW(&errorCode, internetInfo.GetBuffer(dwLen), &dwLen)) {
 				internetInfo.ReleaseBuffer(dwLen);
 				if (!internetInfo.IsEmpty()) {
 					errMsg += L", " + internetInfo;
@@ -157,23 +157,22 @@ static CStringW FormatErrorMessage(DWORD dwError)
 	return errMsg;
 }
 
-#define SAFE_INTERNET_CLOSE_HANDLE(p) { if (p) { VERIFY(InternetCloseHandle(p)); (p) = nullptr; } }
+#define SAFE_INTERNET_CLOSE_HANDLE(p) { if (p) { VERIFY(::InternetCloseHandle(p)); (p) = nullptr; } }
 #define CheckLastError(lpszFunction, ret) \
 { \
-	const DWORD dwError = GetLastError(); \
+	const DWORD dwError{ ::GetLastError() }; \
 	if (dwError != ERROR_IO_PENDING) { \
 		DLog(L"CHTTPAsync() error : Function '%s' failed with error %d - '%s', line %i", lpszFunction, dwError, FormatErrorMessage(dwError).GetString(), __LINE__); \
 		return (ret); \
 	} \
 } \
 
-void CHTTPAsync::Close()
-{
+void CHTTPAsync::Close() {
 	m_bClosing = true;
 
-	ResetEvent(m_hConnectedEvent);
-	ResetEvent(m_hRequestOpenedEvent);
-	ResetEvent(m_hRequestCompleteEvent);
+	::ResetEvent(m_hConnectedEvent);
+	::ResetEvent(m_hRequestOpenedEvent);
+	::ResetEvent(m_hRequestCompleteEvent);
 
 	if (m_hInstance) {
 		InternetSetStatusCallbackW(m_hInstance, nullptr);
@@ -197,7 +196,7 @@ void CHTTPAsync::Close()
 	m_bRequestComplete = TRUE;
 }
 
-HRESULT CHTTPAsync::Connect(LPCWSTR lpszURL, DWORD dwTimeOut/* = INFINITE*/, LPCWSTR lpszCustomHeader/* = L""*/)
+HRESULT CHTTPAsync::Connect(const LPCWSTR lpszURL, const DWORD dwTimeOut/* = INFINITE*/, const LPCWSTR lpszCustomHeader/* = L""*/)
 {
 	m_url_redirect_str.Empty();
 
@@ -205,13 +204,13 @@ HRESULT CHTTPAsync::Connect(LPCWSTR lpszURL, DWORD dwTimeOut/* = INFINITE*/, LPC
 		Close();
 		m_bClosing = false;
 
-		auto url = !m_url_redirect_str.IsEmpty() ? m_url_redirect_str.GetString() : lpszURL;
+		const auto url{ !m_url_redirect_str.IsEmpty() ? m_url_redirect_str.GetString() : lpszURL };
 
 		CUrlParser urlParser;
 		if (!urlParser.Parse(url)) {
 			return E_INVALIDARG;
 		}
-		if (urlParser.GetScheme() != INTERNET_SCHEME_HTTP && urlParser.GetScheme() != INTERNET_SCHEME_HTTPS) {
+		if ((urlParser.GetScheme() != INTERNET_SCHEME_HTTP) && (urlParser.GetScheme() != INTERNET_SCHEME_HTTPS)) {
 			return E_FAIL;
 		}
 
@@ -229,22 +228,22 @@ HRESULT CHTTPAsync::Connect(LPCWSTR lpszURL, DWORD dwTimeOut/* = INFINITE*/, LPC
 									INTERNET_FLAG_ASYNC);
 		CheckPointer(m_hInstance, E_FAIL);
 
-		if (InternetSetStatusCallbackW(m_hInstance, (INTERNET_STATUS_CALLBACK)&Callback) == INTERNET_INVALID_STATUS_CALLBACK) {
+		if (InternetSetStatusCallbackW(m_hInstance, reinterpret_cast<INTERNET_STATUS_CALLBACK>(&Callback)) == INTERNET_INVALID_STATUS_CALLBACK) {
 			return E_FAIL;
 		}
 
-		static bool bSetMaxConnections = false;
+		static bool bSetMaxConnections{ false };
 		if (!bSetMaxConnections) {
 			bSetMaxConnections = true;
 
-			DWORD value = 0;
-			DWORD size = sizeof(DWORD);
-			if (InternetQueryOptionW(nullptr, INTERNET_OPTION_MAX_CONNS_PER_SERVER, &value, &size) && value < 10) {
+			DWORD value{ 0U };
+			DWORD size{ static_cast<DWORD>(sizeof(DWORD)) };
+			if (InternetQueryOptionW(nullptr, INTERNET_OPTION_MAX_CONNS_PER_SERVER, &value, &size) && (value < 10)) {
 				value = 10;
 				InternetSetOptionW(nullptr, INTERNET_OPTION_MAX_CONNS_PER_SERVER, &value, size);
 			}
 
-			if (InternetQueryOptionW(nullptr, INTERNET_OPTION_MAX_CONNS_PER_1_0_SERVER, &value, &size) && value < 10) {
+			if (InternetQueryOptionW(nullptr, INTERNET_OPTION_MAX_CONNS_PER_1_0_SERVER, &value, &size) && (value < 10)) {
 				value = 10;
 				InternetSetOptionW(nullptr, INTERNET_OPTION_MAX_CONNS_PER_1_0_SERVER, &value, size);
 			}
@@ -259,20 +258,20 @@ HRESULT CHTTPAsync::Connect(LPCWSTR lpszURL, DWORD dwTimeOut/* = INFINITE*/, LPC
 									  urlParser.GetPassword(),
 									  INTERNET_SERVICE_HTTP,
 									  INTERNET_FLAG_KEEP_CONNECTION | INTERNET_FLAG_NO_CACHE_WRITE,
-									  (DWORD_PTR)this);
+									  reinterpret_cast<DWORD_PTR>(this));
 		if (m_hConnect == nullptr) {
 			CheckLastError(L"InternetConnectW()", E_FAIL);
 
-			if (WaitForSingleObject(m_hConnectedEvent, dwTimeOut) == WAIT_TIMEOUT) {
+			if (::WaitForSingleObject(m_hConnectedEvent, dwTimeOut) == WAIT_TIMEOUT) {
 				return E_FAIL;
 			}
 		}
 
 		CheckPointer(m_hConnect, E_FAIL);
 
-		auto hr = SendRequest(lpszCustomHeader, dwTimeOut, true);
+		const auto hr{ SendRequest(lpszCustomHeader, dwTimeOut, true) };
 		if (hr != S_OK) {
-			if (hr == E_CHANGED_STATE && !m_url_redirect_str.IsEmpty()) {
+			if ((hr == E_CHANGED_STATE) && !m_url_redirect_str.IsEmpty()) {
 				continue;
 			}
 
@@ -289,7 +288,7 @@ HRESULT CHTTPAsync::Connect(LPCWSTR lpszURL, DWORD dwTimeOut/* = INFINITE*/, LPC
 #endif
 
 	m_contentType = QueryInfoStr(HTTP_QUERY_CONTENT_TYPE).MakeLower();
-	if (int k = m_contentType.Find(";"); k >= 0) {
+	if (int k{ m_contentType.Find(";") }; k >= 0) {
 		m_contentType.Truncate(k); // discard ";codecs=" and other stuff
 	}
 	m_contentEncoding = QueryInfoStr(HTTP_QUERY_CONTENT_ENCODING).MakeLower();
@@ -297,10 +296,10 @@ HRESULT CHTTPAsync::Connect(LPCWSTR lpszURL, DWORD dwTimeOut/* = INFINITE*/, LPC
 
 	m_bIsCompressed = !m_contentEncoding.IsEmpty() && (StartsWith(m_contentEncoding, "gzip") || StartsWith(m_contentEncoding, "deflate"));
 
-	const CStringA queryInfo = QueryInfoStr(HTTP_QUERY_CONTENT_LENGTH);
+	const CStringA queryInfo{ QueryInfoStr(HTTP_QUERY_CONTENT_LENGTH) };
 	if (!queryInfo.IsEmpty()) {
-		UINT64 val = 0;
-		if (1 == sscanf_s(queryInfo, "%I64u", &val)) {
+		UINT64 val{ 0U };
+		if (1 == ::sscanf_s(queryInfo, "%I64u", &val)) {
 			m_lenght = val;
 		}
 	}
@@ -318,7 +317,7 @@ HRESULT CHTTPAsync::Connect(LPCWSTR lpszURL, DWORD dwTimeOut/* = INFINITE*/, LPC
 	return S_OK;
 }
 
-HRESULT CHTTPAsync::SendRequest(LPCWSTR lpszCustomHeader/* = L""*/, DWORD dwTimeOut/* = INFINITE*/, bool bNoAutoRedirect/* = false*/)
+HRESULT CHTTPAsync::SendRequest(const LPCWSTR lpszCustomHeader/* = L""*/, const DWORD dwTimeOut/* = INFINITE*/, const bool bNoAutoRedirect/* = false*/)
 {
 	CheckPointer(m_hConnect, E_FAIL);
 
@@ -330,14 +329,14 @@ HRESULT CHTTPAsync::SendRequest(LPCWSTR lpszCustomHeader/* = L""*/, DWORD dwTime
 	}
 
 	for (;;) {
-		ResetEvent(m_hRequestOpenedEvent);
-		ResetEvent(m_hRequestCompleteEvent);
+		::ResetEvent(m_hRequestOpenedEvent);
+		::ResetEvent(m_hRequestCompleteEvent);
 
 		SAFE_INTERNET_CLOSE_HANDLE(m_hRequest);
 
 		m_context = Context::CONTEXT_REQUEST;
 
-		DWORD dwFlags = INTERNET_FLAG_RELOAD | INTERNET_FLAG_NO_CACHE_WRITE | INTERNET_FLAG_KEEP_CONNECTION;
+		DWORD dwFlags{ static_cast<DWORD>(INTERNET_FLAG_RELOAD | INTERNET_FLAG_NO_CACHE_WRITE | INTERNET_FLAG_KEEP_CONNECTION) };
 		if (bNoAutoRedirect) {
 			dwFlags |= INTERNET_FLAG_NO_AUTO_REDIRECT;
 		}
@@ -352,11 +351,11 @@ HRESULT CHTTPAsync::SendRequest(LPCWSTR lpszCustomHeader/* = L""*/, DWORD dwTime
 									  nullptr,
 									  nullptr,
 									  dwFlags,
-									  (DWORD_PTR)this);
+									  reinterpret_cast<DWORD_PTR>(this));
 		if (m_hRequest == nullptr) {
 			CheckLastError(L"HttpOpenRequestW()", E_FAIL);
 
-			if (WaitForSingleObject(m_hRequestOpenedEvent, dwTimeOut) == WAIT_TIMEOUT) {
+			if (::WaitForSingleObject(m_hRequestOpenedEvent, dwTimeOut) == WAIT_TIMEOUT) {
 				DLog(L"CHTTPAsync::SendRequest() : HttpOpenRequestW() - %u ms time out reached, exit", dwTimeOut);
 				m_bRequestComplete = FALSE;
 				return E_FAIL;
@@ -365,9 +364,9 @@ HRESULT CHTTPAsync::SendRequest(LPCWSTR lpszCustomHeader/* = L""*/, DWORD dwTime
 
 		CheckPointer(m_hRequest, E_FAIL);
 
-		bool bNewRequestPath = false;
+		bool bNewRequestPath{ false };
 
-		CStringW lpszHeaders = L"Accept: */*\r\n";
+		CStringW lpszHeaders{ L"Accept: */*\r\n" };
 		lpszHeaders += lpszCustomHeader;
 		for (;;) {
 			if (!HttpSendRequestW(m_hRequest,
@@ -377,32 +376,32 @@ HRESULT CHTTPAsync::SendRequest(LPCWSTR lpszCustomHeader/* = L""*/, DWORD dwTime
 								  0)) {
 				CheckLastError(L"HttpSendRequestW()", E_FAIL);
 
-				if (WaitForSingleObject(m_hRequestCompleteEvent, dwTimeOut) == WAIT_TIMEOUT) {
+				if (::WaitForSingleObject(m_hRequestCompleteEvent, dwTimeOut) == WAIT_TIMEOUT) {
 					DLog(L"CHTTPAsync::SendRequest() : HttpSendRequestW() - %u ms time out reached, exit", dwTimeOut);
 					m_bRequestComplete = FALSE;
 					return S_FALSE;
 				}
 			}
 
-			const DWORD dwStatusCode = QueryInfoDword(HTTP_QUERY_STATUS_CODE);
-			if (dwStatusCode == HTTP_STATUS_PROXY_AUTH_REQ || dwStatusCode == HTTP_STATUS_DENIED) {
+			const DWORD dwStatusCode{ static_cast<DWORD>(QueryInfoDword(HTTP_QUERY_STATUS_CODE)) };
+			if ((dwStatusCode == HTTP_STATUS_PROXY_AUTH_REQ) || (dwStatusCode == HTTP_STATUS_DENIED)) {
 				dwFlags = FLAGS_ERROR_UI_FILTER_FOR_ERRORS | FLAGS_ERROR_UI_FLAGS_CHANGE_OPTIONS | FLAGS_ERROR_UI_FLAGS_GENERATE_DATA;
-				const DWORD ret = InternetErrorDlg(GetDesktopWindow(),
+				const DWORD ret { InternetErrorDlg(GetDesktopWindow(),
 												   m_hRequest,
 												   ERROR_INTERNET_INCORRECT_PASSWORD,
 												   dwFlags,
-												   nullptr);
+												   nullptr)};
 				if (ret == ERROR_INTERNET_FORCE_RETRY) {
 					continue;
 				}
 
 				return E_FAIL;
-			} else if (dwStatusCode != HTTP_STATUS_OK && dwStatusCode != HTTP_STATUS_PARTIAL_CONTENT) {
-				if (dwStatusCode == HTTP_STATUS_MOVED
-						|| dwStatusCode == HTTP_STATUS_REDIRECT
-						|| dwStatusCode == HTTP_STATUS_REDIRECT_METHOD
-						|| dwStatusCode == HTTP_STATUS_REDIRECT_KEEP_VERB
-						|| dwStatusCode == HTTP_STATUS_PERMANENT_REDIRECT) {
+			} else if ((dwStatusCode != HTTP_STATUS_OK) && (dwStatusCode != HTTP_STATUS_PARTIAL_CONTENT)) {
+				if ((dwStatusCode == HTTP_STATUS_MOVED)
+						|| (dwStatusCode == HTTP_STATUS_REDIRECT)
+						|| (dwStatusCode == HTTP_STATUS_REDIRECT_METHOD)
+						|| (dwStatusCode == HTTP_STATUS_REDIRECT_KEEP_VERB)
+						|| (dwStatusCode == HTTP_STATUS_PERMANENT_REDIRECT)) {
 					m_url_redirect_str = QueryInfoStr(HTTP_QUERY_LOCATION);
 					if (!m_url_redirect_str.IsEmpty()) {
 						CUrlParser urlParser(m_url_redirect_str.GetString());
@@ -434,8 +433,7 @@ HRESULT CHTTPAsync::SendRequest(LPCWSTR lpszCustomHeader/* = L""*/, DWORD dwTime
 	return S_OK;
 }
 
-HRESULT CHTTPAsync::ReadInternal(PBYTE pBuffer, DWORD dwSizeToRead, DWORD& dwSizeRead, DWORD dwTimeOut)
-{
+[[nodiscard]] HRESULT CHTTPAsync::ReadInternal(const PBYTE pBuffer, const DWORD dwSizeToRead, DWORD& dwSizeRead, const DWORD dwTimeOut) {
 	CheckPointer(m_hRequest, E_FAIL);
 
 	std::unique_lock<std::mutex> lock(m_mutexRequest);
@@ -447,21 +445,21 @@ HRESULT CHTTPAsync::ReadInternal(PBYTE pBuffer, DWORD dwSizeToRead, DWORD& dwSiz
 
 	m_context = Context::CONTEXT_REQUEST;
 
-	DWORD _dwSizeRead = 0;
-	DWORD _dwSizeToRead = dwSizeToRead;
+	DWORD _dwSizeRead{ 0U };
+	DWORD _dwSizeToRead{ static_cast<DWORD>(dwSizeToRead) };
 
 	while (_dwSizeToRead) {
-		INTERNET_BUFFERS InetBuff = { sizeof(InetBuff) };
+		INTERNET_BUFFERS InetBuff { sizeof(InetBuff) };
 		InetBuff.lpvBuffer = &pBuffer[_dwSizeRead];
 		InetBuff.dwBufferLength = _dwSizeToRead;
 
 		if (!InternetReadFileExW(m_hRequest,
 			&InetBuff,
 			IRF_ASYNC,
-			(DWORD_PTR)this)) {
+			reinterpret_cast<DWORD_PTR>(this))) {
 			CheckLastError(L"InternetReadFileExW()", E_FAIL);
 
-			if (WaitForSingleObject(m_hRequestCompleteEvent, dwTimeOut) == WAIT_TIMEOUT) {
+			if (::WaitForSingleObject(m_hRequestCompleteEvent, dwTimeOut) == WAIT_TIMEOUT) {
 				DLog(L"CHTTPAsync::ReadInternal() : InternetReadFileExW() - %u ms time out reached, exit", dwTimeOut);
 				m_bRequestComplete = FALSE;
 				return E_FAIL;
@@ -481,16 +479,16 @@ HRESULT CHTTPAsync::ReadInternal(PBYTE pBuffer, DWORD dwSizeToRead, DWORD& dwSiz
 	return _dwSizeRead ? S_OK : S_FALSE;
 }
 
-HRESULT CHTTPAsync::Read(PBYTE pBuffer, DWORD dwSizeToRead, DWORD& dwSizeRead, DWORD dwTimeOut/* = INFINITE*/)
+HRESULT CHTTPAsync::Read(const PBYTE pBuffer, const DWORD dwSizeToRead, DWORD& dwSizeRead, const DWORD dwTimeOut/* = INFINITE*/)
 {
 	dwSizeRead = 0;
 
 	if (m_http_chunk.use) {
-		HRESULT hr = S_OK;
-		auto begin = pBuffer;
-		DWORD sizeRead = 0;
+		HRESULT hr{ static_cast<HRESULT>(S_OK) };
+		auto begin{ pBuffer };
+		DWORD sizeRead{ 0U };
 		for (;;) {
-			auto size = std::min<DWORD>(dwSizeToRead - dwSizeRead, m_http_chunk.end - m_http_chunk.read);
+			const auto size{ std::min<DWORD>(dwSizeToRead - dwSizeRead, m_http_chunk.end - m_http_chunk.read) };
 			hr = ReadInternal(begin, size, sizeRead, dwTimeOut);
 			if (hr != S_OK) {
 				break;
@@ -499,7 +497,7 @@ HRESULT CHTTPAsync::Read(PBYTE pBuffer, DWORD dwSizeToRead, DWORD& dwSizeRead, D
 			dwSizeRead += sizeRead;
 			m_http_chunk.read += sizeRead;
 
-			if (m_http_chunk.read == m_http_chunk.end && m_lenght > m_http_chunk.end) {
+			if ((m_http_chunk.read == m_http_chunk.end) && (m_lenght > m_http_chunk.end)) {
 				hr = Seek(m_http_chunk.end);
 				if (hr != S_OK) {
 					break;
@@ -520,9 +518,8 @@ HRESULT CHTTPAsync::Read(PBYTE pBuffer, DWORD dwSizeToRead, DWORD& dwSizeRead, D
 	}
 }
 
-HRESULT CHTTPAsync::SeekInternal(UINT64 position)
-{
-	if (!m_lenght || position > m_lenght) {
+[[nodiscard]] HRESULT CHTTPAsync::SeekInternal(const UINT64 position) {
+	if (!m_lenght || (position > m_lenght)) {
 		return E_FAIL;
 	}
 
@@ -530,13 +527,12 @@ HRESULT CHTTPAsync::SeekInternal(UINT64 position)
 	return SendRequest(customHeader);
 }
 
-HRESULT CHTTPAsync::RangeInternal(UINT64 start, UINT64 end)
-{
+[[nodiscard]] HRESULT CHTTPAsync::RangeInternal(const UINT64 start, const UINT64 end) {
 	if (start >= end) {
 		return E_FAIL;
 	}
 
-	if (!m_lenght || end > m_lenght) {
+	if (!m_lenght || (end > m_lenght)) {
 		return E_FAIL;
 	}
 
@@ -544,8 +540,7 @@ HRESULT CHTTPAsync::RangeInternal(UINT64 start, UINT64 end)
 	return SendRequest(customHeader);
 }
 
-HRESULT CHTTPAsync::Seek(UINT64 position)
-{
+[[nodiscard]] HRESULT CHTTPAsync::Seek(const UINT64 position) {
 	if (m_http_chunk.use) {
 		m_http_chunk.size = std::min(m_lenght - position, googlemedia_maximum_chunk_size);
 		m_http_chunk.start = m_http_chunk.read = position;
@@ -557,7 +552,7 @@ HRESULT CHTTPAsync::Seek(UINT64 position)
 	}
 }
 
-constexpr size_t decompressBlockSize = 1024;
+constexpr std::size_t decompressBlockSize{ 1024U };
 bool CHTTPAsync::GetUncompressed(std::vector<BYTE>& buffer)
 {
 	if (!m_bIsCompressed) {
@@ -570,14 +565,14 @@ bool CHTTPAsync::GetUncompressed(std::vector<BYTE>& buffer)
 
 	buffer.clear();
 
-	int ret = {};
-	z_stream stream = {};
+	int ret{};
+	z_stream stream{};
 	if ((ret = inflateInit2(&stream, 32 + 15)) != Z_OK) {
 		return false;
 	}
 
 	std::vector<BYTE> compressedData(m_lenght);
-	DWORD dwSizeRead = 0;
+	DWORD dwSizeRead{ 0U };
 	if (Read(compressedData.data(), m_lenght, dwSizeRead) != S_OK) {
 		inflateEnd(&stream);
 		return false;
@@ -586,63 +581,39 @@ bool CHTTPAsync::GetUncompressed(std::vector<BYTE>& buffer)
 	stream.next_in = compressedData.data();
 	stream.avail_in = static_cast<uInt>(compressedData.size());
 
-	size_t n = 0;
+	std::size_t n{ 0U };
 	do {
 		buffer.resize(++n * decompressBlockSize);
-		auto dst = buffer.data();
+		auto dst{ buffer.data() };
 		stream.next_out = &dst[(n - 1) * decompressBlockSize];
 		stream.avail_out = decompressBlockSize;
-		if ((ret = inflate(&stream, Z_NO_FLUSH)) != Z_OK && ret != Z_STREAM_END) {
+		if (((ret = inflate(&stream, Z_NO_FLUSH)) != Z_OK) && (ret != Z_STREAM_END)) {
 			buffer.clear();
 			break;
 		}
-	} while (stream.avail_out == 0 && stream.avail_in != 0 && ret != Z_STREAM_END);
+	} while ((stream.avail_out == 0) && (stream.avail_in != 0) && (ret != Z_STREAM_END));
 
 	inflateEnd(&stream);
 
 	if (!buffer.empty()) {
-		buffer.resize(static_cast<size_t>(stream.total_out));
+		buffer.resize(static_cast<std::size_t>(stream.total_out));
 	}
 
 	return !buffer.empty();
 }
 
-const CStringA& CHTTPAsync::GetHeader() const
-{
+[[nodiscard]] const CStringA& CHTTPAsync::GetHeader() const noexcept {
 	return m_header;
 }
 
-const CStringA& CHTTPAsync::GetContentType() const
-{
+[[nodiscard]] const CStringA& CHTTPAsync::GetContentType() const noexcept {
 	return m_contentType;
 }
 
-const CStringA& CHTTPAsync::GetContentEncoding() const
-{
+[[nodiscard]] const CStringA& CHTTPAsync::GetContentEncoding() const noexcept {
 	return m_contentEncoding;
 }
 
-const bool CHTTPAsync::IsSupportsRanges() const
-{
-	return m_bSupportsRanges;
-}
-
-const bool CHTTPAsync::IsGoogleMedia() const
-{
-	return m_bIsGoogleMedia;
-}
-
-const bool CHTTPAsync::IsCompressed() const
-{
-	return m_bIsCompressed;
-}
-
-UINT64 CHTTPAsync::GetLenght() const
-{
-	return m_lenght;
-}
-
-const CStringW& CHTTPAsync::GetRedirectURL() const
-{
+[[nodiscard]] const CStringW& CHTTPAsync::GetRedirectURL() const noexcept {
 	return m_url_redirect_str;
 }

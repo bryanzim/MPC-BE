@@ -19,6 +19,8 @@
  */
 
 #include "stdafx.h"
+#include <cstring>
+
 #include <array>
 #include "DSUtil/GolombBuffer.h"
 #include "HdmvSub.h"
@@ -26,20 +28,20 @@
 #include "SubtitleHelpers.h"
 #include "RenderedHdmvSubtitle.h"
 
-CRenderedHdmvSubtitle::CRenderedHdmvSubtitle(CCritSec* pLock, SUBTITLE_TYPE nType, const CString& name, LCID lcid)
-	: CSubPicProviderImpl(pLock)
-	, m_name(name)
-	, m_lcid(lcid)
-	, m_nType(nType)
+CRenderedHdmvSubtitle::CRenderedHdmvSubtitle(CCritSec* const pLock, const SUBTITLE_TYPE nType, const CString& name, const LCID lcid)
+	: CSubPicProviderImpl{pLock}
+	, m_name{name}
+	, m_lcid{lcid}
+	, m_nType{nType}
 {
 	switch (m_nType) {
 		case ST_DVB :
 			m_pSub = DNew CDVBSub();
-			if (name.IsEmpty() || (name == L"Unknown")) m_name = L"DVB";
+			if (name.IsEmpty() || (name == L"Unknown")) { m_name = L"DVB"; }
 			break;
 		case ST_HDMV :
 			m_pSub = DNew CHdmvSub();
-			if (name.IsEmpty() || (name == L"Unknown")) m_name = L"PGS";
+			if (name.IsEmpty() || (name == L"Unknown")) { m_name = L"PGS"; }
 			break;
 		default :
 			ASSERT(FALSE);
@@ -47,17 +49,17 @@ CRenderedHdmvSubtitle::CRenderedHdmvSubtitle(CCritSec* pLock, SUBTITLE_TYPE nTyp
 	}
 
 	if (m_pSub) {
-		auto bForced = (CString(name).MakeLower().Find(L"forced") >= 0);
+		const auto bForced{ (CString(name).MakeLower().Find(L"forced") >= 0) };
 		m_pSub->SetForced(bForced);
 	}
 }
 
-CRenderedHdmvSubtitle::CRenderedHdmvSubtitle(CCritSec* pLock)
-	: CSubPicProviderImpl(pLock)
-	, m_lcid(0)
-	, m_nType(ST_HDMV)
-	, m_pSub(nullptr)
-	, m_bLoadFromFile(true)
+CRenderedHdmvSubtitle::CRenderedHdmvSubtitle(CCritSec* const pLock)
+	: CSubPicProviderImpl{pLock}
+	, m_lcid{0}
+	, m_nType{ST_HDMV}
+	, m_pSub{nullptr}
+	, m_bLoadFromFile{true}
 {
 }
 
@@ -71,10 +73,9 @@ CRenderedHdmvSubtitle::~CRenderedHdmvSubtitle(void)
 	SAFE_DELETE(m_pSub);
 }
 
-STDMETHODIMP CRenderedHdmvSubtitle::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CRenderedHdmvSubtitle::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	CheckPointer(ppv, E_POINTER);
-	*ppv = NULL;
+	*ppv = nullptr;
 
 	return
 		QI(IPersist)
@@ -85,44 +86,43 @@ STDMETHODIMP CRenderedHdmvSubtitle::NonDelegatingQueryInterface(REFIID riid, voi
 
 // ISubPicProvider
 
-STDMETHODIMP_(POSITION) CRenderedHdmvSubtitle::GetStartPosition(REFERENCE_TIME rt, double fps, bool CleanOld)
+STDMETHODIMP_(POSITION) CRenderedHdmvSubtitle::GetStartPosition(const REFERENCE_TIME rt, const double fps, const bool CleanOld)
 {
 	CAutoLock cAutoLock(&m_csCritSec);
 
 	return m_pSub->GetStartPosition(rt, fps, CleanOld);
 }
 
-STDMETHODIMP_(POSITION) CRenderedHdmvSubtitle::GetNext(POSITION pos)
+STDMETHODIMP_(POSITION) CRenderedHdmvSubtitle::GetNext(const POSITION pos)
 {
 	CAutoLock cAutoLock(&m_csCritSec);
 
 	return m_pSub->GetNext (pos);
 }
 
-STDMETHODIMP_(REFERENCE_TIME) CRenderedHdmvSubtitle::GetStart(POSITION pos, double fps)
+STDMETHODIMP_(REFERENCE_TIME) CRenderedHdmvSubtitle::GetStart(const POSITION pos, [[maybe_unused]] const double fps)
 {
 	CAutoLock cAutoLock(&m_csCritSec);
 
 	return m_pSub->GetStart(pos);
 }
 
-STDMETHODIMP_(REFERENCE_TIME) CRenderedHdmvSubtitle::GetStop(POSITION pos, double fps)
+STDMETHODIMP_(REFERENCE_TIME) CRenderedHdmvSubtitle::GetStop(const POSITION pos, [[maybe_unused]] const double fps)
 {
 	CAutoLock cAutoLock(&m_csCritSec);
 
 	return m_pSub->GetStop(pos);
 }
 
-STDMETHODIMP_(bool) CRenderedHdmvSubtitle::IsAnimated(POSITION pos)
+STDMETHODIMP_(bool) CRenderedHdmvSubtitle::IsAnimated([[maybe_unused]] const POSITION pos)
 {
 	return false;
 }
 
-STDMETHODIMP CRenderedHdmvSubtitle::Render(SubPicDesc& spd, REFERENCE_TIME rt, double fps, RECT& bbox)
-{
+[[nodiscard]] STDMETHODIMP CRenderedHdmvSubtitle::Render(SubPicDesc& spd, const REFERENCE_TIME rt, [[maybe_unused]] const double fps, RECT& bbox) {
 	CAutoLock cAutoLock(&m_csCritSec);
 
-	const HRESULT hr = m_pSub->Render(spd, rt, bbox);
+	const HRESULT hr{ static_cast<HRESULT>(m_pSub->Render(spd, rt, bbox)) };
 
 	if (!m_bLoadFromFile) {
 		m_pSub->CleanOld(rt - 60*10000000i64); // Cleanup subtitles older than 1 minute ...
@@ -131,18 +131,16 @@ STDMETHODIMP CRenderedHdmvSubtitle::Render(SubPicDesc& spd, REFERENCE_TIME rt, d
 	return hr;
 }
 
-STDMETHODIMP CRenderedHdmvSubtitle::GetTextureSize(POSITION pos, SIZE& MaxTextureSize, SIZE& VideoSize, POINT& VideoTopLeft)
-{
+[[nodiscard]] STDMETHODIMP CRenderedHdmvSubtitle::GetTextureSize(const POSITION pos, SIZE& MaxTextureSize, SIZE& VideoSize, POINT& VideoTopLeft) {
 	CAutoLock cAutoLock(&m_csCritSec);
 
-	HRESULT hr = m_pSub->GetTextureSize(pos, MaxTextureSize, VideoSize, VideoTopLeft);
+	const HRESULT hr{ static_cast<HRESULT>(m_pSub->GetTextureSize(pos, MaxTextureSize, VideoSize, VideoTopLeft)) };
 	return hr;
 };
 
 // IPersist
 
-STDMETHODIMP CRenderedHdmvSubtitle::GetClassID(CLSID* pClassID)
-{
+[[nodiscard]] STDMETHODIMP CRenderedHdmvSubtitle::GetClassID(CLSID* const pClassID) {
 	return pClassID ? *pClassID = __uuidof(this), S_OK : E_POINTER;
 }
 
@@ -153,19 +151,18 @@ STDMETHODIMP_(int) CRenderedHdmvSubtitle::GetStreamCount()
 	return 1;
 }
 
-STDMETHODIMP CRenderedHdmvSubtitle::GetStreamInfo(int iStream, WCHAR** ppName, LCID* pLCID)
-{
+[[nodiscard]] STDMETHODIMP CRenderedHdmvSubtitle::GetStreamInfo(const int iStream, WCHAR** const ppName, LCID* const pLCID){
 	if (iStream != 0) {
 		return E_INVALIDARG;
 	}
 
 	if (ppName) {
-		*ppName = (WCHAR*)CoTaskMemAlloc((m_name.GetLength() + 1) * sizeof(WCHAR));
+		*ppName = reinterpret_cast<WCHAR*>(const_cast<void*>(static_cast<const void*>(::CoTaskMemAlloc((m_name.GetLength() + 1) * sizeof(WCHAR)))));
 		if (!(*ppName)) {
 			return E_OUTOFMEMORY;
 		}
 
-		wcscpy_s(*ppName, m_name.GetLength() + 1, CStringW(m_name));
+		::wcscpy_s(*ppName, m_name.GetLength() + 1, CStringW(m_name));
 	}
 
 	if (pLCID) {
@@ -180,34 +177,31 @@ STDMETHODIMP_(int) CRenderedHdmvSubtitle::GetStream()
 	return 0;
 }
 
-STDMETHODIMP CRenderedHdmvSubtitle::SetStream(int iStream)
-{
+[[nodiscard]] STDMETHODIMP CRenderedHdmvSubtitle::SetStream(const int iStream) {
 	return iStream == 0 ? S_OK : E_FAIL;
 }
 
-STDMETHODIMP CRenderedHdmvSubtitle::Reload()
-{
+[[nodiscard]] STDMETHODIMP CRenderedHdmvSubtitle::Reload() {
 	return S_OK;
 }
 
-STDMETHODIMP CRenderedHdmvSubtitle::SetSourceTargetInfo(LPCWSTR yuvMatrix, LPCWSTR inputRange, LPCWSTR outpuRange)
-{
-	ColorConvert::ConvertType convertType = ColorConvert::ConvertType::TV_2_TV;
+[[nodiscard]] STDMETHODIMP CRenderedHdmvSubtitle::SetSourceTargetInfo(const LPCWSTR yuvMatrix, const LPCWSTR inputRange, const LPCWSTR outpuRange) {
+	ColorConvert::ConvertType convertType{ ColorConvert::ConvertType::TV_2_TV };
 
 
-	if (wcscmp(inputRange, L"TV") == 0) {
-		if (wcscmp(outpuRange, L"TV") == 0) {
+	if (std::wcscmp(inputRange, L"TV") == 0) {
+		if (std::wcscmp(outpuRange, L"TV") == 0) {
 			convertType = ColorConvert::ConvertType::TV_2_TV;
 		}
-		else if (wcscmp(outpuRange, L"PC") == 0) {
+		else if (std::wcscmp(outpuRange, L"PC") == 0) {
 			convertType = ColorConvert::ConvertType::TV_2_PC;
 		}
 	}
-	else if (wcscmp(inputRange, L"PC") == 0) {
-		if (wcscmp(outpuRange, L"PC") == 0) {
+	else if (std::wcscmp(inputRange, L"PC") == 0) {
+		if (std::wcscmp(outpuRange, L"PC") == 0) {
 			convertType = ColorConvert::ConvertType::PC_2_PC;
 		}
-		else if (wcscmp(outpuRange, L"TV") == 0) {
+		else if (std::wcscmp(outpuRange, L"TV") == 0) {
 			convertType = ColorConvert::ConvertType::PC_2_TV;
 		}
 	}
@@ -215,37 +209,33 @@ STDMETHODIMP CRenderedHdmvSubtitle::SetSourceTargetInfo(LPCWSTR yuvMatrix, LPCWS
 	return m_pSub->SetConvertType(yuvMatrix, convertType);
 }
 
-HRESULT CRenderedHdmvSubtitle::ParseSample(BYTE* pData, long nLen, REFERENCE_TIME rtStart, REFERENCE_TIME rtStop)
-{
+[[nodiscard]] HRESULT CRenderedHdmvSubtitle::ParseSample(BYTE* const pData, const long nLen, const REFERENCE_TIME rtStart, const REFERENCE_TIME rtStop){
 	CAutoLock cAutoLock(&m_csCritSec);
 
-	HRESULT hr = m_pSub->ParseSample(pData, nLen, rtStart, rtStop);
+	const HRESULT hr{ static_cast<HRESULT>(m_pSub->ParseSample(pData, nLen, rtStart, rtStop)) };
 	return hr;
 }
 
-HRESULT CRenderedHdmvSubtitle::NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate)
-{
+[[nodiscard]] HRESULT CRenderedHdmvSubtitle::NewSegment([[maybe_unused]] const REFERENCE_TIME tStart, [[maybe_unused]] const REFERENCE_TIME tStop, [[maybe_unused]] const double dRate) {
 	CAutoLock cAutoLock(&m_csCritSec);
 
 	m_pSub->Reset();
 	return S_OK;
 }
 
-HRESULT CRenderedHdmvSubtitle::EndOfStream()
-{
+[[nodiscard]] HRESULT CRenderedHdmvSubtitle::EndOfStream() {
 	CAutoLock cAutoLock(&m_csCritSec);
 
 	return m_pSub->EndOfStream();
 }
 
-bool CRenderedHdmvSubtitle::Open(const CString& fn, const CString& name, const CString& videoName)
-{
+[[nodiscard]] bool CRenderedHdmvSubtitle::Open(const CString& fn, const CString& name, const CString& videoName) {
 	CFile f;
 	if (!f.Open(fn, CFile::modeRead | CFile::typeBinary | CFile::shareDenyNone)) {
 		return false;
 	}
 
-	WORD wSyncCode = 0;
+	WORD wSyncCode{ 0U };
 	f.Read(&wSyncCode, sizeof(wSyncCode));
 	if (_byteswap_ushort(wSyncCode) != PGS_SYNC_CODE) {
 		return false;
@@ -263,8 +253,7 @@ bool CRenderedHdmvSubtitle::Open(const CString& fn, const CString& name, const C
 	return true;
 }
 
-void CRenderedHdmvSubtitle::ParseFile(const CString& fn)
-{
+void CRenderedHdmvSubtitle::ParseFile(const CString& fn) {
 	CFile f;
 	if (!f.Open(fn, CFile::modeRead | CFile::typeBinary | CFile::shareDenyNone)) {
 		return;
@@ -272,31 +261,31 @@ void CRenderedHdmvSubtitle::ParseFile(const CString& fn)
 
 	// Header: Sync code | start time | stop time | segment type | segment size
 	std::array<BYTE, 2 + 2 * 4 + 1 + 2> header;
-	const unsigned nExtraSize = 1 + 2; // segment type + segment size
+	const unsigned nExtraSize{ static_cast<unsigned>(1U + 2) }; // segment type + segment size
 	std::vector<BYTE> segBuff;
 
-	while (!m_bStopParsing && f.Read(header.data(), header.size()) == header.size()) {
+	while (!m_bStopParsing && (f.Read(header.data(), header.size()) == header.size())) {
 		// Parse the header
-		CGolombBuffer headerBuffer(header.data(), (int)header.size());
+		CGolombBuffer headerBuffer(header.data(), static_cast<int>(header.size()));
 
-		if (WORD(headerBuffer.ReadShort()) != PGS_SYNC_CODE) {
+		if (static_cast<WORD>(headerBuffer.ReadShort()) != PGS_SYNC_CODE) {
 			break;
 		}
 
-		const REFERENCE_TIME rtStart = REFERENCE_TIME(headerBuffer.ReadDword()) * 1000 / 9;
-		const REFERENCE_TIME rtStop = REFERENCE_TIME(headerBuffer.ReadDword()) * 1000 / 9;
+		const REFERENCE_TIME rtStart{ static_cast<REFERENCE_TIME>(headerBuffer.ReadDword()) * 1000 / 9 };
+		const REFERENCE_TIME rtStop{ static_cast<REFERENCE_TIME>(headerBuffer.ReadDword()) * 1000 / 9 };
 		headerBuffer.ReadByte(); // segment type
-		const WORD wLenSegment = (WORD)headerBuffer.ReadShort();
+		const WORD wLenSegment{ static_cast<WORD>(headerBuffer.ReadShort()) };
 
 		// Leave some room to add the segment type and size
-		unsigned nLenData = nExtraSize + wLenSegment;
+		const unsigned nLenData{ static_cast<unsigned>(nExtraSize + wLenSegment) };
 		if (nLenData > segBuff.size()) {
 			segBuff.resize(nLenData);
 		}
-		memcpy(segBuff.data(), &header[header.size() - nExtraSize], nExtraSize);
+		std::memcpy(segBuff.data(), &header[header.size() - nExtraSize], nExtraSize);
 
 		// Read the segment
-		if (wLenSegment && f.Read(&segBuff[nExtraSize], wLenSegment) != wLenSegment) {
+		if (wLenSegment && (f.Read(&segBuff[nExtraSize], wLenSegment) != wLenSegment)) {
 			break;
 		}
 

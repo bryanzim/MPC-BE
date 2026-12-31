@@ -19,6 +19,10 @@
  */
 
 #include "stdafx.h"
+#include <cmath>
+#include <cstdint>
+#include <cstddef>
+
 #include "AudioHelper.h"
 #include "DSUtil/Utils.h"
 #include "Mixer.h"
@@ -32,8 +36,8 @@ extern "C" {
 #pragma warning(pop)
 
 CMixer::CMixer()
-	: m_in_avsf(AV_SAMPLE_FMT_NONE)
-	, m_out_avsf(AV_SAMPLE_FMT_NONE)
+	: m_in_avsf{AV_SAMPLE_FMT_NONE}
+	, m_out_avsf{AV_SAMPLE_FMT_NONE}
 {
 	// Allocate SWR Context
 	m_pSWRCxt = swr_alloc();
@@ -46,8 +50,7 @@ CMixer::~CMixer()
 	av_free(m_matrix_dbl); // If ptr is a NULL pointer, this function simply performs no actions.
 }
 
-bool CMixer::Init()
-{
+[[nodiscard]] bool CMixer::Init() {
 	if (sample_fmt_is_planar(m_out_sf)) {
 		DLog(L"CMixer::Init() : planar formats are not supported in the output.");
 		return false;
@@ -56,14 +59,14 @@ bool CMixer::Init()
 	m_Buffer1.SetSize(0);
 	m_Buffer2.SetSize(0);
 
-	m_in_avsf  = m_in_sf  == SAMPLE_FMT_S24 ? AV_SAMPLE_FMT_S32 : (AVSampleFormat)m_in_sf;
-	m_out_avsf = m_out_sf == SAMPLE_FMT_S24 ? AV_SAMPLE_FMT_S32 : (AVSampleFormat)m_out_sf;
+	m_in_avsf  = m_in_sf  == SAMPLE_FMT_S24 ? AV_SAMPLE_FMT_S32 : static_cast<AVSampleFormat>(m_in_sf);
+	m_out_avsf = m_out_sf == SAMPLE_FMT_S24 ? AV_SAMPLE_FMT_S32 : static_cast<AVSampleFormat>(m_out_sf);
 
 	av_freep(&m_matrix_dbl);
-	int ret = 0;
+	int ret{ 0 };
 
-	const AVChannelLayout in_ch_layout = { AV_CHANNEL_ORDER_NATIVE, m_in_channels, m_in_layout };
-	const AVChannelLayout out_ch_layout = { AV_CHANNEL_ORDER_NATIVE, m_out_channels, m_out_layout };
+	const AVChannelLayout in_ch_layout { AV_CHANNEL_ORDER_NATIVE, m_in_channels, m_in_layout };
+	const AVChannelLayout out_ch_layout { AV_CHANNEL_ORDER_NATIVE, m_out_channels, m_out_layout };
 
 	// Close SWR Context
 	swr_close(m_pSWRCxt);
@@ -80,16 +83,16 @@ bool CMixer::Init()
 	//av_opt_set_int(m_pSWRCxt,      "precision",       28,               0); // SOXR_VHQ
 
 	// Create Matrix
-	m_matrix_dbl = (double*)av_mallocz(m_in_channels * m_out_channels * sizeof(*m_matrix_dbl));
+	m_matrix_dbl = reinterpret_cast<double*>(const_cast<void*>(static_cast<const void*>(av_mallocz(m_in_channels * m_out_channels * sizeof(*m_matrix_dbl)))));
 
 	// special mode that adds empty channels to existing channels
-	if (m_dummy_channels && (m_out_layout & m_in_layout) == m_in_layout) {
-		int olayout = m_out_layout;
-		for (int j = 0; j < m_out_channels; j++) {
-			const int och = olayout & (-olayout);
-			int ilayout = m_in_layout;
-			for (int i = 0; i < m_in_channels; i++) {
-				const int ich = ilayout & (-ilayout);
+	if (m_dummy_channels && ((m_out_layout & m_in_layout) == m_in_layout)) {
+		int olayout{ static_cast<int>(m_out_layout) };
+		for (int j{ 0 }; j < m_out_channels; ++j) {
+			const int och{ static_cast<int>(olayout & (-olayout)) };
+			int ilayout{ static_cast<int>(m_in_layout) };
+			for (int i{ 0 }; i < m_in_channels; ++i) {
+				const int ich{ static_cast<int>(ilayout & (-ilayout)) };
 				m_matrix_dbl[j * m_in_channels + i] = (ich == och) ? 1.0 : 0.0;
 				ilayout &= ~ich;
 			}
@@ -97,8 +100,8 @@ bool CMixer::Init()
 		}
 	}
 	// expand mono to front left and front right channels
-	else if (m_in_layout == AV_CH_LAYOUT_MONO && m_out_layout & (AV_CH_FRONT_LEFT|AV_CH_FRONT_RIGHT)) {
-		int i = 0;
+	else if ((m_in_layout == AV_CH_LAYOUT_MONO) && m_out_layout & (AV_CH_FRONT_LEFT|AV_CH_FRONT_RIGHT)) {
+		int i{ 0 };
 		m_matrix_dbl[i++] = 1.0;
 		m_matrix_dbl[i++] = 1.0;
 		while (i < m_out_channels) {
@@ -106,9 +109,9 @@ bool CMixer::Init()
 		}
 	}
 	// expand stereo
-	else if (m_in_layout == AV_CH_LAYOUT_STEREO && m_out_channels >= 4
-			&& (m_out_layout & ~(AV_CH_FRONT_LEFT|AV_CH_FRONT_RIGHT|AV_CH_FRONT_CENTER|AV_CH_LOW_FREQUENCY|AV_CH_BACK_LEFT|AV_CH_BACK_RIGHT|AV_CH_SIDE_LEFT|AV_CH_SIDE_RIGHT)) == 0) {
-		int i = 0;
+	else if ((m_in_layout == AV_CH_LAYOUT_STEREO) && (m_out_channels >= 4)
+			&& ((m_out_layout & ~(AV_CH_FRONT_LEFT|AV_CH_FRONT_RIGHT|AV_CH_FRONT_CENTER|AV_CH_LOW_FREQUENCY|AV_CH_BACK_LEFT|AV_CH_BACK_RIGHT|AV_CH_SIDE_LEFT|AV_CH_SIDE_RIGHT)) == 0)) {
+		int i{ 0 };
 		if (m_out_layout & (AV_CH_FRONT_LEFT | AV_CH_FRONT_RIGHT)) {
 			m_matrix_dbl[i++] = 1.0;
 			m_matrix_dbl[i++] = 0.0;
@@ -138,13 +141,13 @@ bool CMixer::Init()
 	}
 	// no mixing
 	else if (m_in_layout == m_out_layout) {
-		for (int j = 0; j < m_out_channels; j++) {
-			for (int i = 0; i < m_in_channels; i++) {
+		for (int j{ 0 }; j < m_out_channels; ++j) {
+			for (int i{ 0 }; i < m_in_channels; ++i) {
 				m_matrix_dbl[j * m_in_channels + i] = (i == j) ? 1.0 : 0.0;
 			}
 		}
 
-		if (m_in_layout&AV_CH_FRONT_CENTER && m_center_level != 1.0) {
+		if (m_in_layout&AV_CH_FRONT_CENTER && (m_center_level != 1.0)) {
 			m_matrix_dbl[BitNum(m_in_layout, AV_CH_FRONT_CENTER) * (m_in_channels + 1)] *= m_center_level;
 		}
 
@@ -167,11 +170,11 @@ bool CMixer::Init()
 		}
 	}
 	else {
-		const double center_mix_level   = M_SQRT1_2 * m_center_level;
-		const double surround_mix_level = M_SQRT1_2 * m_surround_level;
-		const double lfe_mix_level      = 1.0;
-		const double rematrix_maxval    = INT_MAX; // matrix coefficients will not be normalized
-		const double rematrix_volume    = 0.0; // not to do a rematrix.
+		const double center_mix_level{ static_cast<double>(M_SQRT1_2 * m_center_level) };
+		const double surround_mix_level{ static_cast<double>(M_SQRT1_2 * m_surround_level) };
+		const double lfe_mix_level{ 1.0 };
+		const double rematrix_maxval{ static_cast<double>(INT_MAX) }; // matrix coefficients will not be normalized
+		const double rematrix_volume{ 0.0 }; // not to do a rematrix.
 
 		ret = swr_build_matrix2(
 			&in_ch_layout, &out_ch_layout,
@@ -188,28 +191,28 @@ bool CMixer::Init()
 		if (m_out_layout == AV_CH_LAYOUT_7POINT1) {
 			// if back channels do not have sound, then divide side channels for the back and side
 			if ((m_in_layout & (AV_CH_BACK_LEFT | AV_CH_BACK_RIGHT)) == 0) {
-				bool back_no_sound = true;
-				for (int i = 0; i < m_in_channels * 2; i++) {
+				bool back_no_sound{ true };
+				for (int i{ 0 }; i < m_in_channels * 2; ++i) {
 					if (m_matrix_dbl[4 * m_in_channels + i] != 0.0) {
 						back_no_sound = false;
 					}
 				}
 				if (back_no_sound) {
-					for (int i = 0; i < m_in_channels * 2; i++) {
+					for (int i{ 0 }; i < m_in_channels * 2; ++i) {
 						m_matrix_dbl[4 * m_in_channels + i] = (m_matrix_dbl[6 * m_in_channels + i] *= M_SQRT1_2);
 					}
 				}
 			}
 			// if side channels do not have sound, then divide back channels for the back and side
 			else if ((m_in_layout & (AV_CH_SIDE_LEFT | AV_CH_SIDE_RIGHT)) == 0) {
-				bool size_no_sound = true;
-				for (int i = 0; i < m_in_channels * 2; i++) {
+				bool size_no_sound{ true };
+				for (int i{ 0 }; i < m_in_channels * 2; ++i) {
 					if (m_matrix_dbl[6 * m_in_channels + i] != 0.0) {
 						size_no_sound = false;
 					}
 				}
 				if (size_no_sound) {
-					for (int i = 0; i < m_in_channels * 2; i++) {
+					for (int i{ 0 }; i < m_in_channels * 2; ++i) {
 						m_matrix_dbl[6 * m_in_channels + i] = (m_matrix_dbl[4 * m_in_channels + i] *= M_SQRT1_2);
 					}
 				}
@@ -218,11 +221,11 @@ bool CMixer::Init()
 	}
 
 	if (m_normalize_matrix) {
-		double peekmax = 0.0;
+		double peekmax{ 0.0 };
 
-		for (int j = 0; j < m_out_channels; j++) {
-			double peek = 0.0;
-			for (int i = 0; i < m_in_channels; i++) {
+		for (int j{ 0 }; j < m_out_channels; ++j) {
+			double peek{ 0.0 };
+			for (int i{ 0 }; i < m_in_channels; ++i) {
 				peek += m_matrix_dbl[j * m_in_channels + i];
 			}
 			if (peek > peekmax) {
@@ -230,9 +233,9 @@ bool CMixer::Init()
 			}
 		}
 
-		if (fabs(peekmax - 1.0) > 0.0001) {
-			for (int j = 0; j < m_out_channels; j++) {
-				for (int i = 0; i < m_in_channels; i++) {
+		if (std::fabs(peekmax - 1.0) > 0.0001) {
+			for (int j{ 0 }; j < m_out_channels; ++j) {
+				for (int i{ 0 }; i < m_in_channels; ++i) {
 					m_matrix_dbl[j * m_in_channels + i] /= peekmax;
 				}
 			}
@@ -240,11 +243,11 @@ bool CMixer::Init()
 	}
 
 #ifdef DEBUG_OR_LOG
-	CStringW matrix_str = L"CMixer::Init() : matrix";
-	double k = 0.0;
-	for (int j = 0; j < m_out_channels; j++) {
+	CStringW matrix_str{ L"CMixer::Init() : matrix" };
+	double k{ 0.0 };
+	for (int j{ 0 }; j < m_out_channels; ++j) {
 		matrix_str.AppendFormat(L"\n    %d:", j + 1);
-		for (int i = 0; i < m_in_channels; i++) {
+		for (int i{ 0 }; i < m_in_channels; ++i) {
 			k = m_matrix_dbl[j * m_in_channels + i];
 			matrix_str.AppendFormat(L" %.4f", k);
 		}
@@ -277,10 +280,9 @@ bool CMixer::Init()
 	return true;
 }
 
-void CMixer::SetOptions(double center_level, double suround_level, bool normalize_matrix, bool dummy_channels)
-{
-	if (center_level != m_center_level || suround_level != m_surround_level
-			|| normalize_matrix != m_normalize_matrix || dummy_channels != m_dummy_channels) {
+void CMixer::SetOptions(const double center_level, const double suround_level, const bool normalize_matrix, const bool dummy_channels) {
+	if ((center_level != m_center_level) || (suround_level != m_surround_level)
+			|| (normalize_matrix != m_normalize_matrix) || (dummy_channels != m_dummy_channels)) {
 		m_center_level = center_level;
 		m_surround_level = suround_level;
 		m_normalize_matrix = normalize_matrix;
@@ -289,9 +291,8 @@ void CMixer::SetOptions(double center_level, double suround_level, bool normaliz
 	}
 }
 
-void CMixer::UpdateInput(SampleFormat in_sf, uint64_t in_layout, int in_samplerate)
-{
-	if (in_sf != m_in_sf || in_layout != m_in_layout || in_samplerate != m_in_samplerate) {
+void CMixer::UpdateInput(const SampleFormat in_sf, const std::uint64_t in_layout, const int in_samplerate) {
+	if ((in_sf != m_in_sf) || (in_layout != m_in_layout) || (in_samplerate != m_in_samplerate)) {
 		m_in_layout     = in_layout;
 		m_in_channels   = av_popcount64(m_in_layout);
 		m_in_sf         = in_sf;
@@ -300,9 +301,8 @@ void CMixer::UpdateInput(SampleFormat in_sf, uint64_t in_layout, int in_samplera
 	}
 }
 
-void CMixer::UpdateOutput(SampleFormat out_sf, uint32_t out_layout, int out_samplerate)
-{
-	if (out_sf != m_out_sf || out_layout != m_out_layout || out_samplerate != m_out_samplerate) {
+void CMixer::UpdateOutput(const SampleFormat out_sf, const std::uint32_t out_layout, const int out_samplerate) {
+	if ((out_sf != m_out_sf) || (out_layout != m_out_layout) || (out_samplerate != m_out_samplerate)) {
 		m_out_layout     = out_layout;
 		m_out_channels   = av_popcount(m_out_layout);
 		m_out_sf         = out_sf;
@@ -311,33 +311,32 @@ void CMixer::UpdateOutput(SampleFormat out_sf, uint32_t out_layout, int out_samp
 	}
 }
 
-int CMixer::Mixing(BYTE* pOutput, int out_samples, const BYTE* pInput, const int in_samples)
-{
+[[nodiscard]] int CMixer::Mixing(BYTE* const pOutput, const int out_samples, const BYTE* const pInput, const int in_samples){
 	// do not check 'm_in_avsf' and 'm_out_avsf' here
 
-	const BYTE* pInputs[64/*SWR_CH_MAX*/] = {};
+	std::array<const BYTE*, 64U> pInputs{};
 
 	if (sample_fmt_is_planar(m_in_sf)) {
-		const int in_plane_size = in_samples * get_bytes_per_sample(m_in_sf);
-		for (int i = 0; i < m_in_channels; i++) {
+		const int in_plane_size{ static_cast<int>(in_samples * get_bytes_per_sample(m_in_sf)) };
+		for (int i{ 0 }; i < m_in_channels; ++i) {
 			pInputs[i] = pInput + i * in_plane_size;
 		}
 	}
 	else if (m_in_sf == SAMPLE_FMT_S24) {
-		size_t allsamples = in_samples * m_in_channels;
+		const std::size_t allsamples{ static_cast<std::size_t>(in_samples * m_in_channels) };
 		m_Buffer1.ExtendSize(allsamples);
 		convert_int24_to_int32(m_Buffer1.Data(), pInput, allsamples);
-		pInputs[0] = (BYTE*)m_Buffer1.Data();
+		pInputs[0] = reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(m_Buffer1.Data())));
 	}
 	else {
 		pInputs[0] = pInput;
 	}
 
-	return Mixing2(pOutput, out_samples, pInputs, in_samples);
+	return Mixing2(pOutput, out_samples, pInputs.data(), in_samples);
 }
 
-int CMixer::Mixing2(BYTE* pOutput, int out_samples, const BYTE** const ppInputs, const int in_samples)
-{
+[[nodiscard]] int CMixer::Mixing2(BYTE* const pOutput, const int out_samples, const BYTE** const ppInputs, const int in_samples){
+	int samples{ out_samples };
 	if (!m_ActualContext && !Init()) {
 		DLog(L"CMixer::Mixing2() : Init failed");
 		return 0;
@@ -346,27 +345,27 @@ int CMixer::Mixing2(BYTE* pOutput, int out_samples, const BYTE** const ppInputs,
 	BYTE* output;
 	if (m_out_sf == SAMPLE_FMT_S24) {
 		ASSERT(m_out_avsf == AV_SAMPLE_FMT_S32);
-		m_Buffer2.ExtendSize(out_samples * m_out_channels);
-		output = (BYTE*)m_Buffer2.Data();
+		m_Buffer2.ExtendSize(samples * m_out_channels);
+		output = reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(m_Buffer2.Data())));
 	} else {
 		output = pOutput;
 	}
 
-	out_samples = swr_convert(m_pSWRCxt, &output, out_samples, ppInputs, in_samples);
-	if (out_samples < 0) {
+	samples = swr_convert(m_pSWRCxt, &output, samples, ppInputs, in_samples);
+	if (samples < 0) {
 		DLog(L"CMixer::Mixing2() : swr_convert failed");
-		out_samples = 0;
+		samples = 0;
 	}
 
-	if (output == (BYTE*)m_Buffer2.Data()) {
-		convert_int32_to_int24(pOutput, m_Buffer2.Data(), out_samples * m_out_channels);
+	if (output == reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(m_Buffer2.Data())))) {
+		convert_int32_to_int24(pOutput, m_Buffer2.Data(), samples * m_out_channels);
 	}
 
-	return out_samples;
+	return samples;
 }
 
-int CMixer::Receive(BYTE* pOutput, int out_samples)
-{
+[[nodiscard]] int CMixer::Receive(BYTE* const pOutput, const int out_samples){
+	int samples{ out_samples };
 	if (!m_ActualContext && !Init()) {
 		DLog(L"CMixer::Receive() : Init failed");
 		return 0;
@@ -375,32 +374,30 @@ int CMixer::Receive(BYTE* pOutput, int out_samples)
 	BYTE* output;
 	if (m_out_sf == SAMPLE_FMT_S24) {
 		ASSERT(m_out_avsf == AV_SAMPLE_FMT_S32);
-		m_Buffer2.ExtendSize(out_samples * m_out_channels);
-		output = (BYTE*)m_Buffer2.Data();
+		m_Buffer2.ExtendSize(samples * m_out_channels);
+		output = reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(m_Buffer2.Data())));
 	} else {
 		output = pOutput;
 	}
 
-	out_samples = swr_convert(m_pSWRCxt, &output, out_samples, nullptr, 0);
-	if (out_samples < 0) {
+	samples = swr_convert(m_pSWRCxt, &output, samples, nullptr, 0);
+	if (samples < 0) {
 		DLog(L"CMixer::Receive() : swr_convert failed");
-		out_samples = 0;
+		samples = 0;
 	}
 
-	if (output == (BYTE*)m_Buffer2.Data()) {
-		convert_int32_to_int24(pOutput, m_Buffer2.Data(), out_samples * m_out_channels);
+	if (output == reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(m_Buffer2.Data())))) {
+		convert_int32_to_int24(pOutput, m_Buffer2.Data(), samples * m_out_channels);
 	}
 
-	return out_samples;
+	return samples;
 }
 
-int64_t CMixer::GetDelay()
-{
+[[nodiscard]] std::int64_t CMixer::GetDelay() const {
 	return swr_get_delay(m_pSWRCxt, UNITS);
 }
 
-int CMixer::CalcOutSamples(int in_samples)
-{
+[[nodiscard]] int CMixer::CalcOutSamples(const int in_samples) {
 	if (!m_ActualContext && !Init()) {
 		DLog(L"Mixer::CalcOutSamples() : Init failed");
 		return 0;
@@ -413,14 +410,13 @@ int CMixer::CalcOutSamples(int in_samples)
 	}
 }
 
-void CMixer::FlushBuffers()
-{
+void CMixer::FlushBuffers() {
 	if (m_in_samplerate != m_out_samplerate) {
 		// Close SWR Context
 		swr_close(m_pSWRCxt);
 
 		// Set Matrix on the context
-		int ret = swr_set_matrix(m_pSWRCxt, m_matrix_dbl, m_in_channels);
+		int ret{ static_cast<int>(swr_set_matrix(m_pSWRCxt, m_matrix_dbl, m_in_channels)) };
 		if (ret < 0) {
 			DLog(L"CMixer::FlushBuffers() : swr_set_matrix failed");
 			return;

@@ -20,6 +20,9 @@
  */
 
 #include "stdafx.h"
+#include <array>
+#include <cstddef>
+
 #include "DSUtil.h"
 #include "MediaTypeEx.h"
 #include "AudioParser.h"
@@ -37,7 +40,7 @@
 
 #include "GUIDString.h"
 
-static const std::map<DWORD, LPCSTR> vfourcs = {
+static const std::map<DWORD, LPCSTR> vfourcs {
 	{FCC('WMV1'), "Windows Media Video 7"},
 	{FCC('WMV2'), "Windows Media Video 8"},
 	{FCC('WMV3'), "Windows Media Video 9"},
@@ -75,7 +78,7 @@ static const std::map<DWORD, LPCSTR> vfourcs = {
 	{FCC('VVC1'), "H.266/VVC"},
 };
 
-static const std::map<WORD, LPCSTR> aformattags = {
+static const std::map<WORD, LPCSTR> aformattags {
 	// MMReg.h
 	{WAVE_FORMAT_ADPCM,                 "MS ADPCM"},
 	{WAVE_FORMAT_IEEE_FLOAT,            "IEEE Float"},
@@ -150,7 +153,7 @@ static const std::map<WORD, LPCSTR> aformattags = {
 	{WAVE_FORMAT_ON2_VP6_AUDIO,         "On2 AVC"}
 };
 
-static const std::map<GUID, LPCSTR> audioguids = {
+static const std::map<GUID, LPCSTR> audioguids {
 	{MEDIASUBTYPE_PCM,             "PCM"},
 	{MEDIASUBTYPE_IEEE_FLOAT,      "IEEE Float"},
 	{MEDIASUBTYPE_DVD_LPCM_AUDIO,  "PCM"},
@@ -208,7 +211,7 @@ static const std::map<GUID, LPCSTR> audioguids = {
 	{MEDIASUBTYPE_DOLBY_AC4,       "AC-4"},
 };
 
-static const std::map<GUID, LPCSTR> subtitleguids = {
+static const std::map<GUID, LPCSTR> subtitleguids {
 	{MEDIASUBTYPE_UTF8,           "UTF-8"},
 	{MEDIASUBTYPE_SSA,            "SubStation Alpha"},
 	{MEDIASUBTYPE_ASS,            "Advanced SubStation Alpha"},
@@ -222,7 +225,7 @@ static const std::map<GUID, LPCSTR> subtitleguids = {
 };
 
 #define ADDENTRY(mode) { mode, #mode },
-static const std::map<GUID, LPCSTR> dxvaguids = {
+static const std::map<GUID, LPCSTR> dxvaguids {
 	// GUID name from dxva.h
 	ADDENTRY(DXVA_ModeNone)
 	// GUID names from dxva2api.h
@@ -264,8 +267,7 @@ static const std::map<GUID, LPCSTR> dxvaguids = {
 
 CMediaTypeEx::CMediaTypeEx() = default;
 
-CString CMediaTypeEx::ToString(IPin* pPin)
-{
+[[nodiscard]] CString CMediaTypeEx::ToString(IPin* const pPin) {
 	CString packing, type, codec, dim, rate, dur;
 
 	// TODO
@@ -278,10 +280,10 @@ CString CMediaTypeEx::ToString(IPin* pPin)
 		packing = L"MPEG2 PES";
 	}
 
-	if (majortype == MEDIATYPE_Video || subtype == MEDIASUBTYPE_MPEG2_VIDEO) {
+	if ((majortype == MEDIATYPE_Video) || (subtype == MEDIASUBTYPE_MPEG2_VIDEO)) {
 		type = L"Video";
 
-		if (auto pBIH = GetBitmapInfoHeader(this)) {
+		if (auto pBIH{ GetBitmapInfoHeader(this) }) {
 			codec = GetVideoCodecName(subtype, pBIH->biCompression);
 		}
 
@@ -303,8 +305,8 @@ CString CMediaTypeEx::ToString(IPin* pPin)
 			}
 		}
 
-		if (formattype == FORMAT_VideoInfo || formattype == FORMAT_MPEGVideo) {
-			VIDEOINFOHEADER* vih = (VIDEOINFOHEADER*)pbFormat;
+		if ((formattype == FORMAT_VideoInfo) || (formattype == FORMAT_MPEGVideo)) {
+			VIDEOINFOHEADER* const vih{ reinterpret_cast<VIDEOINFOHEADER*>(const_cast<void*>(static_cast<const void*>(pbFormat))) };
 			if (vih->AvgTimePerFrame) {
 				rate.Format(L"%0.3f", 10000000.0f / vih->AvgTimePerFrame);
 				rate.TrimRight('0'); // remove trailing zeros
@@ -314,8 +316,8 @@ CString CMediaTypeEx::ToString(IPin* pPin)
 			if (vih->dwBitRate) {
 				rate += FormatBitrate(vih->dwBitRate);
 			}
-		} else if (formattype == FORMAT_VideoInfo2 || formattype == FORMAT_MPEG2_VIDEO || formattype == FORMAT_DiracVideoInfo) {
-			VIDEOINFOHEADER2* vih = (VIDEOINFOHEADER2*)pbFormat;
+		} else if ((formattype == FORMAT_VideoInfo2) || (formattype == FORMAT_MPEG2_VIDEO) || (formattype == FORMAT_DiracVideoInfo)) {
+			VIDEOINFOHEADER2* const vih{ reinterpret_cast<VIDEOINFOHEADER2*>(const_cast<void*>(static_cast<const void*>(pbFormat))) };
 			if (vih->AvgTimePerFrame) {
 				rate.Format(L"%0.3f", 10000000.0f / vih->AvgTimePerFrame);
 				rate.TrimRight('0'); // remove trailing zeros
@@ -333,55 +335,55 @@ CString CMediaTypeEx::ToString(IPin* pPin)
 			type = L"Subtitle";
 			codec = L"DVD Subpicture";
 		}
-	} else if (majortype == MEDIATYPE_Audio || subtype == MEDIASUBTYPE_DOLBY_AC3) {
+	} else if ((majortype == MEDIATYPE_Audio) || (subtype == MEDIASUBTYPE_DOLBY_AC3)) {
 		type = L"Audio";
 
 		if (formattype == FORMAT_WaveFormatEx) {
-			WAVEFORMATEX* wfe = (WAVEFORMATEX*)Format();
+			WAVEFORMATEX* const wfe{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(Format()))) };
 
-			if (wfe->wFormatTag/* > WAVE_FORMAT_PCM && wfe->wFormatTag < WAVE_FORMAT_EXTENSIBLE
+			if (((wfe->wFormatTag))/* > WAVE_FORMAT_PCM && wfe->wFormatTag < WAVE_FORMAT_EXTENSIBLE
 			&& wfe->wFormatTag != WAVE_FORMAT_IEEE_FLOAT*/
-					|| subtype != GUID_NULL) {
+					|| (subtype != GUID_NULL)) {
 				codec = GetAudioCodecName(subtype, wfe->wFormatTag);
-				if (codec == L"DTS" && wfe->cbSize == 1) {
-					LPCWSTR desc = GetDTSHDDescription((reinterpret_cast<const BYTE*>(wfe + 1))[0]);
+				if ((codec == L"DTS") && (wfe->cbSize == 1)) {
+					const LPCWSTR desc{ GetDTSHDDescription((reinterpret_cast<const BYTE*>(wfe + 1))[0]) };
 					if (desc) {
 						codec = desc;
 					}
 				}
 				dim.Format(L"%uHz", wfe->nSamplesPerSec);
 				if (wfe->nChannels) {
-					DWORD layout = 0;
+					DWORD layout{ 0U };
 					if (IsWaveFormatExtensible(wfe)) {
-						const WAVEFORMATEXTENSIBLE* wfex = (WAVEFORMATEXTENSIBLE*)wfe;
+						const WAVEFORMATEXTENSIBLE* const wfex{ reinterpret_cast<WAVEFORMATEXTENSIBLE*>(const_cast<void*>(static_cast<const void*>(wfe))) };
 						layout = wfex->dwChannelMask;
 					}
 					else {
 						layout = GetDefChannelMask(wfe->nChannels);
 					}
-					BYTE lfe = 0;
-					WORD nChannels = wfe->nChannels;
+					BYTE lfe{ 0U };
+					WORD nChannels{ static_cast<WORD>(wfe->nChannels) };
 					if (layout & SPEAKER_LOW_FREQUENCY) {
-						nChannels--;
+						--nChannels;
 						lfe = 1;
 					}
 					dim.AppendFormat(L" %u.%u chn", nChannels, lfe);
 				}
-				if (wfe->nAvgBytesPerSec && wfe->wFormatTag != WAVE_FORMAT_OPUS) {
+				if ((wfe->nAvgBytesPerSec) && (wfe->wFormatTag != WAVE_FORMAT_OPUS)) {
 					rate += FormatBitrate(wfe->nAvgBytesPerSec * 8);
 				}
 			}
 		} else if (formattype == FORMAT_VorbisFormat) {
-			VORBISFORMAT* vf = (VORBISFORMAT*)Format();
+			VORBISFORMAT* const vf{ reinterpret_cast<VORBISFORMAT*>(const_cast<void*>(static_cast<const void*>(Format()))) };
 
 			codec = GetAudioCodecName(subtype, 0);
 			dim.Format(L"%uHz", vf->nSamplesPerSec);
 			if (vf->nChannels) {
-				const DWORD layout = GetDefChannelMask(vf->nChannels);
-				BYTE lfe = 0;
-				WORD nChannels = vf->nChannels;
+				const DWORD layout{ static_cast<DWORD>(GetDefChannelMask(vf->nChannels)) };
+				BYTE lfe{ 0U };
+				WORD nChannels{ static_cast<WORD>(vf->nChannels) };
 				if (layout & SPEAKER_LOW_FREQUENCY) {
-					nChannels--;
+					--nChannels;
 					lfe = 1;
 				}
 				dim.AppendFormat(L" %u.%u chn", nChannels, lfe);
@@ -390,16 +392,16 @@ CString CMediaTypeEx::ToString(IPin* pPin)
 				rate += FormatBitrate(vf->nAvgBitsPerSec * 8);
 			}
 		} else if (formattype == FORMAT_VorbisFormat2) {
-			VORBISFORMAT2* vf = (VORBISFORMAT2*)Format();
+			VORBISFORMAT2* const vf{ reinterpret_cast<VORBISFORMAT2*>(const_cast<void*>(static_cast<const void*>(Format()))) };
 
 			codec = GetAudioCodecName(subtype, 0);
 			dim.Format(L"%uHz", vf->SamplesPerSec);
 			if (vf->Channels) {
-				const DWORD layout = GetDefChannelMask(vf->Channels);
-				BYTE lfe = 0;
-				WORD nChannels = vf->Channels;
+				const DWORD layout{ static_cast<DWORD>(GetDefChannelMask(vf->Channels)) };
+				BYTE lfe{ 0U };
+				WORD nChannels{ static_cast<WORD>(vf->Channels) };
 				if (layout & SPEAKER_LOW_FREQUENCY) {
-					nChannels--;
+					--nChannels;
 					lfe = 1;
 				}
 				dim.AppendFormat(L" %u.%u chn", nChannels, lfe);
@@ -407,22 +409,22 @@ CString CMediaTypeEx::ToString(IPin* pPin)
 		}
 	} else if (majortype == MEDIATYPE_Text) {
 		type = L"Text";
-	} else if (majortype == MEDIATYPE_Subtitle || subtype == MEDIASUBTYPE_DVD_SUBPICTURE) {
+	} else if ((majortype == MEDIATYPE_Subtitle) || (subtype == MEDIASUBTYPE_DVD_SUBPICTURE)) {
 		type = L"Subtitle";
 		codec = GetSubtitleCodecName(subtype);
 	} else {
 		type = L"Unknown";
 	}
 
-	if (CComQIPtr<IMediaSeeking> pMS = pPin) {
-		REFERENCE_TIME rtDur = 0;
-		if (SUCCEEDED(pMS->GetDuration(&rtDur)) && rtDur) {
+	if (CComQIPtr<IMediaSeeking> pMS{ pPin }) {
+		REFERENCE_TIME rtDur{ 0 };
+		if ((SUCCEEDED(pMS->GetDuration(&rtDur))) && rtDur) {
 			rtDur /= 10000000;
-			int s = rtDur%60;
+			const int s{ static_cast<int>(rtDur%60) };
 			rtDur /= 60;
-			int m = rtDur%60;
+			const int m{ static_cast<int>(rtDur%60) };
 			rtDur /= 60;
-			int h = (int)rtDur;
+			const int h{ static_cast<int>(rtDur) };
 			if (h) {
 				dur.Format(L"%d:%02d:%02d", h, m, s);
 			} else if (m) {
@@ -457,37 +459,36 @@ CString CMediaTypeEx::ToString(IPin* pPin)
 	return str;
 }
 
-CString CMediaTypeEx::GetVideoCodecName(const GUID& subtype, DWORD biCompression)
-{
+[[nodiscard]] CString CMediaTypeEx::GetVideoCodecName(const GUID& subtype, const DWORD biCompression) {
 	CString str;
 
-	if (biCompression != BI_RGB && biCompression != BI_BITFIELDS) {
-		DWORD fourcc = biCompression;
-		BYTE* b = (BYTE*)&fourcc;
+	if ((biCompression != BI_RGB) && (biCompression != BI_BITFIELDS)) {
+		DWORD fourcc{ static_cast<DWORD>(biCompression) };
+		BYTE* const b{ reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&fourcc))) };
 
-		for (size_t i = 0; i < 4; i++) {
-			if (b[i] >= 'a' && b[i] <= 'z') {
+		for (std::size_t i{ 0U }; i < 4; ++i) {
+			if ((b[i] >= 'a') && (b[i] <= 'z')) {
 				b[i] = b[i] - 32;
 			}
 		}
 
-		auto it = vfourcs.find(fourcc);
+		const auto it{ vfourcs.find(fourcc) };
 		if (it != vfourcs.cend()) {
 			str = (*it).second;
 		} else {
 			if (subtype == MEDIASUBTYPE_DiracVideo) {
 				str = L"Dirac";
-			} else if (subtype == MEDIASUBTYPE_MP4V ||
-					   subtype == MEDIASUBTYPE_mp4v) {
+			} else if ((subtype == MEDIASUBTYPE_MP4V) ||
+					   (subtype == MEDIASUBTYPE_mp4v)) {
 				str = L"MPEG-4";
-			} else if (subtype == MEDIASUBTYPE_apch ||
-					   subtype == MEDIASUBTYPE_apcn ||
-					   subtype == MEDIASUBTYPE_apcs ||
-					   subtype == MEDIASUBTYPE_apco ||
-					   subtype == MEDIASUBTYPE_ap4h ||
-					   subtype == MEDIASUBTYPE_ap4x ||
-					   subtype == MEDIASUBTYPE_icpf) {
-				str.Format(L"ProRes (%.4hs)", (char*)&biCompression);
+			} else if ((subtype == MEDIASUBTYPE_apch) ||
+					   (subtype == MEDIASUBTYPE_apcn) ||
+					   (subtype == MEDIASUBTYPE_apcs) ||
+					   (subtype == MEDIASUBTYPE_apco) ||
+					   (subtype == MEDIASUBTYPE_ap4h) ||
+					   (subtype == MEDIASUBTYPE_ap4x) ||
+					   (subtype == MEDIASUBTYPE_icpf)) {
+				str.Format(L"ProRes (%.4hs)", reinterpret_cast<char*>(const_cast<void*>(static_cast<const void*>(&biCompression))));
 			} else if (subtype == MEDIASUBTYPE_RGB48) {
 				str = L"RGB48";
 			} else if (subtype == FOURCCMap(BI_RLE8)) { // fake subtype for RLE 8-bit
@@ -500,31 +501,30 @@ CString CMediaTypeEx::GetVideoCodecName(const GUID& subtype, DWORD biCompression
 		}
 	} else {
 		if (subtype == MEDIASUBTYPE_RGB32)
-			str = L"RGB32";
+			{ str = L"RGB32"; }
 		else if (subtype == MEDIASUBTYPE_RGB24)
-			str = L"RGB24";
+			{ str = L"RGB24"; }
 		else if (subtype == MEDIASUBTYPE_RGB555)
-			str = L"RGB555";
+			{ str = L"RGB555"; }
 		else if (subtype == MEDIASUBTYPE_RGB565)
-			str = L"RGB565";
+			{ str = L"RGB565"; }
 		else if (subtype == MEDIASUBTYPE_ARGB32)
-			str = L"ARGB32";
+			{ str = L"ARGB32"; }
 		else if (subtype == MEDIASUBTYPE_RGB8)
-			str = L"RGB8";
+			{ str = L"RGB8"; }
 	}
 
 	return str;
 }
 
-CString CMediaTypeEx::GetAudioCodecName(const GUID& subtype, WORD wFormatTag)
-{
+[[nodiscard]] CString CMediaTypeEx::GetAudioCodecName(const GUID& subtype, const WORD wFormatTag) {
 	CString str;
 
-	auto it1 = aformattags.find(wFormatTag);
+	const auto it1{ aformattags.find(wFormatTag) };
 	if (it1 != aformattags.cend()) {
 		str = (*it1).second;
 	} else {
-		auto it2 = audioguids.find(subtype);
+		const auto it2{ audioguids.find(subtype) };
 		if (it2 != audioguids.cend()) {
 			str = (*it2).second;
 		} else {
@@ -535,11 +535,10 @@ CString CMediaTypeEx::GetAudioCodecName(const GUID& subtype, WORD wFormatTag)
 	return str;
 }
 
-CString CMediaTypeEx::GetSubtitleCodecName(const GUID& subtype)
-{
+[[nodiscard]] CString CMediaTypeEx::GetSubtitleCodecName(const GUID& subtype) const {
 	CString str;
 
-	auto it = subtitleguids.find(subtype);
+	const auto it{ subtitleguids.find(subtype) };
 	if (it != subtitleguids.cend()) {
 		str = (*it).second;
 	}
@@ -547,17 +546,15 @@ CString CMediaTypeEx::GetSubtitleCodecName(const GUID& subtype)
 	return str;
 }
 
-CStringW GetGUIDString(const GUID& guid)
-{
-	CStringW ret(GetGUIDName(guid));
+[[nodiscard]] CStringW GetGUIDString(const GUID& guid) {
+	const CStringW ret{GetGUIDName(guid)};
 
 	return ret;
 }
 
-CStringW GetGUIDNameAndString(const GUID& guid)
-{
+[[nodiscard]] CStringW GetGUIDNameAndString(const GUID& guid) {
 	CStringW ret;
-	auto guidstr = GetGUIDName(guid);
+	const auto guidstr{ GetGUIDName(guid) };
 	if (guidstr[0] == '{') {
 		ret = L"Unknown GUID Name ";
 		ret += guidstr;
@@ -576,11 +573,11 @@ void CMediaTypeEx::Dump(std::list<CString>& sl)
 
 	sl.clear();
 
-	ULONG fmtsize = 0;
+	ULONG fmtsize{ 0U };
 
-	CString major  = CStringFromGUID(majortype);
-	CString sub    = CStringFromGUID(subtype);
-	CString format = CStringFromGUID(formattype);
+	const CString major{ CStringFromGUID(majortype) };
+	const CString sub{ CStringFromGUID(subtype) };
+	const CString format{ CStringFromGUID(formattype) };
 
 	sl.emplace_back(ToString());
 	sl.emplace_back(L"");
@@ -588,9 +585,9 @@ void CMediaTypeEx::Dump(std::list<CString>& sl)
 	sl.emplace_back(L"AM_MEDIA_TYPE: ");
 	str.Format(L"majortype: %s %s", GetGUIDString(majortype), major);
 	sl.emplace_back(str);
-	if (majortype == MEDIATYPE_Video && subtype == FOURCCMap(BI_RLE8)) { // fake subtype for RLE 8-bit
+	if ((majortype == MEDIATYPE_Video) && (subtype == FOURCCMap(BI_RLE8))) { // fake subtype for RLE 8-bit
 		str.Format(L"subtype: BI_RLE8 %s", sub);
-	} else if (majortype == MEDIATYPE_Video && subtype == FOURCCMap(BI_RLE4)) { // fake subtype for RLE 4-bit
+	} else if ((majortype == MEDIATYPE_Video) && (subtype == FOURCCMap(BI_RLE4))) { // fake subtype for RLE 4-bit
 		str.Format(L"subtype: BI_RLE4 %s", sub);
 	} else {
 		str.Format(L"subtype: %s", GetGUIDNameAndString(subtype));
@@ -609,8 +606,8 @@ void CMediaTypeEx::Dump(std::list<CString>& sl)
 
 	sl.emplace_back(L"");
 
-	if (formattype == FORMAT_VideoInfo || formattype == FORMAT_VideoInfo2
-			|| formattype == FORMAT_MPEGVideo || formattype == FORMAT_MPEG2_VIDEO) {
+	if ((formattype == FORMAT_VideoInfo) || (formattype == FORMAT_VideoInfo2)
+			|| (formattype == FORMAT_MPEGVideo) || (formattype == FORMAT_MPEG2_VIDEO)) {
 
 		fmtsize =
 			formattype == FORMAT_VideoInfo   ? sizeof(VIDEOINFOHEADER)    :
@@ -619,8 +616,8 @@ void CMediaTypeEx::Dump(std::list<CString>& sl)
 			formattype == FORMAT_MPEG2_VIDEO ? sizeof(MPEG2VIDEOINFO) - 4 :
 			0;
 
-		VIDEOINFOHEADER& vih = *(VIDEOINFOHEADER*)pbFormat;
-		BITMAPINFOHEADER* bih = &vih.bmiHeader;
+		VIDEOINFOHEADER& vih{ *reinterpret_cast<VIDEOINFOHEADER*>(const_cast<void*>(static_cast<const void*>(pbFormat))) };
+		BITMAPINFOHEADER* bih{ &vih.bmiHeader };
 
 		sl.emplace_back(L"VIDEOINFOHEADER:");
 		str.Format(L"rcSource: (%d,%d)-(%d,%d)", vih.rcSource.left, vih.rcSource.top, vih.rcSource.right, vih.rcSource.bottom);
@@ -639,8 +636,8 @@ void CMediaTypeEx::Dump(std::list<CString>& sl)
 
 		sl.emplace_back(L"");
 
-		if (formattype == FORMAT_VideoInfo2 || formattype == FORMAT_MPEG2_VIDEO || formattype == FORMAT_DiracVideoInfo) {
-			VIDEOINFOHEADER2& vih2 = *(VIDEOINFOHEADER2*)pbFormat;
+		if ((formattype == FORMAT_VideoInfo2) || (formattype == FORMAT_MPEG2_VIDEO) || (formattype == FORMAT_DiracVideoInfo)) {
+			VIDEOINFOHEADER2& vih2{ *reinterpret_cast<VIDEOINFOHEADER2*>(const_cast<void*>(static_cast<const void*>(pbFormat))) };
 			bih = &vih2.bmiHeader;
 
 			sl.emplace_back(L"VIDEOINFOHEADER2:");
@@ -656,13 +653,13 @@ void CMediaTypeEx::Dump(std::list<CString>& sl)
 			sl.emplace_back(str);
 			if (vih2.dwControlFlags & (AMCONTROL_USED | AMCONTROL_COLORINFO_PRESENT)) {
 				// http://msdn.microsoft.com/en-us/library/windows/desktop/ms698715%28v=vs.85%29.aspx
-				const LPCSTR chromasubsampling[] = { nullptr, "MPEG-1", nullptr, nullptr, nullptr, "MPEG-2", "PAL DV", "Co-sited" };
-				const LPCSTR nominalrange[] = { nullptr, "0-255", "16-235", "48-208" };
-				const LPCSTR transfermatrix[] = { nullptr, "BT.709", "BT.601", "SMPTE 240M", "BT.2020", nullptr, "FCC", "YCgCo"};
-				const LPCSTR lighting[] = { nullptr, "bright", "office", "dim", "dark" };
-				const LPCSTR primaries[] = { nullptr, "Reserved", "BT.709", "BT.470-4 System M", "BT.470-4 System B,G",
+				const std::array<LPCSTR, 8U> chromasubsampling{ nullptr, "MPEG-1", nullptr, nullptr, nullptr, "MPEG-2", "PAL DV", "Co-sited" };
+				const std::array<LPCSTR, 4U> nominalrange{ nullptr, "0-255", "16-235", "48-208" };
+				const std::array<LPCSTR, 8U> transfermatrix{ nullptr, "BT.709", "BT.601", "SMPTE 240M", "BT.2020", nullptr, "FCC", "YCgCo"};
+				const std::array<LPCSTR, 5U> lighting{ nullptr, "bright", "office", "dim", "dark" };
+				const std::array<LPCSTR, 11U> primaries{ nullptr, "Reserved", "BT.709", "BT.470-4 System M", "BT.470-4 System B,G",
 					"SMPTE 170M", "SMPTE 240M", "EBU Tech. 3213", "SMPTE C", "BT.2020" };
-				const LPCSTR transfunc[] = { nullptr, "Linear RGB", "1.8 gamma", "2.0 gamma", "2.2 gamma", "BT.709", "SMPTE 240M",
+				const std::array<LPCSTR, 17U> transfunc{ nullptr, "Linear RGB", "1.8 gamma", "2.0 gamma", "2.2 gamma", "BT.709", "SMPTE 240M",
 					"sRGB", "2.8 gamma", "Log100", "Log316", "Symmetric BT.709", "Constant luminance BT.2020", "Non-constant luminance BT.2020",
 					"2.6 gamma", "SMPTE ST 2084 (PQ)", "ARIB STD-B67 (HLG)"};
 
@@ -702,7 +699,7 @@ void CMediaTypeEx::Dump(std::list<CString>& sl)
 		}
 
 		if (formattype == FORMAT_MPEGVideo) {
-			MPEG1VIDEOINFO& mvih = *(MPEG1VIDEOINFO*)pbFormat;
+			MPEG1VIDEOINFO& mvih{ *reinterpret_cast<MPEG1VIDEOINFO*>(const_cast<void*>(static_cast<const void*>(pbFormat))) };
 
 			sl.emplace_back(L"MPEG1VIDEOINFO:");
 			str.Format(L"dwStartTimeCode: %u", mvih.dwStartTimeCode);
@@ -712,7 +709,7 @@ void CMediaTypeEx::Dump(std::list<CString>& sl)
 
 			sl.emplace_back(L"");
 		} else if (formattype == FORMAT_MPEG2_VIDEO) {
-			MPEG2VIDEOINFO& mvih = *(MPEG2VIDEOINFO*)pbFormat;
+			MPEG2VIDEOINFO& mvih{ *reinterpret_cast<MPEG2VIDEOINFO*>(const_cast<void*>(static_cast<const void*>(pbFormat))) };
 
 			sl.emplace_back(L"MPEG2VIDEOINFO:");
 			str.Format(L"dwStartTimeCode: %u", mvih.dwStartTimeCode);
@@ -752,12 +749,12 @@ void CMediaTypeEx::Dump(std::list<CString>& sl)
 		sl.emplace_back(str);
 		str.Format(L"biClrImportant: %u", bih->biClrImportant);
 		sl.emplace_back(str);
-	} else if (formattype == FORMAT_WaveFormatEx || formattype == FORMAT_WaveFormatExFFMPEG) {
+	} else if ((formattype == FORMAT_WaveFormatEx) || (formattype == FORMAT_WaveFormatExFFMPEG)) {
 		WAVEFORMATEX *pWfe = nullptr;
 		if (formattype == FORMAT_WaveFormatExFFMPEG) {
 			fmtsize = sizeof(WAVEFORMATEXFFMPEG);
 
-			WAVEFORMATEXFFMPEG *wfeff = (WAVEFORMATEXFFMPEG*)pbFormat;
+			WAVEFORMATEXFFMPEG *wfeff = reinterpret_cast<WAVEFORMATEXFFMPEG*>(const_cast<void*>(static_cast<const void*>(pbFormat)));
 			pWfe = &wfeff->wfex;
 
 			sl.emplace_back(L"WAVEFORMATEXFFMPEG:");
@@ -766,10 +763,10 @@ void CMediaTypeEx::Dump(std::list<CString>& sl)
 			sl.emplace_back(L"");
 		} else {
 			fmtsize = sizeof(WAVEFORMATEX);
-			pWfe = (WAVEFORMATEX*)pbFormat;
+			pWfe = reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(pbFormat)));
 		}
 
-		WAVEFORMATEX& wfe = *pWfe;
+		WAVEFORMATEX& wfe{ *pWfe };
 
 		sl.emplace_back(L"WAVEFORMATEX:");
 		str.Format(L"wFormatTag: 0x%04x", wfe.wFormatTag);
@@ -787,13 +784,13 @@ void CMediaTypeEx::Dump(std::list<CString>& sl)
 		str.Format(L"cbSize: %u (extra bytes)", wfe.cbSize);
 		sl.emplace_back(str);
 
-		if (wfe.wFormatTag != WAVE_FORMAT_PCM && wfe.cbSize > 0 && formattype == FORMAT_WaveFormatEx) {
-			if (wfe.wFormatTag == WAVE_FORMAT_EXTENSIBLE && wfe.cbSize >= sizeof(WAVEFORMATEXTENSIBLE)-sizeof(WAVEFORMATEX)) {
+		if ((wfe.wFormatTag != WAVE_FORMAT_PCM) && (wfe.cbSize > 0) && (formattype == FORMAT_WaveFormatEx)) {
+			if ((wfe.wFormatTag == WAVE_FORMAT_EXTENSIBLE) && (wfe.cbSize >= sizeof(WAVEFORMATEXTENSIBLE)-sizeof(WAVEFORMATEX))) {
 				sl.emplace_back(L"");
 
 				fmtsize = sizeof(WAVEFORMATEXTENSIBLE);
 
-				WAVEFORMATEXTENSIBLE& wfex = *(WAVEFORMATEXTENSIBLE*)pbFormat;
+				WAVEFORMATEXTENSIBLE& wfex{ *reinterpret_cast<WAVEFORMATEXTENSIBLE*>(const_cast<void*>(static_cast<const void*>(pbFormat))) };
 
 				sl.emplace_back(L"WAVEFORMATEXTENSIBLE:");
 				if (wfex.Format.wBitsPerSample != 0) {
@@ -806,12 +803,12 @@ void CMediaTypeEx::Dump(std::list<CString>& sl)
 				sl.emplace_back(str);
 				str.Format(L"SubFormat: %s", CStringFromGUID(wfex.SubFormat));
 				sl.emplace_back(str);
-			} else if (wfe.wFormatTag == WAVE_FORMAT_DOLBY_AC3 && wfe.cbSize == sizeof(DOLBYAC3WAVEFORMAT)-sizeof(WAVEFORMATEX)) {
+			} else if ((wfe.wFormatTag == WAVE_FORMAT_DOLBY_AC3) && (wfe.cbSize == sizeof(DOLBYAC3WAVEFORMAT)-sizeof(WAVEFORMATEX))) {
 				sl.emplace_back(L"");
 
 				fmtsize = sizeof(DOLBYAC3WAVEFORMAT);
 
-				DOLBYAC3WAVEFORMAT& ac3wf = *(DOLBYAC3WAVEFORMAT*)pbFormat;
+				DOLBYAC3WAVEFORMAT& ac3wf{ *reinterpret_cast<DOLBYAC3WAVEFORMAT*>(const_cast<void*>(static_cast<const void*>(pbFormat))) };
 
 				sl.emplace_back(L"DOLBYAC3WAVEFORMAT:");
 				str.Format(L"bBigEndian: %u", ac3wf.bBigEndian);
@@ -829,7 +826,7 @@ void CMediaTypeEx::Dump(std::list<CString>& sl)
 	} else if (formattype == FORMAT_VorbisFormat) {
 		fmtsize = sizeof(VORBISFORMAT);
 
-		VORBISFORMAT& vf = *(VORBISFORMAT*)pbFormat;
+		VORBISFORMAT& vf{ *reinterpret_cast<VORBISFORMAT*>(const_cast<void*>(static_cast<const void*>(pbFormat))) };
 
 		sl.emplace_back(L"VORBISFORMAT:");
 		str.Format(L"nChannels: %u", vf.nChannels);
@@ -847,7 +844,7 @@ void CMediaTypeEx::Dump(std::list<CString>& sl)
 	} else if (formattype == FORMAT_VorbisFormat2) {
 		fmtsize = sizeof(VORBISFORMAT2);
 
-		VORBISFORMAT2& vf = *(VORBISFORMAT2*)pbFormat;
+		VORBISFORMAT2& vf{ *reinterpret_cast<VORBISFORMAT2*>(const_cast<void*>(static_cast<const void*>(pbFormat))) };
 
 		sl.emplace_back(L"VORBISFORMAT:");
 		str.Format(L"Channels: %u", vf.Channels);
@@ -861,7 +858,7 @@ void CMediaTypeEx::Dump(std::list<CString>& sl)
 	} else if (formattype == FORMAT_SubtitleInfo) {
 		fmtsize = sizeof(SUBTITLEINFO);
 
-		SUBTITLEINFO& si = *(SUBTITLEINFO*)pbFormat;
+		SUBTITLEINFO& si{ *reinterpret_cast<SUBTITLEINFO*>(const_cast<void*>(static_cast<const void*>(pbFormat))) };
 
 		sl.emplace_back(L"SUBTITLEINFO:");
 		str.Format(L"dwOffset: %u", si.dwOffset);
@@ -875,30 +872,30 @@ void CMediaTypeEx::Dump(std::list<CString>& sl)
 	if (fmtsize < cbFormat) { // extra and unknown data
 		sl.emplace_back(L"");
 
-		const ULONG extrasize = cbFormat - fmtsize;
+		const ULONG extrasize{ static_cast<ULONG>(cbFormat - fmtsize) };
 		str.Format(L"Extradata: %u", extrasize);
 		sl.emplace_back(str);
 
-		const ULONG printextrasize = extrasize <= 4 * KILOBYTE + 16 ? extrasize : 4 * KILOBYTE;
+		const ULONG printextrasize{ static_cast<ULONG>(extrasize <= 4 * KILOBYTE + 16 ? extrasize : 4 * KILOBYTE) };
 
-		ULONG i = 0;
-		for (ULONG j = (printextrasize + 15) & ~15; i < j; i += 16) {
+		ULONG i{ 0U };
+		for (ULONG j{ static_cast<ULONG>((printextrasize + 15) & ~15) }; i < j; i += 16) {
 			str.Format(L"%04x:", i);
-			ULONG line_end = std::min(i + 16, printextrasize);
+			const ULONG line_end{ static_cast<ULONG>(std::min(i + 16, printextrasize)) };
 
-			for (ULONG k = i; k < line_end; k++) {
+			for (ULONG k{ static_cast<ULONG>(i) }; k < line_end; ++k) {
 				str.AppendFormat(L" %02x", pbFormat[fmtsize + k]);
 			}
 
-			for (ULONG k = line_end, l = i + 16; k < l; k++) {
+			for (ULONG k{ line_end }, l{ i + 16 }; k < l; ++k) {
 				str += L"   ";
 			}
 
 			str += ' ';
 
 			CString ch;
-			for (size_t k = i; k < line_end; k++) {
-				unsigned char c = (unsigned char)pbFormat[fmtsize + k];
+			for (std::size_t k{ static_cast<std::size_t>(i) }; k < line_end; ++k) {
+				const unsigned char c{ static_cast<unsigned char>(pbFormat[fmtsize + k]) };
 				ch.AppendFormat(L"%C", c >= 0x20 ? c : '.');
 			}
 			str += ch;
@@ -913,15 +910,14 @@ void CMediaTypeEx::Dump(std::list<CString>& sl)
 	}
 }
 
-bool CMediaTypeEx::ValidateSubtitle()
-{
-	return majortype == MEDIATYPE_Text
-			|| majortype == MEDIATYPE_ScriptCommand
-			|| majortype == MEDIATYPE_Subtitle
-			|| subtype == MEDIASUBTYPE_DVD_SUBPICTURE
-			|| subtype == MEDIASUBTYPE_CVD_SUBPICTURE
-			|| subtype == MEDIASUBTYPE_SVCD_SUBPICTURE
-			|| subtype == MEDIASUBTYPE_XSUB
-			|| subtype == MEDIASUBTYPE_DVB_SUBTITLES
-			|| subtype == MEDIASUBTYPE_HDMVSUB;
+[[nodiscard]] bool CMediaTypeEx::ValidateSubtitle() const {
+	return (majortype == MEDIATYPE_Text)
+			|| (majortype == MEDIATYPE_ScriptCommand)
+			|| (majortype == MEDIATYPE_Subtitle)
+			|| (subtype == MEDIASUBTYPE_DVD_SUBPICTURE)
+			|| (subtype == MEDIASUBTYPE_CVD_SUBPICTURE)
+			|| (subtype == MEDIASUBTYPE_SVCD_SUBPICTURE)
+			|| (subtype == MEDIASUBTYPE_XSUB)
+			|| (subtype == MEDIASUBTYPE_DVB_SUBTITLES)
+			|| (subtype == MEDIASUBTYPE_HDMVSUB);
 }

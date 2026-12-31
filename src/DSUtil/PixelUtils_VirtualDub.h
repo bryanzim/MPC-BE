@@ -20,4 +20,8 @@
 
 #pragma once
 
-void BlendPlane(void *dst, ptrdiff_t dstpitch, const void *src, ptrdiff_t srcpitch, uint32_t w, uint32_t h);
+#include <cstdint>
+#include <cstddef>
+
+
+void BlendPlane(void* const dst, const std::ptrdiff_t dstpitch, const void * const src, const std::ptrdiff_t srcpitch, const std::uint32_t w, const std::uint32_t h);

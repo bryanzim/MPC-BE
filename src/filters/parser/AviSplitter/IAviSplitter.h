@@ -25,9 +25,9 @@ IAviSplitterFilter :
 public IUnknown {
 	STDMETHOD(Apply()) PURE;
 
-	STDMETHOD(SetBadInterleavedSuport(BOOL nValue)) PURE;
+	STDMETHOD(SetBadInterleavedSuport(const BOOL nValue)) PURE;
 	STDMETHOD_(BOOL, GetBadInterleavedSuport()) PURE;
 
-	STDMETHOD(SetReindex(BOOL nValue)) PURE;
+	STDMETHOD(SetReindex(const BOOL nValue)) PURE;
 	STDMETHOD_(BOOL, GetReindex()) PURE;
 };

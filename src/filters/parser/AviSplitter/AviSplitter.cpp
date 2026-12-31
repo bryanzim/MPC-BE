@@ -20,6 +20,13 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cmath>
+#include <cstdint>
+#include <cstddef>
+
 #include <wmcodecdsp.h>
 #include <moreuuids.h>
 #include "AviFile.h"
@@ -47,8 +54,8 @@ const AMOVIESETUP_MEDIATYPE sudPinTypesIn[] = {
 };
 
 const AMOVIESETUP_PIN sudpPins[] = {
-	{(LPWSTR)L"Input", FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn), sudPinTypesIn},
-	{(LPWSTR)L"Output", FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, 0, nullptr}
+	{const_cast<LPWSTR>(L"Input"), FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn), sudPinTypesIn},
+	{const_cast<LPWSTR>(L"Output"), FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, 0, nullptr}
 };
 
 const AMOVIESETUP_FILTER sudFilter[] = {
@@ -62,11 +69,10 @@ CFactoryTemplate g_Templates[] = {
 	{L"CAviSplitterPropertyPage", &__uuidof(CAviSplitterSettingsWnd), CreateInstance<CInternalPropertyPageTempl<CAviSplitterSettingsWnd>>},
 };
 
-int g_cTemplates = std::size(g_Templates);
+int g_cTemplates{ static_cast<int>(std::size(g_Templates)) };
 
-STDAPI DllRegisterServer()
-{
-	const std::vector<LPCWSTR> chkbytes = {
+STDAPI DllRegisterServer() {
+	const std::vector<LPCWSTR> chkbytes {
 		L"0,4,,52494646,8,4,,41564920", // 'RIFF....AVI '
 		L"0,4,,52494646,8,4,,41564958", // 'RIFF....AVIX'
 		L"0,4,,52494646,8,4,,414D5620", // 'RIFF....AMV '
@@ -81,8 +87,7 @@ STDAPI DllRegisterServer()
 	return AMovieDllRegisterServer2(TRUE);
 }
 
-STDAPI DllUnregisterServer()
-{
+STDAPI DllUnregisterServer() {
 	UnRegisterSourceFilter(MEDIASUBTYPE_Avi);
 
 	return AMovieDllRegisterServer2(FALSE);
@@ -103,11 +108,11 @@ CFilterApp theApp;
 // CAviSplitterFilter
 //
 
-CAviSplitterFilter::CAviSplitterFilter(LPUNKNOWN pUnk, HRESULT* phr)
-	: CBaseSplitterFilter(L"CAviSplitterFilter", pUnk, phr, __uuidof(this))
-	, m_maxTimeStamp(INVALID_TIME)
-	, m_bBadInterleavedSuport(true)
-	, m_bSetReindex(true)
+CAviSplitterFilter::CAviSplitterFilter(const LPUNKNOWN pUnk, HRESULT* const phr)
+	: CBaseSplitterFilter{L"CAviSplitterFilter", pUnk, phr, __uuidof(this)}
+	, m_maxTimeStamp{INVALID_TIME}
+	, m_bBadInterleavedSuport{true}
+	, m_bSetReindex{true}
 {
 	m_nFlag |= SOURCE_SUPPORT_URL;
 #ifdef REGISTER_FILTER
@@ -125,14 +130,13 @@ CAviSplitterFilter::CAviSplitterFilter(LPUNKNOWN pUnk, HRESULT* phr)
 		}
 	}
 #else
-	CProfile& profile = AfxGetProfile();
+	CProfile& profile{ AfxGetProfile() };
 	profile.ReadBool(OPT_SECTION_AVISplit, OPT_BadInterleaved, m_bBadInterleavedSuport);
 	profile.ReadBool(OPT_SECTION_AVISplit, OPT_NeededReindex, m_bSetReindex);
 #endif
 }
 
-STDMETHODIMP CAviSplitterFilter::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CAviSplitterFilter::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	CheckPointer(ppv, E_POINTER);
 
 	*ppv = nullptr;
@@ -144,15 +148,14 @@ STDMETHODIMP CAviSplitterFilter::NonDelegatingQueryInterface(REFIID riid, void**
 		__super::NonDelegatingQueryInterface(riid, ppv);
 }
 
-STDMETHODIMP CAviSplitterFilter::QueryFilterInfo(FILTER_INFO* pInfo)
-{
+[[nodiscard]] STDMETHODIMP CAviSplitterFilter::QueryFilterInfo(FILTER_INFO* const pInfo){
 	CheckPointer(pInfo, E_POINTER);
 	ValidateReadWritePtr(pInfo, sizeof(FILTER_INFO));
 
-	if (m_pName && m_pName[0]==L'M' && m_pName[1]==L'P' && m_pName[2]==L'C') {
-		(void)StringCchCopyW(pInfo->achName, NUMELMS(pInfo->achName), m_pName);
+	if (m_pName && (m_pName[0]==L'M') && (m_pName[1]==L'P') && (m_pName[2]==L'C')) {
+		static_cast<void>(StringCchCopyW(pInfo->achName, NUMELMS(pInfo->achName), m_pName));
 	} else {
-		wcscpy_s(pInfo->achName, AviSourceName);
+		::wcscpy_s(pInfo->achName, AviSourceName);
 	}
 	pInfo->pGraph = m_pGraph;
 	if (m_pGraph) {
@@ -163,24 +166,24 @@ STDMETHODIMP CAviSplitterFilter::QueryFilterInfo(FILTER_INFO* pInfo)
 }
 
 template<typename T>
-static void ParseHeader(T& var, CAviFile* pFile, CAviFile::strm_t* s, std::vector<CMediaType>& mts, REFERENCE_TIME AvgTimePerFrame, CSize headerAspect)
+static void ParseHeader(T& var, CAviFile* const pFile, CAviFile::strm_t* const s, std::vector<CMediaType>& mts, const REFERENCE_TIME AvgTimePerFrame, const CSize headerAspect)
 {
 	if (s->cs.size()) {
-		__int64 pos = pFile->GetPos();
-		for (size_t i = 0; i < s->cs.size() - 1; i++) {
+		const __int64 pos{ static_cast<__int64>(pFile->GetPos()) };
+		for (std::size_t i{ 0U }; i < s->cs.size() - 1; ++i) {
 			if (s->cs[i].orgsize) {
 				pFile->Seek(s->cs[i].filepos);
-				DWORD id = 0;
-				DWORD size = 0;
-				if (S_OK != pFile->ReadAvi(id) || id == 0 || S_OK != pFile->ReadAvi(size)) {
+				DWORD id{ 0U };
+				DWORD size{ 0U };
+				if ((S_OK != pFile->ReadAvi(id)) || (id == 0) || (S_OK != pFile->ReadAvi(size))) {
 					break;
 				}
 				CMediaType mt2;
 				if (pFile->Read(var, size, &mt2)) {
-					VIDEOINFOHEADER* pvih = (VIDEOINFOHEADER*)mt2.pbFormat;
+					VIDEOINFOHEADER* const pvih{ reinterpret_cast<VIDEOINFOHEADER*>(mt2.pbFormat) };
 					pvih->AvgTimePerFrame = AvgTimePerFrame;
 					if (headerAspect.cx && headerAspect.cy) {
-						VIDEOINFOHEADER2* pvih2 = (VIDEOINFOHEADER2*)mt2.pbFormat;
+						VIDEOINFOHEADER2* const pvih2{ reinterpret_cast<VIDEOINFOHEADER2*>(mt2.pbFormat) };
 						pvih2->dwPictAspectRatioX = headerAspect.cx;
 						pvih2->dwPictAspectRatioY = headerAspect.cy;
 					}
@@ -193,11 +196,10 @@ static void ParseHeader(T& var, CAviFile* pFile, CAviFile::strm_t* s, std::vecto
 	}
 }
 
-HRESULT CAviSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
-{
+[[nodiscard]] HRESULT CAviSplitterFilter::CreateOutputs(IAsyncReader* const pAsyncReader){
 	CheckPointer(pAsyncReader, E_POINTER);
 
-	HRESULT hr = E_FAIL;
+	HRESULT hr{ static_cast<HRESULT>(E_FAIL) };
 
 	m_tFrame.clear();
 
@@ -211,7 +213,7 @@ HRESULT CAviSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 	}
 	m_pFile->SetBreakHandle(GetRequestHandle());
 
-	if (!m_bBadInterleavedSuport && !m_pFile->IsInterleaved(!!(::GetKeyState(VK_SHIFT)&0x8000))) {
+	if (!m_bBadInterleavedSuport && (!m_pFile->IsInterleaved(!!(::GetKeyState(VK_SHIFT)&0x8000)))) {
 		m_pFile.reset();
 		hr = E_FAIL;
 	}
@@ -222,11 +224,11 @@ HRESULT CAviSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 	{
 		// reindex if needed
 
-		int fReIndex = 0;
+		int fReIndex{ 0 };
 
-		for (DWORD track = 0; track < m_pFile->m_avih.dwStreams; track++) {
+		for (DWORD track{ 0U }; track < m_pFile->m_avih.dwStreams; ++track) {
 			if (!m_pFile->m_strms[track]->cs.size()) {
-				fReIndex++;
+				++fReIndex;
 			}
 		}
 
@@ -235,16 +237,16 @@ HRESULT CAviSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 				m_rtDuration = 0;
 			}
 
-			for (DWORD track = 0; track < m_pFile->m_avih.dwStreams; track++) {
+			for (DWORD track{ 0U }; track < m_pFile->m_avih.dwStreams; ++track) {
 				if (!m_pFile->m_strms[track]->cs.size()) {
 
 					m_pFile->EmptyIndex(track);
 
 					m_fAbort = false;
 
-					__int64 pos = m_pFile->GetPos();
+					const __int64 pos{ static_cast<__int64>(m_pFile->GetPos()) };
 					m_pFile->Seek(0);
-					UINT64 Size = 0;
+					UINT64 Size{ 0U };
 					ReIndex(m_pFile->GetLength(), Size, track);
 
 					if (m_fAbort) {
@@ -259,17 +261,17 @@ HRESULT CAviSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 		}
 	}
 
-	bool fHasIndex = false;
+	bool fHasIndex{ false };
 
-	for (size_t i = 0; !fHasIndex && i < m_pFile->m_strms.size(); i++)
-		if (m_pFile->m_strms[i]->cs.size() > 0) {
+	for (std::size_t i{ 0U }; !fHasIndex && (i < m_pFile->m_strms.size()); ++i)
+		{ if (m_pFile->m_strms[i]->cs.size() > 0U) {
 			fHasIndex = true;
-		}
+		} }
 
-	for (size_t i = 0; i < m_pFile->m_strms.size(); i++) {
-		CAviFile::strm_t* s = m_pFile->m_strms[i].get();
+	for (std::size_t i{ 0U }; i < m_pFile->m_strms.size(); ++i) {
+		CAviFile::strm_t* const s{ m_pFile->m_strms[i].get() };
 
-		if (fHasIndex && s->cs.size() == 0) {
+		if (fHasIndex && (s->cs.size() == 0U)) {
 			continue;
 		}
 
@@ -283,25 +285,25 @@ HRESULT CAviSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 			ASSERT(s->strf.size() >= sizeof(BITMAPINFOHEADER));
 
-			BITMAPINFOHEADER* pbmi = &((BITMAPINFO*)s->strf.data())->bmiHeader;
-			RECT rc = {0, 0, pbmi->biWidth, abs(pbmi->biHeight)};
+			BITMAPINFOHEADER* const pbmi{ &(reinterpret_cast<BITMAPINFO*>(const_cast<void*>(static_cast<const void*>(s->strf.data()))))->bmiHeader };
+			const RECT rc {0, 0, pbmi->biWidth, std::abs(pbmi->biHeight)};
 
-			REFERENCE_TIME AvgTimePerFrame = s->strh.dwRate > 0 ? 10000000ui64 * s->strh.dwScale / s->strh.dwRate : 0;
+			REFERENCE_TIME AvgTimePerFrame{ s->strh.dwRate > 0 ? 10000000ui64 * s->strh.dwScale / s->strh.dwRate : 0 };
 
-			DWORD dwBitRate = 0;
-			if (s->cs.size() && AvgTimePerFrame > 0) {
-				UINT64 size = 0;
-				for (size_t j = 0; j < s->cs.size(); j++) {
+			DWORD dwBitRate{ 0U };
+			if ((s->cs.size()) && (AvgTimePerFrame > 0)) {
+				UINT64 size{ 0U };
+				for (std::size_t j{ 0U }; j < s->cs.size(); ++j) {
 					size += s->cs[j].orgsize;
 				}
-				dwBitRate = (DWORD)(10000000.0 * size * 8 / (s->cs.size() * AvgTimePerFrame) + 0.5);
+				dwBitRate = static_cast<DWORD>((10000000.0 * size * 8 / (s->cs.size() * AvgTimePerFrame) + 0.5));
 				// need calculate in double, because the (10000000ui64 * size * 8) can give overflow
 			}
 
 			CSize headerAspect;
-			if (m_pFile->m_vprp.dwFrameHeightInLines && m_pFile->m_vprp.dwFrameWidthInPixels
-					&& m_pFile->m_vprp.FrameAspectRatioDen && m_pFile->m_vprp.FrameAspectRatioNum) {
-				headerAspect = CSize(m_pFile->m_vprp.FrameAspectRatioDen, m_pFile->m_vprp.FrameAspectRatioNum);
+			if ((m_pFile->m_vprp.dwFrameHeightInLines) && (m_pFile->m_vprp.dwFrameWidthInPixels)
+					&& (m_pFile->m_vprp.FrameAspectRatioDen) && (m_pFile->m_vprp.FrameAspectRatioNum)) {
+				headerAspect = CSize{static_cast<int>(m_pFile->m_vprp.FrameAspectRatioDen), static_cast<int>(m_pFile->m_vprp.FrameAspectRatioNum)};
 				ReduceDim(headerAspect);
 			}
 
@@ -412,9 +414,9 @@ HRESULT CAviSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 			}
 
 			mt.formattype			= FORMAT_VideoInfo;
-			VIDEOINFOHEADER* pvih	= (VIDEOINFOHEADER*)mt.AllocFormatBuffer(sizeof(VIDEOINFOHEADER) + (ULONG)s->strf.size() - sizeof(BITMAPINFOHEADER));
-			memset(mt.Format(), 0, mt.FormatLength());
-			memcpy(&pvih->bmiHeader, s->strf.data(), s->strf.size());
+			VIDEOINFOHEADER* pvih{ reinterpret_cast<VIDEOINFOHEADER*>(const_cast<void*>(static_cast<const void*>(mt.AllocFormatBuffer(sizeof(VIDEOINFOHEADER) + static_cast<ULONG>(s->strf.size()) - sizeof(BITMAPINFOHEADER))))) };
+			std::memset(mt.Format(), 0, mt.FormatLength());
+			std::memcpy(&pvih->bmiHeader, s->strf.data(), s->strf.size());
 			pvih->AvgTimePerFrame	= AvgTimePerFrame;
 			pvih->dwBitRate			= dwBitRate;
 			pvih->rcSource			= pvih->rcTarget = rc;
@@ -461,10 +463,10 @@ HRESULT CAviSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 				case FCC('UMSV'):
 				case FCC('UNMC'):
 					if (s->strf.size() > sizeof(BITMAPINFOHEADER)) {
-						size_t extralen	= s->strf.size() - sizeof(BITMAPINFOHEADER);
-						BYTE* extra		= s->strf.data() + (s->strf.size() - extralen);
+						const std::size_t extralen{ static_cast<std::size_t>(s->strf.size() - sizeof(BITMAPINFOHEADER)) };
+						BYTE* const extra{ s->strf.data() + (s->strf.size() - extralen) };
 
-						CSize aspect(pbmi->biWidth, pbmi->biHeight);
+						CSize aspect{pbmi->biWidth, pbmi->biHeight};
 						ReduceDim(aspect);
 						if (headerAspect.cx && headerAspect.cy) {
 							aspect = headerAspect;
@@ -476,29 +478,29 @@ HRESULT CAviSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 							mts.insert(mts.cbegin(), mt2);
 						}
 					}
-					if (mts.size() == 1) {
+					if (mts.size() == 1U) {
 						CBaseSplitterFileEx::avchdr h;
 						ParseHeader(h, m_pFile.get(), s, mts, AvgTimePerFrame, headerAspect);
 					}
 					break;
 				case FCC('AV01'): {
-						const __int64 pos = m_pFile->GetPos();
+						const __int64 pos{ static_cast<__int64>(m_pFile->GetPos()) };
 						if (s->cs.size()) {
-							for (size_t i = 0; i < s->cs.size() - 1; i++) {
+							for (std::size_t i{ 0U }; i < s->cs.size() - 1; ++i) {
 								if (s->cs[i].orgsize > 8) {
 									m_pFile->Seek(s->cs[i].filepos);
-									DWORD id = 0;
-									DWORD size = 0;
-									if (S_OK != m_pFile->ReadAvi(id) || id == 0 || S_OK != m_pFile->ReadAvi(size)) {
+									DWORD id{ 0U };
+									DWORD size{ 0U };
+									if ((S_OK != m_pFile->ReadAvi(id)) || (id == 0) || (S_OK != m_pFile->ReadAvi(size))) {
 										break;
 									}
 									std::vector<BYTE> pData(size);
 									if (S_OK == m_pFile->ByteRead(pData.data(), pData.size())) {
 										AV1Parser::AV1SequenceParameters seq_params;
-										std::vector<uint8_t> obu_sequence_header;
+										std::vector<std::uint8_t> obu_sequence_header;
 										if (AV1Parser::ParseOBU(pData.data(), pData.size(), seq_params, obu_sequence_header)) {
-											pvih = (VIDEOINFOHEADER*)mt.ReallocFormatBuffer(sizeof(VIDEOINFOHEADER) + 4 + obu_sequence_header.size());
-											BYTE* extra = (BYTE*)(pvih + 1);
+											pvih = reinterpret_cast<VIDEOINFOHEADER*>(mt.ReallocFormatBuffer(sizeof(VIDEOINFOHEADER) + 4 + obu_sequence_header.size()));
+											BYTE* const extra{ reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>((pvih + 1)))) };
 
 											CBitsWriter bw(extra, 4);
 											bw.writeBits(1, 1); // marker
@@ -514,7 +516,7 @@ HRESULT CAviSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 											bw.writeBits(2, seq_params.chroma_sample_position);
 											bw.writeBits(8, 0); // padding
 
-											memcpy(extra + 4, obu_sequence_header.data(), obu_sequence_header.size());
+											std::memcpy(extra + 4, obu_sequence_header.data(), obu_sequence_header.size());
 
 											mts.insert(mts.cbegin(), mt);
 										}
@@ -528,22 +530,22 @@ HRESULT CAviSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					}
 					break;
 				case FCC('VP90'): {
-						const __int64 pos = m_pFile->GetPos();
+						const __int64 pos{ static_cast<__int64>(m_pFile->GetPos()) };
 						if (s->cs.size()) {
-							for (size_t i = 0; i < s->cs.size() - 1; i++) {
+							for (std::size_t i{ 0U }; i < s->cs.size() - 1; ++i) {
 								if (s->cs[i].orgsize > 8) {
 									m_pFile->Seek(s->cs[i].filepos);
-									DWORD id = 0;
-									DWORD size = 0;
-									if (S_OK != m_pFile->ReadAvi(id) || id == 0 || S_OK != m_pFile->ReadAvi(size)) {
+									DWORD id{ 0U };
+									DWORD size{ 0U };
+									if ((S_OK != m_pFile->ReadAvi(id)) || (id == 0) || (S_OK != m_pFile->ReadAvi(size))) {
 										break;
 									}
 									std::vector<BYTE> pData(size);
 									if (S_OK == m_pFile->ByteRead(pData.data(), pData.size())) {
 										CGolombBuffer gb(pData.data(), pData.size());
-										const BYTE marker = gb.BitRead(2);
+										const BYTE marker{ static_cast<BYTE>(gb.BitRead(2)) };
 										if (marker == 0x2) {
-											BYTE profile = gb.BitRead(1);
+											BYTE profile{ static_cast<BYTE>(gb.BitRead(1)) };
 											profile |= gb.BitRead(1) << 1;
 											if (profile == 3) {
 												profile += gb.BitRead(1);
@@ -551,19 +553,19 @@ HRESULT CAviSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 											#define VP9_SYNCCODE 0x498342
 
-											AVPixelFormat pix_fmt = AV_PIX_FMT_NONE;
-											AVColorSpace colorspace = AVCOL_SPC_UNSPECIFIED;
-											AVColorRange colorRange = AVCOL_RANGE_UNSPECIFIED;
-											int bits = 0;
+											AVPixelFormat pix_fmt{ AV_PIX_FMT_NONE };
+											AVColorSpace colorspace{ AVCOL_SPC_UNSPECIFIED };
+											AVColorRange colorRange{ AVCOL_RANGE_UNSPECIFIED };
+											int bits{ 0 };
 
 											if (!gb.BitRead(1)) {
-												const BYTE keyframe = !gb.BitRead(1);
+												const BYTE keyframe{ static_cast<BYTE>(!gb.BitRead(1)) };
 												gb.BitRead(1);
 												gb.BitRead(1);
 
 												if (keyframe) {
 													if (VP9_SYNCCODE == gb.BitRead(24)) {
-														static const enum AVColorSpace colorspaces[8] = {
+														static const std::array<AVColorSpace, 8U> colorspaces{
 															AVCOL_SPC_UNSPECIFIED, AVCOL_SPC_BT470BG, AVCOL_SPC_BT709, AVCOL_SPC_SMPTE170M,
 															AVCOL_SPC_SMPTE240M, AVCOL_SPC_BT2020_NCL, AVCOL_SPC_RESERVED, AVCOL_SPC_RGB,
 														};
@@ -571,25 +573,25 @@ HRESULT CAviSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 														bits = profile <= 1 ? 0 : 1 + gb.BitRead(1); // 0:8, 1:10, 2:12
 														colorspace = colorspaces[gb.BitRead(3)];
 														if (colorspace == AVCOL_SPC_RGB) {
-															static const enum AVPixelFormat pix_fmt_rgb[3] = {
+															static const std::array<AVPixelFormat, 3U> pix_fmt_rgb{
 																AV_PIX_FMT_GBRP, AV_PIX_FMT_GBRP10, AV_PIX_FMT_GBRP12
 															};
 															colorRange = AVCOL_RANGE_JPEG;
 															pix_fmt = pix_fmt_rgb[bits];
 														} else {
-															static const enum AVPixelFormat pix_fmt_for_ss[3][2 /* v */][2 /* h */] = {
-																{ { AV_PIX_FMT_YUV444P, AV_PIX_FMT_YUV422P },
-																	{ AV_PIX_FMT_YUV440P, AV_PIX_FMT_YUV420P } },
-																{ { AV_PIX_FMT_YUV444P10, AV_PIX_FMT_YUV422P10 },
-																	{ AV_PIX_FMT_YUV440P10, AV_PIX_FMT_YUV420P10 } },
-																{ { AV_PIX_FMT_YUV444P12, AV_PIX_FMT_YUV422P12 },
-																	{ AV_PIX_FMT_YUV440P12, AV_PIX_FMT_YUV420P12 } }
-															};
+															static const std::array<std::array<std::array<AVPixelFormat, 2U>, 2U>, 3U> pix_fmt_for_ss{{
+																{{ {{ AV_PIX_FMT_YUV444P, AV_PIX_FMT_YUV422P }},
+																	{{ AV_PIX_FMT_YUV440P, AV_PIX_FMT_YUV420P }} }},
+																{{ {{ AV_PIX_FMT_YUV444P10, AV_PIX_FMT_YUV422P10 }},
+																	{{ AV_PIX_FMT_YUV440P10, AV_PIX_FMT_YUV420P10 }} }},
+																{{ {{ AV_PIX_FMT_YUV444P12, AV_PIX_FMT_YUV422P12 }},
+																	{{ AV_PIX_FMT_YUV440P12, AV_PIX_FMT_YUV420P12 }} }}
+															}};
 
 															colorRange = gb.BitRead(1) ? AVCOL_RANGE_JPEG : AVCOL_RANGE_MPEG;
 															if (profile & 1) {
-																const BYTE h = gb.BitRead(1);
-																const BYTE v = gb.BitRead(1);
+																const BYTE h{ static_cast<BYTE>(gb.BitRead(1)) };
+																const BYTE v{ static_cast<BYTE>(gb.BitRead(1)) };
 																pix_fmt = pix_fmt_for_ss[bits][v][h];
 															} else {
 																pix_fmt = pix_fmt_for_ss[bits][1][1];
@@ -601,15 +603,15 @@ HRESULT CAviSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 											if (pix_fmt != AV_PIX_FMT_NONE) {
 												for (const auto& item : mts) {
-													BYTE* extra = nullptr;
+													BYTE* extra{ nullptr };
 													if (item.formattype == FORMAT_VideoInfo2) {
 														mt = item;
-														auto vih2 = (VIDEOINFOHEADER2*)mt.ReallocFormatBuffer(sizeof(VIDEOINFOHEADER2) + 16);
-														extra = (BYTE*)(vih2 + 1);
+														const auto vih2{ reinterpret_cast<VIDEOINFOHEADER2*>(mt.ReallocFormatBuffer(sizeof(VIDEOINFOHEADER2) + 16)) };
+														extra = reinterpret_cast<BYTE*>((vih2 + 1));
 													} else if (item.formattype == FORMAT_VideoInfo) {
 														mt = item;
-														auto vih = (VIDEOINFOHEADER*)mt.ReallocFormatBuffer(sizeof(VIDEOINFOHEADER) + 16);
-														extra = (BYTE*)(vih + 1);
+														const auto vih{ reinterpret_cast<VIDEOINFOHEADER*>(mt.ReallocFormatBuffer(sizeof(VIDEOINFOHEADER) + 16)) };
+														extra = reinterpret_cast<BYTE*>((vih + 1));
 													}
 
 													if (extra) {
@@ -621,29 +623,29 @@ HRESULT CAviSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 															VPX_SUBSAMPLING_440 = 4, // not official value
 														};
 
-														auto get_vpx_chroma_subsampling = [](AVPixelFormat pixel_format,
+														auto get_vpx_chroma_subsampling { [](AVPixelFormat pixel_format,
 																							 AVChromaLocation chroma_location) {
 															int chroma_w, chroma_h;
 															if (av_pix_fmt_get_chroma_sub_sample(pixel_format, &chroma_w, &chroma_h) == 0) {
-																if (chroma_w == 1 && chroma_h == 1) {
+																if ((chroma_w == 1) && (chroma_h == 1)) {
 																	return (chroma_location == AVCHROMA_LOC_LEFT)
 																		? VPX_SUBSAMPLING_420_VERTICAL
 																		: VPX_SUBSAMPLING_420_COLLOCATED_WITH_LUMA;
-																} else if (chroma_w == 0 && chroma_h == 1) {
+																} else if ((chroma_w == 0) && (chroma_h == 1)) {
 																	return VPX_SUBSAMPLING_440;
-																} else if (chroma_w == 1 && chroma_h == 0) {
+																} else if ((chroma_w == 1) && (chroma_h == 0)) {
 																	return VPX_SUBSAMPLING_422;
-																} else if (chroma_w == 0 && chroma_h == 0) {
+																} else if ((chroma_w == 0) && (chroma_h == 0)) {
 																	return VPX_SUBSAMPLING_444;
 																}
 															}
 															return VPX_SUBSAMPLING_420_VERTICAL;
-														};
+														}};
 
-														auto vpx_chroma_subsampling =
-															get_vpx_chroma_subsampling(pix_fmt, AVCHROMA_LOC_LEFT);
+														const auto vpx_chroma_subsampling {
+															get_vpx_chroma_subsampling(pix_fmt, AVCHROMA_LOC_LEFT)};
 
-														memcpy(extra, "vpcC", 4);
+														std::memcpy(extra, "vpcC", 4);
 														// use code from LAV
 														AV_WB8(extra + 4, 1); // version
 														AV_WB24(extra + 5, 0); // flags
@@ -671,13 +673,13 @@ HRESULT CAviSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					}
 					break;
 			}
-		} else if (s->strh.fccType == FCC('auds') || s->strh.fccType == FCC('amva')) {
+		} else if ((s->strh.fccType == FCC('auds')) || (s->strh.fccType == FCC('amva'))) {
 			label = L"Audio";
 
-			ASSERT(s->strf.size() >= sizeof(WAVEFORMATEX)
-				   || s->strf.size() == sizeof(PCMWAVEFORMAT));
+			ASSERT((s->strf.size() >= sizeof(WAVEFORMATEX))
+				   || (s->strf.size() == sizeof(PCMWAVEFORMAT)));
 
-			WAVEFORMATEX* pwfe = (WAVEFORMATEX*)s->strf.data();
+			WAVEFORMATEX* pwfe{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(s->strf.data()))) };
 
 			if (pwfe->nBlockAlign == 0) {
 				continue;
@@ -697,8 +699,8 @@ HRESULT CAviSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 			if (nullptr == mt.AllocFormatBuffer(std::max(s->strf.size(), sizeof(WAVEFORMATEX)))) {
 				continue;
 			}
-			memcpy(mt.Format(), s->strf.data(), s->strf.size());
-			pwfe = (WAVEFORMATEX*)mt.Format();
+			std::memcpy(mt.Format(), s->strf.data(), s->strf.size());
+			pwfe = reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.Format())));
 			if (s->strf.size() == sizeof(PCMWAVEFORMAT)) {
 				pwfe->cbSize = 0;
 			}
@@ -706,7 +708,7 @@ HRESULT CAviSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 				pwfe->nBlockAlign = pwfe->nChannels*pwfe->wBitsPerSample>>3;
 			}
 			if (pwfe->wFormatTag == WAVE_FORMAT_EXTENSIBLE) {
-				mt.subtype = ((WAVEFORMATEXTENSIBLE*)pwfe)->SubFormat;
+				mt.subtype = (reinterpret_cast<WAVEFORMATEXTENSIBLE*>(const_cast<void*>(static_cast<const void*>(pwfe))))->SubFormat;
 			}
 			if (!pwfe->nChannels) {
 				pwfe->nChannels = 2;
@@ -714,8 +716,8 @@ HRESULT CAviSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 			if (mt.subtype == MEDIASUBTYPE_RAW_AAC1) {
 				pwfe->wFormatTag = WAVE_FORMAT_RAW_AAC1;
-				WAVEFORMATEX* pwfe = (WAVEFORMATEX*)mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + 5);
-				pwfe->cbSize = MakeAACInitData((BYTE*)(pwfe + 1), 0, pwfe->nSamplesPerSec, pwfe->nChannels);
+				WAVEFORMATEX* const pwfe{ reinterpret_cast<WAVEFORMATEX*>(mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + 5)) };
+				pwfe->cbSize = MakeAACInitData(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>((pwfe + 1)))), 0, pwfe->nSamplesPerSec, pwfe->nChannels);
 			}
 
 			mt.SetSampleSize(s->strh.dwSuggestedBufferSize > 0
@@ -750,7 +752,7 @@ HRESULT CAviSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 			mt.majortype = MEDIATYPE_Interleaved;
 			mt.subtype = FOURCCMap(s->strh.fccHandler);
 			mt.formattype = FORMAT_DvInfo;
-			mt.SetFormat(s->strf.data(), std::max((ULONG)s->strf.size(), (ULONG)sizeof(DVINFO)));
+			mt.SetFormat(s->strf.data(), std::max(static_cast<ULONG>(s->strf.size()), static_cast<ULONG>(sizeof(DVINFO))));
 			mt.SetSampleSize(s->strh.dwSuggestedBufferSize > 0
 							 ? s->strh.dwSuggestedBufferSize*3/2
 							 : (1024*1024));
@@ -758,7 +760,7 @@ HRESULT CAviSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 		}
 
 		if (mts.empty()) {
-			DLog(L"CAviSourceFilter: Unsupported stream (%u)", (unsigned)i);
+			DLog(L"CAviSourceFilter: Unsupported stream (%u)", static_cast<unsigned>(i));
 			continue;
 		}
 
@@ -773,35 +775,34 @@ HRESULT CAviSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 		HRESULT hr;
 
-		std::unique_ptr<CBaseSplitterOutputPin> pPinOut(DNew CAviSplitterOutputPin(mts, name, this, this, &hr));
+		std::unique_ptr<CBaseSplitterOutputPin> pPinOut{DNew CAviSplitterOutputPin(mts, name, this, this, &hr)};
 		AddOutputPin(i, pPinOut);
 	}
 
 	for (const auto info : m_pFile->m_info) {
 		switch (info.first) {
 			case FCC('INAM'):
-				SetProperty(L"TITL", CStringW(info.second));
+				SetProperty(L"TITL", CStringW{info.second});
 				break;
 			case FCC('IART'):
-				SetProperty(L"AUTH", CStringW(info.second));
+				SetProperty(L"AUTH", CStringW{info.second});
 				break;
 			case FCC('ICOP'):
-				SetProperty(L"CPYR", CStringW(info.second));
+				SetProperty(L"CPYR", CStringW{info.second});
 				break;
 			case FCC('ISBJ'):
-				SetProperty(L"DESC", CStringW(info.second));
+				SetProperty(L"DESC", CStringW{info.second});
 				break;
 		}
 	}
 
 	m_tFrame.resize(m_pFile->m_avih.dwStreams);
 
-	return m_pOutputs.size() > 0 ? S_OK : E_FAIL;
+	return m_pOutputs.size() > 0U ? S_OK : E_FAIL;
 }
 
-bool CAviSplitterFilter::DemuxInit()
-{
-	SetThreadName((DWORD)-1, "CAviSplitterFilter");
+[[nodiscard]] bool CAviSplitterFilter::DemuxInit() {
+	SetThreadName(static_cast<DWORD>(-1), "CAviSplitterFilter");
 
 	if (!m_pFile) {
 		return false;
@@ -810,30 +811,29 @@ bool CAviSplitterFilter::DemuxInit()
 	return true;
 }
 
-HRESULT CAviSplitterFilter::ReIndex(__int64 end, UINT64& Size, DWORD TrackNumber)
-{
-	HRESULT hr = S_OK;
+[[nodiscard]] HRESULT CAviSplitterFilter::ReIndex(const __int64 end, UINT64& Size, const DWORD TrackNumber) {
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 	if (TrackNumber >= m_pFile->m_avih.dwStreams) {
 		return E_FAIL;
 	}
 
-	while (S_OK == hr && m_pFile->GetPos() < end && !m_fAbort) {
-		__int64 pos = m_pFile->GetPos();
+	while ((S_OK == hr) && (m_pFile->GetPos() < end) && !m_fAbort) {
+		const __int64 pos{ static_cast<__int64>(m_pFile->GetPos()) };
 
-		DWORD id = 0, size;
-		if (S_OK != m_pFile->ReadAvi(id) || id == 0) {
+		DWORD id{ 0U }, size;
+		if ((S_OK != m_pFile->ReadAvi(id)) || (id == 0)) {
 			return E_FAIL;
 		}
 
-		if (id == FCC('RIFF') || id == FCC('LIST')) {
-			if (S_OK != m_pFile->ReadAvi(size) || S_OK != m_pFile->ReadAvi(id)) {
+		if ((id == FCC('RIFF')) || (id == FCC('LIST'))) {
+			if ((S_OK != m_pFile->ReadAvi(size)) || (S_OK != m_pFile->ReadAvi(id))) {
 				return E_FAIL;
 			}
 
 			size += (size&1) + 8;
 
-			if (id == FCC('AVI ') || id == FCC('AVIX') || id == FCC('movi') || id == FCC('rec ')) {
+			if ((id == FCC('AVI ')) || (id == FCC('AVIX')) || (id == FCC('movi')) || (id == FCC('rec '))) {
 				hr = ReIndex(pos + size, Size, TrackNumber);
 			}
 		} else {
@@ -841,15 +841,15 @@ HRESULT CAviSplitterFilter::ReIndex(__int64 end, UINT64& Size, DWORD TrackNumber
 				return E_FAIL;
 			}
 
-			DWORD nTrackNumber = TRACKNUM(id);
+			const DWORD nTrackNumber{ static_cast<DWORD>(TRACKNUM(id)) };
 
 			if (nTrackNumber == TrackNumber) {
-				CAviFile::strm_t* s = m_pFile->m_strms[nTrackNumber].get();
+				CAviFile::strm_t* const s{ m_pFile->m_strms[nTrackNumber].get() };
 
-				WORD type = TRACKTYPE(id);
+				const WORD type{ static_cast<WORD>(TRACKTYPE(id)) };
 
-				if (type == 'db' || type == 'dc' || /*type == 'pc' ||*/ type == 'wb'
-						|| type == 'iv' || type == '__' || type == 'xx') {
+				if ((type == 'db') || (type == 'dc') || (/*type == 'pc' ||*/ type == 'wb')
+						|| (type == 'iv') || (type == '__') || (type == 'xx')) {
 					CAviFile::strm_t::chunk c;
 					c.filepos	= pos;
 					c.size		= Size;
@@ -864,7 +864,7 @@ HRESULT CAviSplitterFilter::ReIndex(__int64 end, UINT64& Size, DWORD TrackNumber
 					else {
 						c.fKeyFrame = true;
 
-						if (s->strh.fccType == FCC('vids') && size >= 4 && (type == 'db' || type == 'dc' || type == 'wb')) {
+						if ((s->strh.fccType == FCC('vids')) && (size >= 4) && ((type == 'db') || (type == 'dc') || (type == 'wb'))) {
 							DWORD frametype;
 							if (S_OK == m_pFile->ReadAvi(frametype)) {
 								// Xvid   : 0xb0010000 - keyframe, 0xb6010000 - delta frame.
@@ -882,7 +882,7 @@ HRESULT CAviSplitterFilter::ReIndex(__int64 end, UINT64& Size, DWORD TrackNumber
 					Size += s->GetChunkSize(size);
 					s->totalsize = Size;
 
-					REFERENCE_TIME rt	= s->GetRefTime((DWORD)s->cs.size()-1, Size);
+					const REFERENCE_TIME rt{ s->GetRefTime(static_cast<DWORD>(s->cs.size())-1, Size) };
 					m_rtDuration		= std::max(rt, m_rtDuration);
 				}
 			}
@@ -907,16 +907,15 @@ HRESULT CAviSplitterFilter::ReIndex(__int64 end, UINT64& Size, DWORD TrackNumber
 	return hr;
 }
 
-void CAviSplitterFilter::DemuxSeek(REFERENCE_TIME rt)
-{
+void CAviSplitterFilter::DemuxSeek(const REFERENCE_TIME rt) {
 	std::fill(m_tFrame.begin(), m_tFrame.end(), 0);
 	m_pFile->Seek(0);
 
 	if (rt > 0) {
-		for (DWORD track = 0; track < m_pFile->m_avih.dwStreams; track++) {
-			CAviFile::strm_t* s = m_pFile->m_strms[track].get();
+		for (DWORD track{ 0U }; track < m_pFile->m_avih.dwStreams; ++track) {
+			CAviFile::strm_t* const s{ m_pFile->m_strms[track].get() };
 
-			if (s->IsRawSubtitleStream() || s->cs.empty()) {
+			if ((s->IsRawSubtitleStream()) || (s->cs.empty())) {
 				continue;
 			}
 
@@ -926,22 +925,21 @@ void CAviSplitterFilter::DemuxSeek(REFERENCE_TIME rt)
 	}
 }
 
-bool CAviSplitterFilter::DemuxLoop()
-{
-	HRESULT hr = S_OK;
+[[nodiscard]] bool CAviSplitterFilter::DemuxLoop() {
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 	std::vector<BOOL> fDiscontinuity;
 	fDiscontinuity.resize(m_pFile->m_avih.dwStreams, FALSE);
 
 	while (SUCCEEDED(hr) && !CheckRequest(nullptr)) {
-		DWORD curTrack = DWORD_MAX;
-		UINT64 minpos = 0;
-		REFERENCE_TIME minTime = INT64_MAX;
-		for (DWORD track = 0; track < m_pFile->m_avih.dwStreams; track++) {
-			CAviFile::strm_t* s = m_pFile->m_strms[track].get();
-			DWORD f = m_tFrame[track];
+		DWORD curTrack{ static_cast<DWORD>(DWORD_MAX) };
+		UINT64 minpos{ 0U };
+		REFERENCE_TIME minTime{ INT64_MAX };
+		for (DWORD track{ 0U }; track < m_pFile->m_avih.dwStreams; ++track) {
+			CAviFile::strm_t* const s{ m_pFile->m_strms[track].get() };
+			const DWORD f{ static_cast<DWORD>(m_tFrame[track]) };
 
-			if (f >= (DWORD)s->cs.size()) {
+			if (f >= static_cast<DWORD>(s->cs.size())) {
 				continue;
 			}
 
@@ -952,10 +950,10 @@ bool CAviSplitterFilter::DemuxLoop()
 				break; // read all subtitles at once
 			}
 
-			const REFERENCE_TIME rt = s->GetRefTime(f, s->cs[f].size);
-			if (curTrack == DWORD_MAX
-					|| (llabs(minTime - rt) <= UNITS && s->cs[f].filepos < minpos)
-					|| (llabs(minTime - rt) > UNITS && rt < minTime)) {
+			const REFERENCE_TIME rt{ s->GetRefTime(f, s->cs[f].size) };
+			if ((curTrack == DWORD_MAX)
+					|| ((std::llabs(minTime - rt) <= UNITS) && (s->cs[f].filepos < minpos))
+					|| ((std::llabs(minTime - rt) > UNITS) && (rt < minTime))) {
 				curTrack = track;
 				minTime  = rt;
 				minpos   = s->cs[f].filepos;
@@ -967,22 +965,22 @@ bool CAviSplitterFilter::DemuxLoop()
 		}
 
 		do {
-			CAviFile::strm_t* s = m_pFile->m_strms[curTrack].get();
-			DWORD f = m_tFrame[curTrack];
+			CAviFile::strm_t* const s{ m_pFile->m_strms[curTrack].get() };
+			const DWORD f{ static_cast<DWORD>(m_tFrame[curTrack]) };
 
 			m_pFile->Seek(s->cs[f].filepos);
-			DWORD size = 0;
+			DWORD size{ 0U };
 
 			if (s->cs[f].fChunkHdr) {
-				DWORD id = 0;
-				if (S_OK != m_pFile->ReadAvi(id) || id == 0 || curTrack != TRACKNUM(id) || S_OK != m_pFile->ReadAvi(size)) {
+				DWORD id{ 0U };
+				if ((S_OK != m_pFile->ReadAvi(id)) || (id == 0) || (curTrack != TRACKNUM(id)) || (S_OK != m_pFile->ReadAvi(size))) {
 					fDiscontinuity[curTrack] = TRUE;
 					break;
 				}
 
 				if (size != s->cs[f].orgsize) {
 					DLog(L"CAviSplitterFilter::DemuxLoop() : incorrect chunk size. TrackNum: %d, by index: %u, by header: %u", TRACKNUM(id), s->cs[f].orgsize, size);
-					const DWORD maxChunkSize = (f + 1 < s->cs.size() ? s->cs[f + 1].filepos : m_pFile->GetLength()) - m_pFile->GetPos();
+					const DWORD maxChunkSize{ static_cast<DWORD>((f + 1 < s->cs.size() ? s->cs[f + 1].filepos : m_pFile->GetLength()) - m_pFile->GetPos()) };
 					if (size > maxChunkSize) {
 						DLog(L"    using from index");
 						size = s->cs[f].orgsize;
@@ -994,20 +992,20 @@ bool CAviSplitterFilter::DemuxLoop()
 				size = s->cs[f].orgsize;
 			}
 
-			std::unique_ptr<CPacket> p(DNew CPacket());
+			std::unique_ptr<CPacket> p{DNew CPacket()};
 
-			p->TrackNumber		= (DWORD)curTrack;
-			p->bSyncPoint		= (BOOL)s->cs[f].fKeyFrame;
+			p->TrackNumber		= static_cast<DWORD>(curTrack);
+			p->bSyncPoint		= static_cast<BOOL>(s->cs[f].fKeyFrame);
 			p->bDiscontinuity	= fDiscontinuity[curTrack];
 			p->rtStart			= s->GetRefTime(f, s->cs[f].size);
-			p->rtStop			= s->GetRefTime(f + 1, f + 1 < (DWORD)s->cs.size() ? s->cs[f + 1].size : s->totalsize);
+			p->rtStop			= s->GetRefTime(f + 1, f + 1 < static_cast<DWORD>(s->cs.size()) ? s->cs[f + 1].size : s->totalsize);
 			p->resize(size);
 			if (S_OK != (hr = m_pFile->ByteRead(p->data(), p->size()))) {
 				return true;
 			}
 #if defined(DEBUG_OR_LOG) && 0
 			DLog(L"%d (%d): %I64d - %I64d, %I64d - %I64d (size = %u)",
-					curTrack, (int)p->bSyncPoint,
+					curTrack, static_cast<int>(p->bSyncPoint),
 					(p->rtStart) / 10000, (p->rtStop) / 10000,
 					(p->rtStart - m_rtStart) / 10000, (p->rtStop - m_rtStart) / 10000,
 					size);
@@ -1019,7 +1017,7 @@ bool CAviSplitterFilter::DemuxLoop()
 			fDiscontinuity[curTrack] = false;
 		} while (0);
 
-		m_tFrame[curTrack]++;
+		++m_tFrame[curTrack];
 	}
 
 	if (m_maxTimeStamp != INVALID_TIME) {
@@ -1031,13 +1029,12 @@ bool CAviSplitterFilter::DemuxLoop()
 
 // IKeyFrameInfo
 
-STDMETHODIMP CAviSplitterFilter::GetKeyFrameCount(UINT& nKFs)
-{
+[[nodiscard]] STDMETHODIMP CAviSplitterFilter::GetKeyFrameCount(UINT& nKFs) {
 	if (!m_pFile) {
 		return E_UNEXPECTED;
 	}
 
-	HRESULT hr = S_OK;
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 	nKFs = 0;
 
@@ -1046,8 +1043,8 @@ STDMETHODIMP CAviSplitterFilter::GetKeyFrameCount(UINT& nKFs)
 			continue;
 		}
 
-		for (size_t j = 0; j < s->cs.size(); j++) {
-			CAviFile::strm_t::chunk& c = s->cs[j];
+		for (std::size_t j{ 0U }; j < s->cs.size(); ++j) {
+			CAviFile::strm_t::chunk& c{ s->cs[j] };
 			if (c.fKeyFrame) {
 				++nKFs;
 			}
@@ -1063,15 +1060,14 @@ STDMETHODIMP CAviSplitterFilter::GetKeyFrameCount(UINT& nKFs)
 	return hr;
 }
 
-STDMETHODIMP CAviSplitterFilter::GetKeyFrames(const GUID* pFormat, REFERENCE_TIME* pKFs, UINT& nKFs)
-{
+[[nodiscard]] STDMETHODIMP CAviSplitterFilter::GetKeyFrames(const GUID* const pFormat, REFERENCE_TIME* const pKFs, UINT& nKFs){
 	CheckPointer(pFormat, E_POINTER);
 	CheckPointer(pKFs, E_POINTER);
 
 	if (!m_pFile) {
 		return E_UNEXPECTED;
 	}
-	if (*pFormat != TIME_FORMAT_MEDIA_TIME && *pFormat != TIME_FORMAT_FRAME) {
+	if ((*pFormat != TIME_FORMAT_MEDIA_TIME) && (*pFormat != TIME_FORMAT_FRAME)) {
 		return E_INVALIDARG;
 	}
 
@@ -1079,11 +1075,11 @@ STDMETHODIMP CAviSplitterFilter::GetKeyFrames(const GUID* pFormat, REFERENCE_TIM
 		if (s->strh.fccType != FCC('vids')) {
 			continue;
 		}
-		bool fConvertToRefTime = !!(*pFormat == TIME_FORMAT_MEDIA_TIME);
+		const bool fConvertToRefTime{ static_cast<bool>(!!(*pFormat == TIME_FORMAT_MEDIA_TIME)) };
 
-		UINT nKFsTmp = 0;
+		UINT nKFsTmp{ 0U };
 
-		for (size_t j = 0; j < s->cs.size() && nKFsTmp < nKFs; j++) {
+		for (std::size_t j{ 0U }; (j < s->cs.size()) && (nKFsTmp < nKFs); ++j) {
 			if (s->cs[j].fKeyFrame) {
 				pKFs[nKFsTmp++] = fConvertToRefTime ? s->GetRefTime(j, s->cs[j].size) : j;
 			}
@@ -1098,19 +1094,17 @@ STDMETHODIMP CAviSplitterFilter::GetKeyFrames(const GUID* pFormat, REFERENCE_TIM
 
 // ISpecifyPropertyPages2
 
-STDMETHODIMP CAviSplitterFilter::GetPages(CAUUID* pPages)
-{
+[[nodiscard]] STDMETHODIMP CAviSplitterFilter::GetPages(CAUUID* const pPages){
 	CheckPointer(pPages, E_POINTER);
 
 	pPages->cElems = 1;
-	pPages->pElems = (GUID*)CoTaskMemAlloc(sizeof(GUID) * pPages->cElems);
+	pPages->pElems = reinterpret_cast<GUID*>(const_cast<void*>(static_cast<const void*>(::CoTaskMemAlloc(sizeof(GUID) * pPages->cElems))));
 	pPages->pElems[0] = __uuidof(CAviSplitterSettingsWnd);
 
 	return S_OK;
 }
 
-STDMETHODIMP CAviSplitterFilter::CreatePage(const GUID& guid, IPropertyPage** ppPage)
-{
+[[nodiscard]] STDMETHODIMP CAviSplitterFilter::CreatePage(const GUID& guid, IPropertyPage** const ppPage){
 	CheckPointer(ppPage, E_POINTER);
 
 	if (*ppPage != nullptr) {
@@ -1127,8 +1121,7 @@ STDMETHODIMP CAviSplitterFilter::CreatePage(const GUID& guid, IPropertyPage** pp
 }
 
 // IAviSplitterFilter
-STDMETHODIMP CAviSplitterFilter::Apply()
-{
+[[nodiscard]] STDMETHODIMP CAviSplitterFilter::Apply() {
 #ifdef REGISTER_FILTER
 	CRegKey key;
 	if (ERROR_SUCCESS == key.Create(HKEY_CURRENT_USER, OPT_REGKEY_AVISplit)) {
@@ -1136,15 +1129,14 @@ STDMETHODIMP CAviSplitterFilter::Apply()
 		key.SetDWORDValue(OPT_NeededReindex, m_bSetReindex);
 	}
 #else
-	CProfile& profile = AfxGetProfile();
+	CProfile& profile{ AfxGetProfile() };
 	profile.WriteBool(OPT_SECTION_AVISplit, OPT_BadInterleaved, m_bBadInterleavedSuport);
 	profile.WriteBool(OPT_SECTION_AVISplit, OPT_NeededReindex, m_bSetReindex);
 #endif
 	return S_OK;
 }
 
-STDMETHODIMP CAviSplitterFilter::SetBadInterleavedSuport(BOOL nValue)
-{
+[[nodiscard]] STDMETHODIMP CAviSplitterFilter::SetBadInterleavedSuport(const BOOL nValue) {
 	CAutoLock cAutoLock(&m_csProps);
 	m_bBadInterleavedSuport = !!nValue;
 	return S_OK;
@@ -1156,8 +1148,7 @@ STDMETHODIMP_(BOOL) CAviSplitterFilter::GetBadInterleavedSuport()
 	return m_bBadInterleavedSuport;
 }
 
-STDMETHODIMP CAviSplitterFilter::SetReindex(BOOL nValue)
-{
+[[nodiscard]] STDMETHODIMP CAviSplitterFilter::SetReindex(const BOOL nValue) {
 	CAutoLock cAutoLock(&m_csProps);
 	m_bSetReindex = !!nValue;
 	return S_OK;
@@ -1173,8 +1164,8 @@ STDMETHODIMP_(BOOL) CAviSplitterFilter::GetReindex()
 // CAviSourceFilter
 //
 
-CAviSourceFilter::CAviSourceFilter(LPUNKNOWN pUnk, HRESULT* phr)
-	: CAviSplitterFilter(pUnk, phr)
+CAviSourceFilter::CAviSourceFilter(const LPUNKNOWN pUnk, HRESULT* const phr)
+	: CAviSplitterFilter{pUnk, phr}
 {
 	m_clsid = __uuidof(this);
 	m_pInput.reset();
@@ -1184,22 +1175,21 @@ CAviSourceFilter::CAviSourceFilter(LPUNKNOWN pUnk, HRESULT* phr)
 // CAviSplitterOutputPin
 //
 
-CAviSplitterOutputPin::CAviSplitterOutputPin(std::vector<CMediaType>& mts, LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr)
-	: CBaseSplitterOutputPin(mts, pName, pFilter, pLock, phr)
+CAviSplitterOutputPin::CAviSplitterOutputPin(std::vector<CMediaType>& mts, LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr)
+	: CBaseSplitterOutputPin{mts, pName, pFilter, pLock, phr}
 {
 }
 
-HRESULT CAviSplitterOutputPin::CheckConnect(IPin* pPin)
-{
-	int iPosition = 0;
+[[nodiscard]] HRESULT CAviSplitterOutputPin::CheckConnect(IPin* const pPin){
+	int iPosition{ 0 };
 	CMediaType mt;
 	while (S_OK == GetMediaType(iPosition++, &mt)) {
-		if (mt.majortype == MEDIATYPE_Video
-				&& (mt.subtype == FOURCCMap(FCC('IV32'))
-					|| mt.subtype == FOURCCMap(FCC('IV31'))
-					|| mt.subtype == FOURCCMap(FCC('IF09')))) {
-			CLSID clsid = GetCLSID(GetFilterFromPin(pPin));
-			if (clsid == CLSID_VideoMixingRenderer || clsid == CLSID_OverlayMixer) {
+		if ((mt.majortype == MEDIATYPE_Video)
+				&& ((mt.subtype == FOURCCMap(FCC('IV32')))
+					|| (mt.subtype == FOURCCMap(FCC('IV31')))
+					|| (mt.subtype == FOURCCMap(FCC('IF09'))))) {
+			const CLSID clsid{ GetCLSID(GetFilterFromPin(pPin)) };
+			if ((clsid == CLSID_VideoMixingRenderer) || (clsid == CLSID_OverlayMixer)) {
 				return E_FAIL;
 			}
 		}

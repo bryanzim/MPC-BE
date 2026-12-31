@@ -43,17 +43,14 @@ sample_fmt_info[SAMPLE_FMT_NB] = {
     { 24, false }, // SAMPLE_FMT_S24
 };
 
-int get_bits_per_sample(const SampleFormat sample_fmt)
-{
-    return sample_fmt < 0 || sample_fmt >= SAMPLE_FMT_NB ? 0 : sample_fmt_info[sample_fmt].bits;
+[[nodiscard]] int get_bits_per_sample(const SampleFormat sample_fmt) {
+    return (sample_fmt < 0) || (sample_fmt >= SAMPLE_FMT_NB) ? 0 : sample_fmt_info[sample_fmt].bits;
 }
 
-int get_bytes_per_sample(const SampleFormat sample_fmt)
-{
-    return sample_fmt < 0 || sample_fmt >= SAMPLE_FMT_NB ? 0 : sample_fmt_info[sample_fmt].bits >> 3;
+[[nodiscard]] int get_bytes_per_sample(const SampleFormat sample_fmt) {
+    return (sample_fmt < 0) || (sample_fmt >= SAMPLE_FMT_NB) ? 0 : sample_fmt_info[sample_fmt].bits >> 3;
 }
 
-bool sample_fmt_is_planar(const SampleFormat sample_fmt)
-{
-    return sample_fmt < 0 || sample_fmt >= SAMPLE_FMT_NB ? false : sample_fmt_info[sample_fmt].planar;
+[[nodiscard]] bool sample_fmt_is_planar(const SampleFormat sample_fmt) {
+    return (sample_fmt < 0) || (sample_fmt >= SAMPLE_FMT_NB) ? false : sample_fmt_info[sample_fmt].planar;
 }

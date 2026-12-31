@@ -30,22 +30,22 @@ class CAuthDlg : public CDialog
 	DECLARE_DYNAMIC(CAuthDlg)
 
 private:
-	CString DEncrypt(CString pw);
+	[[nodiscard]] CString DEncrypt(const CString pw);
 	CMapStringToString m_logins;
 
 public:
-	CAuthDlg(CWnd* pParent = nullptr);
+	explicit CAuthDlg(CWnd* const pParent = nullptr);
 	virtual ~CAuthDlg();
 
 	enum { IDD = IDD_AUTH_DLG };
 	CComboBox m_usernamectrl;
 	CString m_username;
 	CString m_password;
-	BOOL m_remember = FALSE;
+	BOOL m_remember{ static_cast<BOOL>(FALSE) };
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL OnInitDialog();
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL OnInitDialog();
 
 	DECLARE_MESSAGE_MAP()
 

@@ -36,19 +36,19 @@ class CAboutDlg : public CDialog
 	HICON	m_hIcon;
 
 public:
-	CAboutDlg();
+	explicit CAboutDlg();
 	virtual ~CAboutDlg();
 
-	virtual BOOL OnInitDialog();
+	[[nodiscard]] virtual BOOL OnInitDialog();
 
-	afx_msg void OnAuthors(NMHDR *pNMHDR, LRESULT *pResult);
-	afx_msg void OnHomepage(NMHDR *pNMHDR, LRESULT *pResult);
-	afx_msg void OnGitHub(NMHDR *pNMHDR, LRESULT *pResult);
+	afx_msg void OnAuthors(NMHDR * const pNMHDR, LRESULT * const pResult);
+	afx_msg void OnHomepage(NMHDR * const pNMHDR, LRESULT * const pResult);
+	afx_msg void OnGitHub(NMHDR * const pNMHDR, LRESULT * const pResult);
 
 	enum { IDD = IDD_ABOUTBOX };
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
+	virtual void DoDataExchange(CDataExchange* const pDX);
 
 	DECLARE_MESSAGE_MAP()
 };

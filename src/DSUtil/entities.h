@@ -1,3 +1,5 @@
+#include <cstddef>
+
 /*	Copyright 2012 Christoph Gärtner
 	Distributed under the Boost Software License, Version 1.0
 */
@@ -7,7 +9,7 @@
 
 #include <stddef.h>
 
-extern size_t decode_html_entities_utf8(char *dest, const char *src);
+[[nodiscard]] extern std::size_t decode_html_entities_utf8(char* const dest, const char* const src);
 /*	Takes input from <src> and decodes into <dest>, which should be a buffer
 	large enough to hold <strlen(src) + 1> characters.
 

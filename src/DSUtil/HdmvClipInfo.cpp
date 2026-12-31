@@ -19,6 +19,12 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cstdint>
+#include <cstddef>
+
 #include "HdmvClipInfo.h"
 #include "DSUtil.h"
 #include "GolombBuffer.h"
@@ -26,7 +32,7 @@
 #include <sys\stat.h>
 #include <regex>
 
-extern LCID ISO6392ToLcid(LPCSTR code);
+[[nodiscard]] extern LCID ISO6392ToLcid(const LPCSTR code);
 
 CHdmvClipInfo::CHdmvClipInfo() = default;
 
@@ -35,100 +41,91 @@ CHdmvClipInfo::~CHdmvClipInfo()
 	CloseFile(S_OK);
 }
 
-HRESULT CHdmvClipInfo::CloseFile(HRESULT hr)
-{
+[[nodiscard]] HRESULT CHdmvClipInfo::CloseFile(const HRESULT hr) {
 	if (m_hFile != INVALID_HANDLE_VALUE) {
-		CloseHandle(m_hFile);
+		::CloseHandle(m_hFile);
 		m_hFile = INVALID_HANDLE_VALUE;
 	}
 
 	return hr;
 }
 
-void CHdmvClipInfo::ReadBuffer(void* pBuff, DWORD nLen)
-{
+void CHdmvClipInfo::ReadBuffer(void* const pBuff, const DWORD nLen){
 	DWORD dwRead;
-	ReadFile(m_hFile, pBuff, nLen, &dwRead, nullptr);
+	::ReadFile(m_hFile, pBuff, nLen, &dwRead, nullptr);
 }
 
-DWORD CHdmvClipInfo::ReadDword()
-{
+[[nodiscard]] DWORD CHdmvClipInfo::ReadDword() {
 	DWORD value;
 	ReadBuffer(&value, sizeof(value));
 
 	return _byteswap_ulong(value);
 }
 
-SHORT CHdmvClipInfo::ReadShort()
-{
+[[nodiscard]] SHORT CHdmvClipInfo::ReadShort() {
 	WORD value;
 	ReadBuffer(&value, sizeof(value));
 
 	return _byteswap_ushort(value);
 }
 
-BYTE CHdmvClipInfo::ReadByte()
-{
+[[nodiscard]] BYTE CHdmvClipInfo::ReadByte() {
 	BYTE value;
 	ReadBuffer(&value, sizeof(value));
 
 	return value;
 }
 
-BOOL CHdmvClipInfo::Skip(LONGLONG nLen)
-{
-	LARGE_INTEGER newPos = {};
+[[nodiscard]] BOOL CHdmvClipInfo::Skip(const LONGLONG nLen) {
+	LARGE_INTEGER newPos{};
 	newPos.QuadPart = nLen;
-	return SetFilePointerEx(m_hFile, newPos, nullptr, FILE_CURRENT);
+	return ::SetFilePointerEx(m_hFile, newPos, nullptr, FILE_CURRENT);
 }
 
-BOOL CHdmvClipInfo::GetPos(LONGLONG& Pos)
-{
-	LARGE_INTEGER curPos = {};
-	const BOOL bRet = SetFilePointerEx(m_hFile, curPos, &curPos, FILE_CURRENT);
+[[nodiscard]] BOOL CHdmvClipInfo::GetPos(LONGLONG& Pos) const {
+	LARGE_INTEGER curPos{};
+	const BOOL bRet{ static_cast<BOOL>(::SetFilePointerEx(m_hFile, curPos, &curPos, FILE_CURRENT)) };
 	Pos = curPos.QuadPart;
 
 	return bRet;
 }
-BOOL CHdmvClipInfo::SetPos(LONGLONG Pos, DWORD dwMoveMethod/* = FILE_BEGIN*/)
+BOOL CHdmvClipInfo::SetPos(const LONGLONG Pos, const DWORD dwMoveMethod/* = FILE_BEGIN*/)
 {
-	LARGE_INTEGER newPos = {};
+	LARGE_INTEGER newPos{};
 	newPos.QuadPart = Pos;
-	return SetFilePointerEx(m_hFile, newPos, nullptr, dwMoveMethod);
+	return ::SetFilePointerEx(m_hFile, newPos, nullptr, dwMoveMethod);
 }
 
-HRESULT CHdmvClipInfo::ReadLang(Stream& s)
-{
-	ReadBuffer(s.m_LanguageCode, 3);
-	s.m_LCID = ISO6392ToLcid(s.m_LanguageCode);
+[[nodiscard]] HRESULT CHdmvClipInfo::ReadLang(Stream& s) {
+	ReadBuffer(s.m_LanguageCode.data(), 3);
+	s.m_LCID = ISO6392ToLcid(s.m_LanguageCode.data());
 
 	return S_OK;
 }
 
-HRESULT CHdmvClipInfo::ReadProgramInfo()
-{
+[[nodiscard]] HRESULT CHdmvClipInfo::ReadProgramInfo() {
 	SetPos(ProgramInfo_start_address);
 
 	ReadDword();	//length
 	ReadByte();		//reserved_for_word_align
-	const BYTE number_of_program_sequences = ReadByte();
-	for (size_t i = 0; i < number_of_program_sequences; i++) {
+	const BYTE number_of_program_sequences{ static_cast<BYTE>(ReadByte()) };
+	for (std::size_t i{ 0U }; i < number_of_program_sequences; ++i) {
 		ReadDword();	//SPN_program_sequence_start
 		ReadShort();	//program_map_PID
-		const BYTE number_of_streams_in_ps = ReadByte(); //number_of_streams_in_ps
+		const BYTE number_of_streams_in_ps{ static_cast<BYTE>(ReadByte()) }; //number_of_streams_in_ps
 		ReadByte();		//reserved_for_future_use
 
-		LONGLONG Pos = 0;
-		for (size_t stream_index = 0; stream_index < number_of_streams_in_ps; stream_index++) {
+		LONGLONG Pos{ 0 };
+		for (std::size_t stream_index{ 0U }; stream_index < number_of_streams_in_ps; ++stream_index) {
 			Stream s;
 			s.m_PID = ReadShort();	// stream_PID
 
 			// StreamCodingInfo
 			GetPos(Pos);
 			Pos += ReadByte() + 1;	// length
-			s.m_Type = (PES_STREAM_TYPE)ReadByte();
+			s.m_Type = static_cast<PES_STREAM_TYPE>(ReadByte());
 
-			BOOL bFoundStream = FALSE;
+			BOOL bFoundStream{ static_cast<BOOL>(FALSE) };
 			for (const auto& stream : m_Streams) {
 				if (s.m_PID == stream.m_PID) {
 					SetPos(Pos);
@@ -148,11 +145,11 @@ HRESULT CHdmvClipInfo::ReadProgramInfo()
 				case VIDEO_STREAM_H264_MVC:
 				case VIDEO_STREAM_HEVC:
 				case VIDEO_STREAM_VC1: {
-						BYTE Temp       = ReadByte();
-						s.m_VideoFormat = (BDVM_VideoFormat)(Temp >> 4);
-						s.m_FrameRate   = (BDVM_FrameRate)(Temp & 0xf);
+						BYTE Temp{ static_cast<BYTE>(ReadByte()) };
+						s.m_VideoFormat = static_cast<BDVM_VideoFormat>((Temp >> 4));
+						s.m_FrameRate   = static_cast<BDVM_FrameRate>((Temp & 0xf));
 						Temp            = ReadByte();
-						s.m_AspectRatio = (BDVM_AspectRatio)(Temp >> 4);
+						s.m_AspectRatio = static_cast<BDVM_AspectRatio>((Temp >> 4));
 					}
 					break;
 				case AUDIO_STREAM_MPEG1:
@@ -166,9 +163,9 @@ HRESULT CHdmvClipInfo::ReadProgramInfo()
 				case AUDIO_STREAM_DTS_HD_MASTER_AUDIO:
 				case SECONDARY_AUDIO_AC3_PLUS:
 				case SECONDARY_AUDIO_DTS_HD: {
-						BYTE Temp         = ReadByte();
-						s.m_ChannelLayout = (BDVM_ChannelLayout)(Temp >> 4);
-						s.m_SampleRate    = (BDVM_SampleRate)(Temp & 0xF);
+						const BYTE Temp{ static_cast<BYTE>(ReadByte()) };
+						s.m_ChannelLayout = static_cast<BDVM_ChannelLayout>((Temp >> 4));
+						s.m_SampleRate    = static_cast<BDVM_SampleRate>((Temp & 0xF));
 
 						ReadLang(s);
 					}
@@ -193,8 +190,7 @@ HRESULT CHdmvClipInfo::ReadProgramInfo()
 	return S_OK;
 }
 
-HRESULT CHdmvClipInfo::ReadCpiInfo(SyncPoints& sps)
-{
+[[nodiscard]] HRESULT CHdmvClipInfo::ReadCpiInfo(SyncPoints& sps) {
 	sps.clear();
 
 	struct ClpiEpCoarse {
@@ -224,22 +220,22 @@ HRESULT CHdmvClipInfo::ReadCpiInfo(SyncPoints& sps)
 
 	SetPos(Cpi_start_addrress);
 
-	DWORD len = ReadDword();
+	const DWORD len{ static_cast<DWORD>(ReadDword()) };
 	if (len == 0) {
 		return E_FAIL;
 	}
 
 	ReadByte();
-	const BYTE Type = ReadByte() & 0xF;
-	const DWORD ep_map_pos = Cpi_start_addrress + 4 + 2;
+	[[maybe_unused]] const BYTE Type{ static_cast<BYTE>(ReadByte() & 0xF) };
+	const DWORD ep_map_pos{ static_cast<DWORD>(Cpi_start_addrress + 4 + 2) };
 	ReadByte();
-	const BYTE num_stream_pid = ReadByte();
+	const BYTE num_stream_pid{ static_cast<BYTE>(ReadByte()) };
 
-	DWORD size = num_stream_pid * 12;
-	auto buf = std::make_unique<BYTE[]>(size);
+	DWORD size{ static_cast<DWORD>(num_stream_pid * 12) };
+	auto buf{ std::make_unique<BYTE[]>(size) };
 	ReadBuffer(buf.get(), size);
 	CGolombBuffer gb(buf.get(), size);
-	for (BYTE i = 0; i < num_stream_pid; i++) {
+	for (BYTE i{ 0U }; i < num_stream_pid; ++i) {
 		ClpiEpMapEntry em;
 
 		em.pid                      = gb.BitRead(16);
@@ -257,14 +253,14 @@ HRESULT CHdmvClipInfo::ReadCpiInfo(SyncPoints& sps)
 
 	for (auto& em : ClpiEpMapList) {
 		SetPos(em.ep_map_stream_start_addr);
-		const DWORD fine_start = ReadDword();
+		const DWORD fine_start{ static_cast<DWORD>(ReadDword()) };
 
 		size = em.num_ep_coarse * 8;
 		buf = std::make_unique<BYTE[]>(size);
 		ReadBuffer(buf.get(), size);
 		gb.Reset(buf.get(), size);
 
-		for (WORD j = 0; j < em.num_ep_coarse; j++) {
+		for (WORD j{ 0U }; j < em.num_ep_coarse; ++j) {
 			em.coarse[j].ref_ep_fine_id = gb.BitRead(18);
 			em.coarse[j].pts_ep         = gb.BitRead(14);
 			em.coarse[j].spn_ep         = gb.ReadDword();
@@ -277,7 +273,7 @@ HRESULT CHdmvClipInfo::ReadCpiInfo(SyncPoints& sps)
 		ReadBuffer(buf.get(), size);
 		gb.Reset(buf.get(), size);
 
-		for (UINT j = 0; j < em.num_ep_fine; j++) {
+		for (UINT j{ 0U }; j < em.num_ep_fine; ++j) {
 			em.fine[j].is_angle_change_point = gb.BitRead(1);
 			em.fine[j].i_end_position_offset = gb.BitRead(3);
 			em.fine[j].pts_ep                = gb.BitRead(11);
@@ -286,16 +282,16 @@ HRESULT CHdmvClipInfo::ReadCpiInfo(SyncPoints& sps)
 	}
 
 	if (!ClpiEpMapList.empty()) {
-		const auto& entry = ClpiEpMapList[0];
-		for (WORD coarse_index = 0; coarse_index < entry.num_ep_coarse; coarse_index++) {
-			const auto& coarse = entry.coarse[coarse_index];
-			const auto& start = coarse.ref_ep_fine_id;
-			const auto& end = (coarse_index < entry.num_ep_coarse - 1) ? entry.coarse[coarse_index + 1].ref_ep_fine_id : entry.num_ep_fine;
-			const auto coarse_pts = (uint32_t)(coarse.pts_ep & ~0x01) << 18;
+		const auto& entry{ ClpiEpMapList[0] };
+		for (WORD coarse_index{ 0U }; coarse_index < entry.num_ep_coarse; ++coarse_index) {
+			const auto& coarse{ entry.coarse[coarse_index] };
+			const auto& start{ coarse.ref_ep_fine_id };
+			const auto& end{ (coarse_index < entry.num_ep_coarse - 1) ? entry.coarse[coarse_index + 1].ref_ep_fine_id : entry.num_ep_fine };
+			const auto coarse_pts{ static_cast<std::uint32_t>((coarse.pts_ep & ~0x01))<< 18 };
 
-			for (UINT fine_index = start; fine_index < end; fine_index++) {
-				const auto pts = coarse_pts + ((uint32_t)entry.fine[fine_index].pts_ep << 8);
-				const auto spn = (coarse.spn_ep & ~0x1FFFF) + entry.fine[fine_index].spn_ep;
+			for (UINT fine_index{ static_cast<UINT>(start) }; fine_index < end; ++fine_index) {
+				const auto pts{ coarse_pts + (static_cast<std::uint32_t>(entry.fine[fine_index].pts_ep) << 8) };
+				const auto spn{ (coarse.spn_ep & ~0x1FFFF) + entry.fine[fine_index].spn_ep };
 
 				sps.emplace_back(llMulDiv(pts, 2000, 9, 0), static_cast<__int64>(spn) * 192 + 4);
 			}
@@ -308,21 +304,21 @@ HRESULT CHdmvClipInfo::ReadCpiInfo(SyncPoints& sps)
 #define dwShareMode          FILE_SHARE_READ | FILE_SHARE_WRITE
 #define dwFlagsAndAttributes FILE_ATTRIBUTE_READONLY | FILE_FLAG_SEQUENTIAL_SCAN
 
-#define CheckVer() (!(memcmp(Buff, "0300", 4)) || (!memcmp(Buff, "0200", 4)) || (!memcmp(Buff, "0100", 4)))
+#define CheckVer() (!(std::memcmp(Buff.data(), "0300", 4)) || (!std::memcmp(Buff.data(), "0200", 4)) || (!std::memcmp(Buff.data(), "0100", 4)))
 
-HRESULT CHdmvClipInfo::ReadInfo(LPCWSTR strFile, SyncPoints* sps/* = nullprt*/)
+HRESULT CHdmvClipInfo::ReadInfo(const LPCWSTR strFile, SyncPoints* const sps/* = nullprt*/)
 {
-	m_hFile = CreateFileW(strFile, GENERIC_READ, dwShareMode, nullptr,
+	m_hFile = ::CreateFileW(strFile, GENERIC_READ, dwShareMode, nullptr,
 						  OPEN_EXISTING, dwFlagsAndAttributes, nullptr);
 	if (m_hFile != INVALID_HANDLE_VALUE) {
-		BYTE Buff[4] = { 0 };
+		std::array<BYTE, 4U> Buff{};
 
-		ReadBuffer(Buff, 4);
-		if (memcmp(Buff, "HDMV", 4)) {
+		ReadBuffer(Buff.data(), 4);
+		if (std::memcmp(Buff.data(), "HDMV", 4)) {
 			return CloseFile(VFW_E_INVALID_FILE_FORMAT);
 		}
 
-		ReadBuffer(Buff, 4);
+		ReadBuffer(Buff.data(), 4);
 		if (!CheckVer()) {
 			return CloseFile(VFW_E_INVALID_FILE_FORMAT);
 		}
@@ -340,11 +336,11 @@ HRESULT CHdmvClipInfo::ReadInfo(LPCWSTR strFile, SyncPoints* sps/* = nullprt*/)
 			ReadDword();					// lenght
 			ReadDword();					// start address
 			ReadShort(); ReadByte();		// padding
-			BYTE nNumEntries = ReadByte();	// number of entries
-			for (BYTE i = 0; i < nNumEntries; i++) {
-				UINT id1 = ReadShort();
-				UINT id2 = ReadShort();
-				LONGLONG extsubPos = Ext_data_start_address;
+			const BYTE nNumEntries{ static_cast<BYTE>(ReadByte()) };	// number of entries
+			for (BYTE i{ 0U }; i < nNumEntries; ++i) {
+				const UINT id1{ static_cast<UINT>(ReadShort()) };
+				const UINT id2{ static_cast<UINT>(ReadShort()) };
+				LONGLONG extsubPos{ static_cast<LONGLONG>(Ext_data_start_address) };
 				extsubPos += ReadDword();	// Extension_start_address
 				ReadDword();				// Extension_length
 				if (id1 == 2) {
@@ -364,11 +360,10 @@ HRESULT CHdmvClipInfo::ReadInfo(LPCWSTR strFile, SyncPoints* sps/* = nullprt*/)
 		return CloseFile(S_OK);
 	}
 
-	return AmHresultFromWin32(GetLastError());
+	return AmHresultFromWin32(::GetLastError());
 }
 
-const CHdmvClipInfo::Stream* CHdmvClipInfo::FindStream(SHORT wPID)
-{
+[[nodiscard]] const CHdmvClipInfo::Stream* CHdmvClipInfo::FindStream(const SHORT wPID) const {
 	for (const auto& stream : GetStreams()) {
 		if (stream.m_PID == wPID) {
 			return &stream;
@@ -378,14 +373,13 @@ const CHdmvClipInfo::Stream* CHdmvClipInfo::FindStream(SHORT wPID)
 	return nullptr;
 }
 
-HRESULT CHdmvClipInfo::ReadStreamInfo()
-{
-	BYTE len = ReadByte();
-	LONGLONG Pos = 0;
+[[nodiscard]] HRESULT CHdmvClipInfo::ReadStreamInfo() {
+	BYTE len{ static_cast<BYTE>(ReadByte()) };
+	LONGLONG Pos{ 0 };
 	GetPos(Pos);
 
 	Stream s;
-	const BYTE stream_type = ReadByte();
+	const BYTE stream_type{ static_cast<BYTE>(ReadByte()) };
 	switch (stream_type) {
 		case 1:
 			s.m_PID = ReadShort();
@@ -414,7 +408,7 @@ HRESULT CHdmvClipInfo::ReadStreamInfo()
 		}
 	}
 
-	s.m_Type = (PES_STREAM_TYPE)ReadByte();
+	s.m_Type = static_cast<PES_STREAM_TYPE>(ReadByte());
 	switch (s.m_Type) {
 		case VIDEO_STREAM_MPEG1:
 		case VIDEO_STREAM_MPEG2:
@@ -422,9 +416,9 @@ HRESULT CHdmvClipInfo::ReadStreamInfo()
 		case VIDEO_STREAM_H264_MVC:
 		case VIDEO_STREAM_HEVC:
 		case VIDEO_STREAM_VC1: {
-				const BYTE Temp = ReadByte();
-				s.m_VideoFormat = (BDVM_VideoFormat)(Temp >> 4);
-				s.m_FrameRate   = (BDVM_FrameRate)(Temp & 0xf);
+				const BYTE Temp{ static_cast<BYTE>(ReadByte()) };
+				s.m_VideoFormat = static_cast<BDVM_VideoFormat>((Temp >> 4));
+				s.m_FrameRate   = static_cast<BDVM_FrameRate>((Temp & 0xf));
 			}
 			break;
 		case AUDIO_STREAM_MPEG1:
@@ -438,9 +432,9 @@ HRESULT CHdmvClipInfo::ReadStreamInfo()
 		case AUDIO_STREAM_DTS_HD_MASTER_AUDIO:
 		case SECONDARY_AUDIO_AC3_PLUS:
 		case SECONDARY_AUDIO_DTS_HD: {
-				const BYTE Temp   = ReadByte();
-				s.m_ChannelLayout = (BDVM_ChannelLayout)(Temp >> 4);
-				s.m_SampleRate    = (BDVM_SampleRate)(Temp & 0xF);
+				const BYTE Temp{ static_cast<BYTE>(ReadByte()) };
+				s.m_ChannelLayout = static_cast<BDVM_ChannelLayout>((Temp >> 4));
+				s.m_SampleRate    = static_cast<BDVM_SampleRate>((Temp & 0xF));
 
 				ReadLang(s);
 			}
@@ -460,8 +454,7 @@ HRESULT CHdmvClipInfo::ReadStreamInfo()
 	return SetPos(Pos + len) ? S_OK : E_FAIL;
 }
 
-HRESULT CHdmvClipInfo::ReadSTNInfo()
-{
+[[nodiscard]] HRESULT CHdmvClipInfo::ReadSTNInfo() {
 	ReadShort(); // length
 	ReadShort(); // reserved_for_future_use
 
@@ -475,37 +468,37 @@ HRESULT CHdmvClipInfo::ReadSTNInfo()
 
 	Skip(5); // reserved_for_future_use
 
-	for (BYTE i = 0; i < stn.num_video; i++) {
+	for (BYTE i{ 0U }; i < stn.num_video; ++i) {
 		if (FAILED(ReadStreamInfo())) {
 			return E_FAIL;
 		}
 	}
 
-	for (BYTE i = 0; i < stn.num_audio; i++) {
+	for (BYTE i{ 0U }; i < stn.num_audio; ++i) {
 		if (FAILED(ReadStreamInfo())) {
 			return E_FAIL;
 		}
 	}
 
-	for (BYTE i = 0; i < (stn.num_pg + stn.num_pip_pg); i++) {
+	for (BYTE i{ 0U }; i < (stn.num_pg + stn.num_pip_pg); ++i) {
 		if (FAILED(ReadStreamInfo())) {
 			return E_FAIL;
 		}
 	}
 
-	for (BYTE i = 0; i < stn.num_ig; i++) {
+	for (BYTE i{ 0U }; i < stn.num_ig; ++i) {
 		if (FAILED(ReadStreamInfo())) {
 			return E_FAIL;
 		}
 	}
 
-	for (BYTE i = 0; i < stn.num_secondary_audio; i++) {
+	for (BYTE i{ 0U }; i < stn.num_secondary_audio; ++i) {
 		if (FAILED(ReadStreamInfo())) {
 			return E_FAIL;
 		}
 
 		// Secondary Audio Extra Attributes
-		const BYTE num_secondary_audio_extra = ReadByte();
+		const BYTE num_secondary_audio_extra{ static_cast<BYTE>(ReadByte()) };
 		ReadByte();
 		if (num_secondary_audio_extra) {
 			Skip(num_secondary_audio_extra);
@@ -515,13 +508,13 @@ HRESULT CHdmvClipInfo::ReadSTNInfo()
 		}
 	}
 
-	for (BYTE i = 0; i < stn.num_secondary_video; i++) {
+	for (BYTE i{ 0U }; i < stn.num_secondary_video; ++i) {
 		if (FAILED(ReadStreamInfo())) {
 			return E_FAIL;
 		}
 
 		// Secondary Video Extra Attributes
-		const BYTE num_secondary_video_extra = ReadByte();
+		const BYTE num_secondary_video_extra{ static_cast<BYTE>(ReadByte()) };
 		ReadByte();
 		if (num_secondary_video_extra) {
 			Skip(num_secondary_video_extra);
@@ -530,7 +523,7 @@ HRESULT CHdmvClipInfo::ReadSTNInfo()
 			}
 		}
 
-		const BYTE num_pip_pg_extra = ReadByte();
+		const BYTE num_pip_pg_extra{ static_cast<BYTE>(ReadByte()) };
 		ReadByte();
 		if (num_pip_pg_extra) {
 			Skip(num_pip_pg_extra);
@@ -543,42 +536,42 @@ HRESULT CHdmvClipInfo::ReadSTNInfo()
 	return S_OK;
 }
 
-HRESULT CHdmvClipInfo::ReadPlaylist(const CString& strPlaylistFile, REFERENCE_TIME& rtDuration, CPlaylist& Playlist, BOOL bReadMVCExtension/* = FALSE*/, BOOL bFullInfoRead/* = FALSE*/, BYTE* MVC_Base_View_R_flag/* = nullptr*/)
+HRESULT CHdmvClipInfo::ReadPlaylist(const CString& strPlaylistFile, REFERENCE_TIME& rtDuration, CPlaylist& Playlist, const BOOL bReadMVCExtension/* = FALSE*/, const BOOL bFullInfoRead/* = FALSE*/, BYTE* const MVC_Base_View_R_flag/* = nullptr*/)
 {
 	rtDuration = 0;
 
 	m_Streams.clear();
 	stn.m_Streams.clear();
 
-	m_hFile = CreateFileW(strPlaylistFile, GENERIC_READ, dwShareMode, nullptr,
+	m_hFile = ::CreateFileW(strPlaylistFile, GENERIC_READ, dwShareMode, nullptr,
 						  OPEN_EXISTING, dwFlagsAndAttributes, nullptr);
 	if (m_hFile != INVALID_HANDLE_VALUE) {
-		bool bDuplicate = false;
-		BYTE Buff[9] = { 0 };
+		bool bDuplicate{ false };
+		std::array<BYTE, 9U> Buff{};
 
-		ReadBuffer(Buff, 4);
-		if (memcmp(Buff, "MPLS", 4)) {
+		ReadBuffer(Buff.data(), 4);
+		if (std::memcmp(Buff.data(), "MPLS", 4)) {
 			return CloseFile(VFW_E_INVALID_FILE_FORMAT);
 		}
 
-		ReadBuffer(Buff, 4);
+		ReadBuffer(Buff.data(), 4);
 		if (!CheckVer()) {
 			return CloseFile(VFW_E_INVALID_FILE_FORMAT);
 		}
 
-		LARGE_INTEGER size = {};
-		GetFileSizeEx(m_hFile, &size);
+		LARGE_INTEGER size{};
+		::GetFileSizeEx(m_hFile, &size);
 		Playlist.m_mpls_size = size.QuadPart;
 
 		DLog(L"CHdmvClipInfo::ReadPlaylist() : '%s'", strPlaylistFile);
 
 		// Get BDMV folder
-		CStringW Path = GetFolderPath(strPlaylistFile);
+		CStringW Path{ GetFolderPath(strPlaylistFile) };
 		RemoveFileSpec(Path); // folder above
 
-		LONGLONG playlistPos = 0;
-		LONGLONG extPos = 0;
-		USHORT   nPlaylistItems = 0;
+		LONGLONG playlistPos{ 0 };
+		LONGLONG extPos{ 0 };
+		USHORT   nPlaylistItems{ 0U };
 
 		playlistPos = ReadDword();	// PlayList_start_address
 		ReadDword();				// PlayListMark_start_address
@@ -594,7 +587,7 @@ HRESULT CHdmvClipInfo::ReadPlaylist(const CString& strPlaylistFile, REFERENCE_TI
 			ReadByte();					// playback type
 			ReadShort();				// playback count
 			Skip(8);					// mpls uo
-			BYTE flags = ReadByte();	// flags
+			const BYTE flags{ static_cast<BYTE>(ReadByte()) };	// flags
 			*MVC_Base_View_R_flag = (flags >> 4) & 0x1;
 		}
 
@@ -606,17 +599,17 @@ HRESULT CHdmvClipInfo::ReadPlaylist(const CString& strPlaylistFile, REFERENCE_TI
 		std::vector<ext_sub_path> ext_sub_paths;
 
 		// Extension
-		LONGLONG stnssextPos = 0;
+		LONGLONG stnssextPos{ 0 };
 		if (extPos && bReadMVCExtension) {
 			SetPos(extPos);
 			ReadDword();					// lenght
 			ReadDword();					// start address
 			ReadShort(); ReadByte();		// padding
-			BYTE nNumEntries = ReadByte();	// number of entries
-			for (BYTE i = 0; i < nNumEntries; i++) {
-				UINT id1 = ReadShort();
-				UINT id2 = ReadShort();
-				LONGLONG extsubPos = extPos;
+			const BYTE nNumEntries{ static_cast<BYTE>(ReadByte()) };	// number of entries
+			for (BYTE i{ 0U }; i < nNumEntries; ++i) {
+				const UINT id1{ static_cast<UINT>(ReadShort()) };
+				const UINT id2{ static_cast<UINT>(ReadShort()) };
+				LONGLONG extsubPos{ static_cast<LONGLONG>(extPos) };
 				extsubPos += ReadDword();	// Extension_start_address
 				ReadDword();				// Extension_length
 
@@ -624,16 +617,16 @@ HRESULT CHdmvClipInfo::ReadPlaylist(const CString& strPlaylistFile, REFERENCE_TI
 					if (id2 == 1) {
 						stnssextPos = extsubPos;
 					} else if (id2 == 2) {
-						LONGLONG saveextPos = 0;
+						LONGLONG saveextPos{ 0 };
 						GetPos(saveextPos);
 
 						SetPos(extsubPos);
 						ReadDword();									// lenght
-						const USHORT ExtSubPathsItems = ReadShort();	// number_of_ExtSubPaths
-						for (USHORT k = 0; k < ExtSubPathsItems; k++) {
-							const DWORD lenght = ReadDword();
+						const USHORT ExtSubPathsItems{ static_cast<USHORT>(ReadShort()) };	// number_of_ExtSubPaths
+						for (USHORT k{ 0U }; k < ExtSubPathsItems; ++k) {
+							const DWORD lenght{ static_cast<DWORD>(ReadDword()) };
 
-							LONGLONG saveextpathPos = 0;
+							LONGLONG saveextpathPos{ 0 };
 							GetPos(saveextpathPos);
 							saveextpathPos += lenght;
 
@@ -643,14 +636,14 @@ HRESULT CHdmvClipInfo::ReadPlaylist(const CString& strPlaylistFile, REFERENCE_TI
 							ReadShort();ReadByte();
 							_ext_sub_path.playitem_count = ReadByte();
 
-							LONGLONG savePos = 0;
-							for (BYTE ii = 0; ii < _ext_sub_path.playitem_count; ii++) {
+							LONGLONG savePos{ 0 };
+							for (BYTE ii{ 0U }; ii < _ext_sub_path.playitem_count; ++ii) {
 								GetPos(savePos);
 								savePos += ReadShort() + 2;
-								ReadBuffer(Buff, 9); // M2TS file name
-								if (!memcmp(&Buff[5], "M2TS", 4)) {
+								ReadBuffer(Buff.data(), 9); // M2TS file name
+								if (!std::memcmp(&Buff[5], "M2TS", 4)) {
 									CString fileName;
-									fileName.Format(L"%s\\STREAM\\%.5hs.M2TS", Path, (char*)&Buff[0]);
+									fileName.Format(L"%s\\STREAM\\%.5hs.M2TS", Path, reinterpret_cast<char*>(const_cast<void*>(static_cast<const void*>(&Buff[0]))));
 									_ext_sub_path.extFileNames.emplace_back(fileName);
 								}
 
@@ -675,31 +668,31 @@ HRESULT CHdmvClipInfo::ReadPlaylist(const CString& strPlaylistFile, REFERENCE_TI
 		nPlaylistItems = ReadShort();		// number_of_PlayItems
 		ReadShort();						// number_of_SubPaths
 
-		BOOL bHaveMVCExtension = FALSE;
+		BOOL bHaveMVCExtension{ static_cast<BOOL>(FALSE) };
 		for (const auto& ext_sub : ext_sub_paths) {
-			if (ext_sub.type == 8 && ext_sub.playitem_count == nPlaylistItems) {
+			if ((ext_sub.type == 8) && (ext_sub.playitem_count == nPlaylistItems)) {
 				bHaveMVCExtension = TRUE;
 				break;
 			}
 		}
 
 		playlistPos += 10;
-		__int64 TotalSize = 0;
-		for (size_t i = 0; i < nPlaylistItems; i++) {
+		__int64 TotalSize{ 0 };
+		for (std::size_t i{ 0U }; i < nPlaylistItems; ++i) {
 			SetPos(playlistPos);
 			playlistPos += ReadShort() + 2;
-			ReadBuffer(Buff, 9); // M2TS file name
-			if (memcmp(&Buff[5], "M2TS", 4)) {
+			ReadBuffer(Buff.data(), 9); // M2TS file name
+			if (std::memcmp(&Buff[5], "M2TS", 4)) {
 				return CloseFile(VFW_E_INVALID_FILE_FORMAT);
 			}
 
-			LPCWSTR format = L"%s\\STREAM\\%.5hs.M2TS";
+			LPCWSTR format{ L"%s\\STREAM\\%.5hs.M2TS" };
 			if (bHaveMVCExtension) {
 				format = L"%s\\STREAM\\SSIF\\%.5hs.SSIF";
 			}
 
 			PlaylistItem Item;
-			Item.m_strFileName.Format(format, Path, (char*)&Buff[0]);
+			Item.m_strFileName.Format(format, Path, reinterpret_cast<char*>(const_cast<void*>(static_cast<const void*>(&Buff[0]))));
 			if (!::PathFileExistsW(Item.m_strFileName)) {
 				DLog(L"    ==> '%s' is missing, skip it", Item.m_strFileName);
 
@@ -707,11 +700,11 @@ HRESULT CHdmvClipInfo::ReadPlaylist(const CString& strPlaylistFile, REFERENCE_TI
 				continue;
 			}
 
-			ReadBuffer(Buff, 3);
-			const BYTE is_multi_angle = (Buff[1] >> 4) & 0x1;
+			ReadBuffer(Buff.data(), 3);
+			const BYTE is_multi_angle{ static_cast<BYTE>((Buff[1] >> 4) & 0x1) };
 
-			Item.m_rtIn  = REFERENCE_TIME(20000.0f * ReadDword() / 90);
-			Item.m_rtOut = REFERENCE_TIME(20000.0f * ReadDword() / 90);
+			Item.m_rtIn  = static_cast<REFERENCE_TIME>(20000.0f * ReadDword() / 90);
+			Item.m_rtOut = static_cast<REFERENCE_TIME>(20000.0f * ReadDword() / 90);
 
 			Item.m_rtStartTime	= rtDuration;
 
@@ -721,7 +714,7 @@ HRESULT CHdmvClipInfo::ReadPlaylist(const CString& strPlaylistFile, REFERENCE_TI
 			ReadByte();
 			ReadByte();		// still mode
 			ReadShort();	// still time
-			BYTE angle_count = 1;
+			BYTE angle_count{ 1U };
 			if (is_multi_angle) {
 				angle_count = ReadByte();
 				if (angle_count < 1) {
@@ -729,7 +722,7 @@ HRESULT CHdmvClipInfo::ReadPlaylist(const CString& strPlaylistFile, REFERENCE_TI
 				}
 				ReadByte();
 			}
-			for (BYTE j = 1; j < angle_count; j++) {
+			for (BYTE j{ 1U }; j < angle_count; ++j) {
 				Skip(9);    // M2TS file name
 				ReadByte(); // stc_id
 			}
@@ -744,12 +737,12 @@ HRESULT CHdmvClipInfo::ReadPlaylist(const CString& strPlaylistFile, REFERENCE_TI
 			Item.m_ig_offset_sequence_id.resize(stn.num_ig, 0xFF);
 
 			if (bFullInfoRead) {
-				size = {};
-				HANDLE hFile = CreateFileW(Item.m_strFileName, GENERIC_READ, dwShareMode, nullptr,
-										   OPEN_EXISTING, dwFlagsAndAttributes, nullptr);
+				size = std::remove_reference_t<decltype(size)>{};
+				const HANDLE hFile { ::CreateFileW(Item.m_strFileName, GENERIC_READ, dwShareMode, nullptr,
+										   OPEN_EXISTING, dwFlagsAndAttributes, nullptr)};
 				if (hFile != INVALID_HANDLE_VALUE) {
-					GetFileSizeEx(hFile, &size);
-					CloseHandle(hFile);
+					::GetFileSizeEx(hFile, &size);
+					::CloseHandle(hFile);
 				}
 
 				Item.m_SizeIn  = TotalSize;
@@ -775,19 +768,19 @@ HRESULT CHdmvClipInfo::ReadPlaylist(const CString& strPlaylistFile, REFERENCE_TI
 			SetPos(stnssextPos);
 
 			for (auto& Item : Playlist) {
-				SHORT lenght = ReadShort();
-				auto buf = std::make_unique<BYTE[]>(lenght);
+				SHORT lenght{ static_cast<SHORT>(ReadShort()) };
+				const auto buf{ std::make_unique<BYTE[]>(lenght) };
 				ReadBuffer(buf.get(), lenght);
 				CGolombBuffer gb(buf.get(), lenght);
 
-				int Fixed_offset_during_PopUp_flag = gb.BitRead(1);
+				const int Fixed_offset_during_PopUp_flag{ static_cast<int>(gb.BitRead(1)) };
 				gb.BitRead(15); // reserved
 
-				for (BYTE i = 0; i < Item.m_num_video; i++) {
+				for (BYTE i{ 0U }; i < Item.m_num_video; ++i) {
 					Stream s;
 
 					// stream_entry
-					BYTE slen = gb.ReadByte();
+					BYTE slen{ static_cast<BYTE>(gb.ReadByte()) };
 					gb.SkipBytes(3);
 					s.m_PID = gb.ReadShort();
 					slen -= 5;
@@ -795,18 +788,18 @@ HRESULT CHdmvClipInfo::ReadPlaylist(const CString& strPlaylistFile, REFERENCE_TI
 
 					// stream_attributes_ss
 					slen = gb.ReadByte();
-					s.m_Type = (PES_STREAM_TYPE)gb.ReadByte();
-					s.m_VideoFormat = (BDVM_VideoFormat)gb.BitRead(4);
-					s.m_FrameRate = (BDVM_FrameRate)gb.BitRead(4);
+					s.m_Type = static_cast<PES_STREAM_TYPE>(gb.ReadByte());
+					s.m_VideoFormat = static_cast<BDVM_VideoFormat>(gb.BitRead(4));
+					s.m_FrameRate = static_cast<BDVM_FrameRate>(gb.BitRead(4));
 					slen -= 2;
 					gb.SkipBytes(slen);
 
 					gb.BitRead(10); // reserved
 					gb.BitRead(6);  // number_of_offset_sequences
 
-					auto it = std::find_if(stn.m_Streams.cbegin(), stn.m_Streams.cend(), [&s](const Stream& stream) {
+					auto it { std::find_if(stn.m_Streams.cbegin(), stn.m_Streams.cend(), [&s](const Stream& stream) {
 						return stream.m_PID == s.m_PID;
-					});
+					})};
 					if (it == stn.m_Streams.cend()) {
 						stn.m_Streams.emplace_back(s);
 					}
@@ -817,12 +810,12 @@ HRESULT CHdmvClipInfo::ReadPlaylist(const CString& strPlaylistFile, REFERENCE_TI
 
 					gb.BitRead(4); // reserved
 					gb.BitRead(1); // dialog_region_offset_valid_flag
-					const BYTE is_SS_PG = gb.BitRead(1);
-					const BYTE is_top_AS_PG_textST = gb.BitRead(1);
-					const BYTE is_bottom_AS_PG_textST = gb.BitRead(1);
+					const BYTE is_SS_PG{ static_cast<BYTE>(gb.BitRead(1)) };
+					const BYTE is_top_AS_PG_textST{ static_cast<BYTE>(gb.BitRead(1)) };
+					const BYTE is_bottom_AS_PG_textST{ static_cast<BYTE>(gb.BitRead(1)) };
 					if (is_SS_PG) {
 						// stream_entry left eye
-						BYTE slen = gb.ReadByte();
+						BYTE slen{ static_cast<BYTE>(gb.ReadByte()) };
 						gb.SkipBytes(slen);
 
 						// stream_entry right eye
@@ -835,7 +828,7 @@ HRESULT CHdmvClipInfo::ReadPlaylist(const CString& strPlaylistFile, REFERENCE_TI
 
 					if (is_top_AS_PG_textST) {
 						// stream_entry
-						BYTE slen = gb.ReadByte();
+						const BYTE slen{ static_cast<BYTE>(gb.ReadByte()) };
 						gb.SkipBytes(slen);
 
 						gb.BitRead(8); // reserved
@@ -844,7 +837,7 @@ HRESULT CHdmvClipInfo::ReadPlaylist(const CString& strPlaylistFile, REFERENCE_TI
 
 					if (is_bottom_AS_PG_textST) {
 						// stream_entry
-						BYTE slen = gb.ReadByte();
+						const BYTE slen{ static_cast<BYTE>(gb.ReadByte()) };
 						gb.SkipBytes(slen);
 
 						gb.BitRead(8); // reserved
@@ -861,10 +854,10 @@ HRESULT CHdmvClipInfo::ReadPlaylist(const CString& strPlaylistFile, REFERENCE_TI
 
 					gb.BitRead(16); // IG_Plane_offset_during_BB_video
 					gb.BitRead(7);  // reserved
-					BYTE is_SS_IG = gb.BitRead(1);
+					const BYTE is_SS_IG{ static_cast<BYTE>(gb.BitRead(1)) };
 					if (is_SS_IG) {
 						// stream_entry left eye
-						BYTE slen = gb.ReadByte();
+						BYTE slen{ static_cast<BYTE>(gb.ReadByte()) };
 						gb.SkipBytes(slen);
 
 						// stream_entry right eye
@@ -882,7 +875,7 @@ HRESULT CHdmvClipInfo::ReadPlaylist(const CString& strPlaylistFile, REFERENCE_TI
 
 		if (bFullInfoRead && !Playlist.empty()) {
 			for (auto& Item : Playlist) {
-				CString fname = Item.m_strFileName;
+				CString fname{ Item.m_strFileName };
 				if (fname.Find(L".SSIF") > 0) {
 					fname.Replace(L"\\STREAM\\SSIF\\", L"\\CLIPINF\\");
 					fname.Replace(L".SSIF", L".CLPI");
@@ -897,7 +890,7 @@ HRESULT CHdmvClipInfo::ReadPlaylist(const CString& strPlaylistFile, REFERENCE_TI
 			if (!ext_sub_paths.empty()) {
 				for (auto& ext_sub : ext_sub_paths) {
 					for (auto& extFileName : ext_sub.extFileNames) {
-						CString fname = extFileName;
+						CString fname{ extFileName };
 						fname.Replace(L"\\STREAM\\", L"\\CLIPINF\\");
 						fname.Replace(L".M2TS", L".CLPI");
 
@@ -937,31 +930,30 @@ HRESULT CHdmvClipInfo::ReadPlaylist(const CString& strPlaylistFile, REFERENCE_TI
 		return Playlist.empty() ? E_FAIL : bDuplicate ? S_FALSE : S_OK;
 	}
 
-	return AmHresultFromWin32(GetLastError());
+	return AmHresultFromWin32(::GetLastError());
 }
 
-HRESULT CHdmvClipInfo::ReadChapters(const CString& strPlaylistFile, const CPlaylist& PlaylistItems, CPlaylistChapter& Chapters)
-{
+[[nodiscard]] HRESULT CHdmvClipInfo::ReadChapters(const CString& strPlaylistFile, const CPlaylist& PlaylistItems, CPlaylistChapter& Chapters) {
 	Chapters.clear();
 
-	m_hFile = CreateFileW(strPlaylistFile, GENERIC_READ, dwShareMode, nullptr,
+	m_hFile = ::CreateFileW(strPlaylistFile, GENERIC_READ, dwShareMode, nullptr,
 						  OPEN_EXISTING, dwFlagsAndAttributes, nullptr);
 	if (m_hFile != INVALID_HANDLE_VALUE) {
-		BYTE Buff[4] = { 0 };
+		std::array<BYTE, 4U> Buff{};
 
-		ReadBuffer(Buff, 4);
-		if (memcmp(Buff, "MPLS", 4)) {
+		ReadBuffer(Buff.data(), 4);
+		if (std::memcmp(Buff.data(), "MPLS", 4)) {
 			return CloseFile(VFW_E_INVALID_FILE_FORMAT);
 		}
 
-		ReadBuffer(Buff, 4);
+		ReadBuffer(Buff.data(), 4);
 		if (!CheckVer()) {
 			return CloseFile(VFW_E_INVALID_FILE_FORMAT);
 		}
 
 		std::vector<REFERENCE_TIME> rtOffsets;
 		rtOffsets.reserve(PlaylistItems.size());
-		REFERENCE_TIME rtDuration = 0;
+		REFERENCE_TIME rtDuration{ 0 };
 
 		for (const auto& Item : PlaylistItems) {
 			rtOffsets.emplace_back(rtDuration - Item.m_rtIn);
@@ -969,27 +961,27 @@ HRESULT CHdmvClipInfo::ReadChapters(const CString& strPlaylistFile, const CPlayl
 		}
 
 		ReadDword();                        // PlayList_start_address
-		LONGLONG playlistPos = ReadDword(); // PlayListMark_start_address
+		const LONGLONG playlistPos{ static_cast<LONGLONG>(ReadDword()) }; // PlayListMark_start_address
 
 		// PlayListMark()
 		SetPos(playlistPos);
 		ReadDword();                           // length
-		const USHORT nMarkCount = ReadShort(); // number_of_PlayList_marks
-		for (USHORT i = 0; i < nMarkCount; i++) {
+		const USHORT nMarkCount{ static_cast<USHORT>(ReadShort()) }; // number_of_PlayList_marks
+		for (USHORT i{ 0U }; i < nMarkCount; ++i) {
 			PlaylistChapter	Chapter;
 
 			ReadByte();                                                          // reserved_for_future_use
-			Chapter.m_nMarkType   = (PlaylistMarkType)ReadByte();                // mark_type
+			Chapter.m_nMarkType   = static_cast<PlaylistMarkType>(ReadByte());                // mark_type
 			Chapter.m_nPlayItemId = ReadShort();                                 // ref_to_PlayItem_id
-			if (Chapter.m_nPlayItemId >= (SHORT)rtOffsets.size()) {
+			if (Chapter.m_nPlayItemId >= static_cast<SHORT>(rtOffsets.size())) {
 				break;
 			}
-			Chapter.m_rtTimestamp = REFERENCE_TIME(20000.0f * ReadDword() / 90)  // mark_time_stamp
+			Chapter.m_rtTimestamp = static_cast<REFERENCE_TIME>(20000.0f * ReadDword() / 90)  // mark_time_stamp
 								  + rtOffsets[Chapter.m_nPlayItemId];
 			Chapter.m_nEntryPID   = ReadShort();                                 // entry_ES_PID
-			Chapter.m_rtDuration  = REFERENCE_TIME(20000.0f * ReadDword() / 90); // duration
+			Chapter.m_rtDuration  = static_cast<REFERENCE_TIME>(20000.0f * ReadDword() / 90); // duration
 
-			if (Chapter.m_rtTimestamp < 0 || Chapter.m_rtTimestamp > rtDuration) {
+			if ((Chapter.m_rtTimestamp < 0) || (Chapter.m_rtTimestamp > rtDuration)) {
 				continue;
 			}
 
@@ -997,38 +989,38 @@ HRESULT CHdmvClipInfo::ReadChapters(const CString& strPlaylistFile, const CPlayl
 		}
 
 		if (!Chapters.empty()) {
-			CString tnmt_xml_file = strPlaylistFile;
+			CString tnmt_xml_file{ strPlaylistFile };
 			tnmt_xml_file.Replace(L"\\PLAYLIST\\", L"\\META\\TN\\tnmt_eng_");
 			tnmt_xml_file.Replace(L".mpls", L".xml");
 
-			HANDLE m_hXmlFile = CreateFileW(tnmt_xml_file, GENERIC_READ, dwShareMode, nullptr,
-											OPEN_EXISTING, dwFlagsAndAttributes, nullptr);
+			const HANDLE m_hXmlFile { ::CreateFileW(tnmt_xml_file, GENERIC_READ, dwShareMode, nullptr,
+											OPEN_EXISTING, dwFlagsAndAttributes, nullptr)};
 			if (m_hXmlFile != INVALID_HANDLE_VALUE) {
-				LARGE_INTEGER size = {};
-				GetFileSizeEx(m_hXmlFile, &size);
-				if (size.QuadPart > 0 && size.QuadPart <= 10 * KILOBYTE) {
-					char* xmlUtf8 = new(std::nothrow) char[size.QuadPart + 1];
+				LARGE_INTEGER size{};
+				::GetFileSizeEx(m_hXmlFile, &size);
+				if ((size.QuadPart > 0) && (size.QuadPart <= 10 * KILOBYTE)) {
+					char* xmlUtf8{ new(std::nothrow) char[size.QuadPart + 1] };
 					if (xmlUtf8) {
 						DWORD dwRead;
-						if (ReadFile(m_hXmlFile, xmlUtf8, size.QuadPart, &dwRead, nullptr) && dwRead == size.QuadPart) {
+						if (::ReadFile(m_hXmlFile, xmlUtf8, size.QuadPart, &dwRead, nullptr) && (dwRead == size.QuadPart)) {
 							xmlUtf8[size.QuadPart] = '\0';
-							const CString xml = UTF8ToWStr(xmlUtf8);
+							const CString xml{ UTF8ToWStr(xmlUtf8) };
 							delete [] xmlUtf8;
 
 							if (!xml.IsEmpty()) {
 								std::vector<CString> names;
 
 								std::wcmatch match;
-								const wchar_t* start = xml.GetString();
+								const wchar_t* start{ xml.GetString() };
 								const std::wregex regex(L"<name>([^<>\\n]+)</name>");
-								while (std::regex_search(start, match, regex) && match.size() == 2) {
+								while (std::regex_search(start, match, regex) && (match.size() == 2U)) {
 									start = match[1].second;
-									const CString name = CString(match[1].first, match[1].length());
+									const CString name{ CString(match[1].first, match[1].length()) };
 									names.emplace_back(name);
 								}
 
 								if (names.size() == Chapters.size()) {
-									for (size_t i = 0; i < Chapters.size(); i++) {
+									for (std::size_t i{ 0U }; i < Chapters.size(); ++i) {
 										Chapters[i].m_strTitle = names[i];
 									}
 								}
@@ -1037,58 +1029,57 @@ HRESULT CHdmvClipInfo::ReadChapters(const CString& strPlaylistFile, const CPlayl
 					}
 				}
 
-				CloseHandle(m_hXmlFile);
+				::CloseHandle(m_hXmlFile);
 			}
 		}
 
 		return CloseFile(S_OK);
 	}
 
-	return AmHresultFromWin32(GetLastError());
+	return AmHresultFromWin32(::GetLastError());
 }
 
-HRESULT CHdmvClipInfo::FindMainMovie(LPCWSTR strFolder, CString& strPlaylistFile, CPlaylist& Playlists)
-{
-	HRESULT hr = E_FAIL;
-	const CString strPath(strFolder);
+[[nodiscard]] HRESULT CHdmvClipInfo::FindMainMovie(const LPCWSTR strFolder, CString& strPlaylistFile, CPlaylist& Playlists) {
+	HRESULT hr{ static_cast<HRESULT>(E_FAIL) };
+	const CString strPath{strFolder};
 
 	Playlists.clear();
 
-	WIN32_FIND_DATA fd = {0};
-	HANDLE hFind = FindFirstFileW(strPath + L"\\PLAYLIST\\*.mpls", &fd);
+	WIN32_FIND_DATA fd {0};
+	const HANDLE hFind{ ::FindFirstFileW(strPath + L"\\PLAYLIST\\*.mpls", &fd) };
 	if (hFind != INVALID_HANDLE_VALUE) {
 		std::vector<CPlaylist> PlaylistArray;
-		REFERENCE_TIME rtMax = 0; // duration of the currently selected playlist
+		REFERENCE_TIME rtMax{ 0 }; // duration of the currently selected playlist
 		REFERENCE_TIME rtCurrent;
 		CString        strCurrentPlaylist;
-		__int64        mpls_size_max = 0;
-		unsigned       max_video_res = 0;
-		unsigned       selected_stream_count = 0;
+		__int64        mpls_size_max{ 0 };
+		unsigned       max_video_res{ 0U };
+		unsigned       selected_stream_count{ 0U };
 		// Some UHD discs contain several playlists for the same program (per-menu-language
 		// subtitle defaults, reduced stream variants, ...). Such variants can differ in total
 		// duration only by sub-millisecond PlayItem in/out rounding. Treat duration differences
 		// below the tolerance as a tie and prefer the variant with more complete stream
 		// declarations.
-		const REFERENCE_TIME rtDurTolerance = 100000; // 10 ms
+		const REFERENCE_TIME rtDurTolerance{ 100000 }; // 10 ms
 		do {
 			CPlaylist Playlist;
 			strCurrentPlaylist = strPath + L"\\PLAYLIST\\" + fd.cFileName;
 			// Main movie shouldn't have duplicate M2TS filename ...
 			if (ReadPlaylist(strCurrentPlaylist, rtCurrent, Playlist) == S_OK) {
-				unsigned stream_count = 0;
+				unsigned stream_count{ 0U };
 				for (const auto& item : Playlist) {
 					stream_count += item.m_num_streams;
 				}
 
-				const REFERENCE_TIME durDiff  = (rtCurrent > rtMax) ? rtCurrent - rtMax : rtMax - rtCurrent;
-				const bool           bLonger  = rtCurrent - rtMax > rtDurTolerance;
-				const bool           bSimilar = durDiff <= rtDurTolerance;
-				const bool           bSameRes = bSimilar && Playlist.m_max_video_res == max_video_res;
-				if ((bLonger && Playlist.m_max_video_res >= max_video_res)
-						|| (bSimilar && Playlist.m_max_video_res > max_video_res)
-						|| (bSameRes && stream_count > selected_stream_count)
-						|| (bSameRes && stream_count == selected_stream_count && Playlist.m_mpls_size > mpls_size_max)
-						|| ((rtCurrent < rtMax && rtCurrent >= rtMax / 2) && Playlist.m_max_video_res > max_video_res)) {
+				const REFERENCE_TIME durDiff{ (rtCurrent > rtMax) ? rtCurrent - rtMax : rtMax - rtCurrent };
+				const bool bLonger{ static_cast<bool>(rtCurrent - rtMax > rtDurTolerance) };
+				const bool bSimilar{ static_cast<bool>(durDiff <= rtDurTolerance) };
+				const bool bSameRes{ static_cast<bool>(bSimilar && (Playlist.m_max_video_res == max_video_res)) };
+				if ((bLonger && (Playlist.m_max_video_res >= max_video_res))
+						|| (bSimilar && (Playlist.m_max_video_res > max_video_res))
+						|| (bSameRes && (stream_count > selected_stream_count))
+						|| (bSameRes && (stream_count == selected_stream_count) && (Playlist.m_mpls_size > mpls_size_max))
+						|| (((rtCurrent < rtMax) && (rtCurrent >= rtMax / 2)) && (Playlist.m_max_video_res > max_video_res))) {
 					rtMax                  = rtCurrent;
 					mpls_size_max          = Playlist.m_mpls_size;
 					max_video_res          = Playlist.m_max_video_res;
@@ -1099,7 +1090,7 @@ HRESULT CHdmvClipInfo::FindMainMovie(LPCWSTR strFolder, CString& strPlaylistFile
 
 				if (rtCurrent >= 2 * UNITS) { // 2 seconds
 					// Search duplicate playlists ...
-					bool duplicate = false;
+					bool duplicate{ false };
 					if (!Playlists.empty()) {
 						for (const auto& item : PlaylistArray) {
 							if (item.size() != Playlist.size()) {
@@ -1107,7 +1098,7 @@ HRESULT CHdmvClipInfo::FindMainMovie(LPCWSTR strFolder, CString& strPlaylistFile
 							}
 
 							duplicate = true;
-							for (size_t i = 0; i < item.size() && duplicate; i++) {
+							for (std::size_t i{ 0U }; (i < item.size()) && duplicate; ++i) {
 								if (item[i] == Playlist[i]) {
 									continue;
 								}
@@ -1133,12 +1124,12 @@ HRESULT CHdmvClipInfo::FindMainMovie(LPCWSTR strFolder, CString& strPlaylistFile
 					PlaylistArray.emplace_back(Playlist);
 				}
 			}
-		} while (FindNextFileW(hFind, &fd));
+		} while (::FindNextFileW(hFind, &fd));
 
-		FindClose(hFind);
+		::FindClose(hFind);
 	}
 
-	if (Playlists.size() == 1) {
+	if (Playlists.size() == 1U) {
 		Playlists.clear();
 	}
 

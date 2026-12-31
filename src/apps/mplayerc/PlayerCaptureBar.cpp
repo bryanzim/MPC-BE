@@ -26,8 +26,8 @@
 // CPlayerCaptureBar
 
 IMPLEMENT_DYNAMIC(CPlayerCaptureBar, CPlayerBar)
-CPlayerCaptureBar::CPlayerCaptureBar(CMainFrame* pMainFrame)
-	: m_capdlg(pMainFrame)
+CPlayerCaptureBar::CPlayerCaptureBar(CMainFrame* const pMainFrame)
+	: m_capdlg{pMainFrame}
 {
 }
 
@@ -35,8 +35,7 @@ CPlayerCaptureBar::~CPlayerCaptureBar()
 {
 }
 
-BOOL CPlayerCaptureBar::Create(CWnd* pParentWnd, UINT defDockBarID)
-{
+[[nodiscard]] BOOL CPlayerCaptureBar::Create(CWnd* const pParentWnd, const UINT defDockBarID){
 	if (!__super::Create(ResStr(IDS_CAPTURE_SETTINGS), pParentWnd, ID_VIEW_CAPTURE, defDockBarID, L"CaptureSettings")) {
 		return FALSE;
 	}
@@ -55,14 +54,12 @@ BOOL CPlayerCaptureBar::Create(CWnd* pParentWnd, UINT defDockBarID)
 	return TRUE;
 }
 
-void CPlayerCaptureBar::InitControls()
-{
+void CPlayerCaptureBar::InitControls() {
 	m_capdlg.InitControls();
 }
 
-BOOL CPlayerCaptureBar::PreTranslateMessage(MSG* pMsg)
-{
-	if (IsWindow(pMsg->hwnd) && IsVisible() && pMsg->message >= WM_KEYFIRST && pMsg->message <= WM_KEYLAST) {
+[[nodiscard]] BOOL CPlayerCaptureBar::PreTranslateMessage(MSG* const pMsg){
+	if ((IsWindow(pMsg->hwnd)) && IsVisible() && (pMsg->message >= WM_KEYFIRST) && (pMsg->message <= WM_KEYLAST)) {
 		if (IsDialogMessageW(pMsg)) {
 			return TRUE;
 		}

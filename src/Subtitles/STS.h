@@ -1,4 +1,4 @@
-/*
+﻿/*
  * (C) 2003-2006 Gabest
  * (C) 2006-2025 see Authors.txt
  *
@@ -20,6 +20,8 @@
  */
 
 #pragma once
+
+#include <array>
 
 #include <atlcoll.h>
 #include <ExtLib/BaseClasses/wxutil.h>
@@ -44,8 +46,8 @@ public:
 	int			borderStyle;	// 0: outline, 1: opaque box
 	double		outlineWidthX, outlineWidthY;
 	double		shadowDepthX, shadowDepthY;
-	COLORREF	colors[4];		// usually: {primary, secondary, outline/background, shadow}
-	BYTE		alpha[4];
+	std::array<COLORREF, 4U> colors{};		// usually: {primary, secondary, outline/background, shadow}
+	std::array<BYTE, 4U> alpha{};
 	int			charSet;
 	CString		fontName;
 	double		fontSize;		// height
@@ -61,7 +63,7 @@ public:
 	double		fontShiftX, fontShiftY;
 	RelativeTo	relativeTo;
 
-	STSStyle();
+	explicit STSStyle();
 
 	void SetDefault();
 
@@ -69,12 +71,12 @@ public:
 	bool operator != (const STSStyle& s) const {
 		return !(*this == s);
 	};
-	bool IsFontStyleEqual(const STSStyle& s) const;
+	[[nodiscard]] bool IsFontStyleEqual(const STSStyle& s) const;
 
-	STSStyle& operator = (LOGFONTW& lf);
+	STSStyle& operator = (const LOGFONTW& lf);
 
-	friend LOGFONTA& operator <<= (LOGFONTA& lfa, STSStyle& s);
-	friend LOGFONTW& operator <<= (LOGFONTW& lfw, STSStyle& s);
+	friend LOGFONTA& operator <<= (LOGFONTA& lfa, const STSStyle& s);
+	friend LOGFONTW& operator <<= (LOGFONTW& lfw, const STSStyle& s);
 
 	friend CString& operator <<= (CString& style, const STSStyle& s);
 	friend STSStyle& operator <<= (STSStyle& s, const CString& style);
@@ -83,7 +85,7 @@ public:
 class CSTSStyleMap : public CAtlMap<CString, STSStyle*, CStringElementTraits<CString> >
 {
 public:
-	CSTSStyleMap() {}
+	explicit CSTSStyleMap() {}
 	virtual ~CSTSStyleMap() { Free(); }
 	void Free();
 };
@@ -103,10 +105,10 @@ public:
 	int start, end;
 	CAtlArray<int> subs;
 
-	STSSegment()
-		: start(0)
-		, end(0) {}
-	STSSegment(int s, int e) {
+	explicit STSSegment()
+		: start{0}
+		, end{0} {}
+	STSSegment(const int s, const int e) {
 		start = s;
 		end = e;
 	}
@@ -161,55 +163,55 @@ public:
 	double m_dPARCompensation;
 
 public:
-	CSimpleTextSubtitle();
+	explicit CSimpleTextSubtitle();
 	virtual ~CSimpleTextSubtitle();
 
 	virtual void Copy(CSimpleTextSubtitle& sts);
 	virtual void Empty();
 
-	void Sort(bool fRestoreReadorder = false);
+	void Sort(const bool fRestoreReadorder = false);
 	void CreateSegments();
 
-	void Append(CSimpleTextSubtitle& sts, int timeoff = -1);
+	void Append(CSimpleTextSubtitle& sts, const int timeoff = -1);
 
-	bool Open(const CString& fn, UINT codePage, bool bAutoDetectCodePage, CString name, CString videoName);
-	bool Open(CTextFile* f, const CString& name);
-	bool Open(BYTE* data, int len, UINT codePage, CString name);
-	bool SaveAs(CString fn, Subtitle::SubType type, double fps = -1, int delay = 0, UINT e = CP_ASCII, bool bCreateExternalStyleFile = true);
+	[[nodiscard]] bool Open(const CString& fn, const UINT codePage, const bool bAutoDetectCodePage, const CString name, const CString videoName);
+	[[nodiscard]] bool Open(CTextFile* const f, const CString& name);
+	[[nodiscard]] bool Open(BYTE* const data, const int len, const UINT codePage, const CString name);
+	[[nodiscard]] bool SaveAs(const CString fn, const Subtitle::SubType type, const double fps = -1, const int delay = 0, const UINT e = CP_ASCII, const bool bCreateExternalStyleFile = true);
 
-	void Add(CStringW str, int start, int end, CString style = L"Default", CString actor = L"", CString effect = L"", const CRect& marginRect = CRect(0,0,0,0), int layer = 0, int readorder = -1);
-	STSStyle* CreateDefaultStyle(int CharSet);
+	void Add(const CStringW str, const int start, const int end, const CString style = L"Default", const CString actor = L"", const CString effect = L"", const CRect& marginRect = CRect{0,0,0,0}, const int layer = 0, const int readorder = -1);
+	[[nodiscard]] STSStyle* CreateDefaultStyle(const int CharSet);
 	void ChangeUnknownStylesToDefault();
-	void AddStyle(CString name, STSStyle* style); // style will be stored and freed in Empty() later
-	bool CopyStyles(const CSTSStyleMap& styles, bool fAppend = false);
+	void AddStyle(const CString name, STSStyle* const style); // style will be stored and freed in Empty() later
+	[[nodiscard]] bool CopyStyles(const CSTSStyleMap& styles, const bool fAppend = false);
 
-	bool SetDefaultStyle(STSStyle& s);
-	bool GetDefaultStyle(STSStyle& s);
+	[[nodiscard]] bool SetDefaultStyle(const STSStyle& s);
+	[[nodiscard]] bool GetDefaultStyle(STSStyle& s) const;
 
-	void ConvertToTimeBased(double fps);
-	void ConvertToFrameBased(double fps);
+	void ConvertToTimeBased(const double fps);
+	void ConvertToFrameBased(const double fps);
 
-	int TranslateStart(int i, double fps);
-	int TranslateEnd(int i, double fps);
-	int SearchSub(int t, double fps);
+	[[nodiscard]] int TranslateStart(const int i, const double fps) const;
+	[[nodiscard]] int TranslateEnd(const int i, const double fps) const;
+	[[nodiscard]] int SearchSub(const int t, const double fps) const;
 
-	int TranslateSegmentStart(int i, double fps);
-	int TranslateSegmentEnd(int i, double fps);
-	const STSSegment* SearchSubs(int t, double fps, /*[out]*/ int* iSegment = NULL, int* nSegments = NULL);
-	const STSSegment* GetSegment(int iSegment) {
-		return iSegment >= 0 && iSegment < (int)m_segments.GetCount() ? &m_segments[iSegment] : NULL;
+	[[nodiscard]] int TranslateSegmentStart(const int i, const double fps) const;
+	[[nodiscard]] int TranslateSegmentEnd(const int i, const double fps) const;
+	const STSSegment* SearchSubs(const int t, const double fps, /*[out]*/ int* const iSegment = nullptr, int* const nSegments = nullptr) const;
+	[[nodiscard]] const STSSegment* GetSegment(const int iSegment) const {
+		return (iSegment >= 0) && (iSegment < static_cast<int>(m_segments.GetCount())) ? &m_segments[iSegment] : nullptr;
 	}
 
-	STSStyle* GetStyle(int i);
-	bool GetStyle(int i, STSStyle& stss);
-	bool GetStyle(CString styleName, STSStyle& stss);
-	int GetCharSet(int i);
+	[[nodiscard]] STSStyle* GetStyle(const int i) const;
+	[[nodiscard]] bool GetStyle(const int i, STSStyle& stss);
+	[[nodiscard]] bool GetStyle(const CString styleName, STSStyle& stss) const;
+	[[nodiscard]] int GetCharSet(const int i) const;
 
-	CStringA GetStrA(int i, UINT CodePage, bool fSSA = false);
-	CStringW GetStrW(int i, bool fSSA = false);
+	[[nodiscard]] CStringA GetStrA(const int i, const UINT CodePage, const bool fSSA = false) const;
+	[[nodiscard]] CStringW GetStrW(const int i, const bool fSSA = false) const;
 
-	void SetStr(int i, CStringA str, UINT CodePage);
-	void SetStr(int i, CStringW str);
+	void SetStr(const int i, const CStringA str, const UINT CodePage);
+	void SetStr(const int i, const CStringW str);
 
 	void CodeToCharacter(CString& str);
 };
@@ -217,7 +219,7 @@ public:
 class CHtmlColorMap : public CAtlMap<CString, DWORD, CStringElementTraits<CString> >
 {
 public:
-	CHtmlColorMap();
+	explicit CHtmlColorMap();
 };
 
 extern CHtmlColorMap g_colors;

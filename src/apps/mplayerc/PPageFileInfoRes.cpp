@@ -20,6 +20,7 @@
  */
 
 #include "stdafx.h"
+#include <array>
 #include "DSUtil/std_helper.h"
 #include <HighDPI.h>
 #include "PPageFileInfoRes.h"
@@ -35,7 +36,7 @@ struct mime_info_t {
 	const char* ext;
 };
 
-static const mime_info_t s_image_mime_info[] = {
+static const std::array<mime_info_t, 10U> s_image_mime_info{{
 	{"image/jpeg", "JPEG",    "jpg" },
 	{"image/jpg",  "JPEG",    "jpg" }, // non standart mime type
 	{"image/png",  "PNG",     "png" },
@@ -46,66 +47,66 @@ static const mime_info_t s_image_mime_info[] = {
 	{"image/avif", "AVIF",    "avif"},
 	{"image/jxl",  "JPEG XL", "jxl" },
 	{"image/jls",  "JPEG-LS", "jls" },
-};
+}};
 
-static const mime_info_t s_font_mime_info[] = {
+static const std::array<mime_info_t, 5U> s_font_mime_info{{
 	{"font/ttf",                    "TrueType", "ttf"},
 	{"application/x-truetype-font", "TrueType", "ttf"},
 	{"application/x-font-ttf",      "TrueType", "ttf"},
 	{"font/otf",                    "OpenType", "otf"},
 	{"application/vnd.ms-opentype", "OpenType", "otf"},
-};
+}};
 
-static const mime_info_t s_other_mime_info[] = {
+static const std::array<mime_info_t, 1U> s_other_mime_info{{
 	{"font/collection", "TrueType Collection", "ttc" },
-};
+}};
 
 // CPPageFileInfoRes dialog
 
 IMPLEMENT_DYNAMIC(CPPageFileInfoRes, CPPageBase)
-CPPageFileInfoRes::CPPageFileInfoRes(const CStringW& fn, IFilterGraph* pFG, CDPI* pSheetDpi)
-	: CPPageBase(CPPageFileInfoRes::IDD, CPPageFileInfoRes::IDD)
-	, m_fn(fn)
-	, m_fullfn(fn)
-	, m_pSheetDpi(pSheetDpi)
+CPPageFileInfoRes::CPPageFileInfoRes(const CStringW& fn, IFilterGraph* const pFG, CDPI* const pSheetDpi)
+	: CPPageBase{CPPageFileInfoRes::IDD, CPPageFileInfoRes::IDD}
+	, m_fn{fn}
+	, m_fullfn{fn}
+	, m_pSheetDpi{pSheetDpi}
 {
 	m_fn.TrimRight('/');
-	int i = std::max(m_fn.ReverseFind('\\'), m_fn.ReverseFind('/'));
+	int i{ static_cast<int>(std::max(m_fn.ReverseFind('\\'), m_fn.ReverseFind('/'))) };
 
-	if (i >= 0 && i < m_fn.GetLength() - 1) {
+	if ((i >= 0) && (i < m_fn.GetLength() - 1)) {
 		m_fn = m_fn.Mid(i + 1);
 	}
 
-	HRESULT hr = S_OK;
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 	BeginEnumFilters(pFG, pEF, pBF) {
-		if (CComQIPtr<IDSMResourceBag> pRB = pBF.p) {
-			for (DWORD i = 0; i < pRB->ResGetCount(); i++) {
+		if (CComQIPtr<IDSMResourceBag> pRB{ pBF.p }) {
+			for (DWORD i{ 0U }; i < pRB->ResGetCount(); ++i) {
 				CComBSTR name, desc, mime;
-				BYTE* pData = nullptr;
-				DWORD len = 0;
+				BYTE* pData{ nullptr };
+				DWORD len{ 0U };
 				if (SUCCEEDED(pRB->ResGet(i, &name, &desc, &mime, &pData, &len, nullptr))) {
 					CDSMResource r;
 					r.name = name;
 					r.desc = desc;
 					r.mime = mime;
 					r.data.assign(pData, pData + len);
-					CoTaskMemFree(pData);
+					::CoTaskMemFree(pData);
 					m_resources.emplace_back(r);
 				}
 			}
 		}
-		else if (CComQIPtr<IWMHeaderInfo> pWMHI = pBF.p) {
-			WORD streamNum = 0;
+		else if (CComQIPtr<IWMHeaderInfo> pWMHI{ pBF.p }) {
+			WORD streamNum{ 0U };
 			WMT_ATTR_DATATYPE type;
 			WORD length;
 
 			hr = pWMHI->GetAttributeByName(&streamNum, L"WM/Picture", &type, nullptr, &length);
-			if (SUCCEEDED(hr) && type == WMT_TYPE_BINARY && length > sizeof(WM_PICTURE)) {
+			if (SUCCEEDED(hr) && (type == WMT_TYPE_BINARY) && (length > sizeof(WM_PICTURE))) {
 				std::vector<BYTE> value(length);
 				hr = pWMHI->GetAttributeByName(&streamNum, L"WM/Picture", &type, value.data(), &length);
 				if (SUCCEEDED(hr)) {
-					WM_PICTURE* wmpicture = (WM_PICTURE*)value.data();
+					WM_PICTURE* const wmpicture{ reinterpret_cast<WM_PICTURE*>(const_cast<void*>(static_cast<const void*>(value.data()))) };
 					CDSMResource r;
 					r.name = ID3v2PictureTypeToStr(wmpicture->bPictureType);
 					r.mime = wmpicture->pwszMIMEType;
@@ -122,17 +123,15 @@ CPPageFileInfoRes::CPPageFileInfoRes(const CStringW& fn, IFilterGraph* pFG, CDPI
 CPPageFileInfoRes::~CPPageFileInfoRes()
 {
 	if (m_hIcon) {
-		DestroyIcon(m_hIcon);
+		::DestroyIcon(m_hIcon);
 	}
 }
 
-UINT CPPageFileInfoRes::GetResourceCount()
-{
-	return (UINT)m_resources.size();
+[[nodiscard]] UINT CPPageFileInfoRes::GetResourceCount() const {
+	return static_cast<UINT>(m_resources.size());
 }
 
-void CPPageFileInfoRes::DoDataExchange(CDataExchange* pDX)
-{
+void CPPageFileInfoRes::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 
 	DDX_Control(pDX, IDC_DEFAULTICON, m_icon);
@@ -150,8 +149,7 @@ END_MESSAGE_MAP()
 
 // CPPageFileInfoRes message handlers
 
-BOOL CPPageFileInfoRes::OnInitDialog()
-{
+[[nodiscard]] BOOL CPPageFileInfoRes::OnInitDialog() {
 	__super::OnInitDialog();
 
 	m_hIcon = LoadFileIcon(m_fullfn, false);
@@ -167,15 +165,15 @@ BOOL CPPageFileInfoRes::OnInitDialog()
 	m_list.InsertColumn(3, ResStr(IDS_PROPSHEET_DESC), LVCFMT_LEFT, m_pSheetDpi->ScaleX(60));
 	m_list.InsertColumn(4, L"-", LVCFMT_LEFT, m_pSheetDpi->ScaleX(20)); // dummy column
 
-	int n = 0;
+	int n{ 0 };
 	for (const auto& resource : m_resources) {
-		int iItem = m_list.InsertItem(m_list.GetItemCount(), std::to_wstring(++n).c_str());
+		const int iItem{ static_cast<int>(m_list.InsertItem(m_list.GetItemCount(), std::to_wstring(++n).c_str())) };
 		m_list.SetItemText(iItem, 1, resource.name);
 		m_list.SetItemText(iItem, 2, resource.mime);
 		m_list.SetItemText(iItem, 3, resource.desc);
 	}
 
-	for (int iCol = 0; iCol < 4; iCol++) {
+	for (int iCol{ 0 }; iCol < 4; ++iCol) {
 		m_list.SetColumnWidth(iCol, LVSCW_AUTOSIZE_USEHEADER);
 	}
 	m_list.DeleteColumn(4); // delete the dummy column
@@ -187,34 +185,32 @@ BOOL CPPageFileInfoRes::OnInitDialog()
 	return TRUE;
 }
 
-const CDSMResource* CPPageFileInfoRes::GetResource(int idx)
-{
-	ASSERT(m_list.GetItemCount() == (int)m_resources.size());
+[[nodiscard]] const CDSMResource* CPPageFileInfoRes::GetResource(const int idx) const {
+	ASSERT(m_list.GetItemCount() == static_cast<int>(m_resources.size()));
 
-	if (idx < 0 || idx >= (int)m_resources.size()) {
+	if ((idx < 0) || (idx >= static_cast<int>(m_resources.size()))) {
 		return nullptr;
 	}
 
-	auto it = m_resources.cbegin();
+	auto it{ m_resources.cbegin() };
 	std::advance(it, idx);
 
 	return &(*it);
 }
 
-void CPPageFileInfoRes::OnItemchangedList(NMHDR* pNMHDR, LRESULT* pResult)
-{
-	LPNMLISTVIEW pNMLV = reinterpret_cast<LPNMLISTVIEW>(pNMHDR);
+void CPPageFileInfoRes::OnItemchangedList(NMHDR* const pNMHDR, LRESULT* const pResult){
+	const LPNMLISTVIEW pNMLV{ reinterpret_cast<LPNMLISTVIEW>(pNMHDR) };
 
 	if (pNMLV->uChanged & LVIF_STATE) {
 		if (pNMLV->uNewState & (LVIS_SELECTED | LVNI_FOCUSED)) {
 			GetDlgItem(IDC_BUTTON1)->EnableWindow(TRUE);
 
-			HRESULT hr = E_NOT_SET;
+			HRESULT hr{ static_cast<HRESULT>(E_NOT_SET) };
 			CComPtr<IWICBitmap> pBitmap;
 			CComPtr<IWICBitmap> pBitmapScaled;
 
-			auto resource = GetResource(pNMLV->iItem);
-			if (resource && StartsWith(resource->mime, L"image/")) {
+			const auto resource{ GetResource(pNMLV->iItem) };
+			if (resource && (StartsWith(resource->mime, L"image/"))) {
 				UINT bm_w, bm_h;
 
 				hr = WicLoadImage(&pBitmap, true, const_cast<BYTE*>(resource->data.data()), resource->data.size());
@@ -223,14 +219,14 @@ void CPPageFileInfoRes::OnItemchangedList(NMHDR* pNMHDR, LRESULT* pResult)
 				}
 
 				if (SUCCEEDED(hr)) {
-					CRect rect = {};
+					CRect rect{};
 					m_picPreview.GetClientRect(&rect);
-					UINT w = rect.Width();
-					UINT h = rect.Height();
+					UINT w{ static_cast<UINT>(rect.Width()) };
+					UINT h{ static_cast<UINT>(rect.Height()) };
 
-					if (bm_w > w || bm_h > h) {
-						UINT wy = w * bm_h;
-						UINT hx = h * bm_w;
+					if ((bm_w > w) || (bm_h > h)) {
+						const UINT wy{ static_cast<UINT>(w * bm_h) };
+						const UINT hx{ static_cast<UINT>(h * bm_w) };
 						if (wy > hx) {
 							w = hx / bm_h;
 						}
@@ -244,7 +240,7 @@ void CPPageFileInfoRes::OnItemchangedList(NMHDR* pNMHDR, LRESULT* pResult)
 				}
 			}
 
-			HBITMAP hBitmap = nullptr;
+			HBITMAP hBitmap{ nullptr };
 			if (SUCCEEDED(hr)) {
 				hr = WicCreateDibSecton(hBitmap, pBitmapScaled ? pBitmapScaled : pBitmap);
 			}
@@ -254,7 +250,7 @@ void CPPageFileInfoRes::OnItemchangedList(NMHDR* pNMHDR, LRESULT* pResult)
 		else {
 			GetDlgItem(IDC_BUTTON1)->EnableWindow(FALSE);
 
-			HBITMAP hBitmap = m_picPreview.SetBitmap(nullptr);
+			const HBITMAP hBitmap{ m_picPreview.SetBitmap(nullptr) };
 			DeleteObject(hBitmap);
 		}
 	}
@@ -262,17 +258,16 @@ void CPPageFileInfoRes::OnItemchangedList(NMHDR* pNMHDR, LRESULT* pResult)
 	*pResult = 0;
 }
 
-void CPPageFileInfoRes::OnSaveAs()
-{
-	auto resource = GetResource(m_list.GetSelectionMark());
+void CPPageFileInfoRes::OnSaveAs() {
+	const auto resource{ GetResource(m_list.GetSelectionMark()) };
 	if (!resource) {
 		return;
 	}
 
-	CStringW fname(resource->name);
-	CStringW ext = ::PathFindExtensionW(fname);
+	CStringW fname{resource->name};
+	const CStringW ext{ ::PathFindExtensionW(fname) };
 
-	CStringA mime(resource->mime);
+	CStringA mime{resource->mime};
 	mime.MakeLower();
 	CStringW ext_list;
 
@@ -323,18 +318,17 @@ void CPPageFileInfoRes::OnSaveAs()
 				   ext_list, this);
 
 	if (fd.DoModal() == IDOK) {
-		FILE* f = nullptr;
-		if (_wfopen_s(&f, fd.GetPathName(), L"wb") == 0) {
-			fwrite(resource->data.data(), 1, resource->data.size(), f);
-			fclose(f);
+		FILE* f{ nullptr };
+		if (::_wfopen_s(&f, fd.GetPathName(), L"wb") == 0) {
+			std::fwrite(resource->data.data(), 1, resource->data.size(), f);
+			std::fclose(f);
 		}
 	}
 }
 
-void CPPageFileInfoRes::OnSize(UINT nType, int cx, int cy)
-{
-	int dx = cx - m_rCrt.Width();
-	int dy = cy - m_rCrt.Height();
+void CPPageFileInfoRes::OnSize([[maybe_unused]] const UINT nType, const int cx, const int cy) {
+	const int dx{ static_cast<int>(cx - m_rCrt.Width()) };
+	const int dy{ static_cast<int>(cy - m_rCrt.Height()) };
 	GetClientRect(&m_rCrt);
 
 	CRect r;
@@ -346,15 +340,15 @@ void CPPageFileInfoRes::OnSize(UINT nType, int cx, int cy)
 		m_list.SetWindowPos(nullptr, 0, 0, r.Width(), r.Height(), SWP_NOACTIVATE|SWP_NOMOVE|SWP_NOZORDER);
 	}
 
-	HDWP hDWP = ::BeginDeferWindowPos(1);
-	for (CWnd *pChild = GetWindow(GW_CHILD); pChild != nullptr; pChild = pChild->GetWindow(GW_HWNDNEXT)) {
-		if (pChild->SendMessageW(WM_GETDLGCODE) & DLGC_BUTTON || pChild == GetDlgItem(IDC_STATIC1)) {
+	HDWP hDWP{ ::BeginDeferWindowPos(1) };
+	for (CWnd *pChild{ GetWindow(GW_CHILD) }; pChild != nullptr; pChild = pChild->GetWindow(GW_HWNDNEXT)) {
+		if ((pChild->SendMessageW(WM_GETDLGCODE) & DLGC_BUTTON) || (pChild == GetDlgItem(IDC_STATIC1))) {
 			pChild->GetWindowRect(&r);
 			ScreenToClient(&r);
 			r.top += dy;
 			r.bottom += dy;
 			::DeferWindowPos(hDWP, pChild->m_hWnd, nullptr, r.left, r.top, 0, 0, SWP_NOACTIVATE|SWP_NOSIZE|SWP_NOZORDER);
-		} else if (pChild != GetDlgItem(IDC_LIST1) && pChild != GetDlgItem(IDC_DEFAULTICON)) {
+		} else if ((pChild != GetDlgItem(IDC_LIST1)) && (pChild != GetDlgItem(IDC_DEFAULTICON))) {
 			pChild->GetWindowRect(&r);
 			ScreenToClient(&r);
 			r.right += dx;
@@ -364,17 +358,15 @@ void CPPageFileInfoRes::OnSize(UINT nType, int cx, int cy)
 	::EndDeferWindowPos(hDWP);
 }
 
-BOOL CPPageFileInfoRes::OnSetActive()
-{
-	BOOL ret = __super::OnSetActive();
+[[nodiscard]] BOOL CPPageFileInfoRes::OnSetActive() {
+	const BOOL ret{ static_cast<BOOL>(__super::OnSetActive()) };
 	PostMessageW(SETPAGEFOCUS, 0, 0L);
 
 	return ret;
 }
 
-LRESULT CPPageFileInfoRes::OnSetPageFocus(WPARAM wParam, LPARAM lParam)
-{
-	CPropertySheet* psheet = (CPropertySheet*) GetParent();
+[[nodiscard]] LRESULT CPPageFileInfoRes::OnSetPageFocus([[maybe_unused]] const WPARAM wParam, [[maybe_unused]] const LPARAM lParam) {
+	CPropertySheet* const psheet{ reinterpret_cast<CPropertySheet*>(const_cast<void*>(static_cast<const void*>(GetParent()))) };
 	psheet->GetTabControl()->SetFocus();
 
 	SendDlgItemMessageW(IDC_EDIT1, EM_SETSEL, 0, 0);

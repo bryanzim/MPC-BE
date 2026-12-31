@@ -35,43 +35,43 @@ class __declspec(uuid("47E792CF-0BBE-4F7A-859C-194B0768650A"))
 	UINT32 m_TimeStampOffset;
 	bool   m_DetectWrongTimeStamp;
 
-	bool Sync(__int64& pos);
+	[[nodiscard]] bool Sync(__int64& pos);
 
 	struct VideoTweak {
-		BYTE x = 0;
-		BYTE y = 0;
+		BYTE x{ 0U };
+		BYTE y{ 0U };
 	};
 
-	bool ReadTag(VideoTweak& t);
+	[[nodiscard]] bool ReadTag(VideoTweak& t);
 
 	struct Tag {
-		UINT32 PreviousTagSize = 0;
-		BYTE   TagType = 0;
-		UINT32 DataSize = 0;
-		UINT32 TimeStamp = 0;
-		UINT32 StreamID = 0;
+		UINT32 PreviousTagSize{ 0U };
+		BYTE   TagType{ 0U };
+		UINT32 DataSize{ 0U };
+		UINT32 TimeStamp{ 0U };
+		UINT32 StreamID{ 0U };
 	};
 
-	bool ReadTag(Tag& t, bool bCheckOnly = false);
+	[[nodiscard]] bool ReadTag(Tag& t, const bool bCheckOnly = false);
 
 	struct AudioTag {
-		BYTE SoundFormat = 0;
-		BYTE SoundRate = 0;
-		BYTE SoundSize = 0;
-		BYTE SoundType = 0;
+		BYTE SoundFormat{ 0U };
+		BYTE SoundRate{ 0U };
+		BYTE SoundSize{ 0U };
+		BYTE SoundType{ 0U };
 	};
 
-	bool ReadTag(AudioTag& at);
+	[[nodiscard]] bool ReadTag(AudioTag& at);
 
 	struct VideoTag {
-		BYTE   FrameType = 0;
-		BYTE   CodecID = 0;
-		BYTE   AVCPacketType = 0;
-		UINT32 tsOffset = 0;
-		bool   ExHeader = false;
+		BYTE   FrameType{ 0U };
+		BYTE   CodecID{ 0U };
+		BYTE   AVCPacketType{ 0U };
+		UINT32 tsOffset{ 0U };
+		bool   ExHeader{ false };
 	};
 
-	bool ReadTag(VideoTag& vt);
+	[[nodiscard]] bool ReadTag(VideoTag& vt);
 
 	//struct MetaInfo {
 	//	bool    parsed;
@@ -109,50 +109,44 @@ class __declspec(uuid("47E792CF-0BBE-4F7A-859C-194B0768650A"))
 	};
 
 	struct AMF0 {
-		AMF_DATA_TYPE type = AMF_DATA_TYPE_EMPTY;
+		AMF_DATA_TYPE type{ AMF_DATA_TYPE_EMPTY };
 		CString	name;
 		CString	value_s;
-		double	value_d = 0.0;
-		bool	value_b = false;
+		double value_d{ 0.0 };
+		bool value_b{ false };
 
-		operator CString() const {
-			return value_s;
-		}
-		operator double() const {
-			return value_d;
-		}
-		operator bool() const {
-			return value_b;
-		}
+		[[nodiscard]] operator CString() const noexcept { return value_s; }
+		[[nodiscard]] constexpr operator double() const noexcept { return value_d; }
+		[[nodiscard]] constexpr operator bool() const noexcept { return value_b; }
 	};
 
 	std::vector<SyncPoint> m_sps;
 
-	CString AMF0GetString(UINT64 end);
-	bool ParseAMF0(UINT64 end, const CString key, std::vector<AMF0> &AMF0Array);
+	[[nodiscard]] CString AMF0GetString(const UINT64 end);
+	bool ParseAMF0(const UINT64 end, const CString key, std::vector<AMF0> &AMF0Array);
 
 protected:
 	std::unique_ptr<CBaseSplitterFileEx> m_pFile;
-	HRESULT CreateOutputs(IAsyncReader* pAsyncReader);
+	[[nodiscard]] HRESULT CreateOutputs(IAsyncReader* const pAsyncReader);
 
-	bool DemuxInit();
-	void DemuxSeek(REFERENCE_TIME rt);
-	bool DemuxLoop();
+	[[nodiscard]] bool DemuxInit();
+	void DemuxSeek(const REFERENCE_TIME rt);
+	[[nodiscard]] bool DemuxLoop();
 
 public:
-	CFLVSplitterFilter(LPUNKNOWN pUnk, HRESULT* phr);
+	CFLVSplitterFilter(const LPUNKNOWN pUnk, HRESULT* const phr);
 
 	// CBaseFilter
-	STDMETHODIMP_(HRESULT) QueryFilterInfo(FILTER_INFO* pInfo);
+	STDMETHODIMP_(HRESULT) QueryFilterInfo(FILTER_INFO* const pInfo);
 
 	// IKeyFrameInfo
 	STDMETHODIMP_(HRESULT) GetKeyFrameCount(UINT& nKFs);
-	STDMETHODIMP_(HRESULT) GetKeyFrames(const GUID* pFormat, REFERENCE_TIME* pKFs, UINT& nKFs);
+	STDMETHODIMP_(HRESULT) GetKeyFrames(const GUID* const pFormat, REFERENCE_TIME* const pKFs, UINT& nKFs);
 };
 
 class __declspec(uuid("C9ECE7B3-1D8E-41F5-9F24-B255DF16C087"))
 	CFLVSourceFilter : public CFLVSplitterFilter
 {
 public:
-	CFLVSourceFilter(LPUNKNOWN pUnk, HRESULT* phr);
+	CFLVSourceFilter(const LPUNKNOWN pUnk, HRESULT* const phr);
 };

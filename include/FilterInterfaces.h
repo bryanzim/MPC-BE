@@ -25,9 +25,9 @@ interface __declspec(uuid("3F56FEBC-633C-4C76-8455-0787FC62C8F8")) IExFilterInfo
 	// The memory for strings and binary data is allocated by the callee
 	// by using LocalAlloc. It is the caller's responsibility to release the
 	// memory by calling LocalFree.
-	STDMETHOD(GetPropertyInt   )(LPCSTR field, int    *value) PURE;
-	STDMETHOD(GetPropertyString)(LPCSTR field, LPWSTR *value, unsigned *chars) PURE;
-	STDMETHOD(GetPropertyBin   )(LPCSTR field, LPVOID *value, unsigned *size ) PURE;
+	STDMETHOD(GetPropertyInt   )(const LPCSTR field, int    *value) PURE;
+	STDMETHOD(GetPropertyString)(const LPCSTR field, LPWSTR *value, unsigned *chars) PURE;
+	STDMETHOD(GetPropertyBin   )(const LPCSTR field, LPVOID *value, unsigned *size ) PURE;
 };
 // return values:
 // E_NOTIMPL    - method not implemented, any parameters will be ignored.
@@ -53,19 +53,19 @@ interface __declspec(uuid("37CBDF10-D65E-4E5A-8F37-40E0C8EA1695")) IExFilterConf
 	// The memory for strings and binary data is allocated by the callee
 	// by using LocalAlloc. It is the caller's responsibility to release the
 	// memory by calling LocalFree.
-	STDMETHOD(Flt_GetBool  )(LPCSTR field, bool    *value) PURE;
-	STDMETHOD(Flt_GetInt   )(LPCSTR field, int     *value) PURE;
-	STDMETHOD(Flt_GetInt64 )(LPCSTR field, __int64 *value) PURE;
-	STDMETHOD(Flt_GetDouble)(LPCSTR field, double  *value) PURE;
-	STDMETHOD(Flt_GetString)(LPCSTR field, LPWSTR  *value, unsigned *chars) PURE;
-	STDMETHOD(Flt_GetBin   )(LPCSTR field, LPVOID  *value, unsigned *size ) PURE;
+	STDMETHOD(Flt_GetBool  )(const LPCSTR field, bool    *value) PURE;
+	STDMETHOD(Flt_GetInt   )(const LPCSTR field, int     *value) PURE;
+	STDMETHOD(Flt_GetInt64 )(const LPCSTR field, __int64 *value) PURE;
+	STDMETHOD(Flt_GetDouble)(const LPCSTR field, double  *value) PURE;
+	STDMETHOD(Flt_GetString)(const LPCSTR field, LPWSTR  *value, unsigned *chars) PURE;
+	STDMETHOD(Flt_GetBin   )(const LPCSTR field, LPVOID  *value, unsigned *size ) PURE;
 
-	STDMETHOD(Flt_SetBool  )(LPCSTR field, bool    value) PURE;
-	STDMETHOD(Flt_SetInt   )(LPCSTR field, int     value) PURE;
-	STDMETHOD(Flt_SetInt64 )(LPCSTR field, __int64 value) PURE;
-	STDMETHOD(Flt_SetDouble)(LPCSTR field, double  value) PURE;
-	STDMETHOD(Flt_SetString)(LPCSTR field, LPWSTR  value, int chars) PURE;
-	STDMETHOD(Flt_SetBin   )(LPCSTR field, LPVOID  value, int size ) PURE;
+	STDMETHOD(Flt_SetBool  )(const LPCSTR field, const bool    value) PURE;
+	STDMETHOD(Flt_SetInt   )(const LPCSTR field, const int     value) PURE;
+	STDMETHOD(Flt_SetInt64 )(const LPCSTR field, const __int64 value) PURE;
+	STDMETHOD(Flt_SetDouble)(const LPCSTR field, const double  value) PURE;
+	STDMETHOD(Flt_SetString)(const LPCSTR field, const LPWSTR  value, const int chars) PURE;
+	STDMETHOD(Flt_SetBin   )(const LPCSTR field, const LPVOID  value, const int size ) PURE;
 };
 // available settings:
 // name            type  filter            mode     valid values

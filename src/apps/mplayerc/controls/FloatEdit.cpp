@@ -27,31 +27,29 @@
 
 IMPLEMENT_DYNAMIC(CFloatEdit, CEdit)
 
-bool CFloatEdit::GetFloat(float& f)
-{
+[[nodiscard]] bool CFloatEdit::GetFloat(float& f) const {
 	CString s;
 	GetWindowTextW(s);
 
-	return (swscanf_s(s, L"%f", &f) == 1);
+	return (::swscanf_s(s, L"%f", &f) == 1);
 }
 
-double CFloatEdit::operator = (double d)
+double CFloatEdit::operator=(const double d)
 {
 	CString s;
 	s.Format(L"%.4f", d);
 	s.TrimRight('0');
-	if (s[s.GetLength() - 1] == '.') s.AppendChar('0');
+	if (s[s.GetLength() - 1] == '.') { s.AppendChar('0'); }
 	SetWindowTextW(s);
 
 	return d;
 }
 
-CFloatEdit::operator double()
-{
+[[nodiscard]] CFloatEdit::operator double() const {
 	CString s;
 	GetWindowTextW(s);
-	float flt;
-	if (swscanf_s(s, L"%f", &flt) != 1) {
+	float flt{ 0.0f };
+	if (::swscanf_s(s, L"%f", &flt) != 1) {
 		flt = 0.0f;
 	}
 	flt = std::clamp(flt, m_lower, m_upper);
@@ -59,8 +57,7 @@ CFloatEdit::operator double()
 	return flt;
 }
 
-void CFloatEdit::SetRange(float fLower, float fUpper)
-{
+void CFloatEdit::SetRange(const float fLower, const float fUpper) {
 	ASSERT(fLower < fUpper);
 	m_lower = fLower;
 	m_upper = fUpper;
@@ -71,9 +68,8 @@ BEGIN_MESSAGE_MAP(CFloatEdit, CEdit)
 	ON_MESSAGE(WM_PASTE, OnPaste)
 END_MESSAGE_MAP()
 
-void CFloatEdit::OnChar(UINT nChar, UINT nRepCnt, UINT nFlags)
-{
-	if (nChar >= '0' && nChar <= '9' || nChar == '-' || nChar == '.') {
+void CFloatEdit::OnChar(const UINT nChar, const UINT nRepCnt, const UINT nFlags) {
+	if (((nChar >= '0') && (nChar <= '9')) || (nChar == '-') || (nChar == '.')) {
 		CString str;
 		GetWindowTextW(str);
 		int nStartChar, nEndChar;
@@ -83,37 +79,36 @@ void CFloatEdit::OnChar(UINT nChar, UINT nRepCnt, UINT nFlags)
 
 		CString s;
 		GetWindowTextW(s);
-		float flt = 0;
+		float flt{ 0 };
 		wchar_t ch;
-		if (swscanf_s(s, L"%f%c", &flt, &ch, 1) != 1 && s != "-") {
+		if ((::swscanf_s(s, L"%f%c", &flt, &ch, 1) != 1) && (s != "-")) {
 			SetWindowTextW(str);
 			SetSel(nStartChar, nEndChar);
 		};
 	}
-	else if (nChar == VK_BACK
-			|| nChar == 0x01 // Ctrl+A
-			|| nChar == 0x03 // Ctrl+C
-			|| nChar == 0x16 // Ctrl+V
-			|| nChar == 0x18) { // Ctrl+X
+	else if ((nChar == VK_BACK)
+			|| ((nChar == 0x01)) // Ctrl+A
+			|| ((nChar == 0x03)) // Ctrl+C
+			|| ((nChar == 0x16)) // Ctrl+V
+			|| (nChar == 0x18)) { // Ctrl+X
 		CEdit::OnChar(nChar, nRepCnt, nFlags);
 	}
 }
 
-LRESULT CFloatEdit::OnPaste(WPARAM wParam, LPARAM lParam)
-{
+[[nodiscard]] LRESULT CFloatEdit::OnPaste(const WPARAM wParam, const LPARAM lParam) {
 	CString str;
 	GetWindowTextW(str);
 	int nStartChar, nEndChar;
 	GetSel(nStartChar, nEndChar);
 
-	LRESULT lr = DefWindowProcW(WM_PASTE, wParam, lParam);
+	const LRESULT lr{ DefWindowProcW(WM_PASTE, wParam, lParam) };
 
 	if (lr == 1) {
 		CString s;
 		GetWindowTextW(s);
-		float flt = 0;
+		float flt{ 0 };
 		wchar_t ch;
-		if (swscanf_s(s, L"%f%c", &flt, &ch, 1) != 1) {
+		if (::swscanf_s(s, L"%f%c", &flt, &ch, 1) != 1) {
 			SetWindowTextW(str);
 			SetSel(nStartChar, nEndChar);
 		};
@@ -126,15 +121,14 @@ LRESULT CFloatEdit::OnPaste(WPARAM wParam, LPARAM lParam)
 
 IMPLEMENT_DYNAMIC(CIntEdit, CEdit)
 
-bool CIntEdit::GetInt(int& integer)
-{
+[[nodiscard]] bool CIntEdit::GetInt(int& integer) const {
 	CString s;
 	GetWindowTextW(s);
 
-	return (swscanf_s(s, L"%d", &integer) == 1);
+	return (::swscanf_s(s, L"%d", &integer) == 1);
 }
 
-int CIntEdit::operator = (int integer)
+int CIntEdit::operator=(const int integer)
 {
 	CString s;
 	s.Format(L"%d", integer);
@@ -143,12 +137,11 @@ int CIntEdit::operator = (int integer)
 	return integer;
 }
 
-CIntEdit::operator int()
-{
+[[nodiscard]] CIntEdit::operator int() const {
 	CString s;
 	GetWindowTextW(s);
-	int integer;
-	if (swscanf_s(s, L"%d", &integer) != 1) {
+	int integer{ 0 };
+	if (::swscanf_s(s, L"%d", &integer) != 1) {
 		integer = 0;
 	}
 	integer = std::clamp(integer, m_lower, m_upper); // correction value after the simultaneous input and closing
@@ -156,8 +149,7 @@ CIntEdit::operator int()
 	return integer;
 }
 
-void CIntEdit::SetRange(int nLower, int nUpper)
-{
+void CIntEdit::SetRange(const int nLower, const int nUpper) {
 	ASSERT(nLower < nUpper);
 	m_lower = nLower;
 	m_upper = nUpper;
@@ -169,9 +161,8 @@ BEGIN_MESSAGE_MAP(CIntEdit, CEdit)
 	ON_WM_KILLFOCUS()
 END_MESSAGE_MAP()
 
-void CIntEdit::OnChar(UINT nChar, UINT nRepCnt, UINT nFlags)
-{
-	if (nChar >= '0' && nChar <= '9' || nChar == '-') {
+void CIntEdit::OnChar(const UINT nChar, const UINT nRepCnt, const UINT nFlags) {
+	if (((nChar >= '0') && (nChar <= '9')) || (nChar == '-')) {
 		CString str;
 		GetWindowTextW(str);
 		int nStartChar, nEndChar;
@@ -181,37 +172,36 @@ void CIntEdit::OnChar(UINT nChar, UINT nRepCnt, UINT nFlags)
 
 		CString s;
 		GetWindowTextW(s);
-		int d = 0;
+		int d{ 0 };
 		wchar_t ch;
-		if (swscanf_s(s, L"%d%c", &d, &ch, 1) != 1 && s != "-") {
+		if ((::swscanf_s(s, L"%d%c", &d, &ch, 1) != 1) && (s != "-")) {
 			SetWindowTextW(str);
 			SetSel(nStartChar, nEndChar);
 		};
 	}
-	else if (nChar == VK_BACK
-			|| nChar == 0x01 // Ctrl+A
-			|| nChar == 0x03 // Ctrl+C
-			|| nChar == 0x16 // Ctrl+V
-			|| nChar == 0x18) { // Ctrl+X
+	else if ((nChar == VK_BACK)
+			|| ((nChar == 0x01)) // Ctrl+A
+			|| ((nChar == 0x03)) // Ctrl+C
+			|| ((nChar == 0x16)) // Ctrl+V
+			|| (nChar == 0x18)) { // Ctrl+X
 		CEdit::OnChar(nChar, nRepCnt, nFlags);
 	}
 }
 
-LRESULT CIntEdit::OnPaste(WPARAM wParam, LPARAM lParam)
-{
+[[nodiscard]] LRESULT CIntEdit::OnPaste(const WPARAM wParam, const LPARAM lParam) {
 	CString str;
 	GetWindowTextW(str);
 	int nStartChar, nEndChar;
 	GetSel(nStartChar, nEndChar);
 
-	LRESULT lr = DefWindowProcW(WM_PASTE, wParam, lParam);
+	const LRESULT lr{ DefWindowProcW(WM_PASTE, wParam, lParam) };
 
 	if (lr == 1) {
 		CString s;
 		GetWindowTextW(s);
-		int d = 0;
+		int d{ 0 };
 		wchar_t ch;
-		if (swscanf_s(s, L"%d%c", &d, &ch, 1) != 1) {
+		if (::swscanf_s(s, L"%d%c", &d, &ch, 1) != 1) {
 			SetWindowTextW(str);
 			SetSel(nStartChar, nEndChar);
 		};
@@ -220,13 +210,12 @@ LRESULT CIntEdit::OnPaste(WPARAM wParam, LPARAM lParam)
 	return lr;
 }
 
-void CIntEdit::OnKillFocus (CWnd* pNewWnd)
-{
+void CIntEdit::OnKillFocus(CWnd* const pNewWnd){
 	CString s;
 	GetWindowTextW(s);
 	int integer;
 
-	if (swscanf_s(s, L"%d", &integer) != 1) {
+	if (::swscanf_s(s, L"%d", &integer) != 1) {
 		integer = 0;
 	}
 	integer = std::clamp(integer, m_lower, m_upper);
@@ -241,15 +230,14 @@ void CIntEdit::OnKillFocus (CWnd* pNewWnd)
 
 IMPLEMENT_DYNAMIC(CHexEdit, CEdit)
 
-bool CHexEdit::GetDWORD(DWORD& dw)
-{
+[[nodiscard]] bool CHexEdit::GetDWORD(DWORD& dw) const {
 	CString s;
 	GetWindowTextW(s);
 
-	return (swscanf_s(s, L"%x", &dw) == 1);
+	return (::swscanf_s(s, L"%x", &dw) == 1);
 }
 
-DWORD CHexEdit::operator = (DWORD dw)
+DWORD CHexEdit::operator=(const DWORD dw)
 {
 	CString s;
 	s.Format(L"%08lx", dw);
@@ -258,13 +246,12 @@ DWORD CHexEdit::operator = (DWORD dw)
 	return dw;
 }
 
-CHexEdit::operator DWORD()
-{
+[[nodiscard]] CHexEdit::operator DWORD() const {
 	CString s;
 	GetWindowTextW(s);
-	DWORD dw;
+	DWORD dw{ 0U };
 
-	return (swscanf_s(s, L"%x", &dw) == 1 ? dw : 0);
+	return (::swscanf_s(s, L"%x", &dw) == 1 ? dw : 0);
 }
 
 BEGIN_MESSAGE_MAP(CHexEdit, CEdit)
@@ -272,11 +259,10 @@ BEGIN_MESSAGE_MAP(CHexEdit, CEdit)
 	ON_MESSAGE(WM_PASTE, OnPaste)
 END_MESSAGE_MAP()
 
-void CHexEdit::OnChar(UINT nChar, UINT nRepCnt, UINT nFlags)
-{
-	if (nChar >= '0' && nChar <= '9'
-			|| nChar >= 'A' && nChar <= 'F'
-			|| nChar >= 'a' && nChar <= 'f') {
+void CHexEdit::OnChar(const UINT nChar, const UINT nRepCnt, const UINT nFlags) {
+	if (((nChar >= '0') && (nChar <= '9'))
+			|| ((nChar >= 'A') && (nChar <= 'F'))
+			|| ((nChar >= 'a') && (nChar <= 'f'))) {
 		CString str;
 		GetWindowTextW(str);
 		int nStartChar, nEndChar;
@@ -286,37 +272,36 @@ void CHexEdit::OnChar(UINT nChar, UINT nRepCnt, UINT nFlags)
 
 		CString s;
 		GetWindowTextW(s);
-		DWORD x = 0;
+		DWORD x{ 0U };
 		wchar_t ch;
-		if (swscanf_s(s, L"%x%c", &x, &ch, 1) != 1) {
+		if (::swscanf_s(s, L"%x%c", &x, &ch, 1) != 1) {
 			SetWindowTextW(str);
 			SetSel(nStartChar, nEndChar);
 		};
 	}
-	else if (nChar == VK_BACK
-			|| nChar == 0x01 // Ctrl+A
-			|| nChar == 0x03 // Ctrl+C
-			|| nChar == 0x16 // Ctrl+V
-			|| nChar == 0x18) { // Ctrl+X
+	else if ((nChar == VK_BACK)
+			|| ((nChar == 0x01)) // Ctrl+A
+			|| ((nChar == 0x03)) // Ctrl+C
+			|| ((nChar == 0x16)) // Ctrl+V
+			|| (nChar == 0x18)) { // Ctrl+X
 		CEdit::OnChar(nChar, nRepCnt, nFlags);
 	}
 }
 
-LRESULT CHexEdit::OnPaste(WPARAM wParam, LPARAM lParam)
-{
+[[nodiscard]] LRESULT CHexEdit::OnPaste(const WPARAM wParam, const LPARAM lParam) {
 	CString str;
 	GetWindowTextW(str);
 	int nStartChar, nEndChar;
 	GetSel(nStartChar, nEndChar);
 
-	LRESULT lr = DefWindowProcW(WM_PASTE, wParam, lParam);
+	const LRESULT lr{ DefWindowProcW(WM_PASTE, wParam, lParam) };
 
 	if (lr == 1) {
 		CString s;
 		GetWindowTextW(s);
-		DWORD x = 0;
+		DWORD x{ 0U };
 		wchar_t ch;
-		if (swscanf_s(s, L"%x%c", &x, &ch, 1) != 1) {
+		if (::swscanf_s(s, L"%x%c", &x, &ch, 1) != 1) {
 			SetWindowTextW(str);
 			SetSel(nStartChar, nEndChar);
 		};

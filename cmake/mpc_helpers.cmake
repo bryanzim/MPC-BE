@@ -61,6 +61,10 @@ function(mpc_configure_shared target)
         target_link_options(${target} PRIVATE /SAFESEH:NO)
     endif()
     mpc_set_output_dirs(${target})
+    # Shared filters emit an import library with the same name as the static
+    # library the player links. Keep those import libraries out of lib/.
+    set_target_properties(${target} PROPERTIES
+        ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib/ax")
 endfunction()
 
 function(mpc_configure_player target)

@@ -27,7 +27,7 @@
 
 IMPLEMENT_DYNAMIC(CPPagePlayback, CPPageBase)
 CPPagePlayback::CPPagePlayback()
-	: CPPageBase(CPPagePlayback::IDD, CPPagePlayback::IDD)
+	: CPPageBase{CPPagePlayback::IDD, CPPagePlayback::IDD}
 {
 }
 
@@ -35,8 +35,7 @@ CPPagePlayback::~CPPagePlayback()
 {
 }
 
-void CPPagePlayback::DoDataExchange(CDataExchange* pDX)
-{
+void CPPagePlayback::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 
 	DDX_Radio(pDX, IDC_RADIO1, m_iLoopForever);
@@ -73,20 +72,19 @@ END_MESSAGE_MAP()
 
 // CPPagePlayback message handlers
 
-BOOL CPPagePlayback::OnInitDialog()
-{
+[[nodiscard]] BOOL CPPagePlayback::OnInitDialog() {
 	__super::OnInitDialog();
 
 	SetCursor(m_hWnd, IDC_COMBO4, IDC_HAND);
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	m_iLoopForever	= s.fLoopForever ? 1 : 0;
 	m_nLoops		= s.nLoops;
 	m_fRewind		= s.fRewind;
 
 	CStringW str;
-	for (int idx = 1; idx <= 10; idx++) {
+	for (int idx{ 1 }; idx <= 10; ++idx) {
 		str.Format(L"%d", idx);
 		m_nVolumeStepCtrl.AddString(str);
 	}
@@ -128,11 +126,10 @@ BOOL CPPagePlayback::OnInitDialog()
 	return TRUE;
 }
 
-BOOL CPPagePlayback::OnApply()
-{
+[[nodiscard]] BOOL CPPagePlayback::OnApply() {
 	UpdateData();
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	s.fLoopForever = !!m_iLoopForever;
 	s.nLoops = m_nLoops;
@@ -159,17 +156,14 @@ BOOL CPPagePlayback::OnApply()
 	return __super::OnApply();
 }
 
-void CPPagePlayback::OnBnClickedRadio12(UINT nID)
-{
+void CPPagePlayback::OnBnClickedRadio12([[maybe_unused]] const UINT nID) {
 	SetModified();
 }
 
-void CPPagePlayback::OnUpdateLoopNum(CCmdUI* pCmdUI)
-{
+void CPPagePlayback::OnUpdateLoopNum(CCmdUI* const pCmdUI) {
 	pCmdUI->Enable(!!IsDlgButtonChecked(IDC_RADIO1));
 }
 
-void CPPagePlayback::OnUpdateTrackOrder(CCmdUI* pCmdUI)
-{
+void CPPagePlayback::OnUpdateTrackOrder(CCmdUI* const pCmdUI) {
 	pCmdUI->Enable(!!IsDlgButtonChecked(IDC_CHECK4));
 }

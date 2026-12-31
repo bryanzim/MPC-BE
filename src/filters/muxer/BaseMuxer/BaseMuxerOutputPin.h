@@ -30,21 +30,21 @@ class CBaseMuxerOutputPin : public CBaseOutputPin
 	CComPtr<IBitStream> m_pBitStream;
 
 public:
-	CBaseMuxerOutputPin(LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr);
+	CBaseMuxerOutputPin(const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr);
 	virtual ~CBaseMuxerOutputPin() {}
 
-	IBitStream* GetBitStream();
+	[[nodiscard]] IBitStream* GetBitStream();
 
-	HRESULT BreakConnect();
+	[[nodiscard]] HRESULT BreakConnect();
 
-	HRESULT DecideBufferSize(IMemAllocator* pAlloc, ALLOCATOR_PROPERTIES* pProperties);
+	[[nodiscard]] HRESULT DecideBufferSize(IMemAllocator* const pAlloc, ALLOCATOR_PROPERTIES* const pProperties);
 
-	HRESULT CheckMediaType(const CMediaType* pmt);
-	HRESULT GetMediaType(int iPosition, CMediaType* pmt);
+	[[nodiscard]] HRESULT CheckMediaType(const CMediaType* const pmt);
+	[[nodiscard]] HRESULT GetMediaType(const int iPosition, CMediaType* const pmt);
 
-	HRESULT DeliverEndOfStream();
+	[[nodiscard]] HRESULT DeliverEndOfStream();
 
-	STDMETHODIMP Notify(IBaseFilter* pSender, Quality q);
+	[[nodiscard]] STDMETHODIMP Notify(IBaseFilter* const pSender, const Quality q);
 };
 
 class CBaseMuxerRawOutputPin : public CBaseMuxerOutputPin, public CBaseMuxerRelatedPin
@@ -56,13 +56,13 @@ class CBaseMuxerRawOutputPin : public CBaseMuxerOutputPin, public CBaseMuxerRela
 	std::list<idx_t> m_idx;
 
 public:
-	CBaseMuxerRawOutputPin(LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr);
+	CBaseMuxerRawOutputPin(const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr);
 	virtual ~CBaseMuxerRawOutputPin() {}
 
 	DECLARE_IUNKNOWN;
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
 	virtual void MuxHeader(const CMediaType& mt);
-	virtual void MuxPacket(const CMediaType& mt, const MuxerPacket* pPacket);
+	virtual void MuxPacket(const CMediaType& mt, const MuxerPacket* const pPacket);
 	virtual void MuxFooter(const CMediaType& mt);
 };

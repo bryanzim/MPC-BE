@@ -20,6 +20,8 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
 #include <d3d9.h>
 #include <clsids.h>
 #include <mvrInterfaces.h>
@@ -33,8 +35,7 @@
 
 // CPPageVideo dialog
 
-static HRESULT IsRendererAvailable(int VideoRendererType)
-{
+[[nodiscard]] static HRESULT IsRendererAvailable(const int VideoRendererType) {
 	switch (VideoRendererType) {
 		case VIDRNDT_EVR:
 		case VIDRNDT_EVR_CP:
@@ -55,7 +56,7 @@ static HRESULT IsRendererAvailable(int VideoRendererType)
 
 IMPLEMENT_DYNAMIC(CPPageVideo, CPPageBase)
 CPPageVideo::CPPageVideo()
-	: CPPageBase(CPPageVideo::IDD, CPPageVideo::IDD)
+	: CPPageBase{CPPageVideo::IDD, CPPageVideo::IDD}
 {
 }
 
@@ -63,8 +64,7 @@ CPPageVideo::~CPPageVideo()
 {
 }
 
-void CPPageVideo::DoDataExchange(CDataExchange* pDX)
-{
+void CPPageVideo::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 	DDX_Control(pDX, IDC_VIDRND_COMBO, m_cbVideoRenderer);
 	DDX_Control(pDX, IDC_D3D9DEVICE_COMBO, m_cbD3D9RenderDevice);
@@ -101,8 +101,7 @@ END_MESSAGE_MAP()
 
 // CPPageVideo message handlers
 
-BOOL CPPageVideo::OnInitDialog()
-{
+[[nodiscard]] BOOL CPPageVideo::OnInitDialog() {
 	__super::OnInitDialog();
 
 	SetCursor(m_hWnd, IDC_VIDRND_COMBO, IDC_HAND);
@@ -112,8 +111,8 @@ BOOL CPPageVideo::OnInitDialog()
 	SetCursor(m_hWnd, IDC_COMBO1, IDC_HAND);
 	SetCursor(m_hWnd, IDC_COMBO2, IDC_HAND);
 
-	CAppSettings& s = AfxGetAppSettings();
-	CRenderersSettings& rs = s.m_VRSettings;
+	CAppSettings& s{ AfxGetAppSettings() };
+	CRenderersSettings& rs{ s.m_VRSettings };
 
 	m_iVideoRendererType   = rs.iVideoRenderer;
 
@@ -130,23 +129,23 @@ BOOL CPPageVideo::OnInitDialog()
 
 	m_bResetDevice = s.m_VRSettings.ExtraSets.bResetDevice;
 
-	auto pD3D9 = D3D9Helper::Direct3DCreate9();
+	const auto pD3D9{ D3D9Helper::Direct3DCreate9() };
 	if (pD3D9) {
-		WCHAR strGUID[50] = {};
+		std::array<WCHAR, 50U> strGUID{};
 		CString cstrGUID;
 		CString d3ddevice_str;
-		D3DADAPTER_IDENTIFIER9 adapterIdentifier = {};
+		D3DADAPTER_IDENTIFIER9 adapterIdentifier{};
 
-		for (UINT adp = 0; adp < pD3D9->GetAdapterCount(); ++adp) {
+		for (UINT adp{ 0U }; adp < pD3D9->GetAdapterCount(); ++adp) {
 			if (SUCCEEDED(pD3D9->GetAdapterIdentifier(adp, 0, &adapterIdentifier))) {
 				d3ddevice_str = adapterIdentifier.Description;
 				cstrGUID.Empty();
-				if (::StringFromGUID2(adapterIdentifier.DeviceIdentifier, strGUID, 50) > 0) {
-					cstrGUID = strGUID;
+				if (::StringFromGUID2(adapterIdentifier.DeviceIdentifier, strGUID.data(), 50) > 0) {
+					cstrGUID = strGUID.data();
 				}
 				if (!cstrGUID.IsEmpty()) {
-					BOOL bExists = FALSE;
-					for (INT_PTR i = 0; !bExists && i < m_D3D9GUIDNames.GetCount(); i++) {
+					BOOL bExists{ static_cast<BOOL>(FALSE) };
+					for (INT_PTR i{ 0 }; !bExists && (i < m_D3D9GUIDNames.GetCount()); ++i) {
 						if (m_D3D9GUIDNames.GetAt(i) == cstrGUID) {
 							bExists = TRUE;
 						}
@@ -167,7 +166,7 @@ BOOL CPPageVideo::OnInitDialog()
 
 	CorrectComboListWidth(m_cbD3D9RenderDevice);
 
-	auto addRenderer = [&](int iVR, UINT nID) {
+	auto addRenderer { [&](int iVR, UINT nID) {
 		switch (iVR) {
 		case VIDRNDT_EVR:
 		case VIDRNDT_EVR_CP:
@@ -183,9 +182,9 @@ BOOL CPPageVideo::OnInitDialog()
 			ASSERT(FALSE);
 			return;
 		}
-		CStringW sName = ResStr(nID);
+		CStringW sName{ ResStr(nID) };
 
-		HRESULT hr = IsRendererAvailable(iVR);
+		const HRESULT hr{ static_cast<HRESULT>(IsRendererAvailable(iVR)) };
 		if (S_FALSE == hr) {
 			sName.AppendFormat(L" %s", ResStr(IDS_REND_NOT_AVAILABLE));
 		} else if (FAILED(hr)) {
@@ -193,10 +192,10 @@ BOOL CPPageVideo::OnInitDialog()
 		}
 
 		AddStringData(m_cbVideoRenderer, sName, iVR);
-	};
+	}};
 
 
-	CComboBox& m_iDSVRTC = m_cbVideoRenderer;
+	CComboBox& m_iDSVRTC{ m_cbVideoRenderer };
 	m_iDSVRTC.SetRedraw(FALSE);
 	addRenderer(VIDRNDT_EVR,         IDS_PPAGE_OUTPUT_EVR);
 	addRenderer(VIDRNDT_EVR_CP,      IDS_PPAGE_OUTPUT_EVR_CUSTOM);
@@ -243,7 +242,7 @@ BOOL CPPageVideo::OnInitDialog()
 
 	switch (m_iVideoRendererType) {
 		case VIDRNDT_EVR_CP:
-			if (m_cbD3D9RenderDevice.GetCount() > 1) {
+			if (m_cbD3D9RenderDevice.GetCount() > 1U) {
 					GetDlgItem(IDC_D3D9DEVICE_CHECK)->EnableWindow(TRUE);
 					m_cbD3D9RenderDevice.EnableWindow(FALSE);
 					CheckDlgButton(IDC_D3D9DEVICE_CHECK, BST_UNCHECKED);
@@ -282,12 +281,12 @@ BOOL CPPageVideo::OnInitDialog()
 	return TRUE;  // return TRUE unless you set the focus to a control
 }
 
-BOOL CPPageVideo::OnApply()
-{
+
+[[nodiscard]] BOOL CPPageVideo::OnApply() {
 	UpdateData();
 
-	CAppSettings& s = AfxGetAppSettings();
-	CRenderersSettings& rs = s.m_VRSettings;
+	CAppSettings& s{ AfxGetAppSettings() };
+	CRenderersSettings& rs{ s.m_VRSettings };
 
 	rs.iVideoRenderer = m_iVideoRendererType = m_iVideoRendererType_store = GetCurItemData(m_cbVideoRenderer);
 	rs.ExtraSets.iResizer        = GetCurItemData(m_cbDX9Resizer);
@@ -295,8 +294,8 @@ BOOL CPPageVideo::OnApply()
 	rs.bExclusiveFullscreen      = !!m_chkD3DFullscreen.GetCheck();
 	rs.ExtraSets.bResetDevice    = !!m_bResetDevice;
 
-	rs.ExtraSets.iPresentMode    = (int)GetCurItemData(m_cbDX9PresentMode);
-	rs.ExtraSets.iSurfaceFormat  = (D3DFORMAT)GetCurItemData(m_cbDX9SurfaceFormat);
+	rs.ExtraSets.iPresentMode    = static_cast<int>(GetCurItemData(m_cbDX9PresentMode));
+	rs.ExtraSets.iSurfaceFormat  = static_cast<D3DFORMAT>(GetCurItemData(m_cbDX9SurfaceFormat));
 	rs.ExtraSets.b10BitOutput    = !!m_chk10bitOutput.GetCheck();
 	rs.ExtraSets.iEVROutputRange = m_cbEVROutputRange.GetCurSel();
 
@@ -319,20 +318,19 @@ BOOL CPPageVideo::OnApply()
 	return __super::OnApply();
 }
 
-void CPPageVideo::UpdateResizerList(int select)
-{
+void CPPageVideo::UpdateResizerList(const int select) {
 	m_cbDX9Resizer.SetRedraw(FALSE);
 	m_cbDX9Resizer.ResetContent();
 
 	AddStringData(m_cbDX9Resizer, L"Nearest neighbor", RESIZER_NEAREST);
 	AddStringData(m_cbDX9Resizer, L"Bilinear", RESIZER_BILINEAR);
 #if DXVA2VP
-	if ((D3DFORMAT)GetCurItemData(m_cbDX9SurfaceFormat) == D3DFMT_X8R8G8B8 && GetCurItemData(m_cbVideoRenderer) != VIDRNDT_SYNC) {
+	if ((static_cast<D3DFORMAT>(GetCurItemData(m_cbDX9SurfaceFormat)) == D3DFMT_X8R8G8B8) && (GetCurItemData(m_cbVideoRenderer) != VIDRNDT_SYNC)) {
 		AddStringData(m_cbDX9Resizer, L"DXVA2 (Intel GPU only)", RESIZER_DXVA2);
 	}
 #endif
 #if DXVAHDVP
-	if ((D3DFORMAT)GetCurItemData(m_cbDX9SurfaceFormat) == D3DFMT_X8R8G8B8 && GetCurItemData(m_cbVideoRenderer) != VIDRNDT_SYNC) {
+	if ((static_cast<D3DFORMAT>(GetCurItemData(m_cbDX9SurfaceFormat)) == D3DFMT_X8R8G8B8) && (GetCurItemData(m_cbVideoRenderer) != VIDRNDT_SYNC)) {
 		AddStringData(m_cbDX9Resizer, L"DXVA-HD (Intel GPU only)", RESIZER_DXVAHD);
 	}
 #endif
@@ -350,20 +348,19 @@ void CPPageVideo::UpdateResizerList(int select)
 	m_cbDX9Resizer.SetRedraw(TRUE);
 }
 
-void CPPageVideo::UpdateDownscalerList(int select)
-{
+void CPPageVideo::UpdateDownscalerList(const int select) {
 	m_cbDownscaler.SetRedraw(FALSE);
 	m_cbDownscaler.ResetContent();
 
 	AddStringData(m_cbDownscaler, L"Nearest neighbor", RESIZER_NEAREST);
 	AddStringData(m_cbDownscaler, L"Bilinear", RESIZER_BILINEAR);
 #if DXVA2VP
-	if ((D3DFORMAT)GetCurItemData(m_cbDX9SurfaceFormat) == D3DFMT_X8R8G8B8 && GetCurItemData(m_cbVideoRenderer) != VIDRNDT_SYNC) {
+	if ((static_cast<D3DFORMAT>(GetCurItemData(m_cbDX9SurfaceFormat)) == D3DFMT_X8R8G8B8) && (GetCurItemData(m_cbVideoRenderer) != VIDRNDT_SYNC)) {
 		AddStringData(m_cbDownscaler, L"DXVA2 (Intel GPU only)", RESIZER_DXVA2);
 	}
 #endif
 #if DXVAHDVP
-	if ((D3DFORMAT)GetCurItemData(m_cbDX9SurfaceFormat) == D3DFMT_X8R8G8B8 && GetCurItemData(m_cbVideoRenderer) != VIDRNDT_SYNC) {
+	if ((static_cast<D3DFORMAT>(GetCurItemData(m_cbDX9SurfaceFormat)) == D3DFMT_X8R8G8B8) && (GetCurItemData(m_cbVideoRenderer) != VIDRNDT_SYNC)) {
 		AddStringData(m_cbDownscaler, L"DXVA-HD (Intel GPU only)", RESIZER_DXVAHD);
 	}
 #endif
@@ -379,11 +376,10 @@ void CPPageVideo::UpdateDownscalerList(int select)
 	m_cbDownscaler.SetRedraw(TRUE);
 }
 
-void CPPageVideo::OnVideoRendererChange()
-{
-	int CurrentVR = (int)GetCurItemData(m_cbVideoRenderer);
+void CPPageVideo::OnVideoRendererChange() {
+	const int CurrentVR{ static_cast<int>(GetCurItemData(m_cbVideoRenderer)) };
 
-	CRenderersSettings& rs = GetRenderersSettings();
+	CRenderersSettings& rs{ GetRenderersSettings() };
 
 	//m_cbAPSurfaceUsage.EnableWindow(FALSE);
 	m_cbDX9PresentMode.EnableWindow(FALSE);
@@ -412,7 +408,7 @@ void CPPageVideo::OnVideoRendererChange()
 			m_wndToolTip.UpdateTipText(ResStr(IDS_DESC_EVR), &m_cbVideoRenderer);
 			break;
 		case VIDRNDT_EVR_CP:
-			if (m_cbD3D9RenderDevice.GetCount() > 1) {
+			if (m_cbD3D9RenderDevice.GetCount() > 1U) {
 				GetDlgItem(IDC_D3D9DEVICE_CHECK)->EnableWindow(TRUE);
 				m_cbD3D9RenderDevice.EnableWindow(IsDlgButtonChecked(IDC_D3D9DEVICE_CHECK));
 			}
@@ -487,14 +483,12 @@ void CPPageVideo::OnVideoRendererChange()
 	SetModified();
 }
 
-void CPPageVideo::OnResetDevice()
-{
+void CPPageVideo::OnResetDevice() {
 	SetModified();
 }
 
-void CPPageVideo::OnFullscreenCheck()
-{
-	if (m_chkD3DFullscreen.GetCheck() == BST_CHECKED && (MessageBoxW(ResStr(IDS_EXCLUSIVE_FS_WARNING), nullptr, MB_ICONQUESTION | MB_YESNO | MB_DEFBUTTON2) == IDYES)) {
+void CPPageVideo::OnFullscreenCheck() {
+	if ((m_chkD3DFullscreen.GetCheck() == BST_CHECKED) && (MessageBoxW(ResStr(IDS_EXCLUSIVE_FS_WARNING), nullptr, MB_ICONQUESTION | MB_YESNO | MB_DEFBUTTON2) == IDYES)) {
 		m_chk10bitOutput.EnableWindow(TRUE);
 	} else {
 		m_chkD3DFullscreen.SetCheck(BST_UNCHECKED);
@@ -503,17 +497,15 @@ void CPPageVideo::OnFullscreenCheck()
 	SetModified();
 }
 
-void CPPageVideo::OnD3D9DeviceCheck()
-{
+void CPPageVideo::OnD3D9DeviceCheck() {
 	UpdateData();
 	m_cbD3D9RenderDevice.EnableWindow(m_bD3D9RenderDevice);
 	SetModified();
 }
 
-void CPPageVideo::OnSurfaceFormatChange()
-{
-	D3DFORMAT surfmt = (D3DFORMAT)GetCurItemData(m_cbDX9SurfaceFormat);
-	UINT CurrentVR = GetCurItemData(m_cbVideoRenderer);
+void CPPageVideo::OnSurfaceFormatChange() {
+	[[maybe_unused]] D3DFORMAT surfmt{ static_cast<D3DFORMAT>(GetCurItemData(m_cbDX9SurfaceFormat)) };
+	[[maybe_unused]] const UINT CurrentVR{ static_cast<UINT>(GetCurItemData(m_cbVideoRenderer)) };
 
 	UpdateResizerList(GetCurItemData(m_cbDX9Resizer));
 	UpdateDownscalerList(GetCurItemData(m_cbDownscaler));
@@ -521,8 +513,7 @@ void CPPageVideo::OnSurfaceFormatChange()
 	SetModified();
 }
 
-void CPPageVideo::OnFrameModeChange()
-{
+void CPPageVideo::OnFrameModeChange() {
 	if (m_cbFrameMode.GetCurSel() == ID_VIEW_VF_FROMINSIDE - ID_VIEW_VF_HALF) {
 		m_chkNoSmallUpscale.EnableWindow(TRUE);
 		m_chkNoSmallDownscale.EnableWindow(TRUE);
@@ -534,15 +525,14 @@ void CPPageVideo::OnFrameModeChange()
 	SetModified();
 }
 
-void CPPageVideo::OnBnClickedDefault()
-{
+void CPPageVideo::OnBnClickedDefault() {
 	m_bD3D9RenderDevice = FALSE;
 	m_bResetDevice = FALSE;
 	m_iEvrBuffers = RS_EVRBUFFERS_DEF;
 
 	UpdateData(FALSE);
 
-	HRESULT hr = CheckFilterCLSID(CLSID_MPCVR);
+	const HRESULT hr{ static_cast<HRESULT>(CheckFilterCLSID(CLSID_MPCVR)) };
 	SelectByItemData(m_cbVideoRenderer, (S_OK == hr) ? VIDRNDT_MPCVR : VIDRNDT_EVR_CP);
 
 	m_cbEVROutputRange.SetCurSel(0);
@@ -571,9 +561,8 @@ void CPPageVideo::OnBnClickedDefault()
 	SetModified();
 }
 
-void CPPageVideo::OnVideoRenderPropClick()
-{
-	const auto& s = AfxGetAppSettings();
+void CPPageVideo::OnVideoRenderPropClick() {
+	const auto& s{ AfxGetAppSettings() };
 
 	CLSID clsid;
 	switch (s.iSelectedVideoRenderer) {
@@ -586,7 +575,7 @@ void CPPageVideo::OnVideoRenderPropClick()
 	}
 
 	CComPtr<IBaseFilter> pBF;
-	CComQIPtr<ISpecifyPropertyPages> pSPP = FindFilter(clsid, AfxGetMainFrame()->m_pGB);
+	CComQIPtr<ISpecifyPropertyPages> pSPP{ FindFilter(clsid, AfxGetMainFrame()->m_pGB) };
 	if (!pSPP) {
 		pBF.CoCreateInstance(clsid); pSPP = pBF;
 	}

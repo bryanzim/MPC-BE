@@ -20,6 +20,8 @@
  */
 
 #include "stdafx.h"
+#include <cstring>
+
 #include "BufferFilter.h"
 #include "DSUtil/DSUtil.h"
 
@@ -34,8 +36,8 @@ const AMOVIESETUP_MEDIATYPE sudPinTypesOut[] = {
 };
 
 const AMOVIESETUP_PIN sudpPins[] = {
-	{(LPWSTR)L"Input", FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn), sudPinTypesIn},
-	{(LPWSTR)L"Output", FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesOut), sudPinTypesOut}
+	{const_cast<LPWSTR>(L"Input"), FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn), sudPinTypesIn},
+	{const_cast<LPWSTR>(L"Output"), FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesOut), sudPinTypesOut}
 };
 
 const AMOVIESETUP_FILTER sudFilter[] = {
@@ -46,15 +48,13 @@ CFactoryTemplate g_Templates[] = {
 	{sudFilter[0].strName, sudFilter[0].clsID, CreateInstance<CBufferFilter>, nullptr, &sudFilter[0]}
 };
 
-int g_cTemplates = std::size(g_Templates);
+int g_cTemplates{ static_cast<int>(std::size(g_Templates)) };
 
-STDAPI DllRegisterServer()
-{
+STDAPI DllRegisterServer() {
 	return AMovieDllRegisterServer2(TRUE);
 }
 
-STDAPI DllUnregisterServer()
-{
+STDAPI DllUnregisterServer() {
 	return AMovieDllRegisterServer2(FALSE);
 }
 
@@ -68,11 +68,11 @@ CFilterApp theApp;
 // CBufferFilter
 //
 
-CBufferFilter::CBufferFilter(LPUNKNOWN lpunk, HRESULT* phr)
-	: CTransformFilter(L"CBufferFilter", lpunk, __uuidof(this))
-	, m_nSamplesToBuffer(2)
+CBufferFilter::CBufferFilter(const LPUNKNOWN lpunk, HRESULT* const phr)
+	: CTransformFilter{L"CBufferFilter", lpunk, __uuidof(this)}
+	, m_nSamplesToBuffer{2}
 {
-	HRESULT hr = S_OK;
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 	do {
 		m_pInput = DNew CTransformInputPin(L"Transform input pin", this, &hr, L"In");
@@ -102,8 +102,7 @@ CBufferFilter::~CBufferFilter()
 {
 }
 
-STDMETHODIMP CBufferFilter::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CBufferFilter::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	return
 		QI(IBufferFilter)
 		__super::NonDelegatingQueryInterface(riid, ppv);
@@ -111,8 +110,7 @@ STDMETHODIMP CBufferFilter::NonDelegatingQueryInterface(REFIID riid, void** ppv)
 
 // IBufferFilter
 
-STDMETHODIMP CBufferFilter::SetBuffers(int nBuffers)
-{
+[[nodiscard]] STDMETHODIMP CBufferFilter::SetBuffers(const int nBuffers) {
 	if (!m_pOutput) {
 		return E_FAIL;
 	}
@@ -133,20 +131,18 @@ STDMETHODIMP_(int) CBufferFilter::GetBuffers()
 
 STDMETHODIMP_(int) CBufferFilter::GetFreeBuffers()
 {
-	CBufferFilterOutputPin* pPin = static_cast<CBufferFilterOutputPin*>(m_pOutput);
+	CBufferFilterOutputPin* const pPin{ static_cast<CBufferFilterOutputPin*>(m_pOutput) };
 	return(pPin && pPin->m_pOutputQueue ? (m_nSamplesToBuffer - pPin->m_pOutputQueue->GetQueueCount()) : 0);
 }
 
-STDMETHODIMP CBufferFilter::SetPriority(DWORD dwPriority)
-{
-	CBufferFilterOutputPin* pPin = static_cast<CBufferFilterOutputPin*>(m_pOutput);
+[[nodiscard]] STDMETHODIMP CBufferFilter::SetPriority(const DWORD dwPriority) {
+	CBufferFilterOutputPin* const pPin{ static_cast<CBufferFilterOutputPin*>(m_pOutput) };
 	return(pPin && pPin->m_pOutputQueue ? (pPin->m_pOutputQueue->SetPriority(dwPriority) ? S_OK : E_FAIL) : E_UNEXPECTED);
 }
 
 //
 
-HRESULT CBufferFilter::Receive(IMediaSample* pSample)
-{
+[[nodiscard]] HRESULT CBufferFilter::Receive(IMediaSample* const pSample){
 	/*  Check for other streams and pass them on */
 	AM_SAMPLE2_PROPERTIES* const pProps = m_pInput->SampleProps();
 	if (pProps->dwStreamId != AM_STREAM_MEDIA) {
@@ -213,40 +209,36 @@ HRESULT CBufferFilter::Receive(IMediaSample* pSample)
 	return hr;
 }
 
-HRESULT CBufferFilter::Transform(IMediaSample* pIn, IMediaSample* pOut)
-{
-	BYTE* pDataIn = nullptr;
-	BYTE* pDataOut = nullptr;
+[[nodiscard]] HRESULT CBufferFilter::Transform(IMediaSample* const pIn, IMediaSample* const pOut) {
+	BYTE* pDataIn{ nullptr };
+	BYTE* pDataOut{ nullptr };
 
 	pIn->GetPointer(&pDataIn);
 	pOut->GetPointer(&pDataOut);
 
-	long len = pIn->GetActualDataLength();
-	long size = pOut->GetSize();
+	const long len{ static_cast<long>(pIn->GetActualDataLength()) };
+	const long size{ static_cast<long>(pOut->GetSize()) };
 
-	if (!pDataIn || !pDataOut || len > size || len <= 0) {
+	if (!pDataIn || !pDataOut || (len > size) || (len <= 0)) {
 		return S_FALSE;
 	}
 
-	memcpy(pDataOut, pDataIn, std::min(len, size));
+	std::memcpy(pDataOut, pDataIn, std::min(len, size));
 
 	pOut->SetActualDataLength(std::min(len, size));
 
 	return S_OK;
 }
 
-HRESULT CBufferFilter::CheckInputType(const CMediaType* mtIn)
-{
+[[nodiscard]] HRESULT CBufferFilter::CheckInputType([[maybe_unused]] const CMediaType* const mtIn) {
 	return S_OK;
 }
 
-HRESULT CBufferFilter::CheckTransform(const CMediaType* mtIn, const CMediaType* mtOut)
-{
+[[nodiscard]] HRESULT CBufferFilter::CheckTransform(const CMediaType* const mtIn, const CMediaType* const mtOut){
 	return mtIn->MatchesPartial(mtOut) ? S_OK : VFW_E_TYPE_NOT_ACCEPTED;
 }
 
-HRESULT CBufferFilter::DecideBufferSize(IMemAllocator* pAllocator, ALLOCATOR_PROPERTIES* pProperties)
-{
+[[nodiscard]] HRESULT CBufferFilter::DecideBufferSize(IMemAllocator* const pAllocator, ALLOCATOR_PROPERTIES* const pProperties){
 	if (m_pInput->IsConnected() == FALSE) {
 		return E_UNEXPECTED;
 	}
@@ -259,7 +251,7 @@ HRESULT CBufferFilter::DecideBufferSize(IMemAllocator* pAllocator, ALLOCATOR_PRO
 
 	pAllocatorIn->GetProperties(pProperties);
 
-	pProperties->cBuffers = std::max((long)m_nSamplesToBuffer, pProperties->cBuffers);
+	pProperties->cBuffers = std::max(static_cast<long>(m_nSamplesToBuffer), pProperties->cBuffers);
 
 	HRESULT hr;
 	ALLOCATOR_PROPERTIES Actual;
@@ -267,13 +259,12 @@ HRESULT CBufferFilter::DecideBufferSize(IMemAllocator* pAllocator, ALLOCATOR_PRO
 		return hr;
 	}
 
-	return(pProperties->cBuffers > Actual.cBuffers || pProperties->cbBuffer > Actual.cbBuffer
+	return((pProperties->cBuffers > Actual.cBuffers) || (pProperties->cbBuffer > Actual.cbBuffer)
 		   ? E_FAIL
 		   : NOERROR);
 }
 
-HRESULT CBufferFilter::GetMediaType(int iPosition, CMediaType* pMediaType)
-{
+[[nodiscard]] HRESULT CBufferFilter::GetMediaType(const int iPosition, CMediaType* const pMediaType){
 	if (m_pInput->IsConnected() == FALSE) {
 		return E_UNEXPECTED;
 	}
@@ -291,12 +282,11 @@ HRESULT CBufferFilter::GetMediaType(int iPosition, CMediaType* pMediaType)
 	return S_OK;
 }
 
-HRESULT CBufferFilter::StopStreaming()
-{
-	CBufferFilterOutputPin* pPin = static_cast<CBufferFilterOutputPin*>(m_pOutput);
-	if (m_pInput && pPin && pPin->m_pOutputQueue) {
-		while (!m_pInput->IsFlushing() && pPin->m_pOutputQueue->GetQueueCount() > 0) {
-			Sleep(50);
+[[nodiscard]] HRESULT CBufferFilter::StopStreaming() {
+	CBufferFilterOutputPin* const pPin{ static_cast<CBufferFilterOutputPin*>(m_pOutput) };
+	if (m_pInput && pPin && (pPin->m_pOutputQueue)) {
+		while ((!m_pInput->IsFlushing()) && (pPin->m_pOutputQueue->GetQueueCount() > 0)) {
+			::Sleep(50);
 		}
 	}
 
@@ -307,17 +297,16 @@ HRESULT CBufferFilter::StopStreaming()
 // CBufferFilterOutputPin
 //
 
-CBufferFilterOutputPin::CBufferFilterOutputPin(CTransformFilter* pFilter, HRESULT* phr)
-	: CTransformOutputPin(L"CBufferFilterOutputPin", pFilter, phr, L"Out")
+CBufferFilterOutputPin::CBufferFilterOutputPin(CTransformFilter* const pFilter, HRESULT* const phr)
+	: CTransformOutputPin{L"CBufferFilterOutputPin", pFilter, phr, L"Out"}
 {
 }
 
-HRESULT CBufferFilterOutputPin::Active()
-{
+[[nodiscard]] HRESULT CBufferFilterOutputPin::Active() {
 	CAutoLock lock_it(m_pLock);
 
 	if (m_Connected && !m_pOutputQueue) {
-		HRESULT hr = NOERROR;
+		HRESULT hr{ static_cast<HRESULT>(NOERROR) };
 
 		m_pOutputQueue.reset(DNew CBufferFilterOutputQueue(m_Connected, &hr));
 		if (!m_pOutputQueue) {
@@ -333,15 +322,13 @@ HRESULT CBufferFilterOutputPin::Active()
 	return __super::Active();
 }
 
-HRESULT CBufferFilterOutputPin::Inactive()
-{
+[[nodiscard]] HRESULT CBufferFilterOutputPin::Inactive() {
 	CAutoLock lock_it(m_pLock);
 	m_pOutputQueue.reset();
 	return __super::Inactive();
 }
 
-HRESULT CBufferFilterOutputPin::Deliver(IMediaSample* pMediaSample)
-{
+[[nodiscard]] HRESULT CBufferFilterOutputPin::Deliver(IMediaSample* const pMediaSample){
 	if (!m_pOutputQueue) {
 		return NOERROR;
 	}
@@ -350,26 +337,22 @@ HRESULT CBufferFilterOutputPin::Deliver(IMediaSample* pMediaSample)
 }
 
 #define CallQueue(call) \
-		if(!m_pOutputQueue) return NOERROR; \
+		if (!m_pOutputQueue) { return NOERROR; } \
 		m_pOutputQueue->call; \
 		return NOERROR; \
  
-HRESULT CBufferFilterOutputPin::DeliverEndOfStream()
-{
+[[nodiscard]] HRESULT CBufferFilterOutputPin::DeliverEndOfStream() {
 	CallQueue(EOS());
 }
 
-HRESULT CBufferFilterOutputPin::DeliverBeginFlush()
-{
+[[nodiscard]] HRESULT CBufferFilterOutputPin::DeliverBeginFlush() {
 	CallQueue(BeginFlush());
 }
 
-HRESULT CBufferFilterOutputPin::DeliverEndFlush()
-{
+[[nodiscard]] HRESULT CBufferFilterOutputPin::DeliverEndFlush() {
 	CallQueue(EndFlush());
 }
 
-HRESULT CBufferFilterOutputPin::DeliverNewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate)
-{
+[[nodiscard]] HRESULT CBufferFilterOutputPin::DeliverNewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate) {
 	CallQueue(NewSegment(tStart, tStop, dRate));
 }

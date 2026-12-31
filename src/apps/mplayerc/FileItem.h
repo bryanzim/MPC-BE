@@ -1,4 +1,4 @@
-/*
+﻿/*
  * (C) 2023-2026 see Authors.txt
  *
  * This file is part of MPC-BE.
@@ -20,6 +20,9 @@
 
 #pragma once
 
+#include <cstddef>
+
+
 #include "DSUtil/CUE.h"
 #include "DSUtil/FileHandle.h"
 
@@ -31,23 +34,21 @@ class CFileItem
 	CStringW m_title;
 	ChaptersList m_chapters;
 
-	REFERENCE_TIME m_duration = 0;
+	REFERENCE_TIME m_duration{ 0 };
 
 public:
-	CFileItem() = default;
+	explicit CFileItem() = default;
 	~CFileItem() = default;
 
-	CFileItem(const CStringW& fpath)
-		: m_fpath(fpath)
-	{}
+	explicit CFileItem(const CStringW& fpath)
+		: m_fpath{fpath} {}
 	CFileItem(const CStringW& fpath, const CStringW& title, const REFERENCE_TIME duration = 0)
-		: m_fpath(fpath)
-		, m_title(title)
-		, m_duration(duration)
+		: m_fpath{fpath}
+		, m_title{title}
+		, m_duration{duration}
 	{}
-	CFileItem(const WCHAR* fpath)
-		: m_fpath(fpath)
-	{}
+	explicit CFileItem(const WCHAR* const fpath)
+		: m_fpath{fpath} {}
 
 	const CFileItem& operator = (const CFileItem& fi) {
 		m_fpath = fi.m_fpath;
@@ -62,38 +63,28 @@ public:
 		return *this;
 	}
 
-	operator CStringW() const {
-		return m_fpath;
-	}
+	[[nodiscard]] operator CStringW() const noexcept { return m_fpath; }
 
-	operator LPCWSTR() const {
-		return m_fpath;
-	}
+	[[nodiscard]] operator LPCWSTR() const noexcept { return m_fpath; }
 
-	const CStringW& GetPath() const {
-		return m_fpath;
-	};
+	[[nodiscard]] const CStringW& GetPath() const noexcept { return m_fpath; };
 
-	CStringW GetExt() const {
+	[[nodiscard]] CStringW GetExt() const   {
 		return GetFileExt(m_fpath);
 	};
 
-	bool Valid() const {
+	[[nodiscard]] bool Valid() const   {
 		return m_fpath.GetLength() > 0;
 	};
 
-	REFERENCE_TIME GetDuration() const {
-		return m_duration;
-	};
+	[[nodiscard]] constexpr REFERENCE_TIME GetDuration() const noexcept { return m_duration; };
 
 	// Title
 	void SetTitle(const CStringW& title) {
 		m_title = title;
 	}
 
-	const CStringW& GetTitle() const {
-		return m_title;
-	};
+	[[nodiscard]] const CStringW& GetTitle() const noexcept { return m_title; };
 
 	// Chapters
 	template<class... Args>
@@ -105,11 +96,11 @@ public:
 		m_chapters.clear();
 	}
 
-	size_t GetChapterCount() const {
+	[[nodiscard]] std::size_t GetChapterCount() const   {
 		return m_chapters.size();
 	}
 
-	void GetChapters(ChaptersList& chaplist) const {
+	void GetChapters(ChaptersList& chaplist) const   {
 		chaplist = m_chapters;
 	}
 
@@ -130,16 +121,16 @@ class CExtraFileItem
 	CStringA m_lang;
 
 public:
-	CExtraFileItem() = default;
-	CExtraFileItem(const CStringW& fpath, const CStringW& title = L"", const CStringA& lang = "")
-		: m_fpath(fpath)
-		, m_title(title)
-		, m_lang(lang)
+	explicit CExtraFileItem() = default;
+	explicit CExtraFileItem(const CStringW& fpath, const CStringW& title = L"", const CStringA& lang = "")
+		: m_fpath{fpath}
+		, m_title{title}
+		, m_lang{lang}
 	{}
-	CExtraFileItem(const WCHAR* fpath, const WCHAR* title = L"", const CHAR* lang = "")
-		: m_fpath(fpath)
-		, m_title(title)
-		, m_lang(lang)
+	explicit CExtraFileItem(const WCHAR* const fpath, const WCHAR* const title = L"", const CHAR* const lang = "")
+		: m_fpath{fpath}
+		, m_title{title}
+		, m_lang{lang}
 	{}
 
 	const CExtraFileItem& operator = (const CStringW& fpath) {
@@ -148,29 +139,19 @@ public:
 		return *this;
 	}
 
-	operator CStringW() const {
-		return m_fpath;
-	}
+	[[nodiscard]] operator CStringW() const noexcept { return m_fpath; }
 
-	operator LPCWSTR() const {
-		return m_fpath;
-	}
+	[[nodiscard]] operator LPCWSTR() const noexcept { return m_fpath; }
 
-	const CStringW& GetPath() const {
-		return m_fpath;
-	};
+	[[nodiscard]] const CStringW& GetPath() const noexcept { return m_fpath; };
 
-	bool IsEmpty() const {
+	[[nodiscard]] bool IsEmpty() const   {
 		return m_fpath.IsEmpty();
 	};
 
-	const CStringW& GetTitle() const {
-		return m_title;
-	};
+	[[nodiscard]] const CStringW& GetTitle() const noexcept { return m_title; };
 
-	const CStringA& GetLang() const {
-		return m_lang;
-	};
+	[[nodiscard]] const CStringA& GetLang() const noexcept { return m_lang; };
 };
 
 using CAudioItemList = std::list<CExtraFileItem>;

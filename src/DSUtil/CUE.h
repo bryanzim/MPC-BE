@@ -22,14 +22,15 @@
 
 struct Chapters {
 	CString        name;
-	REFERENCE_TIME rt = 0;
+	REFERENCE_TIME rt{ 0 };
 
 	Chapters(const CString& _name, const REFERENCE_TIME _rt)
-		: name(_name)
-		, rt(_rt)
+		: name{_name}
+		, rt{_rt}
 	{}
 };
 
-CString GetCUECommand(CString& ln);
+[[nodiscard]] CString GetCUECommand(CString& ln);
 void MakeCUETitle(CString &Title, const CString& title, const CString& performer, const UINT trackNum = UINT_MAX);
+
 bool ParseCUESheet(const CString& cueData, std::list<Chapters> &ChaptersList, CString& Title, CString& Performer);

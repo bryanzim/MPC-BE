@@ -20,6 +20,7 @@
  */
 
 #include "stdafx.h"
+#include <array>
 #include "SettingsWnd.h"
 #include "DSUtil/MFCHelper.h"
 
@@ -27,17 +28,17 @@
 // CMpeg2DecSettingsWnd
 //
 
-static WCHAR m_strBrightness[100];
-static WCHAR m_strContrast[100];
-static WCHAR m_strHue[100];
-static WCHAR m_strSaturation[100];
+static std::array<WCHAR, 100U> m_strBrightness{};
+static std::array<WCHAR, 100U> m_strContrast{};
+static std::array<WCHAR, 100U> m_strHue{};
+static std::array<WCHAR, 100U> m_strSaturation{};
 
 CMpeg2DecSettingsWnd::CMpeg2DecSettingsWnd()
 {
-	wcscpy_s(m_strBrightness, ResStr(IDS_MPEG2_BRIGHTNESS));
-	wcscpy_s(m_strContrast,   ResStr(IDS_MPEG2_CONTRAST));
-	wcscpy_s(m_strHue,        ResStr(IDS_MPEG2_HUE));
-	wcscpy_s(m_strSaturation, ResStr(IDS_MPEG2_SATURATION));
+	::wcscpy_s(m_strBrightness.data(), m_strBrightness.size(), ResStr(IDS_MPEG2_BRIGHTNESS));
+	::wcscpy_s(m_strContrast.data(), m_strContrast.size(), ResStr(IDS_MPEG2_CONTRAST));
+	::wcscpy_s(m_strHue.data(), m_strHue.size(), ResStr(IDS_MPEG2_HUE));
+	::wcscpy_s(m_strSaturation.data(), m_strSaturation.size(), ResStr(IDS_MPEG2_SATURATION));
 }
 
 bool CMpeg2DecSettingsWnd::OnConnect(const std::list<CComQIPtr<IUnknown, &IID_IUnknown>>& pUnks)
@@ -68,28 +69,26 @@ bool CMpeg2DecSettingsWnd::OnConnect(const std::list<CComQIPtr<IUnknown, &IID_IU
 	return true;
 }
 
-void CMpeg2DecSettingsWnd::OnDisconnect()
-{
+void CMpeg2DecSettingsWnd::OnDisconnect() {
 	m_pM2DF.Release();
 }
 
-bool CMpeg2DecSettingsWnd::OnActivate()
-{
-	const int h20 = ScaleY(20);
-	const int h25 = ScaleY(25);
-	DWORD dwStyle = WS_VISIBLE|WS_CHILD|WS_TABSTOP;
-	CPoint p(10, 10);
+[[nodiscard]] bool CMpeg2DecSettingsWnd::OnActivate() {
+	const int h20{ static_cast<int>(ScaleY(20)) };
+	const int h25{ static_cast<int>(ScaleY(25)) };
+	const DWORD dwStyle{ static_cast<DWORD>(WS_VISIBLE|WS_CHILD|WS_TABSTOP) };
+	CPoint p{10, 10};
 
-	m_interlaced_check.Create(ResStr(IDS_MPEG2_INTERLACE_FLAG), dwStyle | BS_AUTOCHECKBOX, CRect(p, CSize(ScaleX(300), m_fontheight)), this, IDC_PP_CHECK2);
+	m_interlaced_check.Create(ResStr(IDS_MPEG2_INTERLACE_FLAG), dwStyle | BS_AUTOCHECKBOX, CRect{p, CSize{ScaleX(300), m_fontheight}}, this, IDC_PP_CHECK2);
 	m_interlaced_check.SetCheck(m_interlaced ? BST_CHECKED : BST_UNCHECKED);
 	p.y += h20;
 
-	m_forcedsubs_check.Create(ResStr(IDS_MPEG2_FORCED_SUBS), dwStyle | BS_AUTOCHECKBOX, CRect(p, CSize(ScaleX(300), m_fontheight)), this, IDC_PP_CHECK3);
+	m_forcedsubs_check.Create(ResStr(IDS_MPEG2_FORCED_SUBS), dwStyle | BS_AUTOCHECKBOX, CRect{p, CSize{ScaleX(300), m_fontheight}}, this, IDC_PP_CHECK3);
 	m_forcedsubs_check.SetCheck(m_forcedsubs ? BST_CHECKED : BST_UNCHECKED);
 	p.y += h20;
 
-	m_ditype_static.Create(ResStr(IDS_MPEG2_DEINTERLACING), WS_VISIBLE | WS_CHILD, CRect(p, CSize(ScaleX(100), m_fontheight)), this);
-	m_ditype_combo.Create(dwStyle | CBS_DROPDOWNLIST, CRect(p + CSize(ScaleX(110), -4), CSize(ScaleX(100), 200)), this, IDC_PP_COMBO1);
+	m_ditype_static.Create(ResStr(IDS_MPEG2_DEINTERLACING), WS_VISIBLE | WS_CHILD, CRect{p, CSize{ScaleX(100), m_fontheight}}, this);
+	m_ditype_combo.Create(dwStyle | CBS_DROPDOWNLIST, CRect{p + CSize{ScaleX(110), -4}, CSize{ScaleX(100), 200}}, this, IDC_PP_COMBO1);
 	AddStringData(m_ditype_combo, L"Auto",  DIAuto);
 	AddStringData(m_ditype_combo, L"Weave", DIWeave);
 	AddStringData(m_ditype_combo, L"Blend", DIBlend);
@@ -100,12 +99,12 @@ bool CMpeg2DecSettingsWnd::OnActivate()
 	p.y += h25;
 
 	{
-		int h = std::max(21, m_fontheight); // special size for sliders
-		static const WCHAR* labels[] = {m_strBrightness, m_strContrast, m_strHue, m_strSaturation};
-		for (unsigned i = 0; i < std::size(m_procamp_slider); i++) {
-			m_procamp_static[i].Create(labels[i], WS_VISIBLE | WS_CHILD, CRect(p, CSize(ScaleX(80), m_fontheight)), this);
-			m_procamp_slider[i].Create(dwStyle|TBS_DOWNISLEFT, CRect(p + CPoint(ScaleX(85), 0), CSize(ScaleX(201), h)), this, IDC_PP_SLIDER1 + i);
-			m_procamp_value[i].Create(L"", WS_VISIBLE | WS_CHILD, CRect(p + CPoint(ScaleX(85 + 201), 0), CSize(ScaleX(30), m_fontheight)), this);
+		const int h{ static_cast<int>(std::max(21, m_fontheight)) }; // special size for sliders
+		static const std::array<const WCHAR*, 4U> labels{m_strBrightness.data(), m_strContrast.data(), m_strHue.data(), m_strSaturation.data()};
+		for (unsigned i{ 0U }; i < std::size(m_procamp_slider); ++i) {
+			m_procamp_static[i].Create(labels[i], WS_VISIBLE | WS_CHILD, CRect{p, CSize{ScaleX(80), m_fontheight}}, this);
+			m_procamp_slider[i].Create(dwStyle|TBS_DOWNISLEFT, CRect{p + CPoint{ScaleX(85), 0}, CSize{ScaleX(201), h}}, this, IDC_PP_SLIDER1 + i);
+			m_procamp_value[i].Create(L"", WS_VISIBLE | WS_CHILD, CRect{p + CPoint{ScaleX(85 + 201), 0}, CSize{ScaleX(30), m_fontheight}}, this);
 			p.y += h;
 		}
 		m_procamp_slider[0].SetRange(-128, 128, TRUE);
@@ -122,17 +121,17 @@ bool CMpeg2DecSettingsWnd::OnActivate()
 		m_procamp_slider[3].SetPos(m_procamp[3]);
 		p.y += 5;
 
-		m_procamp_tv2pc.Create(L"TV->PC", dwStyle, CRect(p + CPoint(ScaleX(85 + 200 / 2 - 80 -5), 0), CSize(ScaleX(80), m_fontheight + 6)), this, IDC_PP_BUTTON1);
-		m_procamp_reset.Create(ResStr(IDS_MPEG2_RESET), dwStyle, CRect(p + CPoint(ScaleX(85 + 200 / 2 + 6), 0), CSize(ScaleX(80), m_fontheight + 6)), this, IDC_PP_BUTTON2);
+		m_procamp_tv2pc.Create(L"TV->PC", dwStyle, CRect{p + CPoint{ScaleX(85 + 200 / 2 - 80 -5), 0}, CSize{ScaleX(80), m_fontheight + 6}}, this, IDC_PP_BUTTON1);
+		m_procamp_reset.Create(ResStr(IDS_MPEG2_RESET), dwStyle, CRect{p + CPoint{ScaleX(85 + 200 / 2 + 6), 0}, CSize{ScaleX(80), m_fontheight + 6}}, this, IDC_PP_BUTTON2);
 		p.y += h25;
 
 		UpdateProcampValues();
 	}
 
 	m_note_static.Create(
-		ResStr(IDS_MPEG2_NOTE1), WS_VISIBLE | WS_CHILD, CRect(p, CSize(ScaleX(320), m_fontheight * 4)), this);
+		ResStr(IDS_MPEG2_NOTE1), WS_VISIBLE | WS_CHILD, CRect{p, CSize{ScaleX(320), m_fontheight * 4}}, this);
 
-	for (CWnd* pWnd = GetWindow(GW_CHILD); pWnd; pWnd = pWnd->GetNextWindow()) {
+	for (CWnd* pWnd{ GetWindow(GW_CHILD) }; pWnd; pWnd = pWnd->GetNextWindow()) {
 		pWnd->SetFont(&m_font, FALSE);
 	}
 
@@ -142,19 +141,17 @@ bool CMpeg2DecSettingsWnd::OnActivate()
 	return true;
 }
 
-void CMpeg2DecSettingsWnd::OnDeactivate()
-{
-	m_ditype = (ditype)GetCurItemData(m_ditype_combo);
-	m_procamp[0] = (float)m_procamp_slider[0].GetPos();
-	m_procamp[1] = (float)m_procamp_slider[1].GetPos();
-	m_procamp[2] = (float)m_procamp_slider[2].GetPos();
-	m_procamp[3] = (float)m_procamp_slider[3].GetPos();
+void CMpeg2DecSettingsWnd::OnDeactivate() {
+	m_ditype = static_cast<ditype>(GetCurItemData(m_ditype_combo));
+	m_procamp[0] = static_cast<float>(m_procamp_slider[0].GetPos());
+	m_procamp[1] = static_cast<float>(m_procamp_slider[1].GetPos());
+	m_procamp[2] = static_cast<float>(m_procamp_slider[2].GetPos());
+	m_procamp[3] = static_cast<float>(m_procamp_slider[3].GetPos());
 	m_interlaced = !!IsDlgButtonChecked(m_interlaced_check.GetDlgCtrlID());
 	m_forcedsubs = !!IsDlgButtonChecked(m_forcedsubs_check.GetDlgCtrlID());
 }
 
-bool CMpeg2DecSettingsWnd::OnApply()
-{
+[[nodiscard]] bool CMpeg2DecSettingsWnd::OnApply() {
 	OnDeactivate();
 
 	if (m_pM2DF) {
@@ -171,8 +168,7 @@ bool CMpeg2DecSettingsWnd::OnApply()
 	return true;
 }
 
-void CMpeg2DecSettingsWnd::UpdateProcampValues()
-{
+void CMpeg2DecSettingsWnd::UpdateProcampValues() {
 	CStringW str;
 
 	str.Format(L"%d", m_procamp_slider[0].GetPos());
@@ -192,16 +188,14 @@ BEGIN_MESSAGE_MAP(CMpeg2DecSettingsWnd, CInternalPropertyPageWnd)
 	ON_WM_HSCROLL()
 END_MESSAGE_MAP()
 
-void CMpeg2DecSettingsWnd::OnButtonProcampPc2Tv()
-{
+void CMpeg2DecSettingsWnd::OnButtonProcampPc2Tv() {
 	m_procamp_slider[0].SetPos(- 16);
 	m_procamp_slider[1].SetPos(100 * 255/(235-16));
 
 	UpdateProcampValues();
 }
 
-void CMpeg2DecSettingsWnd::OnButtonProcampReset()
-{
+void CMpeg2DecSettingsWnd::OnButtonProcampReset() {
 	m_procamp_slider[0].SetPos(0);
 	m_procamp_slider[1].SetPos(100);
 	m_procamp_slider[2].SetPos(0);
@@ -210,13 +204,11 @@ void CMpeg2DecSettingsWnd::OnButtonProcampReset()
 	UpdateProcampValues();
 }
 
-void CMpeg2DecSettingsWnd::OnButtonInterlaced()
-{
+void CMpeg2DecSettingsWnd::OnButtonInterlaced() {
 	m_ditype_combo.EnableWindow(!IsDlgButtonChecked(m_interlaced_check.GetDlgCtrlID()));
 }
 
-void CMpeg2DecSettingsWnd::OnHScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar)
-{
+void CMpeg2DecSettingsWnd::OnHScroll(const UINT nSBCode, const UINT nPos, CScrollBar* const pScrollBar){
 	UpdateProcampValues();
 
 	__super::OnHScroll(nSBCode, nPos, pScrollBar);

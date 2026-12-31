@@ -30,27 +30,27 @@
 class __declspec(uuid("0E9D4BF7-CBCB-46C7-BD80-4EF223A3DC2B"))
 	CMpaSplitterFilter : public CBaseSplitterFilter
 {
-	REFERENCE_TIME m_rtime = 0;
+	REFERENCE_TIME m_rtime{ 0 };
 
 protected:
 	std::unique_ptr<CMpaSplitterFile> m_pFile;
-	HRESULT CreateOutputs(IAsyncReader* pAsyncReader);
+	[[nodiscard]] HRESULT CreateOutputs(IAsyncReader* const pAsyncReader);
 
-	STDMETHODIMP GetDuration(LONGLONG* pDuration);
+	[[nodiscard]] STDMETHODIMP GetDuration(LONGLONG* const pDuration);
 
-	bool DemuxInit();
-	void DemuxSeek(REFERENCE_TIME rt);
-	bool DemuxLoop();
+	[[nodiscard]] bool DemuxInit();
+	void DemuxSeek(const REFERENCE_TIME rt);
+	[[nodiscard]] bool DemuxLoop();
 
 public:
-	CMpaSplitterFilter(LPUNKNOWN pUnk, HRESULT* phr);
+	CMpaSplitterFilter(const LPUNKNOWN pUnk, HRESULT* const phr);
 
 	DECLARE_IUNKNOWN
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
 	// CBaseFilter
 
-	STDMETHODIMP QueryFilterInfo(FILTER_INFO* pInfo);
+	[[nodiscard]] STDMETHODIMP QueryFilterInfo(FILTER_INFO* const pInfo);
 
 };
 
@@ -58,5 +58,5 @@ class __declspec(uuid("59A0DB73-0287-4C9A-9D3C-8CFF39F8E5DB"))
 	CMpaSourceFilter : public CMpaSplitterFilter
 {
 public:
-	CMpaSourceFilter(LPUNKNOWN pUnk, HRESULT* phr);
+	CMpaSourceFilter(const LPUNKNOWN pUnk, HRESULT* const phr);
 };

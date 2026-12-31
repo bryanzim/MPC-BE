@@ -27,20 +27,19 @@
 
 // CChildView
 
-CChildView::CChildView(CMainFrame* pMainFrame)
-	: m_hCursor(::LoadCursorW(nullptr, IDC_ARROW))
-	, m_pMainFrame(pMainFrame)
+CChildView::CChildView(CMainFrame* const pMainFrame)
+	: m_hCursor{::LoadCursorW(nullptr, IDC_ARROW)}
+	, m_pMainFrame{pMainFrame}
 {
 	LoadLogo();
 }
 
-int CChildView::OnCreate(LPCREATESTRUCT lpCreateStruct)
-{
+[[nodiscard]] int CChildView::OnCreate(const LPCREATESTRUCT lpCreateStruct) {
 	if (CWnd::OnCreate(lpCreateStruct) == -1) {
 		return -1;
 	}
 
-	int digitizerStatus = GetSystemMetrics(SM_DIGITIZER);
+	const int digitizerStatus{ static_cast<int>(::GetSystemMetrics(SM_DIGITIZER)) };
 	if ((digitizerStatus & (NID_READY + NID_MULTI_INPUT))) {
 		DLog(L"CChildView::OnCreate() : touch is ready for input + support multiple inputs");
 		if (!RegisterTouchWindow()) {
@@ -51,10 +50,9 @@ int CChildView::OnCreate(LPCREATESTRUCT lpCreateStruct)
 	return 0;
 }
 
-void CChildView::OnMouseLeave()
-{
+void CChildView::OnMouseLeave() {
 	POINT p;
-	GetCursorPos(&p);
+	::GetCursorPos(&p);
 	ScreenToClient(&p);
 
 	CRect r;
@@ -67,27 +65,24 @@ void CChildView::OnMouseLeave()
 	CWnd::OnMouseLeave();
 }
 
-BOOL CChildView::PreCreateWindow(CREATESTRUCT& cs)
-{
+[[nodiscard]] BOOL CChildView::PreCreateWindow(CREATESTRUCT& cs) {
 	if (!CWnd::PreCreateWindow(cs)) {
 		return FALSE;
 	}
 
 	cs.style &= ~WS_BORDER;
-	cs.lpszClass = AfxRegisterWndClass(CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS, ::LoadCursorW(nullptr, IDC_ARROW), HBRUSH(COLOR_WINDOW + 1), nullptr);
+	cs.lpszClass = AfxRegisterWndClass(CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS, ::LoadCursorW(nullptr, IDC_ARROW), reinterpret_cast<HBRUSH>(static_cast<ULONG_PTR>(COLOR_WINDOW + 1)), nullptr);
 
 	return TRUE;
 }
 
-BOOL CChildView::OnTouchInput(CPoint pt, int nInputNumber, int nInputsCount, PTOUCHINPUT pInput)
-{
+[[nodiscard]] BOOL CChildView::OnTouchInput(const CPoint pt, const int nInputNumber, const int nInputsCount, const PTOUCHINPUT pInput) {
 	return m_pMainFrame->OnTouchInput(pt, nInputNumber, nInputsCount, pInput);
 }
 
-BOOL CChildView::PreTranslateMessage(MSG* pMsg)
-{
-	if (pMsg->message >= WM_MOUSEFIRST && pMsg->message <= WM_MYMOUSELAST) {
-		CPoint point(pMsg->lParam);
+[[nodiscard]] BOOL CChildView::PreTranslateMessage(MSG* const pMsg){
+	if ((pMsg->message >= WM_MOUSEFIRST) && (pMsg->message <= WM_MYMOUSELAST)) {
+		CPoint point{pMsg->lParam};
 		if (pMsg->message == WM_MOUSEMOVE) {
 			if (m_lastMousePoint == point) {
 				return FALSE;
@@ -96,19 +91,19 @@ BOOL CChildView::PreTranslateMessage(MSG* pMsg)
 			m_lastMousePoint = point;
 
 			if (!m_bTrackingMouseLeave) {
-				TRACKMOUSEEVENT tme = { sizeof(tme), TME_LEAVE, this->m_hWnd };
-				if (TrackMouseEvent(&tme)) {
+				TRACKMOUSEEVENT tme { sizeof(tme), TME_LEAVE, this->m_hWnd };
+				if (::TrackMouseEvent(&tme)) {
 					m_bTrackingMouseLeave = true;
 				}
 			}
 		}
 
-		CWnd* pParent = GetParent();
+		CWnd* const pParent{ GetParent() };
 		::MapWindowPoints(pMsg->hwnd, pParent->m_hWnd, &point, 1);
 
-		const bool fInteractiveVideo = m_pMainFrame->IsInteractiveVideo();
+		const bool fInteractiveVideo{ static_cast<bool>(m_pMainFrame->IsInteractiveVideo()) };
 		if (fInteractiveVideo &&
-				(pMsg->message == WM_LBUTTONDOWN || pMsg->message == WM_LBUTTONUP || pMsg->message == WM_MOUSEMOVE)) {
+				((pMsg->message == WM_LBUTTONDOWN) || (pMsg->message == WM_LBUTTONUP) || (pMsg->message == WM_MOUSEMOVE))) {
 			if (pMsg->message == WM_MOUSEMOVE) {
 				VERIFY(pParent->PostMessageW(pMsg->message, pMsg->wParam, MAKELPARAM(point.x, point.y)));
 			}
@@ -121,22 +116,20 @@ BOOL CChildView::PreTranslateMessage(MSG* pMsg)
 	return CWnd::PreTranslateMessage(pMsg);
 }
 
-void CChildView::SetVideoRect(CRect r)
-{
+void CChildView::SetVideoRect(const CRect r) {
 	m_videoRect = r;
 	Invalidate();
 }
 
-void CChildView::LoadLogo()
-{
-	CAppSettings& s = AfxGetAppSettings();
+void CChildView::LoadLogo() {
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	CAutoLock cAutoLock(&m_csLogo);
 
 	m_pBitmapResized.Release();
 	m_logoRect.SetRectEmpty();
 
-	HRESULT hr = E_FAIL;
+	HRESULT hr{ static_cast<HRESULT>(E_FAIL) };
 
 	if (s.bLogoExternal) {
 		// load external logo
@@ -146,7 +139,7 @@ void CChildView::LoadLogo()
 
 	if (FAILED(hr)) {
 		// load logo from program folder
-		std::vector<LPCWSTR> logoExts = { L"png", L"bmp", L"jpg", L"jpeg", L"gif" };
+		std::vector<LPCWSTR> logoExts { L"png", L"bmp", L"jpg", L"jpeg", L"gif" };
 		if (WicMatchDecoderFileExtension(L".webp")) {
 			logoExts.emplace_back(L"webp");
 		}
@@ -157,23 +150,23 @@ void CChildView::LoadLogo()
 			logoExts.emplace_back(L"heic");
 		}
 
-		const CStringW path = GetProgramDir();
+		const CStringW path{ GetProgramDir() };
 
 		WIN32_FIND_DATAW wfd;
-		HANDLE hFile = FindFirstFileW(path + L"logo.*", &wfd);
+		const HANDLE hFile{ ::FindFirstFileW(path + L"logo.*", &wfd) };
 		if (hFile != INVALID_HANDLE_VALUE) {
 			do {
 				if ((wfd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {
-					const CStringW filename = wfd.cFileName;
-					const CStringW ext = filename.Mid(filename.ReverseFind('.') + 1).MakeLower();
+					const CStringW filename{ wfd.cFileName };
+					const CStringW ext{ filename.Mid(filename.ReverseFind('.') + 1).MakeLower() };
 
 					if (std::find(logoExts.cbegin(), logoExts.cend(), ext) != logoExts.cend()) {
 						m_pBitmap.Release();
 						hr = WicLoadImage(&m_pBitmap, true, (path+filename).GetString());
 					}
 				}
-			} while (FAILED(hr) && FindNextFileW(hFile, &wfd));
-			FindClose(hFile);
+			} while (FAILED(hr) && ::FindNextFileW(hFile, &wfd));
+			::FindClose(hFile);
 		}
 	}
 
@@ -198,21 +191,19 @@ void CChildView::LoadLogo()
 	}
 }
 
-CSize CChildView::GetLogoSize() const
-{
+[[nodiscard]] CSize CChildView::GetLogoSize() const   {
 	if (m_pBitmap) {
 		UINT w, h;
-		HRESULT hr = m_pBitmap->GetSize(&w, &h);
+		const HRESULT hr{ static_cast<HRESULT>(m_pBitmap->GetSize(&w, &h)) };
 		if (SUCCEEDED(hr)) {
-			return { (LONG)w, (LONG)h };
+			return { static_cast<LONG>(w), static_cast<LONG>(h) };
 		}
 	}
 
 	return { 0, 0 };
 }
 
-void CChildView::ClearResizedImage()
-{
+void CChildView::ClearResizedImage() {
 	CAutoLock cAutoLock(&m_csLogo);
 
 	m_pBitmapResized.Release();
@@ -233,8 +224,7 @@ END_MESSAGE_MAP()
 
 // CChildView message handlers
 
-void CChildView::OnPaint()
-{
+void CChildView::OnPaint() {
 	CPaintDC dc(this);
 
 	if (!m_pMainFrame->m_bDesktopCompositionEnabled) {
@@ -242,26 +232,25 @@ void CChildView::OnPaint()
 	}
 }
 
-BOOL CChildView::OnEraseBkgnd(CDC* pDC)
-{
+[[nodiscard]] BOOL CChildView::OnEraseBkgnd(CDC* const pDC) {
 	CAutoLock cAutoLock(&m_csLogo);
 
 	CRect r;
 	GetClientRect(r);
 
-	COLORREF bkcolor = 0;
-	HRESULT hr = S_FALSE;
+	COLORREF bkcolor{ 0 };
+	HRESULT hr{ static_cast<HRESULT>(S_FALSE) };
 	CComPtr<IWICBitmapSource> pBitmapSource;
 
-	if (m_pMainFrame->IsD3DFullScreenMode() ||
-			((m_pMainFrame->m_eMediaLoadState != MLS_LOADED || m_pMainFrame->m_bAudioOnly) && !m_pMainFrame->m_bNextIsOpened)) {
+	if ((m_pMainFrame->IsD3DFullScreenMode()) ||
+			(((m_pMainFrame->m_eMediaLoadState != MLS_LOADED) || m_pMainFrame->m_bAudioOnly) && !m_pMainFrame->m_bNextIsOpened)) {
 
 		if (m_pMainFrame->m_pMainBitmap) {
 			pBitmapSource = m_pMainFrame->m_pMainBitmap;
 		}
 		else if (m_pBitmap) {
-			const WICRect wicrect = { 0,0,1,1 };
-			hr = m_pBitmap->CopyPixels(&wicrect, 4, 4, (BYTE*)&bkcolor);
+			const WICRect wicrect { 0,0,1,1 };
+			hr = m_pBitmap->CopyPixels(&wicrect, 4, 4, reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&bkcolor))));
 			bkcolor &= 0x00FFFFFF;
 			pBitmapSource = m_pBitmap;
 		}
@@ -274,18 +263,18 @@ BOOL CChildView::OnEraseBkgnd(CDC* pDC)
 		hr = pBitmapSource->GetSize(&width, &height);
 
 		if (SUCCEEDED(hr)) {
-			int h = std::min((int)height, r.Height());
-			int w = std::min(r.Width(), MulDiv(h, width, height));
-			h = MulDiv(w, height, width);
-			int x = std::lround(((double)r.Width() - w) / 2.0);
-			int y = std::lround(((double)r.Height() - h) / 2.0);
-			m_logoRect = CRect(CPoint(x, y), CSize(w, h));
+			int h{ static_cast<int>(std::min(static_cast<int>(height), r.Height())) };
+			const int w{ static_cast<int>(std::min(r.Width(), ::MulDiv(h, width, height))) };
+			h = ::MulDiv(w, height, width);
+			const int x{ static_cast<int>(std::lround((static_cast<double>(r.Width()) - w) / 2.0)) };
+			const int y{ static_cast<int>(std::lround((static_cast<double>(r.Height()) - h) / 2.0)) };
+			m_logoRect = CRect{CPoint{x, y}, CSize{w, h}};
 
 			if (!m_logoRect.IsRectEmpty()) {
 				if (m_pBitmapResized) {
 					UINT rwidth, rheight;
 					hr = m_pBitmapResized->GetSize(&rwidth, &rheight);
-					if (FAILED(hr) || w != (int)rwidth || h != (int)rheight) {
+					if (FAILED(hr) || (w != static_cast<int>(rwidth)) || (h != static_cast<int>(rheight))) {
 						m_pBitmapResized.Release();
 					}
 				}
@@ -295,8 +284,8 @@ BOOL CChildView::OnEraseBkgnd(CDC* pDC)
 				}
 
 				if (SUCCEEDED(hr)) {
-					HBITMAP hBitmap = nullptr;
-					BYTE* data = nullptr;
+					HBITMAP hBitmap{ nullptr };
+					BYTE* data{ nullptr };
 					BITMAPINFO bminfo;
 					hr = WicCreateDibSecton(hBitmap, &data, bminfo, m_pBitmapResized);
 					::SetDIBitsToDevice(*pDC, x, y, w, h, 0, 0, 0, h, data, &bminfo, DIB_RGB_COLORS);
@@ -314,23 +303,21 @@ BOOL CChildView::OnEraseBkgnd(CDC* pDC)
 	return TRUE;
 }
 
-void CChildView::OnSize(UINT nType, int cx, int cy)
-{
+void CChildView::OnSize(const UINT nType, const int cx, const int cy) {
 	__super::OnSize(nType, cx, cy);
 
 	m_pMainFrame->MoveVideoWindow();
 	m_pMainFrame->UpdateThumbnailClip();
 }
 
-BOOL CChildView::OnSetCursor(CWnd* pWnd, UINT nHitTest, UINT message)
-{
+[[nodiscard]] BOOL CChildView::OnSetCursor(CWnd* const pWnd, const UINT nHitTest, const UINT message){
 	if (m_pMainFrame->m_bHideCursor) {
 		::SetCursor(nullptr);
 		return TRUE;
 	}
 
-	if (m_pMainFrame->IsSomethingLoaded() && (nHitTest == HTCLIENT)) {
-		if (m_pMainFrame->m_bIsMPCVRExclusiveMode || m_pMainFrame->GetPlaybackMode() == PM_DVD) {
+	if ((m_pMainFrame->IsSomethingLoaded()) && (nHitTest == HTCLIENT)) {
+		if ((m_pMainFrame->m_bIsMPCVRExclusiveMode) || (m_pMainFrame->GetPlaybackMode() == PM_DVD)) {
 			return FALSE;
 		}
 
@@ -342,20 +329,19 @@ BOOL CChildView::OnSetCursor(CWnd* pWnd, UINT nHitTest, UINT message)
 	return CWnd::OnSetCursor(pWnd, nHitTest, message);
 }
 
-LRESULT CChildView::OnNcHitTest(CPoint point)
-{
-	UINT nHitTest = CWnd::OnNcHitTest(point);
+[[nodiscard]] LRESULT CChildView::OnNcHitTest(const CPoint point) {
+	UINT nHitTest{ static_cast<UINT>(CWnd::OnNcHitTest(point)) };
 
 	WINDOWPLACEMENT wp;
 	wp.length = sizeof(wp);
 	m_pMainFrame->GetWindowPlacement(&wp);
 
-	if (!m_pMainFrame->m_bFullScreen && wp.showCmd != SW_SHOWMAXIMIZED && AfxGetAppSettings().iCaptionMenuMode == MODE_BORDERLESS) {
+	if ((!m_pMainFrame->m_bFullScreen) && (wp.showCmd != SW_SHOWMAXIMIZED) && (AfxGetAppSettings().iCaptionMenuMode == MODE_BORDERLESS)) {
 		CRect rcClient, rcFrame;
 		GetWindowRect(&rcFrame);
 		rcClient = rcFrame;
 
-		CSize sizeBorder(GetSystemMetrics(SM_CXBORDER), GetSystemMetrics(SM_CYBORDER));
+		const CSize sizeBorder{::GetSystemMetrics(SM_CXBORDER), ::GetSystemMetrics(SM_CYBORDER)};
 
 		rcClient.InflateRect(-(5 * sizeBorder.cx), -(5 * sizeBorder.cy));
 		rcFrame.InflateRect(sizeBorder.cx, sizeBorder.cy);
@@ -388,10 +374,9 @@ LRESULT CChildView::OnNcHitTest(CPoint point)
 	return nHitTest;
 }
 
-void CChildView::OnNcLButtonDown(UINT nHitTest, CPoint point)
-{
-	if (!m_pMainFrame->m_bFullScreen && (m_pMainFrame->IsCaptionHidden() || !AssignedMouseToCmd(MOUSE_CLICK_LEFT, 0))) {
-		BYTE bFlag = 0;
+void CChildView::OnNcLButtonDown(const UINT nHitTest, const CPoint point) {
+	if ((!m_pMainFrame->m_bFullScreen) && (m_pMainFrame->IsCaptionHidden() || !AssignedMouseToCmd(MOUSE_CLICK_LEFT, 0))) {
+		BYTE bFlag{ 0U };
 		switch (nHitTest) {
 			case HTTOP:
 				bFlag = WMSZ_TOP;
@@ -420,7 +405,7 @@ void CChildView::OnNcLButtonDown(UINT nHitTest, CPoint point)
 		}
 
 		if (bFlag) {
-			m_pMainFrame->PostMessageW(WM_SYSCOMMAND, (SC_SIZE | bFlag), (LPARAM)POINTTOPOINTS(point));
+			m_pMainFrame->PostMessageW(WM_SYSCOMMAND, (SC_SIZE | bFlag), static_cast<LPARAM>(POINTTOPOINTS(point)));
 		} else {
 			CWnd::OnNcLButtonDown(nHitTest, point);
 		}

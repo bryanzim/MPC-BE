@@ -19,24 +19,26 @@
  */
 
 #include "stdafx.h"
+#include <array>
+#include <cstddef>
+
 #include "WicUtils.h"
 
  // CWICImagingFactory
 
 CWICImagingFactory::CWICImagingFactory()
 {
-	HRESULT hr = CoCreateInstance(
+	[[maybe_unused]] const HRESULT hr { ::CoCreateInstance(
 		CLSID_WICImagingFactory1, // we use CLSID_WICImagingFactory1 to support Windows 7 without Platform Update
 		nullptr,
 		CLSCTX_INPROC_SERVER,
 		IID_IWICImagingFactory,
-		(LPVOID*)&m_pWICImagingFactory
-	);
+		reinterpret_cast<LPVOID*>(const_cast<void*>(static_cast<const void*>(&m_pWICImagingFactory)))
+	)};
 	ASSERT(SUCCEEDED(hr));
 }
 
-IWICImagingFactory* CWICImagingFactory::GetFactory() const
-{
+[[nodiscard]] IWICImagingFactory* CWICImagingFactory::GetFactory() const   {
 	ASSERT(m_pWICImagingFactory);
 	return m_pWICImagingFactory;
 }
@@ -51,16 +53,16 @@ enum ColorSystem_t {
 };
 
 struct PixelFormatDesc {
-	WICPixelFormatGUID wicpfguid = GUID_NULL;
-	int                cdepth    = 0;
-	int                depth     = 0;
-	ColorSystem_t      cstype    = CS_RGB;
-	int                alpha     = 0;
+	WICPixelFormatGUID wicpfguid{ GUID_NULL };
+	int                cdepth{ 0 };
+	int                depth{ 0 };
+	ColorSystem_t      cstype{ CS_RGB };
+	int                alpha{ 0 };
 };
 
-static const PixelFormatDesc s_UnknownPixelFormatDesc = {};
+static const PixelFormatDesc s_UnknownPixelFormatDesc{};
 
-static const PixelFormatDesc s_PixelFormatDescs[] = {
+static const std::array<PixelFormatDesc, 26U> s_PixelFormatDescs{{
 	{ GUID_WICPixelFormat1bppIndexed,  8,  1, CS_IDX,  1 },
 	{ GUID_WICPixelFormat2bppIndexed,  8,  2, CS_IDX,  1 },
 	{ GUID_WICPixelFormat4bppIndexed,  8,  4, CS_IDX,  1 },
@@ -87,10 +89,9 @@ static const PixelFormatDesc s_PixelFormatDescs[] = {
 	{ GUID_WICPixelFormat64bppBGRA,   16, 64, CS_RGB,  1 },
 	{ GUID_WICPixelFormat64bppPRGBA,  16, 64, CS_RGB,  2 },
 	{ GUID_WICPixelFormat64bppPBGRA,  16, 64, CS_RGB,  2 },
-};
+}};
 
-static const PixelFormatDesc* GetPixelFormatDesc(const WICPixelFormatGUID guid)
-{
+[[nodiscard]] static const PixelFormatDesc* GetPixelFormatDesc(const WICPixelFormatGUID guid) {
 	for (const auto& pfd : s_PixelFormatDescs) {
 		if (pfd.wicpfguid == guid) {
 			return &pfd;
@@ -99,9 +100,9 @@ static const PixelFormatDesc* GetPixelFormatDesc(const WICPixelFormatGUID guid)
 	return &s_UnknownPixelFormatDesc;
 }
 
-HRESULT WicGetCodecs(std::vector<WICCodecInfo_t>& codecs, bool bEncoder)
+HRESULT WicGetCodecs(std::vector<WICCodecInfo_t>& codecs, const bool bEncoder)
 {
-	IWICImagingFactory* pWICFactory = CWICImagingFactory::GetInstance().GetFactory();
+	IWICImagingFactory* const pWICFactory{ CWICImagingFactory::GetInstance().GetFactory() };
 	if (!pWICFactory) {
 		return E_NOINTERFACE;
 	}
@@ -109,20 +110,20 @@ HRESULT WicGetCodecs(std::vector<WICCodecInfo_t>& codecs, bool bEncoder)
 	codecs.clear();
 	CComPtr<IEnumUnknown> pEnum;
 
-	HRESULT hr = pWICFactory->CreateComponentEnumerator(bEncoder ? WICEncoder : WICDecoder, WICComponentEnumerateDefault, &pEnum);
+	const HRESULT hr{ static_cast<HRESULT>(pWICFactory->CreateComponentEnumerator(bEncoder ? WICEncoder : WICDecoder, WICComponentEnumerateDefault, &pEnum)) };
 
 	if (SUCCEEDED(hr)) {
-		GUID containerFormat = {};
-		ULONG cbFetched = 0;
+		GUID containerFormat{};
+		ULONG cbFetched{ 0U };
 		CComPtr<IUnknown> pElement;
 
 		while (S_OK == pEnum->Next(1, &pElement, &cbFetched)) {
-			CComQIPtr<IWICBitmapCodecInfo> pCodecInfo(pElement);
+			const CComQIPtr<IWICBitmapCodecInfo> pCodecInfo{pElement};
 
-			HRESULT hr2 = pCodecInfo->GetContainerFormat(&containerFormat);
+			HRESULT hr2{ static_cast<HRESULT>(pCodecInfo->GetContainerFormat(&containerFormat)) };
 			if (SUCCEEDED(hr2)) {
-				UINT cbActual = 0;
-				WICCodecInfo_t codecInfo = { containerFormat };
+				UINT cbActual{ 0U };
+				WICCodecInfo_t codecInfo { containerFormat };
 
 				hr2 = pCodecInfo->GetFriendlyName(0, nullptr, &cbActual);
 				if (SUCCEEDED(hr2) && cbActual) {
@@ -160,11 +161,10 @@ HRESULT WicGetCodecs(std::vector<WICCodecInfo_t>& codecs, bool bEncoder)
 // Get a list of all file extensions supported by the WIC decoder or encoder.
 // Extensions are separated by a comma. The list ends with a comma.
 // Extensions can be repeated.
-std::wstring WicGetAllFileExtensions(bool bEncoder)
-{
+[[nodiscard]] std::wstring WicGetAllFileExtensions(const bool bEncoder) {
 	std::wstring fileExts;
 
-	IWICImagingFactory* pWICFactory = CWICImagingFactory::GetInstance().GetFactory();
+	IWICImagingFactory* const pWICFactory{ CWICImagingFactory::GetInstance().GetFactory() };
 	if (!pWICFactory) {
 		return fileExts;
 	}
@@ -172,20 +172,20 @@ std::wstring WicGetAllFileExtensions(bool bEncoder)
 	fileExts.clear();
 	CComPtr<IEnumUnknown> pEnum;
 
-	HRESULT hr = pWICFactory->CreateComponentEnumerator(bEncoder ? WICEncoder : WICDecoder, WICComponentEnumerateDefault, &pEnum);
+	const HRESULT hr{ static_cast<HRESULT>(pWICFactory->CreateComponentEnumerator(bEncoder ? WICEncoder : WICDecoder, WICComponentEnumerateDefault, &pEnum)) };
 
 	if (SUCCEEDED(hr)) {
-		GUID containerFormat = {};
-		ULONG cbFetched = 0;
+		[[maybe_unused]] const GUID containerFormat{};
+		ULONG cbFetched{ 0U };
 		CComPtr<IUnknown> pElement;
 
 		while (S_OK == pEnum->Next(1, &pElement, &cbFetched)) {
-			CComQIPtr<IWICBitmapCodecInfo> pCodecInfo(pElement);
+			const CComQIPtr<IWICBitmapCodecInfo> pCodecInfo{pElement};
 
-			UINT cbActual = 0;
-			HRESULT hr2 = pCodecInfo->GetFileExtensions(0, nullptr, &cbActual);
+			UINT cbActual{ 0U };
+			HRESULT hr2{ static_cast<HRESULT>(pCodecInfo->GetFileExtensions(0, nullptr, &cbActual)) };
 			if (SUCCEEDED(hr2) && cbActual) {
-				size_t len = fileExts.length();
+				const std::size_t len{ static_cast<std::size_t>(fileExts.length()) };
 				fileExts.resize(len + cbActual);
 				hr2 = pCodecInfo->GetFileExtensions(cbActual, fileExts.data() + len, &cbActual);
 				fileExts[len + cbActual - 1] = L',';
@@ -200,29 +200,27 @@ std::wstring WicGetAllFileExtensions(bool bEncoder)
 	return fileExts;
 }
 
-bool WicMatchDecoderFileExtension(const std::wstring_view fileExt)
-{
-	static const std::wstring fileExts = WicGetAllFileExtensions(false);
+[[nodiscard]] bool WicMatchDecoderFileExtension(const std::wstring_view fileExt) {
+	static const std::wstring fileExts { WicGetAllFileExtensions(false) };
 
-	auto n = fileExts.find(std::wstring(fileExt) + L',');
+	const auto n{ fileExts.find(std::wstring(fileExt) + L',') };
 
 	return n != std::string::npos;
 }
 
-HRESULT WicCheckComponent(const GUID guid)
-{
-	IWICImagingFactory* pWICFactory = CWICImagingFactory::GetInstance().GetFactory();
+[[nodiscard]] HRESULT WicCheckComponent(const GUID guid) {
+	IWICImagingFactory* const pWICFactory{ CWICImagingFactory::GetInstance().GetFactory() };
 	if (!pWICFactory) {
 		return E_NOINTERFACE;
 	}
 
 	CComPtr<IWICComponentInfo> pComponentInfo;
-	HRESULT hr = pWICFactory->CreateComponentInfo(guid, &pComponentInfo);
+	const HRESULT hr{ static_cast<HRESULT>(pWICFactory->CreateComponentInfo(guid, &pComponentInfo)) };
 
 #if _DEBUG && 0
 	std::wstring name;
-	UINT cbActual = 0;
-	HRESULT hr2 = pComponentInfo->GetFriendlyName(0, nullptr, &cbActual);
+	UINT cbActual{ 0U };
+	HRESULT hr2{ static_cast<HRESULT>(pComponentInfo->GetFriendlyName(0, nullptr, &cbActual)) };
 	if (SUCCEEDED(hr2) && cbActual) {
 		name.resize(cbActual);
 		hr2 = pComponentInfo->GetFriendlyName(name.size(), name.data(), &cbActual);
@@ -234,23 +232,22 @@ HRESULT WicCheckComponent(const GUID guid)
 
 #if 0
 // Workaround when IWICImagingFactory::CreateDecoderFromStream fails with WINCODEC_ERR_PROPERTYUNEXPECTEDTYPE error for some JPEGs.
-HRESULT WicDecodeImageOle(IWICImagingFactory* pWICFactory, IWICBitmap** ppBitmap, const bool pma, IStream* pIStream)
-{
-	const WICPixelFormatGUID dstPixelFormat = pma ? GUID_WICPixelFormat32bppPBGRA : GUID_WICPixelFormat32bppBGRA;
+[[nodiscard]] HRESULT WicDecodeImageOle(IWICImagingFactory* const pWICFactory, IWICBitmap** const ppBitmap, const bool pma, IStream* const pIStream){
+	const WICPixelFormatGUID dstPixelFormat{ pma ? GUID_WICPixelFormat32bppPBGRA : GUID_WICPixelFormat32bppBGRA };
 	CComPtr<IWICBitmap> pTempBitmap;
 
-	LPPICTURE pPicture = nullptr;
-	HRESULT hr = ::OleLoadPicture(pIStream, 0, TRUE, IID_IPicture, (LPVOID*)&pPicture);
+	LPPICTURE pPicture{ nullptr };
+	HRESULT hr{ static_cast<HRESULT>(::OleLoadPicture(pIStream, 0, TRUE, IID_IPicture, reinterpret_cast<LPVOID*>(const_cast<void*>(static_cast<const void*>(&pPicture))))) };
 	if (SUCCEEDED(hr)) {
-		HBITMAP hBitmap = nullptr;
-		hr = pPicture->get_Handle((OLE_HANDLE*)&hBitmap);
+		HBITMAP hBitmap{ nullptr };
+		hr = pPicture->get_Handle(reinterpret_cast<OLE_HANDLE*>(const_cast<void*>(static_cast<const void*>(&hBitmap))));
 		if (SUCCEEDED(hr)) {
 			hr = pWICFactory->CreateBitmapFromHBITMAP(hBitmap, nullptr, WICBitmapIgnoreAlpha, &pTempBitmap);
 		}
 		pPicture->Release();
 	}
 
-	WICPixelFormatGUID pixelFormat = {};
+	WICPixelFormatGUID pixelFormat{};
 	if (SUCCEEDED(hr)) {
 		hr = pTempBitmap->GetPixelFormat(&pixelFormat);
 		if (SUCCEEDED(hr)) {
@@ -275,15 +272,14 @@ HRESULT WicDecodeImageOle(IWICImagingFactory* pWICFactory, IWICBitmap** ppBitmap
 }
 #endif
 
-HRESULT WicDecodeImage(IWICImagingFactory* pWICFactory, IWICBitmap** ppBitmap, const bool pma, IWICBitmapDecoder* pDecoder)
-{
+[[nodiscard]] HRESULT WicDecodeImage(IWICImagingFactory* const pWICFactory, IWICBitmap** const ppBitmap, const bool pma, IWICBitmapDecoder* const pDecoder){
 	CComPtr<IWICBitmapFrameDecode> pFrameDecode;
 
-	const WICPixelFormatGUID dstPixelFormat = pma ? GUID_WICPixelFormat32bppPBGRA : GUID_WICPixelFormat32bppBGRA;
-	WICPixelFormatGUID pixelFormat = {};
+	const WICPixelFormatGUID dstPixelFormat{ pma ? GUID_WICPixelFormat32bppPBGRA : GUID_WICPixelFormat32bppBGRA };
+	WICPixelFormatGUID pixelFormat{};
 	CComPtr<IWICBitmapSource> pBitmapSource;
 
-	HRESULT hr = pDecoder->GetFrame(0, &pFrameDecode);
+	HRESULT hr{ static_cast<HRESULT>(pDecoder->GetFrame(0, &pFrameDecode)) };
 	if (SUCCEEDED(hr)) {
 		hr = pFrameDecode->GetPixelFormat(&pixelFormat);
 	}
@@ -303,9 +299,8 @@ HRESULT WicDecodeImage(IWICImagingFactory* pWICFactory, IWICBitmap** ppBitmap, c
 	return hr;
 }
 
-HRESULT WicLoadImage(IWICBitmap** ppBitmap, const bool pma, const std::wstring_view filename)
-{
-	IWICImagingFactory* pWICFactory = CWICImagingFactory::GetInstance().GetFactory();
+[[nodiscard]] HRESULT WicLoadImage(IWICBitmap** const ppBitmap, const bool pma, const std::wstring_view filename){
+	IWICImagingFactory* const pWICFactory{ CWICImagingFactory::GetInstance().GetFactory() };
 	if (!pWICFactory) {
 		return E_NOINTERFACE;
 	}
@@ -316,14 +311,14 @@ HRESULT WicLoadImage(IWICBitmap** ppBitmap, const bool pma, const std::wstring_v
 
 	CComPtr<IWICBitmapDecoder> pDecoder;
 
-	HRESULT hr = pWICFactory->CreateDecoderFromFilename(
+	HRESULT hr { pWICFactory->CreateDecoderFromFilename(
 		filename.data(),
 		nullptr,
 		GENERIC_READ,
 		// Specify WICDecodeMetadataCacheOnDemand or some JPEGs will fail to load with a WINCODEC_ERR_PROPERTYUNEXPECTEDTYPE error.
 		WICDecodeMetadataCacheOnDemand,
 		&pDecoder
-	);
+	)};
 
 	if (SUCCEEDED(hr)) {
 		hr = WicDecodeImage(pWICFactory, ppBitmap, pma, pDecoder);
@@ -332,9 +327,8 @@ HRESULT WicLoadImage(IWICBitmap** ppBitmap, const bool pma, const std::wstring_v
 	return hr;
 }
 
-HRESULT WicLoadImage(IWICBitmap** ppBitmap, const bool pma, BYTE* input, const size_t size)
-{
-	IWICImagingFactory* pWICFactory = CWICImagingFactory::GetInstance().GetFactory();
+[[nodiscard]] HRESULT WicLoadImage(IWICBitmap** const ppBitmap, const bool pma, BYTE* const input, const std::size_t size){
+	IWICImagingFactory* const pWICFactory{ CWICImagingFactory::GetInstance().GetFactory() };
 	if (!pWICFactory) {
 		return E_NOINTERFACE;
 	}
@@ -346,7 +340,7 @@ HRESULT WicLoadImage(IWICBitmap** ppBitmap, const bool pma, BYTE* input, const s
 	CComPtr<IWICStream> pStream;
 	CComPtr<IWICBitmapDecoder> pDecoder;
 
-	HRESULT hr = pWICFactory->CreateStream(&pStream);
+	HRESULT hr{ static_cast<HRESULT>(pWICFactory->CreateStream(&pStream)) };
 	if (SUCCEEDED(hr)) {
 		hr = pStream->InitializeFromMemory(input, size);
 	}
@@ -362,9 +356,8 @@ HRESULT WicLoadImage(IWICBitmap** ppBitmap, const bool pma, BYTE* input, const s
 	return hr;
 }
 
-HRESULT WicLoadImage(IWICBitmap** ppBitmap, const bool pma, IStream* pIStream)
-{
-	IWICImagingFactory* pWICFactory = CWICImagingFactory::GetInstance().GetFactory();
+[[nodiscard]] HRESULT WicLoadImage(IWICBitmap** const ppBitmap, const bool pma, IStream* const pIStream){
+	IWICImagingFactory* const pWICFactory{ CWICImagingFactory::GetInstance().GetFactory() };
 	if (!pWICFactory) {
 		return E_NOINTERFACE;
 	}
@@ -376,7 +369,7 @@ HRESULT WicLoadImage(IWICBitmap** ppBitmap, const bool pma, IStream* pIStream)
 	CComPtr <IWICStream> pStream;
 	CComPtr<IWICBitmapDecoder> pDecoder;
 
-	HRESULT hr = pWICFactory->CreateStream(&pStream);
+	HRESULT hr{ static_cast<HRESULT>(pWICFactory->CreateStream(&pStream)) };
 	if (SUCCEEDED(hr)) {
 		hr = pStream->InitializeFromIStream(pIStream);
 	}
@@ -392,20 +385,19 @@ HRESULT WicLoadImage(IWICBitmap** ppBitmap, const bool pma, IStream* pIStream)
 	return hr;
 }
 
-HRESULT WicCreateHBitmap(HBITMAP& hBitmap, IWICBitmapSource* pBitmapSource)
-{
-	if (hBitmap != nullptr || !pBitmapSource) {
+[[nodiscard]] HRESULT WicCreateHBitmap(HBITMAP& hBitmap, IWICBitmapSource* const pBitmapSource) {
+	if ((hBitmap != nullptr) || !pBitmapSource) {
 		return E_INVALIDARG;
 	}
 
-	UINT width = 0;
-	UINT height = 0;
+	UINT width{ 0U };
+	UINT height{ 0U };
 
-	HRESULT hr = pBitmapSource->GetSize(&width, &height);
+	HRESULT hr{ static_cast<HRESULT>(pBitmapSource->GetSize(&width, &height)) };
 	if (SUCCEEDED(hr)) {
-		const UINT bitmapsize = width * height * 4;
+		const UINT bitmapsize{ static_cast<UINT>(width * height * 4) };
 
-		std::unique_ptr<BYTE[]> buffer(new(std::nothrow) BYTE[bitmapsize]);
+		const std::unique_ptr<BYTE[]> buffer{new(std::nothrow) BYTE[bitmapsize]};
 		if (!buffer) {
 			return E_OUTOFMEMORY;
 		}
@@ -413,7 +405,7 @@ HRESULT WicCreateHBitmap(HBITMAP& hBitmap, IWICBitmapSource* pBitmapSource)
 		hr = pBitmapSource->CopyPixels(nullptr, width * 4, bitmapsize, buffer.get());
 
 		if (SUCCEEDED(hr)) {
-			hBitmap = CreateBitmap(width, height, 1, 32, buffer.get());
+			hBitmap = ::CreateBitmap(width, height, 1, 32, buffer.get());
 			if (!hBitmap) {
 				return E_FAIL;
 			}
@@ -423,22 +415,21 @@ HRESULT WicCreateHBitmap(HBITMAP& hBitmap, IWICBitmapSource* pBitmapSource)
 	return hr;
 }
 
-HRESULT WicCreateDibSecton(HBITMAP& hBitmap, BYTE** ppData, BITMAPINFO& bminfo, IWICBitmapSource* pBitmapSource)
-{
-	if (hBitmap != nullptr || !pBitmapSource) {
+[[nodiscard]] HRESULT WicCreateDibSecton(HBITMAP& hBitmap, BYTE** const ppData, BITMAPINFO& bminfo, IWICBitmapSource* const pBitmapSource){
+	if ((hBitmap != nullptr) || !pBitmapSource) {
 		return E_INVALIDARG;
 	}
 
-	UINT width = 0;
-	UINT height = 0;
+	UINT width{ 0U };
+	UINT height{ 0U };
 
-	HRESULT hr = pBitmapSource->GetSize(&width, &height);
+	HRESULT hr{ static_cast<HRESULT>(pBitmapSource->GetSize(&width, &height)) };
 	if (SUCCEEDED(hr)) {
-		const UINT bitmapsize = width * height * 4;
+		const UINT bitmapsize{ static_cast<UINT>(width * height * 4) };
 
-		bminfo = { sizeof(BITMAPINFOHEADER), (LONG)width, -(LONG)height, 1, 32, BI_RGB };
+		bminfo = { sizeof(BITMAPINFOHEADER), static_cast<LONG>(width), -static_cast<LONG>(height), 1, 32, BI_RGB };
 		// the "hdc" parameter is not needed for DIB_RGB_COLORS
-		hBitmap = CreateDIBSection(nullptr, &bminfo, DIB_RGB_COLORS, (void**)ppData, nullptr, 0);
+		hBitmap = ::CreateDIBSection(nullptr, &bminfo, DIB_RGB_COLORS, reinterpret_cast<void**>(const_cast<void*>(static_cast<const void*>(ppData))), nullptr, 0);
 		if (!hBitmap) {
 			return E_FAIL;
 		}
@@ -448,35 +439,32 @@ HRESULT WicCreateDibSecton(HBITMAP& hBitmap, BYTE** ppData, BITMAPINFO& bminfo, 
 	return hr;
 }
 
-HRESULT WicCreateDibSecton(HBITMAP& hBitmap, IWICBitmapSource* pBitmapSource)
-{
-	BYTE* pData = nullptr;
+[[nodiscard]] HRESULT WicCreateDibSecton(HBITMAP& hBitmap, IWICBitmapSource* const pBitmapSource){
+	BYTE* pData{ nullptr };
 	BITMAPINFO bminfo;
 
 	return WicCreateDibSecton(hBitmap, &pData, bminfo, pBitmapSource);
 }
 
-HRESULT WicCreateBitmap(IWICBitmap** ppBitmap, IWICBitmapSource* pBitmapSource)
-{
-	IWICImagingFactory* pWICFactory = CWICImagingFactory::GetInstance().GetFactory();
+[[nodiscard]] HRESULT WicCreateBitmap(IWICBitmap** const ppBitmap, IWICBitmapSource* const pBitmapSource){
+	IWICImagingFactory* const pWICFactory{ CWICImagingFactory::GetInstance().GetFactory() };
 	if (!pWICFactory) {
 		return E_NOINTERFACE;
 	}
 
-	HRESULT hr = pWICFactory->CreateBitmapFromSource(pBitmapSource, WICBitmapCacheOnLoad, ppBitmap);
+	const HRESULT hr{ static_cast<HRESULT>(pWICFactory->CreateBitmapFromSource(pBitmapSource, WICBitmapCacheOnLoad, ppBitmap)) };
 
 	return hr;
 }
 
-HRESULT WicCreateBitmapScaled(IWICBitmap** ppBitmap, UINT width, UINT height, IWICBitmapSource* pBitmapSource)
-{
-	IWICImagingFactory* pWICFactory = CWICImagingFactory::GetInstance().GetFactory();
+[[nodiscard]] HRESULT WicCreateBitmapScaled(IWICBitmap** const ppBitmap, const UINT width, const UINT height, IWICBitmapSource* const pBitmapSource){
+	IWICImagingFactory* const pWICFactory{ CWICImagingFactory::GetInstance().GetFactory() };
 	if (!pWICFactory) {
 		return E_NOINTERFACE;
 	}
 
 	CComPtr<IWICBitmapScaler> pScaler;
-	HRESULT hr = pWICFactory->CreateBitmapScaler(&pScaler);
+	HRESULT hr{ static_cast<HRESULT>(pWICFactory->CreateBitmapScaler(&pScaler)) };
 	if (SUCCEEDED(hr)) {
 		hr = pScaler->Initialize(pBitmapSource, width, height, WICBitmapInterpolationModeFant);
 	}
@@ -487,15 +475,14 @@ HRESULT WicCreateBitmapScaled(IWICBitmap** ppBitmap, UINT width, UINT height, IW
 	return hr;
 }
 
-HRESULT WicSaveImage(
-	BYTE* src, const UINT pitch,
+[[nodiscard]] HRESULT WicSaveImage(
+	BYTE* const src, const UINT pitch,
 	const UINT width, const UINT height,
 	const WICPixelFormatGUID pixelFormat,
 	const int quality,
 	const std::wstring_view filename,
-	BYTE* output, size_t& outLen)
-{
-	IWICImagingFactory* pWICFactory = CWICImagingFactory::GetInstance().GetFactory();
+	BYTE* const output, std::size_t& outLen){
+	IWICImagingFactory* const pWICFactory{ CWICImagingFactory::GetInstance().GetFactory() };
 	if (!pWICFactory) {
 		return E_NOINTERFACE;
 	}
@@ -511,10 +498,10 @@ HRESULT WicSaveImage(
 	CComPtr<IWICBitmapEncoder> pEncoder;
 	CComPtr<IWICBitmapFrameEncode> pFrame;
 	CComPtr<IPropertyBag2> pPropertyBag2;
-	WICPixelFormatGUID convertFormat = {};
-	GUID containerFormat = {};
+	WICPixelFormatGUID convertFormat{};
+	GUID containerFormat{};
 
-	auto pixFmtDesc = GetPixelFormatDesc(pixelFormat);
+	const auto pixFmtDesc{ GetPixelFormatDesc(pixelFormat) };
 
 	std::wstring ext;
 	ext.assign(filename, filename.find_last_of(L'.'));
@@ -522,7 +509,7 @@ HRESULT WicSaveImage(
 
 	if (ext == L".bmp") {
 		containerFormat = GUID_ContainerFormatBmp;
-		if (pixFmtDesc->cstype == CS_GRAY || pixFmtDesc->cstype == CS_IDX) {
+		if ((pixFmtDesc->cstype == CS_GRAY) || (pixFmtDesc->cstype == CS_IDX)) {
 			convertFormat =
 				(pixFmtDesc->depth == 1) ? GUID_WICPixelFormat1bppIndexed :
 				(pixFmtDesc->depth <= 4) ? GUID_WICPixelFormat4bppIndexed :
@@ -538,7 +525,7 @@ HRESULT WicSaveImage(
 	}
 	else if (ext == L".png") {
 		containerFormat = GUID_ContainerFormatPng;
-		if (pixFmtDesc->cstype == CS_GRAY || pixFmtDesc->cstype == CS_IDX) {
+		if ((pixFmtDesc->cstype == CS_GRAY) || (pixFmtDesc->cstype == CS_IDX)) {
 			convertFormat = pixelFormat;
 		}
 		else if (pixFmtDesc->alpha) {
@@ -548,7 +535,7 @@ HRESULT WicSaveImage(
 			convertFormat = (pixFmtDesc->depth >= 48) ? GUID_WICPixelFormat48bppBGR : GUID_WICPixelFormat24bppBGR;
 		}
 	}
-	else if (ext == L".jpg" || ext == L".jpeg") {
+	else if ((ext == L".jpg") || (ext == L".jpeg")) {
 		containerFormat = GUID_ContainerFormatJpeg;
 		if (pixFmtDesc->cstype == CS_GRAY) {
 			convertFormat = GUID_WICPixelFormat8bppGray;
@@ -560,7 +547,7 @@ HRESULT WicSaveImage(
 		return E_INVALIDARG;
 	}
 
-	HRESULT hr = pWICFactory->CreateStream(&pStream);
+	HRESULT hr{ static_cast<HRESULT>(pWICFactory->CreateStream(&pStream)) };
 	if (SUCCEEDED(hr)) {
 		if (filename.length() > ext.length()) {
 			hr = pStream->InitializeFromFilename(filename.data(), GENERIC_WRITE);
@@ -583,8 +570,8 @@ HRESULT WicSaveImage(
 	}
 	if (SUCCEEDED(hr)) {
 		if (containerFormat == GUID_ContainerFormatJpeg) {
-			PROPBAG2 option = {};
-			option.pstrName = (LPOLESTR)L"ImageQuality";
+			PROPBAG2 option{};
+			option.pstrName = const_cast<LPOLESTR>(L"ImageQuality");
 			VARIANT varValue;
 			VariantInit(&varValue);
 			varValue.vt = VT_R4;
@@ -632,10 +619,10 @@ HRESULT WicSaveImage(
 	}
 	if (SUCCEEDED(hr)) {
 		// get the real size of data for IWICStream, which can be placed in memory
-		LARGE_INTEGER li = {};
-		ULARGE_INTEGER uli = {};
+		LARGE_INTEGER li{};
+		ULARGE_INTEGER uli{};
 		hr = pStream->Seek(li, STREAM_SEEK_CUR, &uli); // look at the current position, not the end
-		outLen = (size_t)uli.QuadPart;
+		outLen = static_cast<std::size_t>(uli.QuadPart);
 	}
 
 	return hr;

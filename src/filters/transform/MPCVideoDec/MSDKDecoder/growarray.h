@@ -29,53 +29,53 @@
 
 #pragma once
 
+#include <cstring>
+
+
 #include <assert.h>
+#include <cstdlib>
 
 template <class T>
 class GrowableArray
 {
 public:
-  GrowableArray()
+  explicit GrowableArray()
   {
   }
 
-  virtual ~GrowableArray()
-  {
-    free(m_pArray);
+  virtual ~GrowableArray() {
+    std::free(m_pArray);
   }
 
   // Allocate: Reserves memory for the array, but does not increase the count.
-  HRESULT Allocate(DWORD alloc)
-  {
-    HRESULT hr = S_OK;
-    if (alloc > m_allocated || !m_pArray)
+  [[nodiscard]] HRESULT Allocate(const DWORD alloc) {
+    const HRESULT hr{ static_cast<HRESULT>(S_OK) };
+    if ((alloc > m_allocated) || !m_pArray)
     {
-      T *pNew = (T *)realloc(m_pArray, sizeof(T) * alloc);
+      T *pNew = reinterpret_cast<T *>(const_cast<void*>(static_cast<const void*>(std::realloc(m_pArray, sizeof(T) * alloc))));
       if (!pNew) {
-        free(m_pArray);
+        std::free(m_pArray);
         m_pArray = nullptr;
         m_allocated = 0;
         return E_OUTOFMEMORY;
       }
       m_pArray = pNew;
-      ZeroMemory(m_pArray+m_allocated, (alloc - m_allocated) * sizeof(T));
+      std::memset(m_pArray+m_allocated, 0, (alloc - m_allocated) * sizeof(T));
       m_allocated = alloc;
     }
     return hr;
   }
 
-  HRESULT Clear()
-  {
-    free(m_pArray);
+  [[nodiscard]] HRESULT Clear() {
+    std::free(m_pArray);
     m_pArray = nullptr;
     m_count = m_allocated = 0;
     return S_OK;
   }
 
   // SetSize: Changes the count, and grows the array if needed.
-  HRESULT SetSize(DWORD count)
-  {
-    HRESULT hr = S_OK;
+  [[nodiscard]] HRESULT SetSize(const DWORD count) {
+    HRESULT hr{ static_cast<HRESULT>(S_OK) };
     if (count > m_allocated)
     {
       hr = Allocate(count);
@@ -87,37 +87,35 @@ public:
     return hr;
   }
 
-  HRESULT Append(GrowableArray<T> *other)
+  HRESULT Append(GrowableArray<T>* const other)
   {
     return Append(other->Ptr(), other->GetCount());
   }
 
-  HRESULT Append(const T *other, DWORD dwSize)
-  {
-    HRESULT hr = S_OK;
-    DWORD old = GetCount();
+  [[nodiscard]] HRESULT Append(const T * const other, const DWORD dwSize){
+    HRESULT hr{ static_cast<HRESULT>(S_OK) };
+    const DWORD old{ static_cast<DWORD>(GetCount()) };
     hr = SetSize(old + dwSize);
     if (SUCCEEDED(hr))
-      memcpy(m_pArray + old, other, dwSize);
+      { std::memcpy(m_pArray + old, other, dwSize); }
 
     return S_OK;
   }
 
-  void Consume(DWORD dwSize)
-  {
+  void Consume(const DWORD dwSize) {
     ASSERT(dwSize <= m_count);
 
     if (dwSize == m_count)
-      Clear();
+      { Clear(); }
     else
     {
-      memmove(m_pArray, m_pArray + dwSize, m_count - dwSize);
+      std::memmove(m_pArray, m_pArray + dwSize, m_count - dwSize);
       m_count -= dwSize;
     }
   }
 
-  DWORD GetCount() const { return m_count; }
-  DWORD GetAllocated() const { return m_allocated; }
+  [[nodiscard]] constexpr DWORD GetCount() const noexcept { return m_count; }
+  [[nodiscard]] constexpr DWORD GetAllocated() const noexcept { return m_allocated; }
 
   // Accessor.
   T& operator[](DWORD index)
@@ -134,13 +132,14 @@ public:
   }
 
   // Return the underlying array.
-  T* Ptr() { return m_pArray; }
+  [[nodiscard]] constexpr T* Ptr() noexcept { return m_pArray; }
+  [[nodiscard]] constexpr const T* Ptr() const noexcept { return m_pArray; }
 
 protected:
   GrowableArray& operator=(const GrowableArray& r);
   GrowableArray(const GrowableArray &r);
 
   T       *m_pArray    = nullptr;
-  DWORD   m_count      = 0;        // Nominal count.
-  DWORD   m_allocated  = 0;        // Actual allocation size.
+  DWORD   m_count{ 0U };        // Nominal count.
+  DWORD   m_allocated{ 0U };        // Actual allocation size.
 };

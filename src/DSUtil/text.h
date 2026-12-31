@@ -21,22 +21,28 @@
 
 #pragma once
 
+#include <cstring>
+#include <cstdint>
+#include <cstddef>
+
+
 #include <string>
+#include <cwchar>
 
 template<class T, typename SEP>
-std::enable_if_t<(std::is_same_v<T, CStringW> || std::is_same_v<T, CStringA>), T>
-Explode(const T& str, std::list<T>& sl, const SEP sep, const size_t limit = 0)
+std::enable_if_t<(std::is_same_v<T, CStringW>) || (std::is_same_v<T, CStringA>), T>
+Explode(const T& str, std::list<T>& sl, const SEP sep, const std::size_t limit = 0U)
 {
 	sl.clear();
 	if (str.IsEmpty()) {
 		return T();
 	}
 
-	const int sep_len = T(sep).GetLength();
-	for (int i = 0, j = 0; ; i = j + sep_len) {
+	const int sep_len{ static_cast<int>(T(sep).GetLength()) };
+	for (int i{ 0 }, j{ 0 }; ; i = j + sep_len) {
 		j = str.Find(sep, i);
 
-		if (j < 0 || sl.size() == limit - 1) {
+		if ((j < 0) || (sl.size() == limit - 1)) {
 			sl.push_back(str.Mid(i).Trim());
 			break;
 		} else {
@@ -48,11 +54,11 @@ Explode(const T& str, std::list<T>& sl, const SEP sep, const size_t limit = 0)
 }
 
 template<class T, typename SEP>
-std::enable_if_t<(std::is_same_v<T, CStringW> || std::is_same_v<T, CStringA>), T>
-ExplodeMin(const T& str, std::list<T>& sl, const SEP sep, const size_t limit = 0)
+std::enable_if_t<(std::is_same_v<T, CStringW>) || (std::is_same_v<T, CStringA>), T>
+ExplodeMin(const T& str, std::list<T>& sl, const SEP sep, const std::size_t limit = 0U)
 {
 	Explode(str, sl, sep, limit);
-	for (auto it = sl.cbegin(); it != sl.cend(); ) {
+	for (auto it{ sl.cbegin() }; it != sl.cend(); ) {
 		if ((*it).IsEmpty()) {
 			sl.erase(it++);
 		} else {
@@ -67,23 +73,23 @@ ExplodeMin(const T& str, std::list<T>& sl, const SEP sep, const size_t limit = 0
 }
 
 template<class T, typename SEP>
-std::enable_if_t<(std::is_same_v<T, CStringW> || std::is_same_v<T, CStringA>), T>
-ExplodeEsc(T str,std::list<T>& sl, SEP sep, size_t limit = 0, SEP esc = '\\')
+std::enable_if_t<(std::is_same_v<T, CStringW>) || (std::is_same_v<T, CStringA>), T>
+ExplodeEsc(T str,std::list<T>& sl, SEP sep, const std::size_t limit = 0U, SEP esc = '\\')
 {
 	sl.clear();
 	if (str.IsEmpty()) {
 		return T();
 	}
 
-	int split = 0;
-	for (int i = 0, j = 0; ; i = j + 1) {
+	int split{ 0 };
+	for (int i{ 0 }, j{ 0 }; ; i = j + 1) {
 		j = str.Find(sep, i);
 		if (j < 0) {
 			break;
 		}
 
 		// Skip this separator if it is escaped
-		if (j > 0 && str.GetAt(j - 1) == esc) {
+		if ((j > 0) && (str.GetAt(j - 1) == esc)) {
 			// Delete the escape character
 			str.Delete(j - 1);
 			continue;
@@ -102,11 +108,11 @@ ExplodeEsc(T str,std::list<T>& sl, SEP sep, size_t limit = 0, SEP esc = '\\')
 }
 
 template<class T, typename SEP>
-std::enable_if_t<(std::is_same_v<T, CStringW> || std::is_same_v<T, CStringA>), T>
+std::enable_if_t<(std::is_same_v<T, CStringW>) || (std::is_same_v<T, CStringA>), T>
 Implode(const std::list<T>& sl, const SEP sep)
 {
 	T ret;
-	auto it = sl.begin();
+	auto it{ sl.begin() };
 	while (it != sl.end()) {
 		ret += *it++;
 		if (it != sl.end()) {
@@ -117,14 +123,14 @@ Implode(const std::list<T>& sl, const SEP sep)
 }
 
 template<class T, typename SEP>
-std::enable_if_t<(std::is_same_v<T, CStringW> || std::is_same_v<T, CStringA>), T>
+std::enable_if_t<(std::is_same_v<T, CStringW>) || (std::is_same_v<T, CStringA>), T>
 ImplodeEsc(const std::list<T>& sl, const SEP sep, const SEP esc = '\\')
 {
 	T ret;
-	T escsep = T(esc) + T(sep);
-	auto it = sl.begin();
+	T escsep{ T(esc) + T(sep) };
+	auto it{ sl.begin() };
 	while (it != sl.end()) {
-		T str = *it++;
+		T str{ *it++ };
 		str.Replace(T(sep), escsep);
 		ret += str;
 		if (it != sl.end()) {
@@ -134,54 +140,53 @@ ImplodeEsc(const std::list<T>& sl, const SEP sep, const SEP esc = '\\')
 	return ret;
 }
 
-extern UINT CharSetToCodePage(const UINT charSet);
-extern UINT CodePageToCharSet(const UINT codePage);
+[[nodiscard]] extern UINT CharSetToCodePage(const UINT charSet);
+[[nodiscard]] extern UINT CodePageToCharSet(const UINT codePage);
 
 // Returns the current Windows ANSI code page (ACP) identifier for the operating system.
 // However, unlike GetACP(), it is not affected by the activeCodePage setting in the application manifest.
-extern UINT GetSystemCodePage();
+[[nodiscard]] extern UINT GetSystemCodePage();
 
-inline UINT ExpandCodePage(const UINT codePage) { return (codePage == CP_ACP) ? GetSystemCodePage() : codePage; }
+[[nodiscard]] inline UINT ExpandCodePage(const UINT codePage) { return (codePage == CP_ACP) ? GetSystemCodePage() : codePage; }
 
-extern CStringA UrlEncode(const CStringA& str_in, const bool bArg = false);
-extern CStringA UrlDecode(const CStringA& str_in);
+[[nodiscard]] extern CStringA UrlEncode(const CStringA& str_in, const bool bArg = false);
+[[nodiscard]] extern CStringA UrlDecode(const CStringA& str_in);
 
-bool Unescape(CStringW& str);
+[[nodiscard]] bool Unescape(CStringW& str);
 
-extern CStringW ExtractTag(CStringW tag, CMapStringToString& attribs, bool& fClosing);
-extern CStringA HtmlSpecialChars(CStringA str, bool bQuotes = false);
+[[nodiscard]] extern CStringW ExtractTag(const CStringW tag, CMapStringToString& attribs, bool& fClosing);
+[[nodiscard]] extern CStringA HtmlSpecialChars(const CStringA str, const bool bQuotes = false);
 
-extern CStringA WStrToUTF8(LPCWSTR lpWideCharStr);
+[[nodiscard]] extern CStringA WStrToUTF8(const LPCWSTR lpWideCharStr);
 
-extern CStringW ConvertToWStr(LPCSTR lpMultiByteStr, UINT CodePage);
-extern CStringW UTF8ToWStr(LPCSTR lpUTF8Str);
-extern CStringW AltUTF8ToWStr(LPCSTR lpUTF8Str);
-extern CStringW UTF8orLocalToWStr(LPCSTR lpMultiByteStr, UINT CodePage = CP_ACP);
+[[nodiscard]] extern CStringW ConvertToWStr(const LPCSTR lpMultiByteStr, const UINT CodePage);
+[[nodiscard]] extern CStringW UTF8ToWStr(const LPCSTR lpUTF8Str);
+[[nodiscard]] extern CStringW AltUTF8ToWStr(const LPCSTR lpUTF8Str);
+[[nodiscard]] extern CStringW UTF8orLocalToWStr(const LPCSTR lpMultiByteStr, const UINT CodePage = CP_ACP);
 
 void FixFilename(CStringW& str);
 void EllipsisText(CStringW& text, const int maxlen);
 void EllipsisURL(CStringW& url, const int maxlen);
 void EllipsisPath(CStringW& path, const int maxlen);
 
-CStringW FormatNumber(const CStringW& szNumber, const bool bNoFractionalDigits = true);
+[[nodiscard]] CStringW FormatNumber(const CStringW& szNumber, const bool bNoFractionalDigits = true);
 
-CStringW FourccToWStr(uint32_t fourcc);
+[[nodiscard]] CStringW FourccToWStr(const std::uint32_t fourcc);
 
 template<class T>
-T& FastTrimRight(T& str)
-{
+[[nodiscard]] T& FastTrimRight(T& str) {
 	if (!str.IsEmpty()) {
-		typename T::PCXSTR szStart = str;
+		typename T::PCXSTR szStart{ str };
 		typename T::PCXSTR szEnd   = szStart + str.GetLength() - 1;
-		typename T::PCXSTR szCur   = szEnd;
-		for (; szCur >= szStart; szCur--) {
-			if (!T::StrTraits::IsSpace(*szCur) || *szCur == 133) { // allow ellipsis character
+		typename T::PCXSTR szCur{ szEnd };
+		for (; szCur >= szStart; --szCur) {
+			if (!T::StrTraits::IsSpace(*szCur) || (*szCur == 133)) { // allow ellipsis character
 				break;
 			}
 		}
 
 		if (szCur != szEnd) {
-			str.Truncate(int(szCur - szStart + 1));
+			str.Truncate(static_cast<int>(szCur - szStart + 1));
 		}
 	}
 
@@ -189,85 +194,74 @@ T& FastTrimRight(T& str)
 }
 
 template<class T>
-T& FastTrim(T& str)
-{
+[[nodiscard]] T& FastTrim(T& str) {
 	return FastTrimRight(str).TrimLeft();
 }
 
-inline bool StartsWith(const char* str, const char* prefix, int pos = 0)
-{
-	return strncmp(str + pos, prefix, std::char_traits<char>::length(prefix)) == 0;
+[[nodiscard]] inline bool StartsWith(const char* const str, const char* const prefix, const int pos = 0){
+	return std::strncmp(str + pos, prefix, std::char_traits<char>::length(prefix)) == 0;
 }
 
-inline bool StartsWith(const wchar_t* str, const wchar_t* prefix, int pos = 0)
-{
-	return wcsncmp(str + pos, prefix, std::char_traits<wchar_t>::length(prefix)) == 0;
+[[nodiscard]] inline bool StartsWith(const wchar_t* const str, const wchar_t* const prefix, const int pos = 0){
+	return std::wcsncmp(str + pos, prefix, std::char_traits<wchar_t>::length(prefix)) == 0;
 }
 
-inline bool StartsWithNoCase(const char* str, const char* prefix, int pos = 0)
-{
+[[nodiscard]] inline bool StartsWithNoCase(const char* const str, const char* const prefix, const int pos = 0){
 	return _strnicmp(str + pos, prefix, std::char_traits<char>::length(prefix)) == 0;
 }
 
-inline bool StartsWithNoCase(const wchar_t* str, const wchar_t* prefix, int pos = 0)
-{
+[[nodiscard]] inline bool StartsWithNoCase(const wchar_t* const str, const wchar_t* const prefix, const int pos = 0){
 	return _wcsnicmp(str + pos, prefix, std::char_traits<wchar_t>::length(prefix)) == 0;
 }
 
-inline bool StartsWithStep(const char*& str, const char* prefix)
-{
-	const size_t len = std::char_traits<char>::length(prefix);
-	if (strncmp(str, prefix, len) == 0) {
+[[nodiscard]] inline bool StartsWithStep(const char*& str, const char* const prefix){
+	const std::size_t len{ static_cast<std::size_t>(std::char_traits<char>::length(prefix)) };
+	if (std::strncmp(str, prefix, len) == 0) {
 		str += len;
 		return true;
 	}
 	return false;
 }
 
-inline bool StartsWithStep(const wchar_t*& str, const wchar_t* prefix)
-{
-	const size_t len = std::char_traits<wchar_t>::length(prefix);
-	if (wcsncmp(str, prefix, len) == 0) {
+[[nodiscard]] inline bool StartsWithStep(const wchar_t*& str, const wchar_t* const prefix){
+	const std::size_t len{ static_cast<std::size_t>(std::char_traits<wchar_t>::length(prefix)) };
+	if (std::wcsncmp(str, prefix, len) == 0) {
 		str += len;
 		return true;
 	}
 	return false;
 }
 
-inline bool EndsWith(const CStringA& str, const char* suffix)
-{
-	const size_t len = std::char_traits<char>::length(suffix);
-	const int pos = str.GetLength() - (int)len;
+[[nodiscard]] inline bool EndsWith(const CStringA& str, const char* const suffix){
+	const std::size_t len{ static_cast<std::size_t>(std::char_traits<char>::length(suffix)) };
+	const int pos{ static_cast<int>(str.GetLength() - static_cast<int>(len)) };
 	if (pos >= 0) {
-		return strncmp(str.GetString() + pos, suffix, len) == 0;
+		return std::strncmp(str.GetString() + pos, suffix, len) == 0;
 	}
 	return false;
 }
 
-inline bool EndsWith(const CStringW& str, const wchar_t* suffix)
-{
-	const size_t len = std::char_traits<wchar_t>::length(suffix);
-	const int pos = str.GetLength() - (int)len;
+[[nodiscard]] inline bool EndsWith(const CStringW& str, const wchar_t* const suffix){
+	const std::size_t len{ static_cast<std::size_t>(std::char_traits<wchar_t>::length(suffix)) };
+	const int pos{ static_cast<int>(str.GetLength() - static_cast<int>(len)) };
 	if (pos >= 0) {
-		return wcsncmp(str.GetString() + pos, suffix, len) == 0;
+		return std::wcsncmp(str.GetString() + pos, suffix, len) == 0;
 	}
 	return false;
 }
 
-inline bool EndsWithNoCase(const CStringA& str, const char* suffix)
-{
-	const size_t len = std::char_traits<char>::length(suffix);
-	const int pos = str.GetLength() - (int)len;
+[[nodiscard]] inline bool EndsWithNoCase(const CStringA& str, const char* const suffix){
+	const std::size_t len{ static_cast<std::size_t>(std::char_traits<char>::length(suffix)) };
+	const int pos{ static_cast<int>(str.GetLength() - static_cast<int>(len)) };
 	if (pos >= 0) {
 		return _strnicmp(str.GetString() + pos, suffix, len) == 0;
 	}
 	return false;
 }
 
-inline bool EndsWithNoCase(const CStringW& str, const wchar_t* suffix)
-{
-	const size_t len = std::char_traits<wchar_t>::length(suffix);
-	const int pos = str.GetLength() - (int)len;
+[[nodiscard]] inline bool EndsWithNoCase(const CStringW& str, const wchar_t* const suffix){
+	const std::size_t len{ static_cast<std::size_t>(std::char_traits<wchar_t>::length(suffix)) };
+	const int pos{ static_cast<int>(str.GetLength() - static_cast<int>(len)) };
 	if (pos >= 0) {
 		return _wcsnicmp(str.GetString() + pos, suffix, len) == 0;
 	}

@@ -20,17 +20,22 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cstddef>
+
 #include "CCDecoder.h"
 
-CCDecoder::CCDecoder(CString fn, CString rawfn) : m_fn(fn), m_rawfn(rawfn)
+CCDecoder::CCDecoder(const CString fn, const CString rawfn) : m_fn{fn}, m_rawfn{rawfn}
 {
 	m_sts.CreateDefaultStyle(ANSI_CHARSET);
 
 	m_time = 0;
 	m_fEndOfCaption = false;
-	memset(m_buff, 0, sizeof(m_buff));
-	memset(m_disp, 0, sizeof(m_disp));
-	m_cursor = CPoint(0, 0);
+	std::memset(m_buff.data(), 0, sizeof(m_buff));
+	std::memset(m_disp.data(), 0, sizeof(m_disp));
+	m_cursor = CPoint{0, 0};
 
 	if (!m_rawfn.IsEmpty()) {
 		_wremove(m_rawfn);
@@ -48,9 +53,8 @@ CCDecoder::~CCDecoder()
 	}
 }
 
-void CCDecoder::MoveCursor(int x, int y)
-{
-	m_cursor = CPoint(x, y);
+void CCDecoder::MoveCursor(const int x, const int y) {
+	m_cursor = CPoint{x, y};
 	if (m_cursor.x < 0) {
 		m_cursor.x = 0;
 	}
@@ -65,27 +69,24 @@ void CCDecoder::MoveCursor(int x, int y)
 	}
 }
 
-void CCDecoder::OffsetCursor(int x, int y)
-{
+void CCDecoder::OffsetCursor(const int x, const int y) {
 	MoveCursor(m_cursor.x + x, m_cursor.y + y);
 }
 
-void CCDecoder::PutChar(WCHAR c)
-{
+void CCDecoder::PutChar(const WCHAR c) {
 	m_buff[m_cursor.y][m_cursor.x] = c;
 	OffsetCursor(1, 0);
 }
 
-void CCDecoder::SaveDisp(__int64 time)
-{
+void CCDecoder::SaveDisp(const __int64 time) {
 	CStringW str;
 
-	for (size_t row = 0; row < 16; row++) {
-		bool fNonEmptyRow = false;
+	for (std::size_t row{ 0U }; row < 16; ++row) {
+		bool fNonEmptyRow{ false };
 
-		for (size_t col = 0; col < 32; col++) {
+		for (std::size_t col{ 0U }; col < 32; ++col) {
 			if (m_disp[row][col]) {
-				CStringW str2(&m_disp[row][col]);
+				const CStringW str2{&m_disp[row][col]};
 				if (fNonEmptyRow) {
 					str += L' ';
 				}
@@ -104,40 +105,39 @@ void CCDecoder::SaveDisp(__int64 time)
 		return;
 	}
 
-	m_sts.Add(str, (int)m_time, (int)time);
+	m_sts.Add(str, static_cast<int>(m_time), static_cast<int>(time));
 }
 
-void CCDecoder::DecodeCC(BYTE* buff, int len, __int64 time)
-{
+void CCDecoder::DecodeCC(BYTE* const buff, const int len, const __int64 time) {
 	if (!m_rawfn.IsEmpty()) {
-		FILE* f = NULL;
-		if (!_wfopen_s(&f, m_rawfn, L"at")) {
+		FILE* f{ nullptr };
+		if (!::_wfopen_s(&f, m_rawfn, L"at")) {
 			fwprintf_s(f, L"%02d:%02d:%02d.%03d\n",
-						(int)(time/1000/60/60),
-						(int)((time/1000/60)%60),
-						(int)((time/1000)%60),
-						(int)(time%1000));
+						static_cast<int>((time/1000/60/60)),
+						static_cast<int>(((time/1000/60)%60)),
+						static_cast<int>(((time/1000)%60)),
+						static_cast<int>((time%1000)));
 
-			for (ptrdiff_t i = 0; i < len; i++) {
+			for (std::ptrdiff_t i{ 0 }; i < len; ++i) {
 				fwprintf_s(f, L"%02x", buff[i]);
 				if (i < len-1) {
 					fwprintf_s(f, L" ");
 				}
-				if (i > 0 && (i&15)==15) {
+				if ((i > 0) && ((i&15)==15)) {
 					fwprintf_s(f, L"\n");
 				}
 			}
 			if (len > 0) {
 				fwprintf_s(f, L"\n\n");
 			}
-			fclose(f);
+			std::fclose(f);
 		}
 	}
 
-	for (ptrdiff_t i = 0; i < len; i++) {
-		BYTE c = buff[i]&0x7f;
+	for (std::ptrdiff_t i{ 0 }; i < len; ++i) {
+		BYTE c{ static_cast<BYTE>(buff[i]&0x7f) };
 		if (c >= 0x20) {
-			static WCHAR charmap[0x60] = {
+			static const std::array<WCHAR, 0x60> charmap{
 				' ','!','"','#','$','%','&','\'','(',')',0xE1,'+',',','-','.','/',
 				'0','1','2','3','4','5','6','7','8','9',':',';','<','=','>',0x3F,
 				'@','A','B','C','D','E','F','G','H','I','J','K','L','M','N','O',
@@ -147,19 +147,19 @@ void CCDecoder::DecodeCC(BYTE* buff, int len, __int64 time)
 			};
 
 			PutChar(charmap[c - 0x20]);
-		} else if (i < len-1 && buff[i] != 0x80) {
+		} else if ((i < len-1) && (buff[i] != 0x80)) {
 			// codes and special characters are supposed to be doubled
-			if (i < len-3 && buff[i] == buff[i+2] && buff[i+1] == buff[i+3]) {
+			if ((i < len-3) && (buff[i] == buff[i+2]) && (buff[i+1] == buff[i+3])) {
 				i += 2;
 			}
 
 			c = buff[i+1]&0x7f;
-			if (buff[i] == 0x91 && c >= 0x20 && c < 0x30) { // formating
+			if ((buff[i] == 0x91) && (c >= 0x20) && (c < 0x30)) { // formating
 				// TODO
-			} else if (buff[i] == 0x91 && c == 0x39) { // transparent space
+			} else if ((buff[i] == 0x91) && (c == 0x39)) { // transparent space
 				OffsetCursor(1, 0);
-			} else if (buff[i] == 0x91 && c >= 0x30 && c < 0x40) { // special characters
-				static WCHAR charmap[0x10] = {
+			} else if ((buff[i] == 0x91) && (c >= 0x30) && (c < 0x40)) { // special characters
+				static const std::array<WCHAR, 0x10> charmap{
 					0x00ae, // (r)egistered
 					0x00b0, // degree
 					0x00bd, // 1/2
@@ -179,8 +179,8 @@ void CCDecoder::DecodeCC(BYTE* buff, int len, __int64 time)
 				};
 
 				PutChar(charmap[c - 0x30]);
-			} else if (buff[i] == 0x92 && c >= 0x20 && c < 0x40) { // extended characters
-				static WCHAR charmap[0x20] = {
+			} else if ((buff[i] == 0x92) && (c >= 0x20) && (c < 0x40)) { // extended characters
+				static const std::array<WCHAR, 0x20> charmap{
 					0x00c0, // A'
 					0x00c9, // E'
 					0x00d3, // O'
@@ -217,8 +217,8 @@ void CCDecoder::DecodeCC(BYTE* buff, int len, __int64 time)
 				};
 
 				PutChar(charmap[c - 0x20]);
-			} else if (buff[i] == 0x13 && c >= 0x20 && c < 0x40) { // more extended characters
-				static WCHAR charmap[0x20] = {
+			} else if ((buff[i] == 0x13) && (c >= 0x20) && (c < 0x40)) { // more extended characters
+				static const std::array<WCHAR, 0x20> charmap{
 					0x00c3, // A~
 					0x00e3, // a~
 					0x00cd, // I'
@@ -255,32 +255,32 @@ void CCDecoder::DecodeCC(BYTE* buff, int len, __int64 time)
 				};
 
 				PutChar(charmap[c - 0x20]);
-			} else if (buff[i] == 0x94 && buff[i+1] == 0xae) { // Erase Non-displayed [buffer] Memory
-				memset(m_buff, 0, sizeof(m_buff));
-			} else if (buff[i] == 0x94 && buff[i+1] == 0x20) { // Resume Caption Loading
-				memset(m_buff, 0, sizeof(m_buff));
-			} else if (buff[i] == 0x94 && buff[i+1] == 0x2f) { // End Of Caption
-				if (memcmp(m_disp, m_buff, sizeof(m_disp)) != 0) {
+			} else if ((buff[i] == 0x94) && (buff[i+1] == 0xae)) { // Erase Non-displayed [buffer] Memory
+				std::memset(m_buff.data(), 0, sizeof(m_buff));
+			} else if ((buff[i] == 0x94) && (buff[i+1] == 0x20)) { // Resume Caption Loading
+				std::memset(m_buff.data(), 0, sizeof(m_buff));
+			} else if ((buff[i] == 0x94) && (buff[i+1] == 0x2f)) { // End Of Caption
+				if (std::memcmp(m_disp.data(), m_buff.data(), sizeof(m_disp)) != 0) {
 					if (m_fEndOfCaption) {
 						SaveDisp(time + (i/2)*1000/30);
 					}
 
 					m_fEndOfCaption = true;
-					memcpy(m_disp, m_buff, sizeof(m_disp));
+					std::memcpy(m_disp.data(), m_buff.data(), sizeof(m_disp));
 					m_time = time + (i/2)*1000/30;
 				}
-			} else if (buff[i] == 0x94 && buff[i+1] == 0x2c) { // Erase Displayed Memory
+			} else if ((buff[i] == 0x94) && (buff[i+1] == 0x2c)) { // Erase Displayed Memory
 				if (m_fEndOfCaption) {
 					m_fEndOfCaption = false;
 					SaveDisp(time + (i/2)*1000/30);
 				}
 
-				memset(m_disp, 0, sizeof(m_disp));
-			} else if (buff[i] == 0x97 && (buff[i+1] == 0xa1 || buff[i+1] == 0xa2 || buff[i+1] == 0x23)) { // Tab Over
+				std::memset(m_disp.data(), 0, sizeof(m_disp));
+			} else if ((buff[i] == 0x97) && ((buff[i+1] == 0xa1) || (buff[i+1] == 0xa2) || (buff[i+1] == 0x23))) { // Tab Over
 				OffsetCursor(buff[i+1]&3, 0);
-			} else if (buff[i] == 0x91 || buff[i] == 0x92 || buff[i] == 0x15 || buff[i] == 0x16
-					   || buff[i] == 0x97 || buff[i] == 0x10 || buff[i] == 0x13 || buff[i] == 0x94) { // curpos, color, underline
-				int row = 0;
+			} else if ((buff[i] == 0x91) || (buff[i] == 0x92) || (buff[i] == 0x15) || (buff[i] == 0x16)
+					   || (buff[i] == 0x97) || (buff[i] == 0x10) || (buff[i] == 0x13) || (buff[i] == 0x94)) { // curpos, color, underline
+				int row{ 0 };
 				switch (buff[i]) {
 					default:
 					case 0x91:
@@ -309,11 +309,11 @@ void CCDecoder::DecodeCC(BYTE* buff, int len, __int64 time)
 						break;
 				}
 				if (buff[i+1]&0x20) {
-					row++;
+					++row;
 				}
 
-				int col = buff[i+1]&0xe;
-				if (col == 0 || (col > 0 && !(buff[i+1]&0x10))) {
+				int col{ static_cast<int>(buff[i+1]&0xe) };
+				if ((col == 0) || ((col > 0) && !(buff[i+1]&0x10))) {
 					col = 0;
 				} else {
 					col <<= 1;
@@ -322,27 +322,26 @@ void CCDecoder::DecodeCC(BYTE* buff, int len, __int64 time)
 				MoveCursor(col, row);
 			}
 
-			i++;
+			++i;
 		}
 	}
 }
 
-void CCDecoder::ExtractCC(BYTE* buff, int len, __int64 time)
-{
-	for (ptrdiff_t i = 0; i < len-9; i++) {
-		if (GETU32(&buff[i]) == 0xb2010000 && GETU32(&buff[i+4]) == 0xf8014343) {
+void CCDecoder::ExtractCC(BYTE* const buff, const int len, const __int64 time){
+	for (std::ptrdiff_t i{ 0 }; i < len-9; ++i) {
+		if ((GETU32(&buff[i]) == 0xb2010000) && (GETU32(&buff[i+4]) == 0xf8014343)) {
 			i += 8;
-			int nBytes = buff[i++]&0x3f;
+			int nBytes{ static_cast<int>(buff[i++]&0x3f) };
 			if (nBytes > 0) {
 				nBytes = (nBytes+1)&~1;
 
-				BYTE* pData1 = DNew BYTE[nBytes];
-				BYTE* pData2 = DNew BYTE[nBytes];
+				BYTE* pData1{ DNew BYTE[nBytes] };
+				BYTE* pData2{ DNew BYTE[nBytes] };
 
 				if (pData1 && pData2) {
-					int nBytes1 = 0, nBytes2 = 0;
+					int nBytes1{ 0 }, nBytes2{ 0 };
 
-					for (ptrdiff_t j = 0; j < nBytes && i < 0x800;) {
+					for (std::ptrdiff_t j{ 0 }; (j < nBytes) && (i < 0x800);) {
 						if (buff[i++] == 0xff) {
 							pData1[nBytes1++] = buff[i++];
 							pData1[nBytes1++] = buff[i++];
@@ -350,7 +349,7 @@ void CCDecoder::ExtractCC(BYTE* buff, int len, __int64 time)
 							i+=2;
 						}
 
-						j++;
+						++j;
 
 						if (j >= nBytes) {
 							break;
@@ -363,7 +362,7 @@ void CCDecoder::ExtractCC(BYTE* buff, int len, __int64 time)
 							i+=2;
 						}
 
-						j++;
+						++j;
 					}
 
 					if (nBytes1 > 0) {

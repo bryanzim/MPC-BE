@@ -21,6 +21,10 @@
 
 #pragma once
 
+#include <array>
+#include <cstddef>
+
+
 #ifndef __AFXWIN_H__
 #error include 'stdafx.h' before including this file for PCH
 #endif
@@ -51,17 +55,17 @@ class CMPlayerCApp : public CModApp
 private:
 	ATL::CMutex m_mutexOneInstance;
 
-	HMODULE m_hNTDLL = nullptr;
+	HMODULE m_hNTDLL{ nullptr };
 
 	std::list<CString> m_cmdln;
 	void PreProcessCommandLine();
-	BOOL SendCommandLine(HWND hWnd);
-	UINT GetVKFromAppCommand(UINT nAppCommand);
+	[[nodiscard]] BOOL SendCommandLine(const HWND hWnd);
+	[[nodiscard]] UINT GetVKFromAppCommand(const UINT nAppCommand) const;
 
-	static UINT GetRemoteControlCodeMicrosoft(UINT nInputcode, HRAWINPUT hRawInput);
-	static UINT GetRemoteControlCodeSRM7500(UINT nInputcode, HRAWINPUT hRawInput);
+	[[nodiscard]] static UINT GetRemoteControlCodeMicrosoft(const UINT nInputcode, const HRAWINPUT hRawInput);
+	[[nodiscard]] static UINT GetRemoteControlCodeSRM7500(const UINT nInputcode, const HRAWINPUT hRawInput);
 
-	virtual BOOL OnIdle(LONG lCount) override;
+	[[nodiscard]] virtual BOOL OnIdle(const LONG lCount)override;
 public:
 	CAppSettings m_s;
 
@@ -70,41 +74,41 @@ public:
 
 	CString m_AudioRendererDisplayName_CL;
 
-	CMPlayerCApp();
+	explicit CMPlayerCApp();
 	~CMPlayerCApp();
 
 	void ShowCmdlnSwitches() const;
 
-	typedef UINT (*PTR_GetRemoteControlCode)(UINT nInputcode, HRAWINPUT hRawInput);
+	using PTR_GetRemoteControlCode = UINT (*)(UINT nInputcode, HRAWINPUT hRawInput);
 
 	PTR_GetRemoteControlCode	GetRemoteControlCode;
 
-	static const LanguageResource languageResources[];
-	static const size_t languageResourcesCount;
+	static const std::array<LanguageResource, 31U> languageResources;
+	static const std::size_t languageResourcesCount;
 
-	static void		SetLanguage(int nLanguage, bool bSave = true);
-	static CString	GetSatelliteDll(int nLanguage);
-	static int		GetLanguageIndex(UINT resID);
-	static int		GetLanguageIndex(CString langcode);
-	static int		GetDefLanguage();
+	static void SetLanguage(const int nLanguage, const bool bSave = true);
+	[[nodiscard]] static CString GetSatelliteDll(const int nLanguage);
+	[[nodiscard]] static int GetLanguageIndex(const UINT resID);
+	[[nodiscard]] static int GetLanguageIndex(const CString langcode);
+	[[nodiscard]] static int GetDefLanguage();
 
-	static void		RunAsAdministrator(LPCWSTR strCommand, LPCWSTR strArgs, bool bWaitProcess);
+	static void RunAsAdministrator(const LPCWSTR strCommand, const LPCWSTR strArgs, const bool bWaitProcess);
 
-	void			RegisterHotkeys();
-	void			UnregisterHotkeys();
+	void RegisterHotkeys();
+	void UnregisterHotkeys();
 
 private:
-	bool ClearSettings();
+	[[nodiscard]] bool ClearSettings();
 
-	bool m_bRunAdmin = false;
+	bool m_bRunAdmin{ false };
 
 public:
-	bool			ChangeSettingsLocation(const SettingsLocation newSetLocation);
-	void			ExportSettings();
-	bool			GetAppSavePath(CString& path);
+	[[nodiscard]] bool ChangeSettingsLocation(const SettingsLocation newSetLocation);
+	void ExportSettings();
+	[[nodiscard]] bool GetAppSavePath(CString& path) const;
 
-	virtual BOOL InitInstance();
-	virtual int ExitInstance();
+	[[nodiscard]] virtual BOOL InitInstance();
+	[[nodiscard]] virtual int ExitInstance();
 
 	DECLARE_MESSAGE_MAP()
 	afx_msg void OnAppAbout();

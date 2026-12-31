@@ -20,6 +20,9 @@
 
 #pragma once
 
+#include <cstdint>
+
+
 #include <Windows.Media.h>
 #include <wrl.h>
 
@@ -27,8 +30,8 @@ class CMainFrame;
 
 class CMediaControls final
 {
-	bool m_bInitialized = false;
-	CMainFrame* m_pMainFrame = nullptr;
+	bool m_bInitialized{ false };
+	CMainFrame* m_pMainFrame{ nullptr };
 
 	Microsoft::WRL::ComPtr<ABI::Windows::Media::ISystemMediaTransportControls> m_pControls;
 	Microsoft::WRL::ComPtr<ABI::Windows::Media::ISystemMediaTransportControlsDisplayUpdater> m_pDisplay;
@@ -36,22 +39,22 @@ class CMediaControls final
 	Microsoft::WRL::ComPtr<ABI::Windows::Storage::Streams::IRandomAccessStream> m_pImageStream;
 	Microsoft::WRL::ComPtr<ABI::Windows::Storage::Streams::IRandomAccessStreamReference> m_pImageStreamReference;
 
-	std::vector<uint8_t> m_defaultImageData;
+	std::vector<std::uint8_t> m_defaultImageData;
 
-	EventRegistrationToken m_EventRegistrationToken = {};
+	EventRegistrationToken m_EventRegistrationToken{};
 
-	void OnButtonPressed(ABI::Windows::Media::SystemMediaTransportControlsButton mediaButton);
+	void OnButtonPressed(const ABI::Windows::Media::SystemMediaTransportControlsButton mediaButton);
 
 public:
-	CMediaControls() = default;
+	explicit CMediaControls() = default;
 	CMediaControls(CMediaControls&&) = delete;
 	CMediaControls(const CMediaControls&) = delete;
 	CMediaControls& operator=(CMediaControls&&) = delete;
 	CMediaControls& operator=(const CMediaControls&) = delete;
 	~CMediaControls();
 
-	bool Init(CMainFrame* pMainFrame);
-	bool Update();
-	bool UpdateButtons();
+	[[nodiscard]] bool Init(CMainFrame* const pMainFrame);
+	[[nodiscard]] bool Update();
+	[[nodiscard]] bool UpdateButtons();
 };
 

@@ -30,9 +30,9 @@
 class CAviSplitterOutputPin : public CBaseSplitterOutputPin
 {
 public:
-	CAviSplitterOutputPin(std::vector<CMediaType>& mts, LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr);
+	CAviSplitterOutputPin(std::vector<CMediaType>& mts, LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr);
 
-	HRESULT CheckConnect(IPin* pPin);
+	[[nodiscard]] HRESULT CheckConnect(IPin* const pPin);
 };
 
 class CAviFile;
@@ -51,42 +51,42 @@ private:
 protected:
 	CCritSec m_csProps;
 	std::unique_ptr<CAviFile> m_pFile;
-	HRESULT CreateOutputs(IAsyncReader* pAsyncReader);
+	[[nodiscard]] HRESULT CreateOutputs(IAsyncReader* const pAsyncReader);
 
-	bool DemuxInit();
-	void DemuxSeek(REFERENCE_TIME rt);
-	bool DemuxLoop();
+	[[nodiscard]] bool DemuxInit();
+	void DemuxSeek(const REFERENCE_TIME rt);
+	[[nodiscard]] bool DemuxLoop();
 
-	HRESULT ReIndex(__int64 end, UINT64& Size, DWORD TrackNumber);
+	[[nodiscard]] HRESULT ReIndex(const __int64 end, UINT64& Size, const DWORD TrackNumber);
 
 	REFERENCE_TIME m_maxTimeStamp;
 
 public:
-	CAviSplitterFilter(LPUNKNOWN pUnk, HRESULT* phr);
+	CAviSplitterFilter(const LPUNKNOWN pUnk, HRESULT* const phr);
 
 	DECLARE_IUNKNOWN;
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
 	// CBaseFilter
 
-	STDMETHODIMP QueryFilterInfo(FILTER_INFO* pInfo);
+	[[nodiscard]] STDMETHODIMP QueryFilterInfo(FILTER_INFO* const pInfo);
 
 	// IKeyFrameInfo
 
-	STDMETHODIMP GetKeyFrameCount(UINT& nKFs);
-	STDMETHODIMP GetKeyFrames(const GUID* pFormat, REFERENCE_TIME* pKFs, UINT& nKFs);
+	[[nodiscard]] STDMETHODIMP GetKeyFrameCount(UINT& nKFs);
+	[[nodiscard]] STDMETHODIMP GetKeyFrames(const GUID* const pFormat, REFERENCE_TIME* const pKFs, UINT& nKFs);
 
 	// ISpecifyPropertyPages2
 
-	STDMETHODIMP GetPages(CAUUID* pPages);
-	STDMETHODIMP CreatePage(const GUID& guid, IPropertyPage** ppPage);
+	[[nodiscard]] STDMETHODIMP GetPages(CAUUID* const pPages);
+	[[nodiscard]] STDMETHODIMP CreatePage(const GUID& guid, IPropertyPage** const ppPage);
 
 	// IAviSplitterFilter
 
-	STDMETHODIMP Apply();
-	STDMETHODIMP SetBadInterleavedSuport(BOOL nValue);
+	[[nodiscard]] STDMETHODIMP Apply();
+	[[nodiscard]] STDMETHODIMP SetBadInterleavedSuport(const BOOL nValue);
 	STDMETHODIMP_(BOOL) GetBadInterleavedSuport();
-	STDMETHODIMP SetReindex(BOOL nValue);
+	[[nodiscard]] STDMETHODIMP SetReindex(const BOOL nValue);
 	STDMETHODIMP_(BOOL) GetReindex();
 };
 
@@ -94,5 +94,5 @@ class __declspec(uuid("CEA8DEFF-0AF7-4DB9-9A38-FB3C3AEFC0DE"))
 	CAviSourceFilter : public CAviSplitterFilter
 {
 public:
-	CAviSourceFilter(LPUNKNOWN pUnk, HRESULT* phr);
+	CAviSourceFilter(const LPUNKNOWN pUnk, HRESULT* const phr);
 };

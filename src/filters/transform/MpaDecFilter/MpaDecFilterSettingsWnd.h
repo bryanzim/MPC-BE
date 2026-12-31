@@ -80,19 +80,19 @@ class __declspec(uuid("24103041-884B-4772-B0D3-A600E7CBFEC7"))
 	CButton		m_grpStatus;
 	CEdit		m_edtStatus;
 
-	void		UpdateStatusInfo();
+	void UpdateStatusInfo();
 
 public:
-	CMpaDecSettingsWnd();
+	explicit CMpaDecSettingsWnd();
 
 	bool OnConnect(const std::list<CComQIPtr<IUnknown, &IID_IUnknown>>& pUnks) override;
 	void OnDisconnect();
-	bool OnActivate();
+	[[nodiscard]] bool OnActivate();
 	void OnDeactivate();
-	bool OnApply();
+	[[nodiscard]] bool OnApply();
 
-	static LPCWSTR GetWindowTitle() { return MAKEINTRESOURCEW(IDS_FILTER_SETTINGS_CAPTION); }
-	static CSize GetWindowSize()    { return CSize(240, 248); }
+	[[nodiscard]] static LPCWSTR GetWindowTitle() { return MAKEINTRESOURCEW(IDS_FILTER_SETTINGS_CAPTION); }
+	[[nodiscard]] static CSize GetWindowSize() { return CSize{240, 248}; }
 
 	DECLARE_MESSAGE_MAP()
 

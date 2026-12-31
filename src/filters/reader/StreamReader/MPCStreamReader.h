@@ -37,38 +37,38 @@ class __declspec(uuid("0E49B128-9547-4423-88F9-897837E298F5"))
 	CStringW    m_fn;
 
 public:
-	CUDPReader(IUnknown* pUnk, HRESULT* phr);
+	CUDPReader(IUnknown* const pUnk, HRESULT* const phr);
 	~CUDPReader() = default;
 
 	DECLARE_IUNKNOWN
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
 	// CBaseFilter
-	STDMETHODIMP QueryFilterInfo(FILTER_INFO* pInfo);
-	STDMETHODIMP Stop();
-	STDMETHODIMP Pause();
-	STDMETHODIMP Run(REFERENCE_TIME tStart);
+	[[nodiscard]] STDMETHODIMP QueryFilterInfo(FILTER_INFO* const pInfo);
+	[[nodiscard]] STDMETHODIMP Stop();
+	[[nodiscard]] STDMETHODIMP Pause();
+	[[nodiscard]] STDMETHODIMP Run(const REFERENCE_TIME tStart);
 
 	// IFileSourceFilter
-	STDMETHODIMP Load(LPCOLESTR pszFileName, const AM_MEDIA_TYPE* pmt);
-	STDMETHODIMP GetCurFile(LPOLESTR* ppszFileName, AM_MEDIA_TYPE* pmt);
+	[[nodiscard]] STDMETHODIMP Load(const LPCOLESTR pszFileName, const AM_MEDIA_TYPE* const pmt);
+	[[nodiscard]] STDMETHODIMP GetCurFile(LPOLESTR* const ppszFileName, AM_MEDIA_TYPE* const pmt);
 
 	// IAMMediaContent
-	STDMETHODIMP GetTypeInfoCount(UINT* pctinfo) { return E_NOTIMPL; }
-	STDMETHODIMP GetTypeInfo(UINT itinfo, LCID lcid, ITypeInfo** pptinfo) { return E_NOTIMPL; }
-	STDMETHODIMP GetIDsOfNames(REFIID riid, OLECHAR** rgszNames, UINT cNames, LCID lcid, DISPID* rgdispid) { return E_NOTIMPL; }
-	STDMETHODIMP Invoke(DISPID dispidMember, REFIID riid, LCID lcid, WORD wFlags, DISPPARAMS* pdispparams, VARIANT* pvarResult, EXCEPINFO* pexcepinfo, UINT* puArgErr) { return E_NOTIMPL; }
-	STDMETHODIMP get_AuthorName(BSTR* pbstrAuthorName) { return E_NOTIMPL; }
-	STDMETHODIMP get_Title(BSTR* pbstrTitle);
-	STDMETHODIMP get_Rating(BSTR* pbstrRating) { return E_NOTIMPL; }
-	STDMETHODIMP get_Description(BSTR* pbstrDescription);
-	STDMETHODIMP get_Copyright(BSTR* pbstrCopyright) { return E_NOTIMPL; }
-	STDMETHODIMP get_BaseURL(BSTR* pbstrBaseURL);
-	STDMETHODIMP get_LogoURL(BSTR* pbstrLogoURL) { return E_NOTIMPL; }
-	STDMETHODIMP get_LogoIconURL(BSTR* pbstrLogoURL) { return E_NOTIMPL; }
-	STDMETHODIMP get_WatermarkURL(BSTR* pbstrWatermarkURL) { return E_NOTIMPL; }
-	STDMETHODIMP get_MoreInfoURL(BSTR* pbstrMoreInfoURL) { return E_NOTIMPL; }
-	STDMETHODIMP get_MoreInfoBannerImage(BSTR* pbstrMoreInfoBannerImage) { return E_NOTIMPL; }
-	STDMETHODIMP get_MoreInfoBannerURL(BSTR* pbstrMoreInfoBannerURL) { return E_NOTIMPL; }
-	STDMETHODIMP get_MoreInfoText(BSTR* pbstrMoreInfoText) { return E_NOTIMPL; }
+	[[nodiscard]] STDMETHODIMP GetTypeInfoCount([[maybe_unused]] UINT* const pctinfo) { return E_NOTIMPL; }
+	[[nodiscard]] STDMETHODIMP GetTypeInfo([[maybe_unused]] const UINT itinfo, [[maybe_unused]] const LCID lcid, [[maybe_unused]] ITypeInfo** const pptinfo) { return E_NOTIMPL; }
+	[[nodiscard]] STDMETHODIMP GetIDsOfNames([[maybe_unused]] REFIID riid, [[maybe_unused]] OLECHAR** const rgszNames, [[maybe_unused]] const UINT cNames, [[maybe_unused]] const LCID lcid, [[maybe_unused]] DISPID* const rgdispid) { return E_NOTIMPL; }
+	[[nodiscard]] STDMETHODIMP Invoke([[maybe_unused]] const DISPID dispidMember, [[maybe_unused]] REFIID riid, [[maybe_unused]] const LCID lcid, [[maybe_unused]] const WORD wFlags, [[maybe_unused]] DISPPARAMS* const pdispparams, [[maybe_unused]] VARIANT* const pvarResult, [[maybe_unused]] EXCEPINFO* const pexcepinfo, [[maybe_unused]] UINT* const puArgErr) { return E_NOTIMPL; }
+	[[nodiscard]] STDMETHODIMP get_AuthorName([[maybe_unused]] BSTR* const pbstrAuthorName) { return E_NOTIMPL; }
+	[[nodiscard]] STDMETHODIMP get_Title(BSTR* const pbstrTitle);
+	[[nodiscard]] STDMETHODIMP get_Rating([[maybe_unused]] BSTR* const pbstrRating) { return E_NOTIMPL; }
+	[[nodiscard]] STDMETHODIMP get_Description(BSTR* const pbstrDescription);
+	[[nodiscard]] STDMETHODIMP get_Copyright([[maybe_unused]] BSTR* const pbstrCopyright) { return E_NOTIMPL; }
+	[[nodiscard]] STDMETHODIMP get_BaseURL(BSTR* const pbstrBaseURL);
+	[[nodiscard]] STDMETHODIMP get_LogoURL([[maybe_unused]] BSTR* const pbstrLogoURL) { return E_NOTIMPL; }
+	[[nodiscard]] STDMETHODIMP get_LogoIconURL([[maybe_unused]] BSTR* const pbstrLogoURL) { return E_NOTIMPL; }
+	[[nodiscard]] STDMETHODIMP get_WatermarkURL([[maybe_unused]] BSTR* const pbstrWatermarkURL) { return E_NOTIMPL; }
+	[[nodiscard]] STDMETHODIMP get_MoreInfoURL([[maybe_unused]] BSTR* const pbstrMoreInfoURL) { return E_NOTIMPL; }
+	[[nodiscard]] STDMETHODIMP get_MoreInfoBannerImage([[maybe_unused]] BSTR* const pbstrMoreInfoBannerImage) { return E_NOTIMPL; }
+	[[nodiscard]] STDMETHODIMP get_MoreInfoBannerURL([[maybe_unused]] BSTR* const pbstrMoreInfoBannerURL) { return E_NOTIMPL; }
+	[[nodiscard]] STDMETHODIMP get_MoreInfoText([[maybe_unused]] BSTR* const pbstrMoreInfoText) { return E_NOTIMPL; }
 };

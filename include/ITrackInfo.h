@@ -70,14 +70,14 @@ public IUnknown {
 	STDMETHOD_(UINT, GetTrackCount) () PURE;
 
 	// \param aTrackIdx the track index (from 0 to GetTrackCount()-1)
-	STDMETHOD_(BOOL, GetTrackInfo) (UINT aTrackIdx, struct TrackElement* pStructureToFill) PURE;
+	STDMETHOD_(BOOL, GetTrackInfo) (const UINT aTrackIdx, struct TrackElement* pStructureToFill) PURE;
 
 	// Get an extended information struct relative to the track type
-	STDMETHOD_(BOOL, GetTrackExtendedInfo) (UINT aTrackIdx, void* pStructureToFill) PURE;
+	STDMETHOD_(BOOL, GetTrackExtendedInfo) (const UINT aTrackIdx, void* pStructureToFill) PURE;
 
-	STDMETHOD_(BSTR, GetTrackCodecID) (UINT aTrackIdx) PURE;
-	STDMETHOD_(BSTR, GetTrackName) (UINT aTrackIdx) PURE;
-	STDMETHOD_(BSTR, GetTrackCodecName) (UINT aTrackIdx) PURE;
-	STDMETHOD_(BSTR, GetTrackCodecInfoURL) (UINT aTrackIdx) PURE;
-	STDMETHOD_(BSTR, GetTrackCodecDownloadURL) (UINT aTrackIdx) PURE;
+	STDMETHOD_(BSTR, GetTrackCodecID) (const UINT aTrackIdx) PURE;
+	STDMETHOD_(BSTR, GetTrackName) (const UINT aTrackIdx) PURE;
+	STDMETHOD_(BSTR, GetTrackCodecName) (const UINT aTrackIdx) PURE;
+	STDMETHOD_(BSTR, GetTrackCodecInfoURL) (const UINT aTrackIdx) PURE;
+	STDMETHOD_(BSTR, GetTrackCodecDownloadURL) (const UINT aTrackIdx) PURE;
 };

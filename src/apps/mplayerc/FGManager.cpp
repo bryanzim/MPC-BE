@@ -20,6 +20,11 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cstddef>
+
 #include <mpconfig.h>
 #include "FGManager.h"
 #include "filters/AllFilters.h"
@@ -49,12 +54,12 @@ class CFGMPCVideoDecoderInternal : public CFGFilterInternal<CMPCVideoDecFilter>
 	UINT64	m_merit;
 
 public:
-	CFGMPCVideoDecoderInternal(CStringW name = L"", UINT64 merit = MERIT64_DO_USE, bool IsPreview = false)
+	explicit CFGMPCVideoDecoderInternal(const CStringW name = L"", const UINT64 merit = MERIT64_DO_USE, const bool IsPreview = false)
 		: CFGFilterInternal<CMPCVideoDecFilter>(name, merit)
-		, m_bIsPreview(IsPreview)
-		, m_merit(merit) {
+		, m_bIsPreview{IsPreview}
+		, m_merit{merit} {
 
-		CAppSettings& s = AfxGetAppSettings();
+		CAppSettings& s{ AfxGetAppSettings() };
 
 		// Get supported MEDIASUBTYPE_ from decoder
 		MPCVideoDec::FORMATS fmts;
@@ -75,46 +80,46 @@ public:
 		}
 	}
 
-	HRESULT Create(IBaseFilter** ppBF, std::list<CComQIPtr<IUnknown, &IID_IUnknown>>& pUnks) {
+	HRESULT Create(IBaseFilter** const ppBF, [[maybe_unused]] std::list<CComQIPtr<IUnknown, &IID_IUnknown>>& pUnks) {
 		CheckPointer(ppBF, E_POINTER);
 
-		HRESULT hr = S_OK;
-		CComPtr<CMPCVideoDecFilter> pBF = DNew CMPCVideoDecFilter(nullptr, &hr);
+		HRESULT hr{ static_cast<HRESULT>(S_OK) };
+		CComPtr<CMPCVideoDecFilter> pBF{ DNew CMPCVideoDecFilter(nullptr, &hr) };
 		if (FAILED(hr)) {
 			return hr;
 		}
 
-		CAppSettings& s = AfxGetAppSettings();
+		CAppSettings& s{ AfxGetAppSettings() };
 
-		bool video_filters[VDEC_COUNT];
-		memcpy(&video_filters, &s.VideoFilters, sizeof(s.VideoFilters));
+		std::array<bool, VDEC_COUNT> video_filters{};
+		std::memcpy(video_filters.data(), s.VideoFilters.data(), sizeof(s.VideoFilters));
 
 		if (m_merit == MERIT64_DO_USE) {
-			memset(&video_filters, true, sizeof(video_filters));
+			std::memset(video_filters.data(), true, (sizeof(video_filters[0]) * video_filters.size()));
 		}
 
 		if (m_bIsPreview) {
-			memset(&video_filters, true, sizeof(video_filters));
-			for (int i = 0; i < PixFmt_count; i++) {
-				pBF->SetSwPixelFormat((MPCPixelFormat)i, false);
+			std::memset(video_filters.data(), true, (sizeof(video_filters[0]) * video_filters.size()));
+			for (int i{ 0 }; i < PixFmt_count; ++i) {
+				pBF->SetSwPixelFormat(static_cast<MPCPixelFormat>(i), false);
 			}
 			pBF->SetSwPixelFormat(PixFmt_NV12, true);
 			pBF->SetSwPixelFormat(PixFmt_YV12, true);
 			pBF->SetSwPixelFormat(PixFmt_YUY2, true);
 			pBF->SetSwPixelFormat(PixFmt_RGB32, true);
 
-			if (CComQIPtr<IExFilterConfig> pEFC = pBF.p) {
+			if (CComQIPtr<IExFilterConfig> pEFC{ pBF.p }) {
 				pEFC->Flt_SetBool("hw_decoding", false);
 			}
 		}
 		video_filters[VDEC_UNCOMPRESSED] = false;
 
-		for (size_t i = 0; i < VDEC_COUNT; i++) {
+		for (std::size_t i{ 0U }; i < VDEC_COUNT; ++i) {
 			pBF->SetFFMpegCodec(i, video_filters[i]);
 		}
 
-		if (CComQIPtr<IExFilterConfig> pEFC = pBF.p) {
-			int iMvcOutputMode = MVC_OUTPUT_Auto;
+		if (CComQIPtr<IExFilterConfig> pEFC{ pBF.p }) {
+			int iMvcOutputMode{ static_cast<int>(MVC_OUTPUT_Auto) };
 			switch (s.iStereo3DMode) {
 				case STEREO3D_MONO:              iMvcOutputMode = MVC_OUTPUT_Mono;          break;
 				case STEREO3D_ROWINTERLEAVED:    iMvcOutputMode = MVC_OUTPUT_HalfTopBottom; break;
@@ -122,7 +127,7 @@ public:
 				case STEREO3D_HALFOVERUNDER:     iMvcOutputMode = MVC_OUTPUT_HalfTopBottom; break;
 				case STEREO3D_OVERUNDER:         iMvcOutputMode = MVC_OUTPUT_TopBottom;     break;
 			}
-			const int mvc_mode_value = (iMvcOutputMode << 16) | (s.bStereo3DSwapLR ? 1 : 0);
+			const int mvc_mode_value{ static_cast<int>((iMvcOutputMode << 16) | (s.bStereo3DSwapLR ? 1 : 0)) };
 
 			pEFC->Flt_SetInt("mvc_mode", mvc_mode_value);
 		}
@@ -137,20 +142,20 @@ public:
 // CFGManager
 //
 
-CFGManager::CFGManager(LPCWSTR pName, LPUNKNOWN pUnk, HWND hWnd, bool IsPreview)
-	: CUnknown(pName, pUnk)
-	, m_hWnd(hWnd)
-	, m_bIsPreview(IsPreview)
+CFGManager::CFGManager(const LPCWSTR pName, const LPUNKNOWN pUnk, const HWND hWnd, const bool IsPreview)
+	: CUnknown{pName, pUnk}
+	, m_hWnd{hWnd}
+	, m_bIsPreview{IsPreview}
 {
 	m_pUnkInner.CoCreateInstance(CLSID_FilterGraph, GetOwner());
 	m_pFM.CoCreateInstance(CLSID_FilterMapper2);
 
 	if (!m_bIsPreview) {
-		CAppSettings& s = AfxGetAppSettings();
+		CAppSettings& s{ AfxGetAppSettings() };
 
 		m_AudioRenderers.emplace_back(s.SelectedAudioRenderer());
 
-		if (s.fDualAudioOutput && s.strAudioRendererDisplayName2 != s.strAudioRendererDisplayName) {
+		if (s.fDualAudioOutput && (s.strAudioRendererDisplayName2 != s.strAudioRendererDisplayName)) {
 			m_AudioRenderers.emplace_back(s.strAudioRendererDisplayName2);
 		}
 	}
@@ -175,8 +180,7 @@ CFGManager::~CFGManager()
 	m_pUnkInner.Release();
 }
 
-STDMETHODIMP CFGManager::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CFGManager::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	CheckPointer(ppv, E_POINTER);
 
 	return
@@ -187,13 +191,13 @@ STDMETHODIMP CFGManager::NonDelegatingQueryInterface(REFIID riid, void** ppv)
 		QI(IGraphBuilderDeadEnd)
 		QI(IGraphBuilderSub)
 		QI(IGraphBuilderAudio)
-		m_pUnkInner && (riid != IID_IUnknown && SUCCEEDED(m_pUnkInner->QueryInterface(riid, ppv))) ? S_OK :
+		m_pUnkInner && ((riid != IID_IUnknown) && SUCCEEDED(m_pUnkInner->QueryInterface(riid, ppv))) ? S_OK :
 		__super::NonDelegatingQueryInterface(riid, ppv);
 }
 
 //
 
-void CFGManager::CStreamPath::Append(IBaseFilter* pBF, IPin* pPin)
+void CFGManager::CStreamPath::Append(IBaseFilter* const pBF, IPin* const pPin)
 {
 	path_t p;
 	p.clsid = GetCLSID(pBF);
@@ -204,12 +208,12 @@ void CFGManager::CStreamPath::Append(IBaseFilter* pBF, IPin* pPin)
 
 bool CFGManager::CStreamPath::Compare(const CStreamPath& path)
 {
-	auto it1 = begin();
-	auto it2 = path.begin();
+	auto it1{ begin() };
+	auto it2{ path.begin() };
 
-	while (it1 != end() && it2 != path.end()) {
-		const path_t& p1 = *it1++;
-		const path_t& p2 = *it2++;
+	while ((it1 != end()) && (it2 != path.end())) {
+		const path_t& p1{ *it1++ };
+		const path_t& p2{ *it2++ };
 
 		if (p1.filter != p2.filter) {
 			return true;
@@ -223,35 +227,34 @@ bool CFGManager::CStreamPath::Compare(const CStreamPath& path)
 
 //
 
-bool CFGManager::CheckBytes(HANDLE hFile, CString chkbytes)
-{
+[[nodiscard]] bool CFGManager::CheckBytes(const HANDLE hFile, const CString chkbytes) {
 	std::list<CString> sl;
 	Explode(chkbytes, sl, L',');
 
-	if (sl.size() < 4) {
+	if (sl.size() < 4U) {
 		return false;
 	}
 
 	ASSERT(!(sl.size()&3));
 
-	LARGE_INTEGER size = {0, 0};
-	GetFileSizeEx(hFile, &size);
+	LARGE_INTEGER size {0, 0};
+	::GetFileSizeEx(hFile, &size);
 
-	while (sl.size() >= 4) {
-		CString offsetstr = sl.front();
+	while (sl.size() >= 4U) {
+		const CString offsetstr{ sl.front() };
 		sl.pop_front();
-		CString cbstr = sl.front();
+		const CString cbstr{ sl.front() };
 		sl.pop_front();
-		CString maskstr = sl.front();
+		CString maskstr{ sl.front() };
 		sl.pop_front();
-		CString valstr = sl.front();
+		const CString valstr{ sl.front() };
 		sl.pop_front();
 
-		long cb = _wtol(cbstr);
+		const long cb{ static_cast<long>(_wtol(cbstr)) };
 
 		if (offsetstr.IsEmpty() || cbstr.IsEmpty()
 				|| valstr.IsEmpty() || (valstr.GetLength() & 1)
-				|| cb*2 != valstr.GetLength()) {
+				|| (cb*2 != valstr.GetLength())) {
 			return false;
 		}
 
@@ -260,7 +263,7 @@ bool CFGManager::CheckBytes(HANDLE hFile, CString chkbytes)
 		if (offset.QuadPart < 0) {
 			offset.QuadPart = size.QuadPart - offset.QuadPart;
 		}
-		SetFilePointerEx(hFile, offset, &offset, FILE_BEGIN);
+		::SetFilePointerEx(hFile, offset, &offset, FILE_BEGIN);
 
 		// LAME
 		while (maskstr.GetLength() < valstr.GetLength()) {
@@ -271,10 +274,10 @@ bool CFGManager::CheckBytes(HANDLE hFile, CString chkbytes)
 		CStringToBin(maskstr, mask);
 		CStringToBin(valstr, val);
 
-		for (size_t i = 0; i < val.size(); i++) {
+		for (std::size_t i{ 0U }; i < val.size(); ++i) {
 			BYTE b;
 			DWORD r;
-			if (!ReadFile(hFile, &b, 1, &r, nullptr) || (b & mask[i]) != val[i]) {
+			if (!::ReadFile(hFile, &b, 1, &r, nullptr) || ((b & mask[i]) != val[i])) {
 				return false;
 			}
 		}
@@ -283,12 +286,11 @@ bool CFGManager::CheckBytes(HANDLE hFile, CString chkbytes)
 	return sl.empty();
 }
 
-bool CFGManager::CheckBytes(PBYTE buf, DWORD size, CString chkbytes)
-{
+[[nodiscard]] bool CFGManager::CheckBytes(const PBYTE buf, const DWORD size, const CString chkbytes) {
 	std::list<CString> sl;
 	Explode(chkbytes, sl, L',');
 
-	if (sl.size() < 4) {
+	if (sl.size() < 4U) {
 		return false;
 	}
 
@@ -296,25 +298,25 @@ bool CFGManager::CheckBytes(PBYTE buf, DWORD size, CString chkbytes)
 
 	CGolombBuffer gb(buf, size);
 
-	while (sl.size() >= 4) {
-		CString offsetstr = sl.front();
+	while (sl.size() >= 4U) {
+		const CString offsetstr{ sl.front() };
 		sl.pop_front();
-		CString cbstr = sl.front();
+		const CString cbstr{ sl.front() };
 		sl.pop_front();
-		CString maskstr = sl.front();
+		CString maskstr{ sl.front() };
 		sl.pop_front();
-		CString valstr = sl.front();
+		const CString valstr{ sl.front() };
 		sl.pop_front();
 
-		long cb = _wtol(cbstr);
+		const long cb{ static_cast<long>(_wtol(cbstr)) };
 
 		if (offsetstr.IsEmpty() || cbstr.IsEmpty()
 				|| valstr.IsEmpty() || (valstr.GetLength() & 1)
-				|| cb*2 != valstr.GetLength()) {
+				|| (cb*2 != valstr.GetLength())) {
 			return false;
 		}
 
-		__int64 offset = _wtoi64(offsetstr);
+		const __int64 offset{ static_cast<__int64>(_wtoi64(offsetstr)) };
 		if (offset + valstr.GetLength() > size) {
 			return false;
 		}
@@ -330,8 +332,8 @@ bool CFGManager::CheckBytes(PBYTE buf, DWORD size, CString chkbytes)
 		CStringToBin(maskstr, mask);
 		CStringToBin(valstr, val);
 
-		for (size_t i = 0; i < val.size(); i++) {
-			BYTE b = gb.ReadByte();
+		for (std::size_t i{ 0U }; i < val.size(); ++i) {
+			const BYTE b{ static_cast<BYTE>(gb.ReadByte()) };
 			if ((b & mask[i]) != val[i]) {
 				return false;
 			}
@@ -341,9 +343,9 @@ bool CFGManager::CheckBytes(PBYTE buf, DWORD size, CString chkbytes)
 	return sl.empty();
 }
 
-CFGFilter *LookupFilterRegistry(const GUID &guid, std::list<CFGFilter*> &list, UINT64 fallback_merit = MERIT64_DO_USE)
+[[nodiscard]] CFGFilter* LookupFilterRegistry(const GUID& guid, const std::list<CFGFilter*>& list, const UINT64 fallback_merit = MERIT64_DO_USE)
 {
-	CFGFilter *pFilter = nullptr;
+	CFGFilter* pFilter{ nullptr };
 	for (const auto& pFGF : list) {
 		if (pFGF->GetCLSID() == guid) {
 			pFilter = pFGF;
@@ -357,30 +359,29 @@ CFGFilter *LookupFilterRegistry(const GUID &guid, std::list<CFGFilter*> &list, U
 	}
 }
 
-HRESULT CFGManager::EnumSourceFilters(LPCWSTR lpcwstrFileName, CFGFilterList& fl)
-{
+[[nodiscard]] HRESULT CFGManager::EnumSourceFilters(const LPCWSTR lpcwstrFileName, CFGFilterList& fl) {
 	CheckPointer(lpcwstrFileName, E_POINTER);
 
 	fl.RemoveAll();
 
-	CString fn = CString(lpcwstrFileName).TrimLeft();
-	CString protocol = fn.Left(fn.Find(':')).MakeLower();
-	CString ext = GetFileExt(fn).MakeLower();
+	const CString fn{ CString(lpcwstrFileName).TrimLeft() };
+	const CString protocol{ fn.Left(fn.Find(':')).MakeLower() };
+	const CString ext{ GetFileExt(fn).MakeLower() };
 
-	HANDLE hFile = INVALID_HANDLE_VALUE;
+	HANDLE hFile{ INVALID_HANDLE_VALUE };
 	std::vector<BYTE> httpbuf;
 
-	if ((protocol.GetLength() <= 1 || protocol == L"file" || StartsWith(protocol, EXTENDED_PATH_PREFIX)) && (ext.Compare(L".cda") != 0)) {
-		hFile = CreateFileW(fn, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+	if (((protocol.GetLength() <= 1) || (protocol == L"file") || StartsWith(protocol, EXTENDED_PATH_PREFIX)) && (ext.Compare(L".cda") != 0)) {
+		hFile = ::CreateFileW(fn, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
 
 		if (hFile == INVALID_HANDLE_VALUE) {
 			return VFW_E_NOT_FOUND;
 		}
 
-		LARGE_INTEGER size = {};
-		GetFileSizeEx(hFile, &size);
+		LARGE_INTEGER size{};
+		::GetFileSizeEx(hFile, &size);
 		if (!size.QuadPart) {
-			CloseHandle(hFile);
+			::CloseHandle(hFile);
 			return VFW_E_CANNOT_RENDER;
 		}
 	} else {
@@ -433,7 +434,7 @@ HRESULT CFGManager::EnumSourceFilters(LPCWSTR lpcwstrFileName, CFGFilterList& fl
 		{
 			// the rest
 			for (const auto& pFGF : m_source) {
-				if (pFGF->m_protocols.empty() && pFGF->m_chkbytes.empty() && pFGF->m_extensions.empty()) {
+				if ((pFGF->m_protocols.empty()) && (pFGF->m_chkbytes.empty()) && (pFGF->m_extensions.empty())) {
 					fl.Insert(pFGF, 3, false, false);
 				}
 			}
@@ -451,7 +452,7 @@ HRESULT CFGManager::EnumSourceFilters(LPCWSTR lpcwstrFileName, CFGFilterList& fl
 
 	{
 		// Filters Priority
-		CAppSettings& s = AfxGetAppSettings();
+		CAppSettings& s{ AfxGetAppSettings() };
 
 		CStringW type;
 		if (httpbuf.size()) {
@@ -460,23 +461,23 @@ HRESULT CFGManager::EnumSourceFilters(LPCWSTR lpcwstrFileName, CFGFilterList& fl
 		else if (protocol == L"udp") {
 			type = L"udp";
 		}
-		else if (CMediaFormatCategory* mfc = s.m_Formats.FindMediaByExt(ext)) {
+		else if (const CMediaFormatCategory* mfc{ s.m_Formats.FindMediaByExt(ext) }) {
 			type = mfc->GetLabel();
 		}
 
 		if (type.GetLength()) {
-			if (const auto it = s.FiltersPriority.values.find(type); it != s.FiltersPriority.values.cend() && it->second != CLSID_NULL) {
-				const auto& clsid_value = it->second;
+			if (const auto it{ s.FiltersPriority.values.find(type) }; (it != s.FiltersPriority.values.cend()) && (it->second != CLSID_NULL)) {
+				const auto& clsid_value{ it->second };
 
 				for (const auto& pFGF : m_override) {
 					if (pFGF->GetCLSID() == clsid_value) {
-						const std::list<GUID>& types = pFGF->GetTypes();
+						const std::list<GUID>& types{ pFGF->GetTypes() };
 						if (types.size() && !httpbuf.size()) {
-							bool bIsSplitter = false;
-							auto it = types.cbegin();
-							while (it != types.cend() && std::next(it) != types.cend()) {
-								CLSID major = *it++;
-								CLSID sub   = *it++;
+							bool bIsSplitter{ false };
+							auto it{ types.cbegin() };
+							while ((it != types.cend()) && (std::next(it) != types.cend())) {
+								CLSID major{ *it++ };
+								CLSID sub{ *it++ };
 
 								if (major == MEDIATYPE_Stream) {
 									bIsSplitter = true;
@@ -490,7 +491,7 @@ HRESULT CFGManager::EnumSourceFilters(LPCWSTR lpcwstrFileName, CFGFilterList& fl
 								}
 							}
 							if (bIsSplitter) {
-								CFGFilter* pFGFAsync = LookupFilterRegistry(CLSID_AsyncReader, m_override, MERIT64_HIGH + 1);
+								CFGFilter* const pFGFAsync{ LookupFilterRegistry(CLSID_AsyncReader, m_override, MERIT64_HIGH + 1) };
 								fl.Insert(pFGFAsync, 0);
 							}
 						}
@@ -508,30 +509,31 @@ HRESULT CFGManager::EnumSourceFilters(LPCWSTR lpcwstrFileName, CFGFilterList& fl
 	// external
 	{
 		// hack for StreamBufferSource - we need override merit from registry.
-		if (ext == L".dvr-ms" || ext == L".wtv") {
-			BOOL bIsBlocked = FALSE;
+		if ((ext == L".dvr-ms") || (ext == L".wtv")) {
+			BOOL bIsBlocked{ static_cast<BOOL>(FALSE) };
 			for (const auto& pFGF : m_override) {
-				if (pFGF->GetCLSID() == CLSID_StreamBufferSource && pFGF->GetMerit() == MERIT64_DO_NOT_USE) {
+				if ((pFGF->GetCLSID() == CLSID_StreamBufferSource) && (pFGF->GetMerit() == MERIT64_DO_NOT_USE)) {
 					bIsBlocked = TRUE;
 					break;
 				}
 			}
 
 			if (!bIsBlocked) {
-				CFGFilter* pFGF = LookupFilterRegistry(CLSID_StreamBufferSource, m_override);
+				CFGFilter* const pFGF{ LookupFilterRegistry(CLSID_StreamBufferSource, m_override) };
 				pFGF->SetMerit(MERIT64_DO_USE);
 				fl.Insert(pFGF, 9);
 			}
 		}
 		// add MPC Script Source
-		else if (ext == L".avs" || ext == L".vpy") {
-			CFGFilter* pFGF = LookupFilterRegistry(CLSID_MPCScriptSource, m_override);
+		else if ((ext == L".avs") || (ext == L".vpy")) {
+			CFGFilter* const pFGF{ LookupFilterRegistry(CLSID_MPCScriptSource, m_override) };
 			if (pFGF) {
 				fl.Insert(pFGF, 9);
 			}
 		}
 
-		WCHAR buff[256] = {}, buff2[256] = {};
+		std::array<WCHAR, 256U> buff{};
+		std::array<WCHAR, 256U> buff2{};
 		ULONG len, len2;
 
 		if (hFile == INVALID_HANDLE_VALUE) {
@@ -542,23 +544,23 @@ HRESULT CFGManager::EnumSourceFilters(LPCWSTR lpcwstrFileName, CFGFilterList& fl
 				CRegKey exts;
 				if (ERROR_SUCCESS == exts.Open(key, L"Extensions", KEY_READ)) {
 					len = std::size(buff);
-					if (ERROR_SUCCESS == exts.QueryStringValue(ext, buff, &len)) {
-						GUID clsid = GUIDFromCString(buff);
+					if (ERROR_SUCCESS == exts.QueryStringValue(ext, buff.data(), &len)) {
+						GUID clsid{ GUIDFromCString(buff.data()) };
 						fl.Insert(LookupFilterRegistry(clsid, m_override), 4);
 					}
 				}
 
 				len = std::size(buff);
-				if (ERROR_SUCCESS == key.QueryStringValue(L"Source Filter", buff, &len)) {
-					GUID clsid = GUIDFromCString(buff);
+				if (ERROR_SUCCESS == key.QueryStringValue(L"Source Filter", buff.data(), &len)) {
+					GUID clsid{ GUIDFromCString(buff.data()) };
 					fl.Insert(LookupFilterRegistry(clsid, m_override), 5);
 				}
 			}
 
 			// add 'File Source (URL)' if it hasn't been blocked
-			BOOL bIsBlocked = FALSE;
+			BOOL bIsBlocked{ static_cast<BOOL>(FALSE) };
 			for (const auto& pFGF : m_override) {
-				if (pFGF->GetCLSID() == CLSID_URLReader && pFGF->GetMerit() == MERIT64_DO_NOT_USE) {
+				if ((pFGF->GetCLSID() == CLSID_URLReader) && (pFGF->GetMerit() == MERIT64_DO_NOT_USE)) {
 					bIsBlocked = TRUE;
 					break;
 				}
@@ -574,37 +576,37 @@ HRESULT CFGManager::EnumSourceFilters(LPCWSTR lpcwstrFileName, CFGFilterList& fl
 			if (ERROR_SUCCESS == key.Open(HKEY_CLASSES_ROOT, L"Media Type", KEY_READ)) {
 				FILETIME ft;
 				len = std::size(buff);
-				for (DWORD i = 0; ERROR_SUCCESS == key.EnumKey(i, buff, &len, &ft); i++, len = std::size(buff)) {
+				for (DWORD i{ 0U }; ERROR_SUCCESS == key.EnumKey(i, buff.data(), &len, &ft); ++i, len = std::size(buff)) {
 					GUID majortype;
-					if (FAILED(GUIDFromCString(buff, majortype))) {
+					if (FAILED(GUIDFromCString(buff.data(), majortype))) {
 						continue;
 					}
 
 					CRegKey majorkey;
-					if (ERROR_SUCCESS == majorkey.Open(key, buff, KEY_READ)) {
+					if (ERROR_SUCCESS == majorkey.Open(key, buff.data(), KEY_READ)) {
 						len = std::size(buff);
-						for (DWORD j = 0; ERROR_SUCCESS == majorkey.EnumKey(j, buff, &len, &ft); j++, len = std::size(buff)) {
+						for (DWORD j{ 0U }; ERROR_SUCCESS == majorkey.EnumKey(j, buff.data(), &len, &ft); ++j, len = std::size(buff)) {
 							GUID subtype;
-							if (FAILED(GUIDFromCString(buff, subtype))) {
+							if (FAILED(GUIDFromCString(buff.data(), subtype))) {
 								continue;
 							}
 
 							CRegKey subkey;
-							if (ERROR_SUCCESS == subkey.Open(majorkey, buff, KEY_READ)) {
+							if (ERROR_SUCCESS == subkey.Open(majorkey, buff.data(), KEY_READ)) {
 								len = std::size(buff);
-								if (ERROR_SUCCESS != subkey.QueryStringValue(L"Source Filter", buff, &len)) {
+								if (ERROR_SUCCESS != subkey.QueryStringValue(L"Source Filter", buff.data(), &len)) {
 									continue;
 								}
 
-								GUID clsid = GUIDFromCString(buff);
+								GUID clsid{ GUIDFromCString(buff.data()) };
 
-								DWORD size = sizeof(buff);
+								DWORD size{ static_cast<DWORD>((sizeof(buff[0]) * buff.size())) };
 								len2 = std::size(buff2);
-								for (DWORD k = 0, type;
-										clsid != GUID_NULL && ERROR_SUCCESS == RegEnumValueW(subkey, k, buff2, &len2, 0, &type, (BYTE*)buff, &size);
-										k++, size = sizeof(buff), len2 = std::size(buff2)) {
-									if (CheckBytes(hFile, CString(buff))) {
-										CFGFilter* pFGF = LookupFilterRegistry(clsid, m_override);
+								for (DWORD k{ 0U }, type;
+										(clsid != GUID_NULL) && (ERROR_SUCCESS == ::RegEnumValueW(subkey, k, buff2.data(), &len2, 0, &type, reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(buff.data()))), &size));
+										++k, size = (sizeof(buff[0]) * buff.size()), len2 = std::size(buff2)) {
+									if (CheckBytes(hFile, CString(buff.data()))) {
+										CFGFilter* const pFGF{ LookupFilterRegistry(clsid, m_override) };
 										pFGF->AddType(majortype, subtype);
 										fl.Insert(pFGF, 9);
 										break;
@@ -622,25 +624,25 @@ HRESULT CFGManager::EnumSourceFilters(LPCWSTR lpcwstrFileName, CFGFilterList& fl
 
 			CRegKey key;
 			if (ERROR_SUCCESS == key.Open(HKEY_CLASSES_ROOT, L"Media Type\\Extensions\\" + CString(ext), KEY_READ)) {
-				ULONG len = std::size(buff);
-				memset(buff, 0, sizeof(buff));
-				LONG ret = key.QueryStringValue(L"Source Filter", buff, &len); // QueryStringValue can return ERROR_INVALID_DATA on bogus strings (radlight mpc v1003, fixed in v1004)
-				if (ERROR_SUCCESS == ret || (ERROR_INVALID_DATA == ret && GUIDFromCString(buff) != GUID_NULL)) {
-					GUID clsid = GUIDFromCString(buff);
-					GUID majortype = GUID_NULL;
-					GUID subtype = GUID_NULL;
+				ULONG len{ static_cast<ULONG>(std::size(buff)) };
+				std::memset(buff.data(), 0, (sizeof(buff[0]) * buff.size()));
+				const LONG ret{ static_cast<LONG>(key.QueryStringValue(L"Source Filter", buff.data(), &len)) }; // QueryStringValue can return ERROR_INVALID_DATA on bogus strings (radlight mpc v1003, fixed in v1004)
+				if ((ERROR_SUCCESS == ret) || ((ERROR_INVALID_DATA == ret) && (GUIDFromCString(buff.data()) != GUID_NULL))) {
+					GUID clsid{ GUIDFromCString(buff.data()) };
+					GUID majortype{ GUID_NULL };
+					GUID subtype{ GUID_NULL };
 
 					len = std::size(buff);
-					if (ERROR_SUCCESS == key.QueryStringValue(L"Media Type", buff, &len)) {
-						majortype = GUIDFromCString(buff);
+					if (ERROR_SUCCESS == key.QueryStringValue(L"Media Type", buff.data(), &len)) {
+						majortype = GUIDFromCString(buff.data());
 					}
 
 					len = std::size(buff);
-					if (ERROR_SUCCESS == key.QueryStringValue(L"Subtype", buff, &len)) {
-						subtype = GUIDFromCString(buff);
+					if (ERROR_SUCCESS == key.QueryStringValue(L"Subtype", buff.data(), &len)) {
+						subtype = GUIDFromCString(buff.data());
 					}
 
-					CFGFilter* pFGF = LookupFilterRegistry(clsid, m_override);
+					CFGFilter* const pFGF{ LookupFilterRegistry(clsid, m_override) };
 					pFGF->AddType(majortype, subtype);
 					fl.Insert(pFGF, 9);
 				}
@@ -649,28 +651,28 @@ HRESULT CFGManager::EnumSourceFilters(LPCWSTR lpcwstrFileName, CFGFilterList& fl
 	}
 
 	if (hFile != INVALID_HANDLE_VALUE) {
-		BOOL bIsBlocked = FALSE;
+		BOOL bIsBlocked{ static_cast<BOOL>(FALSE) };
 		for (const auto& pFGF : m_override) {
-			if (pFGF->GetCLSID() == CLSID_AsyncReader && pFGF->GetMerit() == MERIT64_DO_NOT_USE) {
+			if ((pFGF->GetCLSID() == CLSID_AsyncReader) && (pFGF->GetMerit() == MERIT64_DO_NOT_USE)) {
 				bIsBlocked = TRUE;
 				break;
 			}
 		}
 
 		if (!bIsBlocked) {
-			CFGFilter* pFGF = LookupFilterRegistry(CLSID_AsyncReader, m_override);
+			CFGFilter* const pFGF{ LookupFilterRegistry(CLSID_AsyncReader, m_override) };
 			pFGF->AddType(MEDIATYPE_Stream, MEDIASUBTYPE_NULL);
 			fl.Insert(pFGF, 9);
 		}
 
-		CloseHandle(hFile);
+		::CloseHandle(hFile);
 	}
 
 	return S_OK;
 }
 
-HRESULT CFGManager::AddSourceFilterInternal(CFGFilter* pFGF, LPCWSTR lpcwstrFileName, LPCWSTR lpcwstrFilterName, IBaseFilter** ppBF)
-{
+[[nodiscard]] HRESULT CFGManager::AddSourceFilterInternal(CFGFilter* const pFGF, const LPCWSTR lpcwstrFileName, const LPCWSTR lpcwstrFilterName, IBaseFilter** const ppBF){
+	CFGFilter* pFGFPtr{ pFGF };
 	if (m_bOpeningAborted) {
 		return E_ABORT;
 	}
@@ -685,12 +687,12 @@ HRESULT CFGManager::AddSourceFilterInternal(CFGFilter* pFGF, LPCWSTR lpcwstrFile
 	CComPtr<IBaseFilter> pBF;
 	std::list<CComQIPtr<IUnknown, &IID_IUnknown>> pUnks;
 
-	HRESULT hr = pFGF->Create(&pBF, pUnks);
+	HRESULT hr{ static_cast<HRESULT>(pFGF->Create(&pBF, pUnks)) };
 	if (FAILED(hr)) {
 		return hr;
 	}
 
-	CComQIPtr<IFileSourceFilter> pFSF = pBF.p;
+	const CComQIPtr<IFileSourceFilter> pFSF{ pBF.p };
 	if (!pFSF) {
 		return E_NOINTERFACE;
 	}
@@ -700,11 +702,11 @@ HRESULT CFGManager::AddSourceFilterInternal(CFGFilter* pFGF, LPCWSTR lpcwstrFile
 		return hr;
 	}
 
-	const AM_MEDIA_TYPE* pmt = nullptr;
+	const AM_MEDIA_TYPE* pmt{ nullptr };
 
 	hr = E_NOT_VALID_STATE;
 	if (::PathIsURLW(lpcwstrFileName)) {
-		CComQIPtr<IURLSourceFilterLAV> pUSFLAV = pBF.p;
+		const CComQIPtr<IURLSourceFilterLAV> pUSFLAV{ pBF.p };
 		if (pUSFLAV) {
 			hr = pUSFLAV->LoadURL(lpcwstrFileName, m_userAgent, m_referrer);
 		}
@@ -712,8 +714,8 @@ HRESULT CFGManager::AddSourceFilterInternal(CFGFilter* pFGF, LPCWSTR lpcwstrFile
 
 	if (FAILED(hr)) {
 		CMediaType mt;
-		const std::list<GUID>& types = pFGF->GetTypes();
-		if (types.size() == 2 && (types.front() != GUID_NULL || types.back() != GUID_NULL)) {
+		const std::list<GUID>& types{ pFGF->GetTypes() };
+		if ((types.size() == 2U) && ((types.front() != GUID_NULL) || (types.back() != GUID_NULL))) {
 			mt.majortype = types.front();
 			mt.subtype = types.back();
 			pmt = &mt;
@@ -727,18 +729,15 @@ HRESULT CFGManager::AddSourceFilterInternal(CFGFilter* pFGF, LPCWSTR lpcwstrFile
 
 		// doh :P
 		BeginEnumMediaTypes(GetFirstPin(pBF, PINDIR_OUTPUT), pEMT, pmt) {
-			static const GUID guid1 =
-			{ 0x640999A0, 0xA946, 0x11D0, { 0xA5, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 } }; // ASX file Parser
-			static const GUID guid2 =
-			{ 0x640999A1, 0xA946, 0x11D0, { 0xA5, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 } }; // ASX v.2 file Parser
-			static const GUID guid3 =
-			{ 0xD51BD5AE, 0x7548, 0x11CF, { 0xA5, 0x20, 0x00, 0x80, 0xC7, 0x7E, 0xF5, 0x8A } }; // XML Playlist
+			static const GUID guid1 { 0x640999A0, 0xA946, 0x11D0, { 0xA5, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 } }; // ASX file Parser
+			static const GUID guid2 { 0x640999A1, 0xA946, 0x11D0, { 0xA5, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 } }; // ASX v.2 file Parser
+			static const GUID guid3 { 0xD51BD5AE, 0x7548, 0x11CF, { 0xA5, 0x20, 0x00, 0x80, 0xC7, 0x7E, 0xF5, 0x8A } }; // XML Playlist
 
-			if (pmt->subtype == guid1 || pmt->subtype == guid2 || pmt->subtype == guid3) {
+			if ((pmt->subtype == guid1) || (pmt->subtype == guid2) || (pmt->subtype == guid3)) {
 				RemoveFilter(pBF);
-				pFGF = DNew CFGFilterRegistry(CLSID_NetShowSource);
-				hr = AddSourceFilterInternal(pFGF, lpcwstrFileName, lpcwstrFilterName, ppBF);
-				delete pFGF;
+				pFGFPtr = DNew CFGFilterRegistry(CLSID_NetShowSource);
+				hr = AddSourceFilterInternal(pFGFPtr, lpcwstrFileName, lpcwstrFilterName, ppBF);
+				delete pFGFPtr;
 				SAFE_DELETE(pmt);
 				return hr;
 			}
@@ -755,8 +754,7 @@ HRESULT CFGManager::AddSourceFilterInternal(CFGFilter* pFGF, LPCWSTR lpcwstrFile
 
 // IFilterGraph
 
-STDMETHODIMP CFGManager::AddFilter(IBaseFilter* pFilter, LPCWSTR pName)
-{
+[[nodiscard]] STDMETHODIMP CFGManager::AddFilter(IBaseFilter* const pFilter, const LPCWSTR pName){
 	if (!m_pUnkInner) {
 		return E_UNEXPECTED;
 	}
@@ -776,8 +774,7 @@ STDMETHODIMP CFGManager::AddFilter(IBaseFilter* pFilter, LPCWSTR pName)
 	return hr;
 }
 
-STDMETHODIMP CFGManager::RemoveFilter(IBaseFilter* pFilter)
-{
+[[nodiscard]] STDMETHODIMP CFGManager::RemoveFilter(IBaseFilter* const pFilter){
 	if (!m_pUnkInner) {
 		return E_UNEXPECTED;
 	}
@@ -787,8 +784,7 @@ STDMETHODIMP CFGManager::RemoveFilter(IBaseFilter* pFilter)
 	return CComQIPtr<IFilterGraph2>(m_pUnkInner)->RemoveFilter(pFilter);
 }
 
-STDMETHODIMP CFGManager::EnumFilters(IEnumFilters** ppEnum)
-{
+[[nodiscard]] STDMETHODIMP CFGManager::EnumFilters(IEnumFilters** const ppEnum){
 	if (!m_pUnkInner) {
 		return E_UNEXPECTED;
 	}
@@ -799,8 +795,7 @@ STDMETHODIMP CFGManager::EnumFilters(IEnumFilters** ppEnum)
 	return CComQIPtr<IFilterGraph2>(m_pUnkInner)->EnumFilters(ppEnum);
 }
 
-STDMETHODIMP CFGManager::FindFilterByName(LPCWSTR pName, IBaseFilter** ppFilter)
-{
+[[nodiscard]] STDMETHODIMP CFGManager::FindFilterByName(const LPCWSTR pName, IBaseFilter** const ppFilter){
 	if (!m_pUnkInner) {
 		return E_UNEXPECTED;
 	}
@@ -810,23 +805,22 @@ STDMETHODIMP CFGManager::FindFilterByName(LPCWSTR pName, IBaseFilter** ppFilter)
 	return CComQIPtr<IFilterGraph2>(m_pUnkInner)->FindFilterByName(pName, ppFilter);
 }
 
-STDMETHODIMP CFGManager::ConnectDirect(IPin* pPinOut, IPin* pPinIn, const AM_MEDIA_TYPE* pmt)
-{
+[[nodiscard]] STDMETHODIMP CFGManager::ConnectDirect(IPin* const pPinOut, IPin* const pPinIn, const AM_MEDIA_TYPE* const pmt){
 	if (!m_pUnkInner) {
 		return E_UNEXPECTED;
 	}
 
 	CAutoLock cAutoLock(this);
 
-	CComPtr<IBaseFilter> pBF = GetFilterFromPin(pPinIn);
-	CLSID clsid = GetCLSID(pBF);
+	const CComPtr<IBaseFilter> pBF{ GetFilterFromPin(pPinIn) };
+	const CLSID clsid{ GetCLSID(pBF) };
 
 	// TODO: GetUpStreamFilter goes up on the first input pin only
-	for (CComPtr<IBaseFilter> pBFUS = GetFilterFromPin(pPinOut); pBFUS; pBFUS = GetUpStreamFilter(pBFUS)) {
+	for (CComPtr<IBaseFilter> pBFUS{ GetFilterFromPin(pPinOut) }; pBFUS; pBFUS = GetUpStreamFilter(pBFUS)) {
 		if (pBFUS == pBF) {
 			return VFW_E_CIRCULAR_GRAPH;
 		}
-		if (clsid!=CLSID_Proxy && GetCLSID(pBFUS) == clsid) {
+		if ((clsid!=CLSID_Proxy) && (GetCLSID(pBFUS) == clsid)) {
 			return VFW_E_CANNOT_CONNECT;
 		}
 	}
@@ -834,8 +828,7 @@ STDMETHODIMP CFGManager::ConnectDirect(IPin* pPinOut, IPin* pPinIn, const AM_MED
 	return CComQIPtr<IFilterGraph2>(m_pUnkInner)->ConnectDirect(pPinOut, pPinIn, pmt);
 }
 
-STDMETHODIMP CFGManager::Reconnect(IPin* ppin)
-{
+[[nodiscard]] STDMETHODIMP CFGManager::Reconnect(IPin* const ppin){
 	if (!m_pUnkInner) {
 		return E_UNEXPECTED;
 	}
@@ -845,8 +838,7 @@ STDMETHODIMP CFGManager::Reconnect(IPin* ppin)
 	return CComQIPtr<IFilterGraph2>(m_pUnkInner)->Reconnect(ppin);
 }
 
-STDMETHODIMP CFGManager::Disconnect(IPin* ppin)
-{
+[[nodiscard]] STDMETHODIMP CFGManager::Disconnect(IPin* const ppin){
 	if (!m_pUnkInner) {
 		return E_UNEXPECTED;
 	}
@@ -856,8 +848,7 @@ STDMETHODIMP CFGManager::Disconnect(IPin* ppin)
 	return CComQIPtr<IFilterGraph2>(m_pUnkInner)->Disconnect(ppin);
 }
 
-STDMETHODIMP CFGManager::SetDefaultSyncSource()
-{
+[[nodiscard]] STDMETHODIMP CFGManager::SetDefaultSyncSource() {
 	if (!m_pUnkInner) {
 		return E_UNEXPECTED;
 	}
@@ -869,26 +860,24 @@ STDMETHODIMP CFGManager::SetDefaultSyncSource()
 
 // IGraphBuilder
 
-STDMETHODIMP CFGManager::Connect(IPin* pPinOut, IPin* pPinIn)
-{
+[[nodiscard]] STDMETHODIMP CFGManager::Connect(IPin* const pPinOut, IPin* const pPinIn){
 	return ConnectInternal(pPinOut, pPinIn, true);
 }
 
-HRESULT CFGManager::ConnectInternal(IPin* pPinOut, IPin* pPinIn, bool bContinueRender)
-{
+[[nodiscard]] HRESULT CFGManager::ConnectInternal(IPin* const pPinOut, IPin* const pPinIn, const bool bContinueRender){
 	CAutoLock cAutoLock(this);
 
 	CheckPointer(pPinOut, E_POINTER);
 
 	HRESULT hr;
 
-	if (S_OK != IsPinDirection(pPinOut, PINDIR_OUTPUT)
-			|| pPinIn && S_OK != IsPinDirection(pPinIn, PINDIR_INPUT)) {
+	if ((S_OK != IsPinDirection(pPinOut, PINDIR_OUTPUT))
+			|| (pPinIn && (S_OK != IsPinDirection(pPinIn, PINDIR_INPUT)))) {
 		return VFW_E_INVALID_DIRECTION;
 	}
 
-	if (S_OK == IsPinConnected(pPinOut)
-			|| pPinIn && S_OK == IsPinConnected(pPinIn)) {
+	if ((S_OK == IsPinConnected(pPinOut))
+			|| (pPinIn && (S_OK == IsPinConnected(pPinIn)))) {
 		return VFW_E_ALREADY_CONNECTED;
 	}
 
@@ -896,20 +885,20 @@ HRESULT CFGManager::ConnectInternal(IPin* pPinOut, IPin* pPinIn, bool bContinueR
 		// skip Audio output Pin for preview mode;
 		if (m_bIsPreview) {
 			// Allow only video
-			if (pmt->majortype == MEDIATYPE_Audio
-				|| pmt->majortype == MEDIATYPE_AUXLine21Data
-				|| pmt->majortype == MEDIATYPE_Midi
+			if ((pmt->majortype == MEDIATYPE_Audio)
+				|| (pmt->majortype == MEDIATYPE_AUXLine21Data)
+				|| (pmt->majortype == MEDIATYPE_Midi)
 				|| CMediaTypeEx(*pmt).ValidateSubtitle()) {
 				return S_FALSE;
 			}
 			// DVD
-			if (pmt->majortype == MEDIATYPE_DVD_ENCRYPTED_PACK && pmt->subtype != MEDIASUBTYPE_MPEG2_VIDEO) {
+			if ((pmt->majortype == MEDIATYPE_DVD_ENCRYPTED_PACK) && (pmt->subtype != MEDIASUBTYPE_MPEG2_VIDEO)) {
 				return S_FALSE;
 			}
 		}
 
 		// DVR-MS Caption (WTV Subtitle)/MPEG2_SECTIONS pin - disable
-		if (pmt->majortype == MEDIATYPE_MSTVCaption || pmt->majortype == MEDIATYPE_MPEG2_SECTIONS) {
+		if ((pmt->majortype == MEDIATYPE_MSTVCaption) || (pmt->majortype == MEDIATYPE_MPEG2_SECTIONS)) {
 			return S_FALSE;
 		}
 
@@ -918,15 +907,15 @@ HRESULT CFGManager::ConnectInternal(IPin* pPinOut, IPin* pPinIn, bool bContinueR
 		}
 
 		if (m_bOnlyAudio
-				&& pmt->majortype != MEDIATYPE_Audio
-				&& pmt->majortype != MEDIATYPE_Stream
+				&& (pmt->majortype != MEDIATYPE_Audio)
+				&& (pmt->majortype != MEDIATYPE_Stream)
 				&& !CMediaTypeEx(*pmt).ValidateSubtitle()) {
 			return S_FALSE;
 		}
 	}
 	EndEnumMediaTypes(pmt)
 
-	bool fDeadEnd = true;
+	bool fDeadEnd{ true };
 
 	if (pPinIn) {
 		// 1. Try a direct connection between the filters, with no intermediate filters
@@ -937,7 +926,7 @@ HRESULT CFGManager::ConnectInternal(IPin* pPinOut, IPin* pPinIn, bool bContinueR
 	} else {
 		// 1. Use IStreamBuilder
 
-		if (CComQIPtr<IStreamBuilder> pSB = pPinOut) {
+		if (CComQIPtr<IStreamBuilder> pSB{ pPinOut }) {
 			if (SUCCEEDED(hr = pSB->Render(pPinOut, this))) {
 				return hr;
 			}
@@ -948,9 +937,9 @@ HRESULT CFGManager::ConnectInternal(IPin* pPinOut, IPin* pPinIn, bool bContinueR
 
 	// 2. Try cached filters
 
-	if (CComQIPtr<IGraphConfig> pGC = (IGraphBuilder2*)this) {
+	if (CComQIPtr<IGraphConfig> pGC{ reinterpret_cast<IGraphBuilder2*>(const_cast<void*>(static_cast<const void*>(this))) }) {
 		BeginEnumCachedFilters(pGC, pEF, pBF) {
-			if (pPinIn && GetFilterFromPin(pPinIn) == pBF) {
+			if (pPinIn && (GetFilterFromPin(pPinIn) == pBF)) {
 				continue;
 			}
 
@@ -979,14 +968,14 @@ HRESULT CFGManager::ConnectInternal(IPin* pPinOut, IPin* pPinIn, bool bContinueR
 		std::list<CComQIPtr<IBaseFilter>> pBFs;
 
 		BeginEnumFilters(this, pEF, pBF) {
-			if (pPinIn && GetFilterFromPin(pPinIn) == pBF
-					|| GetFilterFromPin(pPinOut) == pBF) {
+			if ((pPinIn && (GetFilterFromPin(pPinIn) == pBF))
+					|| (GetFilterFromPin(pPinOut) == pBF)) {
 				continue;
 			}
 
 			// HACK: ffdshow - audio capture filter
-			if (GetCLSID(pPinOut) == GUIDFromCString(L"{04FE9017-F873-410E-871E-AB91661A4EF7}")
-					&& GetCLSID(pBF) == GUIDFromCString(L"{E30629D2-27E5-11CE-875D-00608CB78066}")) {
+			if ((GetCLSID(pPinOut) == GUIDFromCString(L"{04FE9017-F873-410E-871E-AB91661A4EF7}"))
+					&& (GetCLSID(pBF) == GUIDFromCString(L"{E30629D2-27E5-11CE-875D-00608CB78066}"))) {
 				continue;
 			}
 
@@ -1018,35 +1007,35 @@ HRESULT CFGManager::ConnectInternal(IPin* pPinOut, IPin* pPinIn, bool bContinueR
 		ExtractMediaTypes(pPinOut, types);
 
 		for (const auto& pFGF : m_transform) {
-			if (pFGF->GetMerit() < MERIT64_DO_USE || pFGF->CheckTypes(types, false)) {
+			if ((pFGF->GetMerit() < MERIT64_DO_USE) || (pFGF->CheckTypes(types, false))) {
 				fl.Insert(pFGF, 0, pFGF->CheckTypes(types, true), false);
 			}
 		}
 
 		for (const auto& pFGF : m_override) {
-			if (pFGF->GetMerit() < MERIT64_DO_USE || pFGF->CheckTypes(types, false)) {
+			if ((pFGF->GetMerit() < MERIT64_DO_USE) || (pFGF->CheckTypes(types, false))) {
 				fl.Insert(pFGF, 0, pFGF->CheckTypes(types, true), false);
 			}
 		}
 
 		CComPtr<IEnumMoniker> pEM;
 		if (!types.empty()
-				&& SUCCEEDED(m_pFM->EnumMatchingFilters(
+				&& (SUCCEEDED(m_pFM->EnumMatchingFilters(
 								 &pEM, 0, FALSE, MERIT_DO_NOT_USE+1,
 								 TRUE, types.size()/2, types.data(), nullptr, nullptr, FALSE,
-								 !!pPinIn, 0, nullptr, nullptr, nullptr))) {
+								 !!pPinIn, 0, nullptr, nullptr, nullptr)))) {
 			for (CComPtr<IMoniker> pMoniker; S_OK == pEM->Next(1, &pMoniker, nullptr); pMoniker = nullptr) {
-				CFGFilterRegistry* pFGF = DNew CFGFilterRegistry(pMoniker);
+				CFGFilterRegistry* const pFGF{ DNew CFGFilterRegistry(pMoniker) };
 				fl.Insert(pFGF, 0, pFGF->CheckTypes(types, true));
 			}
 		}
 
 		// let's check whether the madVR allocator presenter is in our list
 		// it should be if madVR is selected as the video renderer
-		CFGFilter* pMadVRAllocatorPresenter = nullptr;
+		CFGFilter* pMadVRAllocatorPresenter{ nullptr };
 
-		for (unsigned pos = 0, fltnum = fl.GetSortedSize(); pos < fltnum; pos++) {
-			CFGFilter* pFGF = fl.GetFilter(pos);
+		for (unsigned pos{ 0U }, fltnum{ fl.GetSortedSize() }; pos < fltnum; ++pos) {
+			CFGFilter* const pFGF{ fl.GetFilter(pos) };
 			if (pFGF->GetCLSID() == CLSID_madVRAllocatorPresenter) {
 				// found it!
 				pMadVRAllocatorPresenter = pFGF;
@@ -1054,12 +1043,12 @@ HRESULT CFGManager::ConnectInternal(IPin* pPinOut, IPin* pPinIn, bool bContinueR
 			}
 		}
 
-		for (unsigned pos = 0, fltnum = fl.GetSortedSize(); pos < fltnum; pos++) {
-			CFGFilter* pFGF = fl.GetFilter(pos);
+		for (unsigned pos{ 0U }, fltnum{ fl.GetSortedSize() }; pos < fltnum; ++pos) {
+			CFGFilter* pFGF{ fl.GetFilter(pos) };
 
 			// Checks if any Video Renderer is already in the graph to avoid trying to connect a second instance
 			if (IsVideoRenderer(pFGF->GetCLSID())) {
-				CString fname = pFGF->GetName();
+				const CString fname{ pFGF->GetName() };
 				if (!fname.IsEmpty()) {
 					CComPtr<IBaseFilter> pBFVR;
 					if (SUCCEEDED(FindFilterByName(fname, &pBFVR)) && pBFVR) {
@@ -1083,7 +1072,7 @@ HRESULT CFGManager::ConnectInternal(IPin* pPinOut, IPin* pPinIn, bool bContinueR
 			hr = pFGF->Create(&pBF, pUnks);
 			if (FAILED(hr)) {
 				// Check if selected video renderer fails to load
-				CLSID filter = pFGF->GetCLSID();
+				CLSID filter{ pFGF->GetCLSID() };
 				if (IsVideoRenderer(filter)) {
 					if (filter == CLSID_EVRAllocatorPresenter) {
 						if (IDYES == AfxMessageBox(
@@ -1118,21 +1107,21 @@ HRESULT CFGManager::ConnectInternal(IPin* pPinOut, IPin* pPinIn, bool bContinueR
 				continue;
 			}
 
-			auto hookDirectXVideoDecoderService = [](CComQIPtr<IMFGetService> pMFGS) {
+			auto hookDirectXVideoDecoderService { [](CComQIPtr<IMFGetService> pMFGS) {
 				CComPtr<IDirectXVideoDecoderService> pDecoderService;
 				CComPtr<IDirect3DDeviceManager9>     pDeviceManager;
-				HANDLE                               hDevice = INVALID_HANDLE_VALUE;
+				HANDLE                               hDevice{ INVALID_HANDLE_VALUE };
 
-				if (SUCCEEDED(pMFGS->GetService(MR_VIDEO_ACCELERATION_SERVICE, IID_PPV_ARGS(&pDeviceManager)))
-						&& SUCCEEDED(pDeviceManager->OpenDeviceHandle(&hDevice))
-						&& SUCCEEDED(pDeviceManager->GetVideoService(hDevice, IID_PPV_ARGS(&pDecoderService)))) {
+				if ((SUCCEEDED(pMFGS->GetService(MR_VIDEO_ACCELERATION_SERVICE, IID_PPV_ARGS(&pDeviceManager))))
+						&& (SUCCEEDED(pDeviceManager->OpenDeviceHandle(&hDevice)))
+						&& (SUCCEEDED(pDeviceManager->GetVideoService(hDevice, IID_PPV_ARGS(&pDecoderService))))) {
 					HookDirectXVideoDecoderService(pDecoderService);
 					pDeviceManager->CloseDeviceHandle(hDevice);
 				}
-			};
+			}};
 
 			if (!m_bIsPreview && !pMadVRAllocatorPresenter) {
-				if (CComQIPtr<IMFGetService> pMFGS = pBF.p) {
+				if (CComQIPtr<IMFGetService> pMFGS{ pBF.p }) {
 					// hook IDirectXVideoDecoderService to get DXVA status & logging;
 					// why before ConnectFilterDirect() - some decoder, like ArcSoft & Cyberlink, init DXVA2 decoder while connect to the renderer ...
 					// madVR crash on call ::GetService() before connect
@@ -1157,29 +1146,29 @@ HRESULT CFGManager::ConnectInternal(IPin* pPinOut, IPin* pPinIn, bool bContinueR
 					// maybe the application should do this...
 
 					for (auto& pUnk : pUnks) {
-						if (CComQIPtr<IMixerPinConfig, &IID_IMixerPinConfig> pMPC = pUnk.p) {
+						if (CComQIPtr<IMixerPinConfig, &IID_IMixerPinConfig> pMPC{ pUnk.p }) {
 							pMPC->SetAspectRatioMode(AM_ARMODE_STRETCHED);
 						}
 					}
 
-					if (CComQIPtr<IVMRAspectRatioControl> pARC = pBF.p) {
+					if (CComQIPtr<IVMRAspectRatioControl> pARC{ pBF.p }) {
 						pARC->SetAspectRatioMode(VMR_ARMODE_NONE);
 					}
 
-					if (CComQIPtr<IVMRAspectRatioControl9> pARC = pBF.p) {
+					if (CComQIPtr<IVMRAspectRatioControl9> pARC{ pBF.p }) {
 						pARC->SetAspectRatioMode(VMR_ARMODE_NONE);
 					}
 
-					if (CComQIPtr<IVMRMixerControl9> pVMRMC9 = pBF.p) {
+					if (CComQIPtr<IVMRMixerControl9> pVMRMC9{ pBF.p }) {
 						m_pUnks.emplace_back(pVMRMC9);
 					}
 
-					CComQIPtr<IMFVideoMixerBitmap> pMFVMB = pBF.p; // get custom EVR-CP or EVR-Sync interface
+					CComQIPtr<IMFVideoMixerBitmap> pMFVMB{ pBF.p }; // get custom EVR-CP or EVR-Sync interface
 					if (pMFVMB) {
 						m_pUnks.emplace_back(pMFVMB);
 					}
 
-					if (CComQIPtr<IMFGetService> pMFGS = pBF.p) {
+					if (CComQIPtr<IMFGetService> pMFGS{ pBF.p }) {
 						CComPtr<IMFVideoDisplayControl>	pMFVDC;
 						CComPtr<IMFVideoProcessor>		pMFVP;
 
@@ -1187,7 +1176,7 @@ HRESULT CFGManager::ConnectInternal(IPin* pPinOut, IPin* pPinIn, bool bContinueR
 							m_pUnks.emplace_back(pMFVDC);
 						}
 
-						if (!pMFVMB && SUCCEEDED(pMFGS->GetService(MR_VIDEO_MIXER_SERVICE, IID_PPV_ARGS(&pMFVMB)))) {
+						if (!pMFVMB && (SUCCEEDED(pMFGS->GetService(MR_VIDEO_MIXER_SERVICE, IID_PPV_ARGS(&pMFVMB))))) {
 							m_pUnks.emplace_back(pMFVMB);
 						}
 
@@ -1217,17 +1206,17 @@ HRESULT CFGManager::ConnectInternal(IPin* pPinOut, IPin* pPinIn, bool bContinueR
 	}
 
 	if (fDeadEnd) {
-		auto psde = std::make_unique<CStreamDeadEnd>();
+		auto psde{ std::make_unique<CStreamDeadEnd>() };
 		psde->insert(psde->end(), m_streampath.begin(), m_streampath.end());
-		int skip = 0;
+		int skip{ 0 };
 		BeginEnumMediaTypes(pPinOut, pEM, pmt) {
-			if (pmt->majortype == MEDIATYPE_Stream && pmt->subtype == MEDIASUBTYPE_NULL) {
-				skip++;
+			if ((pmt->majortype == MEDIATYPE_Stream) && (pmt->subtype == MEDIASUBTYPE_NULL)) {
+				++skip;
 			}
 			psde->mts.emplace_back(*pmt);
 		}
 		EndEnumMediaTypes(pmt)
-		if (skip < (int)psde->mts.size()) {
+		if (skip < static_cast<int>(psde->mts.size())) {
 			m_deadends.emplace_back(std::move(psde));
 		}
 	}
@@ -1235,16 +1224,14 @@ HRESULT CFGManager::ConnectInternal(IPin* pPinOut, IPin* pPinIn, bool bContinueR
 	return pPinIn ? VFW_E_CANNOT_CONNECT : VFW_E_CANNOT_RENDER;
 }
 
-STDMETHODIMP CFGManager::Render(IPin* pPinOut)
-{
+[[nodiscard]] STDMETHODIMP CFGManager::Render(IPin* const pPinOut){
 	CAutoLock cAutoLock(this);
 
 	return RenderEx(pPinOut, 0, nullptr);
 }
 
-STDMETHODIMP CFGManager::RenderFile(LPCWSTR lpcwstrFileName, LPCWSTR lpcwstrPlayList)
-{
-	DLog(L"CFGManager::RenderFile() on thread: %u", GetCurrentThreadId());
+[[nodiscard]] STDMETHODIMP CFGManager::RenderFile(const LPCWSTR lpcwstrFileName, [[maybe_unused]] const LPCWSTR lpcwstrPlayList) {
+	DLog(L"CFGManager::RenderFile() on thread: %u", ::GetCurrentThreadId());
 
 	std::unique_lock<std::mutex> lock(m_mutexRender);
 
@@ -1272,8 +1259,8 @@ STDMETHODIMP CFGManager::RenderFile(LPCWSTR lpcwstrFileName, LPCWSTR lpcwstrPlay
 
 	hr = VFW_E_CANNOT_RENDER;
 
-	for (unsigned pos = 0, fltnum = fl.GetSortedSize(); pos < fltnum; pos++) {
-		CFGFilter* pFGF = fl.GetFilter(pos);
+	for (unsigned pos{ 0U }, fltnum{ fl.GetSortedSize() }; pos < fltnum; ++pos) {
+		CFGFilter* const pFGF{ fl.GetFilter(pos) };
 		CComPtr<IBaseFilter> pBF;
 
 		if (SUCCEEDED(hr = AddSourceFilterInternal(pFGF, lpcwstrFileName, pFGF->GetName(), &pBF))) {
@@ -1307,8 +1294,7 @@ STDMETHODIMP CFGManager::RenderFile(LPCWSTR lpcwstrFileName, LPCWSTR lpcwstrPlay
 	return hr;
 }
 
-STDMETHODIMP CFGManager::AddSourceFilter(LPCWSTR lpcwstrFileName, LPCWSTR lpcwstrFilterName, IBaseFilter** ppFilter)
-{
+[[nodiscard]] STDMETHODIMP CFGManager::AddSourceFilter(const LPCWSTR lpcwstrFileName, const LPCWSTR lpcwstrFilterName, IBaseFilter** const ppFilter){
 	CAutoLock cAutoLock(this);
 
 	HRESULT hr;
@@ -1318,8 +1304,8 @@ STDMETHODIMP CFGManager::AddSourceFilter(LPCWSTR lpcwstrFileName, LPCWSTR lpcwst
 		return hr;
 	}
 
-	for (unsigned pos = 0, fltnum = fl.GetSortedSize(); pos < fltnum; pos++) {
-		CFGFilter* pFGF = fl.GetFilter(pos);
+	for (unsigned pos{ 0U }, fltnum{ fl.GetSortedSize() }; pos < fltnum; ++pos) {
+		CFGFilter* const pFGF{ fl.GetFilter(pos) };
 		if (SUCCEEDED(hr = AddSourceFilterInternal(pFGF, lpcwstrFileName, lpcwstrFilterName, ppFilter))) {
 			return hr;
 		}
@@ -1328,8 +1314,7 @@ STDMETHODIMP CFGManager::AddSourceFilter(LPCWSTR lpcwstrFileName, LPCWSTR lpcwst
 	return VFW_E_CANNOT_LOAD_SOURCE_FILTER;
 }
 
-STDMETHODIMP CFGManager::SetLogFile(DWORD_PTR hFile)
-{
+[[nodiscard]] STDMETHODIMP CFGManager::SetLogFile(const DWORD_PTR hFile) {
 	if (!m_pUnkInner) {
 		return E_UNEXPECTED;
 	}
@@ -1339,8 +1324,7 @@ STDMETHODIMP CFGManager::SetLogFile(DWORD_PTR hFile)
 	return CComQIPtr<IFilterGraph2>(m_pUnkInner)->SetLogFile(hFile);
 }
 
-STDMETHODIMP CFGManager::Abort()
-{
+[[nodiscard]] STDMETHODIMP CFGManager::Abort() {
 	DLog("CFGManager::Abort()");
 
 	if (!m_pUnkInner) {
@@ -1355,8 +1339,7 @@ STDMETHODIMP CFGManager::Abort()
 	return CComQIPtr<IFilterGraph2>(m_pUnkInner)->Abort();
 }
 
-STDMETHODIMP CFGManager::ShouldOperationContinue()
-{
+[[nodiscard]] STDMETHODIMP CFGManager::ShouldOperationContinue() {
 	if (!m_pUnkInner) {
 		return E_UNEXPECTED;
 	}
@@ -1368,8 +1351,7 @@ STDMETHODIMP CFGManager::ShouldOperationContinue()
 
 // IFilterGraph2
 
-STDMETHODIMP CFGManager::AddSourceFilterForMoniker(IMoniker* pMoniker, IBindCtx* pCtx, LPCWSTR lpcwstrFilterName, IBaseFilter** ppFilter)
-{
+[[nodiscard]] STDMETHODIMP CFGManager::AddSourceFilterForMoniker(IMoniker* const pMoniker, IBindCtx* const pCtx, const LPCWSTR lpcwstrFilterName, IBaseFilter** const ppFilter){
 	if (!m_pUnkInner) {
 		return E_UNEXPECTED;
 	}
@@ -1379,8 +1361,7 @@ STDMETHODIMP CFGManager::AddSourceFilterForMoniker(IMoniker* pMoniker, IBindCtx*
 	return CComQIPtr<IFilterGraph2>(m_pUnkInner)->AddSourceFilterForMoniker(pMoniker, pCtx, lpcwstrFilterName, ppFilter);
 }
 
-STDMETHODIMP CFGManager::ReconnectEx(IPin* ppin, const AM_MEDIA_TYPE* pmt)
-{
+[[nodiscard]] STDMETHODIMP CFGManager::ReconnectEx(IPin* const ppin, const AM_MEDIA_TYPE* const pmt){
 	if (!m_pUnkInner) {
 		return E_UNEXPECTED;
 	}
@@ -1390,14 +1371,13 @@ STDMETHODIMP CFGManager::ReconnectEx(IPin* ppin, const AM_MEDIA_TYPE* pmt)
 	return CComQIPtr<IFilterGraph2>(m_pUnkInner)->ReconnectEx(ppin, pmt);
 }
 
-STDMETHODIMP CFGManager::RenderEx(IPin* pPinOut, DWORD dwFlags, DWORD* pvContext)
-{
+[[nodiscard]] STDMETHODIMP CFGManager::RenderEx(IPin* const pPinOut, const DWORD dwFlags, DWORD* const pvContext){
 	CAutoLock cAutoLock(this);
 
 	m_streampath.clear();
 	m_deadends.clear();
 
-	if (!pPinOut || dwFlags > AM_RENDEREX_RENDERTOEXISTINGRENDERERS || pvContext) {
+	if (!pPinOut || (dwFlags > AM_RENDEREX_RENDERTOEXISTINGRENDERERS) || pvContext) {
 		return E_INVALIDARG;
 	}
 
@@ -1405,15 +1385,15 @@ STDMETHODIMP CFGManager::RenderEx(IPin* pPinOut, DWORD dwFlags, DWORD* pvContext
 		std::list<CComQIPtr<IBaseFilter>> pBFs;
 
 		BeginEnumFilters(this, pEF, pBF) {
-			if (CComQIPtr<IAMFilterMiscFlags> pAMMF = pBF.p) {
+			if (CComQIPtr<IAMFilterMiscFlags> pAMMF{ pBF.p }) {
 				if (pAMMF->GetMiscFlags() & AM_FILTER_MISC_FLAGS_IS_RENDERER) {
 					pBFs.emplace_back(pBF);
 				}
 			} else {
 				BeginEnumPins(pBF, pEP, pPin) {
 					CComPtr<IPin> pPinIn;
-					DWORD size = 1;
-					if (SUCCEEDED(pPin->QueryInternalConnections(&pPinIn, &size)) && size == 0) {
+					DWORD size{ 1U };
+					if ((SUCCEEDED(pPin->QueryInternalConnections(&pPinIn, &size))) && (size == 0)) {
 						pBFs.emplace_back(pBF);
 						break;
 					}
@@ -1424,7 +1404,7 @@ STDMETHODIMP CFGManager::RenderEx(IPin* pPinOut, DWORD dwFlags, DWORD* pvContext
 		EndEnumFilters;
 
 		while (pBFs.size()) {
-			HRESULT hr = ConnectFilter(pPinOut, pBFs.front());
+			const HRESULT hr{ static_cast<HRESULT>(ConnectFilter(pPinOut, pBFs.front())) };
 			pBFs.pop_front();
 			if (SUCCEEDED(hr)) {
 				return hr;
@@ -1434,13 +1414,12 @@ STDMETHODIMP CFGManager::RenderEx(IPin* pPinOut, DWORD dwFlags, DWORD* pvContext
 		return VFW_E_CANNOT_RENDER;
 	}
 
-	return Connect(pPinOut, (IPin*)nullptr);
+	return Connect(pPinOut, nullptr);
 }
 
 // IGraphBuilder2
 
-STDMETHODIMP CFGManager::IsPinDirection(IPin* pPin, PIN_DIRECTION dir1)
-{
+[[nodiscard]] STDMETHODIMP CFGManager::IsPinDirection(IPin* const pPin, const PIN_DIRECTION dir1){
 	CAutoLock cAutoLock(this);
 
 	CheckPointer(pPin, E_POINTER);
@@ -1453,8 +1432,7 @@ STDMETHODIMP CFGManager::IsPinDirection(IPin* pPin, PIN_DIRECTION dir1)
 	return dir1 == dir2 ? S_OK : S_FALSE;
 }
 
-STDMETHODIMP CFGManager::IsPinConnected(IPin* pPin)
-{
+[[nodiscard]] STDMETHODIMP CFGManager::IsPinConnected(IPin* const pPin){
 	CAutoLock cAutoLock(this);
 
 	CheckPointer(pPin, E_POINTER);
@@ -1463,8 +1441,7 @@ STDMETHODIMP CFGManager::IsPinConnected(IPin* pPin)
 	return SUCCEEDED(pPin->ConnectedTo(&pPinTo)) && pPinTo ? S_OK : S_FALSE;
 }
 
-static bool FindMT(IPin* pPin, const GUID majortype)
-{
+[[nodiscard]] static bool FindMT(IPin* const pPin, const GUID majortype){
 	BeginEnumMediaTypes(pPin, pEM, pmt) {
 		if (pmt->majortype == majortype) {
 			return true;
@@ -1475,9 +1452,8 @@ static bool FindMT(IPin* pPin, const GUID majortype)
 	return false;
 }
 
-HRESULT CFGManager::ConnectFilterDirect(IPin* pPinOut, CFGFilter* pFGF)
-{
-	HRESULT hr = S_OK;
+[[nodiscard]] HRESULT CFGManager::ConnectFilterDirect(IPin* const pPinOut, CFGFilter* const pFGF){
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 	CComPtr<IBaseFilter> pBF;
 	std::list<CComQIPtr<IUnknown, &IID_IUnknown>> pUnks;
@@ -1501,28 +1477,27 @@ HRESULT CFGManager::ConnectFilterDirect(IPin* pPinOut, CFGFilter* pFGF)
 	return hr;
 }
 
-STDMETHODIMP CFGManager::ConnectFilter(IBaseFilter* pBF, IPin* pPinIn)
-{
+[[nodiscard]] STDMETHODIMP CFGManager::ConnectFilter(IBaseFilter* const pBF, IPin* const pPinIn){
 	CAutoLock cAutoLock(this);
 
 	CheckPointer(pBF, E_POINTER);
 
-	if (pPinIn && S_OK != IsPinDirection(pPinIn, PINDIR_INPUT)) {
+	if (pPinIn && (S_OK != IsPinDirection(pPinIn, PINDIR_INPUT))) {
 		return VFW_E_INVALID_DIRECTION;
 	}
 
-	int nTotal = 0, nRendered = 0;
+	int nTotal{ 0 }, nRendered{ 0 };
 
-	CAppSettings& s = AfxGetAppSettings();
-	const CRenderersSettings& rs = s.m_VRSettings;
+	CAppSettings& s{ AfxGetAppSettings() };
+	const CRenderersSettings& rs{ s.m_VRSettings };
 
 	BeginEnumPins(pBF, pEP, pPin) {
-		if (S_OK == IsPinDirection(pPin, PINDIR_OUTPUT) && S_OK != IsPinConnected(pPin)) {
+		if ((S_OK == IsPinDirection(pPin, PINDIR_OUTPUT)) && (S_OK != IsPinConnected(pPin))) {
 
 			if (GetPinName(pPin)[0] == '~') {
-				if (rs.iVideoRenderer != VIDRNDT_EVR_CP
-					&& rs.iVideoRenderer != VIDRNDT_EVR
-					&& rs.iVideoRenderer != VIDRNDT_SYNC) {
+				if ((rs.iVideoRenderer != VIDRNDT_EVR_CP)
+					&& (rs.iVideoRenderer != VIDRNDT_EVR)
+					&& (rs.iVideoRenderer != VIDRNDT_SYNC)) {
 					continue;
 				}
 				if (FindMT(pPin, MEDIATYPE_AUXLine21Data)) {
@@ -1530,13 +1505,13 @@ STDMETHODIMP CFGManager::ConnectFilter(IBaseFilter* pBF, IPin* pPinIn)
 					pBF->GetClassID(&clsid);
 
 					// Disable MEDIATYPE_AUXLine21Data - prevent connect Line 21 Decoder
-					if (clsid == CLSID_NvidiaVideoDecoder || clsid == CLSID_SonicCinemasterVideoDecoder) {
+					if ((clsid == CLSID_NvidiaVideoDecoder) || (clsid == CLSID_SonicCinemasterVideoDecoder)) {
 						continue;
 					}
 
 					// HACK: block any Line21 connections, if Line 21 Decoder is blocked
 					// TODO: understand why lock in the filter does not work
-					bool bBlockLine21Decoder2 = false;
+					bool bBlockLine21Decoder2{ false };
 					for (const auto& pFGF : m_override) {
 						if (pFGF->GetCLSID() == CLSID_Line21Decoder2) {
 							if (pFGF->GetMerit() == MERIT64_DO_NOT_USE) {
@@ -1552,14 +1527,14 @@ STDMETHODIMP CFGManager::ConnectFilter(IBaseFilter* pBF, IPin* pPinIn)
 			}
 
 			m_streampath.Append(pBF, pPin);
-			HRESULT hr = S_OK;
+			HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
-			BOOL bInfPinTeeConnected = FALSE;
-			if (m_AudioRenderers.size() == 2) {
-				if (CComQIPtr<IAudioSwitcherFilter> pASF = pBF) {
+			BOOL bInfPinTeeConnected{ static_cast<BOOL>(FALSE) };
+			if (m_AudioRenderers.size() == 2U) {
+				if (CComQIPtr<IAudioSwitcherFilter> pASF{ pBF }) {
 					BeginEnumMediaTypes(pPin, pEM, pmt) {
 						// Find the Audio out pin
-						if (pmt->majortype == MEDIATYPE_Audio && pPinIn == nullptr) {
+						if ((pmt->majortype == MEDIATYPE_Audio) && (pPinIn == nullptr)) {
 							// Add infinite Pin Tee Filter
 							CComPtr<IBaseFilter> pInfPinTee;
 							if (FAILED(pInfPinTee.CoCreateInstance(CLSID_InfTee))) {
@@ -1573,7 +1548,7 @@ STDMETHODIMP CFGManager::ConnectFilter(IBaseFilter* pBF, IPin* pPinIn)
 								for (const auto& audioRenderer : m_AudioRenderers) {
 									IPin *infTeeFilterOutPin = GetFirstDisconnectedPin(pInfPinTee, PINDIR_OUTPUT);
 
-									BOOL bIsConnected = FALSE;
+									BOOL bIsConnected{ static_cast<BOOL>(FALSE) };
 
 									if (audioRenderer.GetLength()) {
 
@@ -1610,10 +1585,10 @@ STDMETHODIMP CFGManager::ConnectFilter(IBaseFilter* pBF, IPin* pPinIn)
 
 										// connect to 'Default DirectSound Device'
 										CComPtr<IEnumMoniker> pEM;
-										GUID guids[] = {MEDIATYPE_Audio, MEDIASUBTYPE_NULL};
+										const std::array<GUID, 2U> guids{MEDIATYPE_Audio, MEDIASUBTYPE_NULL};
 
 										if (SUCCEEDED(m_pFM->EnumMatchingFilters(&pEM, 0, FALSE, MERIT_DO_NOT_USE+1,
-													  TRUE, 1, guids, nullptr, nullptr, TRUE, FALSE, 0, nullptr, nullptr, nullptr))) {
+													  TRUE, 1, guids.data(), nullptr, nullptr, TRUE, FALSE, 0, nullptr, nullptr, nullptr))) {
 											for (CComPtr<IMoniker> pMoniker; S_OK == pEM->Next(1, &pMoniker, nullptr); pMoniker = nullptr) {
 												CFGFilterRegistry f(pMoniker);
 
@@ -1648,17 +1623,17 @@ STDMETHODIMP CFGManager::ConnectFilter(IBaseFilter* pBF, IPin* pPinIn)
 			}
 
 			if (SUCCEEDED(hr)) {
-				for (ptrdiff_t i = m_deadends.size() - 1; i >= 0; i--) {
+				for (std::ptrdiff_t i{ static_cast<std::ptrdiff_t>(m_deadends.size() - 1) }; i >= 0; --i) {
 					if (m_deadends[i]->Compare(m_streampath)) {
-						auto it = m_deadends.begin();
+						auto it{ m_deadends.begin() };
 						std::advance(it, i);
 						m_deadends.erase(it);
 					}
 				}
-				nRendered++;
+				++nRendered;
 			}
 
-			nTotal++;
+			++nTotal;
 
 			m_streampath.pop_back();
 
@@ -1675,8 +1650,7 @@ STDMETHODIMP CFGManager::ConnectFilter(IBaseFilter* pBF, IPin* pPinIn)
 			VFW_E_CANNOT_RENDER;
 }
 
-STDMETHODIMP CFGManager::ConnectFilter(IPin* pPinOut, IBaseFilter* pBF)
-{
+[[nodiscard]] STDMETHODIMP CFGManager::ConnectFilter(IPin* const pPinOut, IBaseFilter* const pBF){
 	CAutoLock cAutoLock(this);
 
 	CheckPointer(pPinOut, E_POINTER);
@@ -1687,8 +1661,8 @@ STDMETHODIMP CFGManager::ConnectFilter(IPin* pPinOut, IBaseFilter* pBF)
 	}
 
 	BeginEnumPins(pBF, pEP, pPin) {
-		if (S_OK == IsPinDirection(pPin, PINDIR_INPUT) && S_OK != IsPinConnected(pPin)) {
-			HRESULT hr = Connect(pPinOut, pPin);
+		if ((S_OK == IsPinDirection(pPin, PINDIR_INPUT)) && (S_OK != IsPinConnected(pPin))) {
+			const HRESULT hr{ static_cast<HRESULT>(Connect(pPinOut, pPin)) };
 			if (SUCCEEDED(hr)) {
 				return hr;
 			}
@@ -1699,8 +1673,7 @@ STDMETHODIMP CFGManager::ConnectFilter(IPin* pPinOut, IBaseFilter* pBF)
 	return VFW_E_CANNOT_CONNECT;
 }
 
-STDMETHODIMP CFGManager::ConnectFilterDirect(IPin* pPinOut, IBaseFilter* pBF, const AM_MEDIA_TYPE* pmt)
-{
+[[nodiscard]] STDMETHODIMP CFGManager::ConnectFilterDirect(IPin* const pPinOut, IBaseFilter* const pBF, const AM_MEDIA_TYPE* const pmt){
 	CAutoLock cAutoLock(this);
 
 	CheckPointer(pPinOut, E_POINTER);
@@ -1711,18 +1684,18 @@ STDMETHODIMP CFGManager::ConnectFilterDirect(IPin* pPinOut, IBaseFilter* pBF, co
 	}
 
 	BeginEnumPins(pBF, pEP, pPin) {
-		if (S_OK == IsPinDirection(pPin, PINDIR_INPUT) && S_OK != IsPinConnected(pPin)) {
+		if ((S_OK == IsPinDirection(pPin, PINDIR_INPUT)) && (S_OK != IsPinConnected(pPin))) {
 
 			CLSID clsid;
 			pBF->GetClassID(&clsid);
 			// Disable Line21 Decoder when not in DVD playback mode
-			if (clsid == CLSID_Line21Decoder || clsid == CLSID_Line21Decoder2) {
+			if ((clsid == CLSID_Line21Decoder) || (clsid == CLSID_Line21Decoder2)) {
 				if (!FindFilter(CLSID_DVDNavigator, this)) {
 					continue;
 				}
 			}
 
-			HRESULT hr = ConnectDirect(pPinOut, pPin, pmt);
+			const HRESULT hr{ static_cast<HRESULT>(ConnectDirect(pPinOut, pPin, pmt)) };
 			if (SUCCEEDED(hr)) {
 				return hr;
 			}
@@ -1733,19 +1706,18 @@ STDMETHODIMP CFGManager::ConnectFilterDirect(IPin* pPinOut, IBaseFilter* pBF, co
 	return VFW_E_CANNOT_CONNECT;
 }
 
-STDMETHODIMP CFGManager::NukeDownstream(IUnknown* pUnk)
-{
+[[nodiscard]] STDMETHODIMP CFGManager::NukeDownstream(IUnknown* const pUnk) {
 	CAutoLock cAutoLock(this);
 
-	if (CComQIPtr<IBaseFilter> pBF = pUnk) {
+	if (CComQIPtr<IBaseFilter> pBF{ pUnk }) {
 		BeginEnumPins(pBF, pEP, pPin) {
 			NukeDownstream(pPin);
 		}
 		EndEnumPins;
-	} else if (CComQIPtr<IPin> pPin = pUnk) {
+	} else if (CComQIPtr<IPin> pPin{ pUnk }) {
 		CComPtr<IPin> pPinTo;
-		if (S_OK == IsPinDirection(pPin, PINDIR_OUTPUT)
-				&& SUCCEEDED(pPin->ConnectedTo(&pPinTo)) && pPinTo) {
+		if ((S_OK == IsPinDirection(pPin, PINDIR_OUTPUT))
+				&& (SUCCEEDED(pPin->ConnectedTo(&pPinTo))) && pPinTo) {
 			if (pBF = GetFilterFromPin(pPinTo)) {
 				if (GetCLSID(pBF) == CLSID_EnhancedVideoRenderer) {
 					// GetFilterFromPin() returns pointer to the Base EVR,
@@ -1768,13 +1740,12 @@ STDMETHODIMP CFGManager::NukeDownstream(IUnknown* pUnk)
 	return S_OK;
 }
 
-STDMETHODIMP CFGManager::FindInterface(REFIID iid, void** ppv, BOOL bRemove)
-{
+[[nodiscard]] STDMETHODIMP CFGManager::FindInterface(REFIID iid, void** const ppv, const BOOL bRemove){
 	CAutoLock cAutoLock(this);
 
 	CheckPointer(ppv, E_POINTER);
 
-	for (auto it = m_pUnks.cbegin(); it != m_pUnks.cend(); ++it) {
+	for (auto it{ m_pUnks.cbegin() }; it != m_pUnks.cend(); ++it) {
 		if (SUCCEEDED((*it)->QueryInterface(iid, ppv))) {
 			if (bRemove) {
 				m_pUnks.erase(it);
@@ -1786,8 +1757,7 @@ STDMETHODIMP CFGManager::FindInterface(REFIID iid, void** ppv, BOOL bRemove)
 	return E_NOINTERFACE;
 }
 
-STDMETHODIMP CFGManager::AddToROT()
-{
+[[nodiscard]] STDMETHODIMP CFGManager::AddToROT() {
 	CAutoLock cAutoLock(this);
 
 	HRESULT hr;
@@ -1798,18 +1768,17 @@ STDMETHODIMP CFGManager::AddToROT()
 
 	CComPtr<IRunningObjectTable> pROT;
 	CComPtr<IMoniker> pMoniker;
-	WCHAR wsz[256];
-	swprintf_s(wsz, std::size(wsz), L"FilterGraph %p pid %08x (MPC)", this, GetCurrentProcessId());
+	std::array<WCHAR, 256U> wsz{};
+	::swprintf_s(wsz.data(), std::size(wsz), L"FilterGraph %p pid %08x (MPC)", this, ::GetCurrentProcessId());
 	if (SUCCEEDED(hr = GetRunningObjectTable(0, &pROT))
-			&& SUCCEEDED(hr = CreateItemMoniker(L"!", wsz, &pMoniker))) {
-		hr = pROT->Register(ROTFLAGS_REGISTRATIONKEEPSALIVE, (IGraphBuilder2*)this, pMoniker, &m_dwRegister);
+			&& SUCCEEDED(hr = CreateItemMoniker(L"!", wsz.data(), &pMoniker))) {
+		hr = pROT->Register(ROTFLAGS_REGISTRATIONKEEPSALIVE, reinterpret_cast<IGraphBuilder2*>(const_cast<void*>(static_cast<const void*>(this))), pMoniker, &m_dwRegister);
 	}
 
 	return hr;
 }
 
-STDMETHODIMP CFGManager::RemoveFromROT()
-{
+[[nodiscard]] STDMETHODIMP CFGManager::RemoveFromROT() {
 	CAutoLock cAutoLock(this);
 
 	HRESULT hr;
@@ -1820,7 +1789,7 @@ STDMETHODIMP CFGManager::RemoveFromROT()
 
 	CComPtr<IRunningObjectTable> pROT;
 	if (SUCCEEDED(hr = GetRunningObjectTable(0, &pROT))
-			&& SUCCEEDED(hr = pROT->Revoke(m_dwRegister))) {
+			&& (SUCCEEDED(hr = pROT->Revoke(m_dwRegister)))) {
 		m_dwRegister = 0;
 	}
 
@@ -1829,25 +1798,25 @@ STDMETHODIMP CFGManager::RemoveFromROT()
 
 // IGraphBuilderDeadEnd
 
-STDMETHODIMP_(size_t) CFGManager::GetCount()
+[[nodiscard]] STDMETHODIMP_(std::size_t) CFGManager::GetCount()
 {
 	CAutoLock cAutoLock(this);
 
 	return m_deadends.size();
 }
 
-STDMETHODIMP CFGManager::GetDeadEnd(int iIndex, std::list<CStringW>& path, std::list<CMediaType>& mts)
+[[nodiscard]] STDMETHODIMP CFGManager::GetDeadEnd(const int iIndex, std::list<CStringW>& path, std::list<CMediaType>& mts)
 {
 	CAutoLock cAutoLock(this);
 
-	if (iIndex < 0 || iIndex >= (int)m_deadends.size()) {
+	if ((iIndex < 0) || (iIndex >= static_cast<int>(m_deadends.size()))) {
 		return E_FAIL;
 	}
 
 	path.clear();
 	mts.clear();
 
-	auto& deadend = *m_deadends[iIndex];
+	auto& deadend{ *m_deadends[iIndex] };
 
 	for (const auto& item : deadend) {
 		CStringW str;
@@ -1862,17 +1831,16 @@ STDMETHODIMP CFGManager::GetDeadEnd(int iIndex, std::list<CStringW>& path, std::
 
 // IGraphBuilderSub
 
-STDMETHODIMP CFGManager::RenderSubFile(LPCWSTR lpcwstrFileName)
-{
-	DLog(L"CFGManager::RenderSubFile() on thread: %u", GetCurrentThreadId());
+[[nodiscard]] STDMETHODIMP CFGManager::RenderSubFile(const LPCWSTR lpcwstrFileName) {
+	DLog(L"CFGManager::RenderSubFile() on thread: %u", ::GetCurrentThreadId());
 	CAutoLock cAutoLock(this);
 
-	HRESULT hr = VFW_E_CANNOT_RENDER;
+	HRESULT hr{ static_cast<HRESULT>(VFW_E_CANNOT_RENDER) };
 
 	m_bOnlySub = TRUE;
 
 	// support only .mks - use internal MatroskaSource
-	CFGFilter* pFG = DNew CFGFilterInternal<CMatroskaSourceFilter>();
+	CFGFilter* const pFG{ DNew CFGFilterInternal<CMatroskaSourceFilter>() };
 
 	CComPtr<IBaseFilter> pBF;
 	if (SUCCEEDED(hr = AddSourceFilterInternal(pFG, lpcwstrFileName, pFG->GetName(), &pBF))) {
@@ -1890,10 +1858,9 @@ STDMETHODIMP CFGManager::RenderSubFile(LPCWSTR lpcwstrFileName)
 
 // IGraphBuilderAudio
 
-STDMETHODIMP CFGManager::RenderAudioFile(LPCWSTR lpcwstrFileName)
-{
+[[nodiscard]] STDMETHODIMP CFGManager::RenderAudioFile(const LPCWSTR lpcwstrFileName) {
 	m_bOnlyAudio = TRUE;
-	HRESULT hr = RenderFile(lpcwstrFileName, nullptr);
+	const HRESULT hr{ static_cast<HRESULT>(RenderFile(lpcwstrFileName, nullptr)) };
 	m_bOnlyAudio = FALSE;
 
 	return hr;
@@ -1903,17 +1870,17 @@ STDMETHODIMP CFGManager::RenderAudioFile(LPCWSTR lpcwstrFileName)
 // CFGManagerCustom
 //
 
-CFGManagerCustom::CFGManagerCustom(LPCWSTR pName, LPUNKNOWN pUnk, HWND hWnd, bool IsPreview)
-	: CFGManager(pName, pUnk, hWnd, IsPreview)
+CFGManagerCustom::CFGManagerCustom(const LPCWSTR pName, const LPUNKNOWN pUnk, const HWND hWnd, const bool IsPreview)
+	: CFGManager{pName, pUnk, hWnd, IsPreview}
 {
-	CAppSettings& s = AfxGetAppSettings();
-	const CRenderersSettings& rs = s.m_VRSettings;
+	CAppSettings& s{ AfxGetAppSettings() };
+	const CRenderersSettings& rs{ s.m_VRSettings };
 
 	CFGFilter* pFGF;
 
-	bool *src   = s.SrcFilters;
-	bool *video = s.VideoFilters;
-	bool *audio = s.AudioFilters;
+	bool* const src = s.SrcFilters.data();
+	bool* const video = s.VideoFilters.data();
+	bool* const audio = s.AudioFilters.data();
 
 	// Source filters
 
@@ -2720,13 +2687,13 @@ CFGManagerCustom::CFGManagerCustom(LPCWSTR pName, LPUNKNOWN pUnk, HWND hWnd, boo
 
 	{ // DCDSPFilter (early versions crash mpc)
 		CRegKey key;
-		WCHAR buff[256] = { 0 };
-		ULONG len = std::size(buff);
-		CString clsid = L"{B38C58A0-1809-11D6-A458-EDAE78F1DF12}";
+		std::array<WCHAR, 256U> buff{};
+		ULONG len{ static_cast<ULONG>(std::size(buff)) };
+		CString clsid{ L"{B38C58A0-1809-11D6-A458-EDAE78F1DF12}" };
 
-		if (ERROR_SUCCESS == key.Open(HKEY_CLASSES_ROOT, L"CLSID\\" + clsid + L"\\InprocServer32", KEY_READ)
-				&& ERROR_SUCCESS == key.QueryStringValue(nullptr, buff, &len)
-				&& FileVersion::GetVer(buff).value < FileVersion::Ver(1,0,3,0).value) {
+		if ((ERROR_SUCCESS == key.Open(HKEY_CLASSES_ROOT, L"CLSID\\" + clsid + L"\\InprocServer32", KEY_READ))
+				&& (ERROR_SUCCESS == key.QueryStringValue(nullptr, buff.data(), &len))
+				&& (FileVersion::GetVer(buff.data()).value < FileVersion::Ver(1,0,3,0).value)) {
 			m_transform.emplace_back(DNew CFGFilterRegistry(GUIDFromCString(clsid), MERIT64_DO_NOT_USE));
 		}
 	}
@@ -2761,12 +2728,12 @@ CFGManagerCustom::CFGManagerCustom(LPCWSTR pName, LPUNKNOWN pUnk, HWND hWnd, boo
 
 	// Subtitle renderers
 
-	bool VRwithSR =
-		rs.iVideoRenderer == VIDRNDT_EVR_CP ||
-		rs.iVideoRenderer == VIDRNDT_SYNC   ||
-		rs.iVideoRenderer == VIDRNDT_MPCVR  ||
-		rs.iVideoRenderer == VIDRNDT_MADVR  ||
-		rs.iVideoRenderer == VIDRNDT_FRANKY;
+	bool VRwithSR {
+		(rs.iVideoRenderer == VIDRNDT_EVR_CP) ||
+		(rs.iVideoRenderer == VIDRNDT_SYNC)   ||
+		(rs.iVideoRenderer == VIDRNDT_MPCVR)  ||
+		(rs.iVideoRenderer == VIDRNDT_MADVR)  ||
+		(rs.iVideoRenderer == VIDRNDT_FRANKY)};
 
 	switch (s.iSubtitleRenderer) {
 		case SUBRNDT_NONE:
@@ -2803,24 +2770,24 @@ CFGManagerCustom::CFGManagerCustom(LPCWSTR pName, LPUNKNOWN pUnk, HWND hWnd, boo
 	m_transform.emplace_back(DNew CFGFilterRegistry(CLSID_AssFilterModAutoLoad, MERIT64_DO_NOT_USE));
 
 	// Overrides
-	WORD merit_low = 1;
+	WORD merit_low{ 1U };
 
 	for (const auto& fo : s.m_ExternalFilters) {
-		if (fo->fDisabled || (fo->type == FilterOverride::EXTERNAL && !::PathFileExistsW(MakeFullPath(fo->path)))) {
+		if ((fo->fDisabled) || ((fo->type == FilterOverride::EXTERNAL) && !::PathFileExistsW(MakeFullPath(fo->path)))) {
 			continue;
 		}
 
-		ULONGLONG merit =
+		ULONGLONG merit {
 			IsPreview ? MERIT64_DO_USE :
 			fo->iLoadType == FilterOverride::PREFERRED ? MERIT64_EXT_FILTERS_PREFER :
 			fo->iLoadType == FilterOverride::MERIT ? MERIT64(fo->dwMerit) :
-			MERIT64_DO_NOT_USE; // fo->iLoadType == FilterOverride::BLOCKED
+			MERIT64_DO_NOT_USE}; // fo->iLoadType == FilterOverride::BLOCKED
 
 		if (merit != MERIT64_DO_NOT_USE) {
-			merit += merit_low++;
+			merit += ++merit_low;
 		}
 
-		CFGFilter* pFGF = nullptr;
+		CFGFilter* pFGF{ nullptr };
 
 		if (fo->type == FilterOverride::REGISTERED) {
 			pFGF = DNew CFGFilterRegistry(fo->dispname, merit);
@@ -2835,31 +2802,30 @@ CFGManagerCustom::CFGManagerCustom(LPCWSTR pName, LPUNKNOWN pUnk, HWND hWnd, boo
 	}
 }
 
-STDMETHODIMP CFGManagerCustom::AddFilter(IBaseFilter* pBF, LPCWSTR pName)
-{
+[[nodiscard]] STDMETHODIMP CFGManagerCustom::AddFilter(IBaseFilter* const pBF, const LPCWSTR pName){
 	CAutoLock cAutoLock(this);
 
-	HRESULT hr = __super::AddFilter(pBF, pName);
+	const HRESULT hr{ static_cast<HRESULT>(__super::AddFilter(pBF, pName)) };
 	if (FAILED(hr)) {
 		return hr;
 	}
 
-	CAppSettings& s = AfxGetAppSettings();
-	CLSID clsid = GetCLSID(pBF);
+	CAppSettings& s{ AfxGetAppSettings() };
+	const CLSID clsid{ GetCLSID(pBF) };
 
 	if (clsid == CLSID_DMOWrapperFilter) {
-		if (CComQIPtr<IPropertyBag> pPB = pBF) {
+		if (CComQIPtr<IPropertyBag> pPB{ pBF }) {
 			CComVariant var(true);
 			pPB->Write(CComBSTR(L"_HIRESOUTPUT"), &var);
 		}
 	}
 
-	if (CComQIPtr<IExFilterConfig> pEFC = pBF) {
-		pEFC->Flt_SetBool("stereodownmix", s.bAudioMixer && s.nAudioMixerLayout == SPK_STEREO && s.bAudioStereoFromDecoder);
+	if (CComQIPtr<IExFilterConfig> pEFC{ pBF }) {
+		pEFC->Flt_SetBool("stereodownmix", s.bAudioMixer && (s.nAudioMixerLayout == SPK_STEREO) && s.bAudioStereoFromDecoder);
 		pEFC->Flt_SetInt("codePage", ExpandCodePage(s.iSubtitleDefaultCodePage));
 	}
 
-	if (CComQIPtr<IAudioSwitcherFilter> pASF = pBF) {
+	if (CComQIPtr<IAudioSwitcherFilter> pASF{ pBF }) {
 		pASF->SetChannelMixer(s.bAudioMixer, s.nAudioMixerLayout);
 		pASF->SetBassRedirect(s.bAudioBassRedirect);
 		pASF->SetLevels(s.dAudioCenter_dB, s.dAudioSurround_dB);
@@ -2880,14 +2846,14 @@ STDMETHODIMP CFGManagerCustom::AddFilter(IBaseFilter* pBF, LPCWSTR pName)
 // CFGManagerPlayer
 //
 
-CFGManagerPlayer::CFGManagerPlayer(LPCWSTR pName, LPUNKNOWN pUnk, HWND hWnd, int preview)
-	: CFGManagerCustom(pName, pUnk, hWnd, (preview > 0))
+CFGManagerPlayer::CFGManagerPlayer(const LPCWSTR pName, const LPUNKNOWN pUnk, const HWND hWnd, const int preview)
+	: CFGManagerCustom{pName, pUnk, hWnd, (preview > 0)}
 {
-	DLog(L"CFGManagerPlayer::CFGManagerPlayer() on thread: %u", GetCurrentThreadId());
+	DLog(L"CFGManagerPlayer::CFGManagerPlayer() on thread: %u", ::GetCurrentThreadId());
 	CFGFilter* pFGF;
 
-	CAppSettings& s = AfxGetAppSettings();
-	const CRenderersSettings& rs = s.m_VRSettings;
+	CAppSettings& s{ AfxGetAppSettings() };
+	const CRenderersSettings& rs{ s.m_VRSettings };
 
 	if (!m_bIsPreview) {
 		pFGF = DNew CFGFilterInternal<CAudioSwitcherFilter>(L"Audio Switcher", MERIT64_HIGHEST);
@@ -2897,9 +2863,9 @@ CFGManagerPlayer::CFGManagerPlayer(LPCWSTR pName, LPUNKNOWN pUnk, HWND hWnd, int
 
 	// Renderers
 	if (!m_bIsPreview) {
-		const UINT64 vrmerit = MERIT64_RENDERER;
+		const UINT64 vrmerit{ static_cast<UINT64>(MERIT64_RENDERER) };
 
-		 auto CheckAddRenderer = [&](const CLSID& clsidVR, const CLSID& clsidAP, const WCHAR* name) {
+		 auto CheckAddRenderer { [&](const CLSID& clsidVR, const CLSID& clsidAP, const WCHAR* name) {
 			if (S_OK != CheckFilterCLSID(clsidVR)) {
 				CString msg_str;
 				msg_str.Format(ResStr(IDS_REND_UNAVAILABLEMSG), name, L"Enhanced Video Renderer");
@@ -2908,7 +2874,7 @@ CFGManagerPlayer::CFGManagerPlayer(LPCWSTR pName, LPUNKNOWN pUnk, HWND hWnd, int
 			} else {
 				m_transform.emplace_back(DNew CFGFilterVideoRenderer(m_hWnd, clsidAP, name, vrmerit));
 			}
-		};
+		}};
 
 		switch (rs.iVideoRenderer) {
 			case VIDRNDT_EVR:
@@ -2953,7 +2919,7 @@ CFGManagerPlayer::CFGManagerPlayer(LPCWSTR pName, LPUNKNOWN pUnk, HWND hWnd, int
 	}
 
 	if (!m_bIsPreview) {
-		UINT64 armerit = MERIT64_RENDERER;
+		UINT64 armerit{ static_cast<UINT64>(MERIT64_RENDERER) };
 
 		BeginEnumSysDev(CLSID_AudioRendererCategory, pMoniker) {
 			CFGFilterRegistry f(pMoniker);
@@ -2991,14 +2957,13 @@ CFGManagerPlayer::CFGManagerPlayer(LPCWSTR pName, LPUNKNOWN pUnk, HWND hWnd, int
 	}
 }
 
-STDMETHODIMP CFGManagerPlayer::ConnectDirect(IPin* pPinOut, IPin* pPinIn, const AM_MEDIA_TYPE* pmt)
-{
+[[nodiscard]] STDMETHODIMP CFGManagerPlayer::ConnectDirect(IPin* const pPinOut, IPin* const pPinIn, const AM_MEDIA_TYPE* const pmt){
 	CAutoLock cAutoLock(this);
 
 	if (GetCLSID(pPinOut) == CLSID_MPEG2Demultiplexer) {
-		CComQIPtr<IMediaSeeking> pMS = pPinOut;
-		REFERENCE_TIME rtDur = 0;
-		if (!pMS || FAILED(pMS->GetDuration(&rtDur)) || rtDur <= 0) {
+		const CComQIPtr<IMediaSeeking> pMS{ pPinOut };
+		REFERENCE_TIME rtDur{ 0 };
+		if (!pMS || (FAILED(pMS->GetDuration(&rtDur))) || (rtDur <= 0)) {
 			return E_FAIL;
 		}
 	}
@@ -3010,8 +2975,8 @@ STDMETHODIMP CFGManagerPlayer::ConnectDirect(IPin* pPinOut, IPin* pPinIn, const 
 // CFGManagerDVD
 //
 
-CFGManagerDVD::CFGManagerDVD(LPCWSTR pName, LPUNKNOWN pUnk, HWND hWnd, bool IsPreview)
-	: CFGManagerPlayer(pName, pUnk, hWnd, IsPreview)
+CFGManagerDVD::CFGManagerDVD(const LPCWSTR pName, const LPUNKNOWN pUnk, const HWND hWnd, const bool IsPreview)
+	: CFGManagerPlayer{pName, pUnk, hWnd, IsPreview}
 {
 	// elecard's decoder isn't suited for dvd playback (atm)
 	m_transform.emplace_back(DNew CFGFilterRegistry(GUIDFromCString(L"{F50B3F13-19C4-11CF-AA9A-02608C9BABA2}"), MERIT64_DO_NOT_USE));
@@ -3020,7 +2985,7 @@ CFGManagerDVD::CFGManagerDVD(LPCWSTR pName, LPUNKNOWN pUnk, HWND hWnd, bool IsPr
 class CResetDVD : public CDVDSession
 {
 public:
-	CResetDVD(LPCWSTR path) {
+	explicit CResetDVD(const LPCWSTR path) {
 		if (Open(path)) {
 			if (BeginSession()) {
 				Authenticate(); /*GetDiscKey();*/
@@ -3031,8 +2996,7 @@ public:
 	}
 };
 
-STDMETHODIMP CFGManagerDVD::RenderFile(LPCWSTR lpcwstrFile, LPCWSTR lpcwstrPlayList)
-{
+[[nodiscard]] STDMETHODIMP CFGManagerDVD::RenderFile(const LPCWSTR lpcwstrFile, [[maybe_unused]] const LPCWSTR lpcwstrPlayList) {
 	std::unique_lock<std::mutex> lock(m_mutexRender);
 
 	CAutoLock cAutoLock(this);
@@ -3051,16 +3015,15 @@ STDMETHODIMP CFGManagerDVD::RenderFile(LPCWSTR lpcwstrFile, LPCWSTR lpcwstrPlayL
 	return hr;
 }
 
-STDMETHODIMP CFGManagerDVD::AddSourceFilter(LPCWSTR lpcwstrFileName, LPCWSTR lpcwstrFilterName, IBaseFilter** ppFilter)
-{
+[[nodiscard]] STDMETHODIMP CFGManagerDVD::AddSourceFilter(const LPCWSTR lpcwstrFileName, [[maybe_unused]] const LPCWSTR lpcwstrFilterName, IBaseFilter** const ppFilter){
 	CAutoLock cAutoLock(this);
 
 	CheckPointer(lpcwstrFileName, E_POINTER);
 	CheckPointer(ppFilter, E_POINTER);
 
 	HRESULT hr;
-	CStringW fn = CStringW(lpcwstrFileName).TrimLeft();
-	GUID clsid = CLSID_DVDNavigator;
+	const CStringW fn{ CStringW(lpcwstrFileName).TrimLeft() };
+	GUID clsid{ CLSID_DVDNavigator };
 
 	CComPtr<IBaseFilter> pBF;
 	if (FAILED(hr = pBF.CoCreateInstance(clsid))
@@ -3075,12 +3038,12 @@ STDMETHODIMP CFGManagerDVD::AddSourceFilter(LPCWSTR lpcwstrFileName, LPCWSTR lpc
 		return E_NOINTERFACE;
 	}
 
-	WCHAR buff[MAX_PATH];
+	std::array<WCHAR, MAX_PATH> buff{};
 	ULONG len;
 	if (fn.IsEmpty()
-			|| FAILED(hr = pDVDC->SetDVDDirectory(fn))
-			|| FAILED(hr = pDVDI->GetDVDDirectory(buff, std::size(buff), &len))
-			|| len == 0) {
+			|| (FAILED(hr = pDVDC->SetDVDDirectory(fn)))
+			|| (FAILED(hr = pDVDI->GetDVDDirectory(buff.data(), std::size(buff), &len)))
+			|| (len == 0)) {
 		return E_INVALIDARG;
 	}
 
@@ -3090,7 +3053,7 @@ STDMETHODIMP CFGManagerDVD::AddSourceFilter(LPCWSTR lpcwstrFileName, LPCWSTR lpc
 	pDVDC->SetOption(DVD_HMSF_TimeCodeEvents, TRUE);
 
 	if (clsid == CLSID_DVDNavigator) {
-		CResetDVD resetDVD(buff);
+		CResetDVD resetDVD(buff.data());
 	}
 
 	*ppFilter = pBF.Detach();
@@ -3102,10 +3065,10 @@ STDMETHODIMP CFGManagerDVD::AddSourceFilter(LPCWSTR lpcwstrFileName, LPCWSTR lpc
 // CFGManagerCapture
 //
 
-CFGManagerCapture::CFGManagerCapture(LPCWSTR pName, LPUNKNOWN pUnk, HWND hWnd)
-	: CFGManagerPlayer(pName, pUnk, hWnd)
+CFGManagerCapture::CFGManagerCapture(const LPCWSTR pName, const LPUNKNOWN pUnk, const HWND hWnd)
+	: CFGManagerPlayer{pName, pUnk, hWnd}
 {
-	CFGFilter* pFGF = DNew CFGFilterInternal<CDeinterlacerFilter>(L"Deinterlacer", MERIT64_DO_USE);
+	CFGFilter* pFGF{ DNew CFGFilterInternal<CDeinterlacerFilter>(L"Deinterlacer", MERIT64_DO_USE) };
 	pFGF->AddType(MEDIATYPE_Video, MEDIASUBTYPE_NULL);
 	m_transform.emplace_back(pFGF);
 }
@@ -3114,8 +3077,8 @@ CFGManagerCapture::CFGManagerCapture(LPCWSTR pName, LPUNKNOWN pUnk, HWND hWnd)
 // CFGManagerMuxer
 //
 
-CFGManagerMuxer::CFGManagerMuxer(LPCWSTR pName, LPUNKNOWN pUnk)
-	: CFGManagerCustom(pName, pUnk)
+CFGManagerMuxer::CFGManagerMuxer(const LPCWSTR pName, const LPUNKNOWN pUnk)
+	: CFGManagerCustom{pName, pUnk}
 {
 	m_source.emplace_back(DNew CFGFilterInternal<CSubtitleSourceASS>());
 }
@@ -3124,8 +3087,8 @@ CFGManagerMuxer::CFGManagerMuxer(LPCWSTR pName, LPUNKNOWN pUnk)
 // CFGAggregator
 //
 
-CFGAggregator::CFGAggregator(const CLSID& clsid, LPCWSTR pName, LPUNKNOWN pUnk, HRESULT& hr)
-	: CUnknown(pName, pUnk)
+CFGAggregator::CFGAggregator(const CLSID& clsid, const LPCWSTR pName, const LPUNKNOWN pUnk, HRESULT& hr)
+	: CUnknown{pName, pUnk}
 {
 	hr = m_pUnkInner.CoCreateInstance(clsid, GetOwner());
 }
@@ -3135,11 +3098,10 @@ CFGAggregator::~CFGAggregator()
 	m_pUnkInner.Release();
 }
 
-STDMETHODIMP CFGAggregator::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CFGAggregator::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	CheckPointer(ppv, E_POINTER);
 
 	return
-		m_pUnkInner && (riid != IID_IUnknown && SUCCEEDED(m_pUnkInner->QueryInterface(riid, ppv))) ? S_OK :
+		m_pUnkInner && ((riid != IID_IUnknown) && SUCCEEDED(m_pUnkInner->QueryInterface(riid, ppv))) ? S_OK :
 		__super::NonDelegatingQueryInterface(riid, ppv);
 }

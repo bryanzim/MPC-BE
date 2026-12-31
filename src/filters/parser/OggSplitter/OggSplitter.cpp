@@ -20,6 +20,11 @@
  */
 
 #include "stdafx.h"
+#include <array>
+#include <cstring>
+#include <cmath>
+#include <cstddef>
+
 #include "OggSplitter.h"
 #include "DSUtil/CUE.h"
 #include "DSUtil/DSUtil.h"
@@ -36,8 +41,8 @@ const AMOVIESETUP_MEDIATYPE sudPinTypesIn[] = {
 };
 
 const AMOVIESETUP_PIN sudpPins[] = {
-	{(LPWSTR)L"Input", FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn), sudPinTypesIn},
-	{(LPWSTR)L"Output", FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, 0, nullptr}
+	{const_cast<LPWSTR>(L"Input"), FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn), sudPinTypesIn},
+	{const_cast<LPWSTR>(L"Output"), FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, 0, nullptr}
 };
 
 const AMOVIESETUP_FILTER sudFilter[] = {
@@ -50,10 +55,9 @@ CFactoryTemplate g_Templates[] = {
 	{sudFilter[1].strName, sudFilter[1].clsID, CreateInstance<COggSourceFilter>, nullptr, &sudFilter[1]},
 };
 
-int g_cTemplates = std::size(g_Templates);
+int g_cTemplates{ static_cast<int>(std::size(g_Templates)) };
 
-STDAPI DllRegisterServer()
-{
+STDAPI DllRegisterServer() {
 	RegisterSourceFilter(
 		CLSID_AsyncReader,
 		MEDIASUBTYPE_Ogg,
@@ -63,8 +67,7 @@ STDAPI DllRegisterServer()
 	return AMovieDllRegisterServer2(TRUE);
 }
 
-STDAPI DllUnregisterServer()
-{
+STDAPI DllUnregisterServer() {
 	UnRegisterSourceFilter(MEDIASUBTYPE_Ogg);
 
 	return AMovieDllRegisterServer2(FALSE);
@@ -85,43 +88,44 @@ class bitstream
 	BYTE* m_p;
 	int m_len, m_pos;
 public:
-	bitstream(BYTE* p, int len, bool rev = false) : m_p(p), m_len(len*8) {
+	bitstream(BYTE* const p, const int len, const bool rev = false) : m_p(p), m_len(len*8) {
 		m_pos = !rev ? 0 : len*8;
 	}
-	bool hasbits(int cnt) {
-		int pos = m_pos+cnt;
-		return(pos >= 0 && pos <= m_len);
+	[[nodiscard]] bool hasbits(const int cnt) {
+		const int pos{ static_cast<int>(m_pos+cnt) };
+		return((pos >= 0) && (pos <= m_len));
 	}
-	unsigned int showbits(int cnt) { // a bit unclean, but works and can read backwards too! :P
+	unsigned int showbits(const int cnt) { // a bit unclean, but works and can read backwards too! :P
 		if (!hasbits(cnt)) {
 			//ASSERT(0);
 			return 0;
 		}
-		unsigned int ret = 0, off = 0;
-		BYTE* p = m_p;
-		if (cnt < 0) {
-			p += (m_pos+cnt)>>3;
-			off = (m_pos+cnt)&7;
-			cnt = abs(cnt);
+		unsigned int ret{ 0U }, off{ 0 };
+		BYTE* p{ m_p };
+		int remaining{ cnt };
+		if (remaining < 0) {
+			p += (m_pos+remaining)>>3;
+			off = (m_pos+remaining)&7;
+			remaining = std::abs(remaining);
 			ret = (*p++&(~0<<off))>>off;
 			off = 8 - off;
-			cnt -= off;
+			remaining -= off;
 		} else {
 			p += m_pos>>3;
 			off = m_pos&7;
-			ret = (*p++>>off)&((1<<std::min(cnt, 8))-1);
+			ret = (*p++>>off)&((1<<std::min(remaining, 8))-1);
 			off = 0;
-			cnt -= 8 - off;
+			remaining -= 8 - off;
 		}
-		while (cnt > 0) {
-			ret |= (*p++&((1<<std::min(cnt, 8))-1)) << off;
+		while (remaining > 0) {
+			ret |= (*p++&((1<<std::min(remaining, 8))-1)) << off;
 			off += 8;
-			cnt -= 8;
+			remaining -= 8;
 		}
 		return ret;
 	}
-	unsigned int getbits(int cnt) {
-		unsigned int ret = showbits(cnt);
+	unsigned int getbits(const int cnt) {
+		const unsigned int ret{ static_cast<unsigned int>(showbits(cnt)) };
 		m_pos += cnt;
 		return ret;
 	}
@@ -131,7 +135,7 @@ public:
 // COggSplitterFilter
 //
 
-static const std::pair<CStringW, CStringW> tags[] = {
+static const std::array<std::pair<CStringW, CStringW>, 7U> tags{{
 	{ L"TITLE",                  L"TITL"  },
 	{ L"ARTIST",                 L"AUTH"  },
 	{ L"COPYRIGHT",              L"CPYR"  },
@@ -140,10 +144,10 @@ static const std::pair<CStringW, CStringW> tags[] = {
 	//{ L"ENCODER",              L"DESC"  },
 	{ L"ALBUM",                  L"ALBUM" },
 	{ L"METADATA_BLOCK_PICTURE", L""      }
-};
+}};
 
-COggSplitterFilter::COggSplitterFilter(LPUNKNOWN pUnk, HRESULT* phr)
-	: CBaseSplitterFilter(L"COggSplitterFilter", pUnk, phr, __uuidof(this))
+COggSplitterFilter::COggSplitterFilter(const LPUNKNOWN pUnk, HRESULT* const phr)
+	: CBaseSplitterFilter{L"COggSplitterFilter", pUnk, phr, __uuidof(this)}
 {
 	m_nFlag |= SOURCE_SUPPORT_URL;
 }
@@ -152,15 +156,14 @@ COggSplitterFilter::~COggSplitterFilter()
 {
 }
 
-STDMETHODIMP COggSplitterFilter::QueryFilterInfo(FILTER_INFO* pInfo)
-{
+[[nodiscard]] STDMETHODIMP COggSplitterFilter::QueryFilterInfo(FILTER_INFO* const pInfo){
 	CheckPointer(pInfo, E_POINTER);
 	ValidateReadWritePtr(pInfo, sizeof(FILTER_INFO));
 
-	if (m_pName && m_pName[0]==L'M' && m_pName[1]==L'P' && m_pName[2]==L'C') {
-		(void)StringCchCopyW(pInfo->achName, NUMELMS(pInfo->achName), m_pName);
+	if (m_pName && (m_pName[0]==L'M') && (m_pName[1]==L'P') && (m_pName[2]==L'C')) {
+		static_cast<void>(StringCchCopyW(pInfo->achName, NUMELMS(pInfo->achName), m_pName));
 	} else {
-		wcscpy_s(pInfo->achName, OggSourceName);
+		::wcscpy_s(pInfo->achName, OggSourceName);
 	}
 	pInfo->pGraph = m_pGraph;
 	if (m_pGraph) {
@@ -172,11 +175,10 @@ STDMETHODIMP COggSplitterFilter::QueryFilterInfo(FILTER_INFO* pInfo)
 
 #define PinNotExist !GetOutputPin(page.m_hdr.bitstream_serial_number)
 
-HRESULT COggSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
-{
+[[nodiscard]] HRESULT COggSplitterFilter::CreateOutputs(IAsyncReader* const pAsyncReader){
 	CheckPointer(pAsyncReader, E_POINTER);
 
-	HRESULT hr = E_FAIL;
+	HRESULT hr{ static_cast<HRESULT>(E_FAIL) };
 
 	m_pFile.reset(DNew COggFile(pAsyncReader, hr));
 	if (!m_pFile) {
@@ -190,66 +192,66 @@ HRESULT COggSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 	m_rtDuration = m_rtNewStart = m_rtCurrent = m_rtNewStop = m_rtStop = 0;
 
-	__int64 start_pos = 0;
+	__int64 start_pos{ 0 };
 
 start:
 
 	m_pFile->Seek(start_pos);
 
 	std::map<WORD, BOOL> streamMoreInit;
-	int streamId = 0;
+	int streamId{ 0 };
 
 	OggPage page;
-	for (int i = 0; m_pFile->ReadPages(page) && i < 30; i++) {
+	for (int i{ 0 }; (m_pFile->ReadPages(page)) && (i < 30); ++i) {
 		if (page.empty()) {
 			continue;
 		}
-		BYTE* p = page.data();
+		BYTE* p{ page.data() };
 
 		if (!(page.m_hdr.header_type_flag & OggPageHeader::continued)) {
-			if (!memcmp(p, "fishead", 7) || !memcmp(p, "fisbone", 7)) {
+			if (!std::memcmp(p, "fishead", 7) || !std::memcmp(p, "fisbone", 7)) {
 				continue;
 			}
 
-			BYTE type = *p++;
+			const BYTE type{ static_cast<BYTE>(*p++) };
 
 			CStringW name;
 			std::unique_ptr<CBaseSplitterOutputPin> pPinOut;
 
-			if (type >= 0x80 && type <= 0x82 && !memcmp(p, "theora", 6)) {
-				if (type == 0x80 && PinNotExist) {
+			if ((type >= 0x80) && (type <= 0x82) && !std::memcmp(p, "theora", 6)) {
+				if ((type == 0x80) && PinNotExist) {
 					name.Format(L"Theora %d", streamId++);
 					pPinOut.reset(DNew COggTheoraOutputPin(page, name, this, this, &hr));
 					AddOutputPin(page.m_hdr.bitstream_serial_number, pPinOut);
 					streamMoreInit[page.m_hdr.bitstream_serial_number] = TRUE;
 				} else if (type == 0x81) {
-					if (COggTheoraOutputPin* pOggPin = dynamic_cast<COggTheoraOutputPin*>(GetOutputPin(page.m_hdr.bitstream_serial_number))) {
+					if (COggTheoraOutputPin* pOggPin{ dynamic_cast<COggTheoraOutputPin*>(GetOutputPin(page.m_hdr.bitstream_serial_number)) }) {
 						pOggPin->AddComment(page.data() + 7, page.size() - 7, false);
 					}
 				}
-			} else if (type == 1 && (page.m_hdr.header_type_flag & OggPageHeader::first)) {
+			} else if ((type == 1) && (page.m_hdr.header_type_flag & OggPageHeader::first)) {
 				if (PinNotExist) {
-					if (!memcmp(p, "vorbis", 6)) {
-						if ((*(OggVorbisIdHeader*)(p + 6)).audio_sample_rate == 0) {
+					if (!std::memcmp(p, "vorbis", 6)) {
+						if ((*reinterpret_cast<OggVorbisIdHeader*>(const_cast<void*>(static_cast<const void*>((p + 6))))).audio_sample_rate == 0) {
 							return E_FAIL; // fix crash on broken files
 						}
 						name.Format(L"Vorbis %d", streamId++);
-						pPinOut.reset(DNew COggVorbisOutputPin((OggVorbisIdHeader*)(p + 6), name, this, this, &hr));
+						pPinOut.reset(DNew COggVorbisOutputPin(reinterpret_cast<OggVorbisIdHeader*>(const_cast<void*>(static_cast<const void*>((p + 6)))), name, this, this, &hr));
 						m_bitstream_serial_number_start = page.m_hdr.bitstream_serial_number;
 						streamMoreInit[page.m_hdr.bitstream_serial_number] = TRUE;
-					} else if (!memcmp(p, "video", 5)) {
+					} else if (!std::memcmp(p, "video", 5)) {
 						name.Format(L"Video %d", streamId++);
-						pPinOut.reset(DNew COggVideoOutputPin((OggStreamHeader*)p, name, this, this, &hr));
+						pPinOut.reset(DNew COggVideoOutputPin(reinterpret_cast<OggStreamHeader*>(const_cast<void*>(static_cast<const void*>(p))), name, this, this, &hr));
 						m_bitstream_serial_number_Video = page.m_hdr.bitstream_serial_number;
-					} else if (!memcmp(p, "audio", 5)) {
+					} else if (!std::memcmp(p, "audio", 5)) {
 						name.Format(L"Audio %d", streamId++);
-						pPinOut.reset(DNew COggAudioOutputPin((OggStreamHeader*)p, name, this, this, &hr));
-					} else if (!memcmp(p, "text", 4)) {
+						pPinOut.reset(DNew COggAudioOutputPin(reinterpret_cast<OggStreamHeader*>(const_cast<void*>(static_cast<const void*>(p))), name, this, this, &hr));
+					} else if (!std::memcmp(p, "text", 4)) {
 						name.Format(L"Text %d", streamId++);
-						pPinOut.reset(DNew COggTextOutputPin((OggStreamHeader*)p, name, this, this, &hr));
-					} else if (!memcmp(p, "Direct Show Samples embedded in Ogg", 35)) {
+						pPinOut.reset(DNew COggTextOutputPin(reinterpret_cast<OggStreamHeader*>(const_cast<void*>(static_cast<const void*>(p))), name, this, this, &hr));
+					} else if (!std::memcmp(p, "Direct Show Samples embedded in Ogg", 35)) {
 						name.Format(L"DirectShow %d", streamId++);
-						AM_MEDIA_TYPE* pmt = (AM_MEDIA_TYPE*)(p + 35 + sizeof(GUID));
+						AM_MEDIA_TYPE* const pmt{ reinterpret_cast<AM_MEDIA_TYPE*>(const_cast<void*>(static_cast<const void*>((p + 35 + sizeof(GUID))))) };
 						pPinOut.reset(DNew COggDirectShowOutputPin(pmt, name, this, this, &hr));
 						if (pmt->majortype == MEDIATYPE_Video) {
 							m_bitstream_serial_number_Video = page.m_hdr.bitstream_serial_number;
@@ -258,11 +260,11 @@ start:
 
 					AddOutputPin(page.m_hdr.bitstream_serial_number, pPinOut);
 				}
-			} else if (type == 3 && !memcmp(p, "vorbis", 6)) {
-				if (COggSplitterOutputPin* pOggPin = dynamic_cast<COggSplitterOutputPin*>(GetOutputPin(page.m_hdr.bitstream_serial_number))) {
+			} else if ((type == 3) && !std::memcmp(p, "vorbis", 6)) {
+				if (COggSplitterOutputPin* pOggPin{ dynamic_cast<COggSplitterOutputPin*>(GetOutputPin(page.m_hdr.bitstream_serial_number)) }) {
 					pOggPin->AddComment(page.data() + 7, page.size() - 7, false);
 				}
-			} else if (type == 0x7F && page.size() > 12 && GETU32(p + 8) == FCC('fLaC')) {	// Flac
+			} else if ((type == 0x7F) && (page.size() > 12U) && (GETU32(p + 8) == FCC('fLaC'))) {	// Flac
 				if (PinNotExist) {
 					// Ogg Flac : method 1
 					name.Format(L"FLAC %d", streamId++);
@@ -272,54 +274,54 @@ start:
 				}
 			} else if (GETU32(p-1) == FCC('fLaC')) {
 				// Ogg Flac : method 2
-				if (PinNotExist && m_pFile->Read(page)) {
+				if (PinNotExist && (m_pFile->Read(page))) {
 					name.Format(L"FLAC %d", streamId++);
 					p = page.data();
 					pPinOut.reset(DNew COggFlacOutputPin(p, page.size(), name, this, this, &hr));
 					AddOutputPin(page.m_hdr.bitstream_serial_number, pPinOut);
 					m_bitstream_serial_number_start = page.m_hdr.bitstream_serial_number;
 				}
-			} else if (!memcmp(page.data(), "BBCD\x00", 5) || !memcmp(page.data(), "KW-DIRAC\x00", 9)) {
+			} else if (!std::memcmp(page.data(), "BBCD\x00", 5) || !std::memcmp(page.data(), "KW-DIRAC\x00", 9)) {
 				if (PinNotExist) {
 					name.Format(L"Dirac %d", streamId++);
 					pPinOut.reset(DNew COggDiracOutputPin(page.data(), page.size(), name, this, this, &hr));
 					AddOutputPin(page.m_hdr.bitstream_serial_number, pPinOut);
 					streamMoreInit[page.m_hdr.bitstream_serial_number] = TRUE;
 				}
-			} else if (!memcmp(page.data(), "OpusHead", 8) && page.size() > 8) {
+			} else if (!std::memcmp(page.data(), "OpusHead", 8) && (page.size() > 8U)) {
 				if (PinNotExist) {
 					name.Format(L"Opus %d", streamId++);
 					pPinOut.reset(DNew COggOpusOutputPin(page.data(), page.size(), name, this, this, &hr));
 					AddOutputPin(page.m_hdr.bitstream_serial_number, pPinOut);
 					m_bitstream_serial_number_start = page.m_hdr.bitstream_serial_number;
 				}
-			} else if (!memcmp(page.data(), "OpusTags", 8) && page.size() > 8) {
-				if (COggSplitterOutputPin* pOggPin = dynamic_cast<COggSplitterOutputPin*>(GetOutputPin(page.m_hdr.bitstream_serial_number))) {
+			} else if (!std::memcmp(page.data(), "OpusTags", 8) && (page.size() > 8U)) {
+				if (COggSplitterOutputPin* pOggPin{ dynamic_cast<COggSplitterOutputPin*>(GetOutputPin(page.m_hdr.bitstream_serial_number)) }) {
 					pOggPin->AddComment(page.data() + 8, page.size() - 8, false);
 				}
-			} else if (!memcmp(page.data(), "Speex   ", 8) && page.size() > 8) {
+			} else if (!std::memcmp(page.data(), "Speex   ", 8) && (page.size() > 8U)) {
 				if (PinNotExist) {
 					name.Format(L"Speex %d", streamId++);
 					pPinOut.reset(DNew COggSpeexOutputPin(page.data(), page.size(), name, this, this, &hr));
 					AddOutputPin(page.m_hdr.bitstream_serial_number, pPinOut);
 				}
-			} else if (!memcmp(page.data(), "\x80kate\x00\x00\x00", 8) && page.size() == 64) {
+			} else if (!std::memcmp(page.data(), "\x80kate\x00\x00\x00", 8) && (page.size() == 64U)) {
 				if (PinNotExist) {
 					CStringA lang;
-					memcpy(lang.GetBuffer(16), page.data() + 32, 16);
+					std::memcpy(lang.GetBuffer(16), page.data() + 32, 16);
 					lang.ReleaseBuffer();
 
 					name.Format(L"Kate %d (%hs)", streamId++, lang);
-					pPinOut.reset(DNew COggKateOutputPin((OggStreamHeader*)p, name, this, this, &hr));
+					pPinOut.reset(DNew COggKateOutputPin(reinterpret_cast<OggStreamHeader*>(const_cast<void*>(static_cast<const void*>(p))), name, this, this, &hr));
 					// TODO
 					AddOutputPin(page.m_hdr.bitstream_serial_number, pPinOut);
 				}
-			} else if (type == 0x4F && !memcmp(p, "VP80", 4)) {
+			} else if ((type == 0x4F) && !std::memcmp(p, "VP80", 4)) {
 				switch (p[4]) {
 					case 0x01:
 						if (PinNotExist
-								&& page.size() >= 26
-								&& p[5] == 0x01) {
+								&& (page.size() >= 26U)
+								&& (p[5] == 0x01)) {
 							name.Format(L"VP8 %d", streamId++);
 							pPinOut.reset(DNew COggVP8OutputPin(page.data(), page.size(), name, this, this, &hr));
 							AddOutputPin(page.m_hdr.bitstream_serial_number, pPinOut);
@@ -329,14 +331,14 @@ start:
 						break;
 					case 0x02:
 						if (p[5] == 0x20) {
-							if (COggVP8OutputPin* pOggPin = dynamic_cast<COggVP8OutputPin*>(GetOutputPin(page.m_hdr.bitstream_serial_number))) {
+							if (COggVP8OutputPin* pOggPin{ dynamic_cast<COggVP8OutputPin*>(GetOutputPin(page.m_hdr.bitstream_serial_number)) }) {
 								pOggPin->AddComment(page.data() + 7, page.size() - 7, false);
 							}
 						}
 						break;
 				}
 			} else if (type == 0x84) {
-				if (COggFlacOutputPin* pOggPin = dynamic_cast<COggFlacOutputPin*>(GetOutputPin(page.m_hdr.bitstream_serial_number))) {
+				if (COggFlacOutputPin* pOggPin{ dynamic_cast<COggFlacOutputPin*>(GetOutputPin(page.m_hdr.bitstream_serial_number)) }) {
 					pOggPin->AddComment(page.data() + 4, page.size() - 4, false);
 				}
 			} else if (!(type & 1) && streamMoreInit.empty()) {
@@ -344,7 +346,7 @@ start:
 			}
 		}
 
-		if (COggTheoraOutputPin* pPin = dynamic_cast<COggTheoraOutputPin*>(GetOutputPin(page.m_hdr.bitstream_serial_number))) {
+		if (COggTheoraOutputPin* pPin{ dynamic_cast<COggTheoraOutputPin*>(GetOutputPin(page.m_hdr.bitstream_serial_number)) }) {
 			if (!pPin->IsInitialized()) {
 				pPin->UnpackInitPage(page);
 				if (pPin->IsInitialized()) {
@@ -354,7 +356,7 @@ start:
 			}
 		}
 
-		if (COggVorbisOutputPin* pPin = dynamic_cast<COggVorbisOutputPin*>(GetOutputPin(page.m_hdr.bitstream_serial_number))) {
+		if (COggVorbisOutputPin* pPin{ dynamic_cast<COggVorbisOutputPin*>(GetOutputPin(page.m_hdr.bitstream_serial_number)) }) {
 			if (!pPin->IsInitialized()) {
 				pPin->UnpackInitPage(page);
 				if (pPin->IsInitialized()) {
@@ -363,7 +365,7 @@ start:
 			}
 		}
 
-		if (COggDiracOutputPin* pPin = dynamic_cast<COggDiracOutputPin*>(GetOutputPin(page.m_hdr.bitstream_serial_number))) {
+		if (COggDiracOutputPin* pPin{ dynamic_cast<COggDiracOutputPin*>(GetOutputPin(page.m_hdr.bitstream_serial_number)) }) {
 			if (!pPin->IsInitialized()) {
 				pPin->UnpackInitPage(page);
 				if (pPin->IsInitialized()) {
@@ -377,19 +379,19 @@ start:
 		return E_FAIL;
 	}
 
-	if (m_pOutputs.size() > 1) {
+	if (m_pOutputs.size() > 1U) {
 		m_bitstream_serial_number_start = 0;
 	}
 
 	// verify that stream contain data, not only header
 	if (m_bitstream_serial_number_start) {
-		__int64 start_pos2 = start_pos;
+		__int64 start_pos2{ static_cast<__int64>(start_pos) };
 		m_pFile->Seek(start_pos2);
-		for (int i = 0; m_pFile->Read(page) && i < 10; i++) {
-			COggSplitterOutputPin* pOggPin = dynamic_cast<COggSplitterOutputPin*>(GetOutputPin(page.m_hdr.bitstream_serial_number));
+		for (int i{ 0 }; (m_pFile->Read(page)) && (i < 10); ++i) {
+			COggSplitterOutputPin* const pOggPin{ dynamic_cast<COggSplitterOutputPin*>(GetOutputPin(page.m_hdr.bitstream_serial_number)) };
 			if (!pOggPin) {
-				const BYTE* p = page.data();
-				if (page.empty() || !memcmp(p, "fishead", 7) || !memcmp(p, "fisbone", 7)) {
+				BYTE* const p{ page.data() };
+				if (page.empty() || !std::memcmp(p, "fishead", 7) || !std::memcmp(p, "fisbone", 7)) {
 					start_pos2 = m_pFile->GetPos();
 					continue;
 				}
@@ -407,23 +409,23 @@ start:
 
 		OggPage page2;
 		while (m_pFile->Read(page2)) {
-			COggSplitterOutputPin* pOggPin = dynamic_cast<COggSplitterOutputPin*>(GetOutputPin(page2.m_hdr.bitstream_serial_number));
-			if (!pOggPin || page2.m_hdr.granule_position == -1) {
+			COggSplitterOutputPin* const pOggPin{ dynamic_cast<COggSplitterOutputPin*>(GetOutputPin(page2.m_hdr.bitstream_serial_number)) };
+			if (!pOggPin || (page2.m_hdr.granule_position == -1)) {
 				continue;
 			}
-			REFERENCE_TIME rt = pOggPin->GetRefTime(page2.m_hdr.granule_position);
+			const REFERENCE_TIME rt{ pOggPin->GetRefTime(page2.m_hdr.granule_position) };
 			m_rtDuration = std::max(rt, m_rtDuration);
 		}
 
 		// get min pts to calculate duration
-		REFERENCE_TIME rtMin = 0;
+		REFERENCE_TIME rtMin{ 0 };
 		m_pFile->Seek(start_pos);
-		for (int i = 0; m_pFile->Read(page2) && i < 10; i++) {
-			COggSplitterOutputPin* pOggPin = dynamic_cast<COggSplitterOutputPin*>(GetOutputPin(page2.m_hdr.bitstream_serial_number));
-			if (!pOggPin || page2.m_hdr.granule_position == -1 || page2.m_hdr.header_type_flag & OggPageHeader::first) {
+		for (int i{ 0 }; (m_pFile->Read(page2)) && (i < 10); ++i) {
+			COggSplitterOutputPin* const pOggPin{ dynamic_cast<COggSplitterOutputPin*>(GetOutputPin(page2.m_hdr.bitstream_serial_number)) };
+			if (!pOggPin || (page2.m_hdr.granule_position == -1) || page2.m_hdr.header_type_flag & OggPageHeader::first) {
 				continue;
 			}
-			REFERENCE_TIME rt = pOggPin->GetRefTime(page2.m_hdr.granule_position);
+			const REFERENCE_TIME rt{ pOggPin->GetRefTime(page2.m_hdr.granule_position) };
 			if (rt > 0) {
 				if ((rt - rtMin) > 10 * UNITS) {
 					rtMin = rt;
@@ -447,31 +449,31 @@ start:
 	{
 		for (const auto& [oggtag, dsmtag] : tags) {
 			for (auto& pOutputPin : m_pOutputs) {
-				COggSplitterOutputPin* pOggPin = dynamic_cast<COggSplitterOutputPin*>((CBaseOutputPin*)pOutputPin.get());
+				COggSplitterOutputPin* const pOggPin{ dynamic_cast<COggSplitterOutputPin*>(reinterpret_cast<CBaseOutputPin*>(const_cast<void*>(static_cast<const void*>(pOutputPin.get())))) };
 				if (!pOggPin) {
 					continue;
 				}
 
-				CStringW value = pOggPin->GetComment(oggtag);
+				const CStringW value{ pOggPin->GetComment(oggtag) };
 				if (!value.IsEmpty()) {
 					if (oggtag == L"METADATA_BLOCK_PICTURE") {
 						// Flac format, METADATA_BLOCK_PICTURE
 						if (value.GetLength()) {
 							std::unique_ptr<BYTE[]> pData;
-							unsigned dataSize = Base64ToBynary(value, pData);
+							const unsigned dataSize{ static_cast<unsigned>(Base64ToBynary(value, pData)) };
 							if (dataSize) {
 								CGolombBuffer gb(pData.get(), dataSize);
 								for (;;) {
 									gb.SkipBytes(4); // picture type
 
-									const auto mime_len = gb.ReadDword(); // MIME type size in bytes.
+									const auto mime_len{ gb.ReadDword() }; // MIME type size in bytes.
 									if (mime_len >= 64) {
 										break;
 									}
 									CStringA mimeA;
-									gb.ReadBuffer((BYTE*)mimeA.GetBufferSetLength(mime_len), mime_len); // MIME type
+									gb.ReadBuffer(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(mimeA.GetBufferSetLength(mime_len)))), mime_len); // MIME type
 
-									const auto desc_len = gb.ReadDword(); // description size in bytes.
+									const auto desc_len{ gb.ReadDword() }; // description size in bytes.
 									if (desc_len) {
 										gb.SkipBytes(desc_len); // description of the picture
 									}
@@ -481,14 +483,14 @@ start:
 									gb.SkipBytes(4); // color depth of the picture
 									gb.SkipBytes(4); // number of colors used
 
-									const auto picture_len = gb.ReadDword(); // picture data size in bytes.
+									const auto picture_len{ gb.ReadDword() }; // picture data size in bytes.
 									if (picture_len) {
 										std::vector<BYTE> picture_data(picture_len);
 										gb.ReadBuffer(picture_data.data(), picture_len); // binary picture data.
 
 										CStringW fname;
-										CStringW mime(mimeA);
-										if (mime == L"image/jpeg" || mime == L"image/jpg") {
+										const CStringW mime{mimeA};
+										if ((mime == L"image/jpeg") || (mime == L"image/jpg")) {
 											fname = L"cover.jpg";
 										} else if (mime == L"image/png") {
 											fname = L"cover.png";
@@ -517,44 +519,44 @@ start:
 				break;
 			}
 
-			COggSplitterOutputPin* pOggPin = dynamic_cast<COggSplitterOutputPin*>((CBaseOutputPin*)pOutputPin.get());
+			COggSplitterOutputPin* const pOggPin{ dynamic_cast<COggSplitterOutputPin*>(reinterpret_cast<CBaseOutputPin*>(const_cast<void*>(static_cast<const void*>(pOutputPin.get())))) };
 			if (!pOggPin) {
 				continue;
 			}
 
-			for (int i = 1;; i++) {
+			for (int i{ 1 };; ++i) {
 				CStringW key;
 				key.Format(L"CHAPTER%03d", i);
-				CStringW time = pOggPin->GetComment(key);
+				const CStringW time{ pOggPin->GetComment(key) };
 				if (time.IsEmpty()) {
 					break;
 				}
 				key.Format(L"CHAPTER%03dNAME", i);
-				CStringW name = pOggPin->GetComment(key);
+				CStringW name{ pOggPin->GetComment(key) };
 				if (name.IsEmpty()) {
 					name.Format(L"Chapter %d", i);
 				}
 				int h, m, s, ms;
 				WCHAR c;
-				if (7 != swscanf_s(time, L"%d%c%d%c%d%c%d",
+				if (7 != ::swscanf_s(time, L"%d%c%d%c%d%c%d",
 						&h, &c, 1,
 						&m, &c, 1,
 						&s, &c, 1, &ms)) {
 					break;
 				}
-				const REFERENCE_TIME rt = ((((REFERENCE_TIME)h * 60 + m) * 60 + s) * 1000 + ms) * 10000;
+				const REFERENCE_TIME rt{ (((static_cast<REFERENCE_TIME>(h) * 60 + m) * 60 + s) * 1000 + ms) * 10000 };
 				ChapAppend(rt, name);
 			}
 		}
 
 		if (!ChapGetCount()) {
 			for (auto& pOutputPin : m_pOutputs) {
-				COggSplitterOutputPin* pOggPin = dynamic_cast<COggSplitterOutputPin*>((CBaseOutputPin*)pOutputPin.get());
+				COggSplitterOutputPin* const pOggPin{ dynamic_cast<COggSplitterOutputPin*>(reinterpret_cast<CBaseOutputPin*>(const_cast<void*>(static_cast<const void*>(pOutputPin.get())))) };
 				if (!pOggPin) {
 					continue;
 				}
 
-				CStringW value = pOggPin->GetComment(L"CUESHEET");
+				CStringW value{ pOggPin->GetComment(L"CUESHEET") };
 				if (!value.IsEmpty()) {
 					std::list<Chapters> ChaptersList;
 					CString Title, Performer;
@@ -585,12 +587,11 @@ start:
 		}
 	}
 
-	return m_pOutputs.size() > 0 ? S_OK : E_FAIL;
+	return m_pOutputs.size() > 0U ? S_OK : E_FAIL;
 }
 
-bool COggSplitterFilter::DemuxInit()
-{
-	SetThreadName((DWORD)-1, "COggSplitterFilter");
+[[nodiscard]] bool COggSplitterFilter::DemuxInit() {
+	SetThreadName(static_cast<DWORD>(-1), "COggSplitterFilter");
 	if (!m_pFile) {
 		return false;
 	}
@@ -598,25 +599,25 @@ bool COggSplitterFilter::DemuxInit()
 	return true;
 }
 
-#define CalcPos(rt) (__int64)(1.0 * rt / m_rtDuration * len)
+#define CalcPos(rt) static_cast<__int64>((1.0 * rt / m_rtDuration * len))
 
-void COggSplitterFilter::DemuxSeek(REFERENCE_TIME rt)
-{
-	if (rt <= 0) {
+void COggSplitterFilter::DemuxSeek(const REFERENCE_TIME rt) {
+	REFERENCE_TIME seekTime{ rt };
+	if (seekTime <= 0) {
 		m_pFile->Seek(0);
 	} else if (m_rtDuration > 0) {
-		rt += m_rtOggOffset;
+		seekTime += m_rtOggOffset;
 
-		const __int64 len = m_pFile->GetLength();
-		__int64 currpos   = CalcPos(rt);
-		__int64 seekpos   = 0;
+		const __int64 len{ static_cast<__int64>(m_pFile->GetLength()) };
+		__int64 currpos{ static_cast<__int64>(CalcPos(seekTime)) };
+		__int64 seekpos{ 0 };
 
-		const bool bHasVideo = m_bitstream_serial_number_Video != DWORD_MAX;
-		const REFERENCE_TIME rtmax = rt - UNITS * (bHasVideo ? 4 : 0);
+		const bool bHasVideo{ static_cast<bool>(m_bitstream_serial_number_Video != DWORD_MAX) };
+		const REFERENCE_TIME rtmax{ seekTime - UNITS * (bHasVideo ? 4 : 0) };
 
 		m_pFile->Seek(currpos);
 
-		auto ReadPage = [&] {
+		auto ReadPage { [&] {
 			OggPage page;
 			while (m_pFile->Read(page, false)) {
 				if (page.m_hdr.granule_position == -1) {
@@ -626,12 +627,12 @@ void COggSplitterFilter::DemuxSeek(REFERENCE_TIME rt)
 					continue;
 				}
 
-				COggSplitterOutputPin* pOggPin = dynamic_cast<COggSplitterOutputPin*>(GetOutputPin(page.m_hdr.bitstream_serial_number));
+				COggSplitterOutputPin* const pOggPin{ dynamic_cast<COggSplitterOutputPin*>(GetOutputPin(page.m_hdr.bitstream_serial_number)) };
 				if (!pOggPin) {
 					continue;
 				}
 
-				if (bHasVideo && m_bitstream_serial_number_Video != page.m_hdr.bitstream_serial_number) {
+				if (bHasVideo && (m_bitstream_serial_number_Video != page.m_hdr.bitstream_serial_number)) {
 					continue;
 				}
 
@@ -640,11 +641,11 @@ void COggSplitterFilter::DemuxSeek(REFERENCE_TIME rt)
 			}
 
 			return INVALID_TIME;
-		};
+		}};
 
-		REFERENCE_TIME rtSeek = ReadPage();
+		REFERENCE_TIME rtSeek{ ReadPage() };
 		while (rtSeek > rtmax) {
-			REFERENCE_TIME dt = std::max(rtSeek - rtmax, UNITS);
+			const REFERENCE_TIME dt{ std::max(rtSeek - rtmax, UNITS) };
 			currpos -= CalcPos(dt);
 
 			m_pFile->Seek(currpos);
@@ -657,8 +658,8 @@ void COggSplitterFilter::DemuxSeek(REFERENCE_TIME rt)
 			return;
 		}
 
-		__int64 savedpos = seekpos;
-		REFERENCE_TIME savedrt = rtSeek;
+		__int64 savedpos{ static_cast<__int64>(seekpos) };
+		REFERENCE_TIME savedrt{ rtSeek };
 		for (;;) {
 			rtSeek = ReadPage();
 			if (rtSeek < rtmax) {
@@ -673,14 +674,13 @@ void COggSplitterFilter::DemuxSeek(REFERENCE_TIME rt)
 		m_pFile->Seek(savedpos);
 
 #ifndef NDEBUG
-		DLog(L"COggSplitterFilter::DemuxSeek() : %s => %s, [%10I64d - %10I64d]", ReftimeToString(rt), ReftimeToString(savedrt), rt, savedrt);
+		DLog(L"COggSplitterFilter::DemuxSeek() : %s => %s, [%10I64d - %10I64d]", ReftimeToString(seekTime), ReftimeToString(savedrt), seekTime, savedrt);
 #endif
 	}
 }
 
-bool COggSplitterFilter::DemuxLoop()
-{
-	HRESULT hr = S_OK;
+[[nodiscard]] bool COggSplitterFilter::DemuxLoop() {
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 	OggPage page;
 	while (SUCCEEDED(hr) && !CheckRequest(nullptr)) {
@@ -689,11 +689,11 @@ bool COggSplitterFilter::DemuxLoop()
 			break;
 		}
 
-		if (m_pOutputs.size() == 1 && m_bitstream_serial_number_start && m_bitstream_serial_number_start != page.m_hdr.bitstream_serial_number) {
+		if ((m_pOutputs.size() == 1U) && m_bitstream_serial_number_start && (m_bitstream_serial_number_start != page.m_hdr.bitstream_serial_number)) {
 			page.m_hdr.bitstream_serial_number = m_bitstream_serial_number_start;
 		}
 
-		COggSplitterOutputPin* pOggPin = dynamic_cast<COggSplitterOutputPin*>(GetOutputPin(page.m_hdr.bitstream_serial_number));
+		COggSplitterOutputPin* const pOggPin{ dynamic_cast<COggSplitterOutputPin*>(GetOutputPin(page.m_hdr.bitstream_serial_number)) };
 		if (!pOggPin) {
 			continue;
 		}
@@ -708,7 +708,7 @@ bool COggSplitterFilter::DemuxLoop()
 		if (pOggPin->IsMetadataUpdate()) {
 			for (const auto& [oggtag, dsmtag] : tags) {
 				if (!dsmtag.IsEmpty()) {
-					CStringW value = pOggPin->GetComment(oggtag);
+					const CStringW value{ pOggPin->GetComment(oggtag) };
 					if (!value.IsEmpty()) {
 						SetProperty(dsmtag, value);
 					}
@@ -729,8 +729,8 @@ bool COggSplitterFilter::DemuxLoop()
 // COggSourceFilter
 //
 
-COggSourceFilter::COggSourceFilter(LPUNKNOWN pUnk, HRESULT* phr)
-	: COggSplitterFilter(pUnk, phr)
+COggSourceFilter::COggSourceFilter(const LPUNKNOWN pUnk, HRESULT* const phr)
+	: COggSplitterFilter{pUnk, phr}
 {
 	m_clsid = __uuidof(this);
 	m_pInput.reset();
@@ -740,43 +740,42 @@ COggSourceFilter::COggSourceFilter(LPUNKNOWN pUnk, HRESULT* phr)
 // COggSplitterOutputPin
 //
 
-COggSplitterOutputPin::COggSplitterOutputPin(LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr)
-	: CBaseSplitterOutputPin(pName, pFilter, pLock, phr)
-	, m_pFilter(dynamic_cast<COggSplitterFilter*>(pFilter))
-	, m_rtLast(INVALID_TIME)
-	, m_bSetKeyFrame(false)
+COggSplitterOutputPin::COggSplitterOutputPin(const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr)
+	: CBaseSplitterOutputPin{pName, pFilter, pLock, phr}
+	, m_pFilter{dynamic_cast<COggSplitterFilter*>(pFilter)}
+	, m_rtLast{INVALID_TIME}
+	, m_bSetKeyFrame{false}
 {
 	ResetState();
 }
 
-void COggSplitterOutputPin::AddComment(BYTE* p, int len, bool bFromUnpackPacket)
-{
+void COggSplitterOutputPin::AddComment(BYTE* const p, const int len, const bool bFromUnpackPacket){
 	CGolombBuffer gb(p, len);
 	gb.SkipBytes(gb.ReadDwordLE());
 
-	const DWORD cnt = gb.ReadDwordLE();
-	for (DWORD n = cnt; gb.RemainingSize() >= 4 && n-- > 0; ) {
-		const DWORD size = gb.ReadDwordLE();
+	const DWORD cnt{ static_cast<DWORD>(gb.ReadDwordLE()) };
+	for (DWORD n{ static_cast<DWORD>(cnt) }; (gb.RemainingSize() >= 4) && (n-- > 0); ) {
+		const DWORD size{ static_cast<DWORD>(gb.ReadDwordLE()) };
 		if (size > static_cast<DWORD>(gb.RemainingSize())) {
 			return;
 		}
 		CStringA str;
-		gb.ReadBuffer((BYTE*)str.GetBufferSetLength(size), size);
+		gb.ReadBuffer(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(str.GetBufferSetLength(size)))), size);
 
-		const int sepPos = str.Find('=');
-		if (sepPos <= 0 || sepPos == str.GetLength() - 1) {
+		const int sepPos{ static_cast<int>(str.Find('=')) };
+		if ((sepPos <= 0) || (sepPos == str.GetLength() - 1)) {
 			continue;
 		}
 
-		CStringA TagKey   = str.Left(sepPos);
-		CStringA TagValue = str.Mid(sepPos + 1);
+		const CStringA TagKey{ str.Left(sepPos) };
+		const CStringA TagValue{ str.Mid(sepPos + 1) };
 
-		const CStringW commentKey   = UTF8ToWStr(TagKey).MakeUpper();
-		const CStringW commentValue = UTF8ToWStr(TagValue);
+		const CStringW commentKey{ UTF8ToWStr(TagKey).MakeUpper() };
+		const CStringW commentValue{ UTF8ToWStr(TagValue) };
 
 		if (commentKey == L"LANGUAGE") {
-			CString lang = ISO6392ToLanguage(TagValue), iso6392 = LanguageToISO6392(commentValue);
-			if (commentValue.GetLength() == 3 && !lang.IsEmpty()) {
+			CString lang{ ISO6392ToLanguage(TagValue) }, iso6392{ LanguageToISO6392(commentValue) };
+			if ((commentValue.GetLength() == 3) && !lang.IsEmpty()) {
 				SetName(GetMediaTypeDesc(m_mts, lang, m_pFilter));
 				SetProperty(L"LANG", commentValue);
 			} else if (!iso6392.IsEmpty()) {
@@ -788,7 +787,7 @@ void COggSplitterOutputPin::AddComment(BYTE* p, int len, bool bFromUnpackPacket)
 			}
 		}
 
-		auto& comment = m_pComments[commentKey];
+		auto& comment{ m_pComments[commentKey] };
 		if (bFromUnpackPacket) {
 			if (comment.Find(commentValue) == -1) {
 				comment = commentValue;
@@ -803,27 +802,26 @@ void COggSplitterOutputPin::AddComment(BYTE* p, int len, bool bFromUnpackPacket)
 	}
 }
 
-CStringW COggSplitterOutputPin::GetComment(CStringW key)
-{
-	key.MakeUpper();
-	if (auto it = m_pComments.find(key); it != m_pComments.end()) {
+[[nodiscard]] CStringW COggSplitterOutputPin::GetComment(const CStringW key) const {
+	CStringW keyValue{ key };
+	keyValue.MakeUpper();
+	if (auto it{ m_pComments.find(keyValue) }; it != m_pComments.end()) {
 		return it->second;
 	}
 
 	return {};
 }
 
-void COggSplitterOutputPin::ResetState(DWORD seqnum/* = DWORD_MAX*/)
+void COggSplitterOutputPin::ResetState(const DWORD seqnum/* = DWORD_MAX*/)
 {
 	m_packetQueue.RemoveAll();
 	m_lastPacketData.clear();
 	m_lastseqnum = seqnum;
 }
 
-void COggSplitterOutputPin::HandlePacket(DWORD TrackNumber, BYTE* pData, int len)
-{
+void COggSplitterOutputPin::HandlePacket(const DWORD TrackNumber, BYTE* const pData, const int len){
 	if (m_rtLast != INVALID_TIME) {
-		std::unique_ptr<CPacket> p(DNew CPacket());
+		std::unique_ptr<CPacket> p{DNew CPacket()};
 		p->TrackNumber = TrackNumber;
 		if (S_OK == UnpackPacket(p, pData, len)) {
 			m_rtLast = p->rtStop;
@@ -833,32 +831,31 @@ void COggSplitterOutputPin::HandlePacket(DWORD TrackNumber, BYTE* pData, int len
 	}
 }
 
-HRESULT COggSplitterOutputPin::UnpackPage(OggPage& page)
-{
-	if (page.m_hdr.header_type_flag == 0 && m_lastseqnum != page.m_hdr.page_sequence_number - 1) {
+[[nodiscard]] HRESULT COggSplitterOutputPin::UnpackPage(OggPage& page) {
+	if ((page.m_hdr.header_type_flag == 0) && (m_lastseqnum != page.m_hdr.page_sequence_number - 1)) {
 		ResetState(page.m_hdr.page_sequence_number);
 	} else {
 		m_lastseqnum = page.m_hdr.page_sequence_number;
 	}
 
-	size_t last_segment = -1;
-	for (size_t segment = page.m_lens.size() - 1; (int)segment >= 0; segment--) {
+	std::size_t last_segment{ static_cast<std::size_t>(-1) };
+	for (std::size_t segment{ static_cast<std::size_t>(page.m_lens.size() - 1) }; static_cast<int>(segment) >= 0; --segment) {
 		if (page.m_lens[segment] < 255) {
 			last_segment = segment;
 			break;
 		}
 	}
 
-	BYTE* start = page.data();
+	BYTE* start{ page.data() };
 
-	unsigned size = 0;
-	for (size_t segment = 0; segment < page.m_lens.size(); segment++) {
-		const auto& len = page.m_lens[segment];
+	unsigned size{ 0U };
+	for (std::size_t segment{ 0U }; segment < page.m_lens.size(); ++segment) {
+		const auto& len{ page.m_lens[segment] };
 		size += len;
 
 		if (len < 255) {
-			if (last_segment == segment && page.m_hdr.granule_position != -1) {
-				const REFERENCE_TIME rt = GetRefTime(page.m_hdr.granule_position) - m_pFilter->m_rtOggOffset;
+			if ((last_segment == segment) && (page.m_hdr.granule_position != -1)) {
+				const REFERENCE_TIME rt{ GetRefTime(page.m_hdr.granule_position) - m_pFilter->m_rtOggOffset };
 				if (rt >= 0) {
 					m_rtLast = rt;
 				}
@@ -888,27 +885,24 @@ HRESULT COggSplitterOutputPin::UnpackPage(OggPage& page)
 std::unique_ptr<CPacket> COggSplitterOutputPin::GetPacket()
 {
 	std::unique_ptr<CPacket> p;
-	size_t count;
+	std::size_t count;
 	m_packetQueue.RemoveSafe(p, count);
 	return p;
 }
 
-HRESULT COggSplitterOutputPin::DeliverEndFlush()
-{
+[[nodiscard]] HRESULT COggSplitterOutputPin::DeliverEndFlush() {
 	ResetState();
 	return __super::DeliverEndFlush();
 }
 
-HRESULT COggSplitterOutputPin::DeliverNewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate)
-{
+[[nodiscard]] HRESULT COggSplitterOutputPin::DeliverNewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate) {
 	ResetState();
 	m_rtLast = INVALID_TIME;
 	m_bSetKeyFrame = false;
 	return __super::DeliverNewSegment(tStart, tStop, dRate);
 }
 
-bool COggSplitterOutputPin::IsMetadataUpdate()
-{
+[[nodiscard]] bool COggSplitterOutputPin::IsMetadataUpdate() {
 	if (m_bMetadataUpdate) {
 		m_bMetadataUpdate = false;
 		return true;
@@ -921,8 +915,8 @@ bool COggSplitterOutputPin::IsMetadataUpdate()
 // COggVorbisOutputPin
 //
 
-COggVorbisOutputPin::COggVorbisOutputPin(OggVorbisIdHeader* h, LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr)
-	: COggSplitterOutputPin(pName, pFilter, pLock, phr)
+COggVorbisOutputPin::COggVorbisOutputPin(OggVorbisIdHeader* const h, const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr)
+	: COggSplitterOutputPin{pName, pFilter, pLock, phr}
 {
 	m_audio_sample_rate = h->audio_sample_rate;
 	m_blocksize[0] = 1 << h->blocksize_0;
@@ -936,8 +930,8 @@ COggVorbisOutputPin::COggVorbisOutputPin(OggVorbisIdHeader* h, LPCWSTR pName, CB
 	mt.subtype    = MEDIASUBTYPE_Vorbis2;
 	mt.formattype = FORMAT_VorbisFormat2;
 
-	VORBISFORMAT2* vf2 = (VORBISFORMAT2*)mt.AllocFormatBuffer(sizeof(VORBISFORMAT2));
-	memset(mt.Format(), 0, mt.FormatLength());
+	VORBISFORMAT2* const vf2{ reinterpret_cast<VORBISFORMAT2*>(const_cast<void*>(static_cast<const void*>(mt.AllocFormatBuffer(sizeof(VORBISFORMAT2))))) };
+	std::memset(mt.Format(), 0, mt.FormatLength());
 
 	vf2->Channels      = h->audio_channels;
 	vf2->SamplesPerSec = h->audio_sample_rate;
@@ -947,31 +941,28 @@ COggVorbisOutputPin::COggVorbisOutputPin(OggVorbisIdHeader* h, LPCWSTR pName, CB
 	SetName(GetMediaTypeDesc(m_mts, pName, pFilter));
 }
 
-HRESULT COggVorbisOutputPin::UnpackInitPage(OggPage& page)
-{
-	HRESULT hr = __super::UnpackPage(page);
+[[nodiscard]] HRESULT COggVorbisOutputPin::UnpackInitPage(OggPage& page) {
+	const HRESULT hr{ static_cast<HRESULT>(__super::UnpackPage(page)) };
 
 	while (m_packetQueue.GetCount()) {
-		std::unique_ptr<CPacket> p = m_packetQueue.Remove();
+		std::unique_ptr<CPacket> p{ m_packetQueue.Remove() };
 
-		if (p->size() >= 6 && p->at(0) == 0x05) {
+		if ((p->size() >= 6) && (p->at(0) == 0x05)) {
 			// yeah, right, we are going to be parsing this backwards! :P
 			bitstream bs(p->data(), p->size(), true);
-			while (bs.hasbits(-1) && bs.getbits(-1) != 1) {
+			while (bs.hasbits(-1) && (bs.getbits(-1) != 1)) {
 				;
 			}
-			for (int cnt = 0; bs.hasbits(-8-16-16-1-6); cnt++) {
-				unsigned int modes = bs.showbits(-6) + 1;
+			for (int cnt{ 0 }; bs.hasbits(-8-16-16-1-6); ++cnt) {
+				[[maybe_unused]] const unsigned int modes{ static_cast<unsigned int>(bs.showbits(-6) + 1) };
 
-				unsigned int mapping       = bs.getbits(-8);
-				unsigned int transformtype = bs.getbits(-16);
-				unsigned int windowtype    = bs.getbits(-16);
-				unsigned int blockflag     = bs.getbits(-1);
-				UNREFERENCED_PARAMETER(mapping);
+				[[maybe_unused]] const unsigned int mapping{ static_cast<unsigned int>(bs.getbits(-8)) };
+				const unsigned int transformtype{ static_cast<unsigned int>(bs.getbits(-16)) };
+				const unsigned int windowtype{ static_cast<unsigned int>(bs.getbits(-16)) };
+				const unsigned int blockflag{ static_cast<unsigned int>(bs.getbits(-1)) };
 
-				if (transformtype != 0 || windowtype != 0) {
+				if ((transformtype != 0) || (windowtype != 0)) {
 					ASSERT(modes == cnt);
-					UNREFERENCED_PARAMETER(modes);
 					break;
 				}
 
@@ -979,30 +970,30 @@ HRESULT COggVorbisOutputPin::UnpackInitPage(OggPage& page)
 			}
 		}
 
-		int cnt = m_initpackets.size();
-		if (cnt < 3 && (p->size() >= 6 && p->at(0) == 1 + cnt * 2)) {
-			VORBISFORMAT2* vf2 = (VORBISFORMAT2*)m_mts[0].Format();
+		const int cnt{ static_cast<int>(m_initpackets.size()) };
+		if ((cnt < 3) && ((p->size() >= 6) && (p->at(0) == 1 + cnt * 2))) {
+			VORBISFORMAT2* const vf2{ reinterpret_cast<VORBISFORMAT2*>(const_cast<void*>(static_cast<const void*>(m_mts[0].Format()))) };
 
-			const BYTE* data = p->data();
-			const int   dataSize = (int)p->size();
+			const BYTE* const data{ p->data() };
+			const int dataSize{ static_cast<int>(p->size()) };
 
-			bool trimmed = false;
+			bool trimmed{ false };
 
-			if (cnt == 1 && dataSize > 16) {
+			if ((cnt == 1) && (dataSize > 16)) {
 				// Vorbis comment header:
 				//   0x03 "vorbis" [vendor_len:4 LE] [vendor] [count:4 LE] [comments…] [framing:1]
 				// libvorbis need only vendor for decoding;
-				const DWORD vendorLen = GETU32(data + 7);
-				if (vendorLen <= (DWORD)(dataSize - 16)) {
-					const int newSize = 16 + (int)vendorLen;
+				const DWORD vendorLen{ static_cast<DWORD>(GETU32(data + 7)) };
+				if (vendorLen <= static_cast<DWORD>((dataSize - 16))) {
+					const int newSize{ static_cast<int>(16 + static_cast<int>(vendorLen)) };
 
 					if (newSize < dataSize) {
 						vf2->HeaderSize[cnt] = newSize;
-						const int   len = m_mts[0].FormatLength();
+						const int len{ static_cast<int>(m_mts[0].FormatLength()) };
 						BYTE* const dst = m_mts[0].ReallocFormatBuffer(len + newSize);
 
-						memcpy(dst + len, data, newSize);
-						*(DWORD*)(dst + len + newSize - 5) = 0;
+						std::memcpy(dst + len, data, newSize);
+						*reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>((dst + len + newSize - 5))))= 0;
 						dst[len + newSize - 1] = 1;
 
 						trimmed = true;
@@ -1012,8 +1003,8 @@ HRESULT COggVorbisOutputPin::UnpackInitPage(OggPage& page)
 
 			if (!trimmed) {
 				vf2->HeaderSize[cnt] = dataSize;
-				const int len        = m_mts[0].FormatLength();
-				memcpy(m_mts[0].ReallocFormatBuffer(len + dataSize) + len, data, dataSize);
+				const int len{ static_cast<int>(m_mts[0].FormatLength()) };
+				std::memcpy(m_mts[0].ReallocFormatBuffer(len + dataSize) + len, data, dataSize);
 			}
 		}
 		m_initpackets.emplace_back(std::move(p));
@@ -1022,15 +1013,14 @@ HRESULT COggVorbisOutputPin::UnpackInitPage(OggPage& page)
 	return hr;
 }
 
-REFERENCE_TIME COggVorbisOutputPin::GetRefTime(__int64 granule_position)
-{
-	REFERENCE_TIME rt = (granule_position * UNITS) / m_audio_sample_rate;
+[[nodiscard]] REFERENCE_TIME COggVorbisOutputPin::GetRefTime(const __int64 granule_position) const {
+	const REFERENCE_TIME rt{ (granule_position * UNITS) / m_audio_sample_rate };
 	return rt;
 }
 
-HRESULT COggVorbisOutputPin::UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* pData, int len)
+HRESULT COggVorbisOutputPin::UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* const pData, const int len)
 {
-	if (len >= 7 && !memcmp(pData + 1, "vorbis", 6)) {
+	if ((len >= 7) && !std::memcmp(pData + 1, "vorbis", 6)) {
 		if (IsInitialized()) {
 			if (pData[0] == 3) {
 				// vorbis comment
@@ -1041,16 +1031,16 @@ HRESULT COggVorbisOutputPin::UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* pDa
 		}
 	}
 
-	REFERENCE_TIME duration = 1;
-	if (len > 0 && m_blockflags.size()) {
+	REFERENCE_TIME duration{ 1 };
+	if ((len > 0) && m_blockflags.size()) {
 		bitstream bs(pData, len);
 		if (bs.getbits(1) == 0) {
-			int x = m_blockflags.size() - 1, n = 0;
+			int x{ static_cast<int>(m_blockflags.size() - 1U) }, n{ 0 };
 			while (x) {
-				n++;
+				++n;
 				x >>= 1;
 			}
-			DWORD blocksize = m_blocksize[m_blockflags[bs.getbits(n)] ? 1 : 0];
+			const DWORD blocksize{ static_cast<DWORD>(m_blocksize[m_blockflags[bs.getbits(n)] ? 1 : 0]) };
 			if (m_lastblocksize) {
 				duration = GetRefTime((m_lastblocksize + blocksize) >> 2);
 			}
@@ -1068,16 +1058,15 @@ HRESULT COggVorbisOutputPin::UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* pDa
 
 HRESULT COggVorbisOutputPin::DeliverPacket(std::unique_ptr<CPacket> p)
 {
-	if (p->size() > 0 && (p->at(0) & 1)) {
+	if ((p->size() > 0) && (p->at(0) & 1)) {
 		return S_OK;
 	}
 
 	return __super::DeliverPacket(std::move(p));
 }
 
-HRESULT COggVorbisOutputPin::DeliverNewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate)
-{
-	HRESULT hr = __super::DeliverNewSegment(tStart, tStop, dRate);
+[[nodiscard]] HRESULT COggVorbisOutputPin::DeliverNewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate) {
+	const HRESULT hr{ static_cast<HRESULT>(__super::DeliverNewSegment(tStart, tStop, dRate)) };
 
 	m_lastblocksize = 0;
 
@@ -1088,8 +1077,8 @@ HRESULT COggVorbisOutputPin::DeliverNewSegment(REFERENCE_TIME tStart, REFERENCE_
 // COggFlacOutputPin
 //
 
-COggFlacOutputPin::COggFlacOutputPin(BYTE* h, int nCount, LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr)
-	: COggSplitterOutputPin(pName, pFilter, pLock, phr)
+COggFlacOutputPin::COggFlacOutputPin(BYTE* const h, const int nCount, const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr)
+	: COggSplitterOutputPin{pName, pFilter, pLock, phr}
 {
 	CGolombBuffer Buffer(h, nCount);
 
@@ -1107,9 +1096,9 @@ COggFlacOutputPin::COggFlacOutputPin(BYTE* h, int nCount, LPCWSTR pName, CBaseFi
 	Buffer.ReadShort(); // m_nMaxBlocksize
 	Buffer.BitRead(24); // m_nMinFrameSize
 	Buffer.BitRead(24); // m_nMaxFrameSize
-	m_nSamplesPerSec    = (int)Buffer.BitRead(20);
-	m_nChannels         = (int)Buffer.BitRead(3)  + 1;
-	m_wBitsPerSample    = (WORD)Buffer.BitRead(5) + 1;
+	m_nSamplesPerSec    = static_cast<int>(Buffer.BitRead(20));
+	m_nChannels         = static_cast<int>(Buffer.BitRead(3))  + 1;
+	m_wBitsPerSample    = static_cast<WORD>(Buffer.BitRead(5)) + 1;
 	Buffer.BitRead(36); // m_i64TotalNumSamples
 	m_nAvgBytesPerSec   = (m_nChannels * (m_wBitsPerSample >> 3)) * m_nSamplesPerSec;
 
@@ -1119,8 +1108,8 @@ COggFlacOutputPin::COggFlacOutputPin(BYTE* h, int nCount, LPCWSTR pName, CBaseFi
 	mt.subtype    = MEDIASUBTYPE_FLAC_FRAMED;
 	mt.formattype = FORMAT_WaveFormatEx;
 
-	WAVEFORMATEX* wfe = (WAVEFORMATEX*)mt.AllocFormatBuffer(sizeof(WAVEFORMATEX));
-	memset(wfe, 0, sizeof(WAVEFORMATEX));
+	WAVEFORMATEX* wfe{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.AllocFormatBuffer(sizeof(WAVEFORMATEX))))) };
+	std::memset(wfe, 0, sizeof(WAVEFORMATEX));
 	wfe->wFormatTag      = WAVE_FORMAT_FLAC;
 	wfe->nSamplesPerSec  = m_nSamplesPerSec;
 	wfe->nAvgBytesPerSec = m_nAvgBytesPerSec;
@@ -1134,20 +1123,19 @@ COggFlacOutputPin::COggFlacOutputPin(BYTE* h, int nCount, LPCWSTR pName, CBaseFi
 	*phr = S_OK;
 }
 
-REFERENCE_TIME COggFlacOutputPin::GetRefTime(__int64 granule_position)
-{
-	REFERENCE_TIME rt = (granule_position * UNITS) / m_nSamplesPerSec;
+[[nodiscard]] REFERENCE_TIME COggFlacOutputPin::GetRefTime(const __int64 granule_position) const {
+	const REFERENCE_TIME rt{ (granule_position * UNITS) / m_nSamplesPerSec };
 	return rt;
 }
 
-HRESULT COggFlacOutputPin::UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* pData, int len)
+HRESULT COggFlacOutputPin::UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* const pData, const int len)
 {
 	if (!len) {
 		return S_FALSE;
 	}
 
-	if (pData[0] != 0xFF || (pData[1] & 0xFE) != 0xF8) {
-		if (len > 4 && (pData[0] & 0x7F) == 4) {
+	if ((pData[0] != 0xFF) || ((pData[1] & 0xFE) != 0xF8)) {
+		if ((len > 4) && ((pData[0] & 0x7F) == 4)) {
 			// flac vorbis comment
 			AddComment(pData + 4, len - 4, true);
 			m_bMetadataUpdate = true;
@@ -1167,12 +1155,12 @@ HRESULT COggFlacOutputPin::UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* pData
 // COggDirectShowOutputPin
 //
 
-COggDirectShowOutputPin::COggDirectShowOutputPin(AM_MEDIA_TYPE* pmt, LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr)
-	: COggSplitterOutputPin(pName, pFilter, pLock, phr)
+COggDirectShowOutputPin::COggDirectShowOutputPin(AM_MEDIA_TYPE* const pmt, const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr)
+	: COggSplitterOutputPin{pName, pFilter, pLock, phr}
 {
 	CMediaType mt;
-	memcpy((AM_MEDIA_TYPE*)&mt, pmt, FIELD_OFFSET(AM_MEDIA_TYPE, pUnk));
-	mt.SetFormat((BYTE*)(pmt + 1), pmt->cbFormat);
+	std::memcpy(reinterpret_cast<AM_MEDIA_TYPE*>(const_cast<void*>(static_cast<const void*>(&mt))), pmt, FIELD_OFFSET(AM_MEDIA_TYPE, pUnk));
+	mt.SetFormat(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>((pmt + 1)))), pmt->cbFormat);
 	mt.SetSampleSize(1);
 	if (mt.majortype == MEDIATYPE_Video) { // TODO: find samples for audio and find out what to return in GetRefTime...
 		m_mts.push_back(mt);
@@ -1181,12 +1169,11 @@ COggDirectShowOutputPin::COggDirectShowOutputPin(AM_MEDIA_TYPE* pmt, LPCWSTR pNa
 	SetName(GetMediaTypeDesc(m_mts, pName, pFilter));
 }
 
-REFERENCE_TIME COggDirectShowOutputPin::GetRefTime(__int64 granule_position)
-{
-	REFERENCE_TIME rt = 0;
+[[nodiscard]] REFERENCE_TIME COggDirectShowOutputPin::GetRefTime(const __int64 granule_position) const {
+	REFERENCE_TIME rt{ 0 };
 
 	if (m_mt.majortype == MEDIATYPE_Video) {
-		rt = granule_position * ((VIDEOINFOHEADER*)m_mt.Format())->AvgTimePerFrame;
+		rt = granule_position * (reinterpret_cast<VIDEOINFOHEADER*>(const_cast<void*>(static_cast<const void*>(m_mt.Format()))))->AvgTimePerFrame;
 	} else if (m_mt.majortype == MEDIATYPE_Audio) {
 		rt = granule_position; // ((WAVEFORMATEX*)m_mt.Format())-> // TODO
 	}
@@ -1194,18 +1181,18 @@ REFERENCE_TIME COggDirectShowOutputPin::GetRefTime(__int64 granule_position)
 	return rt;
 }
 
-HRESULT COggDirectShowOutputPin::UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* pData, int len)
+HRESULT COggDirectShowOutputPin::UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* const pData, const int len)
 {
-	int i = 0;
+	int i{ 0 };
 
-	BYTE hdr = pData[i++];
+	const BYTE hdr{ static_cast<BYTE>(pData[i++]) };
 
 	if (!(hdr & 1)) {
 		// TODO: verify if this was still present in the old format (haven't found one sample yet)
-		BYTE nLenBytes = (hdr >> 6) | ((hdr & 2) << 1);
-		__int64 Length = 0;
-		for (int j = 0; j < nLenBytes; j++) {
-			Length |= (__int64)pData[i++] << (j << 3);
+		const BYTE nLenBytes{ static_cast<BYTE>((hdr >> 6) | ((hdr & 2) << 1)) };
+		__int64 Length{ 0 };
+		for (int j{ 0 }; j < nLenBytes; ++j) {
+			Length |= static_cast<__int64>(pData[i++]) << (j << 3);
 		}
 
 		if (len < i) {
@@ -1213,7 +1200,7 @@ HRESULT COggDirectShowOutputPin::UnpackPacket(std::unique_ptr<CPacket>& p, BYTE*
 			return E_FAIL;
 		}
 
-		bool bKeyFrame = !!(hdr & 8);
+		const bool bKeyFrame{ static_cast<bool>(!!(hdr & 8)) };
 		if (!m_bSetKeyFrame) {
 			m_bSetKeyFrame = bKeyFrame;
 		}
@@ -1240,30 +1227,29 @@ HRESULT COggDirectShowOutputPin::UnpackPacket(std::unique_ptr<CPacket>& p, BYTE*
 // COggStreamOutputPin
 //
 
-COggStreamOutputPin::COggStreamOutputPin(OggStreamHeader* h, LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr)
-	: COggSplitterOutputPin(pName, pFilter, pLock, phr)
-	, m_time_unit(h->time_unit)
-	, m_samples_per_unit(h->samples_per_unit)
-	, m_default_len(h->default_len)
+COggStreamOutputPin::COggStreamOutputPin(OggStreamHeader* const h, const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr)
+	: COggSplitterOutputPin{pName, pFilter, pLock, phr}
+	, m_time_unit{h->time_unit}
+	, m_samples_per_unit{h->samples_per_unit}
+	, m_default_len{h->default_len}
 {
 }
 
-REFERENCE_TIME COggStreamOutputPin::GetRefTime(__int64 granule_position)
-{
+[[nodiscard]] REFERENCE_TIME COggStreamOutputPin::GetRefTime(const __int64 granule_position) const {
 	return granule_position * m_time_unit / m_samples_per_unit;
 }
 
-HRESULT COggStreamOutputPin::UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* pData, int len)
+HRESULT COggStreamOutputPin::UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* const pData, const int len)
 {
-	int i = 0;
+	int i{ 0 };
 
-	BYTE hdr = pData[i++];
+	const BYTE hdr{ static_cast<BYTE>(pData[i++]) };
 
 	if (!(hdr&1)) {
-		BYTE nLenBytes = (hdr >> 6) | ((hdr & 2) << 1);
-		__int64 Length = 0;
-		for (int j = 0; j < nLenBytes; j++) {
-			Length |= (__int64)pData[i++] << (j << 3);
+		const BYTE nLenBytes{ static_cast<BYTE>((hdr >> 6) | ((hdr & 2) << 1)) };
+		__int64 Length{ 0 };
+		for (int j{ 0 }; j < nLenBytes; ++j) {
+			Length |= static_cast<__int64>(pData[i++]) << (j << 3);
 		}
 
 		if (len < i) {
@@ -1271,7 +1257,7 @@ HRESULT COggStreamOutputPin::UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* pDa
 			return E_FAIL;
 		}
 
-		bool bKeyFrame = !!(hdr & 8);
+		const bool bKeyFrame{ static_cast<bool>(!!(hdr & 8)) };
 		if (!m_bSetKeyFrame) {
 			m_bSetKeyFrame = bKeyFrame;
 		}
@@ -1298,10 +1284,10 @@ HRESULT COggStreamOutputPin::UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* pDa
 // COggVideoOutputPin
 //
 
-COggVideoOutputPin::COggVideoOutputPin(OggStreamHeader* h, LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr)
-	: COggStreamOutputPin(h, pName, pFilter, pLock, phr)
+COggVideoOutputPin::COggVideoOutputPin(OggStreamHeader* const h, const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr)
+	: COggStreamOutputPin{h, pName, pFilter, pLock, phr}
 {
-	int extra = (int)h->size - sizeof(OggStreamHeader);
+	int extra{ static_cast<int>(static_cast<int>(h->size) - sizeof(OggStreamHeader)) };
 	extra = std::max(extra, 0);
 
 	CMediaType mt;
@@ -1309,14 +1295,14 @@ COggVideoOutputPin::COggVideoOutputPin(OggStreamHeader* h, LPCWSTR pName, CBaseF
 	mt.formattype = FORMAT_VideoInfo;
 	mt.subtype    = FOURCCMap(MAKEFOURCC(h->subtype[0], h->subtype[1], h->subtype[2], h->subtype[3]));
 
-	VIDEOINFOHEADER* pvih = (VIDEOINFOHEADER*)mt.AllocFormatBuffer(sizeof(VIDEOINFOHEADER) + extra);
-	memset(mt.Format(), 0, mt.FormatLength());
-	memcpy(mt.Format() + sizeof(VIDEOINFOHEADER), h + 1, extra);
+	VIDEOINFOHEADER* const pvih{ reinterpret_cast<VIDEOINFOHEADER*>(const_cast<void*>(static_cast<const void*>(mt.AllocFormatBuffer(sizeof(VIDEOINFOHEADER) + extra)))) };
+	std::memset(mt.Format(), 0, mt.FormatLength());
+	std::memcpy(mt.Format() + sizeof(VIDEOINFOHEADER), h + 1, extra);
 
 	pvih->AvgTimePerFrame         = h->time_unit / h->samples_per_unit;
 	pvih->bmiHeader.biWidth       = h->v.w;
 	pvih->bmiHeader.biHeight      = h->v.h;
-	pvih->bmiHeader.biBitCount    = (WORD)h->bps;
+	pvih->bmiHeader.biBitCount    = static_cast<WORD>(h->bps);
 	pvih->bmiHeader.biSizeImage   = DIBSIZE(pvih->bmiHeader);
 	pvih->bmiHeader.biCompression = mt.subtype.Data1;
 	switch (pvih->bmiHeader.biCompression) {
@@ -1352,26 +1338,26 @@ COggVideoOutputPin::COggVideoOutputPin(OggStreamHeader* h, LPCWSTR pName, CBaseF
 // COggAudioOutputPin
 //
 
-COggAudioOutputPin::COggAudioOutputPin(OggStreamHeader* h, LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr)
-	: COggStreamOutputPin(h, pName, pFilter, pLock, phr)
+COggAudioOutputPin::COggAudioOutputPin(OggStreamHeader* const h, const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr)
+	: COggStreamOutputPin{h, pName, pFilter, pLock, phr}
 {
-	int extra = (int)h->size - sizeof(OggStreamHeader);
+	int extra{ static_cast<int>(static_cast<int>(h->size) - sizeof(OggStreamHeader)) };
 	extra = std::max(extra, 0);
 
 	CMediaType mt;
 	mt.majortype   = MEDIATYPE_Audio;
-	mt.subtype    = FOURCCMap(strtol(CStringA(h->subtype, 4), nullptr, 16));
+	mt.subtype    = FOURCCMap(std::strtol(CStringA(h->subtype, 4), nullptr, 16));
 	mt.formattype = FORMAT_WaveFormatEx;
 
-	WAVEFORMATEX* wfe = (WAVEFORMATEX*)mt.AllocFormatBuffer(sizeof(WAVEFORMATEX) + extra);
-	memset(mt.Format(), 0, mt.FormatLength());
-	memcpy(mt.Format() + sizeof(WAVEFORMATEX), h + 1, extra);
+	WAVEFORMATEX* const wfe{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.AllocFormatBuffer(sizeof(WAVEFORMATEX) + extra)))) };
+	std::memset(mt.Format(), 0, mt.FormatLength());
+	std::memcpy(mt.Format() + sizeof(WAVEFORMATEX), h + 1, extra);
 
 	wfe->cbSize          = extra;
-	wfe->wFormatTag      = (WORD)mt.subtype.Data1;
+	wfe->wFormatTag      = static_cast<WORD>(mt.subtype.Data1);
 	wfe->nChannels       = h->a.nChannels;
-	wfe->nSamplesPerSec  = (DWORD)(10000000i64 * h->samples_per_unit / h->time_unit);
-	wfe->wBitsPerSample  = (WORD)h->bps;
+	wfe->nSamplesPerSec  = static_cast<DWORD>((10000000i64 * h->samples_per_unit / h->time_unit));
+	wfe->wBitsPerSample  = static_cast<WORD>(h->bps);
 	wfe->nAvgBytesPerSec = h->a.nAvgBytesPerSec; // TODO: verify for PCM
 	wfe->nBlockAlign     = h->a.nBlockAlign; // TODO: verify for PCM
 	mt.SetSampleSize(std::max(h->buffersize, 1uL));
@@ -1384,8 +1370,8 @@ COggAudioOutputPin::COggAudioOutputPin(OggStreamHeader* h, LPCWSTR pName, CBaseF
 // COggTextOutputPin
 //
 
-COggTextOutputPin::COggTextOutputPin(OggStreamHeader* h, LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr)
-	: COggStreamOutputPin(h, pName, pFilter, pLock, phr)
+COggTextOutputPin::COggTextOutputPin(OggStreamHeader* const h, const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr)
+	: COggStreamOutputPin{h, pName, pFilter, pLock, phr}
 {
 	CMediaType mt;
 	mt.majortype  = MEDIATYPE_Text;
@@ -1399,16 +1385,16 @@ COggTextOutputPin::COggTextOutputPin(OggStreamHeader* h, LPCWSTR pName, CBaseFil
 // COggKateOutputPin
 //
 
-COggKateOutputPin::COggKateOutputPin(OggStreamHeader* h, LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr)
-	: COggStreamOutputPin(h, pName, pFilter, pLock, phr)
+COggKateOutputPin::COggKateOutputPin(OggStreamHeader* const h, const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr)
+	: COggStreamOutputPin{h, pName, pFilter, pLock, phr}
 {
 	CMediaType mt;
 	mt.majortype  = MEDIATYPE_Subtitle;
 	mt.subtype    = FOURCCMap(FCC('KATE')); // TODO: use the correct subtype for KATE subtitles
 	mt.formattype = FORMAT_SubtitleInfo;
 
-	SUBTITLEINFO* psi = (SUBTITLEINFO*)mt.AllocFormatBuffer(sizeof(SUBTITLEINFO));
-	memset(psi, 0, mt.FormatLength());
+	SUBTITLEINFO* psi{ reinterpret_cast<SUBTITLEINFO*>(const_cast<void*>(static_cast<const void*>(mt.AllocFormatBuffer(sizeof(SUBTITLEINFO))))) };
+	std::memset(psi, 0, mt.FormatLength());
 
 	m_mts.push_back(mt);
 }
@@ -1417,46 +1403,46 @@ COggKateOutputPin::COggKateOutputPin(OggStreamHeader* h, LPCWSTR pName, CBaseFil
 // COggTheoraOutputPin
 //
 
-COggTheoraOutputPin::COggTheoraOutputPin(OggPage& page, LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr)
-	: COggSplitterOutputPin(pName, pFilter, pLock, phr)
-	, m_KfgShift(0)
-	, m_KfgMask(0)
-	, m_nVersion(0)
-	, m_rtAvgTimePerFrame(0)
+COggTheoraOutputPin::COggTheoraOutputPin(OggPage& page, const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr)
+	: COggSplitterOutputPin{pName, pFilter, pLock, phr}
+	, m_KfgShift{0}
+	, m_KfgMask{0}
+	, m_nVersion{0}
+	, m_rtAvgTimePerFrame{0}
 {
 	CGolombBuffer gb(page.data(), page.size());
 	gb.SkipBytes(7);
 
-	m_nVersion  = (UINT)gb.BitRead(24);
-	LONG width  = gb.ReadShort() << 4;
-	LONG height = gb.ReadShort() << 4;
+	m_nVersion  = static_cast<UINT>(gb.BitRead(24));
+	LONG width{ static_cast<LONG>(gb.ReadShort() << 4) };
+	LONG height{ static_cast<LONG>(gb.ReadShort() << 4) };
 	if (m_nVersion > 0x030400) {
 		gb.BitRead(50); gb.BitRead(50);
 	}
 
 	if (m_nVersion >= 0x030200) {
-		LONG visible_width  = gb.BitRead(24);
-		LONG visible_height = gb.BitRead(24);
-		if (visible_width <= width && visible_width > width - 16
-				&& visible_height <= height && visible_height > height - 16) {
+		const LONG visible_width{ static_cast<LONG>(gb.BitRead(24)) };
+		const LONG visible_height{ static_cast<LONG>(gb.BitRead(24)) };
+		if ((visible_width <= width) && (visible_width > width - 16)
+				&& (visible_height <= height) && (visible_height > height - 16)) {
 			width  = visible_width;
 			height = visible_height;
 		}
 		gb.BitRead(16);
 	}
 
-	int nFpsNum = gb.ReadDword();
-	int nFpsDen = gb.ReadDword();
+	int nFpsNum{ static_cast<int>(gb.ReadDword()) };
+	int nFpsDen{ static_cast<int>(gb.ReadDword()) };
 	if (!nFpsNum || !nFpsDen) {
 		DLog(L"COggTheoraOutputPin::COggTheoraOutputPin() : Invalid time base, use 25 fps");
 		nFpsNum = 1;
 		nFpsDen = 25;
 	}
-	m_rtAvgTimePerFrame = (REFERENCE_TIME)(10000000.0 * nFpsDen / nFpsNum);
+	m_rtAvgTimePerFrame = static_cast<REFERENCE_TIME>((10000000.0 * nFpsDen / nFpsNum));
 
-	int nARnum = gb.BitRead(24);
-	int nARden = gb.BitRead(24);
-	CSize Aspect(width, height);
+	const int nARnum{ static_cast<int>(gb.BitRead(24)) };
+	const int nARden{ static_cast<int>(gb.BitRead(24)) };
+	CSize Aspect{width, height};
 	if (nARnum && nARden) {
 		Aspect.cx *= nARnum;
 		Aspect.cy *= nARden;
@@ -1481,8 +1467,8 @@ COggTheoraOutputPin::COggTheoraOutputPin(OggPage& page, LPCWSTR pName, CBaseFilt
 	mt.formattype = FORMAT_MPEG2_VIDEO;
 	mt.subtype    = FOURCCMap(FCC('THEO'));
 
-	MPEG2VIDEOINFO* vih	= (MPEG2VIDEOINFO*)mt.AllocFormatBuffer(sizeof(MPEG2VIDEOINFO));
-	memset(mt.Format(), 0, mt.FormatLength());
+	MPEG2VIDEOINFO* const vih{ reinterpret_cast<MPEG2VIDEOINFO*>(const_cast<void*>(static_cast<const void*>(mt.AllocFormatBuffer(sizeof(MPEG2VIDEOINFO))))) };
+	std::memset(mt.Format(), 0, mt.FormatLength());
 
 	vih->hdr.bmiHeader.biSize        = sizeof(vih->hdr.bmiHeader);
 	vih->hdr.bmiHeader.biWidth       = width;
@@ -1501,31 +1487,30 @@ COggTheoraOutputPin::COggTheoraOutputPin(OggPage& page, LPCWSTR pName, CBaseFilt
 	SetName(GetMediaTypeDesc(m_mts, pName, pFilter));
 }
 
-HRESULT COggTheoraOutputPin::UnpackInitPage(OggPage& page)
-{
-	HRESULT hr = __super::UnpackPage(page);
+[[nodiscard]] HRESULT COggTheoraOutputPin::UnpackInitPage(OggPage& page) {
+	const HRESULT hr{ static_cast<HRESULT>(__super::UnpackPage(page)) };
 
 	while (m_packetQueue.GetCount()) {
-		std::unique_ptr<CPacket> p = m_packetQueue.Remove();
+		std::unique_ptr<CPacket> p{ m_packetQueue.Remove() };
 
 		if (p->size() == 0) {
 			continue;
 		}
 
-		BYTE* data = p->data();
-		BYTE type = *data++;
+		const BYTE* data{ p->data() };
+		const BYTE type{ static_cast<BYTE>(*data++) };
 
-		if (type >= 0x80 && type <= 0x82 && !memcmp(data, "theora", 6)) {
+		if ((type >= 0x80) && (type <= 0x82) && !std::memcmp(data, "theora", 6)) {
 
-			CMediaType& mt = m_mts[0];
-			int size = p->size();
+			CMediaType& mt{ m_mts[0] };
+			const int size{ static_cast<int>(p->size()) };
 			//ASSERT(size <= 0xffff);
-			MPEG2VIDEOINFO* m2vi = (MPEG2VIDEOINFO*)mt.ReallocFormatBuffer(
+			MPEG2VIDEOINFO* const m2vi { reinterpret_cast<MPEG2VIDEOINFO*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(
 								   FIELD_OFFSET(MPEG2VIDEOINFO, dwSequenceHeader) +
-								   ((MPEG2VIDEOINFO*)mt.Format())->cbSequenceHeader +
-								   2 + size);
-			*(WORD*)((BYTE*)m2vi->dwSequenceHeader + m2vi->cbSequenceHeader) = (size >> 8) | (size << 8);
-			memcpy((BYTE*)m2vi->dwSequenceHeader + m2vi->cbSequenceHeader + 2, p->data(), size);
+								   (reinterpret_cast<MPEG2VIDEOINFO*>(const_cast<void*>(static_cast<const void*>(mt.Format()))))->cbSequenceHeader +
+								   2 + size))))};
+			*reinterpret_cast<WORD*>(const_cast<void*>(static_cast<const void*>((reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(m2vi->dwSequenceHeader))) + m2vi->cbSequenceHeader))))= (size >> 8) | (size << 8);
+			std::memcpy(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(m2vi->dwSequenceHeader))) + m2vi->cbSequenceHeader + 2, p->data(), size);
 			m2vi->cbSequenceHeader += 2 + size;
 
 			m_initpackets.emplace_back(std::move(p));
@@ -1535,36 +1520,35 @@ HRESULT COggTheoraOutputPin::UnpackInitPage(OggPage& page)
 	return hr;
 }
 
-REFERENCE_TIME COggTheoraOutputPin::GetRefTime(__int64 granule_position)
-{
-	LONGLONG iframe = (granule_position >> m_KfgShift);
+[[nodiscard]] REFERENCE_TIME COggTheoraOutputPin::GetRefTime(const __int64 granule_position) const {
+	LONGLONG iframe{ static_cast<LONGLONG>((granule_position >> m_KfgShift)) };
 	if (m_nVersion < 0x030201) {
-		iframe++;
+		++iframe;
 	}
 
-	LONGLONG pframe = granule_position & m_KfgMask;
+	const LONGLONG pframe{ static_cast<LONGLONG>(granule_position & m_KfgMask) };
 	/*3.2.0 streams store the frame index in the granule position.
 	  3.2.1 and later store the frame count.
 	  We return the index, so adjust the value if we have a 3.2.1 or later
 	   stream.*/
 
-	REFERENCE_TIME rt = (iframe + pframe) * m_rtAvgTimePerFrame;
+	const REFERENCE_TIME rt{ (iframe + pframe) * m_rtAvgTimePerFrame };
 	return rt;
 }
 
-HRESULT COggTheoraOutputPin::UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* pData, int len)
+HRESULT COggTheoraOutputPin::UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* const pData, const int len)
 {
 	if (!pData) {
 		return E_FAIL;
 	}
 
-	if (len >= 7 && !memcmp(pData + 1, "theora", 6)) {
+	if ((len >= 7) && !std::memcmp(pData + 1, "theora", 6)) {
 		if (IsInitialized()) {
 			return E_FAIL; // skip Theora header packets ...
 		}
 	}
 
-	bool bKeyFrame = (!(*pData & 0x40) && !(*pData & 0x80));
+	const bool bKeyFrame{ static_cast<bool>((!(*pData & 0x40) && !(*pData & 0x80))) };
 	if (!m_bSetKeyFrame) {
 		m_bSetKeyFrame = bKeyFrame;
 	}
@@ -1578,8 +1562,8 @@ HRESULT COggTheoraOutputPin::UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* pDa
 	p->rtStop     = m_rtLast + m_rtAvgTimePerFrame;
 	p->SetData(pData, len);
 
-	if (!(*pData & 0x80) && m_mt.majortype == MEDIATYPE_Video) {
-		p->rtStop = p->rtStart + ((MPEG2VIDEOINFO*)m_mt.Format())->hdr.AvgTimePerFrame;
+	if (!(*pData & 0x80) && (m_mt.majortype == MEDIATYPE_Video)) {
+		p->rtStop = p->rtStart + (reinterpret_cast<MPEG2VIDEOINFO*>(const_cast<void*>(static_cast<const void*>(m_mt.Format()))))->hdr.AvgTimePerFrame;
 	}
 
 	return S_OK;
@@ -1589,24 +1573,23 @@ HRESULT COggTheoraOutputPin::UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* pDa
 // COggDiracOutputPin
 //
 
-COggDiracOutputPin::COggDiracOutputPin(BYTE* p, int nCount, LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr)
-	: COggSplitterOutputPin(pName, pFilter, pLock, phr)
-	, m_rtAvgTimePerFrame(0)
-	, m_IsInitialized(false)
-	, m_bOldDirac(!memcmp(p, "KW-DIRAC\x00", 9))
+COggDiracOutputPin::COggDiracOutputPin(BYTE* const p, [[maybe_unused]] const int nCount, const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr)
+	: COggSplitterOutputPin{pName, pFilter, pLock, phr}
+	, m_rtAvgTimePerFrame{0}
+	, m_IsInitialized{false}
+	, m_bOldDirac{!std::memcmp(p, "KW-DIRAC\x00", 9)}
 {
 }
 
-HRESULT COggDiracOutputPin::UnpackInitPage(OggPage& page)
-{
-	HRESULT hr = __super::UnpackPage(page);
+[[nodiscard]] HRESULT COggDiracOutputPin::UnpackInitPage(OggPage& page) {
+	const HRESULT hr{ static_cast<HRESULT>(__super::UnpackPage(page)) };
 
 	while (m_packetQueue.GetCount() && !m_IsInitialized) {
-		std::unique_ptr<CPacket> p = m_packetQueue.Remove();
+		const std::unique_ptr<CPacket> p{ m_packetQueue.Remove() };
 		if (p->size() > 13) {
-			BYTE* buf = p->data();
+			BYTE* const buf{ p->data() };
 
-			if (!memcmp(buf, "BBCD\x00", 5)) {
+			if (!std::memcmp(buf, "BBCD\x00", 5)) {
 				m_IsInitialized = SUCCEEDED(InitDirac(buf, p->size()));
 			}
 		}
@@ -1616,8 +1599,7 @@ HRESULT COggDiracOutputPin::UnpackInitPage(OggPage& page)
 	return hr;
 }
 
-HRESULT COggDiracOutputPin::InitDirac(BYTE* p, int nCount)
-{
+[[nodiscard]] HRESULT COggDiracOutputPin::InitDirac(BYTE* const p, const int nCount) {
 	if (nCount <= 13) {
 		return S_FALSE;
 	}
@@ -1635,8 +1617,8 @@ HRESULT COggDiracOutputPin::InitDirac(BYTE* p, int nCount)
 	mt.formattype = FORMAT_VideoInfo;
 	mt.subtype    = FOURCCMap('card');
 
-	VIDEOINFOHEADER* pvih = (VIDEOINFOHEADER*)mt.AllocFormatBuffer(sizeof(VIDEOINFOHEADER));
-	memset(mt.Format(), 0, mt.FormatLength());
+	VIDEOINFOHEADER* const pvih{ reinterpret_cast<VIDEOINFOHEADER*>(const_cast<void*>(static_cast<const void*>(mt.AllocFormatBuffer(sizeof(VIDEOINFOHEADER))))) };
+	std::memset(mt.Format(), 0, mt.FormatLength());
 	pvih->AvgTimePerFrame         = m_rtAvgTimePerFrame;
 	pvih->bmiHeader.biSize        = sizeof(pvih->bmiHeader);
 	pvih->bmiHeader.biWidth       = params.width;
@@ -1656,30 +1638,29 @@ HRESULT COggDiracOutputPin::InitDirac(BYTE* p, int nCount)
 	return S_OK;
 }
 
-REFERENCE_TIME COggDiracOutputPin::GetRefTime(__int64 granule_position)
-{
-	REFERENCE_TIME pts_out = 0;
+[[nodiscard]] REFERENCE_TIME COggDiracOutputPin::GetRefTime(const __int64 granule_position) const {
+	REFERENCE_TIME pts_out{ 0 };
 
 	if (m_bOldDirac) {
-		const REFERENCE_TIME iframe = granule_position >> 30;
-		const REFERENCE_TIME pframe = granule_position & 0x3fffffff;
+		const REFERENCE_TIME iframe{ granule_position >> 30 };
+		const REFERENCE_TIME pframe{ granule_position & 0x3fffffff };
 		pts_out                     = (iframe + pframe) * m_rtAvgTimePerFrame;
 	} else {
-		const REFERENCE_TIME dts    = granule_position >> 31;
-		const REFERENCE_TIME pts    = dts + ((granule_position >> 9) & 0x1fff);
+		const REFERENCE_TIME dts{ granule_position >> 31 };
+		const REFERENCE_TIME pts{ dts + ((granule_position >> 9) & 0x1fff) };
 		pts_out                     = pts * m_rtAvgTimePerFrame / 2;
 	}
 
 	return pts_out;
 }
 
-HRESULT COggDiracOutputPin::UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* pData, int len)
+HRESULT COggDiracOutputPin::UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* const pData, const int len)
 {
 	if (!pData) {
 		return E_FAIL;
 	}
 
-	if (m_IsInitialized && GETU32(pData) != FCC('BBCD')) { // not found Dirac SYNC 'BBCD'
+	if (m_IsInitialized && (GETU32(pData) != FCC('BBCD'))) { // not found Dirac SYNC 'BBCD'
 		return E_FAIL;
 	}
 
@@ -1695,22 +1676,22 @@ HRESULT COggDiracOutputPin::UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* pDat
 // COggOpusOutputPin
 //
 
-COggOpusOutputPin::COggOpusOutputPin(BYTE* h, int nCount, LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr)
-	: COggSplitterOutputPin(pName, pFilter, pLock, phr)
+COggOpusOutputPin::COggOpusOutputPin(BYTE* const h, const int nCount, const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr)
+	: COggSplitterOutputPin{pName, pFilter, pLock, phr}
 {
 	// http://wiki.xiph.org/OggOpus
 	CGolombBuffer Buffer(h + 8, nCount - 8); // skip "OpusHead"
 
-	BYTE version  = Buffer.ReadByte();
-	BYTE channels = Buffer.ReadByte();
+	[[maybe_unused]] const BYTE version{ static_cast<BYTE>(Buffer.ReadByte()) };
+	const BYTE channels{ static_cast<BYTE>(Buffer.ReadByte()) };
 	m_Preskip     = Buffer.ReadShortLE();
 	Buffer.SkipBytes(4); // Input sample rate
 	Buffer.SkipBytes(2); // Output gain
 
 	m_SampleRate	= 48000;
 
-	WAVEFORMATEX* wfe = (WAVEFORMATEX*)DNew BYTE[sizeof(WAVEFORMATEX) + nCount];
-	memset(wfe, 0, sizeof(WAVEFORMATEX));
+	WAVEFORMATEX* wfe{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(DNew BYTE[sizeof(WAVEFORMATEX) + nCount]))) };
+	std::memset(wfe, 0, sizeof(WAVEFORMATEX));
 	wfe->wFormatTag      = WAVE_FORMAT_OPUS;
 	wfe->nChannels       = channels;
 	wfe->nSamplesPerSec  = m_SampleRate;
@@ -1718,15 +1699,15 @@ COggOpusOutputPin::COggOpusOutputPin(BYTE* h, int nCount, LPCWSTR pName, CBaseFi
 	wfe->nBlockAlign     = 1;
 	wfe->nAvgBytesPerSec = 0;
 	wfe->cbSize          = nCount;
-	memcpy((BYTE*)(wfe+1), h, nCount);
+	std::memcpy(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>((wfe+1)))), h, nCount);
 
 	CMediaType mt;
-	ZeroMemory(&mt, sizeof(CMediaType));
+	std::memset(&mt, 0, sizeof(CMediaType));
 
 	mt.majortype  = MEDIATYPE_Audio;
 	mt.subtype    = MEDIASUBTYPE_OPUS;
 	mt.formattype = FORMAT_WaveFormatEx;
-	mt.SetFormat((BYTE*)wfe, sizeof(WAVEFORMATEX)+wfe->cbSize);
+	mt.SetFormat(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(wfe))), sizeof(WAVEFORMATEX)+wfe->cbSize);
 
 	delete [] wfe;
 
@@ -1737,16 +1718,15 @@ COggOpusOutputPin::COggOpusOutputPin(BYTE* h, int nCount, LPCWSTR pName, CBaseFi
 	*phr = S_OK;
 }
 
-REFERENCE_TIME COggOpusOutputPin::GetRefTime(__int64 granule_position)
-{
-	REFERENCE_TIME rt = granule_position * UNITS / m_SampleRate;
+[[nodiscard]] REFERENCE_TIME COggOpusOutputPin::GetRefTime(const __int64 granule_position) const {
+	const REFERENCE_TIME rt{ granule_position * UNITS / m_SampleRate };
 	return rt;
 }
 
-HRESULT COggOpusOutputPin::UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* pData, int len)
+HRESULT COggOpusOutputPin::UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* const pData, const int len)
 {
-	if (len > 8 && !memcmp(pData, "Opus", 4)) {
-		if (!memcmp(pData, "OpusTags", 8)) {
+	if ((len > 8) && !std::memcmp(pData, "Opus", 4)) {
+		if (!std::memcmp(pData, "OpusTags", 8)) {
 			AddComment(pData + 8, len - 8, true);
 			m_bMetadataUpdate = true;
 		}
@@ -1771,10 +1751,10 @@ HRESULT COggOpusOutputPin::UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* pData
 	} else if (toc_count) {
 		nb_frames = 2;
 	}
-	__int64 pduration = (frame_size * nb_frames * UNITS) / m_SampleRate;
+	const __int64 pduration{ static_cast<__int64>((frame_size * nb_frames * UNITS) / m_SampleRate) };
 
-	const REFERENCE_TIME preSkip = m_Preskip * UNITS / m_SampleRate;
-	const REFERENCE_TIME pts = m_rtLast - preSkip;
+	const REFERENCE_TIME preSkip{ m_Preskip * UNITS / m_SampleRate };
+	const REFERENCE_TIME pts{ m_rtLast - preSkip };
 
 	p->bSyncPoint = TRUE;
 	p->rtStart    = pts;
@@ -1787,32 +1767,32 @@ HRESULT COggOpusOutputPin::UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* pData
 //
 // COggSpeexOutputPin
 //
-COggSpeexOutputPin::COggSpeexOutputPin(BYTE* h, int nCount, LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr)
-	: COggSplitterOutputPin(pName, pFilter, pLock, phr)
+COggSpeexOutputPin::COggSpeexOutputPin(BYTE* const h, const int nCount, const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr)
+	: COggSplitterOutputPin{pName, pFilter, pLock, phr}
 {
 	// http://wiki.xiph.org/OggSpeex
 	// http://www.speex.org/docs/manual/speex-manual/node8.html
 
 	CGolombBuffer Buffer(h + (8 + 20), nCount - (8 + 20)); // 8 + 20 = speex_string + speex_version
 
-	int speex_version_id       = Buffer.ReadDwordLE();
-	int header_size            = Buffer.ReadDwordLE();
-	int rate                   = Buffer.ReadDwordLE();
-	int mode                   = Buffer.ReadDwordLE();
-	int mode_bitstream_version = Buffer.ReadDwordLE();
-	int nb_channels            = Buffer.ReadDwordLE();
-	int bitrate                = Buffer.ReadDwordLE();
-	int frame_size             = Buffer.ReadDwordLE();
-	int vbr                    = Buffer.ReadDwordLE();
-	int frames_per_packet      = Buffer.ReadDwordLE();
-	int extra_headers          = Buffer.ReadDwordLE();
-	int reserved1              = Buffer.ReadDwordLE();
-	int reserved2              = Buffer.ReadDwordLE();
+	[[maybe_unused]] const int speex_version_id{ static_cast<int>(Buffer.ReadDwordLE()) };
+	[[maybe_unused]] const int header_size{ static_cast<int>(Buffer.ReadDwordLE()) };
+	const int rate{ static_cast<int>(Buffer.ReadDwordLE()) };
+	[[maybe_unused]] const int mode{ static_cast<int>(Buffer.ReadDwordLE()) };
+	[[maybe_unused]] const int mode_bitstream_version{ static_cast<int>(Buffer.ReadDwordLE()) };
+	const int nb_channels{ static_cast<int>(Buffer.ReadDwordLE()) };
+	[[maybe_unused]] const int bitrate{ static_cast<int>(Buffer.ReadDwordLE()) };
+	const int frame_size{ static_cast<int>(Buffer.ReadDwordLE()) };
+	[[maybe_unused]] const int vbr{ static_cast<int>(Buffer.ReadDwordLE()) };
+	[[maybe_unused]] const int frames_per_packet{ static_cast<int>(Buffer.ReadDwordLE()) };
+	[[maybe_unused]] const int extra_headers{ static_cast<int>(Buffer.ReadDwordLE()) };
+	[[maybe_unused]] const int reserved1{ static_cast<int>(Buffer.ReadDwordLE()) };
+	[[maybe_unused]] const int reserved2{ static_cast<int>(Buffer.ReadDwordLE()) };
 
 	m_SampleRate = rate;
 
-	WAVEFORMATEX* wfe = (WAVEFORMATEX*)DNew BYTE[sizeof(WAVEFORMATEX) + nCount];
-	memset(wfe, 0, sizeof(WAVEFORMATEX));
+	WAVEFORMATEX* wfe{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(DNew BYTE[sizeof(WAVEFORMATEX) + nCount]))) };
+	std::memset(wfe, 0, sizeof(WAVEFORMATEX));
 	wfe->wFormatTag      = WAVE_FORMAT_SPEEX_VOICE;
 	wfe->nChannels       = nb_channels;
 	wfe->nSamplesPerSec  = rate;
@@ -1820,15 +1800,15 @@ COggSpeexOutputPin::COggSpeexOutputPin(BYTE* h, int nCount, LPCWSTR pName, CBase
 	wfe->nBlockAlign     = frame_size;
 	wfe->nAvgBytesPerSec = 0;
 	wfe->cbSize          = nCount;
-	memcpy((BYTE*)(wfe+1), h, nCount);
+	std::memcpy(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>((wfe+1)))), h, nCount);
 
 	CMediaType mt;
-	ZeroMemory(&mt, sizeof(CMediaType));
+	std::memset(&mt, 0, sizeof(CMediaType));
 
 	mt.majortype  = MEDIATYPE_Audio;
 	mt.subtype    = MEDIASUBTYPE_SPEEX;
 	mt.formattype = FORMAT_WaveFormatEx;
-	mt.SetFormat((BYTE*)wfe, sizeof(WAVEFORMATEX) + wfe->cbSize);
+	mt.SetFormat(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(wfe))), sizeof(WAVEFORMATEX) + wfe->cbSize);
 
 	delete [] wfe;
 
@@ -1839,13 +1819,12 @@ COggSpeexOutputPin::COggSpeexOutputPin(BYTE* h, int nCount, LPCWSTR pName, CBase
 	*phr = S_OK;
 }
 
-REFERENCE_TIME COggSpeexOutputPin::GetRefTime(__int64 granule_position)
-{
-	REFERENCE_TIME rt = (granule_position * UNITS) / m_SampleRate;
+[[nodiscard]] REFERENCE_TIME COggSpeexOutputPin::GetRefTime(const __int64 granule_position) const {
+	const REFERENCE_TIME rt{ (granule_position * UNITS) / m_SampleRate };
 	return rt;
 }
 
-HRESULT COggSpeexOutputPin::UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* pData, int len)
+HRESULT COggSpeexOutputPin::UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* const pData, const int len)
 {
 	p->bSyncPoint = TRUE;
 	p->rtStart    = m_rtLast;
@@ -1859,38 +1838,38 @@ HRESULT COggSpeexOutputPin::UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* pDat
 // COggVP8OutputPin
 //
 
-COggVP8OutputPin::COggVP8OutputPin(BYTE* h, int nCount, LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr)
-	: COggSplitterOutputPin(pName, pFilter, pLock, phr)
-	, m_rtAvgTimePerFrame(0)
+COggVP8OutputPin::COggVP8OutputPin(BYTE* const h, const int nCount, const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr)
+	: COggSplitterOutputPin{pName, pFilter, pLock, phr}
+	, m_rtAvgTimePerFrame{0}
 {
 	CGolombBuffer gb(h + 8, nCount - 8); // skip VP8 header
 
-	int width  = gb.BitRead(16);
-	int height = gb.BitRead(16);
-	int nARnum = gb.BitRead(24);
-	int nARden = gb.BitRead(24);
-	CSize Aspect(width, height);
+	int width{ static_cast<int>(gb.BitRead(16)) };
+	int height{ static_cast<int>(gb.BitRead(16)) };
+	const int nARnum{ static_cast<int>(gb.BitRead(24)) };
+	const int nARden{ static_cast<int>(gb.BitRead(24)) };
+	CSize Aspect{width, height};
 	if (nARnum && nARden) {
 		Aspect.cx *= nARnum;
 		Aspect.cy *= nARden;
 	}
 	ReduceDim(Aspect);
-	int nFpsNum = gb.BitRead(32);
-	int nFpsDen = gb.BitRead(32);
+	int nFpsNum{ static_cast<int>(gb.BitRead(32)) };
+	int nFpsDen{ static_cast<int>(gb.BitRead(32)) };
 	if (!nFpsNum || !nFpsDen) {
 		DLog(L"COggVP8OutputPin::COggVP8OutputPin() : Invalid time base, use 25 fps");
 		nFpsNum = 1;
 		nFpsDen = 25;
 	}
-	m_rtAvgTimePerFrame = (REFERENCE_TIME)(10000000.0 * nFpsDen / nFpsNum);
+	m_rtAvgTimePerFrame = static_cast<REFERENCE_TIME>((10000000.0 * nFpsDen / nFpsNum));
 
 	CMediaType mt;
 	mt.majortype  = MEDIATYPE_Video;
 	mt.formattype = FORMAT_VIDEOINFO2;
 	mt.subtype    = FOURCCMap(FCC('VP80'));
 
-	VIDEOINFOHEADER2* vih2 = (VIDEOINFOHEADER2*)mt.AllocFormatBuffer(sizeof(VIDEOINFOHEADER2));
-	memset(mt.Format(), 0, mt.FormatLength());
+	VIDEOINFOHEADER2* const vih2{ reinterpret_cast<VIDEOINFOHEADER2*>(const_cast<void*>(static_cast<const void*>(mt.AllocFormatBuffer(sizeof(VIDEOINFOHEADER2))))) };
+	std::memset(mt.Format(), 0, mt.FormatLength());
 
 	vih2->AvgTimePerFrame         = m_rtAvgTimePerFrame;
 	vih2->dwPictAspectRatioX      = Aspect.cx;
@@ -1911,12 +1890,11 @@ COggVP8OutputPin::COggVP8OutputPin(BYTE* h, int nCount, LPCWSTR pName, CBaseFilt
 	*phr = S_OK;
 }
 
-REFERENCE_TIME COggVP8OutputPin::GetRefTime(__int64 granule_position)
-{
+[[nodiscard]] REFERENCE_TIME COggVP8OutputPin::GetRefTime(const __int64 granule_position) const {
 	return (granule_position >> 32) * m_rtAvgTimePerFrame;
 }
 
-HRESULT COggVP8OutputPin::UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* pData, int len)
+HRESULT COggVP8OutputPin::UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* const pData, const int len)
 {
 	CheckPointer(pData, E_FAIL);
 
@@ -1924,7 +1902,7 @@ HRESULT COggVP8OutputPin::UnpackPacket(std::unique_ptr<CPacket>& p, BYTE* pData,
 		return E_FAIL; // skip VP8 header
 	}
 
-	bool bKeyFrame = !(*pData & 1);
+	const bool bKeyFrame{ static_cast<bool>(!(*pData & 1)) };
 	if (!m_bSetKeyFrame) {
 		m_bSetKeyFrame = bKeyFrame;
 	}

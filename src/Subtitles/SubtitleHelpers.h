@@ -21,11 +21,13 @@
 
 #pragma once
 
+#include <array>
+
 #include <afx.h>
 
 namespace Subtitle
 {
-	static const LPCWSTR s_SubFileExts[] = {
+	static const std::array<LPCWSTR, 15U> s_SubFileExts{
 		L"srt", L"ass", L"ssa", L"sub", L"idx",
 		L"smi", L"sup", L"usf", L"vtt", L"psb",
 		L"xss", L"rt",  L"mks", L"lrc", L"ttml"
@@ -49,9 +51,9 @@ namespace Subtitle
 		TTML
 	};
 
-	LPCWSTR GetSubtitleFileExt(SubType type);
+	[[nodiscard]] LPCWSTR GetSubtitleFileExt(const SubType type);
 
-	void GetSubFileNames(CString fn, const std::vector<CString>& paths, std::vector<CString>& ret);
+	void GetSubFileNames(const CString fn, const std::vector<CString>& paths, std::vector<CString>& ret);
 
-	CString GuessSubtitleName(CString fn, CString videoName);
+	[[nodiscard]] CString GuessSubtitleName(const CString fn, const CString videoName);
 };

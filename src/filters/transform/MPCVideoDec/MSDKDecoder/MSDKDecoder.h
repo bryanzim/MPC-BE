@@ -21,6 +21,9 @@
 
 #pragma once
 
+#include <cstddef>
+
+
 #include <MediaOffset3D.h>
 
 #include <mfxvideo.h>
@@ -33,16 +36,18 @@
 // 2s timestamp offset to avoid negative timestamps
 #define TIMESTAMP_OFFSET 20000000i64
 
-typedef struct _MVCBuffer {
-  mfxFrameSurface1 surface = { 0 };
-  bool queued = false;
-  mfxSyncPoint sync = nullptr;
-} MVCBuffer;
+struct _MVCBuffer  {
+  mfxFrameSurface1 surface { 0 };
+  bool queued{ false };
+  mfxSyncPoint sync{ nullptr };
+};
+using MVCBuffer = _MVCBuffer;
 
-typedef struct _MVCGOP {
+struct _MVCGOP  {
   std::deque<mfxU64> timestamps;
   std::deque<MediaSideData3DOffset> offsets;
-} MVCGOP;
+};
+using MVCGOP = _MVCGOP;
 
 enum {
   MVC_OUTPUT_Auto = 0,
@@ -57,72 +62,72 @@ struct AVFrame;
 class CMSDKDecoder
 {
 public:
-  CMSDKDecoder(CMPCVideoDecFilter* pFilter);
+  explicit CMSDKDecoder(CMPCVideoDecFilter* const pFilter);
   virtual ~CMSDKDecoder();
 
-  HRESULT Init();
+  [[nodiscard]] HRESULT Init();
 
-  HRESULT InitDecoder(const CMediaType *pmt);
-  HRESULT Decode(const BYTE *buffer, int buflen, REFERENCE_TIME rtStart, REFERENCE_TIME rtStop);
+  [[nodiscard]] HRESULT InitDecoder(const CMediaType * const pmt);
+  [[nodiscard]] HRESULT Decode(const BYTE * const buffer, const int buflen, const REFERENCE_TIME rtStart, const REFERENCE_TIME rtStop);
 
   void Flush();
-  HRESULT EndOfStream();
+  [[nodiscard]] HRESULT EndOfStream();
 
-  void SetOutputMode(int mode, bool swaplr);
-  bool GetHwAcceleration() const { return m_bHwAcceleration; }
-
-private:
-  void DestroyDecoder(bool bFull);
-  HRESULT AllocateMVCExtBuffers();
-
-  MVCBuffer * GetBuffer();
-  MVCBuffer * FindBuffer(mfxFrameSurface1 * pSurface);
-  void ReleaseBuffer(mfxFrameSurface1 * pSurface);
-
-  HRESULT HandleOutput(MVCBuffer * pOutputBuffer);
-  HRESULT DeliverOutput(MVCBuffer * pBaseView, MVCBuffer * pExtraView);
-
-  HRESULT ParseSEI(const BYTE *buffer, size_t size, mfxU64 timestamp);
-  HRESULT ParseMVCNestedSEI(const BYTE *buffer, size_t size, mfxU64 timestamp);
-  HRESULT ParseUnregUserDataSEI(const BYTE *buffer, size_t size, mfxU64 timestamp);
-  HRESULT ParseOffsetMetadata(const BYTE *buffer, size_t size, mfxU64 timestamp);
-
-  void AddFrameToGOP(mfxU64 timestamp);
-  BOOL RemoveFrameFromGOP(MVCGOP * pGOP, mfxU64 timestamp);
-  void GetOffsetSideData(IMediaSample* pSample, mfxU64 timestamp, const REFERENCE_TIME sampletimestamp);
-
-  void SetTypeSpecificFlags(IMediaSample* pSample);
+  void SetOutputMode(const int mode, const bool swaplr);
+  [[nodiscard]] constexpr bool GetHwAcceleration() const noexcept { return m_bHwAcceleration; }
 
 private:
-  mfxSession m_mfxSession = nullptr;
+  void DestroyDecoder(const bool bFull);
+  [[nodiscard]] HRESULT AllocateMVCExtBuffers();
 
-  BOOL                 m_bDecodeReady   = FALSE;
-  mfxVideoParam        m_mfxVideoParams = { 0 };
+  [[nodiscard]] MVCBuffer * GetBuffer();
+  [[nodiscard]] MVCBuffer * FindBuffer(mfxFrameSurface1 * const pSurface);
+  void ReleaseBuffer(mfxFrameSurface1 * const pSurface);
+
+  [[nodiscard]] HRESULT HandleOutput(MVCBuffer * const pOutputBuffer);
+  [[nodiscard]] HRESULT DeliverOutput(MVCBuffer* const pBaseView, MVCBuffer* const pExtraView);
+
+  [[nodiscard]] HRESULT ParseSEI(const BYTE * const buffer, const std::size_t size, const mfxU64 timestamp);
+  [[nodiscard]] HRESULT ParseMVCNestedSEI(const BYTE * const buffer, const std::size_t size, const mfxU64 timestamp);
+  [[nodiscard]] HRESULT ParseUnregUserDataSEI(const BYTE * const buffer, const std::size_t size, const mfxU64 timestamp);
+  [[nodiscard]] HRESULT ParseOffsetMetadata(const BYTE * const buffer, const std::size_t size, const mfxU64 timestamp);
+
+  void AddFrameToGOP(const mfxU64 timestamp);
+  [[nodiscard]] BOOL RemoveFrameFromGOP(MVCGOP * const pGOP, const mfxU64 timestamp);
+  void GetOffsetSideData(IMediaSample* const pSample, const mfxU64 timestamp, const REFERENCE_TIME sampletimestamp);
+
+  void SetTypeSpecificFlags(IMediaSample* const pSample);
+
+private:
+  mfxSession m_mfxSession{ nullptr };
+
+  BOOL                 m_bDecodeReady{ static_cast<BOOL>(FALSE) };
+  mfxVideoParam        m_mfxVideoParams { 0 };
 
   mfxExtBuffer        *m_mfxExtParam[1] = { 0 };
-  mfxExtMVCSeqDesc     m_mfxExtMVCSeq   = { 0 };
+  mfxExtMVCSeqDesc     m_mfxExtMVCSeq   { 0 };
 
   CCritSec m_BufferCritSec;
   std::vector<MVCBuffer *> m_BufferQueue;
 
   GrowableArray<BYTE>  m_buff;
-  int                  m_nMP4NALUSize = 0;
+  int                  m_nMP4NALUSize{ 0 };
 
   MVCBuffer           *m_pOutputQueue[ASYNC_QUEUE_SIZE] = { 0 };
-  int                  m_nOutputQueuePosition = 0;
+  int                  m_nOutputQueuePosition{ 0 };
 
   std::deque<MVCGOP>    m_GOPs;
-  MediaSideData3DOffset m_PrevOffset = {};
+  MediaSideData3DOffset m_PrevOffset{};
 
   CMPCVideoDecFilter   *m_pFilter;
 
   AVFrame              *m_pFrame = nullptr;
 
-  int                   m_iOutputMode = MVC_OUTPUT_Auto;
-  int                   m_iNewOutputMode = MVC_OUTPUT_Auto;
-  bool                  m_bSwapLR = false;
+  int m_iOutputMode{ static_cast<int>(MVC_OUTPUT_Auto) };
+  int m_iNewOutputMode{ static_cast<int>(MVC_OUTPUT_Auto) };
+  bool                  m_bSwapLR{ false };
 
-  bool                  m_bHwAcceleration = false;
+  bool                  m_bHwAcceleration{ false };
 
   CComQIPtr<IMediaSideData> m_pMediaSideData;
 };

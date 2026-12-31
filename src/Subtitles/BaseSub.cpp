@@ -21,8 +21,8 @@
 #include "stdafx.h"
 #include "BaseSub.h"
 
-CBaseSub::CBaseSub(SUBTITLE_TYPE nType)
-	: m_nType(nType)
+CBaseSub::CBaseSub(const SUBTITLE_TYPE nType)
+	: m_nType{nType}
 {
 }
 
@@ -30,39 +30,37 @@ CBaseSub::~CBaseSub()
 {
 }
 
-void CBaseSub::InitSpd(SubPicDesc& spd, int nWidth, int nHeight)
-{
-	if (m_spd.w != nWidth || m_spd.h != nHeight || !m_pTempSpdBuff) {
+void CBaseSub::InitSpd(SubPicDesc& spd, const int nWidth, const int nHeight) {
+	if ((m_spd.w != nWidth) || (m_spd.h != nHeight) || !m_pTempSpdBuff) {
 		m_spd.type    = 0;
 		m_spd.w       = nWidth;
 		m_spd.h       = nHeight;
 		m_spd.bpp     = 32;
 		m_spd.pitch   = m_spd.w * 4;
-		m_spd.vidrect = CRect(0, 0, m_spd.w, m_spd.h);
+		m_spd.vidrect = CRect{0, 0, m_spd.w, m_spd.h};
 
 		m_pTempSpdBuff.reset(new(std::nothrow) BYTE[m_spd.pitch * m_spd.h]);
 		m_spd.bits    = m_pTempSpdBuff.get();
 	}
 
-	if (!m_bResizedRender && (m_spd.w != spd.w || m_spd.h != spd.h)) {
+	if (!m_bResizedRender && ((m_spd.w != spd.w) || (m_spd.h != spd.h))) {
 		m_bResizedRender = TRUE;
 
-		BYTE* p = m_spd.bits;
-		for (int y = 0; y < m_spd.h; y++, p += m_spd.pitch) {
+		BYTE* p{ m_spd.bits };
+		for (int y{ 0 }; y < m_spd.h; ++y, p += m_spd.pitch) {
 			fill_u32(p, 0xFF000000, m_spd.w);
 		}
 	}
 }
 
-void CBaseSub::FinalizeRender(SubPicDesc& spd)
-{
+void CBaseSub::FinalizeRender(SubPicDesc& spd) {
 	if (m_bResizedRender) {
 		m_bResizedRender = FALSE;
 
 		// StretchBlt ...
-		int filter = (spd.w < m_spd.w && spd.h < m_spd.h) ? CResampleRGB32::FILTER_BOX : CResampleRGB32::FILTER_BILINEAR;
+		const int filter{ static_cast<int>(((spd.w < m_spd.w) && (spd.h < m_spd.h)) ? CResampleRGB32::FILTER_BOX : CResampleRGB32::FILTER_BILINEAR) };
 
-		HRESULT hr = m_resample.SetParameters(spd.w, spd.h, m_spd.w, m_spd.h, filter, true);
+		HRESULT hr{ static_cast<HRESULT>(m_resample.SetParameters(spd.w, spd.h, m_spd.w, m_spd.h, filter, true)) };
 		if (S_OK == hr) {
 			hr = m_resample.Process(spd.bits, m_spd.bits);
 		}
@@ -70,14 +68,13 @@ void CBaseSub::FinalizeRender(SubPicDesc& spd)
 	}
 }
 
-HRESULT CBaseSub::SetConvertType(LPCWSTR _yuvMatrix, ColorConvert::ConvertType _convertType)
-{
-	if (wcscmp(_yuvMatrix, L"2020") == 0) {
+[[nodiscard]] HRESULT CBaseSub::SetConvertType(const LPCWSTR _yuvMatrix, const ColorConvert::ConvertType _convertType) {
+	if (std::wcscmp(_yuvMatrix, L"2020") == 0) {
 		colorSpace = ColorConvert::ColorSpace::BT2020;
-	} else if (wcscmp(_yuvMatrix, L"709") == 0) {
+	} else if (std::wcscmp(_yuvMatrix, L"709") == 0) {
 		colorSpace = ColorConvert::ColorSpace::REC709;
 	}
-	else if (wcscmp(_yuvMatrix, L"601") == 0) {
+	else if (std::wcscmp(_yuvMatrix, L"601") == 0) {
 		colorSpace = ColorConvert::ColorSpace::REC601;
 	}
 
@@ -87,8 +84,7 @@ HRESULT CBaseSub::SetConvertType(LPCWSTR _yuvMatrix, ColorConvert::ConvertType _
 	return S_OK;
 }
 
-ColorConvert::ColorSpace CBaseSub::ResolveColorSpace(SHORT width) const
-{
+[[nodiscard]] ColorConvert::ColorSpace CBaseSub::ResolveColorSpace(const SHORT width) const   {
 	if (colorSpace != ColorConvert::ColorSpace::Unknown) {
 		return colorSpace;
 	}

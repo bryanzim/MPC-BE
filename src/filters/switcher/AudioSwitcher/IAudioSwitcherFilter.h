@@ -41,15 +41,15 @@ enum {
 interface __declspec(uuid("CEDB2890-53AE-4231-91A3-B0AAFCD1DBDE"))
 IAudioSwitcherFilter :
 public IUnknown {
-	STDMETHOD(SetChannelMixer) (bool bMixer, int nLayout) PURE;
-	STDMETHOD(SetBassRedirect) (bool bBassRedirect) PURE;
-	STDMETHOD(SetLevels) (double dCenterLevel_dB, double dSurroundLevel_dB) PURE;
-	STDMETHOD(SetAudioGain) (double dGain_dB) PURE;
-	STDMETHOD(SetAutoVolumeControl) (bool bAutoVolumeControl, bool bNormBoost, int iNormLevel, int iNormRealeaseTime) PURE;
-	STDMETHOD(SetOutputFormats) (int iSampleFormat) PURE;
+	STDMETHOD(SetChannelMixer) (const bool bMixer, const int nLayout) PURE;
+	STDMETHOD(SetBassRedirect) (const bool bBassRedirect) PURE;
+	STDMETHOD(SetLevels) (const double dCenterLevel_dB, const double dSurroundLevel_dB) PURE;
+	STDMETHOD(SetAudioGain) (const double dGain_dB) PURE;
+	STDMETHOD(SetAutoVolumeControl) (const bool bAutoVolumeControl, const bool bNormBoost, const int iNormLevel, const int iNormRealeaseTime) PURE;
+	STDMETHOD(SetOutputFormats) (const int iSampleFormat) PURE;
 	STDMETHOD_(REFERENCE_TIME, GetAudioTimeShift) () PURE;
-	STDMETHOD(SetAudioTimeShift) (REFERENCE_TIME rtAudioTimeShift) PURE;
+	STDMETHOD(SetAudioTimeShift) (const REFERENCE_TIME rtAudioTimeShift) PURE;
 	STDMETHOD(SetAudioFilter1)(const char* str_filter) PURE;
 	STDMETHOD_(int, GetAudioFilterState)() PURE;
-	STDMETHOD(SetAudioFiltersNotForStereo) (bool bDisableForStereo) PURE;
+	STDMETHOD(SetAudioFiltersNotForStereo) (const bool bDisableForStereo) PURE;
 };

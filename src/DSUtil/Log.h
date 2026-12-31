@@ -28,24 +28,22 @@
 #include <ShlObj_core.h>
 #include <KnownFolders.h>
 
-static const CStringW GetLogFileName()
-{
+[[nodiscard]] static const CStringW GetLogFileName() {
 	CStringW ret;
 
-	PWSTR pathDesktop = nullptr;
-	HRESULT hr = SHGetKnownFolderPath(FOLDERID_Desktop, 0, nullptr, &pathDesktop);
+	PWSTR pathDesktop{ nullptr };
+	const HRESULT hr{ static_cast<HRESULT>(::SHGetKnownFolderPath(FOLDERID_Desktop, 0, nullptr, &pathDesktop)) };
 	if (SUCCEEDED(hr)) {
 		ret = CStringW(pathDesktop) + L"\\mpc-be.log";
 	} else {
 		ret = L"mpc-be.log";
 	}
-	CoTaskMemFree(pathDesktop);
+	::CoTaskMemFree(pathDesktop);
 
 	return ret;
 }
 
-static const CStringW GetLocalTime()
-{
+[[nodiscard]] static const CStringW GetLocalTime() {
 	SYSTEMTIME st;
 	::GetLocalTime(&st);
 
@@ -58,41 +56,41 @@ static const CStringW GetLocalTime()
 namespace Logger
 {
 	static std::mutex log_mutex;
-	static const CStringW logFileName = GetLogFileName();
+	static const CStringW logFileName { GetLogFileName() };
 
 	template<typename ... Args>
-	inline void Log2File(LPCWSTR fmt, Args ... args)
+	inline void Log2File(const LPCWSTR fmt, Args ... args)
 	{
 		std::unique_lock<std::mutex> lock(log_mutex);
-		FILE* f = nullptr;
-		if (_wfopen_s(&f, logFileName, L"a, ccs=UTF-8") == 0) {
-			const auto size = _scwprintf(fmt, args ...) + 1;
+		FILE* f{ nullptr };
+		if (::_wfopen_s(&f, logFileName, L"a, ccs=UTF-8") == 0) {
+			const auto size{ _scwprintf(fmt, args ...) + 1 };
 			if (size > 0) {
-				std::unique_ptr<wchar_t[]> buf(new(std::nothrow) wchar_t[size]);
+				const std::unique_ptr<wchar_t[]> buf{new(std::nothrow) wchar_t[size]};
 				if (buf) {
-					_snwprintf_s(buf.get(), size, _TRUNCATE, fmt, args ...);
-					fwprintf_s(f, L"%s : %s\n", GetLocalTime().GetString(), buf.get());
+					::_snwprintf_s(buf.get(), size, _TRUNCATE, fmt, args ...);
+					fwprintf_s(f, L"%s : %s\n", ::GetLocalTime().GetString(), buf.get());
 				}
 			}
-			fclose(f);
+			std::fclose(f);
 		}
 	}
 
 	template<typename ... Args>
-	inline void Log2File(LPCSTR fmt, Args ... args)
+	inline void Log2File(const LPCSTR fmt, Args ... args)
 	{
 		std::unique_lock<std::mutex> lock(log_mutex);
-		FILE* f = nullptr;
-		if (_wfopen_s(&f, logFileName, L"a, ccs=UTF-8") == 0) {
-			const auto size = _scprintf(fmt, args ...) + 1;
+		FILE* f{ nullptr };
+		if (::_wfopen_s(&f, logFileName, L"a, ccs=UTF-8") == 0) {
+			const auto size{ _scprintf(fmt, args ...) + 1 };
 			if (size > 0) {
-				std::unique_ptr<char[]> buf(new(std::nothrow) char[size]);
+				const std::unique_ptr<char[]> buf{new(std::nothrow) char[size]};
 				if (buf) {
-					_snprintf_s(buf.get(), size, _TRUNCATE, fmt, args ...);
-					fwprintf_s(f, L"%s : %hs\n", GetLocalTime().GetString(), buf.get());
+					::_snprintf_s(buf.get(), size, _TRUNCATE, fmt, args ...);
+					fwprintf_s(f, L"%s : %hs\n", ::GetLocalTime().GetString(), buf.get());
 				}
 			}
-			fclose(f);
+			std::fclose(f);
 		}
 	}
 }
@@ -106,11 +104,11 @@ namespace Logger
 
 #ifdef _DEBUG_LOGFILE
 	#define DLog(...) Logger::Log2File(__VA_ARGS__)
-	#define DLogIf(f,...) {if (f) Logger::Log2File(__VA_ARGS__);}
+	#define DLogIf(f,...) {if (f) { Logger::Log2File(__VA_ARGS__); }}
 	#define DLogError(...) Logger::Log2File(__VA_ARGS__)
 #elif _DEBUG
 	#define DLog(...) DbgLogInfo(LOG_TRACE, 3, __VA_ARGS__)
-	#define DLogIf(f,...) {if (f) DbgLogInfo(LOG_TRACE, 3, __VA_ARGS__);}
+	#define DLogIf(f,...) {if (f) { DbgLogInfo(LOG_TRACE, 3, __VA_ARGS__); }}
 	#define DLogError(...) DbgLogInfo(LOG_ERROR, 3, __VA_ARGS__)
 #else
 	#define DLog(...) __noop
@@ -118,8 +116,7 @@ namespace Logger
 	#define DLogError(...) __noop
 #endif
 
-inline void HexDump(const CStringW& fileName, BYTE* buf, int size)
-{
+inline void HexDump(const CStringW& fileName, BYTE* const buf, const int size) {
 	if (size <= 0) {
 		return;
 	}
@@ -127,13 +124,13 @@ inline void HexDump(const CStringW& fileName, BYTE* buf, int size)
 	CStringW dump_str;
 	dump_str.Format(L"Dump size = %d\n", size);
 
-	for (int i = 0; i < size; i += 16) {
-		int len = size - i;
+	for (int i{ 0 }; i < size; i += 16) {
+		int len{ static_cast<int>(size - i) };
 		if (len > 16) {
 			len = 16;
 		}
 		dump_str.AppendFormat(L"%08x:", i);
-		for (int j = 0; j < 16; j++) {
+		for (int j{ 0 }; j < 16; ++j) {
 			if (j < len) {
 				dump_str.AppendFormat(L" %02x", buf[i+j]);
 			}
@@ -142,9 +139,9 @@ inline void HexDump(const CStringW& fileName, BYTE* buf, int size)
 			}
 		}
 		dump_str.Append(L" | ");
-		for (int j = 0; j < len; j++) {
-			int c = buf[i+j];
-			if (c < ' ' || c > '~') {
+		for (int j{ 0 }; j < len; ++j) {
+			int c{ static_cast<int>(buf[i+j]) };
+			if ((c < ' ') || (c > '~')) {
 				c = '.';
 			}
 			dump_str.AppendFormat(L"%c", c);

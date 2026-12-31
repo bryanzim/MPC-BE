@@ -19,6 +19,7 @@
  */
 
 #include "stdafx.h"
+#include <array>
 #include <ks.h>
 #include <ksmedia.h>
 #include <bdatypes.h>
@@ -31,7 +32,9 @@ static struct cc_t {
 	long code;
 	AnalogVideoStandard standard;
 	const char* str;
-} s_countrycodes[] = {
+};
+
+static std::array<cc_t, 208U> s_countrycodes{{
 	{  1, AnalogVideo_NTSC_M,   "USA"},
 	//{1, AnalogVideo_NTSC_M,   "Anguilla"},
 	//{1, AnalogVideo_NTSC_M,   "Antigua"},
@@ -273,14 +276,14 @@ static struct cc_t {
 	{977, AnalogVideo_PAL_B,    "Nepal"},
 	{994, AnalogVideo_SECAM_D,  "Azerbaijan"},
 	{995, AnalogVideo_SECAM_D,  "Georgia"},
-};
+}};
 
 // CPPageCapture dialog
 
 IMPLEMENT_DYNAMIC(CPPageCapture, CPPageBase)
 
 CPPageCapture::CPPageCapture()
-	: CPPageBase(CPPageCapture::IDD, CPPageCapture::IDD)
+	: CPPageBase{CPPageCapture::IDD, CPPageCapture::IDD}
 {
 }
 
@@ -288,8 +291,7 @@ CPPageCapture::~CPPageCapture()
 {
 }
 
-void CPPageCapture::DoDataExchange(CDataExchange* pDX)
-{
+void CPPageCapture::DoDataExchange(CDataExchange* const pDX){
 	CPPageBase::DoDataExchange(pDX);
 
 	DDX_Control(pDX, IDC_COMBO1, m_cbAnalogVideo);
@@ -318,13 +320,12 @@ END_MESSAGE_MAP()
 
 // CPPageCapture message handlers
 
-BOOL CPPageCapture::OnInitDialog()
-{
+[[nodiscard]] BOOL CPPageCapture::OnInitDialog() {
 	__super::OnInitDialog();
 
 	SetCursor(m_hWnd, IDC_COMBO1, IDC_HAND);
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	FindAnalogDevices();
 	FindDigitalDevices();
@@ -348,36 +349,32 @@ BOOL CPPageCapture::OnInitDialog()
 	return TRUE;
 }
 
-void CPPageCapture::OnUpdateAnalog(CCmdUI* pCmdUI)
-{
+void CPPageCapture::OnUpdateAnalog(CCmdUI* const pCmdUI) {
 	pCmdUI->Enable(IsDlgButtonChecked(IDC_RADIO1) && m_cbAnalogVideo.GetCount());
 }
 
-void CPPageCapture::OnUpdateDigital(CCmdUI* pCmdUI)
-{
+void CPPageCapture::OnUpdateDigital(CCmdUI* const pCmdUI) {
 	pCmdUI->Enable(IsDlgButtonChecked(IDC_RADIO2) && m_cbDigitalTuner.GetCount());
 }
 
-void CPPageCapture::OnUpdateDigitalReciver(CCmdUI* pCmdUI)
-{
+void CPPageCapture::OnUpdateDigitalReciver(CCmdUI* const pCmdUI) {
 	pCmdUI->Enable(IsDlgButtonChecked(IDC_RADIO2) && m_cbDigitalReceiver.GetCount());
 }
 
-void CPPageCapture::FindAnalogDevices()
-{
-	CAppSettings& s = AfxGetAppSettings();
-	int iSel = 0;
+void CPPageCapture::FindAnalogDevices() {
+	CAppSettings& s{ AfxGetAppSettings() };
+	int iSel{ 0 };
 
 	// List video devised
 	BeginEnumSysDev(CLSID_VideoInputDeviceCategory, pMoniker) {
 		CComPtr<IPropertyBag> pPB;
-		pMoniker->BindToStorage(0, 0, IID_IPropertyBag, (void**)&pPB);
+		pMoniker->BindToStorage(0, 0, IID_IPropertyBag, reinterpret_cast<void**>(const_cast<void*>(static_cast<const void*>(&pPB))));
 
 		CComVariant var;
 		pPB->Read(CComBSTR(L"FriendlyName"), &var, nullptr);
-		int i = m_cbAnalogVideo.AddString(CString(var.bstrVal));
+		const int i{ static_cast<int>(m_cbAnalogVideo.AddString(CString(var.bstrVal))) };
 
-		LPOLESTR strName = nullptr;
+		LPOLESTR strName{ nullptr };
 
 		if (SUCCEEDED(pMoniker->GetDisplayName(nullptr, nullptr, &strName))) {
 			m_vidnames.emplace_back(strName);
@@ -386,7 +383,7 @@ void CPPageCapture::FindAnalogDevices()
 				iSel = i;
 			}
 
-			CoTaskMemFree(strName);
+			::CoTaskMemFree(strName);
 		}
 	}
 	EndEnumSysDev
@@ -396,7 +393,7 @@ void CPPageCapture::FindAnalogDevices()
 	}
 
 	{
-		int i = m_cbAnalogAudio.AddString(L"<Video Capture Device>");
+		const int i{ static_cast<int>(m_cbAnalogAudio.AddString(L"<Video Capture Device>")) };
 		m_audnames.emplace_back(L"");
 
 		if (s.strAnalogAudio.IsEmpty()) {
@@ -408,13 +405,13 @@ void CPPageCapture::FindAnalogDevices()
 	iSel = 0;
 	BeginEnumSysDev(CLSID_AudioInputDeviceCategory, pMoniker) {
 		CComPtr<IPropertyBag> pPB;
-		pMoniker->BindToStorage(0, 0, IID_IPropertyBag, (void**)&pPB);
+		pMoniker->BindToStorage(0, 0, IID_IPropertyBag, reinterpret_cast<void**>(const_cast<void*>(static_cast<const void*>(&pPB))));
 
 		CComVariant var;
 		pPB->Read(CComBSTR(L"FriendlyName"), &var, nullptr);
-		int i = m_cbAnalogAudio.AddString(CString(var.bstrVal));
+		const int i{ static_cast<int>(m_cbAnalogAudio.AddString(CString(var.bstrVal))) };
 
-		LPOLESTR strName = nullptr;
+		LPOLESTR strName{ nullptr };
 
 		if (SUCCEEDED(pMoniker->GetDisplayName(nullptr, nullptr, &strName))) {
 			m_audnames.emplace_back(strName);
@@ -423,7 +420,7 @@ void CPPageCapture::FindAnalogDevices()
 				iSel = i;
 			}
 
-			CoTaskMemFree(strName);
+			::CoTaskMemFree(strName);
 		}
 	}
 	EndEnumSysDev
@@ -434,7 +431,7 @@ void CPPageCapture::FindAnalogDevices()
 
 	// Fill country
 	iSel = 0;
-	for (unsigned j = 0; j < std::size(s_countrycodes); j++) {
+	for (unsigned j{ 0U }; j < std::size(s_countrycodes); ++j) {
 		const char* standard;
 		switch (s_countrycodes[j].standard) {
 			case AnalogVideo_NTSC_M:      standard = "NTSC M";      break;
@@ -463,7 +460,7 @@ void CPPageCapture::FindAnalogDevices()
 		CString str;
 		str.Format(L"%ld - %hs - %hs", s_countrycodes[j].code, s_countrycodes[j].str, standard);
 
-		int i = m_cbAnalogCountry.AddString(str);
+		const int i{ static_cast<int>(m_cbAnalogCountry.AddString(str)) };
 		m_cbAnalogCountry.SetItemDataPtr(i, &s_countrycodes[j]);
 
 		if (s.iAnalogCountry == s_countrycodes[j].code) {
@@ -476,20 +473,19 @@ void CPPageCapture::FindAnalogDevices()
 	}
 }
 
-void CPPageCapture::FindDigitalDevices()
-{
-	CAppSettings&	s	 = AfxGetAppSettings();
-	int				iSel = 0;
+void CPPageCapture::FindDigitalDevices() {
+	CAppSettings& s{ AfxGetAppSettings() };
+	int			 iSel{ 0 };
 
 	BeginEnumSysDev(KSCATEGORY_BDA_NETWORK_PROVIDER, pMoniker) {
 		CComPtr<IPropertyBag> pPB;
-		pMoniker->BindToStorage(0, 0, IID_IPropertyBag, (void**)&pPB);
+		pMoniker->BindToStorage(0, 0, IID_IPropertyBag, reinterpret_cast<void**>(const_cast<void*>(static_cast<const void*>(&pPB))));
 
 		CComVariant var;
 		pPB->Read(CComBSTR(L"FriendlyName"), &var, nullptr);
-		int i = m_cbDigitalNetworkProvider.AddString(CString(var.bstrVal));
+		const int i{ static_cast<int>(m_cbDigitalNetworkProvider.AddString(CString(var.bstrVal))) };
 
-		LPOLESTR strName = nullptr;
+		LPOLESTR strName{ nullptr };
 
 		if (SUCCEEDED(pMoniker->GetDisplayName(nullptr, nullptr, &strName))) {
 			m_providernames.emplace_back(strName);
@@ -498,7 +494,7 @@ void CPPageCapture::FindDigitalDevices()
 				iSel = i;
 			}
 
-			CoTaskMemFree(strName);
+			::CoTaskMemFree(strName);
 		}
 	}
 	EndEnumSysDev
@@ -510,13 +506,13 @@ void CPPageCapture::FindDigitalDevices()
 	iSel = 0;
 	BeginEnumSysDev(KSCATEGORY_BDA_NETWORK_TUNER, pMoniker) {
 		CComPtr<IPropertyBag> pPB;
-		pMoniker->BindToStorage(0, 0, IID_IPropertyBag, (void**)&pPB);
+		pMoniker->BindToStorage(0, 0, IID_IPropertyBag, reinterpret_cast<void**>(const_cast<void*>(static_cast<const void*>(&pPB))));
 
 		CComVariant var;
 		pPB->Read(CComBSTR(L"FriendlyName"), &var, nullptr);
-		int i = m_cbDigitalTuner.AddString(CString(var.bstrVal));
+		const int i{ static_cast<int>(m_cbDigitalTuner.AddString(CString(var.bstrVal))) };
 
-		LPOLESTR strName = nullptr;
+		LPOLESTR strName{ nullptr };
 
 		if (SUCCEEDED(pMoniker->GetDisplayName(nullptr, nullptr, &strName))) {
 			m_tunernames.emplace_back(strName);
@@ -525,7 +521,7 @@ void CPPageCapture::FindDigitalDevices()
 				iSel = i;
 			}
 
-			CoTaskMemFree(strName);
+			::CoTaskMemFree(strName);
 		}
 	}
 	EndEnumSysDev
@@ -537,13 +533,13 @@ void CPPageCapture::FindDigitalDevices()
 	iSel = 0;
 	BeginEnumSysDev(KSCATEGORY_BDA_RECEIVER_COMPONENT, pMoniker) {
 		CComPtr<IPropertyBag> pPB;
-		pMoniker->BindToStorage(0, 0, IID_IPropertyBag, (void**)&pPB);
+		pMoniker->BindToStorage(0, 0, IID_IPropertyBag, reinterpret_cast<void**>(const_cast<void*>(static_cast<const void*>(&pPB))));
 
 		CComVariant var;
 		pPB->Read(CComBSTR(L"FriendlyName"), &var, nullptr);
-		int i = m_cbDigitalReceiver.AddString(CString(var.bstrVal));
+		const int i{ static_cast<int>(m_cbDigitalReceiver.AddString(CString(var.bstrVal))) };
 
-		LPOLESTR strName = nullptr;
+		LPOLESTR strName{ nullptr };
 
 		if (SUCCEEDED(pMoniker->GetDisplayName(nullptr, nullptr, &strName))) {
 			m_receivernames.emplace_back(strName);
@@ -552,7 +548,7 @@ void CPPageCapture::FindDigitalDevices()
 				iSel = i;
 			}
 
-			CoTaskMemFree(strName);
+			::CoTaskMemFree(strName);
 		}
 	}
 	EndEnumSysDev
@@ -562,11 +558,10 @@ void CPPageCapture::FindDigitalDevices()
 	}
 }
 
-BOOL CPPageCapture::OnApply()
-{
+[[nodiscard]] BOOL CPPageCapture::OnApply() {
 	UpdateData();
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	s.iDefaultCaptureDevice = m_iDefaultDevice;
 
@@ -579,7 +574,7 @@ BOOL CPPageCapture::OnApply()
 	}
 
 	if (m_cbAnalogCountry.GetCurSel()>=0) {
-		s.iAnalogCountry = ((cc_t*)m_cbAnalogCountry.GetItemDataPtr(m_cbAnalogCountry.GetCurSel()))->code;
+		s.iAnalogCountry = (reinterpret_cast<cc_t*>(const_cast<void*>(static_cast<const void*>(m_cbAnalogCountry.GetItemDataPtr(m_cbAnalogCountry.GetCurSel())))))->code;
 	}
 
 	if (m_cbDigitalNetworkProvider.GetCurSel()>=0) {

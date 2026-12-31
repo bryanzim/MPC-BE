@@ -26,7 +26,7 @@ namespace FileVersion
 {
 	// major.minor.build.revision
 	union Ver {
-		UINT64 value = 0;
+		UINT64 value{ 0U };
 		struct {
 			UINT16 revision;
 			UINT16 build;
@@ -34,29 +34,27 @@ namespace FileVersion
 			UINT16 major;
 		};
 
-		constexpr Ver(UINT64 _value)
-			: value(_value)
+		explicit constexpr Ver(const UINT64 _value)
+			: value{_value}
 		{
 		}
 
-		constexpr Ver(UINT16 _major, UINT16 _minor, UINT16 _build, UINT16 _revision)
-			: major(_major), minor(_minor), build(_build), revision(_revision)
+		constexpr Ver(const UINT16 _major, const UINT16 _minor, const UINT16 _build, const UINT16 _revision)
+			: major{_major}, minor{_minor}, build{_build}, revision{_revision}
 		{
 		}
 	};
 
-	static Ver GetVer(LPCWSTR wstrFilename)
-	{
-		Ver ver(0, 0, 0, 0);
-
-		const DWORD len = GetFileVersionInfoSizeW(wstrFilename, nullptr);
+	[[nodiscard]] static Ver GetVer(const LPCWSTR wstrFilename) {
+		Ver ver{ 0U };
+		const DWORD len{ static_cast<DWORD>(::GetFileVersionInfoSizeW(wstrFilename, nullptr)) };
 		if (len) {
-			WCHAR* buf = new(std::nothrow) WCHAR[len];
+			WCHAR* const buf{ new(std::nothrow) WCHAR[len] };
 			if (buf) {
-				UINT uLen;
-				VS_FIXEDFILEINFO* pvsf = nullptr;
-				if (GetFileVersionInfoW(wstrFilename, 0, len, buf) && VerQueryValueW(buf, L"\\", (LPVOID*)&pvsf, &uLen)) {
-					ver.value = ((UINT64)pvsf->dwFileVersionMS << 32) | pvsf->dwFileVersionLS;
+				UINT uLen{ 0U };
+				VS_FIXEDFILEINFO* pvsf{ nullptr };
+				if (::GetFileVersionInfoW(wstrFilename, 0, len, buf) && (::VerQueryValueW(buf, L"\\", reinterpret_cast<LPVOID*>(const_cast<void*>(static_cast<const void*>(&pvsf))), &uLen))) {
+					ver.value = (static_cast<UINT64>(pvsf->dwFileVersionMS) << 32) | pvsf->dwFileVersionLS;
 				}
 
 				delete[] buf;

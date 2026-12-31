@@ -19,6 +19,9 @@
 
 #pragma once
 
+#include <cstdint>
+
+
 #include "SubPicImpl.h"
 
 // CDX11SubPic
@@ -27,9 +30,9 @@
 class CDX11SubPicAllocator;
 
 struct MemPic_t {
-	std::unique_ptr<uint32_t[]> data;
-	UINT w = 0;
-	UINT h = 0;
+	std::unique_ptr<std::uint32_t[]> data;
+	UINT w{ 0U };
+	UINT h{ 0U };
 };
 
 class CDX11SubPic : public CSubPicImpl
@@ -42,16 +45,16 @@ protected:
 public:
 	CDX11SubPicAllocator *m_pAllocator;
 
-	CDX11SubPic(MemPic_t&& pMemPic, CDX11SubPicAllocator *pAllocator);
+	CDX11SubPic(MemPic_t&& pMemPic, CDX11SubPicAllocator *const pAllocator);
 	~CDX11SubPic();
 
 	// ISubPic
-	STDMETHODIMP GetDesc(SubPicDesc& spd) override;
-	STDMETHODIMP CopyTo(ISubPic* pSubPic) override;
-	STDMETHODIMP ClearDirtyRect() override;
-	STDMETHODIMP Lock(SubPicDesc& spd) override;
-	STDMETHODIMP Unlock(RECT* pDirtyRect) override;
-	STDMETHODIMP AlphaBlt(RECT* pSrc, RECT* pDst, SubPicDesc* pTarget) override;
+	[[nodiscard]] STDMETHODIMP GetDesc(SubPicDesc& spd)override;
+	[[nodiscard]] STDMETHODIMP CopyTo(ISubPic* const pSubPic)override;
+	[[nodiscard]] STDMETHODIMP ClearDirtyRect()override;
+	[[nodiscard]] STDMETHODIMP Lock(SubPicDesc& spd)override;
+	[[nodiscard]] STDMETHODIMP Unlock(RECT* const pDirtyRect)override;
+	[[nodiscard]] STDMETHODIMP AlphaBlt(RECT* const pSrc, RECT* const pDst, SubPicDesc* const pTarget)override;
 	STDMETHODIMP_(bool) IsNeedAlloc() override;
 };
 
@@ -69,9 +72,9 @@ class CDX11SubPicAllocator : public CSubPicAllocatorImpl, public CCritSec
 	CComPtr<ID3D11SamplerState> m_pSamplerPoint;
 	CComPtr<ID3D11SamplerState> m_pSamplerLinear;
 
-	bool Alloc(bool fStatic, ISubPic** ppSubPic) override;
+	[[nodiscard]] bool Alloc(const bool fStatic, ISubPic** const ppSubPic)override;
 
-	HRESULT CreateOutputTex();
+	[[nodiscard]] HRESULT CreateOutputTex();
 	void CreateBlendState();
 	void CreateOtherStates();
 	void ReleaseAllStates();
@@ -81,16 +84,16 @@ public:
 	std::deque<MemPic_t> m_FreeSurfaces;
 	std::deque<CDX11SubPic*> m_AllocatedSurfaces;
 
-	HRESULT Render(const MemPic_t& memPic, const CRect& dirtyRect, const CRect& srcRect, const CRect& dstRect);
+	[[nodiscard]] HRESULT Render(const MemPic_t& memPic, const CRect& dirtyRect, const CRect& srcRect, const CRect& dstRect);
 
 	void GetStats(int& _nFree, int& _nAlloc);
 
-	CDX11SubPicAllocator(ID3D11Device* pDevice, SIZE maxsize);
+	CDX11SubPicAllocator(ID3D11Device* const pDevice, const SIZE maxsize);
 	~CDX11SubPicAllocator();
 	void ClearCache();
 
 	// ISubPicAllocator
-	STDMETHODIMP ChangeDevice(IUnknown* pDev) override;
-	STDMETHODIMP SetMaxTextureSize(SIZE MaxTextureSize) override;
-	STDMETHODIMP_(void) SetInverseAlpha(bool bInverted) override;
+	[[nodiscard]] STDMETHODIMP ChangeDevice(IUnknown* const pDev)override;
+	[[nodiscard]] STDMETHODIMP SetMaxTextureSize(const SIZE MaxTextureSize)override;
+	STDMETHODIMP_(void) SetInverseAlpha(const bool bInverted) override;
 };

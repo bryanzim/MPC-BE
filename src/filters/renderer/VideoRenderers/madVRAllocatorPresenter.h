@@ -20,6 +20,9 @@
 
 #pragma once
 
+#include <cstddef>
+
+
 #include "AllocatorCommon.h"
 #include "AllocatorPresenterImpl.h"
 #include "SubPic/ISubRender.h"
@@ -31,60 +34,60 @@ namespace DSObjects
 		CComPtr<IUnknown> m_pMVR;
 
 	public:
-		CmadVRAllocatorPresenter(HWND hWnd, HRESULT& hr, CString& _Error);
+		CmadVRAllocatorPresenter(const HWND hWnd, HRESULT& hr, CString& _Error);
 		virtual ~CmadVRAllocatorPresenter();
 
 		DECLARE_IUNKNOWN
-		STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv) override;
+		[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv)override;
 
 		// IMediaSideData
-		STDMETHODIMP SetSideData(GUID guidType, const BYTE* pData, size_t size) override;
-		STDMETHODIMP GetSideData(GUID guidType, const BYTE** pData, size_t* pSize) override;
+		[[nodiscard]] STDMETHODIMP SetSideData(const GUID guidType, const BYTE * const pData, const std::size_t size)override;
+		[[nodiscard]] STDMETHODIMP GetSideData(const GUID guidType, const BYTE ** const pData, std::size_t * const pSize)override;
 
 		// ISubRenderCallback
-		STDMETHODIMP SetDevice(IDirect3DDevice9* pD3DDev) override;
-		STDMETHODIMP Render(REFERENCE_TIME rtStart, int left, int top, int right,
-							int bottom, int width, int height) override {
+		[[nodiscard]] STDMETHODIMP SetDevice(IDirect3DDevice9* const pD3DDev)override;
+		[[nodiscard]] STDMETHODIMP Render(const REFERENCE_TIME rtStart, const int left, const int top, const int right,
+							const int bottom, const int width, const int height)override   {
 			return RenderEx(rtStart, 0, 0, left, top, right, bottom, width, height);
 		};
 
 		// ISubRenderCallback2
-		STDMETHODIMP RenderEx(REFERENCE_TIME rtStart, REFERENCE_TIME rtStop, REFERENCE_TIME atpf,
-							  int left, int top, int right, int bottom, int width, int height) override {
+		[[nodiscard]] STDMETHODIMP RenderEx(const REFERENCE_TIME rtStart, const REFERENCE_TIME rtStop, const REFERENCE_TIME atpf,
+							  const int left, const int top, const int right, const int bottom, const int width, const int height)override   {
 			return RenderEx2(rtStart, rtStop, atpf, { left, top, right, bottom },
 			{ left, top, right, bottom }, { 0, 0, width, height });
 		};
 
 		// ISubRenderCallback3
-		STDMETHODIMP RenderEx2(REFERENCE_TIME rtStart, REFERENCE_TIME rtStop,
-							   REFERENCE_TIME atpf, RECT croppedVideoRect,
-							   RECT originalVideoRect, RECT viewportRect,
-							   const double videoStretchFactor = 1.0) override {
+		[[nodiscard]] STDMETHODIMP RenderEx2(const REFERENCE_TIME rtStart, const REFERENCE_TIME rtStop,
+							   const REFERENCE_TIME atpf, const RECT croppedVideoRect,
+							   const RECT originalVideoRect, const RECT viewportRect,
+							   const double videoStretchFactor = 1.0)override   {
 			return RenderEx3(rtStart, rtStop, atpf, croppedVideoRect, originalVideoRect, viewportRect, videoStretchFactor);
 		}
 
 		// ISubRenderCallback4
-		STDMETHODIMP RenderEx3(REFERENCE_TIME rtStart, REFERENCE_TIME rtStop,
-							   REFERENCE_TIME atpf, RECT croppedVideoRect,
-							   RECT originalVideoRect, RECT viewportRect,
+		[[nodiscard]] STDMETHODIMP RenderEx3(const REFERENCE_TIME rtStart, const REFERENCE_TIME rtStop,
+							   const REFERENCE_TIME atpf, const RECT croppedVideoRect,
+							   const RECT originalVideoRect, const RECT viewportRect,
 							   const double videoStretchFactor = 1.0,
-							   int xOffsetInPixels = 0, DWORD flags = 0) override;
+							   const int xOffsetInPixels = 0, const DWORD flags = 0U)override;
 
 		// IAllocatorPresenter
-		STDMETHODIMP CreateRenderer(IUnknown** ppRenderer) override;
+		[[nodiscard]] STDMETHODIMP CreateRenderer(IUnknown** const ppRenderer)override;
 		STDMETHODIMP_(CLSID) GetAPCLSID() override;
 		STDMETHODIMP_(SIZE) GetVideoSize() override;
 		STDMETHODIMP_(SIZE) GetVideoSizeAR() override;
-		STDMETHODIMP_(void) SetPosition(RECT w, RECT v) override;
-		STDMETHODIMP SetRotation(int rotation) override;
+		STDMETHODIMP_(void) SetPosition(const RECT w, const RECT v) override;
+		[[nodiscard]] STDMETHODIMP SetRotation(const int rotation)override;
 		STDMETHODIMP_(int) GetRotation() override;
-		STDMETHODIMP_(bool) Paint(bool bAll) override;
-		STDMETHODIMP GetDIB(BYTE* lpDib, DWORD* size) override;
-		STDMETHODIMP GetDisplayedImage(LPVOID* dibImage) override;
+		STDMETHODIMP_(bool) Paint(const bool bAll) override;
+		[[nodiscard]] STDMETHODIMP GetDIB(BYTE* const lpDib, DWORD* const size)override;
+		[[nodiscard]] STDMETHODIMP GetDisplayedImage(LPVOID* const dibImage)override;
 		STDMETHODIMP_(int) GetPixelShaderMode() override { return 9; }
-		STDMETHODIMP ClearPixelShaders(int target) override;
-		STDMETHODIMP AddPixelShader(int target, LPCWSTR name, LPCSTR profile, LPCSTR sourceCode) override;
+		[[nodiscard]] STDMETHODIMP ClearPixelShaders(const int target)override;
+		[[nodiscard]] STDMETHODIMP AddPixelShader(const int target, const LPCWSTR name, const LPCSTR profile, const LPCSTR sourceCode)override;
 		STDMETHODIMP_(bool) IsRendering() override;
-		STDMETHODIMP_(void) SetSubPicProvider(ISubPicProvider* pSubPicProvider) override;
+		STDMETHODIMP_(void) SetSubPicProvider(ISubPicProvider* const pSubPicProvider) override;
 	};
 }

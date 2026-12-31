@@ -32,14 +32,14 @@ class CMP4SplitterFile : public CBaseSplitterFileEx
 	AP4_MpcAtomFactory m_AtomFactory;
 	AP4_MpcPlayback* m_pPlayback;
 
-	HRESULT Init();
+	[[nodiscard]] HRESULT Init();
 
 public:
-	CMP4SplitterFile(IAsyncReader* pReader, HRESULT& hr);
+	CMP4SplitterFile(IAsyncReader* const pReader, HRESULT& hr);
 	virtual ~CMP4SplitterFile();
 
-	AP4_Movie* GetMovie();
-	AP4_MpcPlayback* GetPlayback() { return m_pPlayback; }
+	[[nodiscard]] AP4_Movie* GetMovie() const;
+	[[nodiscard]] constexpr AP4_MpcPlayback* GetPlayback() const noexcept { return m_pPlayback; }
 
-	CID3Tag* m_pID3Tag = nullptr;
+	CID3Tag* m_pID3Tag{ nullptr };
 };

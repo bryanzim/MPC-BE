@@ -20,27 +20,31 @@
 
 #pragma once
 
+#include <cstdint>
+#include <cstddef>
+
+
 #include "AudioFile.h"
 
 class CAPEFile : public CAudioFile
 {
 	struct APEFrame {
-		int64_t pos;
+		std::int64_t pos;
 		int nblocks;
 		int size;
 		int skip;
-		int64_t pts;
+		std::int64_t pts;
 	};
 
-	size_t m_curentframe = 0;
+	std::size_t m_curentframe{ 0U };
 	std::vector<APEFrame> m_frames;
 
 public:
-	CAPEFile();
+	explicit CAPEFile();
 	~CAPEFile() = default;
 
-	HRESULT Open(CBaseSplitterFile* pFile, const int headerpos) override;
-	REFERENCE_TIME Seek(REFERENCE_TIME rt) override;
-	int GetAudioFrame(CPacket* packet, REFERENCE_TIME rtStart) override;
-	LPCWSTR GetName() const override { return L"APE"; };
+	[[nodiscard]] HRESULT Open(CBaseSplitterFile* const pFile, const int headerpos)override;
+	[[nodiscard]] REFERENCE_TIME Seek(const REFERENCE_TIME rt)override;
+	[[nodiscard]] int GetAudioFrame(CPacket* const packet, const REFERENCE_TIME rtStart)override;
+	[[nodiscard]] LPCWSTR GetName() const override   { return L"APE"; };
 };

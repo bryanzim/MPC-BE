@@ -1,3 +1,6 @@
+#include <array>
+#include <cstring>
+#include <cstddef>
 /*
  * (C) 2013-2024 see Authors.txt
  *
@@ -22,26 +25,27 @@
 #include "StdAfx.h"
 #include "GPUUsage.h"
 #include "DSUtil/SysVersion.h"
+#include <cstdlib>
 
 // Memory allocation function
-static void* __stdcall ADL_Main_Memory_Alloc(int iSize)
+static void* __stdcall ADL_Main_Memory_Alloc(const int iSize)
 {
-	return malloc(iSize);
+	return std::malloc(iSize);
 }
 
 CGPUUsage::CGPUUsage()
 {
 	Clean();
 
-	HMODULE gdi32Handle = GetModuleHandleW(L"gdi32.dll");
+	const HMODULE gdi32Handle{ ::GetModuleHandleW(L"gdi32.dll") };
 	if (gdi32Handle) {
-		pD3DKMTQueryStatistics = (PFND3DKMT_QUERYSTATISTICS)GetProcAddress(gdi32Handle, "D3DKMTQueryStatistics");
-		pD3DKMTOpenAdapterFromHdc = (PFND3DKMT_OPENADAPTERFROMHDC)GetProcAddress(gdi32Handle, "D3DKMTOpenAdapterFromHdc");
-		pD3DKMTCloseAdapter = (PFND3DKMT_CLOSEADAPTER)GetProcAddress(gdi32Handle, "D3DKMTCloseAdapter");
-		pD3DKMTQueryAdapterInfo = (PFND3DKMT_QUERYADAPTERINFO)GetProcAddress(gdi32Handle, "D3DKMTQueryAdapterInfo");
+		pD3DKMTQueryStatistics = reinterpret_cast<PFND3DKMT_QUERYSTATISTICS>(::GetProcAddress(gdi32Handle, "D3DKMTQueryStatistics"));
+		pD3DKMTOpenAdapterFromHdc = reinterpret_cast<PFND3DKMT_OPENADAPTERFROMHDC>(::GetProcAddress(gdi32Handle, "D3DKMTOpenAdapterFromHdc"));
+		pD3DKMTCloseAdapter = reinterpret_cast<PFND3DKMT_CLOSEADAPTER>(::GetProcAddress(gdi32Handle, "D3DKMTCloseAdapter"));
+		pD3DKMTQueryAdapterInfo = reinterpret_cast<PFND3DKMT_QUERYADAPTERINFO>(::GetProcAddress(gdi32Handle, "D3DKMTQueryAdapterInfo"));
 	}
 
-	processHandle = GetCurrentProcess();
+	processHandle = ::GetCurrentProcess();
 }
 
 CGPUUsage::~CGPUUsage()
@@ -49,18 +53,17 @@ CGPUUsage::~CGPUUsage()
 	Clean();
 }
 
-void CGPUUsage::Clean()
-{
+void CGPUUsage::Clean() {
 	if (m_GPUType == ATI_GPU) {
 		if (ATIData.ADL_Main_Control_Destroy) {
 			ATIData.ADL_Main_Control_Destroy();
 		}
 
 		if (ATIData.hAtiADL) {
-			FreeLibrary(ATIData.hAtiADL);
+			::FreeLibrary(ATIData.hAtiADL);
 		}
-	} else if (m_GPUType == NVIDIA_GPU && NVData.hNVApi) {
-		FreeLibrary(NVData.hNVApi);
+	} else if ((m_GPUType == NVIDIA_GPU) && NVData.hNVApi) {
+		::FreeLibrary(NVData.hNVApi);
 	}
 
 	m_GPUType = UNKNOWN_GPU;
@@ -73,17 +76,17 @@ void CGPUUsage::Clean()
 	ATIData.ADL_Overdrive6_CurrentStatus_Get      = nullptr;
 	ATIData.ADL2_OverdriveN_PerformanceStatus_Get = nullptr;
 
-	ZeroMemory(&NVData.gpuHandles, sizeof(NVData.gpuHandles));
+	std::memset(&NVData.gpuHandles, 0, sizeof(NVData.gpuHandles));
 
-	ZeroMemory(&NVData.gpuUsages, sizeof(NVData.gpuUsages));
+	std::memset(&NVData.gpuUsages, 0, sizeof(NVData.gpuUsages));
 	NVData.gpuUsages.version   = sizeof(gpuUsages) | 0x10000;
 	NVData.NvAPI_GPU_GetUsages = nullptr;
 
-	ZeroMemory(&NVData.gpuPStates, sizeof(NVData.gpuPStates));
+	std::memset(&NVData.gpuPStates, 0, sizeof(NVData.gpuPStates));
 	NVData.gpuPStates.version   = sizeof(gpuPStates) | 0x10000;
 	NVData.NvAPI_GPU_GetPStates = nullptr;
 
-	ZeroMemory(&NVData.gpuClocks, sizeof(NVData.gpuClocks));
+	std::memset(&NVData.gpuClocks, 0, sizeof(NVData.gpuClocks));
 	NVData.gpuClocks.version      = sizeof(gpuClocks) | 0x20000;
 	NVData.NvAPI_GPU_GetAllClocks = nullptr;
 
@@ -91,29 +94,28 @@ void CGPUUsage::Clean()
 	NVData.hNVApi      = nullptr;
 
 	if (AdapterHandle) {
-		D3DKMT_CLOSEADAPTER closeAdapter = { AdapterHandle };
+		D3DKMT_CLOSEADAPTER closeAdapter { AdapterHandle };
 		pD3DKMTCloseAdapter(&closeAdapter);
 
 		AdapterHandle = 0;
-		AdapterLuid = {};
+		AdapterLuid = std::remove_reference_t<decltype(AdapterLuid)>{};
 	}
 
 	nodeCount = 0;
 	bUseNode = false;
 	gpuNode = decodeNode = processingNode = -1;
 
-	m_statistic = {};
+	m_statistic = std::remove_reference_t<decltype(m_statistic)>{};
 	m_LastRun   = 0;
 	m_lRunCount = 0;
 
 	gpuTimeStatistics.clear();
-	totalRunning = {};
+	totalRunning = std::remove_reference_t<decltype(totalRunning)>{};
 }
 
 #define UpdateDelta(Var, NewValue) { if (Var.Value) { Var.Delta = NewValue - Var.Value; } Var.Value = NewValue; }
 
-HRESULT CGPUUsage::Init(const CString& DeviceName, const CString& Device)
-{
+[[nodiscard]] HRESULT CGPUUsage::Init(const CString& DeviceName, const CString& Device) {
 	Clean();
 
 	if (DeviceName.IsEmpty() || Device.IsEmpty()) {
@@ -122,9 +124,9 @@ HRESULT CGPUUsage::Init(const CString& DeviceName, const CString& Device)
 
 	{
 		// ATI OverDrive
-		ATIData.hAtiADL = LoadLibraryW(L"atiadlxx.dll");
+		ATIData.hAtiADL = ::LoadLibraryW(L"atiadlxx.dll");
 		if (ATIData.hAtiADL == nullptr) {
-			ATIData.hAtiADL = LoadLibraryW(L"atiadlxy.dll");
+			ATIData.hAtiADL = ::LoadLibraryW(L"atiadlxy.dll");
 		}
 
 		if (ATIData.hAtiADL) {
@@ -134,65 +136,65 @@ HRESULT CGPUUsage::Init(const CString& DeviceName, const CString& Device)
 			ADL_ADAPTER_ACTIVE_GET           ADL_Adapter_Active_Get;
 			ADL_OVERDRIVE_CAPS               ADL_Overdrive_Caps;
 
-			ADL_Main_Control_Create          = (ADL_MAIN_CONTROL_CREATE)GetProcAddress(ATIData.hAtiADL,"ADL_Main_Control_Create");
-			ATIData.ADL_Main_Control_Destroy = (ADL_MAIN_CONTROL_DESTROY)GetProcAddress(ATIData.hAtiADL,"ADL_Main_Control_Destroy");
-			ADL_Adapter_NumberOfAdapters_Get = (ADL_ADAPTER_NUMBEROFADAPTERS_GET)GetProcAddress(ATIData.hAtiADL,"ADL_Adapter_NumberOfAdapters_Get");
-			ADL_Adapter_AdapterInfo_Get      = (ADL_ADAPTER_ADAPTERINFO_GET)GetProcAddress(ATIData.hAtiADL,"ADL_Adapter_AdapterInfo_Get");
-			ADL_Adapter_Active_Get           = (ADL_ADAPTER_ACTIVE_GET)GetProcAddress(ATIData.hAtiADL, "ADL_Adapter_Active_Get");
-			ADL_Overdrive_Caps               = (ADL_OVERDRIVE_CAPS)GetProcAddress(ATIData.hAtiADL, "ADL_Overdrive_Caps");
+			ADL_Main_Control_Create          = reinterpret_cast<ADL_MAIN_CONTROL_CREATE>(::GetProcAddress(ATIData.hAtiADL,"ADL_Main_Control_Create"));
+			ATIData.ADL_Main_Control_Destroy = reinterpret_cast<ADL_MAIN_CONTROL_DESTROY>(::GetProcAddress(ATIData.hAtiADL,"ADL_Main_Control_Destroy"));
+			ADL_Adapter_NumberOfAdapters_Get = reinterpret_cast<ADL_ADAPTER_NUMBEROFADAPTERS_GET>(::GetProcAddress(ATIData.hAtiADL,"ADL_Adapter_NumberOfAdapters_Get"));
+			ADL_Adapter_AdapterInfo_Get      = reinterpret_cast<ADL_ADAPTER_ADAPTERINFO_GET>(::GetProcAddress(ATIData.hAtiADL,"ADL_Adapter_AdapterInfo_Get"));
+			ADL_Adapter_Active_Get           = reinterpret_cast<ADL_ADAPTER_ACTIVE_GET>(::GetProcAddress(ATIData.hAtiADL, "ADL_Adapter_Active_Get"));
+			ADL_Overdrive_Caps               = reinterpret_cast<ADL_OVERDRIVE_CAPS>(::GetProcAddress(ATIData.hAtiADL, "ADL_Overdrive_Caps"));
 
-			if (nullptr == ADL_Main_Control_Create ||
-					nullptr == ATIData.ADL_Main_Control_Destroy ||
-					nullptr == ADL_Adapter_NumberOfAdapters_Get ||
-					nullptr == ADL_Adapter_AdapterInfo_Get ||
-					nullptr == ADL_Adapter_Active_Get) {
+			if ((nullptr == ADL_Main_Control_Create) ||
+					(nullptr == ATIData.ADL_Main_Control_Destroy) ||
+					(nullptr == ADL_Adapter_NumberOfAdapters_Get) ||
+					(nullptr == ADL_Adapter_AdapterInfo_Get) ||
+					(nullptr == ADL_Adapter_Active_Get)) {
 				Clean();
 			}
 
 			if (ATIData.hAtiADL) {
-				int iNumberAdapters = 0;
-				if (ADL_OK == ADL_Main_Control_Create(ADL_Main_Memory_Alloc, 1) && ADL_OK == ADL_Adapter_NumberOfAdapters_Get(&iNumberAdapters) && iNumberAdapters) {
-					LPAdapterInfo lpAdapterInfo = DNew AdapterInfo[iNumberAdapters];
+				int iNumberAdapters{ 0 };
+				if ((ADL_OK == ADL_Main_Control_Create(ADL_Main_Memory_Alloc, 1)) && (ADL_OK == ADL_Adapter_NumberOfAdapters_Get(&iNumberAdapters)) && iNumberAdapters) {
+					LPAdapterInfo lpAdapterInfo{ DNew AdapterInfo[iNumberAdapters] };
 					if (lpAdapterInfo) {
-						memset(lpAdapterInfo, 0, sizeof(AdapterInfo) * iNumberAdapters);
+						std::memset(lpAdapterInfo, 0, sizeof(AdapterInfo) * iNumberAdapters);
 
 						// Get the AdapterInfo structure for all adapters in the system
 						ADL_Adapter_AdapterInfo_Get(lpAdapterInfo, sizeof(AdapterInfo) * iNumberAdapters);
-						for (int i = 0; i < iNumberAdapters; i++ ) {
-							int adapterActive = 0;
-							AdapterInfo adapterInfo = lpAdapterInfo[i];
+						for (int i{ 0 }; i < iNumberAdapters; ++i ) {
+							int adapterActive{ 0 };
+							const AdapterInfo adapterInfo{ lpAdapterInfo[i] };
 							ADL_Adapter_Active_Get(adapterInfo.iAdapterIndex, &adapterActive);
-							if (adapterActive && adapterInfo.iAdapterIndex >= 0 && adapterInfo.iVendorID == 1002) {
+							if (adapterActive && (adapterInfo.iAdapterIndex >= 0) && (adapterInfo.iVendorID == 1002)) {
 								if (DeviceName != CString(adapterInfo.strDisplayName)) {
 									continue;
 								}
 
-								int iOverdriveVersions[] = {5, 6, 7};
-								int iOverdriveSupported  = 0;
-								int iOverdriveEnabled    = 0;
-								int iOverdriveVersion    = 0;
+								std::array<int, 3U> iOverdriveVersions{5, 6, 7};
+								int iOverdriveSupported{ 0 };
+								int iOverdriveEnabled{ 0 };
+								int iOverdriveVersion{ 0 };
 								if (ADL_Overdrive_Caps
-										&& ADL_OK == ADL_Overdrive_Caps(adapterInfo.iAdapterIndex, &iOverdriveSupported, &iOverdriveEnabled, &iOverdriveVersion)
+										&& (ADL_OK == ADL_Overdrive_Caps(adapterInfo.iAdapterIndex, &iOverdriveSupported, &iOverdriveEnabled, &iOverdriveVersion))
 										&& iOverdriveSupported) {
 									iOverdriveVersions[0] = iOverdriveVersion;
 									iOverdriveVersions[1] = 0;
 									iOverdriveVersions[2] = 0;
 								}
 
-								for (unsigned j = 0; j < std::size(iOverdriveVersions) && iOverdriveVersions[j] != 0; j++) {
+								for (unsigned j{ 0U }; (j < std::size(iOverdriveVersions)) && (iOverdriveVersions[j] != 0); ++j) {
 									switch (iOverdriveVersions[j]) {
 										case 5:
 											{
 												ADL_OVERDRIVE5_ODPARAMETERS_GET ADL_Overdrive5_ODParameters_Get;
 
-												ADL_Overdrive5_ODParameters_Get            = (ADL_OVERDRIVE5_ODPARAMETERS_GET)GetProcAddress(ATIData.hAtiADL, "ADL_Overdrive5_ODParameters_Get");
-												ATIData.ADL_Overdrive5_CurrentActivity_Get = (ADL_OVERDRIVE5_CURRENTACTIVITY_GET)GetProcAddress(ATIData.hAtiADL, "ADL_Overdrive5_CurrentActivity_Get");
-												if (nullptr == ADL_Overdrive5_ODParameters_Get || nullptr == ATIData.ADL_Overdrive5_CurrentActivity_Get) {
+												ADL_Overdrive5_ODParameters_Get            = reinterpret_cast<ADL_OVERDRIVE5_ODPARAMETERS_GET>(::GetProcAddress(ATIData.hAtiADL, "ADL_Overdrive5_ODParameters_Get"));
+												ATIData.ADL_Overdrive5_CurrentActivity_Get = reinterpret_cast<ADL_OVERDRIVE5_CURRENTACTIVITY_GET>(::GetProcAddress(ATIData.hAtiADL, "ADL_Overdrive5_CurrentActivity_Get"));
+												if ((nullptr == ADL_Overdrive5_ODParameters_Get) || (nullptr == ATIData.ADL_Overdrive5_CurrentActivity_Get)) {
 													continue;
 												}
 
-												ADLODParameters overdriveParameters = { sizeof(overdriveParameters) };
-												if (ADL_OK != ADL_Overdrive5_ODParameters_Get(adapterInfo.iAdapterIndex, &overdriveParameters) || !overdriveParameters.iActivityReportingSupported) {
+												ADLODParameters overdriveParameters { sizeof(overdriveParameters) };
+												if ((ADL_OK != ADL_Overdrive5_ODParameters_Get(adapterInfo.iAdapterIndex, &overdriveParameters)) || !overdriveParameters.iActivityReportingSupported) {
 													continue;
 												}
 
@@ -204,14 +206,14 @@ HRESULT CGPUUsage::Init(const CString& DeviceName, const CString& Device)
 											{
 												ADL_OVERDRIVE6_CAPABILITIES_GET ADL_Overdrive6_Capabilities_Get;
 
-												ADL_Overdrive6_Capabilities_Get          = (ADL_OVERDRIVE6_CAPABILITIES_GET)GetProcAddress(ATIData.hAtiADL, "ADL_Overdrive6_Capabilities_Get");
-												ATIData.ADL_Overdrive6_CurrentStatus_Get = (ADL_OVERDRIVE6_CURRENTSTATUS_GET)GetProcAddress(ATIData.hAtiADL, "ADL_Overdrive6_CurrentStatus_Get");
-												if (nullptr == ADL_Overdrive6_Capabilities_Get || nullptr == ATIData.ADL_Overdrive6_CurrentStatus_Get) {
+												ADL_Overdrive6_Capabilities_Get          = reinterpret_cast<ADL_OVERDRIVE6_CAPABILITIES_GET>(::GetProcAddress(ATIData.hAtiADL, "ADL_Overdrive6_Capabilities_Get"));
+												ATIData.ADL_Overdrive6_CurrentStatus_Get = reinterpret_cast<ADL_OVERDRIVE6_CURRENTSTATUS_GET>(::GetProcAddress(ATIData.hAtiADL, "ADL_Overdrive6_CurrentStatus_Get"));
+												if ((nullptr == ADL_Overdrive6_Capabilities_Get) || (nullptr == ATIData.ADL_Overdrive6_CurrentStatus_Get)) {
 													continue;
 												}
 
-												ADLOD6Capabilities od6Capabilities = { 0 };
-												if (ADL_OK != ADL_Overdrive6_Capabilities_Get(adapterInfo.iAdapterIndex, &od6Capabilities) || (od6Capabilities.iCapabilities & ADL_OD6_CAPABILITY_GPU_ACTIVITY_MONITOR) != ADL_OD6_CAPABILITY_GPU_ACTIVITY_MONITOR) {
+												ADLOD6Capabilities od6Capabilities { 0 };
+												if ((ADL_OK != ADL_Overdrive6_Capabilities_Get(adapterInfo.iAdapterIndex, &od6Capabilities)) || ((od6Capabilities.iCapabilities & ADL_OD6_CAPABILITY_GPU_ACTIVITY_MONITOR) != ADL_OD6_CAPABILITY_GPU_ACTIVITY_MONITOR)) {
 													continue;
 												}
 
@@ -223,13 +225,13 @@ HRESULT CGPUUsage::Init(const CString& DeviceName, const CString& Device)
 											{
 												ADL2_OVERDRIVEN_CAPABILITIES_GET ADL2_OverdriveN_Capabilities_Get;
 
-												ADL2_OverdriveN_Capabilities_Get              = (ADL2_OVERDRIVEN_CAPABILITIES_GET)GetProcAddress(ATIData.hAtiADL, "ADL2_OverdriveN_Capabilities_Get");
-												ATIData.ADL2_OverdriveN_PerformanceStatus_Get = (ADL2_OVERDRIVEN_PERFORMANCESTATUS_GET)GetProcAddress(ATIData.hAtiADL,"ADL2_OverdriveN_PerformanceStatus_Get");
-												if (nullptr == ADL2_OverdriveN_Capabilities_Get || nullptr == ATIData.ADL2_OverdriveN_PerformanceStatus_Get) {
+												ADL2_OverdriveN_Capabilities_Get              = reinterpret_cast<ADL2_OVERDRIVEN_CAPABILITIES_GET>(::GetProcAddress(ATIData.hAtiADL, "ADL2_OverdriveN_Capabilities_Get"));
+												ATIData.ADL2_OverdriveN_PerformanceStatus_Get = reinterpret_cast<ADL2_OVERDRIVEN_PERFORMANCESTATUS_GET>(::GetProcAddress(ATIData.hAtiADL,"ADL2_OverdriveN_PerformanceStatus_Get"));
+												if ((nullptr == ADL2_OverdriveN_Capabilities_Get) || (nullptr == ATIData.ADL2_OverdriveN_PerformanceStatus_Get)) {
 													continue;
 												}
 
-												ADLODNCapabilities overdriveCapabilities = { 0 };
+												ADLODNCapabilities overdriveCapabilities { 0 };
 												if (ADL_OK != ADL2_OverdriveN_Capabilities_Get(nullptr, adapterInfo.iAdapterIndex, &overdriveCapabilities)) {
 													// since Crimson 17.7.2 ADL2_OverdriveN_Capabilities_Get() are no longer working at all, it's replaced with ADL2_OverdriveN_CapabilitiesX2_Get()
 													// continue;
@@ -252,40 +254,40 @@ HRESULT CGPUUsage::Init(const CString& DeviceName, const CString& Device)
 			}
 		}
 
-		if (ATIData.iAdapterId == -1 && ATIData.hAtiADL) {
+		if ((ATIData.iAdapterId == -1) && ATIData.hAtiADL) {
 			Clean();
 		}
 
-		if (ATIData.iAdapterId >= 0 && ATIData.hAtiADL) {
+		if ((ATIData.iAdapterId >= 0) && ATIData.hAtiADL) {
 			m_GPUType = ATI_GPU;
 		}
 	}
 
-	if (m_GPUType == UNKNOWN_GPU && Device.Find(L"NVIDIA") == 0) {
+	if ((m_GPUType == UNKNOWN_GPU) && (Device.Find(L"NVIDIA") == 0)) {
 		// NVApi
-		NVData.hNVApi = LoadLibraryW(L"nvapi64.dll");
+		NVData.hNVApi = ::LoadLibraryW(L"nvapi64.dll");
 		if (NVData.hNVApi == nullptr) {
-			NVData.hNVApi = LoadLibraryW(L"nvapi.dll");
+			NVData.hNVApi = ::LoadLibraryW(L"nvapi.dll");
 		}
 
 		if (NVData.hNVApi) {
-			NvAPI_QueryInterface_t   NvAPI_QueryInterface   = (NvAPI_QueryInterface_t)GetProcAddress(NVData.hNVApi, "nvapi_QueryInterface");
-			NvAPI_Initialize_t       NvAPI_Initialize       = nullptr;
-			NvAPI_EnumPhysicalGPUs_t NvAPI_EnumPhysicalGPUs = nullptr;
-			NvAPI_GPU_GetFullName_t  NvAPI_GPU_GetFullName  = nullptr;
+			NvAPI_QueryInterface_t NvAPI_QueryInterface{ reinterpret_cast<NvAPI_QueryInterface_t>(::GetProcAddress(NVData.hNVApi, "nvapi_QueryInterface")) };
+			NvAPI_Initialize_t       NvAPI_Initialize{ nullptr };
+			NvAPI_EnumPhysicalGPUs_t NvAPI_EnumPhysicalGPUs{ nullptr };
+			NvAPI_GPU_GetFullName_t  NvAPI_GPU_GetFullName{ nullptr };
 			if (NvAPI_QueryInterface) {
-				NvAPI_Initialize              = (NvAPI_Initialize_t)(NvAPI_QueryInterface)(0x0150E828);
-				NvAPI_EnumPhysicalGPUs        = (NvAPI_EnumPhysicalGPUs_t)(NvAPI_QueryInterface)(0xE5AC921F);
-				NvAPI_GPU_GetFullName         = (NvAPI_GPU_GetFullName_t)(NvAPI_QueryInterface)(0xCEEE8E9F);
-				NVData.NvAPI_GPU_GetUsages    = (NvAPI_GPU_GetUsages_t)(NvAPI_QueryInterface)(0x189A1FDF);
-				NVData.NvAPI_GPU_GetPStates   = (NvAPI_GPU_GetPStates_t)(NvAPI_QueryInterface)(0x60DED2ED);
-				NVData.NvAPI_GPU_GetAllClocks = (NvAPI_GPU_GetAllClocks_t)(NvAPI_QueryInterface)(0x1BD69F49);
+				NvAPI_Initialize              = reinterpret_cast<NvAPI_Initialize_t>(NvAPI_QueryInterface(0x0150E828));
+				NvAPI_EnumPhysicalGPUs        = reinterpret_cast<NvAPI_EnumPhysicalGPUs_t>(NvAPI_QueryInterface(0xE5AC921F));
+				NvAPI_GPU_GetFullName         = reinterpret_cast<NvAPI_GPU_GetFullName_t>(NvAPI_QueryInterface(0xCEEE8E9F));
+				NVData.NvAPI_GPU_GetUsages    = reinterpret_cast<NvAPI_GPU_GetUsages_t>(NvAPI_QueryInterface(0x189A1FDF));
+				NVData.NvAPI_GPU_GetPStates   = reinterpret_cast<NvAPI_GPU_GetPStates_t>(NvAPI_QueryInterface(0x60DED2ED));
+				NVData.NvAPI_GPU_GetAllClocks = reinterpret_cast<NvAPI_GPU_GetAllClocks_t>(NvAPI_QueryInterface(0x1BD69F49));
 			}
-			if (nullptr == NvAPI_QueryInterface ||
-					nullptr == NvAPI_Initialize ||
-					nullptr == NvAPI_EnumPhysicalGPUs ||
-					nullptr == NvAPI_GPU_GetFullName ||
-					nullptr == NVData.NvAPI_GPU_GetUsages) {
+			if ((nullptr == NvAPI_QueryInterface) ||
+					(nullptr == NvAPI_Initialize) ||
+					(nullptr == NvAPI_EnumPhysicalGPUs) ||
+					(nullptr == NvAPI_GPU_GetFullName) ||
+					(nullptr == NVData.NvAPI_GPU_GetUsages)) {
 				Clean();
 			}
 
@@ -293,15 +295,15 @@ HRESULT CGPUUsage::Init(const CString& DeviceName, const CString& Device)
 				if (NvAPI_Initialize() != OK) {
 					Clean();
 				} else {
-					int gpuCount = 0;
-					if (NvAPI_EnumPhysicalGPUs(NVData.gpuHandles, &gpuCount) != OK || !gpuCount) {
+					int gpuCount{ 0 };
+					if ((NvAPI_EnumPhysicalGPUs(NVData.gpuHandles, &gpuCount) != OK) || !gpuCount) {
 						Clean();
 					}
 
-					for (int i = 0; i < gpuCount; i++) {
-						NvAPI_ShortString gpuName = { 0 };
+					for (int i{ 0 }; i < gpuCount; ++i) {
+						NvAPI_ShortString gpuName { 0 };
 						if (NvAPI_GPU_GetFullName(NVData.gpuHandles[i], gpuName) == OK) {
-							CString nvidiaGpuName = L"NVIDIA " + CString(gpuName);
+							const CString nvidiaGpuName{ L"NVIDIA " + CString(gpuName) };
 							if (Device == nvidiaGpuName) {
 								NVData.gpuSelected = i;
 								break;
@@ -322,38 +324,38 @@ HRESULT CGPUUsage::Init(const CString& DeviceName, const CString& Device)
 	}
 
 	if (pD3DKMTOpenAdapterFromHdc) {
-		DISPLAY_DEVICEW dd = { sizeof(DISPLAY_DEVICEW) };
-		DWORD iDevNum = 0;
+		DISPLAY_DEVICEW dd { sizeof(DISPLAY_DEVICEW) };
+		DWORD iDevNum{ 0U };
 		while (EnumDisplayDevicesW(nullptr, iDevNum, &dd, 0)) {
-			const CString ddDeviceName(dd.DeviceName);
+			const CString ddDeviceName{dd.DeviceName};
 			if (ddDeviceName == DeviceName) {
-				HDC hDC = CreateDCW(nullptr, dd.DeviceName, nullptr, nullptr);
+				const HDC hDC{ CreateDCW(nullptr, dd.DeviceName, nullptr, nullptr) };
 				if (hDC) {
-					D3DKMT_OPENADAPTERFROMHDC oafh = { hDC };
+					D3DKMT_OPENADAPTERFROMHDC oafh { hDC };
 					if (NT_SUCCESS(pD3DKMTOpenAdapterFromHdc(&oafh))) {
 						AdapterHandle = oafh.hAdapter;
 						AdapterLuid = oafh.AdapterLuid;
 					}
 
-					DeleteDC(hDC);
+					::DeleteDC(hDC);
 				}
 				break;
 			}
-			iDevNum++;
+			++iDevNum;
 		}
 	}
 
-	if (m_GPUType == UNKNOWN_GPU && AdapterLuid.LowPart) {
+	if ((m_GPUType == UNKNOWN_GPU) && AdapterLuid.LowPart) {
 		m_GPUType = Device.Find(L"Intel") == 0 ? INTEL_GPU : OTHER_GPU;
 	}
 
 	if (m_GPUType == NVIDIA_GPU) {
 		if (NVData.NvAPI_GPU_GetPStates
-				&& NVData.NvAPI_GPU_GetPStates(NVData.gpuHandles[NVData.gpuSelected], &NVData.gpuPStates) == OK) {
+				&& (NVData.NvAPI_GPU_GetPStates(NVData.gpuHandles[NVData.gpuSelected], &NVData.gpuPStates) == OK)) {
 			m_statistic.bUseDecode = true;
 		}
 	} else if (AdapterLuid.LowPart) {
-		D3DKMT_QUERYSTATISTICS queryStatistics = {};
+		D3DKMT_QUERYSTATISTICS queryStatistics{};
 		queryStatistics.Type = D3DKMT_QUERYSTATISTICS_ADAPTER;
 		queryStatistics.AdapterLuid = AdapterLuid;
 		if (NT_SUCCESS(pD3DKMTQueryStatistics(&queryStatistics))) {
@@ -363,23 +365,23 @@ HRESULT CGPUUsage::Init(const CString& DeviceName, const CString& Device)
 		if (nodeCount) {
 			gpuTimeStatistics.resize(nodeCount);
 
-			ZeroMemory(&queryStatistics, sizeof(queryStatistics));
+			std::memset(&queryStatistics, 0, sizeof(queryStatistics));
 			queryStatistics.Type = D3DKMT_QUERYSTATISTICS_NODE;
 			queryStatistics.AdapterLuid = AdapterLuid;
-			for (ULONG i = 0; i < nodeCount; i++) {
+			for (ULONG i{ 0U }; i < nodeCount; ++i) {
 				queryStatistics.QueryProcessNode.NodeId = i;
 				if (NT_SUCCESS(pD3DKMTQueryStatistics(&queryStatistics))) {
 					if (queryStatistics.QueryResult.NodeInformation.GlobalInformation.RunningTime.QuadPart) {
-						auto& item = gpuTimeStatistics[i];
+						auto& item{ gpuTimeStatistics[i] };
 						item.runningTime = queryStatistics.QueryResult.NodeInformation.GlobalInformation.RunningTime.QuadPart;
 						UpdateDelta(item.gputotalRunningTime, item.runningTime);
 					}
 
 					if (SysVersion::IsWin10v1803orLater() && pD3DKMTQueryAdapterInfo) {
-						D3DKMT_NODEMETADATA metaDataInfo = {};
+						D3DKMT_NODEMETADATA metaDataInfo{};
 						metaDataInfo.NodeOrdinalAndAdapterIndex = MAKEWORD(i, 0);
 
-						D3DKMT_QUERYADAPTERINFO queryAdapterInfo = {};
+						D3DKMT_QUERYADAPTERINFO queryAdapterInfo{};
 						queryAdapterInfo.hAdapter = AdapterHandle;
 						queryAdapterInfo.Type = KMTQAITYPE_NODEMETADATA;
 						queryAdapterInfo.pPrivateDriverData = &metaDataInfo;
@@ -406,15 +408,15 @@ HRESULT CGPUUsage::Init(const CString& DeviceName, const CString& Device)
 			}
 
 			if (!bUseNode) {
-				if (m_GPUType == INTEL_GPU && nodeCount >= 4) {
+				if ((m_GPUType == INTEL_GPU) && (nodeCount >= 4)) {
 					m_statistic.bUseDecode = m_statistic.bUseProcessing = true;
 				} else if (nodeCount > 1) {
 					m_statistic.bUseDecode = true;
 				}
 			}
 
-			LARGE_INTEGER performanceCounter = {};
-			QueryPerformanceCounter(&performanceCounter);
+			LARGE_INTEGER performanceCounter{};
+			::QueryPerformanceCounter(&performanceCounter);
 			if (performanceCounter.QuadPart) {
 				UpdateDelta(totalRunning, performanceCounter.QuadPart);
 			}
@@ -447,7 +449,7 @@ void CGPUUsage::GetUsage(statistic& gpu_statistic)
 {
 	gpu_statistic = m_statistic;
 
-	if (m_GPUType != UNKNOWN_GPU && ::InterlockedIncrement(&m_lRunCount) == 1) {
+	if ((m_GPUType != UNKNOWN_GPU) && (::InterlockedIncrement(&m_lRunCount) == 1)) {
 		if (!EnoughTimePassed()) {
 			::InterlockedDecrement(&m_lRunCount);
 			return;
@@ -457,7 +459,7 @@ void CGPUUsage::GetUsage(statistic& gpu_statistic)
 			switch (ATIData.iOverdriveVersion) {
 				case 5:
 					{
-						ADLPMActivity activity = { sizeof(activity) };
+						ADLPMActivity activity { sizeof(activity) };
 						if (ADL_OK == ATIData.ADL_Overdrive5_CurrentActivity_Get(ATIData.iAdapterId, &activity)) {
 							m_statistic.gpu   = activity.iActivityPercent;
 							m_statistic.clock = activity.iEngineClock / 100;
@@ -466,7 +468,7 @@ void CGPUUsage::GetUsage(statistic& gpu_statistic)
 					break;
 				case 6:
 					{
-						ADLOD6CurrentStatus currentStatus = { 0 };
+						ADLOD6CurrentStatus currentStatus { 0 };
 						if (ADL_OK == ATIData.ADL_Overdrive6_CurrentStatus_Get(ATIData.iAdapterId, &currentStatus)) {
 							m_statistic.gpu   = currentStatus.iActivityPercent;
 							m_statistic.clock = currentStatus.iEngineClock / 100;
@@ -475,7 +477,7 @@ void CGPUUsage::GetUsage(statistic& gpu_statistic)
 					break;
 				case 7:
 					{
-						ADLODNPerformanceStatus odNPerformanceStatus = { 0 };
+						ADLODNPerformanceStatus odNPerformanceStatus { 0 };
 						if (ADL_OK == ATIData.ADL2_OverdriveN_PerformanceStatus_Get(nullptr, ATIData.iAdapterId, &odNPerformanceStatus)) {
 							m_statistic.gpu   = odNPerformanceStatus.iGPUActivityPercent;
 							m_statistic.clock = odNPerformanceStatus.iCoreClock / 100;
@@ -484,7 +486,7 @@ void CGPUUsage::GetUsage(statistic& gpu_statistic)
 					break;
 			}
 		} else if (m_GPUType == NVIDIA_GPU) {
-			const int idx = NVData.gpuSelected;
+			const int idx{ static_cast<int>(NVData.gpuSelected) };
 			if (NVData.NvAPI_GPU_GetPStates) {
 				if (NVData.NvAPI_GPU_GetPStates(NVData.gpuHandles[idx], &NVData.gpuPStates) == OK) {
 					m_statistic.gpu    = NVData.gpuPStates.pstates[NVAPI_DOMAIN_GPU].present ? NVData.gpuPStates.pstates[NVAPI_DOMAIN_GPU].percent : 0;
@@ -497,7 +499,7 @@ void CGPUUsage::GetUsage(statistic& gpu_statistic)
 			}
 
 			if (NVData.NvAPI_GPU_GetAllClocks
-					&& NVData.NvAPI_GPU_GetAllClocks(NVData.gpuHandles[idx], &NVData.gpuClocks) == OK) {
+					&& (NVData.NvAPI_GPU_GetAllClocks(NVData.gpuHandles[idx], &NVData.gpuClocks) == OK)) {
 				if (NVData.gpuClocks.clock[30] != 0) {
 					m_statistic.clock = NVData.gpuClocks.clock[30] / 2000;
 				} else {
@@ -507,18 +509,18 @@ void CGPUUsage::GetUsage(statistic& gpu_statistic)
 		}
 
 		if (AdapterLuid.LowPart) {
-			UINT64 llGPUDedicatedBytesUsedTotal = 0;
-			UINT64 llGPUDedicatedBytesUsedCurrent = 0;
-			UINT64 llGPUSharedBytesUsedTotal = 0;
-			UINT64 llGPUSharedBytesUsedCurrent = 0;
+			UINT64 llGPUDedicatedBytesUsedTotal{ 0U };
+			UINT64 llGPUDedicatedBytesUsedCurrent{ 0U };
+			UINT64 llGPUSharedBytesUsedTotal{ 0U };
+			UINT64 llGPUSharedBytesUsedCurrent{ 0U };
 
-			D3DKMT_QUERYSTATISTICS queryStatistics = {};
+			D3DKMT_QUERYSTATISTICS queryStatistics{};
 			queryStatistics.Type = D3DKMT_QUERYSTATISTICS_ADAPTER;
 			queryStatistics.AdapterLuid = AdapterLuid;
 			if (NT_SUCCESS(pD3DKMTQueryStatistics(&queryStatistics))) {
-				const ULONG segmentCount = queryStatistics.QueryResult.AdapterInformation.NbSegments;
-				for (ULONG i = 0; i < segmentCount; i++) {
-					ZeroMemory(&queryStatistics, sizeof(D3DKMT_QUERYSTATISTICS));
+				const ULONG segmentCount{ static_cast<ULONG>(queryStatistics.QueryResult.AdapterInformation.NbSegments) };
+				for (ULONG i{ 0U }; i < segmentCount; ++i) {
+					std::memset(&queryStatistics, 0, sizeof(D3DKMT_QUERYSTATISTICS));
 					queryStatistics.Type = D3DKMT_QUERYSTATISTICS_SEGMENT;
 					queryStatistics.AdapterLuid = AdapterLuid;
 					queryStatistics.QuerySegment.SegmentId = i;
@@ -531,7 +533,7 @@ void CGPUUsage::GetUsage(statistic& gpu_statistic)
 							aperture = queryStatistics.QueryResult.SegmentInformation.Aperture;
 							commitLimit = queryStatistics.QueryResult.SegmentInformation.BytesResident;
 						} else {
-							auto segmentInfo = reinterpret_cast<D3DKMT_QUERYSTATISTICS_SEGMENT_INFORMATION_V1*>(&queryStatistics.QueryResult);
+							const auto segmentInfo{ reinterpret_cast<D3DKMT_QUERYSTATISTICS_SEGMENT_INFORMATION_V1*>(&queryStatistics.QueryResult) };
 							aperture = segmentInfo->Aperture;
 							commitLimit = segmentInfo->CommitLimit;
 						}
@@ -542,7 +544,7 @@ void CGPUUsage::GetUsage(statistic& gpu_statistic)
 							llGPUDedicatedBytesUsedTotal += commitLimit;
 						}
 
-						ZeroMemory(&queryStatistics, sizeof(D3DKMT_QUERYSTATISTICS));
+						std::memset(&queryStatistics, 0, sizeof(D3DKMT_QUERYSTATISTICS));
 						queryStatistics.Type = D3DKMT_QUERYSTATISTICS_PROCESS_SEGMENT;
 						queryStatistics.hProcess = processHandle;
 						queryStatistics.AdapterLuid = AdapterLuid;
@@ -556,9 +558,9 @@ void CGPUUsage::GetUsage(statistic& gpu_statistic)
 								}
 							} else {
 								if (aperture) {
-									llGPUSharedBytesUsedCurrent += (ULONG)queryStatistics.QueryResult.ProcessSegmentInformation.BytesCommitted;
+									llGPUSharedBytesUsedCurrent += static_cast<ULONG>(queryStatistics.QueryResult.ProcessSegmentInformation.BytesCommitted);
 								} else {
-									llGPUDedicatedBytesUsedCurrent += (ULONG)queryStatistics.QueryResult.ProcessSegmentInformation.BytesCommitted;
+									llGPUDedicatedBytesUsedCurrent += static_cast<ULONG>(queryStatistics.QueryResult.ProcessSegmentInformation.BytesCommitted);
 								}
 							}
 						}
@@ -570,10 +572,10 @@ void CGPUUsage::GetUsage(statistic& gpu_statistic)
 			}
 
 			if (nodeCount) {
-				ZeroMemory(&queryStatistics, sizeof(queryStatistics));
+				std::memset(&queryStatistics, 0, sizeof(queryStatistics));
 				queryStatistics.Type = D3DKMT_QUERYSTATISTICS_NODE;
 				queryStatistics.AdapterLuid = AdapterLuid;
-				for (ULONG i = 0; i < nodeCount; i++) {
+				for (ULONG i{ 0U }; i < nodeCount; ++i) {
 					queryStatistics.QueryNode.NodeId = i;
 					if (NT_SUCCESS(pD3DKMTQueryStatistics(&queryStatistics))
 							&& queryStatistics.QueryResult.NodeInformation.GlobalInformation.RunningTime.QuadPart) {
@@ -581,10 +583,10 @@ void CGPUUsage::GetUsage(statistic& gpu_statistic)
 					}
 				}
 
-				LARGE_INTEGER performanceCounter = {};
-				QueryPerformanceCounter(&performanceCounter);
-				LARGE_INTEGER performanceFrequency = {};
-				QueryPerformanceFrequency(&performanceFrequency);
+				LARGE_INTEGER performanceCounter{};
+				::QueryPerformanceCounter(&performanceCounter);
+				LARGE_INTEGER performanceFrequency{};
+				::QueryPerformanceFrequency(&performanceFrequency);
 
 				if (performanceCounter.QuadPart && performanceFrequency.QuadPart) {
 					UpdateDelta(totalRunning, performanceCounter.QuadPart);
@@ -592,58 +594,58 @@ void CGPUUsage::GetUsage(statistic& gpu_statistic)
 						m_statistic.gpu = 0;
 						m_statistic.decode = 0;
 						m_statistic.processing = 0;
-						const auto elapsedTime = llMulDiv(totalRunning.Delta, 10000000, performanceFrequency.QuadPart, 0);
+						const auto elapsedTime{ llMulDiv(totalRunning.Delta, 10000000, performanceFrequency.QuadPart, 0) };
 
 						if (bUseNode) {
 							if (gpuNode != -1) {
-								auto& item = gpuTimeStatistics[gpuNode];
+								auto& item{ gpuTimeStatistics[gpuNode] };
 								UpdateDelta(item.gputotalRunningTime, item.runningTime);
 								if (item.gputotalRunningTime.Delta) {
 									m_statistic.gpu = llMulDiv(item.gputotalRunningTime.Delta, 100, elapsedTime, 0);
 								}
 							}
 							if (decodeNode != -1) {
-								auto& item = gpuTimeStatistics[decodeNode];
+								auto& item{ gpuTimeStatistics[decodeNode] };
 								UpdateDelta(item.gputotalRunningTime, item.runningTime);
 								if (item.gputotalRunningTime.Delta) {
 									m_statistic.decode = llMulDiv(item.gputotalRunningTime.Delta, 100, elapsedTime, 0);
 								}
 							}
 							if (processingNode != -1) {
-								auto& item = gpuTimeStatistics[processingNode];
+								auto& item{ gpuTimeStatistics[processingNode] };
 								UpdateDelta(item.gputotalRunningTime, item.runningTime);
 								if (item.gputotalRunningTime.Delta) {
 									m_statistic.processing = llMulDiv(item.gputotalRunningTime.Delta, 100, elapsedTime, 0);
 								}
 							}
 						} else {
-							if (m_GPUType == INTEL_GPU && nodeCount >= 4) {
-								auto& item0 = gpuTimeStatistics[0];
+							if ((m_GPUType == INTEL_GPU) && (nodeCount >= 4)) {
+								auto& item0{ gpuTimeStatistics[0] };
 								UpdateDelta(item0.gputotalRunningTime, item0.runningTime);
 								if (item0.gputotalRunningTime.Delta) {
 									m_statistic.gpu = llMulDiv(item0.gputotalRunningTime.Delta, 100, elapsedTime, 0);
 								}
 
-								auto& item1 = gpuTimeStatistics[1];
+								auto& item1{ gpuTimeStatistics[1] };
 								UpdateDelta(item1.gputotalRunningTime, item1.runningTime);
 								if (item1.gputotalRunningTime.Delta) {
 									m_statistic.decode = llMulDiv(item1.gputotalRunningTime.Delta, 100, elapsedTime, 0);
 								}
 
-								auto& item3 = gpuTimeStatistics[3];
+								auto& item3{ gpuTimeStatistics[3] };
 								UpdateDelta(item3.gputotalRunningTime, item3.runningTime);
 								if (item3.gputotalRunningTime.Delta) {
 									m_statistic.processing = llMulDiv(item3.gputotalRunningTime.Delta, 100, elapsedTime, 0);
 								}
 							} else {
-								for (size_t i = 0; i < gpuTimeStatistics.size(); i++) {
-									auto& item = gpuTimeStatistics[i];
+								for (std::size_t i{ 0U }; i < gpuTimeStatistics.size(); ++i) {
+									auto& item{ gpuTimeStatistics[i] };
 									if (item.runningTime) {
 										UpdateDelta(item.gputotalRunningTime, item.runningTime);
 										if (i == 0) {
 											m_statistic.gpu = llMulDiv(item.gputotalRunningTime.Delta, 100, elapsedTime, 0);
 										} else {
-											const BYTE decodeUsage = llMulDiv(item.gputotalRunningTime.Delta, 100, elapsedTime, 0);
+											const BYTE decodeUsage{ static_cast<BYTE>(llMulDiv(item.gputotalRunningTime.Delta, 100, elapsedTime, 0)) };
 											m_statistic.decode = std::max(m_statistic.decode, decodeUsage);
 										}
 									}
@@ -656,14 +658,13 @@ void CGPUUsage::GetUsage(statistic& gpu_statistic)
 		}
 
 		gpu_statistic = m_statistic;
-		m_LastRun = GetTickCount64();
+		m_LastRun = ::GetTickCount64();
 	}
 
 	::InterlockedDecrement(&m_lRunCount);
 }
 
-bool CGPUUsage::EnoughTimePassed()
-{
-	const ULONGLONG minElapsedMS = 1000;
-	return (GetTickCount64() - m_LastRun) >= minElapsedMS;
+[[nodiscard]] bool CGPUUsage::EnoughTimePassed() {
+	const ULONGLONG minElapsedMS{ 1000U };
+	return (::GetTickCount64() - m_LastRun) >= minElapsedMS;
 }

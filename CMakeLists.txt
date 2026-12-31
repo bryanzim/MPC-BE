@@ -114,6 +114,17 @@ include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/codecs.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/shaders.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/mpc_targets.cmake")
 
+if((CMAKE_SIZEOF_VOID_P EQUAL 4) AND (NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang"))
+    add_library(mpc_ucrt_x86_math STATIC "${MPCBE_ROOT}/cmake/ucrt_x86_math.c")
+    mpc_set_output_dirs(mpc_ucrt_x86_math)
+    if(TARGET MpaDecFilter_ax)
+        target_link_libraries(MpaDecFilter_ax PRIVATE mpc_ucrt_x86_math)
+    endif()
+    if(TARGET MPCVideoDec_ax)
+        target_link_libraries(MPCVideoDec_ax PRIVATE mpc_ucrt_x86_math)
+    endif()
+endif()
+
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     # ClangCL /O2 /Ob2 inlines Detours helpers and then emits empty function stubs.
     target_compile_options(Detours PRIVATE /Ob1)

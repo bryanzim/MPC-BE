@@ -27,44 +27,44 @@
 class CEditWithButton_Base : public CEdit
 {
 public:
-	CEditWithButton_Base();
+	explicit CEditWithButton_Base();
 
 	virtual void OnLeftClick();
 
 protected:
-	afx_msg void OnNcCalcSize(BOOL bCalcValidRects, NCCALCSIZE_PARAMS* lpncsp);
+	afx_msg void OnNcCalcSize(const BOOL bCalcValidRects, NCCALCSIZE_PARAMS* const lpncsp);
 	afx_msg void OnNcPaint();
-	afx_msg void OnNcLButtonDown(UINT nHitTest, CPoint point);
-	afx_msg void OnMouseMove(UINT nFlags, CPoint point);
-	afx_msg void OnNcMouseMove(UINT nHitTest, CPoint point);
+	afx_msg void OnNcLButtonDown(const UINT nHitTest, const CPoint point);
+	afx_msg void OnMouseMove(const UINT nFlags, CPoint point);
+	afx_msg void OnNcMouseMove(const UINT nHitTest, const CPoint point);
 	afx_msg void OnNcMouseLeave();
-	afx_msg void OnLButtonUp(UINT nFlags, CPoint point);
-	afx_msg LRESULT OnNcHitTest(CPoint point);
+	afx_msg void OnLButtonUp(const UINT nFlags, CPoint point);
+	afx_msg LRESULT OnNcHitTest(const CPoint point);
 	virtual void PreSubclassWindow();
-	afx_msg LRESULT OnRecalcNcSize(WPARAM wParam, LPARAM lParam);
-	afx_msg void OnEnable(BOOL bEnable);
-	afx_msg LRESULT OnSetReadOnly(WPARAM wParam, LPARAM lParam);
+	afx_msg LRESULT OnRecalcNcSize(const WPARAM wParam, const LPARAM lParam);
+	afx_msg void OnEnable(const BOOL bEnable);
+	afx_msg LRESULT OnSetReadOnly(const WPARAM wParam, const LPARAM lParam);
 	DECLARE_MESSAGE_MAP()
 
-	CRect GetButtonRect(const CRect& rectWindow) const;
-	int GetButtonThemeState() const;
+	[[nodiscard]] CRect GetButtonRect(const CRect& rectWindow) const;
+	[[nodiscard]] int GetButtonThemeState() const;
 
-	virtual void DrawButton(CRect rectButton);
-	virtual void DrawButtonContent(CDC& dc, CRect rectButton, HTHEME hButtonTheme) PURE;
+	virtual void DrawButton(const CRect rectButton);
+	virtual void DrawButtonContent(CDC& dc, const CRect rectButton, const HTHEME hButtonTheme) PURE;
 	virtual int CalculateButtonWidth() PURE;
 
 private:
-	int m_TopBorder    = 0;
-	int m_BottomBorder = 0;
-	int m_LeftBorder   = 0;
-	int m_RightBorder  = 0;
+	int m_TopBorder{ 0 };
+	int m_BottomBorder{ 0 };
+	int m_LeftBorder{ 0 };
+	int m_RightBorder{ 0 };
 
-	int m_ButtonWidth  = 1;
+	int m_ButtonWidth{ 1 };
 
-	bool m_IsButtonPressed = false;
-	bool m_IsMouseActive = false;
+	bool m_IsButtonPressed{ false };
+	bool m_IsMouseActive{ false };
 
-	bool m_IsButtonHot = false;
+	bool m_IsButtonHot{ false };
 };
 
 // CEditWithButton
@@ -72,14 +72,14 @@ private:
 class CEditWithButton : public CEditWithButton_Base
 {
 public:
-	explicit CEditWithButton(LPCTSTR pszButtonText = L"...");
+	explicit CEditWithButton(const LPCTSTR pszButtonText = L"...");
 
-	CString GetButtonText() const;
-	void SetButtonText(LPCTSTR buttonText);
+	[[nodiscard]] CString GetButtonText() const;
+	void SetButtonText(const LPCTSTR buttonText);
 
 private:
-	virtual void DrawButtonContent(CDC& dc, CRect rectButton, HTHEME hButtonTheme);
-	virtual int CalculateButtonWidth();
+	virtual void DrawButtonContent(CDC& dc, const CRect rectButton, const HTHEME hButtonTheme);
+	[[nodiscard]] virtual int CalculateButtonWidth();
 
 	CString m_ButtonText;
 };

@@ -21,6 +21,10 @@
 
 #pragma once
 
+#include <array>
+#include <cstddef>
+
+
 #include "Misc.h"
 #include "PlayerChildView.h"
 #include "PlayerPreView.h"
@@ -109,7 +113,7 @@ class CKeyFrameFinderThread : public CWinThread, public CCritSec
 	DECLARE_DYNCREATE(CKeyFrameFinderThread);
 
 public:
-	CKeyFrameFinderThread() {}
+	explicit CKeyFrameFinderThread() {}
 
 	CUIntArray m_kfs; // protected by (CCritSec*)this
 
@@ -196,7 +200,7 @@ class CMainFrame : public CFrameWnd, public CDropTarget, public CDPI
 	CComPtr<IMadVRTextOsd>			m_pMVTO;
 
 	CComPtr<IAllocatorPresenter>	m_pCAP;
-	CLSID m_clsidCAP = GUID_NULL;
+	CLSID m_clsidCAP{ GUID_NULL };
 
 	CComPtr<IMadVRSubclassReplacement> m_pMVRSR;
 	CComPtr<IMadVRSettings> m_pMVRS;
@@ -208,7 +212,7 @@ class CMainFrame : public CFrameWnd, public CDropTarget, public CDPI
 	CComQIPtr<IBaseFilter>			m_pSwitcherFilter;
 	CComQIPtr<IFileSourceFilter>	m_pMainFSF;
 	CComQIPtr<IKeyFrameInfo>		m_pKFI;
-	CComQIPtr<IAMMediaContent, &IID_IAMMediaContent> m_pAMMC[2];
+	std::array<CComQIPtr<IAMMediaContent, &IID_IAMMediaContent>, 2U> m_pAMMC;
 
 	CComQIPtr<IDirectVobSub>		m_pDVS;
 
@@ -233,26 +237,26 @@ class CMainFrame : public CFrameWnd, public CDropTarget, public CDPI
 
 	CRect m_rcDesktop;
 
-	void ShowControls(int nCS, bool fSave = true);
+	void ShowControls(const int nCS, const bool fSave = true);
 	void CalcControlsSize(CSize& cSize);
 
-	bool m_bDelaySetOutputRect = false;
-	void SetDefaultWindowRect(int iMonitor, const bool bLastCall);
+	bool m_bDelaySetOutputRect{ false };
+	void SetDefaultWindowRect(const int iMonitor, const bool bLastCall);
 	void SetDefaultFullscreenState();
 	void RestoreDefaultWindowRect();
-	void ZoomVideoWindow(bool snap = true, double scale = -1);
-	double GetZoomAutoFitScale();
-	CRect GetInvisibleBorderSize() const;
+	void ZoomVideoWindow(const bool snap = true, const double scale = -1);
+	[[nodiscard]] double GetZoomAutoFitScale() const;
+	[[nodiscard]] CRect GetInvisibleBorderSize() const;
 	void ClampWindowRect(RECT& windowRect);
 
-	void SetAlwaysOnTop(int i);
+	void SetAlwaysOnTop(const int i);
 
 	COLORREF m_colMenuBk;
-	HBRUSH m_hMainMenuBrush = nullptr;
-	HBRUSH m_hPopupMenuBrush = nullptr;
+	HBRUSH m_hMainMenuBrush{ nullptr };
+	HBRUSH m_hPopupMenuBrush{ nullptr };
 
-	COLORREF m_colTitleBk = {};
-	const COLORREF m_colTitleBkSystem = 0xFFFFFFFF;
+	COLORREF m_colTitleBk{};
+	const COLORREF m_colTitleBkSystem{ 0xFFFFFFFF };
 
 	CMenu m_popupMainMenu;
 	CMenu m_popupMenu;
@@ -289,41 +293,41 @@ class CMainFrame : public CFrameWnd, public CDropTarget, public CDPI
 	void SetupRecentFilesSubMenu();
 	void SetupLanguageMenu();
 
-	IBaseFilter* FindSwitcherFilter();
-	void SetupAMStreamSubMenu(CMenu& submenu, UINT id, DWORD dwSelGroup);
-	void SelectAMStream(UINT id, DWORD dwSelGroup);
+	[[nodiscard]] IBaseFilter* FindSwitcherFilter() const;
+	void SetupAMStreamSubMenu(CMenu& submenu, const UINT id, const DWORD dwSelGroup);
+	void SelectAMStream(const UINT id, const DWORD dwSelGroup);
 
 	#define SUBTITLE_GROUP 2
-	void SetupSubtilesAMStreamSubMenu(CMenu& submenu, UINT id);
-	void SelectSubtilesAMStream(UINT id);
+	void SetupSubtilesAMStreamSubMenu(CMenu& submenu, const UINT id);
+	void SelectSubtilesAMStream(const UINT id);
 
 	std::vector<CComQIPtr<IUnknown, &IID_IUnknown>> m_pparray;
 	std::vector<CComQIPtr<IAMStreamSelect>> m_ssarray;
 
 	struct Stream {
-		int  Filter = 0;
-		int  Index  = 0;
-		int  Num    = -1;
-		int  Sel    = -1;
-		bool Ext    = false;
-		bool forced = false;
-		bool def    = false;
+		int  Filter{ 0 };
+		int  Index{ 0 };
+		int Num{ -1 };
+		int Sel{ -1 };
+		bool Ext{ false };
+		bool forced{ false };
+		bool def{ false };
 		CString Name;
 	};
 
-	BOOL SelectMatchTrack(const std::vector<Stream>& Tracks, CString pattern, const BOOL bExtPrior, size_t& nIdx, bool bAddForcedAndDefault = true);
+	BOOL SelectMatchTrack(const std::vector<Stream>& Tracks, const CString pattern, const BOOL bExtPrior, std::size_t& nIdx, const bool bAddForcedAndDefault = true);
 
 	std::vector<Stream> m_SubtitlesStreams;
-	void SubFlags(CString strname, bool& forced, bool& def);
-	size_t GetSubSelIdx();
+	void SubFlags(const CString strname, bool& forced, bool& def);
+	[[nodiscard]] std::size_t GetSubSelIdx();
 	int m_nInternalSubsCount;
 	int m_nSelSub2;
 
-	static constexpr size_t NO_SUBTITLES_INDEX = std::numeric_limits<UINT>::max();
+	static constexpr std::size_t NO_SUBTITLES_INDEX{ static_cast<std::size_t>(std::numeric_limits<UINT>::max()) };
 
 	// chapters (file mode)
 	CComPtr<IDSMChapterBag> m_pCB;
-	ULONG m_chapterTitleNum = 0;
+	ULONG m_chapterTitleNum{ 0U };
 	void SetupChapters();
 
 	//
@@ -362,16 +366,16 @@ class CMainFrame : public CFrameWnd, public CDropTarget, public CDPI
 
 	void CleanGraph();
 
-	void ShowOptions(int idPage = 0);
+	void ShowOptions(const int idPage = 0);
 
-	HRESULT GetDisplayedImage(CSimpleBlock<BYTE>& dib, CString& errmsg);
-	HRESULT GetCurrentFrame(CSimpleBlock<BYTE>& dib, CString& errmsg);
-	HRESULT GetOriginalFrame(CSimpleBlock<BYTE>& dib, CString& errmsg);
-	HRESULT RenderCurrentSubtitles(BYTE* pData);
-	bool SaveDIB(LPCWSTR fn, BYTE* pData, long size);
-	bool IsRendererCompatibleWithSaveImage();
-	void SaveImage(LPCWSTR fn, bool displayed);
-	void SaveThumbnails(LPCWSTR fn);
+	[[nodiscard]] HRESULT GetDisplayedImage(CSimpleBlock<BYTE>& dib, CString& errmsg) const;
+	[[nodiscard]] HRESULT GetCurrentFrame(CSimpleBlock<BYTE>& dib, CString& errmsg);
+	[[nodiscard]] HRESULT GetOriginalFrame(CSimpleBlock<BYTE>& dib, CString& errmsg);
+	[[nodiscard]] HRESULT RenderCurrentSubtitles(BYTE* const pData);
+	[[nodiscard]] bool SaveDIB(const LPCWSTR fn, BYTE* const pData, const long size);
+	[[nodiscard]] bool IsRendererCompatibleWithSaveImage() const;
+	void SaveImage(const LPCWSTR fn, const bool displayed);
+	void SaveThumbnails(const LPCWSTR fn);
 	//
 
 	std::unique_ptr<CWebServer> m_pWebServer;
@@ -379,9 +383,9 @@ class CMainFrame : public CFrameWnd, public CDropTarget, public CDPI
 	ULONG m_lCurrentChapter;
 	ULONG m_lChapterStartTime;
 
-	bool m_bWasPausedOnMinimizedVideo = false;
+	bool m_bWasPausedOnMinimizedVideo{ false };
 
-	bool m_bBeginCapture = false;
+	bool m_bBeginCapture{ false };
 	CPoint m_beginCapturePoint;
 
 public:
@@ -403,25 +407,23 @@ public:
 
 	void SetColorTitle(const bool bSystemOnly = false);
 
-	void StartWebServer(int nPort);
+	void StartWebServer(const int nPort);
 	void StopWebServer();
 
-	PMODE GetPlaybackMode() const {
-		return m_ePlaybackMode;
-	}
-	void SetPlaybackMode(PMODE eNewStatus);
-	bool IsMuted() {
+	[[nodiscard]] constexpr PMODE GetPlaybackMode() const noexcept { return m_ePlaybackMode; }
+	void SetPlaybackMode(const PMODE eNewStatus);
+	[[nodiscard]] bool IsMuted() {
 		return m_wndToolBar.GetVolume() == -10000;
 	}
-	int GetVolume() {
+	[[nodiscard]] int GetVolume() const {
 		return m_wndToolBar.m_volctrl.GetPos();
 	}
-	void SetBalance(int balance);
+	void SetBalance(const int balance);
 
 	HWND m_hWnd_toolbar;
 
 public:
-	CMainFrame();
+	explicit CMainFrame();
 	DECLARE_DYNAMIC(CMainFrame)
 
 	// Attributes
@@ -435,34 +437,34 @@ public:
 	CComPtr<IBaseFilter> m_pRefClock; // Adjustable reference clock. GothSync
 	CComPtr<ISyncClock> m_pSyncClock;
 
-	bool IsFrameLessWindow() const {
-		return(m_bFullScreen || AfxGetAppSettings().iCaptionMenuMode == MODE_BORDERLESS);
+	[[nodiscard]] bool IsFrameLessWindow() const   {
+		return(m_bFullScreen || (AfxGetAppSettings().iCaptionMenuMode == MODE_BORDERLESS));
 	}
-	bool IsCaptionHidden() const {//If no caption, there is no menu bar. But if is no menu bar, then the caption can be.
-		return(!m_bFullScreen && AfxGetAppSettings().iCaptionMenuMode > MODE_HIDEMENU);//!=MODE_SHOWCAPTIONMENU && !=MODE_HIDEMENU
+	[[nodiscard]] bool IsCaptionHidden() const   {//If no caption, there is no menu bar. But if is no menu bar, then the caption can be.
+		return(!m_bFullScreen && (AfxGetAppSettings().iCaptionMenuMode > MODE_HIDEMENU));//!=MODE_SHOWCAPTIONMENU && !=MODE_HIDEMENU
 	}
-	bool IsMainMenuVisible() const {
+	[[nodiscard]] bool IsMainMenuVisible() const   {
 		return GetMenuBarVisibility() == AFX_MBV_KEEPVISIBLE;
 	}
-	bool IsSomethingLoaded() const {
-		return((m_eMediaLoadState == MLS_LOADING || m_eMediaLoadState == MLS_LOADED) && !IsD3DFullScreenMode());
+	[[nodiscard]] bool IsSomethingLoaded() const   {
+		return(((m_eMediaLoadState == MLS_LOADING) || (m_eMediaLoadState == MLS_LOADED)) && !IsD3DFullScreenMode());
 	}
-	bool IsPlaylistEmpty() {
-		return(m_wndPlaylistBar.GetCount() == 0);
+	[[nodiscard]] bool IsPlaylistEmpty() const {
+		return(m_wndPlaylistBar.GetCount() == 0U);
 	}
-	bool IsInteractiveVideo() const {
+	[[nodiscard]] bool IsInteractiveVideo() const   {
 		return(m_bShockwaveGraph);
 	}
 
-	bool IsD3DFullScreenMode() const;
-	bool CursorOnD3DFullScreenWindow() const;
-	bool CanShowDialog() const;
+	[[nodiscard]] bool IsD3DFullScreenMode() const;
+	[[nodiscard]] bool CursorOnD3DFullScreenWindow() const;
+	[[nodiscard]] bool CanShowDialog() const;
 	void DestroyD3DWindow();
 
 	CControlBar* m_pLastBar;
 
-	static bool GetCurDispMode(dispmode& dm, const CString& DisplayName);
-	static bool GetDispMode(const DWORD iModeNum, dispmode& dm, const CString& DisplayName);
+	[[nodiscard]] static bool GetCurDispMode(dispmode& dm, const CString& DisplayName);
+	[[nodiscard]] static bool GetDispMode(const DWORD iModeNum, dispmode& dm, const CString& DisplayName);
 
 	void UpdateWindowTitle();
 
@@ -473,7 +475,7 @@ private:
 	bool			m_bClosingState;
 	bool			m_bAudioOnly;
 
-	BOOL			m_bNextIsOpened = FALSE;
+	BOOL		 m_bNextIsOpened{ static_cast<BOOL>(FALSE) };
 
 	CString					m_LastOpenFile;
 	std::unique_ptr<OpenMediaData> m_lastOMD;
@@ -491,7 +493,7 @@ private:
 
 		CStringW FileName;             // file name without path
 		CStringW RenderedPath;         // real path to media data (relevant for YouTube and others)
-		bool     bUpdateTitle = false; // radio broadcast is possible and the title change should be checked
+		bool     bUpdateTitle{ false }; // radio broadcast is possible and the title change should be checked
 
 		void Clear() {
 			Session.NewPath(L"");
@@ -500,52 +502,52 @@ private:
 			bUpdateTitle = false;
 		}
 	} m_PlaybackInfo;
-	SessionInfo& m_SessionInfo = m_PlaybackInfo.Session; // data for history
+	SessionInfo& m_SessionInfo{ m_PlaybackInfo.Session }; // data for history
 
 	DVD_DOMAIN m_iDVDDomain;
-	DWORD m_iDVDTitle = 0;
-	DWORD m_iDVDTitleForHistory = 0;
-	bool m_bDVDStillOn    = false;
-	bool m_bDVDRestorePos = false;
+	DWORD m_iDVDTitle{ 0U };
+	DWORD m_iDVDTitleForHistory{ 0U };
+	bool m_bDVDStillOn{ false };
+	bool m_bDVDRestorePos{ false };
 	std::vector<CStringW> m_RecentPaths; // used in SetupRecentFilesSubMenu and OnRecentFile
 	std::list<SessionInfo> m_FavFiles;   // used in SetupFavoritesSubMenu and OnFavoritesFile
 	std::list<SessionInfo> m_FavDVDs;    // used in SetupFavoritesSubMenu and OnFavoritesDVD
 
-	LPCWSTR GetFileNameOrTitleOrPath() {
+	[[nodiscard]] LPCWSTR GetFileNameOrTitleOrPath() const {
 		return
 			m_PlaybackInfo.FileName.GetLength() ? m_PlaybackInfo.FileName.GetString() :
 			m_SessionInfo.Title.GetLength() ? m_SessionInfo.Title.GetString() :
 			m_SessionInfo.Path.GetString();
 	}
-	LPCWSTR GetTitleOrFileNameOrPath() {
+	[[nodiscard]] LPCWSTR GetTitleOrFileNameOrPath() const {
 		return
 			m_SessionInfo.Title.GetLength() ? m_SessionInfo.Title.GetString() :
 			m_PlaybackInfo.FileName.GetLength() ? m_PlaybackInfo.FileName.GetString() :
 			m_SessionInfo.Path.GetString();
 	}
 
-	bool m_bOpening = false;
+	bool m_bOpening{ false };
 
-	void CheckMediaInfoFps(const OpenFileData* pFileData, const OpenDVDData* pDVDData);
-	CStringW CheckOpenYtDlp(OpenFileData& ofd);
+	void CheckMediaInfoFps(const OpenFileData* const pFileData, const OpenDVDData* const pDVDData);
+	[[nodiscard]] CStringW CheckOpenYtDlp(OpenFileData& ofd);
 
 	// Operations
 	bool OpenMediaPrivate(std::unique_ptr<OpenMediaData>& pOMD);
 	void CloseMediaPrivate();
-	void DoTunerScan(TunerScanData* pTSD);
+	void DoTunerScan(TunerScanData* const pTSD);
 
 	CWnd *GetModalParent() { return this; }
 
-	CString OpenCreateGraphObject(OpenMediaData* pOMD);
-	CString OpenFile(OpenFileData* pOFD, const CStringW& youtubeUrl);
-	CString OpenDVD(OpenDVDData* pODD);
-	CString OpenCapture(OpenDeviceData* pODD);
-	HRESULT OpenBDAGraph();
+	[[nodiscard]] CString OpenCreateGraphObject(OpenMediaData* const pOMD);
+	[[nodiscard]] CString OpenFile(OpenFileData* const pOFD, const CStringW& youtubeUrl);
+	[[nodiscard]] CString OpenDVD(OpenDVDData* const pODD);
+	[[nodiscard]] CString OpenCapture(OpenDeviceData* const pODD);
+	[[nodiscard]] HRESULT OpenBDAGraph();
 	void OpenCustomizeGraph();
 	void OpenSetupVideo();
 	void OpenSetupAudio();
 	void OpenSetupAudioStream();
-	void OpenSetupSubStream(OpenMediaData* pOMD);
+	void OpenSetupSubStream(OpenMediaData* const pOMD);
 	void OpenSetupInfoBar();
 	void OpenSetupStatsBar();
 	void OpenSetupStatusBar();
@@ -554,9 +556,9 @@ private:
 
 	void AutoChangeMonitorMode();
 	double m_dMediaInfoFPS;
-	bool m_bNeedAutoChangeMonitorMode = false;
+	bool m_bNeedAutoChangeMonitorMode{ false };
 
-	bool GraphEventComplete();
+	[[nodiscard]] bool GraphEventComplete();
 
 	CGraphThread* m_pGraphThread;
 	bool m_bOpenedThruThread;
@@ -571,21 +573,21 @@ private:
 	bool	m_bfirstPlay;
 
 	struct touchPoint {
-		LONG  x_start = 0;
-		LONG  y_start = 0;
-		LONG  x_end   = 0;
-		LONG  y_end   = 0;
-		DWORD dwID    = DWORD_MAX;
+		LONG  x_start{ 0 };
+		LONG  y_start{ 0 };
+		LONG  x_end{ 0 };
+		LONG  y_end{ 0 };
+		DWORD dwID{ static_cast<DWORD>(DWORD_MAX) };
 	};
 
 	struct touchScreen {
 		#define MAXTOUCHPOINTS 10
 
-		touchPoint point[MAXTOUCHPOINTS];
-		bool moving = false;
+		std::array<touchPoint, MAXTOUCHPOINTS> point;
+		bool moving{ false };
 
-		int FindById(const DWORD dwID) const {
-			for (int i = 0; i < MAXTOUCHPOINTS; i++) {
+		[[nodiscard]] int FindById(const DWORD dwID) const   {
+			for (int i{ 0 }; i < MAXTOUCHPOINTS; ++i) {
 				if (point[i].dwID == dwID) {
 					return i;
 				}
@@ -594,9 +596,9 @@ private:
 			return -1;
 		}
 
-		const int Add(const DWORD dwID, const LONG x, const LONG y) {
+		[[nodiscard]] const int Add(const DWORD dwID, const LONG x, const LONG y) {
 			if (FindById(dwID) == -1) {
-				for (int i = 0; i < MAXTOUCHPOINTS; i++) {
+				for (int i{ 0 }; i < MAXTOUCHPOINTS; ++i) {
 					if (point[i].dwID == DWORD_MAX) {
 						point[i].dwID    = dwID;
 						point[i].x_start = x;
@@ -610,8 +612,8 @@ private:
 			return -1;
 		}
 
-		const int Down(const DWORD dwID, const LONG x, const LONG y) {
-			const int index = FindById(dwID);
+		[[nodiscard]] const int Down(const DWORD dwID, const LONG x, const LONG y) {
+			const int index{ static_cast<int>(FindById(dwID)) };
 			if (index != -1) {
 				point[index].x_end = x;
 				point[index].y_end = y;
@@ -620,36 +622,36 @@ private:
 			return index;
 		}
 
-		const int Count() {
-			int cnt = 0;
-			for (int i = 0; i < MAXTOUCHPOINTS; i++) {
+		[[nodiscard]] const int Count() const {
+			int cnt{ 0 };
+			for (int i{ 0 }; i < MAXTOUCHPOINTS; ++i) {
 				if (point[i].dwID != DWORD_MAX) {
-					cnt++;
+					++cnt;
 				}
 			}
 
 			return cnt;
 		}
 
-		const int CountEnd() {
-			int cnt = 0;
-			for (int i = 0; i < MAXTOUCHPOINTS; i++) {
-				if (point[i].dwID != DWORD_MAX && point[i].x_end != 0) {
-					cnt++;
+		[[nodiscard]] const int CountEnd() const {
+			int cnt{ 0 };
+			for (int i{ 0 }; i < MAXTOUCHPOINTS; ++i) {
+				if ((point[i].dwID != DWORD_MAX) && (point[i].x_end != 0)) {
+					++cnt;
 				}
 			}
 
 			return cnt;
 		}
 
-		const bool Delete(const DWORD dwID) {
-			const int index = FindById(dwID);
+		[[nodiscard]] const bool Delete(const DWORD dwID) {
+			const int index{ static_cast<int>(FindById(dwID)) };
 			return Delete(index);
 		}
 
-		const bool Delete(const int index) {
-			if (index >= 0 && index < MAXTOUCHPOINTS
-					&& point[index].dwID != DWORD_MAX) {
+		[[nodiscard]] const bool Delete(const int index) {
+			if ((index >= 0) && (index < MAXTOUCHPOINTS)
+					&& (point[index].dwID != DWORD_MAX)) {
 				point[index].x_start = 0;
 				point[index].y_start = 0;
 				point[index].x_end   = 0;
@@ -662,7 +664,7 @@ private:
 		}
 
 		void Empty() {
-			for (int i = 0; i < MAXTOUCHPOINTS; i++) {
+			for (int i{ 0 }; i < MAXTOUCHPOINTS; ++i) {
 				point[i].x_start = 0;
 				point[i].y_start = 0;
 				point[i].x_end   = 0;
@@ -676,106 +678,106 @@ private:
 	touchScreen m_touchScreen;
 
 public:
-	BOOL OpenCurPlaylistItem(REFERENCE_TIME rtStart = INVALID_TIME, BOOL bAddRecent = TRUE);
-	BOOL OpenFile(const CString fname, REFERENCE_TIME rtStart = INVALID_TIME, BOOL bAddRecent = TRUE);
+	[[nodiscard]] BOOL OpenCurPlaylistItem(const REFERENCE_TIME rtStart = INVALID_TIME, const BOOL bAddRecent = TRUE);
+	[[nodiscard]] BOOL OpenFile(const CString fname, const REFERENCE_TIME rtStart = INVALID_TIME, const BOOL bAddRecent = TRUE);
 	void OpenMedia(std::unique_ptr<OpenMediaData> pOMD);
-	void PlayFavoriteFile(SessionInfo fav);
-	void PlayFavoriteDVD(SessionInfo fav);
-	bool ResizeDevice();
-	bool ResetDevice();
-	bool DisplayChange();
-	void CloseMedia(BOOL bNextIsOpened = FALSE);
+	void PlayFavoriteFile(const SessionInfo fav);
+	void PlayFavoriteDVD(const SessionInfo fav);
+	[[nodiscard]] bool ResizeDevice();
+	[[nodiscard]] bool ResetDevice();
+	[[nodiscard]] bool DisplayChange();
+	void CloseMedia(const BOOL bNextIsOpened = FALSE);
 	void StartTunerScan(std::unique_ptr<TunerScanData>& pTSD);
 	void StopTunerScan();
 
 	void AddCurDevToPlaylist();
 
 	bool m_bTrayIcon;
-	void ShowTrayIcon(bool fShow);
+	void ShowTrayIcon(const bool fShow);
 	void SetTrayTip(const CStringW& str);
 
-	CSize GetVideoSize();
+	[[nodiscard]] CSize GetVideoSize() const;
 
-	COLORREF ColorBrightness(int lSkale, COLORREF color);
+	[[nodiscard]] COLORREF ColorBrightness(const int lSkale, const COLORREF color);
 
-	void ToggleFullscreen(bool fToNearest, bool fSwitchScreenResWhenHasTo);
-	void ToggleD3DFullscreen(bool fSwitchScreenResWhenHasTo);
+	void ToggleFullscreen(const bool fToNearest, const bool fSwitchScreenResWhenHasTo);
+	void ToggleD3DFullscreen(const bool fSwitchScreenResWhenHasTo);
 
-	void MoveVideoWindow(bool bShowStats = false, bool bForcedSetVideoRect = false);
+	void MoveVideoWindow(const bool bShowStats = false, const bool bForcedSetVideoRect = false);
 	void SetPreviewVideoPosition();
 
 	void RepaintVideo(const bool bForceRepaint = false);
-	void HideVideoWindow(bool fHide);
+	void HideVideoWindow(const bool fHide);
 
-	OAFilterState GetMediaState();
-	REFERENCE_TIME GetPos(), GetDur();
-	bool GetNeighbouringKeyFrames(REFERENCE_TIME rtTarget, std::pair<REFERENCE_TIME, REFERENCE_TIME>& keyframes) const;
-	REFERENCE_TIME const GetClosestKeyFrame(REFERENCE_TIME rtTarget);
-	void SeekTo(REFERENCE_TIME rt, bool bShowOSD = true);
-	bool ValidateSeek(REFERENCE_TIME rtPos, REFERENCE_TIME rtStop);
+	[[nodiscard]] OAFilterState GetMediaState() const;
+	[[nodiscard]] REFERENCE_TIME GetPos() const, GetDur() const;
+	[[nodiscard]] bool GetNeighbouringKeyFrames(const REFERENCE_TIME rtTarget, std::pair<REFERENCE_TIME, REFERENCE_TIME>& keyframes) const;
+	[[nodiscard]] const REFERENCE_TIME GetClosestKeyFrame(const REFERENCE_TIME rtTarget);
+	void SeekTo(const REFERENCE_TIME rt, const bool bShowOSD = true);
+	[[nodiscard]] bool ValidateSeek(const REFERENCE_TIME rtPos, const REFERENCE_TIME rtStop);
 	void MatroskaLoadKeyFrames();
 
-	bool GetBufferingProgress(int* Progress = nullptr);
+	[[nodiscard]] bool GetBufferingProgress(int* const Progress = nullptr) const;
 
 	void ApplySubpicSettings();
 	void ApplyExraRendererSettings();
 
 	// subtitle streams order function
-	bool LoadSubtitle(const CExtraFileItem& subItem, ISubStream **actualStream = nullptr, bool bAutoLoad = true);
+	[[nodiscard]] bool LoadSubtitle(const CExtraFileItem& subItem, ISubStream ** const actualStream = nullptr, const bool bAutoLoad = true);
 
-	void UpdateSubtitle(bool fDisplayMessage = false, bool fApplyDefStyle = false);
-	void SetSubtitle(ISubStream* pSubStream, int iSubtitleSel = -1, bool fApplyDefStyle = false);
-	void ReplaceSubtitle(ISubStream* pSubStreamOld, ISubStream* pSubStreamNew);
-	void InvalidateSubtitle(DWORD_PTR nSubtitleId = -1, REFERENCE_TIME rtInvalidate = -1);
+	void UpdateSubtitle(const bool fDisplayMessage = false, const bool fApplyDefStyle = false);
+	void SetSubtitle(ISubStream* const pSubStream, const int iSubtitleSel = -1, const bool fApplyDefStyle = false);
+	void ReplaceSubtitle(ISubStream* const pSubStreamOld, ISubStream* const pSubStreamNew);
+	void InvalidateSubtitle(const DWORD_PTR nSubtitleId = -1, const REFERENCE_TIME rtInvalidate = -1);
 	void ReloadSubtitle();
-	void ToggleSubtitleOnOff(bool bDisplayMessage = false);
+	void ToggleSubtitleOnOff(const bool bDisplayMessage = false);
 
 	void UpdateSubDefaultStyle();
 
-	void SetAudioTrackIdx(int index);
-	void SetSubtitleTrackIdx(int index);
+	void SetAudioTrackIdx(const int index);
+	void SetSubtitleTrackIdx(const int index);
 
-	int  GetAudioTrackIdx();
-	int  GetSubtitleTrackIdx();
+	[[nodiscard]] int GetAudioTrackIdx() const;
+	[[nodiscard]] int GetSubtitleTrackIdx() const;
 
 	bool m_bToggleShader;
 	bool m_bToggleShaderScreenSpace;
 	std::list<ShaderC> m_ShaderCashe;
-	ShaderC* GetShader(LPCWSTR label, bool bD3D11);
-	bool SaveShaderFile(ShaderC* shader, bool bD3D11);
-	bool DeleteShaderFile(LPCWSTR label, bool bD3D11);
+	[[nodiscard]] ShaderC* GetShader(const LPCWSTR label, const bool bD3D11);
+	[[nodiscard]] bool SaveShaderFile(ShaderC* const shader, const bool bD3D11);
+	[[nodiscard]] bool DeleteShaderFile(const LPCWSTR label, const bool bD3D11);
 	void TidyShaderCashe();
 	void SetShaders();
 
 	// capturing
 	bool m_bCapturing;
-	HRESULT BuildCapture(IPin* pPin, IBaseFilter* pBF[3], const GUID& majortype, AM_MEDIA_TYPE* pmt); // pBF: 0 buff, 1 enc, 2 mux, pmt is for 1 enc
-	bool BuildToCapturePreviewPin(
-		IBaseFilter* pVidCap, IPin** pVidCapPin, IPin** pVidPrevPin,
-		IBaseFilter* pAudCap, IPin** pAudCapPin, IPin** pAudPrevPin);
-	bool BuildGraphVideoAudio(int fVPreview, bool fVCapture, int fAPreview, bool fACapture);
-	bool StartCapture();
-	bool StopCapture();
+	HRESULT BuildCapture(IPin* const pPin, IBaseFilter* const pBF[3], const GUID& majortype, AM_MEDIA_TYPE* const pmt); // pBF: 0 buff, 1 enc, 2 mux, pmt is for 1 enc
+	[[nodiscard]] bool BuildToCapturePreviewPin(
+		IBaseFilter* const pVidCap, IPin** const pVidCapPin, IPin** const pVidPrevPin,
+		IBaseFilter* const pAudCap, IPin** const pAudCapPin, IPin** const pAudPrevPin);
+	[[nodiscard]] bool BuildGraphVideoAudio(const int fVPreview, const bool fVCapture, const int fAPreview, const bool fACapture);
+	[[nodiscard]] bool StartCapture();
+	[[nodiscard]] bool StopCapture();
 
-	bool DoAfterPlaybackEvent();
+	[[nodiscard]] bool DoAfterPlaybackEvent();
 	void ParseDirs(std::list<CString>& sl);
-	int SearchInDir(const bool bForward);
+	[[nodiscard]] int SearchInDir(const bool bForward);
 
-	virtual BOOL PreCreateWindow(CREATESTRUCT& cs);
-	virtual BOOL PreTranslateMessage(MSG* pMsg);
-	virtual BOOL OnCmdMsg(UINT nID, int nCode, void* pExtra, AFX_CMDHANDLERINFO* pHandlerInfo);
-	virtual void RecalcLayout(BOOL bNotify = TRUE);
+	[[nodiscard]] virtual BOOL PreCreateWindow(CREATESTRUCT& cs);
+	[[nodiscard]] virtual BOOL PreTranslateMessage(MSG* const pMsg);
+	[[nodiscard]] virtual BOOL OnCmdMsg(const UINT nID, const int nCode, void* const pExtra, AFX_CMDHANDLERINFO* const pHandlerInfo);
+	virtual void RecalcLayout(const BOOL bNotify = TRUE);
 
-	BOOL OnTouchInput(CPoint pt, int nInputNumber, int nInputsCount, PTOUCHINPUT pInput);
+	[[nodiscard]] BOOL OnTouchInput(const CPoint pt, const int nInputNumber, const int nInputsCount, const PTOUCHINPUT pInput);
 
-	LPCWSTR GetTextForBar(int style);
+	[[nodiscard]] LPCWSTR GetTextForBar(const int style) const;
 	void UpdateTitle();
 
 	// Dvb capture
 	void DisplayCurrentChannelOSD();
 	void DisplayCurrentChannelInfo();
 
-	bool CheckABRepeat(REFERENCE_TIME& aPos, REFERENCE_TIME& bPos, bool& aEnabled, bool& bEnabled);
+	[[nodiscard]] bool CheckABRepeat(REFERENCE_TIME& aPos, REFERENCE_TIME& bPos, bool& aEnabled, bool& bEnabled);
 	void PerformABRepeat();
 	void DisableABRepeat();
 
@@ -809,15 +811,15 @@ private: // control bar embedded members
 
 	CFileDropTarget m_fileDropTarget;
 	// TODO
-	DROPEFFECT OnDragEnter(COleDataObject* pDataObject, DWORD dwKeyState, CPoint point);
-	DROPEFFECT OnDragOver(COleDataObject* pDataObject, DWORD dwKeyState, CPoint point);
-	BOOL OnDrop(COleDataObject* pDataObject, DROPEFFECT dropEffect, CPoint point);
-	DROPEFFECT OnDropEx(COleDataObject* pDataObject, DROPEFFECT dropDefault, DROPEFFECT dropList, CPoint point);
+	[[nodiscard]] DROPEFFECT OnDragEnter(COleDataObject* const pDataObject, const DWORD dwKeyState, const CPoint point);
+	[[nodiscard]] DROPEFFECT OnDragOver(COleDataObject* const pDataObject, const DWORD dwKeyState, const CPoint point);
+	[[nodiscard]] BOOL OnDrop(COleDataObject* const pDataObject, const DROPEFFECT dropEffect, const CPoint point);
+	[[nodiscard]] DROPEFFECT OnDropEx(COleDataObject* const pDataObject, const DROPEFFECT dropDefault, const DROPEFFECT dropList, const CPoint point);
 	void OnDragLeave();
-	DROPEFFECT OnDragScroll(DWORD dwKeyState, CPoint point);
+	[[nodiscard]] DROPEFFECT OnDragScroll(const DWORD dwKeyState, const CPoint point);
 
-	const UINT CF_URLA = RegisterClipboardFormatW(CFSTR_INETURLA);
-	const UINT CF_URLW = RegisterClipboardFormatW(CFSTR_INETURLW);
+	const UINT CF_URLA{ static_cast<UINT>(::RegisterClipboardFormatW(CFSTR_INETURLA)) };
+	const UINT CF_URLW{ static_cast<UINT>(::RegisterClipboardFormatW(CFSTR_INETURLW)) };
 	void DropFiles(std::list<CString>& slFiles);
 
 	void RestoreControlBars();
@@ -828,75 +830,75 @@ private: // control bar embedded members
 	DECLARE_MESSAGE_MAP()
 
 public:
-	afx_msg int OnCreate(LPCREATESTRUCT lpCreateStruct);
+	afx_msg int OnCreate(const LPCREATESTRUCT lpCreateStruct);
 	afx_msg void OnDestroy();
 
-	afx_msg LRESULT OnTaskBarRestart(WPARAM, LPARAM);
-	afx_msg LRESULT OnNotifyIcon(WPARAM, LPARAM);
-	afx_msg LRESULT OnTaskBarThumbnailsCreate(WPARAM, LPARAM);
-	afx_msg LRESULT OnQueryCancelAutoPlay(WPARAM wParam, LPARAM lParam);
-	afx_msg LRESULT OnDwmSendIconicThumbnail(WPARAM, LPARAM);
-	afx_msg LRESULT OnDwmSendIconicLivePreviewBitmap(WPARAM, LPARAM);
-	afx_msg void OnSetFocus(CWnd* pOldWnd);
-	afx_msg void OnGetMinMaxInfo(MINMAXINFO* lpMMI);
+	afx_msg LRESULT OnTaskBarRestart([[maybe_unused]] const WPARAM wParam, [[maybe_unused]] const LPARAM lParam);
+	afx_msg LRESULT OnNotifyIcon(const WPARAM wParam, const LPARAM lParam);
+	afx_msg LRESULT OnTaskBarThumbnailsCreate([[maybe_unused]] const WPARAM wParam, [[maybe_unused]] const LPARAM lParam);
+	afx_msg LRESULT OnQueryCancelAutoPlay(const WPARAM wParam, const LPARAM lParam);
+	afx_msg LRESULT OnDwmSendIconicThumbnail(const WPARAM wParam, const LPARAM lParam);
+	afx_msg LRESULT OnDwmSendIconicLivePreviewBitmap([[maybe_unused]] const WPARAM wParam, [[maybe_unused]] const LPARAM lParam);
+	afx_msg void OnSetFocus(CWnd* const pOldWnd);
+	afx_msg void OnGetMinMaxInfo(MINMAXINFO* const lpMMI);
 
-	afx_msg void ClipRectToMonitor(LPRECT prc);
+	afx_msg void ClipRectToMonitor(const LPRECT prc);
 	int snap_x, snap_y;
 	BOOL m_bWndZoomed;
 	RECT rc_forceNP;
 
 	afx_msg void OnEnterSizeMove();
-	afx_msg void OnMoving(UINT fwSide, LPRECT pRect);
-	afx_msg void OnMove(int x, int y);
-	afx_msg void OnSizing(UINT nSide, LPRECT pRect);
-	afx_msg void OnSize(UINT nType, int cx, int cy);
+	afx_msg void OnMoving(const UINT fwSide, const LPRECT pRect);
+	afx_msg void OnMove(const int x, const int y);
+	afx_msg void OnSizing(const UINT nSide, const LPRECT pRect);
+	afx_msg void OnSize(const UINT nType, const int cx, const int cy);
 
 	afx_msg void OnDisplayChange();
-	afx_msg void OnWindowPosChanging(WINDOWPOS* lpwndpos);
+	afx_msg void OnWindowPosChanging(WINDOWPOS* const lpwndpos);
 	afx_msg BOOL OnQueryEndSession();
 
-	LRESULT OnDpiChanged(WPARAM wParam, LPARAM lParam);
-	LRESULT OnDwmCompositionChanged(WPARAM wParam, LPARAM lParam);
+	[[nodiscard]] LRESULT OnDpiChanged(const WPARAM wParam, const LPARAM lParam);
+	[[nodiscard]] LRESULT OnDwmCompositionChanged(const WPARAM wParam, const LPARAM lParam);
 
-	afx_msg void OnSysCommand(UINT nID, LPARAM lParam);
-	afx_msg void OnActivateApp(BOOL bActive, DWORD dwThreadID);
-	afx_msg LRESULT OnAppCommand(WPARAM wParam, LPARAM lParam);
-	afx_msg void OnRawInput(UINT nInputcode, HRAWINPUT hRawInput);
+	afx_msg void OnSysCommand(const UINT nID, const LPARAM lParam);
+	afx_msg void OnActivateApp(const BOOL bActive, const DWORD dwThreadID);
+	afx_msg LRESULT OnAppCommand(const WPARAM wParam, const LPARAM lParam);
+	afx_msg void OnRawInput(const UINT nInputcode, const HRAWINPUT hRawInput);
 
-	afx_msg LRESULT OnHotKey(WPARAM wParam, LPARAM lParam);
+	afx_msg LRESULT OnHotKey(const WPARAM wParam, const LPARAM lParam);
 
-	afx_msg void OnTimer(UINT_PTR nIDEvent);
+	afx_msg void OnTimer(const UINT_PTR nIDEvent);
 
-	afx_msg LRESULT OnGraphNotify(WPARAM wParam, LPARAM lParam);
-	afx_msg LRESULT OnResizeDevice(WPARAM wParam, LPARAM lParam);
-	afx_msg LRESULT OnResetDevice(WPARAM wParam, LPARAM lParam);
+	afx_msg LRESULT OnGraphNotify(const WPARAM wParam, const LPARAM lParam);
+	afx_msg LRESULT OnResizeDevice(const WPARAM wParam, const LPARAM lParam);
+	afx_msg LRESULT OnResetDevice(const WPARAM wParam, const LPARAM lParam);
 
-	afx_msg LRESULT OnPostOpen(WPARAM wParam, LPARAM lParam);
+	afx_msg LRESULT OnPostOpen(const WPARAM wParam, const LPARAM lParam);
 
 	afx_msg void SaveAppSettings();
 
-	BOOL MouseMessage(UINT id, UINT nFlags, CPoint point);
+	[[nodiscard]] BOOL MouseMessage(const UINT id, const UINT nFlags, const CPoint point);
 
-	afx_msg void OnLButtonDown(UINT nFlags, CPoint point);
-	afx_msg void OnLButtonUp(UINT nFlags, CPoint point);
-	afx_msg void OnLButtonDblClk(UINT nFlags, CPoint point);
-	afx_msg void OnMButtonDown(UINT nFlags, CPoint point);
-	afx_msg void OnMButtonUp(UINT nFlags, CPoint point);
-	afx_msg void OnRButtonDown(UINT nFlags, CPoint point);
-	afx_msg void OnRButtonUp(UINT nFlags, CPoint point);
-	afx_msg LRESULT OnXButtonDown(WPARAM wParam, LPARAM lParam);
-	afx_msg LRESULT OnXButtonUp(WPARAM wParam, LPARAM lParam);
-	afx_msg BOOL OnMouseWheel(UINT nFlags, short zDelta, CPoint pt);
-	afx_msg void OnMouseHWheel(UINT nFlags, short zDelta, CPoint pt);
-	afx_msg void OnMouseMove(UINT nFlags, CPoint point);
+	afx_msg void OnLButtonDown(const UINT nFlags, const CPoint point);
+	afx_msg void OnLButtonUp(const UINT nFlags, const CPoint point);
+	afx_msg void OnLButtonDblClk(const UINT nFlags, const CPoint point);
+	afx_msg void OnMButtonDown(const UINT nFlags, const CPoint point);
+	afx_msg void OnMButtonUp(const UINT nFlags, const CPoint point);
+	afx_msg void OnRButtonDown(const UINT nFlags, const CPoint point);
+	afx_msg void OnRButtonUp(const UINT nFlags, const CPoint point);
+	afx_msg LRESULT OnXButtonDown(const WPARAM wParam, const LPARAM lParam);
+	afx_msg LRESULT OnXButtonUp(const WPARAM wParam, const LPARAM lParam);
+	afx_msg BOOL OnMouseWheel(const UINT nFlags, const short zDelta, CPoint pt);
+	afx_msg void OnMouseHWheel(const UINT nFlags, const short zDelta, CPoint pt);
+	afx_msg void OnMouseMove(const UINT nFlags, const CPoint point);
 
-	afx_msg void OnHScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar);
+	afx_msg void OnHScroll(const UINT nSBCode, const UINT nPos, CScrollBar* const pScrollBar);
 
-	afx_msg void OnInitMenu(CMenu* pMenu);
-	afx_msg void OnInitMenuPopup(CMenu* pPopupMenu, UINT nIndex, BOOL bSysMenu);
-	afx_msg void OnUnInitMenuPopup(CMenu* pPopupMenu, UINT nFlags);
+	afx_msg void OnInitMenu(CMenu* const pMenu);
+	afx_msg void OnInitMenuPopup(CMenu* const pPopupMenu, const UINT nIndex, const BOOL bSysMenu);
+	afx_msg void OnUnInitMenuPopup(CMenu* const pPopupMenu, const UINT nFlags);
 
-	BOOL OnMenu(CMenu* pMenu);
+	[[nodiscard]] BOOL OnMenu(CMenu* const pMenu);
 	afx_msg void OnMenuPlayerShort();
 	afx_msg void OnMenuPlayerLong();
 	afx_msg void OnMenuFilters();
@@ -908,41 +910,41 @@ public:
 	afx_msg void OnMenuNavJumpTo();
 	afx_msg void OnMenuRecentFiles();
 	afx_msg void OnMenuFavorites();
-	afx_msg void OnUpdateMenuNavSubtitle(CCmdUI* pCmdUI);
-	afx_msg void OnUpdateMenuNavAudio(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateMenuNavSubtitle(CCmdUI* const pCmdUI);
+	afx_msg void OnUpdateMenuNavAudio(CCmdUI* const pCmdUI);
 	afx_msg void OnMenuAfterPlayback();
 
-	afx_msg void OnUpdatePlayerStatus(CCmdUI* pCmdUI);
+	afx_msg void OnUpdatePlayerStatus(CCmdUI* const pCmdUI);
 
 	afx_msg void OnBossKey();
 
-	afx_msg void OnStreamAudio(UINT nID);
+	afx_msg void OnStreamAudio(const UINT nID);
 	afx_msg void OnStreamSub(UINT nID);
 	afx_msg void OnStreamSubOnOff();
-	afx_msg void OnStreamVideo(UINT nID);
+	afx_msg void OnStreamVideo(const UINT nID);
 
 	// menu item handlers
 
 	afx_msg void OnFileOpenQuick();
 	afx_msg void OnFileOpenMedia();
-	afx_msg void OnUpdateFileOpen(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateFileOpen(CCmdUI* const pCmdUI);
 
-	LRESULT OnMPCVRSwitchFullscreen(WPARAM wParam, LPARAM lParam);
-	LRESULT OnDXVAStateChange(WPARAM wParam, LPARAM lParam);
+	[[nodiscard]] LRESULT OnMPCVRSwitchFullscreen(const WPARAM wParam, const LPARAM lParam);
+	[[nodiscard]] LRESULT OnDXVAStateChange(const WPARAM wParam, const LPARAM lParam);
 
 private:
 	std::mutex m_mutex_cmdLineQueue;
 	std::deque<std::vector<BYTE>> m_cmdLineQueue;
-	LRESULT HandleCmdLine(WPARAM wParam, LPARAM lParam);
+	[[nodiscard]] LRESULT HandleCmdLine(const WPARAM wParam, const LPARAM lParam);
 	CAMEvent m_EventCmdLineQueue;
 	CAMEvent m_ExitCmdLineQueue;
 	std::thread cmdLineThread;
 	void cmdLineThreadFunction();
-	afx_msg BOOL OnCopyData(CWnd* pWnd, COPYDATASTRUCT* pCopyDataStruct);
+	afx_msg BOOL OnCopyData(CWnd* const pWnd, COPYDATASTRUCT* const pCopyDataStruct);
 
 	CMPC_Lcd m_Lcd;
 
-	LRESULT OnRestore(WPARAM wParam, LPARAM lParam);
+	[[nodiscard]] LRESULT OnRestore(const WPARAM wParam, const LPARAM lParam);
 
 public:
 	afx_msg void OnFileOpenDVD();
@@ -951,44 +953,44 @@ public:
 	afx_msg void OnFileOpenCD(UINT nID);
 	afx_msg void OnFileReOpen();
 	afx_msg void OnFileSaveAs();
-	afx_msg void OnUpdateFileSaveAs(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateFileSaveAs(CCmdUI* const pCmdUI);
 	afx_msg void OnFileSaveImage();
-	afx_msg void OnUpdateFileSaveImage(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateFileSaveImage(CCmdUI* const pCmdUI);
 	afx_msg void OnAutoSaveImage();
 	afx_msg void OnAutoSaveDisplay();
 	afx_msg void OnCopyImage();
 	afx_msg void OnFileSaveThumbnails();
-	afx_msg void OnUpdateFileSaveThumbnails(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateFileSaveThumbnails(CCmdUI* const pCmdUI);
 	afx_msg void OnFileLoadSubtitle();
-	afx_msg void OnUpdateFileLoadSubtitle(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateFileLoadSubtitle(CCmdUI* const pCmdUI);
 	afx_msg void OnFileSaveSubtitle();
-	afx_msg void OnUpdateFileSaveSubtitle(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateFileSaveSubtitle(CCmdUI* const pCmdUI);
 	afx_msg void OnFileLoadAudio();
-	afx_msg void OnUpdateFileLoadAudio(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateFileLoadAudio(CCmdUI* const pCmdUI);
 	afx_msg void OnFileProperties();
-	afx_msg void OnUpdateFileProperties(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateFileProperties(CCmdUI* const pCmdUI);
 	afx_msg void OnFileClosePlaylist();
 	afx_msg void OnFileCloseMedia(); // no menu item
-	afx_msg void OnUpdateFileClose(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateFileClose(CCmdUI* const pCmdUI);
 	afx_msg void OnRepeatForever();
-	afx_msg void OnUpdateRepeatForever(CCmdUI* pCmdUI);
-	afx_msg void OnABRepeat(UINT nID);
-	afx_msg void OnUpdateABRepeat(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateRepeatForever(CCmdUI* const pCmdUI);
+	afx_msg void OnABRepeat(const UINT nID);
+	afx_msg void OnUpdateABRepeat(CCmdUI* const pCmdUI);
 
 	afx_msg void OnViewCaptionmenu();
 	afx_msg void OnViewNavigation();
-	afx_msg void OnUpdateViewCaptionmenu(CCmdUI* pCmdUI);
-	afx_msg void OnUpdateViewNavigation(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateViewCaptionmenu(CCmdUI* const pCmdUI);
+	afx_msg void OnUpdateViewNavigation(CCmdUI* const pCmdUI);
 	afx_msg void OnViewControlBar(UINT nID);
-	afx_msg void OnUpdateViewControlBar(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateViewControlBar(CCmdUI* const pCmdUI);
 	afx_msg void OnViewSubresync();
-	afx_msg void OnUpdateViewSubresync(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateViewSubresync(CCmdUI* const pCmdUI);
 	afx_msg void OnViewPlaylist();
-	afx_msg void OnUpdateViewPlaylist(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateViewPlaylist(CCmdUI* const pCmdUI);
 	afx_msg void OnViewCapture();
-	afx_msg void OnUpdateViewCapture(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateViewCapture(CCmdUI* const pCmdUI);
 	afx_msg void OnViewShaderEditor();
-	afx_msg void OnUpdateViewShaderEditor(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateViewShaderEditor(CCmdUI* const pCmdUI);
 	afx_msg void OnViewMinimal();
 	afx_msg void OnViewCompact();
 	afx_msg void OnViewNormal();
@@ -997,145 +999,145 @@ public:
 	afx_msg void OnMoveWindowToPrimaryScreen();
 
 	void ResetMenu();
-	afx_msg void OnDrawItem(int nIDCtl, LPDRAWITEMSTRUCT lpDrawItemStruct);
-	afx_msg void OnMeasureItem(int nIDCtl, LPMEASUREITEMSTRUCT lpMeasureItemStruct);
+	afx_msg void OnDrawItem(const int nIDCtl, const LPDRAWITEMSTRUCT lpDrawItemStruct);
+	afx_msg void OnMeasureItem(const int nIDCtl, const LPMEASUREITEMSTRUCT lpMeasureItemStruct);
 
-	afx_msg void OnViewZoom(UINT nID);
-	afx_msg void OnUpdateViewZoom(CCmdUI* pCmdUI);
+	afx_msg void OnViewZoom(const UINT nID);
+	afx_msg void OnUpdateViewZoom(CCmdUI* const pCmdUI);
 	afx_msg void OnViewZoomAutoFit();
-	afx_msg void OnViewDefaultVideoFrame(UINT nID);
-	afx_msg void OnUpdateViewDefaultVideoFrame(CCmdUI* pCmdUI);
+	afx_msg void OnViewDefaultVideoFrame(const UINT nID);
+	afx_msg void OnUpdateViewDefaultVideoFrame(CCmdUI* const pCmdUI);
 	afx_msg void OnViewSwitchVideoFrame();
 	afx_msg void OnViewKeepaspectratio();
-	afx_msg void OnUpdateViewKeepaspectratio(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateViewKeepaspectratio(CCmdUI* const pCmdUI);
 	afx_msg void OnViewCompMonDeskARDiff();
-	afx_msg void OnUpdateViewCompMonDeskARDiff(CCmdUI* pCmdUI);
-	afx_msg void OnViewPanNScan(UINT nID);
-	afx_msg void OnUpdateViewPanNScan(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateViewCompMonDeskARDiff(CCmdUI* const pCmdUI);
+	afx_msg void OnViewPanNScan(const UINT nID);
+	afx_msg void OnUpdateViewPanNScan(CCmdUI* const pCmdUI);
 	afx_msg void OnViewPanNScanPresets(UINT nID);
-	afx_msg void OnUpdateViewPanNScanPresets(CCmdUI* pCmdUI);
-	afx_msg void OnViewRotate(UINT nID);
+	afx_msg void OnUpdateViewPanNScanPresets(CCmdUI* const pCmdUI);
+	afx_msg void OnViewRotate(const UINT nID);
 	afx_msg void OnViewFlip();
-	afx_msg void OnViewAspectRatio(UINT nID);
-	afx_msg void OnUpdateViewAspectRatio(CCmdUI* pCmdUI);
+	afx_msg void OnViewAspectRatio(const UINT nID);
+	afx_msg void OnUpdateViewAspectRatio(CCmdUI* const pCmdUI);
 	afx_msg void OnViewAspectRatioNext();
-	afx_msg void OnUpdateViewStereo3DMode(CCmdUI* pCmdUI);
-	afx_msg void OnViewStereo3DMode(UINT nID);
-	afx_msg void OnUpdateViewSwapLeftRight(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateViewStereo3DMode(CCmdUI* const pCmdUI);
+	afx_msg void OnViewStereo3DMode(const UINT nID);
+	afx_msg void OnUpdateViewSwapLeftRight(CCmdUI* const pCmdUI);
 	afx_msg void OnViewSwapLeftRight();
 	afx_msg void OnViewOntop(UINT nID);
-	afx_msg void OnUpdateViewOntop(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateViewOntop(CCmdUI* const pCmdUI);
 	afx_msg void OnViewOptions();
-	afx_msg void OnUpdateViewTearingTest(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateViewTearingTest(CCmdUI* const pCmdUI);
 	afx_msg void OnViewTearingTest();
-	afx_msg void OnUpdateViewDisplayStats(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateViewDisplayStats(CCmdUI* const pCmdUI);
 	afx_msg void OnViewResetStats();
 	afx_msg void OnViewDisplayStatsSC();
 
-	afx_msg void OnUpdateViewD3DFullscreen(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateViewD3DFullscreen(CCmdUI* const pCmdUI);
 
-	afx_msg void OnUpdateViewEnableFrameTimeCorrection(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateViewEnableFrameTimeCorrection(CCmdUI* const pCmdUI);
 	afx_msg void OnViewVSync();
 	afx_msg void OnViewVSyncInternal();
 
 	afx_msg void OnViewD3DFullScreen();
 	afx_msg void OnViewResetDefault();
-	afx_msg void OnUpdateViewResetDefault(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateViewResetDefault(CCmdUI* const pCmdUI);
 
 	afx_msg void OnViewEnableFrameTimeCorrection();
 	afx_msg void OnViewVSyncOffsetIncrease();
 	afx_msg void OnViewVSyncOffsetDecrease();
-	afx_msg void OnUpdateShaderToggle1(CCmdUI* pCmdUI);
-	afx_msg void OnUpdateShaderToggle2(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateShaderToggle1(CCmdUI* const pCmdUI);
+	afx_msg void OnUpdateShaderToggle2(CCmdUI* const pCmdUI);
 	afx_msg void OnShaderToggle1();
 	afx_msg void OnShaderToggle2();
 	afx_msg void OnViewRemainingTime();
 
-	afx_msg void OnUpdateViewOSDLocalTime(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateViewOSDLocalTime(CCmdUI* const pCmdUI);
 	afx_msg void OnViewOSDLocalTime();
-	afx_msg void OnUpdateViewOSDFileName(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateViewOSDFileName(CCmdUI* const pCmdUI);
 	afx_msg void OnViewOSDFileName();
 
 	afx_msg void OnD3DFullscreenToggle();
-	afx_msg void OnGotoSubtitle(UINT nID);
-	afx_msg void OnShiftSubtitle(UINT nID);
-	afx_msg void OnSubtitleDelay(UINT nID);
+	afx_msg void OnGotoSubtitle(const UINT nID);
+	afx_msg void OnShiftSubtitle(const UINT nID);
+	afx_msg void OnSubtitleDelay(const UINT nID);
 
 	afx_msg void OnPlayPlay();
 	afx_msg void OnPlayPause();
 	afx_msg void OnPlayPlayPause();
 	afx_msg void OnPlayStop();
-	afx_msg void OnUpdatePlayPauseStop(CCmdUI* pCmdUI);
-	afx_msg void OnPlayFrameStep(UINT nID);
-	afx_msg void OnUpdatePlayFrameStep(CCmdUI* pCmdUI);
-	afx_msg void OnPlaySeek(UINT nID);
+	afx_msg void OnUpdatePlayPauseStop(CCmdUI* const pCmdUI);
+	afx_msg void OnPlayFrameStep(const UINT nID);
+	afx_msg void OnUpdatePlayFrameStep(CCmdUI* const pCmdUI);
+	afx_msg void OnPlaySeek(const UINT nID);
 	afx_msg void OnPlaySeekBegin();
-	afx_msg void OnPlaySeekKey(UINT nID); // no menu item
-	afx_msg void OnUpdatePlaySeek(CCmdUI* pCmdUI);
+	afx_msg void OnPlaySeekKey(const UINT nID); // no menu item
+	afx_msg void OnUpdatePlaySeek(CCmdUI* const pCmdUI);
 	afx_msg void OnPlayGoto();
-	afx_msg void OnUpdateGoto(CCmdUI* pCmdUI);
-	afx_msg void SetPlayingRate(double rate);
-	afx_msg void OnPlayChangeRate(UINT nID);
-	afx_msg void OnUpdatePlayChangeRate(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateGoto(CCmdUI* const pCmdUI);
+	afx_msg void SetPlayingRate(const double rate);
+	afx_msg void OnPlayChangeRate(const UINT nID);
+	afx_msg void OnUpdatePlayChangeRate(CCmdUI* const pCmdUI);
 	afx_msg void OnPlayResetRate();
-	afx_msg void OnUpdatePlayResetRate(CCmdUI* pCmdUI);
-	afx_msg void OnPlayChangeAudDelay(UINT nID);
-	afx_msg void OnUpdatePlayChangeAudDelay(CCmdUI* pCmdUI);
+	afx_msg void OnUpdatePlayResetRate(CCmdUI* const pCmdUI);
+	afx_msg void OnPlayChangeAudDelay(const UINT nID);
+	afx_msg void OnUpdatePlayChangeAudDelay(CCmdUI* const pCmdUI);
 	afx_msg void OnAudDelayOnOff();
 	afx_msg void OnPlayFiltersCopyToClipboard();
-	afx_msg void OnPlayFilters(UINT nID);
-	afx_msg void OnUpdatePlayFilters(CCmdUI* pCmdUI);
+	afx_msg void OnPlayFilters(const UINT nID);
+	afx_msg void OnUpdatePlayFilters(CCmdUI* const pCmdUI);
 	afx_msg void OnSelectShaders();
 
 	afx_msg void OnMenuAudioOption();
 	afx_msg void OnMenuSubtitlesOption();
 	afx_msg void OnMenuSubtitlesEnable();
-	afx_msg void OnUpdateSubtitlesEnable(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateSubtitlesEnable(CCmdUI* const pCmdUI);
 	afx_msg void OnMenuSubtitlesStyle();
-	afx_msg void OnUpdateSubtitlesStyle(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateSubtitlesStyle(CCmdUI* const pCmdUI);
 	afx_msg void OnMenuSubtitlesReload();
-	afx_msg void OnUpdateSubtitlesReload(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateSubtitlesReload(CCmdUI* const pCmdUI);
 	afx_msg void OnMenuSubtitlesDefStyle();
-	afx_msg void OnUpdateSubtitlesDefStyle(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateSubtitlesDefStyle(CCmdUI* const pCmdUI);
 	afx_msg void OnMenuSubtitlesForcedOnly();
-	afx_msg void OnUpdateSubtitlesForcedOnly(CCmdUI* pCmdUI);
-	afx_msg void OnStereoSubtitles(UINT nID);
+	afx_msg void OnUpdateSubtitlesForcedOnly(CCmdUI* const pCmdUI);
+	afx_msg void OnStereoSubtitles(const UINT nID);
 
-	afx_msg void OnUpdateNavMixSubtitles(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateNavMixSubtitles(CCmdUI* const pCmdUI);
 
 	afx_msg void OnSelectStream(UINT nID);
-	afx_msg void OnPlayVolume(UINT nID);
-	afx_msg void OnPlayVolumeGain(UINT nID);
+	afx_msg void OnPlayVolume(const UINT nID);
+	afx_msg void OnPlayVolumeGain(const UINT nID);
 	afx_msg void OnAutoVolumeControl();
-	afx_msg void OnPlayCenterLevel(UINT nID);
-	afx_msg void OnPlayColor(UINT nID);
-	afx_msg void OnAfterplayback(UINT nID);
-	afx_msg void OnUpdateAfterplayback(CCmdUI* pCmdUI);
+	afx_msg void OnPlayCenterLevel(const UINT nID);
+	afx_msg void OnPlayColor(const UINT nID);
+	afx_msg void OnAfterplayback(const UINT nID);
+	afx_msg void OnUpdateAfterplayback(CCmdUI* const pCmdUI);
 
-	afx_msg void OnNavigateSkip(UINT nID);
-	afx_msg void OnUpdateNavigateSkip(CCmdUI* pCmdUI);
-	afx_msg void OnNavigateSkipFile(UINT nID);
-	afx_msg void OnUpdateNavigateSkipFile(CCmdUI* pCmdUI);
+	afx_msg void OnNavigateSkip(const UINT nID);
+	afx_msg void OnUpdateNavigateSkip(CCmdUI* const pCmdUI);
+	afx_msg void OnNavigateSkipFile(const UINT nID);
+	afx_msg void OnUpdateNavigateSkipFile(CCmdUI* const pCmdUI);
 	afx_msg void OnNavigateMenu(UINT nID);
-	afx_msg void OnUpdateNavigateMenu(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateNavigateMenu(CCmdUI* const pCmdUI);
 	afx_msg void OnNavigateAudio(UINT nID);
 	afx_msg void OnNavigateSubpic(UINT nID);
 	afx_msg void OnNavigateAngle(UINT nID);
 	afx_msg void OnNavigateChapters(UINT nID);
-	afx_msg void OnNavigateMenuItem(UINT nID);
-	afx_msg void OnUpdateNavigateMenuItem(CCmdUI* pCmdUI);
+	afx_msg void OnNavigateMenuItem(const UINT nID);
+	afx_msg void OnUpdateNavigateMenuItem(CCmdUI* const pCmdUI);
 	afx_msg void OnTunerScan();
-	afx_msg void OnUpdateTunerScan(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateTunerScan(CCmdUI* const pCmdUI);
 
 	afx_msg void OnFavoritesAdd();
-	afx_msg void OnUpdateFavoritesAdd(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateFavoritesAdd(CCmdUI* const pCmdUI);
 	afx_msg void OnFavoritesQuickAdd();
 	afx_msg void OnFavoritesOrganize();
 	afx_msg void OnFavoritesFile(UINT nID);
 	afx_msg void OnFavoritesDVD(UINT nID);
 	afx_msg void OnShowHistory();
 	afx_msg void OnRecentFileClear();
-	afx_msg void OnUpdateRecentFileClear(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateRecentFileClear(CCmdUI* const pCmdUI);
 	afx_msg void OnRecentFile(UINT nID);
 
 	afx_msg void OnHelpHomepage();
@@ -1145,8 +1147,8 @@ public:
 	//afx_msg void OnHelpDonate();
 
 	// Subtitle position
-	afx_msg void OnSubtitlePos(UINT nID);
-	afx_msg void OnSubtitleSize(UINT nID);
+	afx_msg void OnSubtitlePos(const UINT nID);
+	afx_msg void OnSubtitleSize(const UINT nID);
 
 	afx_msg void OnSubCopyClipboard();
 
@@ -1160,7 +1162,7 @@ public:
 
 	afx_msg void OnLanguage(UINT nID);
 
-	CString UpdatePlayerStatus();
+	[[nodiscard]] CString UpdatePlayerStatus();
 
 	void OnFilePostOpenMedia(std::unique_ptr<OpenMediaData>& pOMD);
 	void OnFilePostCloseMedia();
@@ -1175,24 +1177,24 @@ public:
 	CPlayerPlaylistBar	m_wndPlaylistBar;
 	CFlyBar				m_wndFlyBar;
 	CPreView			m_wndPreView; // SmartSeek
-	bool				m_bWndPreViewOn = false;
+	bool			 m_bWndPreViewOn{ false };
 
-	bool m_bIsMadVRExclusiveMode = false;
-	bool m_bIsMPCVRExclusiveMode = false;
+	bool m_bIsMadVRExclusiveMode{ false };
+	bool m_bIsMPCVRExclusiveMode{ false };
 
 	void CreateFlyBar();
-	bool FlyBarSetPos();
+	[[nodiscard]] bool FlyBarSetPos();
 	void DestroyFlyBar();
 
 	void CreateOSDBar();
-	bool OSDBarSetPos();
+	[[nodiscard]] bool OSDBarSetPos();
 	void DestroyOSDBar();
 
 	void ReleasePreviewGraph();
-	HRESULT PreviewWindowHide();
-	HRESULT PreviewWindowShow(REFERENCE_TIME rtCur2);
-	bool CanPreviewUse();
-	bool TogglePreview();
+	[[nodiscard]] HRESULT PreviewWindowHide();
+	[[nodiscard]] HRESULT PreviewWindowShow(const REFERENCE_TIME rtCur2);
+	[[nodiscard]] bool CanPreviewUse() const;
+	[[nodiscard]] bool TogglePreview();
 
 	CFullscreenWnd* m_pFullscreenWnd;
 
@@ -1201,80 +1203,80 @@ public:
 	CImageList m_pTaskbarStateIconsImages;
 	COSD       m_OSD;
 
-	CString		GetSystemLocalTime();
+	[[nodiscard]] CString GetSystemLocalTime() const;
 	int			m_nCurSubtitle;
 	long		m_lSubtitleShift;
 	__int64		m_rtCurSubPos;
 
 	YT_DLP		m_YtDlp;
-	bool m_bYoutubeOpened = false;
-	std::atomic_bool m_bYoutubeOpening = false;
+	bool m_bYoutubeOpened{ false };
+	std::atomic_bool m_bYoutubeOpening{ false };
 
 	bool		m_bInOptions;
 	bool		m_bStopTunerScan;
 
-	MPC_LOADSTATE GetLoadState() { return m_eMediaLoadState; }
-	void		SetLoadState(MPC_LOADSTATE iState);
-	void		SetPlayState(MPC_PLAYSTATE iState);
-	BOOL		CreateFullScreenWindow();
-	void		SetupEVRColorControl();
-	void		SetupVMR9ColorControl();
-	void		SetColorControl(DWORD flags, int& brightness, int& contrast, int& hue, int& saturation);
-	void		SetClosedCaptions(bool enable);
-	LPCWSTR		GetDVDAudioFormatName(DVD_AudioAttributes& ATR) const;
-	void		SetAudioDelay(REFERENCE_TIME rtShift);
-	void		SetSubtitleDelay(int delay_ms);
+	[[nodiscard]] constexpr MPC_LOADSTATE GetLoadState() const noexcept { return m_eMediaLoadState; }
+	void SetLoadState(const MPC_LOADSTATE iState);
+	void SetPlayState(const MPC_PLAYSTATE iState);
+	[[nodiscard]] BOOL CreateFullScreenWindow();
+	void SetupEVRColorControl();
+	void SetupVMR9ColorControl();
+	void SetColorControl(const DWORD flags, int& brightness, int& contrast, int& hue, int& saturation);
+	void SetClosedCaptions(const bool enable);
+	[[nodiscard]] LPCWSTR GetDVDAudioFormatName(const DVD_AudioAttributes& ATR) const;
+	void SetAudioDelay(const REFERENCE_TIME rtShift);
+	void SetSubtitleDelay(const int delay_ms);
 
-	void		SetTimersPlay();
-	void		KillTimersStop();
+	void SetTimersPlay();
+	void KillTimersStop();
 
 	// MPC API functions
-	void		ProcessAPICommand(COPYDATASTRUCT* pCDS);
-	void		SendAPICommand(MPCAPI_COMMAND nCommand, LPCWSTR fmt, ...);
-	void		SendNowPlayingToApi();
-	void		SendSubtitleTracksToApi();
-	void		SendAudioTracksToApi();
-	void		SendPlaylistToApi();
+	void ProcessAPICommand(COPYDATASTRUCT* const pCDS);
+	void SendAPICommand(const MPCAPI_COMMAND nCommand, const LPCWSTR fmt, ...);
+	void SendNowPlayingToApi();
+	void SendSubtitleTracksToApi();
+	void SendAudioTracksToApi();
+	void SendPlaylistToApi();
 	afx_msg void OnFileOpenDirectory();
 
-	void		SendCurrentPositionToApi(bool fNotifySeek = false);
-	void		ShowOSDCustomMessageApi(MPC_OSDDATA *osdData);
-	void		JumpOfNSeconds(int seconds);
+	void SendCurrentPositionToApi(const bool fNotifySeek = false);
+	void ShowOSDCustomMessageApi(MPC_OSDDATA * const osdData);
+	void JumpOfNSeconds(const int seconds);
 
 	// Win 7 TaskBar/Thumbnail support
 	ITaskbarList3* m_pTaskbarList;
-	HRESULT		CreateThumbnailToolbar();
-	HRESULT		UpdateThumbarButton();
-	HRESULT		UpdateThumbnailClip();
+	[[nodiscard]] HRESULT CreateThumbnailToolbar();
+	[[nodiscard]] HRESULT UpdateThumbarButton();
+	[[nodiscard]] HRESULT UpdateThumbnailClip();
 
 	HRESULT		(__stdcall * m_pfnDwmSetIconicThumbnail)(HWND hwnd, HBITMAP hbmp, DWORD dwSITFlags);
 	HRESULT		(__stdcall * m_pfnDwmSetIconicLivePreviewBitmap)(HWND hwnd, HBITMAP hbmp, __in_opt POINT *pptClient, DWORD dwSITFlags);
 	HRESULT		(__stdcall * m_pfnDwmInvalidateIconicBitmaps)(HWND hwnd);
-	BOOL		m_bDesktopCompositionEnabled = TRUE;
+	BOOL	 m_bDesktopCompositionEnabled{ static_cast<BOOL>(TRUE) };
 
 	HBITMAP		m_CaptureWndBitmap;
-	bool		m_isWindowMinimized = false;
+	bool	 m_isWindowMinimized{ false };
 
-	HBITMAP		CreateCaptureDIB(const int x, const int y, const int w, const int h);
-	void		CreateCaptureWindow();
+	[[nodiscard]] HBITMAP CreateCaptureDIB(const int x, const int y, const int w, const int h);
+	void CreateCaptureWindow();
 
-	HRESULT		SetAudioPicture(BOOL show = TRUE);
+	[[nodiscard]] HRESULT SetAudioPicture(const BOOL show = TRUE);
 	CComPtr<IWICBitmap> m_pMainBitmap;
 	CComPtr<IWICBitmap> m_pMainBitmapSmall;
 
 	HBITMAP		m_ThumbCashedBitmap;
 	CSize		m_ThumbCashedSize;
 
-	void		AddFavorite(bool bDisplayMessage = false, bool bShowDialog = true);
+	void AddFavorite(const bool bDisplayMessage = false, const bool bShowDialog = true);
 
 private:
-	virtual LRESULT WindowProc(UINT message, WPARAM wParam, LPARAM lParam);
+	[[nodiscard]] virtual LRESULT WindowProc(const UINT message, WPARAM wParam, LPARAM lParam);
 	void WTSRegisterSessionNotification();
 	void WTSUnRegisterSessionNotification();
 
 	CString m_OldMessage;
 	void SetStatusMessage(const CString& msg);
-	CString FillMessage();
+	[[nodiscard]] CString FillMessage();
 
 	bool m_bValidDVDOpen;
 
@@ -1285,7 +1287,7 @@ private:
 	struct filepathtime_t {
 		CStringW path;
 		std::filesystem::file_time_type time;
-		filepathtime_t(const CStringW& _path, std::filesystem::file_time_type _time)
+		filepathtime_t(const CStringW& _path, const std::filesystem::file_time_type _time)
 			: path(_path)
 			, time(_time)
 		{}
@@ -1299,117 +1301,117 @@ private:
 	CAMEvent    m_EventSubChangeStopNotify;
 	CAMEvent    m_EventSubChangeRefreshNotify;
 	std::thread subChangeNotifyThread;
-	void        subChangeNotifyThreadFunction();
+	void subChangeNotifyThreadFunction();
 
 	::CEvent m_hGraphThreadEventOpen;
 	::CEvent m_hGraphThreadEventClose;
 
 public:
-	afx_msg UINT OnPowerBroadcast(UINT nPowerEvent, LPARAM nEventData);
-	afx_msg void OnSessionChange(UINT nSessionState, UINT nId);
-	afx_msg void OnSettingChange(UINT, LPCTSTR);
+	afx_msg UINT OnPowerBroadcast(const UINT nPowerEvent, const LPARAM nEventData);
+	afx_msg void OnSessionChange(const UINT nSessionState, const UINT nId);
+	afx_msg void OnSettingChange([[maybe_unused]] const UINT nFlags, [[maybe_unused]] const LPCTSTR lpszSection);
 
-	void EnableShaders1(bool enable);
-	void EnableShaders2(bool enable);
+	void EnableShaders1(const bool enable);
+	void EnableShaders2(const bool enable);
 
 	CHdmvClipInfo::CPlaylist m_BDPlaylists;
 	BOOL m_bIsBDPlay;
-	BOOL OpenBD(const CString& path, REFERENCE_TIME rtStart, BOOL bAddRecent);
+	[[nodiscard]] BOOL OpenBD(const CString& path, const REFERENCE_TIME rtStart, const BOOL bAddRecent);
 
 	// TRUE if the file name is "index.bdmv"
-	BOOL IsBDStartFile(const CString& path);
-	BOOL IsBDPlsFile(const CString& path);
+	[[nodiscard]] BOOL IsBDStartFile(const CString& path) const;
+	[[nodiscard]] BOOL IsBDPlsFile(const CString& path) const;
 	// BD path can be supplemented with "index.bdmv" if necessary
-	BOOL CheckBD(CString& path);
+	[[nodiscard]] BOOL CheckBD(CString& path);
 
 	// TRUE if the file name is "VIDEO_TS.IFO"
-	BOOL IsDVDStartFile(const CString& path);
+	[[nodiscard]] BOOL IsDVDStartFile(const CString& path) const;
 	// DVD path can be supplemented with "VIDEO_TS.IFO" if necessary
-	BOOL CheckDVD(CString& path);
+	[[nodiscard]] BOOL CheckDVD(CString& path);
 
 private:
-	int			GetStreamCount(DWORD dwSelGroup);
+	[[nodiscard]] int GetStreamCount(const DWORD dwSelGroup) const;
 
-	bool		IsLeftLongPressSpeedAvailable(UINT nFlags) const;
-	void		BeginLeftLongPressSpeed(UINT nFlags, CPoint point);
-	bool		CancelLeftLongPressSpeed(bool bRestoreRate);
+	[[nodiscard]] bool IsLeftLongPressSpeedAvailable(const UINT nFlags) const;
+	void BeginLeftLongPressSpeed(const UINT nFlags, const CPoint point);
+	[[nodiscard]] bool CancelLeftLongPressSpeed(const bool bRestoreRate);
 
-	BOOL		m_bLeftMouseDown			= FALSE;
-	BOOL		m_bLeftMouseDownFullScreen	= FALSE;
-	bool		m_bLeftLongPressSpeedCandidate = false;
-	bool		m_bLeftLongPressSpeedActive = false;
-	bool		m_bLeftLongPressSpeedDelayedClick = false;
+	BOOL	 m_bLeftMouseDown{ static_cast<BOOL>(FALSE) };
+	BOOL	 m_bLeftMouseDownFullScreen{ static_cast<BOOL>(FALSE) };
+	bool	 m_bLeftLongPressSpeedCandidate{ false };
+	bool	 m_bLeftLongPressSpeedActive{ false };
+	bool	 m_bLeftLongPressSpeedDelayedClick{ false };
 	CPoint		m_leftLongPressSpeedPoint;
-	double		m_leftLongPressSpeedPreviousRate = 1.0;
-	bool		m_bWaitingRButtonUp = false;
+	double	 m_leftLongPressSpeedPreviousRate{ 1.0 };
+	bool	 m_bWaitingRButtonUp{ false };
 
-	int			m_nAudioTrackStored    = -1;
-	int			m_nSubtitleTrackStored = -1;
-	bool		m_bRememberSelectedTracks = true;
+	int m_nAudioTrackStored{ -1 };
+	int m_nSubtitleTrackStored{ -1 };
+	bool	 m_bRememberSelectedTracks{ true };
 
-	bool		m_bUseReclock = false;
+	bool	 m_bUseReclock{ false };
 
 public:
-	BOOL		CheckMainFilter(IBaseFilter* pBF);
+	[[nodiscard]] BOOL CheckMainFilter(IBaseFilter* const pBF);
 
-	void		AddSubtitlePathsAddons(LPCWSTR FileName);
-	void		AddAudioPathsAddons(LPCWSTR FileName);
+	void AddSubtitlePathsAddons(const LPCWSTR FileName);
+	void AddAudioPathsAddons(const LPCWSTR FileName);
 
-	void		MakeBDLabel(CString path, CString& label, CString* pBDlabel = nullptr);
-	void		MakeDVDLabel(CString path, CString& label, CString* pDVDlabel = nullptr);
+	void MakeBDLabel(const CString path, CString& label, CString* const pBDlabel = nullptr);
+	void MakeDVDLabel(const CString path, CString& label, CString* const pDVDlabel = nullptr);
 
-	CString		GetCurFileName();
-	CString		GetCurDVDPath(BOOL bSelectCurTitle = FALSE);
+	[[nodiscard]] CString GetCurFileName() const;
+	[[nodiscard]] CString GetCurDVDPath(const BOOL bSelectCurTitle = FALSE) const;
 
-	GUID		GetTimeFormat();
+	[[nodiscard]] GUID GetTimeFormat() const;
 
 	CColorControl	m_ColorControl;
 
-	void		StopAutoHideCursor();
-	void		StartAutoHideCursor();
+	void StopAutoHideCursor();
+	void StartAutoHideCursor();
 
-	const bool	GetFromClipboard(std::list<CString>& sl) const;
+	[[nodiscard]] const bool	GetFromClipboard(std::list<CString>& sl) const;
 
-	void		ShowControlBarInternal(CControlBar* pBar, BOOL bShow);
+	void ShowControlBarInternal(CControlBar* const pBar, const BOOL bShow);
 
-	void		SetColor();
+	void SetColor();
 
 private:
 	CDiskImage	m_DiskImage;
-	BOOL		m_bNeedUnmountImage = TRUE;
-	BOOL		OpenIso(const CString& pathName, REFERENCE_TIME rtStart = INVALID_TIME);
+	BOOL	 m_bNeedUnmountImage{ static_cast<BOOL>(TRUE) };
+	[[nodiscard]] BOOL OpenIso(const CString& pathName, const REFERENCE_TIME rtStart = INVALID_TIME);
 
-	void		AddRecent(const CString& pathName);
+	void AddRecent(const CString& pathName);
 
-	CStringW	GetVidPos();
-	CStringW	CreateSnapShotFileName();
+	[[nodiscard]] CStringW GetVidPos() const;
+	[[nodiscard]] CStringW CreateSnapShotFileName();
 
-	REFTIME		GetAvgTimePerFrame(BOOL bUsePCAP = TRUE) const;
+	[[nodiscard]] REFTIME GetAvgTimePerFrame(const BOOL bUsePCAP = TRUE) const;
 
-	BOOL		OpenYoutubePlaylist(const CString& url, BOOL bOnlyParse = FALSE);
+	[[nodiscard]] BOOL OpenYoutubePlaylist(const CString& url, const BOOL bOnlyParse = FALSE);
 
 	BOOL		AddSimilarFiles(std::list<CString>& fns);
 
-	void		SetToolBarAudioButton();
-	void		SetToolBarSubtitleButton();
+	void SetToolBarAudioButton();
+	void SetToolBarSubtitleButton();
 
-	bool		CanSwitchD3DFS();
+	[[nodiscard]] bool CanSwitchD3DFS() const;
 
-	bool		m_bAltDownClean = false;
+	bool	 m_bAltDownClean{ false };
 
-	CComPropertySheet* m_pFilterPropSheet = nullptr;
+	CComPropertySheet* m_pFilterPropSheet{ nullptr };
 
-	static inline CMainFrame* m_pThis = nullptr;
-	static inline HHOOK m_MenuHook = nullptr;
-	static LRESULT CALLBACK MenuHookProc(int nCode, WPARAM wParam, LPARAM lParam);
+	static inline CMainFrame* m_pThis{ nullptr };
+	static inline HHOOK m_MenuHook{ nullptr };
+	static LRESULT CALLBACK MenuHookProc(const int nCode, const WPARAM wParam, const LPARAM lParam);
 
-	bool m_bInMenu = false;
+	bool m_bInMenu{ false };
 
-	bool IsNavigateSkipEnabled();
+	[[nodiscard]] bool IsNavigateSkipEnabled() const;
 
 	CMediaControls m_CMediaControls;
 
-	bool m_bIsLiveOnline = false;
+	bool m_bIsLiveOnline{ false };
 
 	void SaveHistory();
 

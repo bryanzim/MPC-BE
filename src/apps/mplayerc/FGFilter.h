@@ -21,7 +21,7 @@
 
 #pragma once
 
-#define MERIT64(merit)             (((UINT64)(merit)) << 16)
+#define MERIT64(merit)             ((static_cast<UINT64>((merit))) << 16)
 #define MERIT64_DO_NOT_USE         (MERIT64(MERIT_DO_NOT_USE))
 #define MERIT64_DO_USE             (MERIT64(MERIT_DO_NOT_USE + 1))
 #define MERIT64_UNLIKELY           (MERIT64(MERIT_UNLIKELY))
@@ -49,27 +49,23 @@ protected:
 	std::list<GUID> m_types;
 
 public:
-	CFGFilter(const CLSID& clsid, CStringW name = L"", UINT64 merit = MERIT64_DO_USE);
+	explicit CFGFilter(const CLSID& clsid, const CStringW name = L"", const UINT64 merit = MERIT64_DO_USE);
 	virtual ~CFGFilter() {}
 
-	CLSID GetCLSID() const {
-		return m_clsid;
-	}
-	CStringW GetName() const {
-		return m_name;
-	}
-	UINT64 GetMerit() const {
+	[[nodiscard]] constexpr CLSID GetCLSID() const noexcept { return m_clsid; }
+	[[nodiscard]] CStringW GetName() const noexcept { return m_name; }
+	[[nodiscard]] constexpr UINT64 GetMerit() const noexcept {
 		return m_merit.val;
 	}
-	DWORD GetMeritForDirectShow() const {
+	[[nodiscard]] constexpr DWORD GetMeritForDirectShow() const noexcept {
 		return m_merit.mid;
 	}
-	const std::list<GUID>& GetTypes() const;
+	[[nodiscard]] const std::list<GUID>& GetTypes() const;
 	void SetTypes(const std::list<GUID>& types);
-	void SetMerit(UINT64 merit);
-	void SetName(CString name);
+	void SetMerit(const UINT64 merit);
+	void SetName(const CString name);
 	void AddType(const GUID& majortype, const GUID& subtype);
-	bool CheckTypes(const std::vector<GUID>& types, bool fExactMatch);
+	[[nodiscard]] bool CheckTypes(const std::vector<GUID>& types, const bool fExactMatch) const;
 
 	std::list<CString> m_protocols;
 	std::list<CString> m_extensions;
@@ -78,7 +74,7 @@ public:
 
 	virtual HRESULT Create(IBaseFilter** ppBF, std::list<CComQIPtr<IUnknown, &IID_IUnknown>>& pUnks) PURE;
 
-	virtual CString GetType() {
+	[[nodiscard]] virtual CString GetType() const {
 		return L"CFGFilter";
 	}
 };
@@ -89,23 +85,23 @@ protected:
 	CStringW m_DisplayName;
 	CComPtr<IMoniker> m_pMoniker;
 
-	void ExtractFilterData(BYTE* p, UINT len);
+	void ExtractFilterData(BYTE* const p, const UINT len);
 
 public:
-	CFGFilterRegistry(IMoniker* pMoniker, UINT64 merit = MERIT64_DO_USE);
-	CFGFilterRegistry(CStringW DisplayName, UINT64 merit = MERIT64_DO_USE);
-	CFGFilterRegistry(const CLSID& clsid, UINT64 merit = MERIT64_DO_USE);
+	explicit CFGFilterRegistry(IMoniker* const pMoniker, const UINT64 merit = MERIT64_DO_USE);
+	explicit CFGFilterRegistry(const CStringW DisplayName, const UINT64 merit = MERIT64_DO_USE);
+	explicit CFGFilterRegistry(const CLSID& clsid, const UINT64 merit = MERIT64_DO_USE);
 
-	CStringW GetDisplayName() {
+	[[nodiscard]] CStringW GetDisplayName() const noexcept {
 		return m_DisplayName;
 	}
-	IMoniker* GetMoniker() {
+	[[nodiscard]] IMoniker* GetMoniker() const noexcept {
 		return m_pMoniker;
 	}
 
-	HRESULT Create(IBaseFilter** ppBF, std::list<CComQIPtr<IUnknown, &IID_IUnknown>>& pUnks) override;
+	HRESULT Create(IBaseFilter** const ppBF, std::list<CComQIPtr<IUnknown, &IID_IUnknown>>& pUnks) override;
 
-	virtual CString GetType() override {
+	[[nodiscard]] virtual CString GetType() const override   {
 		return L"CFGFilterRegistry";
 	}
 private:
@@ -116,13 +112,13 @@ template<class T>
 class CFGFilterInternal : public CFGFilter
 {
 public:
-	CFGFilterInternal(CStringW name = L"", UINT64 merit = MERIT64_DO_USE) : CFGFilter(__uuidof(T), name, merit) {}
+	explicit CFGFilterInternal(const CStringW name = L"", const UINT64 merit = MERIT64_DO_USE) : CFGFilter{__uuidof(T), name, merit} {}
 
-	HRESULT Create(IBaseFilter** ppBF, std::list<CComQIPtr<IUnknown, &IID_IUnknown>>& pUnks) override {
+	HRESULT Create(IBaseFilter** const ppBF, [[maybe_unused]] std::list<CComQIPtr<IUnknown, &IID_IUnknown>>& pUnks) override {
 		CheckPointer(ppBF, E_POINTER);
 
-		HRESULT hr = S_OK;
-		CComPtr<IBaseFilter> pBF = DNew T(nullptr, &hr);
+		HRESULT hr{ static_cast<HRESULT>(S_OK) };
+		CComPtr<IBaseFilter> pBF{ DNew T(nullptr, &hr) };
 		if (FAILED(hr)) {
 			return hr;
 		}
@@ -132,7 +128,7 @@ public:
 		return hr;
 	}
 
-	virtual CString GetType() override {
+	[[nodiscard]] virtual CString GetType() const override   {
 		return L"CFGFilterInternal";
 	}
 };
@@ -141,14 +137,14 @@ class CFGFilterFile : public CFGFilter
 {
 protected:
 	CString m_path;
-	HINSTANCE m_hInst = nullptr;
+	HINSTANCE m_hInst{ nullptr };
 
 public:
-	CFGFilterFile(const CLSID& clsid, CString path, CStringW name = L"", UINT64 merit = MERIT64_DO_USE);
+	CFGFilterFile(const CLSID& clsid, const CString path, const CStringW name = L"", const UINT64 merit = MERIT64_DO_USE);
 
-	HRESULT Create(IBaseFilter** ppBF, std::list<CComQIPtr<IUnknown, &IID_IUnknown>>& pUnks) override;
+	HRESULT Create(IBaseFilter** const ppBF, std::list<CComQIPtr<IUnknown, &IID_IUnknown>>& pUnks) override;
 
-	virtual CString GetType() override {
+	[[nodiscard]] virtual CString GetType() const override   {
 		return L"CFGFilterFile";
 	}
 };
@@ -157,14 +153,14 @@ class CFGFilterVideoRenderer : public CFGFilter
 {
 protected:
 	HWND m_hWnd;
-	bool m_bIsPreview = {};
+	bool m_bIsPreview{};
 
 public:
-	CFGFilterVideoRenderer(HWND hWnd, const CLSID& clsid, CStringW name = L"", UINT64 merit = MERIT64_DO_USE, bool bIsPreview = false);
+	CFGFilterVideoRenderer(const HWND hWnd, const CLSID& clsid, const CStringW name = L"", const UINT64 merit = MERIT64_DO_USE, const bool bIsPreview = false);
 
-	HRESULT Create(IBaseFilter** ppBF, std::list<CComQIPtr<IUnknown, &IID_IUnknown>>& pUnks) override;
+	HRESULT Create(IBaseFilter** const ppBF, std::list<CComQIPtr<IUnknown, &IID_IUnknown>>& pUnks) override;
 
-	virtual CString GetType() override {
+	[[nodiscard]] virtual CString GetType() const override   {
 		return L"CFGFilterVideoRenderer";
 	}
 };
@@ -177,20 +173,20 @@ class CFGFilterList
 		int group;
 		bool exactmatch, autodelete;
 	};
-	static int filter_cmp(const filter_t& a, const filter_t& b);
+	[[nodiscard]] static int filter_cmp(const filter_t& a, const filter_t& b);
 	std::list<filter_t> m_filters;
 	std::vector<CFGFilter*> m_sortedfilters;
 
 public:
-	CFGFilterList();
+	explicit CFGFilterList();
 	virtual ~CFGFilterList();
 
-	bool IsEmpty() {
+	[[nodiscard]] bool IsEmpty() const {
 		return m_filters.empty();
 	}
 	void RemoveAll();
-	void Insert(CFGFilter* pFGF, int group, bool exactmatch = false, bool autodelete = true);
+	void Insert(CFGFilter* const pFGF, const int group, const bool exactmatch = false, const bool autodelete = true);
 
-	unsigned GetSortedSize();
-	CFGFilter* GetFilter(unsigned pos);
+	[[nodiscard]] unsigned GetSortedSize();
+	[[nodiscard]] CFGFilter* GetFilter(const unsigned pos) const;
 };

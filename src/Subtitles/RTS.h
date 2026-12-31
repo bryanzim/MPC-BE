@@ -21,6 +21,12 @@
 
 #pragma once
 
+#include <array>
+#include <cstring>
+#include <cmath>
+#include <cstddef>
+
+
 #include <mutex>
 #include "STS.h"
 #include "Rasterizer.h"
@@ -42,29 +48,29 @@ struct alpha_mask_deleter {
 		: m_alphaMaskPool(alphaMaskPool) {
 	}
 
-	void operator()(CAlphaMask* ptr) const noexcept;
+	void operator()(CAlphaMask* const ptr) const noexcept;
 
 	std::list<CAlphaMask>& m_alphaMaskPool;
 };
 
 struct CAlphaMask final : std::unique_ptr<BYTE[]> {
-	CAlphaMask() = delete;
+	explicit CAlphaMask() = delete;
 	CAlphaMask(CAlphaMask&&) = default;
 	CAlphaMask(const CAlphaMask&) = delete;
 	CAlphaMask& operator=(const CAlphaMask&) = delete;
 
-	size_t m_size;
+	std::size_t m_size;
 
-	explicit CAlphaMask(size_t size)
+	explicit CAlphaMask(const std::size_t size)
 		: std::unique_ptr<BYTE[]>(std::make_unique<BYTE[]>(size))
-		, m_size(size) {
+		, m_size{size} {
 	}
 
-	static std::shared_ptr<CAlphaMask> Alloc(std::list<CAlphaMask>& alphaMaskPool, size_t size) {
-		for (auto it = alphaMaskPool.begin(); it != alphaMaskPool.end(); ++it) {
-			auto& am = *it;
+	static std::shared_ptr<CAlphaMask> Alloc(std::list<CAlphaMask>& alphaMaskPool, const std::size_t size) {
+		for (auto it{ alphaMaskPool.begin() }; it != alphaMaskPool.end(); ++it) {
+			auto& am{ *it };
 			if (am.m_size >= size) {
-				auto ptr = std::shared_ptr<CAlphaMask>(DNew CAlphaMask(std::move(am)), alpha_mask_deleter(alphaMaskPool));
+				const auto ptr{ std::shared_ptr<CAlphaMask>(DNew CAlphaMask(std::move(am)), alpha_mask_deleter(alphaMaskPool)) };
 				alphaMaskPool.erase(it);
 				return ptr;
 			}
@@ -73,18 +79,18 @@ struct CAlphaMask final : std::unique_ptr<BYTE[]> {
 	}
 };
 
-typedef std::shared_ptr<CPolygonPath> CPolygonPathSharedPtr;
+using CPolygonPathSharedPtr = std::shared_ptr<CPolygonPath>;
 struct SSATag;
-typedef std::shared_ptr<CAtlList<SSATag>> SSATagsList;
-typedef std::shared_ptr<CAlphaMask> CAlphaMaskSharedPtr;
+using SSATagsList = std::shared_ptr<CAtlList<SSATag>>;
+using CAlphaMaskSharedPtr = std::shared_ptr<CAlphaMask>;
 
-typedef CRenderingCache<CTextDimsKey, CTextDims, CKeyTraits<CTextDimsKey>> CTextDimsCache;
-typedef CRenderingCache<CPolygonPathKey, CPolygonPathSharedPtr, CKeyTraits<CPolygonPathKey>> CPolygonCache;
-typedef CRenderingCache<CStringW, SSATagsList, CStringElementTraits<CStringW>> CSSATagsCache;
-typedef CRenderingCache<CEllipseKey, CEllipseSharedPtr, CKeyTraits<CEllipseKey>> CEllipseCache;
-typedef CRenderingCache<COutlineKey, COutlineDataSharedPtr, CKeyTraits<COutlineKey>> COutlineCache;
-typedef CRenderingCache<COverlayKey, COverlayDataSharedPtr, CKeyTraits<COverlayKey>> COverlayCache;
-typedef CRenderingCache<CClipperKey, CAlphaMaskSharedPtr, CKeyTraits<CClipperKey>> CAlphaMaskCache;
+using CTextDimsCache = CRenderingCache<CTextDimsKey, CTextDims, CKeyTraits<CTextDimsKey>>;
+using CPolygonCache = CRenderingCache<CPolygonPathKey, CPolygonPathSharedPtr, CKeyTraits<CPolygonPathKey>>;
+using CSSATagsCache = CRenderingCache<CStringW, SSATagsList, CStringElementTraits<CStringW>>;
+using CEllipseCache = CRenderingCache<CEllipseKey, CEllipseSharedPtr, CKeyTraits<CEllipseKey>>;
+using COutlineCache = CRenderingCache<COutlineKey, COutlineDataSharedPtr, CKeyTraits<COutlineKey>>;
+using COverlayCache = CRenderingCache<COverlayKey, COverlayDataSharedPtr, CKeyTraits<COverlayKey>>;
+using CAlphaMaskCache = CRenderingCache<CClipperKey, CAlphaMaskSharedPtr, CKeyTraits<CClipperKey>>;
 
 struct RenderingCaches {
 	CTextDimsCache textDimsCache;
@@ -97,14 +103,14 @@ struct RenderingCaches {
 	std::list<CAlphaMask> alphaMaskPool;
 	CAlphaMaskCache alphaMaskCache;
 
-	RenderingCaches()
-		: textDimsCache(2048)
-		, polygonCache(2048)
-		, SSATagsCache(2048)
-		, ellipseCache(64)
-		, outlineCache(128)
-		, overlayCache(128)
-	, alphaMaskCache(128) {}
+	explicit RenderingCaches()
+		: textDimsCache{2048}
+		, polygonCache{2048}
+		, SSATagsCache{2048}
+		, ellipseCache{64}
+		, outlineCache{128}
+		, overlayCache{128}
+	, alphaMaskCache{128} {}
 };
 
 class CMyFont : public CFont
@@ -112,7 +118,7 @@ class CMyFont : public CFont
 public:
 	int m_ascent, m_descent;
 
-	CMyFont(STSStyle& style);
+	explicit CMyFont(const STSStyle& style);
 };
 
 struct CTextDims {
@@ -128,7 +134,7 @@ class CWord : public Rasterizer
 	CPoint m_p;
 
 	void Transform(const CPoint &org );
-	bool CreateOpaqueBox();
+	[[nodiscard]] bool CreateOpaqueBox();
 
 protected:
 	RenderingCaches& m_renderingCaches;
@@ -150,88 +156,88 @@ public:
 	int m_width, m_ascent, m_descent;
 
 	// str[0] = 0 -> m_fLineBreak = true (in this case we only need and use the height of m_font from the whole class)
-	CWord(const STSStyle& style, CStringW str, int ktype, int kstart, int kend, double scalex, double scaley,
+	CWord(const STSStyle& style, const CStringW str, const int ktype, const int kstart, const int kend, const double scalex, const double scaley,
 		  RenderingCaches& renderingCaches);
 	virtual ~CWord();
 
 	virtual CWord* Copy() PURE;
-	virtual bool Append(CWord* w);
+	[[nodiscard]] virtual bool Append(CWord* const w);
 
 	void Paint(const CPoint& p, const CPoint& org);
 
 	friend class COutlineKey;
 
-	CString GetText() const { return m_str; }
+	[[nodiscard]] CString GetText() const noexcept { return m_str; }
 };
 
 class CText : public CWord
 {
 protected:
-	virtual bool CreatePath();
+	[[nodiscard]] virtual bool CreatePath();
 
 public:
-	CText(STSStyle& style, CStringW str, int ktype, int kstart, int kend, double scalex, double scaley,
+	CText(const STSStyle& style, const CStringW str, const int ktype, const int kstart, const int kend, const double scalex, const double scaley,
 		  RenderingCaches& renderingCaches);
 
-	virtual CWord* Copy();
-	virtual bool Append(CWord* w);
+	[[nodiscard]] virtual CWord* Copy();
+	[[nodiscard]] virtual bool Append(CWord* const w);
 };
 
 class CPolygon : public CWord
 {
-	bool GetPOINT(LPCWSTR& str, POINT& point) const;
-	bool ParseStr();
+	[[nodiscard]] bool GetPOINT(LPCWSTR& str, POINT& point) const;
+	[[nodiscard]] bool ParseStr();
 
 protected:
 	int m_baseline;
 
 	CPolygonPathSharedPtr m_pPolygonPath;
 
-	virtual bool CreatePath();
+	[[nodiscard]] virtual bool CreatePath();
 
 public:
-	CPolygon(const STSStyle& style, CStringW str, int ktype, int kstart, int kend, double scalex, double scaley, int baseline,
+	CPolygon(const STSStyle& style, const CStringW str, const int ktype, const int kstart, const int kend, const double scalex, const double scaley, const int baseline,
 			 RenderingCaches& renderingCaches);
 	CPolygon(CPolygon&); // can't use a const reference because we need to use CAtlArray::Copy which expects a non-const reference
 	virtual ~CPolygon();
 
-	virtual CWord* Copy();
-	virtual bool Append(CWord* w);
+	[[nodiscard]] virtual CWord* Copy();
+	[[nodiscard]] virtual bool Append(CWord* const w);
 };
 
 class Effect
 {
 public:
-	enum eftype type = {};
-	int param[9] = {};
-	int t[4] = {};
+	enum eftype type{};
+	std::array<int, 9U> param{};
+	std::array<int, 4U> t{};
 
 	bool operator==(const Effect& rhs) const {
-		return type == rhs.type
-			&& !memcmp(param, rhs.param, sizeof(param))
-			&& !memcmp(t, rhs.t, sizeof(t));
+		return (type == rhs.type)
+			&& !std::memcmp(param.data(), rhs.param.data(), sizeof(param))
+			&& !std::memcmp(t.data(), rhs.t.data(), sizeof(t));
 	}
 };
 
 class CClipper : public CPolygon
 {
 private:
-	CWord* Copy();
-	virtual bool Append(CWord* w);
+	[[nodiscard]] CWord* Copy();
+	[[nodiscard]] virtual bool Append(CWord* const w);
 
 public:
-	CClipper(CStringW str, const CSize& size, double scalex, double scaley, bool inverse, const CPoint& cpOffset,
+	CClipper(const CStringW str, const CSize& size, const double scalex, const double scaley, const bool inverse, const CPoint& cpOffset,
 			 RenderingCaches& renderingCaches);
 
-	void SetEffect(const Effect& effect, int effectType) {
+	void SetEffect(const Effect& effect, const int effectType) {
 		m_effectType = effectType;
 		m_effect = effect;
 	}
 
-	CAlphaMaskSharedPtr GetAlphaMask(const std::shared_ptr<CClipper>& clipper);
+	[[nodiscard]] CAlphaMaskSharedPtr GetAlphaMask(const std::shared_ptr<CClipper>& clipper);
 
-	ULONG Hash() const {
-		ULONG hash = CStringElementTraits<CString>::Hash(m_str);
+	[[nodiscard]] ULONG Hash() const   {
+		ULONG hash{ static_cast<ULONG>(CStringElementTraits<CString>::Hash(m_str)) };
 		hash += hash << 5;
 		hash += m_inverse;
 		hash += hash << 5;
@@ -241,9 +247,9 @@ public:
 		hash += hash << 5;
 		hash += m_size.cy;
 		hash += hash << 5;
-		hash += int(m_scalex * 1e6);
+		hash += static_cast<int>(m_scalex * 1e6);
 		hash += hash << 5;
-		hash += int(m_scaley * 1e6);
+		hash += static_cast<int>(m_scaley * 1e6);
 		for (const auto& param : m_effect.t) {
 			hash += hash << 5;
 			hash += param;
@@ -256,13 +262,13 @@ public:
 	}
 
 	bool operator==(const CClipper& rhs) const {
-		return m_str == rhs.m_str
-			   && std::abs(m_scalex - rhs.m_scalex) < 1e-6
-			   && std::abs(m_scaley - rhs.m_scaley) < 1e-6
-			   && m_size == rhs.m_size
-			   && m_inverse == rhs.m_inverse
-			   && m_effectType == rhs.m_effectType
-			   && m_effect == rhs.m_effect;
+		return (m_str == rhs.m_str)
+			   && (std::abs(m_scalex - rhs.m_scalex) < 1e-6)
+			   && (std::abs(m_scaley - rhs.m_scaley) < 1e-6)
+			   && (m_size == rhs.m_size)
+			   && (m_inverse == rhs.m_inverse)
+			   && (m_effectType == rhs.m_effectType)
+			   && (m_effect == rhs.m_effect);
 	}
 
 private:
@@ -285,9 +291,9 @@ public:
 
 	void Compact();
 
-	CRect PaintShadow(SubPicDesc& spd, CRect& clipRect, BYTE* pAlphaMask, CPoint p, CPoint org, int time, int alpha);
-	CRect PaintOutline(SubPicDesc& spd, CRect& clipRect, BYTE* pAlphaMask, CPoint p, CPoint org, int time, int alpha);
-	CRect PaintBody(SubPicDesc& spd, CRect& clipRect, BYTE* pAlphaMask, CPoint p, CPoint org, int time, int alpha);
+	[[nodiscard]] CRect PaintShadow(SubPicDesc& spd, CRect& clipRect, BYTE* const pAlphaMask, const CPoint p, const CPoint org, const int time, const int alpha);
+	[[nodiscard]] CRect PaintOutline(SubPicDesc& spd, CRect& clipRect, BYTE* const pAlphaMask, const CPoint p, const CPoint org, const int time, const int alpha);
+	[[nodiscard]] CRect PaintBody(SubPicDesc& spd, CRect& clipRect, BYTE* const pAlphaMask, const CPoint p, const CPoint org, const int time, const int alpha);
 };
 
 enum SSATagCmd {
@@ -359,14 +365,14 @@ struct SSATag {
 	CAtlArray<double> paramsReal;
 	SSATagsList subTagsList;
 
-	SSATag() : cmd(SSA_unknown) {};
+	explicit SSATag() : cmd{SSA_unknown} {};
 
 	SSATag(const SSATag& tag)
-		: cmd(tag.cmd)
-		, params()
-		, paramsInt()
-		, paramsReal()
-		, subTagsList(tag.subTagsList) {
+		: cmd{tag.cmd}
+		, params{}
+		, paramsInt{}
+		, paramsReal{}
+		, subTagsList{tag.subTagsList} {
 		params.Copy(tag.params);
 		paramsInt.Copy(tag.paramsInt);
 		paramsReal.Copy(tag.paramsReal);
@@ -387,10 +393,10 @@ class CSubtitle : public CAtlList<CLine*>
 {
 	RenderingCaches& m_renderingCaches;
 
-	int GetFullWidth();
-	int GetFullLineWidth(POSITION pos);
-	int GetWrapWidth(POSITION pos, int maxwidth);
-	CLine* GetNextLine(POSITION& pos, int maxwidth);
+	[[nodiscard]] int GetFullWidth() const;
+	[[nodiscard]] int GetFullLineWidth(const POSITION pos) const;
+	[[nodiscard]] int GetWrapWidth(const POSITION pos, const int maxwidth) const;
+	[[nodiscard]] CLine* GetNextLine(POSITION& pos, const int maxwidth);
 
 public:
 	int m_scrAlignment;
@@ -399,7 +405,7 @@ public:
 	bool m_bIsAnimated;
 	int m_relativeTo;
 
-	Effect* m_effects[EF_NUMBEROFEFFECTS];
+	std::array<Effect*, EF_NUMBEROFEFFECTS> m_effects{};
 
 	CAtlList<CWord*> m_words;
 
@@ -412,14 +418,14 @@ public:
 	double m_scalex, m_scaley;
 
 public:
-	CSubtitle(RenderingCaches& renderingCaches);
+	explicit CSubtitle(RenderingCaches& renderingCaches);
 	virtual ~CSubtitle();
 	virtual void Empty();
 	void EmptyEffects();
 
-	void CreateClippers(CSize size);
+	void CreateClippers(const CSize size);
 
-	void MakeLines(CSize size, const CRect& marginRect);
+	void MakeLines(const CSize size, const CRect& marginRect);
 };
 
 class CScreenLayoutAllocator
@@ -435,8 +441,8 @@ public:
 	/*virtual*/
 	void Empty();
 
-	void AdvanceToSegment(int segment, const CAtlArray<int>& sa);
-	CRect AllocRect(const CSubtitle* s, int segment, int entry, int layer, int collisions);
+	void AdvanceToSegment(const int segment, const CAtlArray<int>& sa);
+	[[nodiscard]] CRect AllocRect(const CSubtitle* const s, const int segment, const int entry, const int layer, const int collisions);
 };
 
 class __declspec(uuid("537DCACA-2812-4a4f-B2C6-1A34C17ADEB0"))
@@ -464,18 +470,18 @@ class __declspec(uuid("537DCACA-2812-4a4f-B2C6-1A34C17ADEB0"))
 	bool m_bOverridePlacement;
 	CSize m_overridePlacement;
 
-	void ParseEffect(CSubtitle* sub, CString str);
-	void ParseString(CSubtitle* sub, CStringW str, STSStyle& style);
-	void ParsePolygon(CSubtitle* sub, CStringW str, STSStyle& style);
-	bool ParseSSATag(SSATagsList& tagsList, const CStringW& str);
-	bool CreateSubFromSSATag(CSubtitle* sub, const SSATagsList& tagsList, STSStyle& style, STSStyle& org, bool bUseOriginal, bool bAnimate = false);
-	bool ParseHtmlTag(CStringW str, STSStyle& style, const STSStyle& org, bool bUseOriginal);
+	void ParseEffect(CSubtitle* const sub, const CString str);
+	void ParseString(CSubtitle* const sub, const CStringW str, const STSStyle& style);
+	void ParsePolygon(CSubtitle* const sub, const CStringW str, const STSStyle& style);
+	[[nodiscard]] bool ParseSSATag(SSATagsList& tagsList, const CStringW& str);
+	[[nodiscard]] bool CreateSubFromSSATag(CSubtitle* const sub, const SSATagsList& tagsList, STSStyle& style, STSStyle& org, const bool bUseOriginal, const bool bAnimate = false);
+	[[nodiscard]] bool ParseHtmlTag(const CStringW str, STSStyle& style, const STSStyle& org, const bool bUseOriginal);
 
-	double CalcAnimation(double dst, double src, bool fAnimate);
+	[[nodiscard]] double CalcAnimation(const double dst, const double src, const bool fAnimate);
 
-	CSubtitle* GetSubtitle(int entry);
+	[[nodiscard]] CSubtitle* GetSubtitle(const int entry);
 
-	bool m_bForced = false;
+	bool m_bForced{ false };
 
 	std::mutex m_mutexRender;
 
@@ -483,54 +489,54 @@ protected:
 	virtual void OnChanged();
 
 public:
-	CRenderedTextSubtitle(CCritSec* pLock);
+	explicit CRenderedTextSubtitle(CCritSec* const pLock);
 	virtual ~CRenderedTextSubtitle();
 
 	virtual void Copy(CSimpleTextSubtitle& sts);
 	virtual void Empty();
 
 	// call to signal this RTS to ignore any of the styles and apply the given override style
-	void SetOverride(bool bOverride, const STSStyle& styleOverride) {
+	void SetOverride(const bool bOverride, const STSStyle& styleOverride) {
 		m_bOverrideStyle = bOverride;
 		m_styleOverride = styleOverride;
 	}
 
-	void SetAlignment(bool bOverridePlacement, LONG lHorPos, LONG lVerPos) {
+	void SetAlignment(const bool bOverridePlacement, const LONG lHorPos, const LONG lVerPos) {
 		m_bOverridePlacement = bOverridePlacement;
 		m_overridePlacement.SetSize(lHorPos, lVerPos);
 	}
 
 	void SetName(const CString& name);
 
-	const bool GetText(const REFERENCE_TIME rt, const double fps, CString& text);
+	[[nodiscard]] const bool GetText(const REFERENCE_TIME rt, const double fps, CString& text);
 
 public:
-	bool Init(CSize size, const CRect& vidrect); // will call Deinit()
+	[[nodiscard]] bool Init(const CSize size, const CRect& vidrect); // will call Deinit()
 	void Deinit();
 
 	bool m_webvtt_allow_clear;
-	void SetSubtitleTypeFromGUID(GUID subtype);
+	void SetSubtitleTypeFromGUID(const GUID subtype);
 
 	DECLARE_IUNKNOWN
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
 	// ISubPicProvider
-	STDMETHODIMP_(POSITION) GetStartPosition(REFERENCE_TIME rt, double fps, bool CleanOld = false);
-	STDMETHODIMP_(POSITION) GetNext(POSITION pos);
-	STDMETHODIMP_(REFERENCE_TIME) GetStart(POSITION pos, double fps);
-	STDMETHODIMP_(REFERENCE_TIME) GetStop(POSITION pos, double fps);
-	STDMETHODIMP_(bool) IsAnimated(POSITION pos);
-	STDMETHODIMP Render(SubPicDesc& spd, REFERENCE_TIME rt, double fps, RECT& bbox);
+	STDMETHODIMP_(POSITION) GetStartPosition(const REFERENCE_TIME rt, const double fps, const bool CleanOld = false);
+	STDMETHODIMP_(POSITION) GetNext(const POSITION pos);
+	STDMETHODIMP_(REFERENCE_TIME) GetStart(const POSITION pos, const double fps);
+	STDMETHODIMP_(REFERENCE_TIME) GetStop(const POSITION pos, const double fps);
+	STDMETHODIMP_(bool) IsAnimated(const POSITION pos);
+	[[nodiscard]] STDMETHODIMP Render(SubPicDesc& spd, const REFERENCE_TIME rt, const double fps, RECT& bbox);
 
 	STDMETHODIMP_(SUBTITLE_TYPE) GetType() { return ST_TEXT; };
 
 	// IPersist
-	STDMETHODIMP GetClassID(CLSID* pClassID);
+	[[nodiscard]] STDMETHODIMP GetClassID(CLSID* const pClassID);
 
 	// ISubStream
 	STDMETHODIMP_(int) GetStreamCount();
-	STDMETHODIMP GetStreamInfo(int i, WCHAR** ppName, LCID* pLCID);
+	[[nodiscard]] STDMETHODIMP GetStreamInfo(const int i, WCHAR** const ppName, LCID* const pLCID);
 	STDMETHODIMP_(int) GetStream();
-	STDMETHODIMP SetStream(int iStream);
-	STDMETHODIMP Reload();
+	[[nodiscard]] STDMETHODIMP SetStream(const int iStream);
+	[[nodiscard]] STDMETHODIMP Reload();
 };

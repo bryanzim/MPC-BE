@@ -19,6 +19,9 @@
  */
 
 #include "stdafx.h"
+#include <cstring>
+#include <cstddef>
+
 
 #include "DSUtil/SysVersion.h"
 #include "DSUtil/Filehandle.h"
@@ -36,13 +39,12 @@ CDiskImage::~CDiskImage()
 	UnmountDiskImage();
 
 	if (m_hVirtualDiskModule) {
-		FreeLibrary(m_hVirtualDiskModule);
+		::FreeLibrary(m_hVirtualDiskModule);
 		m_hVirtualDiskModule = nullptr;
 	}
 }
 
-void CDiskImage::Init()
-{
+void CDiskImage::Init() {
 	CRegKey key;
 
 #if ENABLE_DTLITE
@@ -87,32 +89,30 @@ void CDiskImage::Init()
 #if ENABLE_WIN8VIRTUALDISK
 	// Windows 8 VirtualDisk
 	if (SysVersion::IsWin8orLater()) {
-		m_hVirtualDiskModule = LoadLibraryW(L"VirtDisk.dll");
+		m_hVirtualDiskModule = ::LoadLibraryW(L"VirtDisk.dll");
 
 		if (m_hVirtualDiskModule) {
-			(FARPROC &)m_OpenVirtualDiskFunc			= GetProcAddress(m_hVirtualDiskModule, "OpenVirtualDisk");
-			(FARPROC &)m_AttachVirtualDiskFunc			= GetProcAddress(m_hVirtualDiskModule, "AttachVirtualDisk");
-			(FARPROC &)m_GetVirtualDiskPhysicalPathFunc	= GetProcAddress(m_hVirtualDiskModule, "GetVirtualDiskPhysicalPath");
+			const_cast<FARPROC &>(reinterpret_cast<const FARPROC&>(m_OpenVirtualDiskFunc))			= ::GetProcAddress(m_hVirtualDiskModule, "OpenVirtualDisk");
+			const_cast<FARPROC &>(reinterpret_cast<const FARPROC&>(m_AttachVirtualDiskFunc))			= ::GetProcAddress(m_hVirtualDiskModule, "AttachVirtualDisk");
+			const_cast<FARPROC &>(reinterpret_cast<const FARPROC&>(m_GetVirtualDiskPhysicalPathFunc))	= ::GetProcAddress(m_hVirtualDiskModule, "GetVirtualDiskPhysicalPath");
 
 			if (m_OpenVirtualDiskFunc && m_AttachVirtualDiskFunc && m_GetVirtualDiskPhysicalPathFunc) {
 				m_DriveType = WIN8;
 				return;
 			}
 
-			FreeLibrary(m_hVirtualDiskModule);
+			::FreeLibrary(m_hVirtualDiskModule);
 			m_hVirtualDiskModule = nullptr;
 		}
 	}
 #endif
 }
 
-bool CDiskImage::DriveAvailable()
-{
+[[nodiscard]] bool CDiskImage::DriveAvailable() const {
 	return (m_DriveType > NONE);
 }
 
-const LPCWSTR CDiskImage::GetExts()
-{
+[[nodiscard]] const LPCWSTR CDiskImage::GetExts() const {
 	// DAEMON Tools Lite
 	if (m_DriveType == DTLITE) {
 		return L"*.iso;*.nrg;*.mdf;*.isz;*.ccd";
@@ -131,34 +131,32 @@ const LPCWSTR CDiskImage::GetExts()
 	return nullptr;
 }
 
-bool CDiskImage::CheckExtension(LPCWSTR pathName)
-{
-	CString ext = GetFileExt(pathName).MakeLower();
+[[nodiscard]] bool CDiskImage::CheckExtension(const LPCWSTR pathName) {
+	CString ext{ GetFileExt(pathName).MakeLower() };
 
 	if (CString(pathName).Right(7).MakeLower() == L".iso.wv") {
 		ext = L".iso.wv";
 	}
 
 	// DAEMON Tools Lite
-	if (m_DriveType == DTLITE && (ext == L".iso" || ext == L".nrg" || ext == L".mdf" || ext == L".isz" || ext == L".ccd" || ext == L".iso.wv")) {
+	if ((m_DriveType == DTLITE) && ((ext == L".iso") || (ext == L".nrg") || (ext == L".mdf") || (ext == L".isz") || (ext == L".ccd") || (ext == L".iso.wv"))) {
 		return true;
 	}
 
 	// Virtual CloneDrive
-	if (m_DriveType == VCD && (ext == L".iso" || ext == L".ccd" || ext == L".iso.wv")) {
+	if ((m_DriveType == VCD) && ((ext == L".iso") || (ext == L".ccd") || (ext == L".iso.wv"))) {
 		return true;
 	}
 
 	// Windows 8 VirtualDisk
-	if (m_DriveType == WIN8 && (ext == L".iso" || ext == L".iso.wv")) {
+	if ((m_DriveType == WIN8) && ((ext == L".iso") || (ext == L".iso.wv"))) {
 		return true;
 	}
 
 	return false;
 }
 
-WCHAR CDiskImage::MountDiskImage(LPCWSTR pathName)
-{
+[[nodiscard]] WCHAR CDiskImage::MountDiskImage(const LPCWSTR pathName) {
 	UnmountDiskImage();
 
 	if (::PathFileExistsW(pathName)) {
@@ -177,13 +175,13 @@ WCHAR CDiskImage::MountDiskImage(LPCWSTR pathName)
 
 		if (m_DriveLetter) {
 			// check for supported disc format
-			CString anyfiles = CString(m_DriveLetter) + L":\\*.*";
-			WIN32_FIND_DATAW fd = { 0 };
-			HANDLE hFind = FindFirstFileW(anyfiles, &fd);
+			const CString anyfiles{ CString(m_DriveLetter) + L":\\*.*" };
+			WIN32_FIND_DATAW fd { 0 };
+			const HANDLE hFind{ ::FindFirstFileW(anyfiles, &fd) };
 			if (hFind == INVALID_HANDLE_VALUE) {
 				UnmountDiskImage();
 			} else {
-				FindClose(hFind);
+				::FindClose(hFind);
 			}
 		}
 	}
@@ -191,16 +189,15 @@ WCHAR CDiskImage::MountDiskImage(LPCWSTR pathName)
 	return m_DriveLetter;
 }
 
-void CDiskImage::UnmountDiskImage()
-{
+void CDiskImage::UnmountDiskImage() {
 	if (m_DriveLetter == 0) {
 		return;
 	}
 
 	// DAEMON Tools Lite
-	if (m_DriveType == DTLITE && m_dtdrive > dt_none) {
+	if ((m_DriveType == DTLITE) && (m_dtdrive > dt_none)) {
 		SHELLEXECUTEINFOW execinfo;
-		memset(&execinfo, 0, sizeof(execinfo));
+		std::memset(&execinfo, 0, sizeof(execinfo));
 		execinfo.lpFile = m_dtlite_path;
 		execinfo.fMask = SEE_MASK_NOCLOSEPROCESS;
 		execinfo.nShow = SW_HIDE;
@@ -223,7 +220,7 @@ void CDiskImage::UnmountDiskImage()
 	// Virtual CloneDrive
 	if (m_DriveType == VCD) {
 		SHELLEXECUTEINFOW execinfo;
-		memset(&execinfo, 0, sizeof(execinfo));
+		std::memset(&execinfo, 0, sizeof(execinfo));
 		execinfo.lpFile = m_vcd_path;
 		execinfo.fMask = SEE_MASK_NOCLOSEPROCESS;
 		execinfo.nShow = SW_HIDE;
@@ -231,7 +228,7 @@ void CDiskImage::UnmountDiskImage()
 		execinfo.lpParameters = L"/d=0 /u";
 
 		if (ShellExecuteExW(&execinfo)) {
-			WaitForSingleObject(execinfo.hProcess, INFINITE);
+			::WaitForSingleObject(execinfo.hProcess, INFINITE);
 		}
 	}
 
@@ -243,83 +240,82 @@ void CDiskImage::UnmountDiskImage()
 	m_DriveLetter = 0;
 }
 
-WCHAR CDiskImage::MountWin8(LPCWSTR pathName)
-{
+[[nodiscard]] WCHAR CDiskImage::MountWin8(const LPCWSTR pathName) {
 	if (m_hVirtualDiskModule) {
 		CString ISOVolumeName;
 
 		VIRTUAL_STORAGE_TYPE vst;
-		memset(&vst, 0, sizeof(VIRTUAL_STORAGE_TYPE));
+		std::memset(&vst, 0, sizeof(VIRTUAL_STORAGE_TYPE));
 		vst.DeviceId = VIRTUAL_STORAGE_TYPE_DEVICE_ISO;
 		vst.VendorId = VIRTUAL_STORAGE_TYPE_VENDOR_MICROSOFT;
 
 		OPEN_VIRTUAL_DISK_PARAMETERS openParameters;
-		memset(&openParameters, 0, sizeof(OPEN_VIRTUAL_DISK_PARAMETERS));
+		std::memset(&openParameters, 0, sizeof(OPEN_VIRTUAL_DISK_PARAMETERS));
 		openParameters.Version = OPEN_VIRTUAL_DISK_VERSION_1;
 
-		HANDLE tmpVHDHandle = INVALID_HANDLE_VALUE;
-		DWORD ret_code = m_OpenVirtualDiskFunc(&vst, pathName, VIRTUAL_DISK_ACCESS_READ, OPEN_VIRTUAL_DISK_FLAG_NONE, &openParameters, &tmpVHDHandle);
+		HANDLE tmpVHDHandle{ INVALID_HANDLE_VALUE };
+		DWORD ret_code{ static_cast<DWORD>(m_OpenVirtualDiskFunc(&vst, pathName, VIRTUAL_DISK_ACCESS_READ, OPEN_VIRTUAL_DISK_FLAG_NONE, &openParameters, &tmpVHDHandle)) };
 		if (ret_code == ERROR_SUCCESS) {
 			m_VHDHandle = tmpVHDHandle;
 
 			ATTACH_VIRTUAL_DISK_PARAMETERS avdp;
-			memset(&avdp, 0, sizeof(ATTACH_VIRTUAL_DISK_PARAMETERS));
+			std::memset(&avdp, 0, sizeof(ATTACH_VIRTUAL_DISK_PARAMETERS));
 			avdp.Version = ATTACH_VIRTUAL_DISK_VERSION_1;
 			ret_code = m_AttachVirtualDiskFunc(m_VHDHandle, nullptr, ATTACH_VIRTUAL_DISK_FLAG_READ_ONLY, 0, &avdp, nullptr);
 
 			if (ret_code == ERROR_SUCCESS) {
-				WCHAR physicalDriveName[MAX_PATH] = L"";
-				DWORD physicalDriveNameSize = std::size(physicalDriveName);
+				std::array<WCHAR, MAX_PATH> physicalDriveName{};
+				DWORD physicalDriveNameSize{ static_cast<DWORD>(std::size(physicalDriveName)) };
 
-				ret_code = m_GetVirtualDiskPhysicalPathFunc(m_VHDHandle, &physicalDriveNameSize, physicalDriveName);
+				ret_code = m_GetVirtualDiskPhysicalPathFunc(m_VHDHandle, &physicalDriveNameSize, physicalDriveName.data());
 				if (ret_code == ERROR_SUCCESS) {
-					WCHAR volumeNameBuffer[MAX_PATH] = L"";
-					DWORD volumeNameBufferSize = std::size(volumeNameBuffer);
-					HANDLE hVol = ::FindFirstVolumeW(volumeNameBuffer, volumeNameBufferSize);
+					std::array<WCHAR, MAX_PATH> volumeNameBuffer{};
+					const DWORD volumeNameBufferSize{ static_cast<DWORD>(std::size(volumeNameBuffer)) };
+					const HANDLE hVol{ ::FindFirstVolumeW(volumeNameBuffer.data(), volumeNameBufferSize) };
 					if (hVol != INVALID_HANDLE_VALUE) {
 						do {
-							size_t len = wcslen(volumeNameBuffer);
+							const std::size_t len{ static_cast<std::size_t>(std::wcslen(volumeNameBuffer.data())) };
 							if (volumeNameBuffer[len - 1] == '\\') {
 								volumeNameBuffer[len - 1] = 0;
 							}
 
-							HANDLE volumeHandle = ::CreateFileW(volumeNameBuffer,
+							const HANDLE volumeHandle { ::CreateFileW(volumeNameBuffer.data(),
 																GENERIC_READ,
 																FILE_SHARE_READ | FILE_SHARE_WRITE,
 																nullptr,
 																OPEN_EXISTING,
 																FILE_ATTRIBUTE_NORMAL | FILE_FLAG_BACKUP_SEMANTICS,
-																nullptr);
+																nullptr)};
 
 							if (volumeHandle != INVALID_HANDLE_VALUE) {
-								PSTORAGE_DEVICE_DESCRIPTOR	devDesc = {0};
-								alignas(4) char				outBuf[512] = {0};
+								PSTORAGE_DEVICE_DESCRIPTOR	devDesc {0};
+								alignas(4) std::array<char, 512U> outBuf{};
 								STORAGE_PROPERTY_QUERY		query;
 
-								memset(&query, 0, sizeof(STORAGE_PROPERTY_QUERY));
+								std::memset(&query, 0, sizeof(STORAGE_PROPERTY_QUERY));
 								query.PropertyId	= StorageDeviceProperty;
 								query.QueryType		= PropertyStandardQuery;
 
-								BOOL bIsVirtualDVD	= FALSE;
-								ULONG bytesUsed		= 0;
+								BOOL bIsVirtualDVD{ static_cast<BOOL>(FALSE) };
+								ULONG bytesUsed{ 0U };
 
 								if (::DeviceIoControl(volumeHandle,
 													  IOCTL_STORAGE_QUERY_PROPERTY,
 													  &query,
 													  sizeof(STORAGE_PROPERTY_QUERY),
-													  &outBuf,
+													  outBuf.data(),
 													  std::size(outBuf),
 													  &bytesUsed,
 													  nullptr) && bytesUsed) {
 
-									devDesc = (PSTORAGE_DEVICE_DESCRIPTOR)outBuf;
-									if (devDesc->ProductIdOffset && outBuf[devDesc->ProductIdOffset]) {
-										bIsVirtualDVD = !strncmp(&outBuf[devDesc->ProductIdOffset], "Virtual DVD-ROM", 15);
+									devDesc = reinterpret_cast<PSTORAGE_DEVICE_DESCRIPTOR>(const_cast<void*>(static_cast<const void*>(outBuf.data())));
+									if ((devDesc->ProductIdOffset) && (outBuf[devDesc->ProductIdOffset])) {
+										bIsVirtualDVD = !std::strncmp(&outBuf[devDesc->ProductIdOffset], "Virtual DVD-ROM", 15);
 									}
 								}
 
 								if (bIsVirtualDVD) {
-									STORAGE_DEVICE_NUMBER deviceInfo = {0};
+									STORAGE_DEVICE_NUMBER deviceInfo {0};
 									if (::DeviceIoControl(volumeHandle,
 														  IOCTL_STORAGE_GET_DEVICE_NUMBER,
 														  nullptr,
@@ -331,20 +327,20 @@ WCHAR CDiskImage::MountWin8(LPCWSTR pathName)
 
 										CString tmp_physicalDriveName;
 										tmp_physicalDriveName.Format(L"\\\\.\\CDROM%u", deviceInfo.DeviceNumber);
-										if (physicalDriveName == tmp_physicalDriveName) {
+										if (physicalDriveName.data() == tmp_physicalDriveName) {
 											volumeNameBuffer[len - 1] = '\\';
-											WCHAR VolumeName[MAX_PATH] = L"";
-											DWORD VolumeNameSize = std::size(VolumeName);
-											BOOL bRes = GetVolumePathNamesForVolumeNameW(volumeNameBuffer, VolumeName, VolumeNameSize, &VolumeNameSize);
+											std::array<WCHAR, MAX_PATH> VolumeName{};
+											DWORD VolumeNameSize{ static_cast<DWORD>(std::size(VolumeName)) };
+											const BOOL bRes{ static_cast<BOOL>(GetVolumePathNamesForVolumeNameW(volumeNameBuffer.data(), VolumeName.data(), VolumeNameSize, &VolumeNameSize)) };
 											if (bRes) {
-												ISOVolumeName = VolumeName;
+												ISOVolumeName = VolumeName.data();
 											}
 										}
 									}
 								}
-								CloseHandle(volumeHandle);
+								::CloseHandle(volumeHandle);
 							}
-						} while(::FindNextVolumeW(hVol, volumeNameBuffer, volumeNameBufferSize) != FALSE && ISOVolumeName.IsEmpty());
+						} while((::FindNextVolumeW(hVol, volumeNameBuffer.data(), volumeNameBufferSize) != FALSE) && ISOVolumeName.IsEmpty());
 						::FindVolumeClose(hVol);
 					}
 				}
@@ -361,33 +357,32 @@ WCHAR CDiskImage::MountWin8(LPCWSTR pathName)
 	return 0;
 }
 
-WCHAR CDiskImage::MountDTLite(LPCWSTR pathName)
-{
+[[nodiscard]] WCHAR CDiskImage::MountDTLite(const LPCWSTR pathName) {
 	m_dtdrive = dt_none;
 
 	SHELLEXECUTEINFOW execinfo;
-	memset(&execinfo, 0, sizeof(execinfo));
+	std::memset(&execinfo, 0, sizeof(execinfo));
 	execinfo.lpFile			= m_dtlite_path;
 	execinfo.fMask			= SEE_MASK_NOCLOSEPROCESS;
 	execinfo.nShow			= SW_HIDE;
 	execinfo.cbSize			= sizeof(execinfo);
 
-	DWORD ec = (DWORD)-1;
+	DWORD ec{ static_cast<DWORD>(-1) };
 	execinfo.lpParameters = L"-get_letter dt, 0";
 	if (!ShellExecuteExW(&execinfo)) {
 		return 0;
 	}
-	WaitForSingleObject(execinfo.hProcess, INFINITE);
-	if (GetExitCodeProcess(execinfo.hProcess, &ec) && ec < 26) {
+	::WaitForSingleObject(execinfo.hProcess, INFINITE);
+	if (::GetExitCodeProcess(execinfo.hProcess, &ec) && (ec < 26)) {
 		m_dtdrive = dt_dt;
 	} else {
-		ec = (DWORD)-1;
+		ec = static_cast<DWORD>(-1);
 		execinfo.lpParameters = L"-get_letter scsi, 0";
 		if (!ShellExecuteExW(&execinfo)) {
 			return 0;
 		}
-		WaitForSingleObject(execinfo.hProcess, INFINITE);
-		if (GetExitCodeProcess(execinfo.hProcess, &ec) && ec < 26) {
+		::WaitForSingleObject(execinfo.hProcess, INFINITE);
+		if (::GetExitCodeProcess(execinfo.hProcess, &ec) && (ec < 26)) {
 			m_dtdrive = dt_scsi;
 		}
 	}
@@ -400,13 +395,13 @@ WCHAR CDiskImage::MountDTLite(LPCWSTR pathName)
 	} else {
 		return 0;
 	}
-	WCHAR letter = 'A' + ec;
+	const WCHAR letter{ static_cast<WCHAR>('A' + ec) };
 	execinfo.lpParameters = parameters;
 
-	ec = (DWORD)-1;
+	ec = static_cast<DWORD>(-1);
 	if (ShellExecuteExW(&execinfo)) {
-		WaitForSingleObject(execinfo.hProcess, INFINITE);
-		if (GetExitCodeProcess(execinfo.hProcess, &ec) && ec == 0) {
+		::WaitForSingleObject(execinfo.hProcess, INFINITE);
+		if (::GetExitCodeProcess(execinfo.hProcess, &ec) && (ec == 0)) {
 			return letter;
 		}
 	}
@@ -414,15 +409,14 @@ WCHAR CDiskImage::MountDTLite(LPCWSTR pathName)
 	return 0;
 }
 
-WCHAR CDiskImage::MountVCD(LPCWSTR pathName)
-{
-	WCHAR letter = 0;
+[[nodiscard]] WCHAR CDiskImage::MountVCD(const LPCWSTR pathName) {
+	WCHAR letter{ 0 };
 
-	DWORD VCD_drive = 0;
+	DWORD VCD_drive{ 0U };
 	CRegKey key;
 	if (ERROR_SUCCESS == key.Open(HKEY_CURRENT_USER, L"Software\\Elaborate Bytes\\VirtualCloneDrive", KEY_READ)) {
 		if (ERROR_SUCCESS == key.QueryDWORDValue(L"VCDDriveMask", VCD_drive)) { // get all VCD drives
-			for (int i = 0; i < 26; i++) {
+			for (int i{ 0 }; i < 26; ++i) {
 				if (VCD_drive & (1 << i)) {
 					VCD_drive = (1 << i); // select the first drive
 					letter = 'A' + i;
@@ -436,13 +430,13 @@ WCHAR CDiskImage::MountVCD(LPCWSTR pathName)
 		return 0;
 	}
 
-	DWORD drives = GetLogicalDrives();
+	const DWORD drives{ static_cast<DWORD>(::GetLogicalDrives()) };
 	if (!(drives & VCD_drive)) {
 		return 0;
 	}
 
 	SHELLEXECUTEINFOW execinfo;
-	memset(&execinfo, 0, sizeof(execinfo));
+	std::memset(&execinfo, 0, sizeof(execinfo));
 	execinfo.lpFile			= m_vcd_path;
 	execinfo.fMask			= SEE_MASK_NOCLOSEPROCESS;
 	execinfo.nShow			= SW_HIDE;
@@ -452,22 +446,22 @@ WCHAR CDiskImage::MountVCD(LPCWSTR pathName)
 	parameters.Format(L"/d=0 \"%s\"", pathName);
 	execinfo.lpParameters = parameters;
 
-	DWORD ec = (DWORD)-1;
+	DWORD ec{ static_cast<DWORD>(-1) };
 	if (ShellExecuteExW(&execinfo)) {
-		WaitForSingleObject(execinfo.hProcess, INFINITE);
-		if (GetExitCodeProcess(execinfo.hProcess, &ec) && ec == 0) {
+		::WaitForSingleObject(execinfo.hProcess, INFINITE);
+		if (::GetExitCodeProcess(execinfo.hProcess, &ec) && (ec == 0)) {
 			// wait until Virtual CloneDrive initialized.
-			CString anyfiles = CString(letter) + L":\\*.*";
-			WIN32_FIND_DATAW fd = {0};
+			const CString anyfiles{ CString(letter) + L":\\*.*" };
+			WIN32_FIND_DATAW fd {0};
 			HANDLE hFind;
-			for (int i = 0; i < 100; i++) {
-				hFind = FindFirstFileW(anyfiles, &fd);
+			for (int i{ 0 }; i < 100; ++i) {
+				hFind = ::FindFirstFileW(anyfiles, &fd);
 				if (hFind != INVALID_HANDLE_VALUE) {
-					FindClose(hFind);
-					Sleep(500); // sometimes Virtual CloneDrive need to give a little more time
+					::FindClose(hFind);
+					::Sleep(500); // sometimes Virtual CloneDrive need to give a little more time
 					break;
 				}
-				Sleep(100);
+				::Sleep(100);
 			}
 
 			return letter;

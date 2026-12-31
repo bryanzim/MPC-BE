@@ -159,4 +159,4 @@ enum MPEG2_DESCRIPTOR {
 	DT_HD_SIMCAST_LOG_CHANNEL	= 0x88
 };
 
-extern const wchar_t *StreamTypeToName(PES_STREAM_TYPE _Type);
+extern const wchar_t *StreamTypeToName(const PES_STREAM_TYPE _Type);

@@ -31,8 +31,8 @@ const AMOVIESETUP_MEDIATYPE sudPinTypesIn[] = {
 };
 
 const AMOVIESETUP_PIN sudpPins[] = {
-	{(LPWSTR)L"Input", FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn), sudPinTypesIn},
-	{(LPWSTR)L"Output", FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, 0, nullptr}
+	{const_cast<LPWSTR>(L"Input"), FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn), sudPinTypesIn},
+	{const_cast<LPWSTR>(L"Output"), FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, 0, nullptr}
 };
 
 const AMOVIESETUP_FILTER sudFilter[] = {
@@ -45,11 +45,10 @@ CFactoryTemplate g_Templates[] = {
 	{sudFilter[1].strName, sudFilter[1].clsID, CreateInstance<CMpaSourceFilter>, nullptr, &sudFilter[1]},
 };
 
-int g_cTemplates = std::size(g_Templates);
+int g_cTemplates{ static_cast<int>(std::size(g_Templates)) };
 
-STDAPI DllRegisterServer()
-{
-	const std::vector<LPCWSTR> chkbytes = {
+STDAPI DllRegisterServer() {
+	const std::vector<LPCWSTR> chkbytes {
 		L"0,2,FFE0,FFE0",
 		L"0,10,FFFFFF00000080808080,49443300000000000000",
 		L"0,2,,AC40",
@@ -61,8 +60,7 @@ STDAPI DllRegisterServer()
 	return AMovieDllRegisterServer2(TRUE);
 }
 
-STDAPI DllUnregisterServer()
-{
+STDAPI DllUnregisterServer() {
 	return AMovieDllRegisterServer2(FALSE);
 }
 
@@ -76,29 +74,27 @@ CFilterApp theApp;
 // CMpaSplitterFilter
 //
 
-CMpaSplitterFilter::CMpaSplitterFilter(LPUNKNOWN pUnk, HRESULT* phr)
-	: CBaseSplitterFilter(L"CMpaSplitterFilter", pUnk, phr, __uuidof(this))
+CMpaSplitterFilter::CMpaSplitterFilter(const LPUNKNOWN pUnk, HRESULT* const phr)
+	: CBaseSplitterFilter{L"CMpaSplitterFilter", pUnk, phr, __uuidof(this)}
 {
 	m_nFlag |= SOURCE_SUPPORT_URL;
 }
 
-STDMETHODIMP CMpaSplitterFilter::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CMpaSplitterFilter::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	CheckPointer(ppv, E_POINTER);
 
 	return
 		__super::NonDelegatingQueryInterface(riid, ppv);
 }
 
-STDMETHODIMP CMpaSplitterFilter::QueryFilterInfo(FILTER_INFO* pInfo)
-{
+[[nodiscard]] STDMETHODIMP CMpaSplitterFilter::QueryFilterInfo(FILTER_INFO* const pInfo){
 	CheckPointer(pInfo, E_POINTER);
 	ValidateReadWritePtr(pInfo, sizeof(FILTER_INFO));
 
-	if (m_pName && m_pName[0]==L'M' && m_pName[1]==L'P' && m_pName[2]==L'C') {
-		(void)StringCchCopyW(pInfo->achName, NUMELMS(pInfo->achName), m_pName);
+	if (m_pName && (m_pName[0]==L'M') && (m_pName[1]==L'P') && (m_pName[2]==L'C')) {
+		static_cast<void>(StringCchCopyW(pInfo->achName, NUMELMS(pInfo->achName), m_pName));
 	} else {
-		wcscpy_s(pInfo->achName, MpaSourceName);
+		::wcscpy_s(pInfo->achName, MpaSourceName);
 	}
 	pInfo->pGraph = m_pGraph;
 	if (m_pGraph) {
@@ -108,11 +104,10 @@ STDMETHODIMP CMpaSplitterFilter::QueryFilterInfo(FILTER_INFO* pInfo)
 	return S_OK;
 }
 
-HRESULT CMpaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
-{
+[[nodiscard]] HRESULT CMpaSplitterFilter::CreateOutputs(IAsyncReader* const pAsyncReader){
 	CheckPointer(pAsyncReader, E_POINTER);
 
-	HRESULT hr = E_FAIL;
+	HRESULT hr{ static_cast<HRESULT>(E_FAIL) };
 
 	m_pFile.reset(DNew CMpaSplitterFile(pAsyncReader, hr));
 	if (!m_pFile) {
@@ -127,7 +122,7 @@ HRESULT CMpaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 	std::vector<CMediaType> mts;
 	mts.push_back(m_pFile->GetMediaType());
 
-	std::unique_ptr<CBaseSplitterOutputPin> pPinOut(DNew CBaseSplitterOutputPin(mts, L"Audio", this, this, &hr));
+	std::unique_ptr<CBaseSplitterOutputPin> pPinOut{DNew CBaseSplitterOutputPin(mts, L"Audio", this, this, &hr)};
 	AddOutputPin(0, pPinOut);
 
 	m_rtNewStart = m_rtCurrent = 0;
@@ -136,11 +131,10 @@ HRESULT CMpaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 	SetID3TagProperties(this, m_pFile->m_pID3Tag.get());
 	SetAPETagProperties(this, m_pFile->m_pAPETag.get());
 
-	return m_pOutputs.size() > 0 ? S_OK : E_FAIL;
+	return m_pOutputs.size() > 0U ? S_OK : E_FAIL;
 }
 
-STDMETHODIMP CMpaSplitterFilter::GetDuration(LONGLONG* pDuration)
-{
+[[nodiscard]] STDMETHODIMP CMpaSplitterFilter::GetDuration(LONGLONG* const pDuration){
 	CheckPointer(pDuration, E_POINTER);
 	CheckPointer(m_pFile, VFW_E_NOT_CONNECTED);
 
@@ -149,9 +143,8 @@ STDMETHODIMP CMpaSplitterFilter::GetDuration(LONGLONG* pDuration)
 	return S_OK;
 }
 
-bool CMpaSplitterFilter::DemuxInit()
-{
-	SetThreadName((DWORD)-1, "CMpaSplitterFilter");
+[[nodiscard]] bool CMpaSplitterFilter::DemuxInit() {
+	SetThreadName(static_cast<DWORD>(-1), "CMpaSplitterFilter");
 	if (!m_pFile) {
 		return false;
 	}
@@ -161,38 +154,36 @@ bool CMpaSplitterFilter::DemuxInit()
 	return true;
 }
 
-void CMpaSplitterFilter::DemuxSeek(REFERENCE_TIME rt)
-{
-	__int64 startpos = m_pFile->GetStartPos();
-	__int64 endpos = m_pFile->GetEndPos();
+void CMpaSplitterFilter::DemuxSeek(const REFERENCE_TIME rt) {
+	__int64 startpos{ static_cast<__int64>(m_pFile->GetStartPos()) };
+	const __int64 endpos{ static_cast<__int64>(m_pFile->GetEndPos()) };
 
-	if (rt <= 0 || m_pFile->GetDuration() <= 0) {
+	if ((rt <= 0) || (m_pFile->GetDuration() <= 0)) {
 		m_pFile->Seek(startpos);
 		m_rtime = 0;
 	} else {
-		m_pFile->Seek(startpos + (__int64)((1.0 * rt / m_pFile->GetDuration()) * (endpos - startpos)));
+		m_pFile->Seek(startpos + static_cast<__int64>(((1.0 * rt / m_pFile->GetDuration()) * (endpos - startpos))));
 		m_rtime = rt;
 	}
 }
 
-bool CMpaSplitterFilter::DemuxLoop()
-{
-	HRESULT hr = S_OK;
+[[nodiscard]] bool CMpaSplitterFilter::DemuxLoop() {
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 	int FrameSize;
 	REFERENCE_TIME rtDuration;
 
-	BOOL bFirst = TRUE;
+	BOOL bFirst{ static_cast<BOOL>(TRUE) };
 
-	while (SUCCEEDED(hr) && !CheckRequest(nullptr) && (m_pFile->GetRemaining() > 9 || m_pFile->IsStreaming())) {
+	while (SUCCEEDED(hr) && !CheckRequest(nullptr) && ((m_pFile->GetRemaining() > 9) || m_pFile->IsStreaming())) {
 		if (!m_pFile->Sync(FrameSize, rtDuration, DEF_SYNC_SIZE, bFirst)) {
 			continue;
 		}
 
-		std::unique_ptr<CPacket> p(DNew CPacket());
+		std::unique_ptr<CPacket> p{DNew CPacket()};
 
 		if (m_pFile->IsRandomAccess()) {
-			FrameSize = (int)std::min((__int64)FrameSize, m_pFile->GetRemaining());
+			FrameSize = static_cast<int>(std::min(static_cast<__int64>(FrameSize), m_pFile->GetRemaining()));
 		};
 		p->resize(FrameSize);
 		if (FAILED(m_pFile->ByteRead(p->data(), FrameSize))) {
@@ -218,8 +209,8 @@ bool CMpaSplitterFilter::DemuxLoop()
 // CMpaSourceFilter
 //
 
-CMpaSourceFilter::CMpaSourceFilter(LPUNKNOWN pUnk, HRESULT* phr)
-	: CMpaSplitterFilter(pUnk, phr)
+CMpaSourceFilter::CMpaSourceFilter(const LPUNKNOWN pUnk, HRESULT* const phr)
+	: CMpaSplitterFilter{pUnk, phr}
 {
 	m_clsid = __uuidof(this);
 	m_pInput.reset();

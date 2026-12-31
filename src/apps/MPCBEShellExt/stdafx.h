@@ -29,6 +29,18 @@
 #include <atlcom.h>
 #include <atlctl.h>
 
+#include <array>
+#include <cctype>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <cmath>
+#include <cwchar>
+#include <cwctype>
+#include <type_traits>
+
 #include "resource.h"
 
-inline constexpr auto shellExtKeyName = L"Software\\MPC-BE.ShellExt";
+inline constexpr auto shellExtKeyName { L"Software\\MPC-BE.ShellExt" };

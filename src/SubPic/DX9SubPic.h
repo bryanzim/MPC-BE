@@ -35,19 +35,19 @@ class CDX9SubPic : public CSubPicImpl
 public:
 	CDX9SubPicAllocator *m_pAllocator;
 
-	CDX9SubPic(IDirect3DSurface9* pSurface, CDX9SubPicAllocator *pAllocator, int iExternalRenderer);
+	CDX9SubPic(IDirect3DSurface9* const pSurface, CDX9SubPicAllocator * const pAllocator, const int iExternalRenderer);
 	~CDX9SubPic();
 
 	// ISubPic
 protected:
 	STDMETHODIMP_(void*) GetObject() override; // returns IDirect3DTexture9*
 public:
-	STDMETHODIMP GetDesc(SubPicDesc& spd) override;
-	STDMETHODIMP CopyTo(ISubPic* pSubPic) override;
-	STDMETHODIMP ClearDirtyRect() override;
-	STDMETHODIMP Lock(SubPicDesc& spd) override;
-	STDMETHODIMP Unlock(RECT* pDirtyRect) override;
-	STDMETHODIMP AlphaBlt(RECT* pSrc, RECT* pDst, SubPicDesc* pTarget) override;
+	[[nodiscard]] STDMETHODIMP GetDesc(SubPicDesc& spd)override;
+	[[nodiscard]] STDMETHODIMP CopyTo(ISubPic* const pSubPic)override;
+	[[nodiscard]] STDMETHODIMP ClearDirtyRect()override;
+	[[nodiscard]] STDMETHODIMP Lock(SubPicDesc& spd)override;
+	[[nodiscard]] STDMETHODIMP Unlock(RECT* const pDirtyRect)override;
+	[[nodiscard]] STDMETHODIMP AlphaBlt(RECT* const pSrc, RECT* const pDst, SubPicDesc* const pTarget)override;
 };
 
 // CDX9SubPicAllocator
@@ -59,20 +59,20 @@ class CDX9SubPicAllocator : public CSubPicAllocatorImpl, public CCritSec
 	const int m_iExternalRenderer;
 
 	// CSubPicAllocatorImpl
-	bool Alloc(bool fStatic, ISubPic** ppSubPic) override;
+	[[nodiscard]] bool Alloc(const bool fStatic, ISubPic** const ppSubPic)override;
 
 public:
 	inline static CCritSec ms_SurfaceQueueLock;
 	std::deque<CComPtr<IDirect3DSurface9> > m_FreeSurfaces;
 	std::deque<CDX9SubPic*> m_AllocatedSurfaces;
 
-	CDX9SubPicAllocator(IDirect3DDevice9* pDevice, SIZE maxsize, int iExternalRenderer);
+	CDX9SubPicAllocator(IDirect3DDevice9* const pDevice, const SIZE maxsize, const int iExternalRenderer);
 	~CDX9SubPicAllocator();
 
 	void GetStats(int &_nFree, int &_nAlloc);
 	void ClearCache();
 
 	// ISubPicAllocator
-	STDMETHODIMP ChangeDevice(IUnknown* pDev) override;
-	STDMETHODIMP SetMaxTextureSize(SIZE MaxTextureSize) override;
+	[[nodiscard]] STDMETHODIMP ChangeDevice(IUnknown* const pDev)override;
+	[[nodiscard]] STDMETHODIMP SetMaxTextureSize(const SIZE MaxTextureSize)override;
 };

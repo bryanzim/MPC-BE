@@ -20,6 +20,12 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cstdint>
+#include <cstddef>
+
 #include <afxinet.h>
 #include "TextFile.h"
 #include <Utf8.h>
@@ -28,12 +34,14 @@
 
 #include "compact_enc_det/compact_enc_det.h"
 
-const static struct {
-	uint16_t codepage;
-	uint8_t  supported; // 0 or 1
-	uint8_t  size;
-	uint8_t  bom[4];
-} g_BOM_markers[] = {
+static const struct g_BOM_markers_t {
+	std::uint16_t codepage;
+	std::uint8_t  supported; // 0 or 1
+	std::uint8_t  size;
+	std::array<std::uint8_t, 4U> bom;
+};
+
+static const std::array<g_BOM_markers_t, 11U> g_BOM_markers{{
 	{ CP_UTF8,    1, 3, { 0xEF, 0xBB, 0xBF } },
 	{ 12000,      0, 4, { 0xFF, 0xFE, 0x00, 0x00 } }, // UTF-32LE, ignored. Need to check before CP_UTF16LE
 	{ CP_UTF16LE, 1, 2, { 0xFF, 0xFE } },
@@ -46,14 +54,14 @@ const static struct {
 	{ -1,         0, 4, { 0xDD, 0x73, 0x66, 0x73 } }, // UTF-EBCDIC
 	{ -1,         0, 3, { 0x0E, 0xFE, 0xFF } },       // SCSU
 	{ -1,         0, 3, { 0xFB, 0xEE, 0x28 } },       // BOCU-1
-};
+}};
 
 #define TEXTFILE_BUFFER_SIZE (64 * 1024)
 
-CTextFile::CTextFile(UINT encoding/* = ASCII*/, UINT defaultencoding/* = ASCII*/, bool bAutoDetectCodePage/* = false*/)
-	: m_encoding(encoding)
-	, m_defaultencoding(defaultencoding)
-	, m_bAutoDetectCodePage(bAutoDetectCodePage)
+CTextFile::CTextFile(const UINT encoding/* = ASCII*/, const UINT defaultencoding/* = ASCII*/, const bool bAutoDetectCodePage/* = false*/)
+	: m_encoding{encoding}
+	, m_defaultencoding{defaultencoding}
+	, m_bAutoDetectCodePage{bAutoDetectCodePage}
 {
 	m_buffer.reset(new(std::nothrow) char[TEXTFILE_BUFFER_SIZE]);
 	m_wbuffer.reset(new(std::nothrow) WCHAR[TEXTFILE_BUFFER_SIZE]);
@@ -64,13 +72,12 @@ CTextFile::~CTextFile()
 	Close();
 }
 
-bool CTextFile::OpenFile(LPCWSTR lpszFileName, LPCWSTR mode)
-{
+[[nodiscard]] bool CTextFile::OpenFile(const LPCWSTR lpszFileName, const LPCWSTR mode) {
 	Close();
 
-	FILE* f = nullptr;
-	auto err = _wfopen_s(&f, lpszFileName, mode);
-	if (err != 0 || !f) {
+	FILE* f{ nullptr };
+	const auto err{ ::_wfopen_s(&f, lpszFileName, mode) };
+	if ((err != 0) || !f) {
 		return false;
 	}
 
@@ -82,8 +89,7 @@ bool CTextFile::OpenFile(LPCWSTR lpszFileName, LPCWSTR mode)
 	return true;
 }
 
-bool CTextFile::Open(LPCWSTR lpszFileName)
-{
+[[nodiscard]] bool CTextFile::Open(const LPCWSTR lpszFileName) {
 	if (!OpenFile(lpszFileName, L"rb")) {
 		return false;
 	}
@@ -92,14 +98,14 @@ bool CTextFile::Open(LPCWSTR lpszFileName)
 	m_nInBuffer = m_posInBuffer = 0;
 
 	if (m_pStdioFile->GetLength() >= 4) {
-		uint8_t b[4] = {};
-		if (sizeof(b) != m_pStdioFile->Read(b, sizeof(b))) {
+		std::array<std::uint8_t, 4U> b{};
+		if ((sizeof(b[0]) * b.size()) != m_pStdioFile->Read(b.data(), (sizeof(b[0]) * b.size()))) {
 			Close();
 			return false;
 		}
 
 		for (const auto& marker : g_BOM_markers) {
-			if (memcmp(b, marker.bom, marker.size) == 0) {
+			if (std::memcmp(b.data(), marker.bom.data(), marker.size) == 0) {
 				// encoding recognized by BOM marker
 				if (!marker.supported) {
 					//ignored encoding
@@ -116,7 +122,7 @@ bool CTextFile::Open(LPCWSTR lpszFileName)
 	if (!m_offset && m_bAutoDetectCodePage && FillBuffer()) {
 		bool is_reliable;
 		int bytes_consumed;
-		auto encoding = CompactEncDet::DetectEncoding(
+		const auto encoding { CompactEncDet::DetectEncoding(
 			m_buffer.get(), m_nInBuffer,
 			nullptr, nullptr, nullptr,
 			UNKNOWN_ENCODING,
@@ -124,7 +130,7 @@ bool CTextFile::Open(LPCWSTR lpszFileName)
 			CompactEncDet::QUERY_CORPUS,
 			false,
 			&bytes_consumed,
-			&is_reliable);
+			&is_reliable)};
 		switch (encoding) {
 			// TODO - Add more encodings to the list.
 			case MSFT_CP1250:        m_encoding = 1250;  break;
@@ -159,35 +165,33 @@ bool CTextFile::Open(LPCWSTR lpszFileName)
 	return true;
 }
 
-bool CTextFile::ReopenAsText()
-{
-	auto fileName = m_strFileName;
+[[nodiscard]] bool CTextFile::ReopenAsText() {
+	const auto fileName{ m_strFileName };
 
 	Close();
 
 	return OpenFile(fileName, L"rt");
 }
 
-bool CTextFile::Save(LPCWSTR lpszFileName, UINT e)
-{
+[[nodiscard]] bool CTextFile::Save(const LPCWSTR lpszFileName, const UINT e) {
 	if (!OpenFile(lpszFileName, e == CP_ASCII ? L"wt" : L"wb")) {
 		return false;
 	}
 
 	switch (e) {
 		case CP_UTF8: {
-				BYTE b[3] = { 0xef, 0xbb, 0xbf };
-				m_pStdioFile->Write(b, sizeof(b));
+				const std::array<BYTE, 3U> b{ 0xef, 0xbb, 0xbf };
+				m_pStdioFile->Write(b.data(), (sizeof(b[0]) * b.size()));
 			}
 			break;
 		case CP_UTF16LE: {
-				BYTE b[2] = { 0xff, 0xfe };
-				m_pStdioFile->Write(b, sizeof(b));
+				const std::array<BYTE, 2U> b{ 0xff, 0xfe };
+				m_pStdioFile->Write(b.data(), (sizeof(b[0]) * b.size()));
 			}
 			break;
 		case CP_UTF16BE: {
-				BYTE b[2] = { 0xfe, 0xff };
-				m_pStdioFile->Write(b, sizeof(b));
+				const std::array<BYTE, 2U> b{ 0xfe, 0xff };
+				m_pStdioFile->Write(b.data(), (sizeof(b[0]) * b.size()));
 			}
 			break;
 	}
@@ -197,8 +201,7 @@ bool CTextFile::Save(LPCWSTR lpszFileName, UINT e)
 	return true;
 }
 
-void CTextFile::Close()
-{
+void CTextFile::Close() {
 	if (m_pStdioFile) {
 		m_pStdioFile.reset();
 		m_pFile.reset();
@@ -206,35 +209,30 @@ void CTextFile::Close()
 	}
 }
 
-UINT CTextFile::GetEncoding() const
-{
+[[nodiscard]] UINT CTextFile::GetEncoding() const   {
 	return m_encoding;
 }
 
-bool CTextFile::IsUnicode() const
-{
-	return m_encoding == CP_UTF8 || m_encoding == CP_UTF16LE || m_encoding == CP_UTF16BE;
+[[nodiscard]] bool CTextFile::IsUnicode() const   {
+	return (m_encoding == CP_UTF8) || (m_encoding == CP_UTF16LE) || (m_encoding == CP_UTF16BE);
 }
 
-CStringW CTextFile::GetFilePath() const
-{
+[[nodiscard]] CStringW CTextFile::GetFilePath() const   {
 	return m_strFileName;
 }
 
 // CStdioFile
 
-ULONGLONG CTextFile::GetPosition() const
-{
+[[nodiscard]] ULONGLONG CTextFile::GetPosition() const   {
 	return m_pStdioFile ? (m_pStdioFile->GetPosition() - m_offset - (m_nInBuffer - m_posInBuffer)) : 0ULL;
 }
 
-ULONGLONG CTextFile::GetLength() const
-{
+[[nodiscard]] ULONGLONG CTextFile::GetLength() const   {
 	return m_pStdioFile ? (m_pStdioFile->GetLength() - m_offset) : 0ULL;
 }
 
-ULONGLONG CTextFile::Seek(LONGLONG lOff, UINT nFrom)
-{
+[[nodiscard]] ULONGLONG CTextFile::Seek(const LONGLONG lOff, const UINT nFrom) {
+	LONGLONG offset{ lOff };
 	if (!m_pStdioFile) {
 		return 0ULL;
 	}
@@ -243,36 +241,36 @@ ULONGLONG CTextFile::Seek(LONGLONG lOff, UINT nFrom)
 
 	// Try to reuse the buffer if any
 	if (m_nInBuffer > 0) {
-		const LONGLONG pos = GetPosition();
-		const LONGLONG len = GetLength();
+		const LONGLONG pos{ static_cast<LONGLONG>(GetPosition()) };
+		const LONGLONG len{ static_cast<LONGLONG>(GetLength()) };
 
 		switch (nFrom) {
 			default:
 			case CStdioFile::begin:
 				break;
 			case CStdioFile::current:
-				lOff = pos + lOff;
+				offset = pos + offset;
 				break;
 			case CStdioFile::end:
-				lOff = len - lOff;
+				offset = len - offset;
 				break;
 		}
 
-		lOff = std::clamp(lOff, 0LL, len);
+		offset = std::clamp(offset, 0LL, len);
 
-		m_posInBuffer += lOff - pos;
-		if (m_posInBuffer < 0 || m_posInBuffer >= m_nInBuffer) {
+		m_posInBuffer += offset - pos;
+		if ((m_posInBuffer < 0) || (m_posInBuffer >= m_nInBuffer)) {
 			// If we would have to end up out of the buffer, we just reset it and seek normally
 			m_nInBuffer = m_posInBuffer = 0;
-			newPos = m_pStdioFile->Seek(lOff + m_offset, CStdioFile::begin) - m_offset;
+			newPos = m_pStdioFile->Seek(offset + m_offset, CStdioFile::begin) - m_offset;
 		} else { // If we can reuse the buffer, we have nothing special to do
-			newPos = ULONGLONG(lOff);
+			newPos = static_cast<ULONGLONG>(offset);
 		}
 	} else { // No buffer, we can use the base implementation
 		if (nFrom == CStdioFile::begin) {
-			lOff += m_offset;
+			offset += m_offset;
 		}
-		newPos = m_pStdioFile->Seek(lOff, nFrom) - m_offset;
+		newPos = m_pStdioFile->Seek(offset, nFrom) - m_offset;
 	}
 
 	m_posInFile = newPos + m_offset + (m_nInBuffer - m_posInBuffer);
@@ -280,13 +278,13 @@ ULONGLONG CTextFile::Seek(LONGLONG lOff, UINT nFrom)
 	return newPos;
 }
 
-void CTextFile::WriteString(LPCSTR lpsz/*CStringA str*/)
+void CTextFile::WriteString(const LPCSTR lpsz/*CStringA str*/)
 {
 	if (!m_pStdioFile) {
 		return;
 	}
 
-	CStringA str(lpsz);
+	CStringA str{lpsz};
 
 	switch (m_encoding) {
 		case CP_ASCII:
@@ -304,13 +302,13 @@ void CTextFile::WriteString(LPCSTR lpsz/*CStringA str*/)
 	}
 }
 
-void CTextFile::WriteString(LPCWSTR lpsz/*CStringW str*/)
+void CTextFile::WriteString(const LPCWSTR lpsz/*CStringW str*/)
 {
 	if (!m_pStdioFile) {
 		return;
 	}
 
-	CStringW str(lpsz);
+	CStringW str{lpsz};
 
 	switch (m_encoding) {
 		case CP_ASCII:
@@ -318,13 +316,13 @@ void CTextFile::WriteString(LPCWSTR lpsz/*CStringW str*/)
 			break;
 		case CP_ACP: {
 				str.Replace(L"\n", L"\r\n");
-				CStringA stra(str); // TODO: codepage
+				const CStringA stra{str}; // TODO: codepage
 				m_pStdioFile->Write(stra.GetString(), stra.GetLength());
 			}
 			break;
 		case CP_UTF8: {
 				str.Replace(L"\n", L"\r\n");
-				auto utf8 = WStrToUTF8(str.GetString());
+				const auto utf8{ WStrToUTF8(str.GetString()) };
 				if (!utf8.IsEmpty()) {
 					m_pStdioFile->Write(utf8.GetString(), utf8.GetLength());
 				}
@@ -336,7 +334,7 @@ void CTextFile::WriteString(LPCWSTR lpsz/*CStringW str*/)
 			break;
 		case CP_UTF16BE:
 			str.Replace(L"\n", L"\r\n");
-			for (unsigned int i = 0, l = str.GetLength(); i < l; i++) {
+			for (unsigned int i{ 0U }, l{ static_cast<unsigned int>(str.GetLength()) }; i < l; ++i) {
 				str.SetAt(i, ((str[i] >> 8) & 0x00ff) | ((str[i] << 8) & 0xff00));
 			}
 			m_pStdioFile->Write(str.GetString(), str.GetLength() * 2);
@@ -344,21 +342,20 @@ void CTextFile::WriteString(LPCWSTR lpsz/*CStringW str*/)
 	}
 }
 
-bool CTextFile::FillBuffer()
-{
+[[nodiscard]] bool CTextFile::FillBuffer() {
 	if (!m_pStdioFile) {
 		return false;
 	}
 
 	if (m_posInBuffer < m_nInBuffer) {
 		m_nInBuffer -= m_posInBuffer;
-		memcpy(m_buffer.get(), &m_buffer[m_posInBuffer], (size_t)m_nInBuffer * sizeof(char));
+		std::memcpy(m_buffer.get(), &m_buffer[m_posInBuffer], static_cast<std::size_t>(m_nInBuffer) * sizeof(char));
 	} else {
 		m_nInBuffer = 0;
 	}
 	m_posInBuffer = 0;
 
-	UINT nBytesRead = m_pStdioFile->Read(&m_buffer[m_nInBuffer], UINT(TEXTFILE_BUFFER_SIZE - m_nInBuffer) * sizeof(char));
+	const UINT nBytesRead{ static_cast<UINT>(m_pStdioFile->Read(&m_buffer[m_nInBuffer], static_cast<UINT>(TEXTFILE_BUFFER_SIZE - m_nInBuffer) * sizeof(char))) };
 	if (nBytesRead) {
 		m_nInBuffer += nBytesRead;
 	}
@@ -367,18 +364,16 @@ bool CTextFile::FillBuffer()
 	return nBytesRead > 0;
 }
 
-ULONGLONG CTextFile::GetPositionFastBuffered() const
-{
+[[nodiscard]] ULONGLONG CTextFile::GetPositionFastBuffered() const   {
 	return m_pStdioFile ? (m_posInFile - m_offset - (m_nInBuffer - m_posInBuffer)) : 0ULL;
 }
 
-bool CTextFile::ReadString(CStringW& str)
-{
+[[nodiscard]] bool CTextFile::ReadString(CStringW& str) {
 	if (!m_pStdioFile) {
 		return false;
 	}
 
-	bool fEOF = true;
+	bool fEOF{ true };
 
 	str.Truncate(0);
 
@@ -398,19 +393,19 @@ bool CTextFile::ReadString(CStringW& str)
 			}
 			break;
 		case CP_UTF8: {
-				ULONGLONG lineStartPos = GetPositionFastBuffered();
-				bool bValid = true;
-				bool bLineEndFound = false;
+				const ULONGLONG lineStartPos{ static_cast<ULONGLONG>(GetPositionFastBuffered()) };
+				bool bValid{ true };
+				bool bLineEndFound{ false };
 				fEOF = false;
 
 				do {
 					int nCharsRead;
 
-					for (nCharsRead = 0; m_posInBuffer < m_nInBuffer; m_posInBuffer++, nCharsRead++) {
+					for (nCharsRead = 0; m_posInBuffer < m_nInBuffer; ++m_posInBuffer, ++nCharsRead) {
 						if (Utf8::isSingleByte(m_buffer[m_posInBuffer])) { // 0xxxxxxx
 							m_wbuffer[nCharsRead] = m_buffer[m_posInBuffer] & 0x7f;
 						} else if (Utf8::isFirstOfMultibyte(m_buffer[m_posInBuffer])) {
-							int nContinuationBytes = Utf8::continuationBytes(m_buffer[m_posInBuffer]);
+							const int nContinuationBytes{ static_cast<int>(Utf8::continuationBytes(m_buffer[m_posInBuffer])) };
 							bValid = true;
 
 							if (m_posInBuffer + nContinuationBytes >= m_nInBuffer) {
@@ -419,7 +414,7 @@ bool CTextFile::ReadString(CStringW& str)
 								bValid = (m_nInBuffer == TEXTFILE_BUFFER_SIZE);
 								break;
 							} else {
-								for (int j = 1; j <= nContinuationBytes; j++) {
+								for (int j{ 1 }; j <= nContinuationBytes; ++j) {
 									if (!Utf8::isContinuation(m_buffer[m_posInBuffer + j])) {
 										bValid = false;
 									}
@@ -437,13 +432,13 @@ bool CTextFile::ReadString(CStringW& str)
 										break;
 									case 3: // 11110xxx 10xxxxxx 10xxxxxx 10xxxxxx
 										{
-											const auto* Z = &m_buffer[m_posInBuffer];
-											const auto u32 = ((uint32_t)(*Z & 0x0F) << 18) | ((uint32_t)(*(Z + 1) & 0x3F) << 12) | ((uint32_t)(*(Z + 2) & 0x3F) << 6) | ((uint32_t) * (Z + 3) & 0x3F);
+											const auto* const Z{ &m_buffer[m_posInBuffer] };
+											const auto u32{ (static_cast<std::uint32_t>((*Z & 0x0F))<< 18) | (static_cast<std::uint32_t>((*(Z + 1) & 0x3F))<< 12) | (static_cast<std::uint32_t>((*(Z + 2) & 0x3F))<< 6) | (static_cast<std::uint32_t>(* (Z + 3))& 0x3F) };
 											if (u32 <= UINT16_MAX) {
-												m_wbuffer[nCharsRead] = (wchar_t)u32;
+												m_wbuffer[nCharsRead] = static_cast<wchar_t>(u32);
 											} else {
-												m_wbuffer[nCharsRead++] = (wchar_t)((((u32 - 0x010000) & 0x000FFC00) >> 10) | 0xD800);
-												m_wbuffer[nCharsRead] = (wchar_t)((u32 & 0x000003FF) | 0xDC00);
+												m_wbuffer[nCharsRead++] = static_cast<wchar_t>(((((u32 - 0x010000) & 0x000FFC00) >> 10) | 0xD800));
+												m_wbuffer[nCharsRead] = static_cast<wchar_t>(((u32 & 0x000003FF) | 0xDC00));
 											}
 										}
 										break;
@@ -456,15 +451,15 @@ bool CTextFile::ReadString(CStringW& str)
 
 						if (!bValid) {
 							m_wbuffer[nCharsRead] = L'?';
-							m_posInBuffer++;
-							nCharsRead++;
+							++m_posInBuffer;
+							++nCharsRead;
 							break;
 						} else if (m_wbuffer[nCharsRead] == L'\n') {
 							bLineEndFound = true; // Stop at end of line
-							m_posInBuffer++;
+							++m_posInBuffer;
 							break;
 						} else if (m_wbuffer[nCharsRead] == L'\r') {
-							nCharsRead--; // Skip \r
+							--nCharsRead; // Skip \r
 						}
 					}
 
@@ -498,14 +493,14 @@ bool CTextFile::ReadString(CStringW& str)
 			}
 			break;
 		case CP_UTF16LE: {
-				bool bLineEndFound = false;
+				bool bLineEndFound{ false };
 				fEOF = false;
 
 				do {
 					int nCharsRead;
-					WCHAR* wbuffer = (WCHAR*)&m_buffer[m_posInBuffer];
+					WCHAR* wbuffer{ reinterpret_cast<WCHAR*>(const_cast<void*>(static_cast<const void*>(&m_buffer[m_posInBuffer]))) };
 
-					for (nCharsRead = 0; m_posInBuffer + 1 < m_nInBuffer; nCharsRead++, m_posInBuffer += sizeof(WCHAR)) {
+					for (nCharsRead = 0; m_posInBuffer + 1 < m_nInBuffer; ++nCharsRead, m_posInBuffer += sizeof(WCHAR)) {
 						if (wbuffer[nCharsRead] == L'\n') {
 							break; // Stop at end of line
 						} else if (wbuffer[nCharsRead] == L'\r') {
@@ -517,13 +512,13 @@ bool CTextFile::ReadString(CStringW& str)
 						str.Append(wbuffer, nCharsRead);
 					}
 
-					while (m_posInBuffer + 1 < m_nInBuffer && wbuffer[nCharsRead] == L'\r') {
-						nCharsRead++;
+					while ((m_posInBuffer + 1 < m_nInBuffer) && (wbuffer[nCharsRead] == L'\r')) {
+						++nCharsRead;
 						m_posInBuffer += sizeof(WCHAR);
 					}
-					if (m_posInBuffer + 1 < m_nInBuffer && wbuffer[nCharsRead] == L'\n') {
+					if ((m_posInBuffer + 1 < m_nInBuffer) && (wbuffer[nCharsRead] == L'\n')) {
 						bLineEndFound = true; // Stop at end of line
-						nCharsRead++;
+						++nCharsRead;
 						m_posInBuffer += sizeof(WCHAR);
 					}
 
@@ -537,20 +532,20 @@ bool CTextFile::ReadString(CStringW& str)
 			}
 			break;
 		case CP_UTF16BE: {
-				bool bLineEndFound = false;
+				bool bLineEndFound{ false };
 				fEOF = false;
 
 				do {
 					int nCharsRead;
 
-					for (nCharsRead = 0; m_posInBuffer + 1 < m_nInBuffer; nCharsRead++, m_posInBuffer += sizeof(WCHAR)) {
-						m_wbuffer[nCharsRead] = ((WCHAR(m_buffer[m_posInBuffer]) << 8) & 0xff00) | (WCHAR(m_buffer[m_posInBuffer + 1]) & 0x00ff);
+					for (nCharsRead = 0; m_posInBuffer + 1 < m_nInBuffer; ++nCharsRead, m_posInBuffer += sizeof(WCHAR)) {
+						m_wbuffer[nCharsRead] = ((static_cast<WCHAR>(m_buffer[m_posInBuffer]) << 8) & 0xff00) | (static_cast<WCHAR>(m_buffer[m_posInBuffer + 1]) & 0x00ff);
 						if (m_wbuffer[nCharsRead] == L'\n') {
 							bLineEndFound = true; // Stop at end of line
 							m_posInBuffer += sizeof(WCHAR);
 							break;
 						} else if (m_wbuffer[nCharsRead] == L'\r') {
-							nCharsRead--; // Skip \r
+							--nCharsRead; // Skip \r
 						}
 					}
 
@@ -568,13 +563,13 @@ bool CTextFile::ReadString(CStringW& str)
 			}
 			break;
 		default: {
-				bool bLineEndFound = false;
+				bool bLineEndFound{ false };
 				fEOF = false;
 
 				do {
 					int nCharsRead;
 
-					for (nCharsRead = 0; m_posInBuffer + nCharsRead < m_nInBuffer; nCharsRead++) {
+					for (nCharsRead = 0; m_posInBuffer + nCharsRead < m_nInBuffer; ++nCharsRead) {
 						if (m_buffer[m_posInBuffer + nCharsRead] == '\n') {
 							break;
 						} else if (m_buffer[m_posInBuffer + nCharsRead] == '\r') {
@@ -584,21 +579,21 @@ bool CTextFile::ReadString(CStringW& str)
 
 					if (nCharsRead > 0) {
 						CStringW line;
-						int len = MultiByteToWideChar(m_encoding, 0, &m_buffer[m_posInBuffer], nCharsRead, nullptr, 0);
+						const int len{ static_cast<int>(::MultiByteToWideChar(m_encoding, 0, &m_buffer[m_posInBuffer], nCharsRead, nullptr, 0)) };
 						if (len > 0) {
-							line.ReleaseBuffer(MultiByteToWideChar(m_encoding, 0, &m_buffer[m_posInBuffer], nCharsRead, line.GetBuffer(len), len));
+							line.ReleaseBuffer(::MultiByteToWideChar(m_encoding, 0, &m_buffer[m_posInBuffer], nCharsRead, line.GetBuffer(len), len));
 						}
 
 						str.Append(line);
 					}
 
 					m_posInBuffer += nCharsRead;
-					while (m_posInBuffer < m_nInBuffer && m_buffer[m_posInBuffer] == '\r') {
-						m_posInBuffer++;
+					while ((m_posInBuffer < m_nInBuffer) && (m_buffer[m_posInBuffer] == '\r')) {
+						++m_posInBuffer;
 					}
-					if (m_posInBuffer < m_nInBuffer && m_buffer[m_posInBuffer] == '\n') {
+					if ((m_posInBuffer < m_nInBuffer) && (m_buffer[m_posInBuffer] == '\n')) {
 						bLineEndFound = true; // Stop at end of line
-						m_posInBuffer++;
+						++m_posInBuffer;
 					}
 
 					if (!bLineEndFound) {
@@ -619,9 +614,9 @@ bool CTextFile::ReadString(CStringW& str)
 // CWebTextFile
 //
 
-CWebTextFile::CWebTextFile(UINT encoding/* = ASCII*/, UINT defaultencoding/* = ASCII*/, bool bAutoDetectCodePage/* = false*/, LONGLONG llMaxSize)
-	: CTextFile(encoding, defaultencoding, bAutoDetectCodePage)
-	, m_llMaxSize(llMaxSize)
+CWebTextFile::CWebTextFile(const UINT encoding/* = ASCII*/, const UINT defaultencoding/* = ASCII*/, const bool bAutoDetectCodePage/* = false*/, const LONGLONG llMaxSize)
+	: CTextFile{encoding, defaultencoding, bAutoDetectCodePage}
+	, m_llMaxSize{llMaxSize}
 {
 }
 
@@ -630,14 +625,13 @@ CWebTextFile::~CWebTextFile()
 	Close();
 }
 
-bool CWebTextFile::Open(LPCWSTR lpszFileName)
-{
+[[nodiscard]] bool CWebTextFile::Open(const LPCWSTR lpszFileName) {
 	CUrlParser urlParser;
 	if (!urlParser.Parse(lpszFileName)) {
 		return __super::Open(lpszFileName);
 	}
 
-	CStringW fn(lpszFileName);
+	CStringW fn{lpszFileName};
 
 	CHTTPAsync HTTPAsync;
 	if (SUCCEEDED(HTTPAsync.Connect(lpszFileName, http::connectTimeout))) {
@@ -657,16 +651,16 @@ bool CWebTextFile::Open(LPCWSTR lpszFileName)
 					}
 				}
 			} else {
-				BYTE buffer[1024] = {};
-				DWORD dwSizeRead = 0;
-				DWORD totalSize = 0;
+				std::array<BYTE, 1024U> buffer{};
+				DWORD dwSizeRead{ 0U };
+				DWORD totalSize{ 0U };
 				do {
-					if (HTTPAsync.Read(buffer, 1024, dwSizeRead, http::readTimeout) != S_OK) {
+					if (HTTPAsync.Read(buffer.data(), 1024, dwSizeRead, http::readTimeout) != S_OK) {
 						break;
 					}
-					temp.Write(buffer, dwSizeRead);
+					temp.Write(buffer.data(), dwSizeRead);
 					totalSize += dwSizeRead;
-				} while (dwSizeRead && totalSize < m_llMaxSize);
+				} while (dwSizeRead && (totalSize < m_llMaxSize));
 				temp.Close();
 
 				if (totalSize) {
@@ -682,8 +676,7 @@ bool CWebTextFile::Open(LPCWSTR lpszFileName)
 	return __super::Open(m_tempfn);
 }
 
-void CWebTextFile::Close()
-{
+void CWebTextFile::Close() {
 	__super::Close();
 
 	if (!m_tempfn.IsEmpty()) {
@@ -692,27 +685,24 @@ void CWebTextFile::Close()
 	}
 }
 
-const CStringW& CWebTextFile::GetRedirectURL() const
-{
+[[nodiscard]] const CStringW& CWebTextFile::GetRedirectURL() const   {
 	return m_url_redirect_str;
 }
 
 ///////////////////////////////////////////////////////////////
 
-CStringW AToT(CStringA str)
-{
+[[nodiscard]] CStringW AToT(const CStringA str) {
 	CStringW ret;
-	for (int i = 0, j = str.GetLength(); i < j; i++) {
-		ret += (WCHAR)(BYTE)str[i];
+	for (int i{ 0 }, j{ str.GetLength() }; i < j; ++i) {
+		ret += static_cast<WCHAR>(static_cast<BYTE>(str[i]));
 	}
 	return ret;
 }
 
-CStringA TToA(CStringW str)
-{
+[[nodiscard]] CStringA TToA(const CStringW str) {
 	CStringA ret;
-	for (int i = 0, j = str.GetLength(); i < j; i++) {
-		ret += (CHAR)(BYTE)str[i];
+	for (int i{ 0 }, j{ str.GetLength() }; i < j; ++i) {
+		ret += static_cast<CHAR>(static_cast<BYTE>(str[i]));
 	}
 	return ret;
 }

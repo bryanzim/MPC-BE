@@ -26,18 +26,18 @@
 class CSubPicImpl : public CUnknown, public ISubPic
 {
 protected:
-	REFERENCE_TIME	m_rtStart = 0;
-	REFERENCE_TIME	m_rtStop  = 0;
-	REFERENCE_TIME	m_rtSegmentStart = 0;
-	REFERENCE_TIME	m_rtSegmentStop  = 0;
+	REFERENCE_TIME m_rtStart{ 0 };
+	REFERENCE_TIME m_rtStop{ 0 };
+	REFERENCE_TIME m_rtSegmentStart{ 0 };
+	REFERENCE_TIME m_rtSegmentStop{ 0 };
 	CRect			m_rcDirty;
 	CSize			m_maxsize;
 	CSize			m_size;
 	CRect			m_vidrect;
 	CSize			m_virtualTextureSize;
 	CPoint			m_virtualTextureTopLeft;
-	SUBTITLE_TYPE	m_eSubtitleType = SUBTITLE_TYPE::ST_TEXT;
-	bool			m_bInvAlpha = false;
+	SUBTITLE_TYPE m_eSubtitleType{ SUBTITLE_TYPE::ST_TEXT };
+	bool		 m_bInvAlpha{ false };
 
 	/*
 
@@ -70,50 +70,50 @@ protected:
 
 
 public:
-	CSubPicImpl();
+	explicit CSubPicImpl();
 
 	DECLARE_IUNKNOWN;
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
 	// ISubPic
 
 	STDMETHODIMP_(REFERENCE_TIME) GetStart();
 	STDMETHODIMP_(REFERENCE_TIME) GetStop();
-	STDMETHODIMP_(void) SetStart(REFERENCE_TIME rtStart);
-	STDMETHODIMP_(void) SetStop(REFERENCE_TIME rtStop);
+	STDMETHODIMP_(void) SetStart(const REFERENCE_TIME rtStart);
+	STDMETHODIMP_(void) SetStop(const REFERENCE_TIME rtStop);
 
 	STDMETHODIMP GetDesc(SubPicDesc& spd) PURE;
-	STDMETHODIMP CopyTo(ISubPic* pSubPic);
+	[[nodiscard]] STDMETHODIMP CopyTo(ISubPic* const pSubPic);
 
 	STDMETHODIMP ClearDirtyRect() PURE;
-	STDMETHODIMP GetDirtyRect(RECT* pDirtyRect);
-	STDMETHODIMP SetDirtyRect(RECT* pDirtyRect);
+	[[nodiscard]] STDMETHODIMP GetDirtyRect(RECT* const pDirtyRect);
+	[[nodiscard]] STDMETHODIMP SetDirtyRect(RECT* const pDirtyRect);
 
-	STDMETHODIMP GetMaxSize(SIZE* pMaxSize);
-	STDMETHODIMP SetSize(SIZE size, RECT vidrect);
-	STDMETHODIMP GetSize(SIZE* pSize);
+	[[nodiscard]] STDMETHODIMP GetMaxSize(SIZE* const pMaxSize);
+	[[nodiscard]] STDMETHODIMP SetSize(const SIZE size, const RECT vidrect);
+	[[nodiscard]] STDMETHODIMP GetSize(SIZE* const pSize);
 
 	STDMETHODIMP Lock(SubPicDesc& spd) PURE;
-	STDMETHODIMP Unlock(RECT* pDirtyRect) PURE;
+	STDMETHODIMP Unlock(RECT* const pDirtyRect) PURE;
 
-	STDMETHODIMP AlphaBlt(RECT* pSrc, RECT* pDst, SubPicDesc* pTarget = nullptr) PURE;
+	STDMETHODIMP AlphaBlt(RECT* const pSrc, RECT* const pDst, SubPicDesc* const pTarget = nullptr) PURE;
 
-	STDMETHODIMP SetVirtualTextureSize(const SIZE pSize, const POINT pTopLeft);
-	STDMETHODIMP GetSourceAndDest(
-		RECT rcWindow, RECT rcVideo,
-		RECT* pRcSource, RECT* pRcDest,
-		BOOL bPositionRelative, CPoint ShiftPos,
-		int xOffsetInPixels, const BOOL bUseSpecialCase) const;
+	[[nodiscard]] STDMETHODIMP SetVirtualTextureSize(const SIZE pSize, const POINT pTopLeft);
+	[[nodiscard]] STDMETHODIMP GetSourceAndDest(
+		const RECT rcWindow, const RECT rcVideo,
+		RECT* const pRcSource, RECT* const pRcDest,
+		const BOOL bPositionRelative, const CPoint ShiftPos,
+		const int xOffsetInPixels, const BOOL bUseSpecialCase) const;
 
 	STDMETHODIMP_(REFERENCE_TIME) GetSegmentStart();
 	STDMETHODIMP_(REFERENCE_TIME) GetSegmentStop();
-	STDMETHODIMP_(void) SetSegmentStart(REFERENCE_TIME rtStart);
-	STDMETHODIMP_(void) SetSegmentStop(REFERENCE_TIME rtStop);
+	STDMETHODIMP_(void) SetSegmentStart(const REFERENCE_TIME rtStart);
+	STDMETHODIMP_(void) SetSegmentStop(const REFERENCE_TIME rtStop);
 
-	STDMETHODIMP SetType(SUBTITLE_TYPE subtitleType);
-	STDMETHODIMP GetType(SUBTITLE_TYPE* pSubtitleType);
+	[[nodiscard]] STDMETHODIMP SetType(const SUBTITLE_TYPE subtitleType);
+	[[nodiscard]] STDMETHODIMP GetType(SUBTITLE_TYPE* const pSubtitleType);
 
-	STDMETHODIMP_(void) SetInverseAlpha(bool bInverted);
+	STDMETHODIMP_(void) SetInverseAlpha(const bool bInverted);
 
 	STDMETHODIMP_(bool) IsNeedAlloc() { return false; }
 };
@@ -128,26 +128,26 @@ private:
 	CSize m_cursize;
 	CRect m_curvidrect;
 	bool  m_fDynamicWriteOnly;
-	virtual bool Alloc(bool fStatic, ISubPic** ppSubPic) PURE;
+	virtual bool Alloc(const bool fStatic, ISubPic** const ppSubPic) PURE;
 
 protected:
-	bool  m_bInvAlpha = false;
+	bool  m_bInvAlpha{ false };
 
 public:
-	CSubPicAllocatorImpl(SIZE cursize, bool fDynamicWriteOnly);
+	CSubPicAllocatorImpl(const SIZE cursize, const bool fDynamicWriteOnly);
 
 	DECLARE_IUNKNOWN;
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
 	// ISubPicAllocator
 
-	STDMETHODIMP SetCurSize(SIZE cursize);
-	STDMETHODIMP SetCurVidRect(RECT curvidrect);
-	STDMETHODIMP GetStatic(ISubPic** ppSubPic);
-	STDMETHODIMP AllocDynamic(ISubPic** ppSubPic);
+	[[nodiscard]] STDMETHODIMP SetCurSize(const SIZE cursize);
+	[[nodiscard]] STDMETHODIMP SetCurVidRect(const RECT curvidrect);
+	[[nodiscard]] STDMETHODIMP GetStatic(ISubPic** const ppSubPic);
+	[[nodiscard]] STDMETHODIMP AllocDynamic(ISubPic** const ppSubPic);
 	STDMETHODIMP_(bool) IsDynamicWriteOnly();
-	STDMETHODIMP ChangeDevice(IUnknown* pDev);
-	STDMETHODIMP SetMaxTextureSize(SIZE MaxTextureSize) { return E_NOTIMPL; };
-	STDMETHODIMP Reset();
-	STDMETHODIMP_(void) SetInverseAlpha(bool bInverted);
+	[[nodiscard]] STDMETHODIMP ChangeDevice(IUnknown* const pDev);
+	[[nodiscard]] STDMETHODIMP SetMaxTextureSize([[maybe_unused]] const SIZE MaxTextureSize) { return E_NOTIMPL; };
+	[[nodiscard]] STDMETHODIMP Reset();
+	STDMETHODIMP_(void) SetInverseAlpha(const bool bInverted);
 };

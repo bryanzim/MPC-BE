@@ -20,6 +20,8 @@
  */
 
 #include "stdafx.h"
+#include <cstring>
+
 #include "FileVersionInfo.h"
 
 CFileVersionInfo::CFileVersionInfo()
@@ -30,13 +32,13 @@ CFileVersionInfo::~CFileVersionInfo()
 {
 }
 
-BOOL CFileVersionInfo::GetTranslationId(LPVOID lpData, UINT unBlockSize, WORD wLangId, DWORD &dwId, BOOL bPrimaryEnough/*= FALSE*/)
+BOOL CFileVersionInfo::GetTranslationId(const LPVOID lpData, const UINT unBlockSize, const WORD wLangId, DWORD &dwId, const BOOL bPrimaryEnough/*= FALSE*/)
 {
 	LPWORD lpwData;
 
-	for (lpwData = (LPWORD)lpData; (LPBYTE)lpwData < ((LPBYTE)lpData) + unBlockSize; lpwData += 2) {
+	for (lpwData = reinterpret_cast<LPWORD>(const_cast<void*>(static_cast<const void*>(lpData))); reinterpret_cast<LPBYTE>(const_cast<void*>(static_cast<const void*>(lpwData))) < (reinterpret_cast<LPBYTE>(const_cast<void*>(static_cast<const void*>(lpData)))) + unBlockSize; lpwData += 2) {
 		if (*lpwData == wLangId) {
-			dwId = *((DWORD*)lpwData);
+			dwId = *(reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>(lpwData))));
 			return TRUE;
 		}
 	}
@@ -45,9 +47,9 @@ BOOL CFileVersionInfo::GetTranslationId(LPVOID lpData, UINT unBlockSize, WORD wL
 		return FALSE;
 	}
 
-	for (lpwData = (LPWORD)lpData; (LPBYTE)lpwData < ((LPBYTE)lpData) + unBlockSize; lpwData += 2) {
+	for (lpwData = reinterpret_cast<LPWORD>(const_cast<void*>(static_cast<const void*>(lpData))); reinterpret_cast<LPBYTE>(const_cast<void*>(static_cast<const void*>(lpwData))) < (reinterpret_cast<LPBYTE>(const_cast<void*>(static_cast<const void*>(lpData)))) + unBlockSize; lpwData += 2) {
 		if (((*lpwData)&0x00FF) == (wLangId&0x00FF)) {
-			dwId = *((DWORD*)lpwData);
+			dwId = *(reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>(lpwData))));
 			return TRUE;
 		}
 	}
@@ -55,25 +57,23 @@ BOOL CFileVersionInfo::GetTranslationId(LPVOID lpData, UINT unBlockSize, WORD wL
 	return FALSE;
 }
 
-BOOL CFileVersionInfo::Create(LPCWSTR lpszFileName, VS_FIXEDFILEINFO& FileInfo)
-{
+[[nodiscard]] BOOL CFileVersionInfo::Create(const LPCWSTR lpszFileName, VS_FIXEDFILEINFO& FileInfo) {
 	FullFileInfo fullFileInfo;
 
 	return Create(lpszFileName, FileInfo, fullFileInfo);
 }
 
-BOOL CFileVersionInfo::Create(LPCWSTR lpszFileName, VS_FIXEDFILEINFO& FileInfo, FullFileInfo& fullFileInfo)
-{
-	DWORD dwHandle;
-	DWORD dwFileVersionInfoSize = GetFileVersionInfoSizeW(lpszFileName, &dwHandle);
+[[nodiscard]] BOOL CFileVersionInfo::Create(const LPCWSTR lpszFileName, VS_FIXEDFILEINFO& FileInfo, FullFileInfo& fullFileInfo) {
+	DWORD dwHandle{ 0U };
+	const DWORD dwFileVersionInfoSize{ static_cast<DWORD>(::GetFileVersionInfoSizeW(lpszFileName, &dwHandle)) };
 
-	ZeroMemory(&FileInfo, sizeof(FileInfo));
+	std::memset(&FileInfo, 0, sizeof(FileInfo));
 
 	if (!dwFileVersionInfoSize) {
 		return FALSE;
 	}
 
-	auto lpData = DNew BYTE[dwFileVersionInfoSize];
+	const auto lpData{ DNew BYTE[dwFileVersionInfoSize] };
 
 	if (!lpData) {
 		return FALSE;
@@ -81,70 +81,71 @@ BOOL CFileVersionInfo::Create(LPCWSTR lpszFileName, VS_FIXEDFILEINFO& FileInfo, 
 
 	try
 	{
-		if (!GetFileVersionInfoW(lpszFileName, dwHandle, dwFileVersionInfoSize, lpData)) {
+		if (!::GetFileVersionInfoW(lpszFileName, dwHandle, dwFileVersionInfoSize, lpData)) {
 			throw FALSE;
 		}
 
 		LPVOID lpInfo;
 		UINT   unInfoLen;
-		if (VerQueryValueW(lpData, L"\\", &lpInfo, &unInfoLen)) {
+		if (::VerQueryValueW(lpData, L"\\", &lpInfo, &unInfoLen)) {
 			ASSERT(unInfoLen == sizeof(FileInfo));
 			if (unInfoLen == sizeof(FileInfo)) {
-				memcpy(&FileInfo, lpInfo, unInfoLen);
+				std::memcpy(&FileInfo, lpInfo, unInfoLen);
 			}
 		}
 
-		VerQueryValueW(lpData, L"\\VarFileInfo\\Translation", &lpInfo, &unInfoLen);
+		::VerQueryValueW(lpData, L"\\VarFileInfo\\Translation", &lpInfo, &unInfoLen);
 
-		DWORD dwLangCode = 0;
-		if (!GetTranslationId(lpInfo, unInfoLen, GetUserDefaultLangID(), dwLangCode, FALSE)) {
-			if (!GetTranslationId(lpInfo, unInfoLen, GetUserDefaultLangID(), dwLangCode, TRUE)) {
+		DWORD dwLangCode{ 0U };
+		if (!GetTranslationId(lpInfo, unInfoLen, ::GetUserDefaultLangID(), dwLangCode, FALSE)) {
+			if (!GetTranslationId(lpInfo, unInfoLen, ::GetUserDefaultLangID(), dwLangCode, TRUE)) {
 				if (!GetTranslationId(lpInfo, unInfoLen, MAKELANGID(LANG_NEUTRAL, SUBLANG_NEUTRAL), dwLangCode, TRUE)) {
-					if (!GetTranslationId(lpInfo, unInfoLen, MAKELANGID(LANG_ENGLISH, SUBLANG_NEUTRAL), dwLangCode, TRUE))
+					if (!GetTranslationId(lpInfo, unInfoLen, MAKELANGID(LANG_ENGLISH, SUBLANG_NEUTRAL), dwLangCode, TRUE)) {
 						// use the first one we can get
-						dwLangCode = *((DWORD*)lpInfo);
+						dwLangCode = *(reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>(lpInfo))));
+					}
 				}
 			}
 		}
 
 		CStringW strSubBlock;
-		strSubBlock.Format(L"\\StringFileInfo\\%04X%04X\\", dwLangCode&0x0000FFFF, (dwLangCode&0xFFFF0000)>>16);
+		strSubBlock.Format(L"\\StringFileInfo\\%04X%04X\\", dwLangCode & 0x0000FFFF, (dwLangCode & 0xFFFF0000) >> 16);
 
-		if (VerQueryValueW(lpData, strSubBlock + L"CompanyName", &lpInfo, &unInfoLen)) {
-			fullFileInfo.strCompanyName = (LPCWSTR)lpInfo;
+		if (::VerQueryValueW(lpData, strSubBlock + L"CompanyName", &lpInfo, &unInfoLen)) {
+			fullFileInfo.strCompanyName = reinterpret_cast<LPCWSTR>(const_cast<void*>(static_cast<const void*>(lpInfo)));
 		}
-		if (VerQueryValueW(lpData, strSubBlock + L"FileDescription", &lpInfo, &unInfoLen)) {
-			fullFileInfo.strFileDescription = (LPCWSTR)lpInfo;
+		if (::VerQueryValueW(lpData, strSubBlock + L"FileDescription", &lpInfo, &unInfoLen)) {
+			fullFileInfo.strFileDescription = reinterpret_cast<LPCWSTR>(const_cast<void*>(static_cast<const void*>(lpInfo)));
 		}
-		if (VerQueryValueW(lpData, strSubBlock + L"FileVersion", &lpInfo, &unInfoLen)) {
-			fullFileInfo.strFileVersion = (LPCWSTR)lpInfo;
+		if (::VerQueryValueW(lpData, strSubBlock + L"FileVersion", &lpInfo, &unInfoLen)) {
+			fullFileInfo.strFileVersion = reinterpret_cast<LPCWSTR>(const_cast<void*>(static_cast<const void*>(lpInfo)));
 		}
-		if (VerQueryValueW(lpData, strSubBlock + L"InternalName", &lpInfo, &unInfoLen)) {
-			fullFileInfo.strInternalName = (LPCWSTR)lpInfo;
+		if (::VerQueryValueW(lpData, strSubBlock + L"InternalName", &lpInfo, &unInfoLen)) {
+			fullFileInfo.strInternalName = reinterpret_cast<LPCWSTR>(const_cast<void*>(static_cast<const void*>(lpInfo)));
 		}
-		if (VerQueryValueW(lpData, strSubBlock + L"LegalCopyright", &lpInfo, &unInfoLen)) {
-			fullFileInfo.strLegalCopyright = (LPCWSTR)lpInfo;
+		if (::VerQueryValueW(lpData, strSubBlock + L"LegalCopyright", &lpInfo, &unInfoLen)) {
+			fullFileInfo.strLegalCopyright = reinterpret_cast<LPCWSTR>(const_cast<void*>(static_cast<const void*>(lpInfo)));
 		}
-		if (VerQueryValueW(lpData, strSubBlock + L"OriginalFileName", &lpInfo, &unInfoLen)) {
-			fullFileInfo.strOriginalFileName = (LPCWSTR)lpInfo;
+		if (::VerQueryValueW(lpData, strSubBlock + L"OriginalFileName", &lpInfo, &unInfoLen)) {
+			fullFileInfo.strOriginalFileName = reinterpret_cast<LPCWSTR>(const_cast<void*>(static_cast<const void*>(lpInfo)));
 		}
-		if (VerQueryValueW(lpData, strSubBlock + L"ProductName", &lpInfo, &unInfoLen)) {
-			fullFileInfo.strProductName = (LPCWSTR)lpInfo;
+		if (::VerQueryValueW(lpData, strSubBlock + L"ProductName", &lpInfo, &unInfoLen)) {
+			fullFileInfo.strProductName = reinterpret_cast<LPCWSTR>(const_cast<void*>(static_cast<const void*>(lpInfo)));
 		}
-		if (VerQueryValueW(lpData, strSubBlock + L"ProductVersion", &lpInfo, &unInfoLen)) {
-			fullFileInfo.strProductVersion = (LPCWSTR)lpInfo;
+		if (::VerQueryValueW(lpData, strSubBlock + L"ProductVersion", &lpInfo, &unInfoLen)) {
+			fullFileInfo.strProductVersion = reinterpret_cast<LPCWSTR>(const_cast<void*>(static_cast<const void*>(lpInfo)));
 		}
-		if (VerQueryValueW(lpData, strSubBlock + L"Comments", &lpInfo, &unInfoLen)) {
-			fullFileInfo.strComments = (LPCWSTR)lpInfo;
+		if (::VerQueryValueW(lpData, strSubBlock + L"Comments", &lpInfo, &unInfoLen)) {
+			fullFileInfo.strComments = reinterpret_cast<LPCWSTR>(const_cast<void*>(static_cast<const void*>(lpInfo)));
 		}
-		if (VerQueryValueW(lpData, strSubBlock + L"LegalTrademarks", &lpInfo, &unInfoLen)) {
-			fullFileInfo.strLegalTrademarks = (LPCWSTR)lpInfo;
+		if (::VerQueryValueW(lpData, strSubBlock + L"LegalTrademarks", &lpInfo, &unInfoLen)) {
+			fullFileInfo.strLegalTrademarks = reinterpret_cast<LPCWSTR>(const_cast<void*>(static_cast<const void*>(lpInfo)));
 		}
-		if (VerQueryValueW(lpData, strSubBlock + L"PrivateBuild", &lpInfo, &unInfoLen)) {
-			fullFileInfo.strPrivateBuild = (LPCWSTR)lpInfo;
+		if (::VerQueryValueW(lpData, strSubBlock + L"PrivateBuild", &lpInfo, &unInfoLen)) {
+			fullFileInfo.strPrivateBuild = reinterpret_cast<LPCWSTR>(const_cast<void*>(static_cast<const void*>(lpInfo)));
 		}
-		if (VerQueryValueW(lpData, strSubBlock + L"SpecialBuild", &lpInfo, &unInfoLen)) {
-			fullFileInfo.strSpecialBuild = (LPCWSTR)lpInfo;
+		if (::VerQueryValueW(lpData, strSubBlock + L"SpecialBuild", &lpInfo, &unInfoLen)) {
+			fullFileInfo.strSpecialBuild = reinterpret_cast<LPCWSTR>(const_cast<void*>(static_cast<const void*>(lpInfo)));
 		}
 
 		delete[] lpData;
@@ -191,8 +192,7 @@ WORD CFileVersionInfo::GetProductVersion(int nIndex)
 }
 */
 
-CStringW CFileVersionInfo::GetFileVersionEx(LPCWSTR lpszFileName)
-{
+[[nodiscard]] CStringW CFileVersionInfo::GetFileVersionEx(const LPCWSTR lpszFileName) {
 	CStringW         strFileVersion;
 	VS_FIXEDFILEINFO FileInfo;
 	if (Create(lpszFileName, FileInfo)) {
@@ -206,8 +206,7 @@ CStringW CFileVersionInfo::GetFileVersionEx(LPCWSTR lpszFileName)
 	return strFileVersion;
 }
 
-CStringW CFileVersionInfo::GetFileVersionExShort(LPCWSTR lpszFileName)
-{
+[[nodiscard]] CStringW CFileVersionInfo::GetFileVersionExShort(const LPCWSTR lpszFileName) {
 	CStringW         strFileVersion;
 	VS_FIXEDFILEINFO FileInfo;
 	if (Create(lpszFileName, FileInfo)) {
@@ -220,12 +219,11 @@ CStringW CFileVersionInfo::GetFileVersionExShort(LPCWSTR lpszFileName)
 	return strFileVersion;
 }
 
-UINT64 CFileVersionInfo::GetFileVersion(LPCWSTR lpszFileName)
-{
-	UINT64           uFileVersion = 0;
+[[nodiscard]] UINT64 CFileVersionInfo::GetFileVersion(const LPCWSTR lpszFileName) {
+	UINT64           uFileVersion{ 0U };
 	VS_FIXEDFILEINFO FileInfo;
 	if (Create(lpszFileName, FileInfo)) {
-		uFileVersion = ((UINT64)FileInfo.dwFileVersionMS << 32) | FileInfo.dwFileVersionLS;
+		uFileVersion = (static_cast<UINT64>(FileInfo.dwFileVersionMS) << 32) | FileInfo.dwFileVersionLS;
 	}
 
 	return uFileVersion;

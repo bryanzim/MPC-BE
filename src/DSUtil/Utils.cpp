@@ -19,30 +19,32 @@
  */
 
 #include "stdafx.h"
+#include <cmath>
+#include <cstdint>
+#include <cstddef>
+
 #include <basestruct.h>
 #include <d3d9.h>
 #include <Mferror.h>
 #include "Utils.h"
 
-uint32_t CountBits(uint32_t v)
-{
+[[nodiscard]] std::uint32_t CountBits(const std::uint32_t v) {
+	std::uint32_t bits{ v };
 	// used code from \VirtualDub\h\vd2\system\bitmath.h (VDCountBits)
-	v -= (v >> 1) & 0x55555555;
-	v = ((v & 0xcccccccc) >> 2) + (v & 0x33333333);
-	v = (v + (v >> 4)) & 0x0f0f0f0f;
-	return (v * 0x01010101) >> 24;
+	bits -= (bits >> 1) & 0x55555555;
+	bits = ((bits & 0xcccccccc) >> 2) + (bits & 0x33333333);
+	bits = (bits + (bits >> 4)) & 0x0f0f0f0f;
+	return (bits * 0x01010101) >> 24;
 }
 
-uint32_t BitNum(uint32_t v, uint32_t b)
-{
-	ASSERT(b != 0 && (b & (b - 1)) == 0);
+[[nodiscard]] std::uint32_t BitNum(const std::uint32_t v, const std::uint32_t b) {
+	ASSERT((b != 0) && ((b & (b - 1)) == 0));
 	ASSERT(v & b);
 
 	return CountBits(v & (b - 1));
 }
 
-void fill_u32(void* dst, const uint32_t c, const size_t count)
-{
+void fill_u32(void* const dst, const std::uint32_t c, const std::size_t count){
 #ifndef _WIN64
 	__asm {
 		mov eax, c
@@ -52,223 +54,215 @@ void fill_u32(void* dst, const uint32_t c, const size_t count)
 		rep stosd
 	}
 #else
-	const size_t count4 = count & ~(size_t)(4 - 1);
-	size_t i = 0;
+	const std::size_t count4{ static_cast<std::size_t>(count & ~static_cast<std::size_t>((4 - 1))) };
+	std::size_t i{ 0U };
 
-	__m128i val = _mm_set1_epi32((int)c);
-	if (((uintptr_t)dst & 0x0F) == 0) { // 16-byte aligned
+	__m128i val{ _mm_set1_epi32(static_cast<int>(c)) };
+	if ((reinterpret_cast<std::uintptr_t>(dst) & 0x0F) == 0) { // 16-byte aligned
 		for (; i < count4; i += 4) {
-			_mm_store_si128((__m128i*) & (((uint32_t*)dst)[i]), val);
+			_mm_store_si128(reinterpret_cast<__m128i*>(const_cast<void*>(static_cast<const void*>(& ((reinterpret_cast<std::uint32_t*>(const_cast<void*>(static_cast<const void*>(dst))))[i])))), val);
 		}
 	}
 	else {
 		for (; i < count4; i += 4) {
-			_mm_storeu_si128((__m128i*) & (((uint32_t*)dst)[i]), val);
+			_mm_storeu_si128(reinterpret_cast<__m128i*>(const_cast<void*>(static_cast<const void*>(& ((reinterpret_cast<std::uint32_t*>(const_cast<void*>(static_cast<const void*>(dst))))[i])))), val);
 		}
 	}
 
 	for (; i < count; ++i) {
-		((uint32_t*)dst)[i] = c;
+		(reinterpret_cast<std::uint32_t*>(const_cast<void*>(static_cast<const void*>(dst))))[i] = c;
 	}
 #endif
 }
 
-void memset_u32(void* dst, const uint32_t c, const size_t nbytes)
-{
+void memset_u32(void* const dst, const std::uint32_t c, const std::size_t nbytes){
 	fill_u32(dst, c, nbytes / 4);
 }
 
-void memset_u16(void* dst, const uint16_t c, const size_t nbytes)
-{
+void memset_u16(void* const dst, const std::uint16_t c, const std::size_t nbytes){
 	memset_u32(dst, c << 16 | c, nbytes);
 
-	size_t n = nbytes / 2;
-	size_t o = (n / 2) * 2;
+	const std::size_t n{ static_cast<std::size_t>(nbytes / 2) };
+	const std::size_t o{ static_cast<std::size_t>((n / 2) * 2) };
 	if ((n - o) == 1) {
-		((WORD*)dst)[o] = c;
+		(reinterpret_cast<WORD*>(const_cast<void*>(static_cast<const void*>(dst))))[o] = c;
 	}
 }
 
-uint64_t RescaleU64x32(uint64_t a, uint32_t b, uint32_t c)
-{
+[[nodiscard]] std::uint64_t RescaleU64x32(const std::uint64_t a, const std::uint32_t b, const std::uint32_t c) {
 	// used code from \VirtualDub\system\source\math.cpp (VDFractionScale64)
-	uint32_t a0 = (uint32_t)a;
-	uint32_t a1 = (uint32_t)(a >> 32);
+	const std::uint32_t a0{ static_cast<std::uint32_t>(a) };
+	const std::uint32_t a1{ static_cast<std::uint32_t>((a >> 32)) };
 
-	uint64_t m0 = (uint64_t)a0 * b;
-	uint64_t m1 = (uint64_t)a1 * b;
+	const std::uint64_t m0{ static_cast<std::uint64_t>(static_cast<std::uint64_t>(a0) * b) };
+	const std::uint64_t m1{ static_cast<std::uint64_t>(static_cast<std::uint64_t>(a1) * b) };
 
 	// collect all multiplier terms
-	uint32_t s0  = (uint32_t)m0;
-	uint32_t s1a = (uint32_t)(m0 >> 32);
-	uint32_t s1b = (uint32_t)m1;
-	uint32_t s2  = (uint32_t)(m1 >> 32);
+	const std::uint32_t s0{ static_cast<std::uint32_t>(m0) };
+	const std::uint32_t s1a{ static_cast<std::uint32_t>((m0 >> 32)) };
+	const std::uint32_t s1b{ static_cast<std::uint32_t>(m1) };
+	const std::uint32_t s2{ static_cast<std::uint32_t>((m1 >> 32)) };
 
 	// form 96-bit intermediate product
-	uint32_t acc0 = s0;
-	uint32_t acc1 = s1a + s1b;
-	uint32_t acc2 = s2 + (acc1 < s1b);
+	const std::uint32_t acc0{ static_cast<std::uint32_t>(s0) };
+	const std::uint32_t acc1{ static_cast<std::uint32_t>(s1a + s1b) };
+	const std::uint32_t acc2{ static_cast<std::uint32_t>(s2 + (acc1 < s1b)) };
 
 	// check for overflow (or divide by zero)
 	if (acc2 >= c)
-		return 0xFFFFFFFFFFFFFFFFULL;
+		{ return 0xFFFFFFFFFFFFFFFFULL; }
 
 	// do divide
-	uint64_t div1 = ((uint64_t)acc2 << 32) + acc1;
-	uint64_t q1 = div1 / c;
-	uint64_t div0 = ((div1 % c) << 32) + acc0;
-	uint32_t q0 = (uint32_t)(div0 / c);
+	const std::uint64_t div1{ static_cast<std::uint64_t>((static_cast<std::uint64_t>(acc2) << 32) + acc1) };
+	const std::uint64_t q1{ static_cast<std::uint64_t>(div1 / c) };
+	const std::uint64_t div0{ static_cast<std::uint64_t>(((div1 % c) << 32) + acc0) };
+	const std::uint32_t q0{ static_cast<std::uint32_t>((div0 / c)) };
 
 	return (q1 << 32) + q0;
 }
 
-int64_t RescaleI64x32(int64_t a, uint32_t b, uint32_t c)
-{
-	return a < 0 ? -(int64_t)RescaleU64x32(-a, b, c) : RescaleU64x32(a, b, c);
+[[nodiscard]] std::int64_t RescaleI64x32(const std::int64_t a, const std::uint32_t b, const std::uint32_t c) {
+	return a < 0 ? -static_cast<std::int64_t>(RescaleU64x32(-a, b, c)) : RescaleU64x32(a, b, c);
 }
 
-int64_t RescaleI64(int64_t a, int64_t b, int64_t c)
-{
+[[nodiscard]] std::int64_t RescaleI64(const std::int64_t a, const std::int64_t b, const std::int64_t c) {
 	return llMulDiv(a, b, c, 0);
 }
 
 // code from ffmpeg
-int64_t av_gcd(int64_t a, int64_t b) {
-	if (b) return av_gcd(b, a%b);
-	else  return a;
+[[nodiscard]] std::int64_t av_gcd(const std::int64_t a, const std::int64_t b) {
+	if (b) { return av_gcd(b, a%b); }
+	else  { return a; }
 }
 
-int av_reduce(int *dst_num, int *dst_den,
-	int64_t num, int64_t den, int64_t max)
-{
-	fraction_t a0 = { 0, 1 }, a1 = { 1, 0 };
-	int sign = (num < 0) ^ (den < 0);
-	int64_t gcd = av_gcd(abs(num), abs(den));
+[[nodiscard]] int av_reduce(int * const dst_num, int * const dst_den,
+	const std::int64_t num, const std::int64_t den, const std::int64_t max) {
+	std::int64_t numerator{ num };
+	std::int64_t denominator{ den };
+	fraction_t a0{ 0, 1 }, a1{ 1, 0 };
+	const int sign{ static_cast<int>((numerator < 0) ^ (denominator < 0)) };
+	const std::int64_t gcd{ static_cast<std::int64_t>(av_gcd(std::abs(numerator), std::abs(denominator))) };
 
 	if (gcd) {
-		num = abs(num) / gcd;
-		den = abs(den) / gcd;
+		numerator = std::abs(numerator) / gcd;
+		denominator = std::abs(denominator) / gcd;
 	}
-	if (num <= max && den <= max) {
-		a1 = { (int)num, (int)den };
-		den = 0;
+	if ((numerator <= max) && (denominator <= max)) {
+		a1 = { static_cast<int>(numerator), static_cast<int>(denominator) };
+		denominator = 0;
 	}
 
-	while (den) {
-		int64_t x        = num / den;
-		int64_t next_den = num - den * x;
-		int64_t a2n      = x * a1.num + a0.num;
-		int64_t a2d      = x * a1.den + a0.den;
+	while (denominator) {
+		std::int64_t x{ static_cast<std::int64_t>(numerator / denominator) };
+		const std::int64_t next_den{ static_cast<std::int64_t>(numerator - denominator * x) };
+		const std::int64_t a2n{ static_cast<std::int64_t>(x * a1.num + a0.num) };
+		const std::int64_t a2d{ static_cast<std::int64_t>(x * a1.den + a0.den) };
 
-		if (a2n > max || a2d > max) {
-			if (a1.num) x =             (max - a0.num) / a1.num;
-			if (a1.den) x = std::min(x, (max - a0.den) / a1.den);
+		if ((a2n > max) || (a2d > max)) {
+			if (a1.num) { x =             (max - a0.num) / a1.num; }
+			if (a1.den) { x = std::min(x, (max - a0.den) / a1.den); }
 
-			if (den * (2 * x * a1.den + a0.den) > num * a1.den)
-				a1 = { int(x * a1.num + a0.num), int(x * a1.den + a0.den) };
+			if (denominator * (2 * x * a1.den + a0.den) > numerator * a1.den)
+				{ a1 = { static_cast<int>(x * a1.num + a0.num), static_cast<int>(x * a1.den + a0.den) }; }
 			break;
 		}
 
 		a0 = a1;
-		a1 = { (int)a2n, (int)a2d };
-		num = den;
-		den = next_den;
+		a1 = { static_cast<int>(a2n), static_cast<int>(a2d) };
+		numerator = denominator;
+		denominator = next_den;
 	}
 	ASSERT(av_gcd(a1.num, a1.den) <= 1U);
 
 	*dst_num = sign ? -a1.num : a1.num;
 	*dst_den = a1.den;
 
-	return den == 0;
+	return denominator == 0;
 }
 
-fraction_t av_d2q(double d, int max)
-{
+[[nodiscard]] fraction_t av_d2q(const double d, const int max) {
 #define LOG2  0.69314718055994530941723212145817656807550013436025
 	fraction_t a;
 	int exponent;
 	INT64 den;
 	if (isnan(d))
-		return { 0,0 };
-	if (fabs(d) > INT_MAX + 3LL)
-		return{ d < 0 ? -1 : 1, 0 };
-	exponent = std::max((int)(log(fabs(d) + 1e-20) / LOG2), 0);
+		{ return { 0,0 }; }
+	if (std::fabs(d) > INT_MAX + 3LL)
+		{ return{ d < 0 ? -1 : 1, 0 }; }
+	exponent = std::max(static_cast<int>((std::log(std::fabs(d) + 1e-20) / LOG2)), 0);
 	den = 1LL << (61 - exponent);
 	// (int64_t)rint() and llrint() do not work with gcc on ia64 and sparc64
-	av_reduce(&a.num, &a.den, floor(d * den + 0.5), den, max);
-	if ((!a.num || !a.den) && d && max>0 && max<INT_MAX)
-		av_reduce(&a.num, &a.den, floor(d * den + 0.5), den, INT_MAX);
+	av_reduce(&a.num, &a.den, std::floor(d * den + 0.5), den, max);
+	if ((!a.num || !a.den) && d && (max>0) && (max<INT_MAX))
+		{ av_reduce(&a.num, &a.den, std::floor(d * den + 0.5), den, INT_MAX); }
 
 	return a;
 }
 //
 
-SIZE ReduceDim(double value)
-{
-	fraction_t a = av_d2q(value, INT_MAX);
+[[nodiscard]] SIZE ReduceDim(const double value) {
+	const fraction_t a{ av_d2q(value, INT_MAX) };
 	return{ a.num, a.den };
 }
 
-unsigned RoundUp(const unsigned value, const unsigned base)
-{
-	auto rem = value % base;
+[[nodiscard]] unsigned RoundUp(const unsigned value, const unsigned base) {
+	const auto rem{ value % base };
 	return rem ? value - rem + base : value;
 }
 
-int IncreaseByGrid(int value, const int step)
-{
-	auto r = value % step;
-	value -= r;
-	return r<0 ? value : value + step;
+[[nodiscard]] int IncreaseByGrid(const int value, const int step) {
+	int snapped{ value };
+	const auto r{ snapped % step };
+	snapped -= r;
+	return r<0 ? snapped : snapped + step;
 }
 
-int DecreaseByGrid(int value, const int step)
-{
-	auto r = value % step;
-	value -= r;
-	return r>0 ? value : value - step;
+[[nodiscard]] int DecreaseByGrid(const int value, const int step) {
+	int snapped{ value };
+	const auto r{ snapped % step };
+	snapped -= r;
+	return r>0 ? snapped : snapped - step;
 }
 
-double IncreaseFloatByGrid(double value, const int step)
-{
+[[nodiscard]] double IncreaseFloatByGrid(const double value, const int step) {
+	double snapped{ value };
 	if (step > 0) {
-		value /= step;
+		snapped /= step;
 	} else {
-		value *= -step;
+		snapped *= -step;
 	}
 
-	value = std::floor(value + 0.0625) + 1;
+	snapped = std::floor(snapped + 0.0625) + 1;
 
 	if (step < 0) {
-		value /= -step;
+		snapped /= -step;
 	} else {
-		value *= step;
+		snapped *= step;
 	}
 
-	return value;
+	return snapped;
 }
 
-double DecreaseFloatByGrid(double value, const int step)
-{
+[[nodiscard]] double DecreaseFloatByGrid(const double value, const int step) {
+	double snapped{ value };
 	if (step > 0) {
-		value /= step;
+		snapped /= step;
 	} else {
-		value *= -step;
+		snapped *= -step;
 	}
 
-	value = std::ceil(value - 0.0625) - 1;
+	snapped = std::ceil(snapped - 0.0625) - 1;
 
 	if (step < 0) {
-		value /= -step;
+		snapped /= -step;
 	} else {
-		value *= step;
+		snapped *= step;
 	}
 
-	return value;
+	return snapped;
 }
 
-bool AngleStep90(int& angle)
-{
+[[nodiscard]] bool AngleStep90(int& angle) {
 	if (angle % 90 == 0) {
 		angle %= 360;
 		if (angle < 0) {
@@ -279,10 +273,9 @@ bool AngleStep90(int& angle)
 	return false;
 }
 
-bool StrToInt32(const wchar_t* str, int32_t& value)
-{
+[[nodiscard]] bool StrToInt32(const wchar_t* const str, std::int32_t& value){
 	wchar_t* end;
-	int32_t v = wcstol(str, &end, 10);
+	const std::int32_t v{ static_cast<std::int32_t>(std::wcstol(str, &end, 10)) };
 	if (end > str) {
 		value = v;
 		return true;
@@ -290,10 +283,9 @@ bool StrToInt32(const wchar_t* str, int32_t& value)
 	return false;
 }
 
-bool StrToInt32(const char* str, int32_t& value)
-{
+[[nodiscard]] bool StrToInt32(const char* const str, std::int32_t& value){
 	char* end;
-	int32_t v = strtol(str, &end, 10);
+	const std::int32_t v{ static_cast<std::int32_t>(std::strtol(str, &end, 10)) };
 	if (end > str) {
 		value = v;
 		return true;
@@ -301,10 +293,9 @@ bool StrToInt32(const char* str, int32_t& value)
 	return false;
 }
 
-bool StrToUInt32(const wchar_t* str, uint32_t& value)
-{
+[[nodiscard]] bool StrToUInt32(const wchar_t* const str, std::uint32_t& value){
 	wchar_t* end;
-	uint32_t v = wcstoul(str, &end, 10);
+	const std::uint32_t v{ static_cast<std::uint32_t>(std::wcstoul(str, &end, 10)) };
 	if (end > str) {
 		value = v;
 		return true;
@@ -312,10 +303,9 @@ bool StrToUInt32(const wchar_t* str, uint32_t& value)
 	return false;
 }
 
-bool StrToInt64(const wchar_t* str, int64_t& value)
-{
+[[nodiscard]] bool StrToInt64(const wchar_t* const str, std::int64_t& value){
 	wchar_t* end;
-	int64_t v = wcstoll(str, &end, 10);
+	const std::int64_t v{ static_cast<std::int64_t>(std::wcstoll(str, &end, 10)) };
 	if (end > str) {
 		value = v;
 		return true;
@@ -323,10 +313,9 @@ bool StrToInt64(const wchar_t* str, int64_t& value)
 	return false;
 }
 
-bool StrToUInt64(const wchar_t* str, uint64_t& value)
-{
+[[nodiscard]] bool StrToUInt64(const wchar_t* const str, std::uint64_t& value){
 	wchar_t* end;
-	uint64_t v = wcstoull(str, &end, 10);
+	const std::uint64_t v{ static_cast<std::uint64_t>(std::wcstoull(str, &end, 10)) };
 	if (end > str) {
 		value = v;
 		return true;
@@ -334,10 +323,9 @@ bool StrToUInt64(const wchar_t* str, uint64_t& value)
 	return false;
 }
 
-bool StrHexToUInt32(const wchar_t* str, uint32_t& value)
-{
+[[nodiscard]] bool StrHexToUInt32(const wchar_t* const str, std::uint32_t& value){
 	wchar_t* end;
-	uint32_t v = wcstoul(str, &end, 16);
+	const std::uint32_t v{ static_cast<std::uint32_t>(std::wcstoul(str, &end, 16)) };
 	if (end > str) {
 		value = v;
 		return true;
@@ -345,10 +333,9 @@ bool StrHexToUInt32(const wchar_t* str, uint32_t& value)
 	return false;
 }
 
-bool StrHexToUInt64(const wchar_t* str, uint64_t& value)
-{
+[[nodiscard]] bool StrHexToUInt64(const wchar_t* const str, std::uint64_t& value){
 	wchar_t* end;
-	uint64_t v = wcstoull(str, &end, 16);
+	const std::uint64_t v{ static_cast<std::uint64_t>(std::wcstoull(str, &end, 16)) };
 	if (end > str) {
 		value = v;
 		return true;
@@ -356,10 +343,9 @@ bool StrHexToUInt64(const wchar_t* str, uint64_t& value)
 	return false;
 }
 
-bool StrToDouble(const wchar_t* str, double& value)
-{
+[[nodiscard]] bool StrToDouble(const wchar_t* const str, double& value){
 	wchar_t* end;
-	double v = wcstod(str, &end);
+	const double v{ static_cast<double>(std::wcstod(str, &end)) };
 	if (end > str) {
 		value = v;
 		return true;
@@ -367,8 +353,7 @@ bool StrToDouble(const wchar_t* str, double& value)
 	return false;
 }
 
-CStringW HR2Str(const HRESULT hr)
-{
+[[nodiscard]] CStringW HR2Str(const HRESULT hr) {
 	CStringW str;
 #define UNPACK_VALUE(VALUE) case VALUE: str = L#VALUE; break;
 #define UNPACK_HR_WIN32(VALUE) case (((VALUE) & 0x0000FFFF) | (FACILITY_WIN32 << 16) | 0x80000000): str = L#VALUE; break;
@@ -440,17 +425,18 @@ CStringW HR2Str(const HRESULT hr)
 //
 // Usage: SetThreadName ((DWORD)-1, "MainThread");
 //
-const DWORD MS_VC_EXCEPTION = 0x406D1388;
+const DWORD MS_VC_EXCEPTION{ 0x406D1388U };
 #pragma pack(push,8)
-typedef struct tagTHREADNAME_INFO
+struct tagTHREADNAME_INFO
 {
 	DWORD dwType;     // Must be 0x1000.
 	LPCSTR szName;    // Pointer to name (in user addr space).
 	DWORD dwThreadID; // Thread ID (-1=caller thread).
 	DWORD dwFlags;    // Reserved for future use, must be zero.
-} THREADNAME_INFO;
+};
+using THREADNAME_INFO = tagTHREADNAME_INFO;
 #pragma pack(pop)
-void SetThreadName(DWORD dwThreadID, const char* threadName) {
+void SetThreadName(const DWORD dwThreadID, const char* const threadName) {
 	THREADNAME_INFO info;
 	info.dwType = 0x1000;
 	info.szName = threadName;
@@ -459,7 +445,7 @@ void SetThreadName(DWORD dwThreadID, const char* threadName) {
 #pragma warning(push)
 #pragma warning(disable: 6320 6322)
 	__try {
-		RaiseException(MS_VC_EXCEPTION, 0, sizeof(info) / sizeof(ULONG_PTR), (ULONG_PTR*)&info);
+		RaiseException(MS_VC_EXCEPTION, 0, sizeof(info) / sizeof(ULONG_PTR), reinterpret_cast<ULONG_PTR*>(const_cast<void*>(static_cast<const void*>(&info))));
 	}
 	__except (EXCEPTION_EXECUTE_HANDLER) {
 	}

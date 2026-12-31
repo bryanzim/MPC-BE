@@ -23,21 +23,19 @@
 #include "controls/DarkTheme.h"
 
 IMPLEMENT_DYNAMIC(CPlaylistNameDlg, CCmdUIDialog)
-CPlaylistNameDlg::CPlaylistNameDlg(const CString& str, CWnd* pParent/* = nullptr*/)
-	: CCmdUIDialog(CPlaylistNameDlg::IDD, pParent)
-	, m_name(str)
+CPlaylistNameDlg::CPlaylistNameDlg(const CString& str, CWnd* const pParent/* = nullptr*/)
+	: CCmdUIDialog{CPlaylistNameDlg::IDD, pParent}
+	, m_name{str}
 {
 }
 
-void CPlaylistNameDlg::DoDataExchange(CDataExchange* pDX)
-{
+void CPlaylistNameDlg::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 	DDX_Text(pDX, IDC_EDIT1, m_name);
 	DDX_Control(pDX, IDC_EDIT1, m_namectrl);
 }
 
-BOOL CPlaylistNameDlg::OnInitDialog()
-{
+[[nodiscard]] BOOL CPlaylistNameDlg::OnInitDialog() {
 	__super::OnInitDialog();
 
 	UpdateData(FALSE);
@@ -55,8 +53,7 @@ BEGIN_MESSAGE_MAP(CPlaylistNameDlg, CCmdUIDialog)
 	ON_UPDATE_COMMAND_UI(IDOK, OnUpdateOk)
 END_MESSAGE_MAP()
 
-void CPlaylistNameDlg::OnUpdateOk(CCmdUI *pCmdUI)
-{
+void CPlaylistNameDlg::OnUpdateOk(CCmdUI * const pCmdUI) {
 	UpdateData();
 
 	pCmdUI->Enable(!m_name.IsEmpty());

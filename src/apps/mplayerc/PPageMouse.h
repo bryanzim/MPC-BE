@@ -20,6 +20,8 @@
 
 #pragma once
 
+#include <array>
+
 #include "PPageBase.h"
 
 
@@ -62,15 +64,14 @@ class CPPageMouse : public CPPageBase
 	struct MOUSE_COMMANDS {
 		std::vector<WORD> ids;
 		std::list<CString> str_list;
-		bool bEllipsisEnd = false;
+		bool bEllipsisEnd{ false };
 
-		void Add(const WORD id)
-		{
+		void Add(const WORD id) {
 			if (id == 0) {
 				ids.emplace_back(id);
 				str_list.emplace_back(L"");
 			} else {
-				auto& wmcmds = AfxGetAppSettings().wmcmds;
+				auto& wmcmds{ AfxGetAppSettings().wmcmds };
 				for (const auto& wc : wmcmds) {
 					if (id == wc.cmd) {
 						ids.emplace_back(id);
@@ -85,8 +86,7 @@ class CPPageMouse : public CPPageBase
 			}
 		}
 
-		void AddEllipsisEnd()
-		{
+		void AddEllipsisEnd() {
 			if (!bEllipsisEnd) {
 				str_list.emplace_back(L"...");
 				bEllipsisEnd = true;
@@ -94,43 +94,43 @@ class CPPageMouse : public CPPageBase
 		}
 	};
 
-	UINT m_table_values[ROW_COUNT][COL_COUNT] = {};
+	std::array<std::array<UINT, COL_COUNT>, ROW_COUNT> m_table_values{};
 
 	MOUSE_COMMANDS m_comands_M; // Middle
 	MOUSE_COMMANDS m_comands_X; // X1, X2
 	MOUSE_COMMANDS m_comands_W; // Wheel Up/Down/Left/Right
 
-	MOUSE_COMMANDS* m_table_comands[ROW_COUNT][COL_COUNT] = {
-		{nullptr, &m_comands_M, &m_comands_M, &m_comands_M, &m_comands_M}, // ROW_BTN_M
-		{nullptr, &m_comands_X, &m_comands_X, &m_comands_X, &m_comands_X}, // ROW_BTN_X1
-		{nullptr, &m_comands_X, &m_comands_X, &m_comands_X, &m_comands_X}, // ROW_BTN_X2
-		{nullptr, &m_comands_W, &m_comands_W, &m_comands_W, &m_comands_W}, // ROW_WHL_U
-		{nullptr, &m_comands_W, &m_comands_W, &m_comands_W, &m_comands_W}, // ROW_WHL_D
-		{nullptr, &m_comands_W, &m_comands_W, &m_comands_W, &m_comands_W}, // ROW_WHL_L
-		{nullptr, &m_comands_W, &m_comands_W, &m_comands_W, &m_comands_W}, // ROW_WHL_R
-	};
+	std::array<std::array<MOUSE_COMMANDS*, COL_COUNT>, ROW_COUNT> m_table_comands{{
+		{{ nullptr, &m_comands_M, &m_comands_M, &m_comands_M, &m_comands_M }}, // ROW_BTN_M
+		{{ nullptr, &m_comands_X, &m_comands_X, &m_comands_X, &m_comands_X }}, // ROW_BTN_X1
+		{{ nullptr, &m_comands_X, &m_comands_X, &m_comands_X, &m_comands_X }}, // ROW_BTN_X2
+		{{ nullptr, &m_comands_W, &m_comands_W, &m_comands_W, &m_comands_W }}, // ROW_WHL_U
+		{{ nullptr, &m_comands_W, &m_comands_W, &m_comands_W, &m_comands_W }}, // ROW_WHL_D
+		{{ nullptr, &m_comands_W, &m_comands_W, &m_comands_W, &m_comands_W }}, // ROW_WHL_L
+		{{ nullptr, &m_comands_W, &m_comands_W, &m_comands_W, &m_comands_W }}, // ROW_WHL_R
+	}};
 
-	LPCWSTR GetCmdString(MOUSE_COMMANDS* mouse_cmds, const WORD id);
+	[[nodiscard]] LPCWSTR GetCmdString(const MOUSE_COMMANDS* const mouse_cmds, const WORD id) const;
 	void SyncList();
 
 public:
-	CPPageMouse();
+	explicit CPPageMouse();
 	virtual ~CPPageMouse();
 
 	enum { IDD = IDD_PPAGEMOUSE };
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL OnInitDialog();
-	virtual BOOL OnApply();
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL OnInitDialog();
+	[[nodiscard]] virtual BOOL OnApply();
 
 	DECLARE_MESSAGE_MAP()
 
 public:
 	afx_msg void OnLeftClickChange();
 	afx_msg void OnLongPressLeftSpeedChange();
-	afx_msg void OnBeginlabeleditList(NMHDR* pNMHDR, LRESULT* pResult);
-	afx_msg void OnDolabeleditList(NMHDR* pNMHDR, LRESULT* pResult);
-	afx_msg void OnEndlabeleditList(NMHDR* pNMHDR, LRESULT* pResult);
+	afx_msg void OnBeginlabeleditList(NMHDR* const pNMHDR, LRESULT* const pResult);
+	afx_msg void OnDolabeleditList(NMHDR* const pNMHDR, LRESULT* const pResult);
+	afx_msg void OnEndlabeleditList(NMHDR* const pNMHDR, LRESULT* const pResult);
 	afx_msg void OnBnClickedReset();
 };

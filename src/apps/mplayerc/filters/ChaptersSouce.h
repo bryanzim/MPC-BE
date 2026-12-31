@@ -22,10 +22,10 @@
 
 class __declspec(uuid("5933BB4F-EC4D-454E-8E11-B74DDA92E6F9")) ChaptersSouce : public CSource, public IDSMChapterBagImpl
 {
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
 public:
-	ChaptersSouce();
+	explicit ChaptersSouce();
 	virtual ~ChaptersSouce() {}
 
 	DECLARE_IUNKNOWN;

@@ -20,6 +20,10 @@
 
 #pragma once
 
+#include <array>
+#include <cstdint>
+
+
 #include "../BaseVideoFilter/BaseVideoFilter.h"
 #include "filters/filters/FilterInterfacesImpl.h"
 #include "IMPCVideoDec.h"
@@ -66,69 +70,69 @@ private:
 	CCritSec								m_csInitDec;
 	CCritSec								m_csProps;
 	// === Persistants parameters (registry)
-	int										m_nThreadNumber = 0;
-	MPC_SCAN_TYPE							m_nScanType = SCAN_AUTO;
-	int										m_nARMode = 2;
+	int									 m_nThreadNumber{ 0 };
+	MPC_SCAN_TYPE						 m_nScanType{ SCAN_AUTO };
+	int									 m_nARMode{ 2 };
 	int										m_nDiscardMode;
 	MPCHwDecoder							m_nHwDecoder;
-	MPC_ADAPTER_ID							m_HwAdapter = {};
-	bool									m_bHwCodecs[HWCodec_count];
-	int										m_nDXVACheckCompatibility = 1;
-	int										m_nDXVA_SD = 0;
-	bool									m_fPixFmts[PixFmt_count];
-	bool									m_bSwConvertToRGB = false;
-	int										m_nSwRGBLevels = 0;
+	MPC_ADAPTER_ID m_HwAdapter{};
+	std::array<bool, HWCodec_count> m_bHwCodecs{};
+	int									 m_nDXVACheckCompatibility{ 1 };
+	int									 m_nDXVA_SD{ 0 };
+	std::array<bool, PixFmt_count> m_fPixFmts{};
+	bool								 m_bSwConvertToRGB{ false };
+	int									 m_nSwRGBLevels{ 0 };
 	//
-	bool									m_VideoFilters[VDEC_COUNT] = {};
+	std::array<bool, VDEC_COUNT> m_VideoFilters{};
 
-	bool									m_bEnableHwDecoding  = true; // internal (not saved)
-	bool									m_bDXVACompatible = true;
-	unsigned __int64						m_nActiveCodecs = CODECS_ALL & ~CODEC_H264_MVC;
+	bool								 m_bEnableHwDecoding{ true }; // internal (not saved)
+	bool								 m_bDXVACompatible{ true };
+	unsigned __int64 m_nActiveCodecs{ static_cast<unsigned __int64>(CODECS_ALL & ~CODEC_H264_MVC) };
 
 	// === FFMpeg variables
-	const AVCodec*							m_pAVCodec = nullptr;
-	AVCodecContext*							m_pAVCtx   = nullptr;
-	AVCodecParserContext*					m_pParser  = nullptr;
-	AVFrame*								m_pFrame   = nullptr;
-	AVFrame*								m_pHWFrame = nullptr;
-	AVPacket*								m_pPacket = nullptr;
+	const AVCodec* m_pAVCodec{ nullptr };
+	AVCodecContext* m_pAVCtx{ nullptr };
+	AVCodecParserContext* m_pParser{ nullptr };
+	AVFrame* m_pFrame{ nullptr };
+	AVFrame* m_pHWFrame{ nullptr };
+	AVPacket* m_pPacket{ nullptr };
 	enum AVCodecID							m_CodecId;
-	REFERENCE_TIME							m_rtAvrTimePerFrame = 0;
-	bool									m_bCalculateStopTime = false;
+	REFERENCE_TIME						 m_rtAvrTimePerFrame{ 0 };
+	bool								 m_bCalculateStopTime{ false };
 
-	BYTE*									m_pFFBuffer = nullptr;
-	unsigned int							m_nFFBufferSize = 0;
+	BYTE* m_pFFBuffer{ nullptr };
+	unsigned int						 m_nFFBufferSize{ 0U };
 
-	bool									m_bReorderBFrame = false;
+	bool								 m_bReorderBFrame{ false };
 	struct Timings {
 		REFERENCE_TIME rtStart;
 		REFERENCE_TIME rtStop;
 	} m_tBFrameDelay[2];
-	int										m_nBFramePos = 0;
+	int									 m_nBFramePos{ 0 };
 
-	bool									m_bWaitKeyFrame = false;
+	bool								 m_bWaitKeyFrame{ false };
 
-	int										m_nARX = 0, m_nARY = 0;
+	int										m_nARX{ 0 }, m_nARY{ 0 };
 
-	REFERENCE_TIME							m_rtLastStart = INVALID_TIME; // rtStart for last delivered frame
-	REFERENCE_TIME							m_rtLastStop  = 0;            // rtStop for last delivered frame
-	double									m_dRate = 1.0;
+	REFERENCE_TIME m_rtLastStart{ INVALID_TIME }; // rtStart for last delivered frame
+	REFERENCE_TIME						 m_rtLastStop{ 0 };            // rtStop for last delivered frame
+	double								 m_dRate{ 1.0 };
 
-	bool									m_bUseFFmpeg = true;
+	bool								 m_bUseFFmpeg{ true };
 	CFormatConverter						m_FormatConverter;
 	CSize									m_pOutSize; // Picture size on output pin
 
-	HwType									m_hwType = {};
+	HwType m_hwType{};
 
 	AVPixelFormat							m_HWPixFmt;
-	AVBufferRef*							m_HWDeviceCtx = nullptr;
+	AVBufferRef* m_HWDeviceCtx{ nullptr };
 	CComPtr<ID3D11Texture2D>				m_pStagingD3D11Texture2D;
 
 	// === common variables
 	std::vector<VFormatDesc>				m_VideoOutputFormats;
 	std::unique_ptr<CDXVA2Decoder>			m_pDXVADecoder;
-	GUID									m_DXVADecoderGUID = GUID_NULL;
-	D3DFORMAT								m_DXVASurfaceFormat = D3DFMT_UNKNOWN;
+	GUID								 m_DXVADecoderGUID{ GUID_NULL };
+	D3DFORMAT							 m_DXVASurfaceFormat{ D3DFMT_UNKNOWN };
 
 	UINT									m_nPCIVendor;
 	UINT									m_nPCIDevice;
@@ -139,53 +143,53 @@ private:
 	CComPtr<IDirect3DDeviceManager9>		m_pDeviceManager;
 	CComPtr<IDirectXVideoDecoderService>	m_pDecoderService;
 	DXVA2_ConfigPictureDecode				m_DXVA2Config;
-	HANDLE									m_hDevice = INVALID_HANDLE_VALUE;
+	HANDLE								 m_hDevice{ INVALID_HANDLE_VALUE };
 	DXVA2_VideoDesc							m_VideoDesc;
 
-	BOOL									m_bFailDXVA2Decode = FALSE;
-	BOOL									m_bFailD3D11Decode = FALSE;
+	BOOL								 m_bFailDXVA2Decode{ static_cast<BOOL>(FALSE) };
+	BOOL								 m_bFailD3D11Decode{ static_cast<BOOL>(FALSE) };
 
-	bool									m_bReinit = false;
+	bool								 m_bReinit{ false };
 
-	BOOL									m_bWaitingForKeyFrame  = TRUE;
-	BOOL									m_bRVDropBFrameTimings = FALSE;
+	BOOL								 m_bWaitingForKeyFrame{ static_cast<BOOL>(TRUE) };
+	BOOL								 m_bRVDropBFrameTimings{ static_cast<BOOL>(FALSE) };
 
-	REFERENCE_TIME							m_rtStartCache = INVALID_TIME;
+	REFERENCE_TIME m_rtStartCache{ INVALID_TIME };
 
-	DWORD									m_dwSYNC  = 0;
-	DWORD									m_dwSYNC2 = 0;
+	DWORD								 m_dwSYNC{ 0U };
+	DWORD								 m_dwSYNC2{ 0U };
 
 	CMediaType								m_pCurrentMediaType;
-	DXVA2_ExtendedFormat					m_inputDxvaExtFormat = {};
-	DWORD									m_outputFourcc = 0;
-	int										m_outputWidth  = 0;
+	DXVA2_ExtendedFormat m_inputDxvaExtFormat{};
+	DWORD								 m_outputFourcc{ 0U };
+	int									 m_outputWidth{ 0 };
 
-	BOOL									m_bDecodingStart = FALSE;
-	BOOL									m_bDecoderAcceptFormat = FALSE;
+	BOOL								 m_bDecodingStart{ static_cast<BOOL>(FALSE) };
+	BOOL								 m_bDecoderAcceptFormat{ static_cast<BOOL>(FALSE) };
 
 	AVPixelFormat							m_swPixFormat;
 
 	std::unique_ptr<CMSDKDecoder>			m_pMSDKDecoder;
-	int										m_iMvcOutputMode = MVC_OUTPUT_Auto;
-	bool									m_bMvcSwapLR     = false;
+	int m_iMvcOutputMode{ static_cast<int>(MVC_OUTPUT_Auto) };
+	bool								 m_bMvcSwapLR{ false };
 
-	BOOL									m_MVC_Base_View_R_flag = FALSE;
+	BOOL								 m_MVC_Base_View_R_flag{ static_cast<BOOL>(FALSE) };
 
-	CLSID									m_OutputFilterClsid = GUID_NULL;
+	CLSID								 m_OutputFilterClsid{ GUID_NULL };
 
 	struct {
-		MediaSideDataHDR*                  masterDataHDR        = nullptr;
-		MediaSideDataHDRContentLightLevel* HDRContentLightLevel = nullptr;
-		int                                profile              = -1;
-		int                                pix_fmt              = -1;
+		MediaSideDataHDR* masterDataHDR{ nullptr };
+		MediaSideDataHDRContentLightLevel* HDRContentLightLevel{ nullptr };
+		int profile{ -1 };
+		int pix_fmt{ -1 };
 
-		int                                interlaced           = -1; // 0 - Progressive, 1 - Interlaced TFF, 2 - Interlaced BFF
+		int interlaced{ -1 }; // 0 - Progressive, 1 - Interlaced TFF, 2 - Interlaced BFF
 
-		int                                color_primaries        = -1;
-		int                                colorspace             = -1;
-		int                                color_trc              = -1;
-		int                                chroma_sample_location = -1;
-		int                                color_range            = -1;
+		int color_primaries{ -1 };
+		int colorspace{ -1 };
+		int color_trc{ -1 };
+		int chroma_sample_location{ -1 };
+		int color_range{ -1 };
 
 		void Clear() {
 			SAFE_DELETE(masterDataHDR);
@@ -204,164 +208,164 @@ private:
 
 	} m_FilterInfo;
 
-	bool m_bHasPalette = false;
-	uint32_t m_Palette[256] = {};
+	bool m_bHasPalette{ false };
+	std::array<std::uint32_t, 256U> m_Palette{};
 
 	std::unique_ptr<CD3D11Decoder> m_pD3D11Decoder;
 
 	// === Private functions
-	void			Cleanup();
-	void			CleanupD3DResources();
-	void			CleanupDXVAVariables();
-	void			CleanupFFmpeg();
-	int				FindCodec(const CMediaType* mtIn, BOOL bForced = FALSE);
-	void			AllocExtradata(const CMediaType* mt);
-	void			GetOutputFormats(int& nNumber, VFormatDesc** ppFormats) override;
-	void			DetectVideoCard(HWND hWnd);
-	void			BuildOutputFormat();
+	void Cleanup();
+	void CleanupD3DResources();
+	void CleanupDXVAVariables();
+	void CleanupFFmpeg();
+	[[nodiscard]] int FindCodec(const CMediaType* const mtIn, const BOOL bForced = FALSE);
+	void AllocExtradata(const CMediaType* const mt);
+	void GetOutputFormats(int& nNumber, VFormatDesc** const ppFormats) override;
+	void DetectVideoCard(const HWND hWnd);
+	void BuildOutputFormat();
 
-	HRESULT			FillAVPacket(const BYTE *buffer, int buflen);
-	HRESULT			DecodeInternal(AVPacket *avpkt, REFERENCE_TIME rtStartIn, REFERENCE_TIME rtStopIn, BOOL bPreroll = FALSE);
-	HRESULT			ParseInternal(const BYTE *buffer, int buflen, REFERENCE_TIME rtStartIn, REFERENCE_TIME rtStopIn, BOOL bPreroll);
-	HRESULT			Decode(const BYTE *buffer, int buflen, REFERENCE_TIME rtStartIn, REFERENCE_TIME rtStopIn, BOOL bSyncPoint = FALSE, BOOL bPreroll = FALSE);
-	HRESULT			ChangeOutputMediaFormat(int nType);
-	void			SetDXVAState();
+	[[nodiscard]] HRESULT FillAVPacket(const BYTE* const buffer, const int buflen);
+	[[nodiscard]] HRESULT DecodeInternal(AVPacket * const avpkt, const REFERENCE_TIME rtStartIn, const REFERENCE_TIME rtStopIn, const BOOL bPreroll = FALSE);
+	[[nodiscard]] HRESULT ParseInternal(const BYTE * const buffer, const int buflen, const REFERENCE_TIME rtStartIn, const REFERENCE_TIME rtStopIn, const BOOL bPreroll);
+	[[nodiscard]] HRESULT Decode(const BYTE * const buffer, const int buflen, const REFERENCE_TIME rtStartIn, const REFERENCE_TIME rtStopIn, const BOOL bSyncPoint = FALSE, const BOOL bPreroll = FALSE);
+	[[nodiscard]] HRESULT ChangeOutputMediaFormat(const int nType);
+	void SetDXVAState();
 
-	void			SetThreadCount();
-	HRESULT			FindDecoderConfiguration();
+	void SetThreadCount();
+	[[nodiscard]] HRESULT FindDecoderConfiguration();
 
-	HRESULT			InitDecoder(const CMediaType *pmt);
+	[[nodiscard]] HRESULT InitDecoder(const CMediaType * const pmt);
 
-	int				m_nAlign = 16;
-	int				m_nSurfaceWidth  = 0;
-	int				m_nSurfaceHeight = 0;
+	int			 m_nAlign{ 16 };
+	int			 m_nSurfaceWidth{ 0 };
+	int			 m_nSurfaceHeight{ 0 };
 
 	AVPixelFormat	m_dxva_pix_fmt;
 
-	HRESULT			CheckDXVA2Decoder(AVCodecContext *c);
+	[[nodiscard]] HRESULT CheckDXVA2Decoder(AVCodecContext * const c);
 
-	static int		av_get_buffer(struct AVCodecContext *c, AVFrame *pic, int flags);
-	static AVPixelFormat av_get_format(struct AVCodecContext *c, const enum AVPixelFormat* pix_fmts);
+	[[nodiscard]] static int av_get_buffer(struct AVCodecContext * const c, AVFrame * const pic, const int flags);
+	[[nodiscard]] static AVPixelFormat av_get_format(struct AVCodecContext * const c, const enum AVPixelFormat* const pix_fmts);
 
-	bool			CheckDXVACompatible(const enum AVCodecID codec, const enum AVPixelFormat pix_fmt, const int profile);
-	bool			DirectCopyPossible(const AVPixelFormat avformat) const;
+	[[nodiscard]] bool CheckDXVACompatible(const enum AVCodecID codec, const enum AVPixelFormat pix_fmt, const int profile);
+	[[nodiscard]] bool DirectCopyPossible(const AVPixelFormat avformat) const;
 
 public:
-	CMPCVideoDecFilter(LPUNKNOWN lpunk, HRESULT* phr);
+	CMPCVideoDecFilter(const LPUNKNOWN lpunk, HRESULT* const phr);
 	virtual ~CMPCVideoDecFilter();
 
 	DECLARE_IUNKNOWN
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
-	CTransformOutputPin* GetOutputPin() { return m_pOutput; }
+	[[nodiscard]] constexpr CTransformOutputPin* GetOutputPin() const noexcept { return m_pOutput; }
 
-	REFERENCE_TIME	GetFrameDuration();
-	void			UpdateFrameTime(REFERENCE_TIME& rtStart, REFERENCE_TIME& rtStop);
-	void			GetFrameTimeStamp(AVFrame* pFrame, REFERENCE_TIME& rtStart, REFERENCE_TIME& rtStop);
-	bool			AddFrameSideData(IMediaSample* pSample, AVFrame* pFrame);
+	[[nodiscard]] REFERENCE_TIME GetFrameDuration() const;
+	void UpdateFrameTime(REFERENCE_TIME& rtStart, REFERENCE_TIME& rtStop);
+	void GetFrameTimeStamp(AVFrame* const pFrame, REFERENCE_TIME& rtStart, REFERENCE_TIME& rtStop) const;
+	[[nodiscard]] bool AddFrameSideData(IMediaSample* const pSample, AVFrame* const pFrame);
 
 	// === Overriden DirectShow functions
-	HRESULT			SetMediaType(PIN_DIRECTION direction, const CMediaType *pmt);
-	HRESULT			CheckInputType(const CMediaType* mtIn);
-	HRESULT			CheckTransform(const CMediaType* mtIn, const CMediaType* mtOut);
-	HRESULT			Transform(IMediaSample* pIn);
-	HRESULT			CompleteConnect(PIN_DIRECTION direction, IPin *pReceivePin);
-	HRESULT			DecideBufferSize(IMemAllocator* pAllocator, ALLOCATOR_PROPERTIES* pProperties);
-	HRESULT			BeginFlush();
-	HRESULT			EndFlush();
-	HRESULT			NewSegment(REFERENCE_TIME rtStart, REFERENCE_TIME rtStop, double dRate);
-	HRESULT			EndOfStream();
+	[[nodiscard]] HRESULT SetMediaType(const PIN_DIRECTION direction, const CMediaType * const pmt);
+	[[nodiscard]] HRESULT CheckInputType(const CMediaType* const mtIn);
+	[[nodiscard]] HRESULT CheckTransform(const CMediaType* const mtIn, const CMediaType* const mtOut);
+	[[nodiscard]] HRESULT Transform(IMediaSample* const pIn);
+	[[nodiscard]] HRESULT CompleteConnect(const PIN_DIRECTION direction, IPin* const pReceivePin);
+	[[nodiscard]] HRESULT DecideBufferSize(IMemAllocator* const pAllocator, ALLOCATOR_PROPERTIES* const pProperties);
+	[[nodiscard]] HRESULT BeginFlush();
+	[[nodiscard]] HRESULT EndFlush();
+	[[nodiscard]] HRESULT NewSegment(const REFERENCE_TIME rtStart, const REFERENCE_TIME rtStop, const double dRate);
+	[[nodiscard]] HRESULT EndOfStream();
 
-	HRESULT			BreakConnect(PIN_DIRECTION dir);
+	[[nodiscard]] HRESULT BreakConnect(const PIN_DIRECTION dir);
 
 	// === ISpecifyPropertyPages2
 
-	STDMETHODIMP	GetPages(CAUUID* pPages);
-	STDMETHODIMP	CreatePage(const GUID& guid, IPropertyPage** ppPage);
+	[[nodiscard]] STDMETHODIMP GetPages(CAUUID* const pPages);
+	[[nodiscard]] STDMETHODIMP CreatePage(const GUID& guid, IPropertyPage** const ppPage);
 
 	// === IMPCVideoDecFilter
-	STDMETHODIMP SetThreadNumber(int nValue);
+	[[nodiscard]] STDMETHODIMP SetThreadNumber(const int nValue);
 	STDMETHODIMP_(int) GetThreadNumber();
-	STDMETHODIMP SetDiscardMode(int nValue);
+	[[nodiscard]] STDMETHODIMP SetDiscardMode(const int nValue);
 	STDMETHODIMP_(int) GetDiscardMode();
-	STDMETHODIMP SetScanType(MPC_SCAN_TYPE nValue);
+	[[nodiscard]] STDMETHODIMP SetScanType(const MPC_SCAN_TYPE nValue);
 	STDMETHODIMP_(MPC_SCAN_TYPE) GetScanType();
-	STDMETHODIMP SetARMode(int nValue);
+	[[nodiscard]] STDMETHODIMP SetARMode(const int nValue);
 	STDMETHODIMP_(int) GetARMode();
 
-	STDMETHODIMP SetHwCodec(MPCHwCodec hwcodec, bool enable);
-	STDMETHODIMP_(bool) GetHwCodec(MPCHwCodec hwcodec);
-	STDMETHODIMP SetHwDecoder(int value);
+	[[nodiscard]] STDMETHODIMP SetHwCodec(const MPCHwCodec hwcodec, const bool enable);
+	STDMETHODIMP_(bool) GetHwCodec(const MPCHwCodec hwcodec);
+	[[nodiscard]] STDMETHODIMP SetHwDecoder(const int value);
 	STDMETHODIMP_(int) GetHwDecoder();
-	STDMETHODIMP SetDXVACheckCompatibility(int nValue);
+	[[nodiscard]] STDMETHODIMP SetDXVACheckCompatibility(const int nValue);
 	STDMETHODIMP_(int) GetDXVACheckCompatibility();
-	STDMETHODIMP SetDXVA_SD(int nValue);
+	[[nodiscard]] STDMETHODIMP SetDXVA_SD(const int nValue);
 	STDMETHODIMP_(int) GetDXVA_SD();
 
-	STDMETHODIMP SetSwRefresh(int nValue);
-	STDMETHODIMP SetSwPixelFormat(MPCPixelFormat pf, bool enable);
-	STDMETHODIMP_(bool) GetSwPixelFormat(MPCPixelFormat pf);
-	STDMETHODIMP SetSwConvertToRGB(bool enable);
+	[[nodiscard]] STDMETHODIMP SetSwRefresh(const int nValue);
+	[[nodiscard]] STDMETHODIMP SetSwPixelFormat(const MPCPixelFormat pf, const bool enable);
+	STDMETHODIMP_(bool) GetSwPixelFormat(const MPCPixelFormat pf);
+	[[nodiscard]] STDMETHODIMP SetSwConvertToRGB(const bool enable);
 	STDMETHODIMP_(bool) GetSwConvertToRGB();
-	STDMETHODIMP SetSwRGBLevels(int nValue);
+	[[nodiscard]] STDMETHODIMP SetSwRGBLevels(const int nValue);
 	STDMETHODIMP_(int) GetSwRGBLevels();
 
-	STDMETHODIMP SetActiveCodecs(ULONGLONG nValue);
+	[[nodiscard]] STDMETHODIMP SetActiveCodecs(const ULONGLONG nValue);
 	STDMETHODIMP_(ULONGLONG) GetActiveCodecs();
 
-	STDMETHODIMP SaveSettings();
+	[[nodiscard]] STDMETHODIMP SaveSettings();
 
-	STDMETHODIMP_(CString) GetInformation(MPCInfo index);
+	STDMETHODIMP_(CString) GetInformation(const MPCInfo index);
 
 	STDMETHODIMP_(GUID*) GetDXVADecoderGuid();
 	STDMETHODIMP_(int) GetColorSpaceConversion();
 
-	STDMETHODIMP GetD3D11Adapter(MPC_ADAPTER_ID* pAdapterId);
-	STDMETHODIMP SetD3D11Adapter(UINT VendorId, UINT DeviceId);
+	[[nodiscard]] STDMETHODIMP GetD3D11Adapter(MPC_ADAPTER_ID* const pAdapterId);
+	[[nodiscard]] STDMETHODIMP SetD3D11Adapter(const UINT VendorId, const UINT DeviceId);
 
 	// IExFilterConfig
-	STDMETHODIMP Flt_GetInt(LPCSTR field, int* value) override;
-	STDMETHODIMP Flt_GetInt64(LPCSTR field, __int64* value) override;
-	STDMETHODIMP Flt_GetString(LPCSTR field, LPWSTR* value, unsigned* chars);
-	STDMETHODIMP Flt_SetBool(LPCSTR field, bool value) override;
-	STDMETHODIMP Flt_SetInt(LPCSTR field, int value) override;
+	[[nodiscard]] STDMETHODIMP Flt_GetInt(const LPCSTR field, int* const value)override;
+	[[nodiscard]] STDMETHODIMP Flt_GetInt64(const LPCSTR field, __int64 * const value)override;
+	[[nodiscard]] STDMETHODIMP Flt_GetString(const LPCSTR field, LPWSTR* const value, unsigned* const chars);
+	[[nodiscard]] STDMETHODIMP Flt_SetBool(const LPCSTR field, const bool value)override;
+	[[nodiscard]] STDMETHODIMP Flt_SetInt(const LPCSTR field, const int value)override;
 
 	// === common functions
-	BOOL						IsSupportedDecoderConfig(const D3DFORMAT& nD3DFormat, const DXVA2_ConfigPictureDecode& config, bool& bIsPrefered);
-	BOOL						IsSupportedDecoderMode(const GUID& decoderGUID);
-	void						GetPictSize(int& width, int& height);
+	[[nodiscard]] BOOL IsSupportedDecoderConfig(const D3DFORMAT& nD3DFormat, const DXVA2_ConfigPictureDecode& config, bool& bIsPrefered) const;
+	[[nodiscard]] BOOL IsSupportedDecoderMode(const GUID& decoderGUID) const;
+	void GetPictSize(int& width, int& height) const;
 
-	DXVA2_ExtendedFormat		GetDXVA2ExtendedFormat(const AVCodecContext *ctx, const AVFrame *frame);
+	[[nodiscard]] DXVA2_ExtendedFormat GetDXVA2ExtendedFormat(const AVCodecContext * const ctx, const AVFrame * const frame) const;
 
-	inline bool					UseDXVA2() const { return m_nDecoderMode == MODE_DXVA2; }
-	inline bool					UseD3D11() const { return m_nDecoderMode == MODE_D3D11; }
+	[[nodiscard]] constexpr inline bool UseDXVA2() const   noexcept { return m_nDecoderMode == MODE_DXVA2; }
+	[[nodiscard]] constexpr inline bool UseD3D11() const   noexcept { return m_nDecoderMode == MODE_D3D11; }
 
-	bool						IsDXVASupported(const bool bMode);
-	void						UpdateAspectRatio();
-	void						FlushDXVADecoder();
-	void						SetTypeSpecificFlags(IMediaSample* pMS);
+	[[nodiscard]] bool IsDXVASupported(const bool bMode) const;
+	void UpdateAspectRatio();
+	void FlushDXVADecoder();
+	void SetTypeSpecificFlags(IMediaSample* const pMS);
 
 	// === DXVA2 functions
-	void						FillInVideoDescription(DXVA2_VideoDesc& videoDesc, D3DFORMAT Format = D3DFMT_A8R8G8B8);
-	HRESULT						ConfigureDXVA2(IPin *pPin);
-	HRESULT						SetEVRForDXVA2(IPin *pPin);
-	HRESULT						FindDXVA2DecoderConfiguration(IDirectXVideoDecoderService *pDecoderService,
+	void FillInVideoDescription(DXVA2_VideoDesc& videoDesc, const D3DFORMAT Format = D3DFMT_A8R8G8B8);
+	[[nodiscard]] HRESULT ConfigureDXVA2(IPin * const pPin);
+	[[nodiscard]] HRESULT SetEVRForDXVA2(IPin * const pPin);
+	[[nodiscard]] HRESULT FindDXVA2DecoderConfiguration(IDirectXVideoDecoderService * const pDecoderService,
 															  const GUID& guidDecoder,
 															  DXVA2_ConfigPictureDecode& selectedConfig,
 															  D3DFORMAT& surfaceFormat,
 															  BOOL& bFoundDXVA2Configuration);
-	HRESULT						CreateDXVA2Decoder(LPDIRECT3DSURFACE9* ppDecoderRenderTargets, UINT nNumRenderTargets);
-	HRESULT						ReinitDXVA2Decoder();
+	[[nodiscard]] HRESULT CreateDXVA2Decoder(LPDIRECT3DSURFACE9* const ppDecoderRenderTargets, const UINT nNumRenderTargets);
+	[[nodiscard]] HRESULT ReinitDXVA2Decoder();
 
-	HRESULT						InitAllocator(IMemAllocator **ppAlloc);
+	[[nodiscard]] HRESULT InitAllocator(IMemAllocator ** const ppAlloc);
 
 	// === EVR functions
-	HRESULT						DetectVideoCard_EVR(IPin *pPin);
+	[[nodiscard]] HRESULT DetectVideoCard_EVR(IPin * const pPin);
 
 	// === Codec functions
-	HRESULT						SetFFMpegCodec(int nCodec, bool bEnabled);
+	[[nodiscard]] HRESULT SetFFMpegCodec(const int nCodec, const bool bEnabled);
 
-	static AVPixelFormat NonJPixelFmt(AVPixelFormat format);
+	[[nodiscard]] static AVPixelFormat NonJPixelFmt(const AVPixelFormat format);
 
 private:
 	friend class CVideoDecDXVAAllocator;
@@ -369,13 +373,13 @@ private:
 	friend class CMSDKDecoder;
 	friend class CD3D11Decoder;
 
-	BOOL m_bInInit = FALSE;
+	BOOL m_bInInit{ static_cast<BOOL>(FALSE) };
 
-	CVideoDecDXVAAllocator* m_pDXVA2Allocator = nullptr;
+	CVideoDecDXVAAllocator* m_pDXVA2Allocator{ nullptr };
 
 	// *** from LAV
 	// *** Re-Commit the allocator (creates surfaces and new decoder)
-	HRESULT						RecommitAllocator();
+	[[nodiscard]] HRESULT RecommitAllocator();
 };
 
 //
@@ -386,10 +390,10 @@ class CVideoDecOutputPin : public CBaseVideoOutputPin
 {
 	CMPCVideoDecFilter* m_pVideoDecFilter;
 public:
-	CVideoDecOutputPin(LPCWSTR pObjectName, CBaseVideoFilter* pFilter, HRESULT* phr, LPCWSTR pName);
+	CVideoDecOutputPin(const LPCWSTR pObjectName, CBaseVideoFilter* const pFilter, HRESULT* const phr, const LPCWSTR pName);
 	~CVideoDecOutputPin();
 
-	HRESULT InitAllocator(IMemAllocator **ppAlloc);
+	[[nodiscard]] HRESULT InitAllocator(IMemAllocator ** const ppAlloc);
 
 	DECLARE_IUNKNOWN
 };
@@ -401,7 +405,7 @@ namespace MPCVideoDec {
 
 		const int    FFMPEGCode;
 	};
-	typedef std::list<FORMAT> FORMATS;
+	using FORMATS = std::list<FORMAT>;
 
 	void GetSupportedFormatList(FORMATS& fmts);
 } // namespace MPCVideoDec

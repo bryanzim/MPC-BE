@@ -20,6 +20,13 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cmath>
+#include <cstdint>
+#include <cstddef>
+
 #include "DX9AllocatorPresenter.h"
 #include <utility>
 #include <clsids.h>
@@ -40,9 +47,9 @@
 
 using namespace DSObjects;
 
-static const LPCSTR s_nominalrange[8] = { nullptr, "0-255", "16-235", "48-208", nullptr, nullptr, nullptr, nullptr };
-static const LPCSTR s_transfermatrix[8] = { nullptr, "BT.709", "BT.601", "SMPTE 240M", "BT.2020", nullptr, nullptr, "YCgCo" };
-static const LPCSTR s_transferfunction[32] = {nullptr, "Linear RGB", "1.8 gamma", "2.0 gamma", "2.2 gamma", "BT.709", "SMPTE 240M", "sRGB",
+static const std::array<LPCSTR, 8U> s_nominalrange{ nullptr, "0-255", "16-235", "48-208", nullptr, nullptr, nullptr, nullptr };
+static const std::array<LPCSTR, 8U> s_transfermatrix{ nullptr, "BT.709", "BT.601", "SMPTE 240M", "BT.2020", nullptr, nullptr, "YCgCo" };
+static const std::array<LPCSTR, 32U> s_transferfunction{nullptr, "Linear RGB", "1.8 gamma", "2.0 gamma", "2.2 gamma", "BT.709", "SMPTE 240M", "sRGB",
 	"2.8 gamma", "Log100", "Log316", "Symmetric BT.709", "Constant luminance BT.2020", "Non-constant luminance BT.2020",
 	"2.6 gamma", "SMPTE ST 2084 (PQ)", "ARIB STD-B67 (HLG)"};
 
@@ -50,9 +57,9 @@ static const wchar_t g_szClassName[] = L"MPCVRWindow";
 
 // CDX9AllocatorPresenter
 
-CDX9AllocatorPresenter::CDX9AllocatorPresenter(HWND hWnd, bool bFullscreen, HRESULT& hr, CString &_Error)
-	: CDX9RenderingEngine(hWnd, hr, &_Error)
-	, m_bIsFullscreen(bFullscreen)
+CDX9AllocatorPresenter::CDX9AllocatorPresenter(const HWND hWnd, const bool bFullscreen, HRESULT& hr, CString &_Error)
+	: CDX9RenderingEngine{hWnd, hr, &_Error}
+	, m_bIsFullscreen{bFullscreen}
 {
 	DLog(L"CDX9AllocatorPresenter::CDX9AllocatorPresenter()");
 
@@ -61,14 +68,14 @@ CDX9AllocatorPresenter::CDX9AllocatorPresenter(HWND hWnd, bool bFullscreen, HRES
 		return;
 	}
 
-	HINSTANCE hDll = D3D9Helper::GetD3X9Dll();
+	HINSTANCE hDll{ D3D9Helper::GetD3X9Dll() };
 	if (hDll) {
-		(FARPROC&)m_pfD3DXCreateLine = GetProcAddress(hDll, "D3DXCreateLine");
+		const_cast<FARPROC&>(reinterpret_cast<const FARPROC&>(m_pfD3DXCreateLine)) = ::GetProcAddress(hDll, "D3DXCreateLine");
 	}
 
-	m_hD3D9 = LoadLibraryW(L"d3d9.dll");
+	m_hD3D9 = ::LoadLibraryW(L"d3d9.dll");
 	if (m_hD3D9) {
-		(FARPROC&)m_pfDirect3DCreate9Ex = GetProcAddress(m_hD3D9, "Direct3DCreate9Ex");
+		const_cast<FARPROC&>(reinterpret_cast<const FARPROC&>(m_pfDirect3DCreate9Ex)) = ::GetProcAddress(m_hD3D9, "Direct3DCreate9Ex");
 	}
 
 	if (m_pfDirect3DCreate9Ex) {
@@ -104,13 +111,13 @@ CDX9AllocatorPresenter::~CDX9AllocatorPresenter()
 	m_pD3D9Ex.Release();
 
 	if (m_hD3D9) {
-		FreeLibrary(m_hD3D9);
+		::FreeLibrary(m_hD3D9);
 		m_hD3D9 = nullptr;
 	}
 
 	if (m_FocusThread) {
 		m_FocusThread->PostThreadMessageW(WM_QUIT, 0, 0);
-		if (WaitForSingleObject(m_FocusThread->m_hThread, 10000) == WAIT_TIMEOUT) {
+		if (::WaitForSingleObject(m_FocusThread->m_hThread, 10000) == WAIT_TIMEOUT) {
 			ASSERT(FALSE);
 			TerminateThread(m_FocusThread->m_hThread, 0xDEAD);
 		}
@@ -120,24 +127,23 @@ CDX9AllocatorPresenter::~CDX9AllocatorPresenter()
 
 	if (m_hWndVR) {
 		ret = DestroyWindow(m_hWndVR);
-		DLogIf(ret == 0, L"DestroyWindow failed (%s)!", HR2Str(HRESULT_FROM_WIN32(GetLastError())));
+		DLogIf(ret == 0, L"DestroyWindow failed (%s)!", HR2Str(HRESULT_FROM_WIN32(::GetLastError())));
 	}
 
-	ret = UnregisterClassW(g_szClassName, AfxGetApp()->m_hInstance);
+	ret = ::UnregisterClassW(g_szClassName, AfxGetApp()->m_hInstance);
 	DLog(L"Unregistering '%s' class %s.", g_szClassName, ret ? L"completed successfully" : L"failed");
 }
 
-HRESULT CDX9AllocatorPresenter::RegisterWindowClass()
-{
-	WNDCLASSEXW wc = {};
+[[nodiscard]] HRESULT CDX9AllocatorPresenter::RegisterWindowClass() {
+	WNDCLASSEXW wc{};
 	wc.cbSize = sizeof(wc);
 	wc.lpfnWndProc = ::DefWindowProcW;
 	wc.hInstance = AfxGetApp()->m_hInstance;
 	wc.lpszClassName = g_szClassName;
 
 	if (!RegisterClassExW(&wc)) {
-		DWORD dwError = GetLastError();
-		HRESULT hr = HRESULT_FROM_WIN32(dwError);
+		const DWORD dwError{ static_cast<DWORD>(::GetLastError()) };
+		const HRESULT hr{ static_cast<HRESULT>(HRESULT_FROM_WIN32(dwError)) };
 		DLog(L"Registering '%s' class failed (%s)!", g_szClassName, HR2Str(hr));
 		return hr;
 	}
@@ -151,25 +157,25 @@ class CRandom31
 {
 public:
 
-	CRandom31() {
+	explicit CRandom31() {
 		m_Seed = 12164;
 	}
 
-	void f_SetSeed(int32_t _Seed) {
+	void f_SetSeed(const std::int32_t _Seed) {
 		m_Seed = _Seed;
 	}
-	int32_t f_GetSeed() {
+	[[nodiscard]] std::int32_t f_GetSeed() {
 		return m_Seed;
 	}
 	/*
 	Park and Miller's psuedo-random number generator.
 	*/
-	int32_t m_Seed;
-	int32_t f_Get() {
-		static const int32_t A = 16807;
-		static const int32_t M = 2147483647; // 2^31 - 1
-		static const int32_t q = M / A;      // M / A
-		static const int32_t r = M % A;      // M % A
+	std::int32_t m_Seed;
+	[[nodiscard]] std::int32_t f_Get() {
+		static const std::int32_t A{ 16807 };
+		static const std::int32_t M{ 2147483647 }; // 2^31 - 1
+		static const std::int32_t q { M / A };      // M / A
+		static const std::int32_t r { M % A };      // M % A
 		m_Seed = A * (m_Seed % q) - r * (m_Seed / q);
 		if (m_Seed < 0) {
 			m_Seed += M;
@@ -177,12 +183,12 @@ public:
 		return m_Seed;
 	}
 
-	static int32_t fs_Max() {
+	[[nodiscard]] static std::int32_t fs_Max() {
 		return 2147483646;
 	}
 
-	double f_GetFloat() {
-		return double(f_Get()) * (1.0 / double(fs_Max()));
+	[[nodiscard]] double f_GetFloat() {
+		return static_cast<double>(f_Get()) * (1.0 / static_cast<double>(fs_Max()));
 	}
 };
 
@@ -192,7 +198,7 @@ private:
 	class CHistoryEntry
 	{
 	public:
-		CHistoryEntry() {
+		explicit CHistoryEntry() {
 			m_Time = 0;
 			m_ScanLine = -1;
 		}
@@ -203,7 +209,7 @@ private:
 	class CSolution
 	{
 	public:
-		CSolution() {
+		explicit CSolution() {
 			m_ScanLines = 1000;
 			m_ScanLinesPerSecond = m_ScanLines * 100;
 		}
@@ -211,8 +217,8 @@ private:
 		double m_ScanLinesPerSecond;
 		double m_SqrSum;
 
-		void f_Mutate(double _Amount, CRandom31 &_Random, int _MinScans) {
-			int ToDo = _Random.f_Get() % 10;
+		void f_Mutate(const double _Amount, CRandom31 &_Random, const int _MinScans) {
+			const int ToDo{ static_cast<int>(_Random.f_Get() % 10) };
 			if (ToDo == 0) {
 				m_ScanLines = m_ScanLines / 2;
 			} else if (ToDo == 1) {
@@ -231,14 +237,14 @@ private:
 			m_ScanLinesPerSecond *= 1.0 + (_Random.f_GetFloat() * _Amount) - _Amount * 0.5;
 		}
 
-		void f_SpawnInto(CSolution &_Other, CRandom31 &_Random, int _MinScans) {
+		void f_SpawnInto(CSolution &_Other, CRandom31 &_Random, const int _MinScans) {
 			_Other = *this;
 			_Other.f_Mutate(_Random.f_GetFloat() * 0.1, _Random, _MinScans);
 		}
 
-		static int fs_Compare(const void *_pFirst, const void *_pSecond) {
-			const CSolution *pFirst = (const CSolution *)_pFirst;
-			const CSolution *pSecond = (const CSolution *)_pSecond;
+		[[nodiscard]] static int fs_Compare(const void * const _pFirst, const void * const _pSecond){
+			const CSolution *pFirst = reinterpret_cast<const CSolution *>(const_cast<void*>(static_cast<const void*>(_pFirst)));
+			const CSolution *pSecond = reinterpret_cast<const CSolution *>(const_cast<void*>(static_cast<const void*>(_pSecond)));
 			if (pFirst->m_SqrSum < pSecond->m_SqrSum) {
 				return -1;
 			} else if (pFirst->m_SqrSum > pSecond->m_SqrSum) {
@@ -248,24 +254,24 @@ private:
 		}
 	};
 
-	const static int NumHistory = 128;
+	static const int NumHistory{ 128 };
 
-	CHistoryEntry m_History[NumHistory];
+	std::array<CHistoryEntry, NumHistory> m_History;
 	int m_iHistory;
-	CSolution m_OldSolutions[2];
+	std::array<CSolution, 2U> m_OldSolutions;
 
 	CRandom31 m_Random;
 
-	double fp_GetSquareSum(double _ScansPerSecond, double _ScanLines) {
-		double SquareSum = 0;
-		int nHistory = std::min(m_nHistory, NumHistory);
-		int iHistory = m_iHistory - nHistory;
+	[[nodiscard]] double fp_GetSquareSum(const double _ScansPerSecond, const double _ScanLines) {
+		double SquareSum{ 0 };
+		const int nHistory{ static_cast<int>(std::min(m_nHistory, NumHistory)) };
+		int iHistory{ static_cast<int>(m_iHistory - nHistory) };
 		if (iHistory < 0) {
 			iHistory += NumHistory;
 		}
-		for (int i = 1; i < nHistory; ++i) {
-			int iHistory0 = iHistory + i - 1;
-			int iHistory1 = iHistory + i;
+		for (int i{ 1 }; i < nHistory; ++i) {
+			int iHistory0{ static_cast<int>(iHistory + i - 1) };
+			int iHistory1{ static_cast<int>(iHistory + i) };
 			if (iHistory0 < 0) {
 				iHistory0 += NumHistory;
 			}
@@ -274,11 +280,11 @@ private:
 			ASSERT(m_History[iHistory0].m_Time != 0);
 			ASSERT(m_History[iHistory1].m_Time != 0);
 
-			double DeltaTime = (m_History[iHistory1].m_Time - m_History[iHistory0].m_Time)/10000000.0;
-			double PredictedScanLine = m_History[iHistory0].m_ScanLine + DeltaTime * _ScansPerSecond;
-			PredictedScanLine = fmod(PredictedScanLine, _ScanLines);
-			double Delta = (m_History[iHistory1].m_ScanLine - PredictedScanLine);
-			double DeltaSqr = Delta * Delta;
+			const double DeltaTime{ static_cast<double>((m_History[iHistory1].m_Time - m_History[iHistory0].m_Time)/10000000.0) };
+			double PredictedScanLine{ static_cast<double>(m_History[iHistory0].m_ScanLine + DeltaTime * _ScansPerSecond) };
+			PredictedScanLine = std::fmod(PredictedScanLine, _ScanLines);
+			const double Delta{ static_cast<double>((m_History[iHistory1].m_ScanLine - PredictedScanLine)) };
+			const double DeltaSqr{ static_cast<double>(Delta * Delta) };
 			SquareSum += DeltaSqr;
 		}
 		return SquareSum;
@@ -287,57 +293,57 @@ private:
 	int m_nHistory;
 public:
 
-	CVSyncEstimation() {
+	explicit CVSyncEstimation() {
 		m_iHistory = 0;
 		m_nHistory = 0;
 	}
 
-	void f_AddSample(int _ScanLine, LONGLONG _Time) {
+	void f_AddSample(const int _ScanLine, const LONGLONG _Time) {
 		m_History[m_iHistory].m_ScanLine = _ScanLine;
 		m_History[m_iHistory].m_Time = _Time;
 		++m_nHistory;
 		m_iHistory = (m_iHistory + 1) % NumHistory;
 	}
 
-	void f_GetEstimation(double &_RefreshRate, int &_ScanLines, int _ScreenSizeY, int _WindowsRefreshRate) {
+	void f_GetEstimation(double &_RefreshRate, int &_ScanLines, const int _ScreenSizeY, const int _WindowsRefreshRate) {
 		_RefreshRate = 0;
 		_ScanLines = 0;
 
-		int iHistory = m_iHistory;
+		const int iHistory{ static_cast<int>(m_iHistory) };
 		// We have a full history
 		if (m_nHistory > 10) {
-			for (int l = 0; l < 5; ++l) {
-				const int nSol = 3+5+5+3;
-				CSolution Solutions[nSol];
+			for (int l{ 0 }; l < 5; ++l) {
+				constexpr std::size_t nSol{ static_cast<std::size_t>(3U + 5U + 5U + 3U) };
+				std::array<CSolution, nSol> Solutions;
 
 				Solutions[0] = m_OldSolutions[0];
 				Solutions[1] = m_OldSolutions[1];
 				Solutions[2].m_ScanLines = _ScreenSizeY;
 				Solutions[2].m_ScanLinesPerSecond = _ScreenSizeY * _WindowsRefreshRate;
 
-				int iStart = 3;
-				for (int i = iStart; i < iStart + 5; ++i) {
+				int iStart{ 3 };
+				for (int i{ static_cast<int>(iStart) }; i < iStart + 5; ++i) {
 					Solutions[0].f_SpawnInto(Solutions[i], m_Random, _ScreenSizeY);
 				}
 				iStart += 5;
-				for (int i = iStart; i < iStart + 5; ++i) {
+				for (int i{ static_cast<int>(iStart) }; i < iStart + 5; ++i) {
 					Solutions[1].f_SpawnInto(Solutions[i], m_Random, _ScreenSizeY);
 				}
 				iStart += 5;
-				for (int i = iStart; i < iStart + 3; ++i) {
+				for (int i{ static_cast<int>(iStart) }; i < iStart + 3; ++i) {
 					Solutions[2].f_SpawnInto(Solutions[i], m_Random, _ScreenSizeY);
 				}
 
-				int Start = 2;
+				int Start{ 2 };
 				if (l == 0) {
 					Start = 0;
 				}
-				for (int i = Start; i < nSol; ++i) {
+				for (int i{ static_cast<int>(Start) }; i < nSol; ++i) {
 					Solutions[i].m_SqrSum = fp_GetSquareSum(Solutions[i].m_ScanLinesPerSecond, Solutions[i].m_ScanLines);
 				}
 
-				qsort(Solutions, nSol, sizeof(Solutions[0]), &CSolution::fs_Compare);
-				for (int i = 0; i < 2; ++i) {
+				std::qsort(Solutions.data(), nSol, sizeof(Solutions[0]), &CSolution::fs_Compare);
+				for (int i{ 0 }; i < 2; ++i) {
 					m_OldSolutions[i] = Solutions[i];
 				}
 			}
@@ -352,15 +358,14 @@ public:
 };
 #endif
 
-HANDLE CDX9AllocatorPresenter::LockD3DDevice()
-{
+[[nodiscard]] HANDLE CDX9AllocatorPresenter::LockD3DDevice() {
 	if (m_pDevice9Ex) {
-		_RTL_CRITICAL_SECTION *pCritSec = (_RTL_CRITICAL_SECTION *)((size_t)m_pDevice9Ex.p + sizeof(size_t));
+		_RTL_CRITICAL_SECTION *pCritSec = reinterpret_cast<_RTL_CRITICAL_SECTION *>((reinterpret_cast<std::size_t>(m_pDevice9Ex.p) + sizeof(std::size_t)));
 
 		if (!IsBadReadPtr(pCritSec, sizeof(*pCritSec)) && !IsBadWritePtr(pCritSec, sizeof(*pCritSec))
-			&& !IsBadReadPtr(pCritSec->DebugInfo, sizeof(*(pCritSec->DebugInfo))) && !IsBadWritePtr(pCritSec->DebugInfo, sizeof(*(pCritSec->DebugInfo)))) {
+			&& (!IsBadReadPtr(pCritSec->DebugInfo, sizeof(*(pCritSec->DebugInfo)))) && (!IsBadWritePtr(pCritSec->DebugInfo, sizeof(*(pCritSec->DebugInfo))))) {
 			if (pCritSec->DebugInfo->CriticalSection == pCritSec) {
-				EnterCriticalSection(pCritSec);
+				::EnterCriticalSection(pCritSec);
 				return pCritSec->OwningThread;
 			}
 		}
@@ -368,26 +373,24 @@ HANDLE CDX9AllocatorPresenter::LockD3DDevice()
 	return nullptr;
 }
 
-void CDX9AllocatorPresenter::UnlockD3DDevice(HANDLE& lockOwner)
-{
+void CDX9AllocatorPresenter::UnlockD3DDevice(HANDLE& lockOwner) {
 	if (m_pDevice9Ex) {
-		_RTL_CRITICAL_SECTION *pCritSec = (_RTL_CRITICAL_SECTION *)((size_t)m_pDevice9Ex.p + sizeof(size_t));
+		_RTL_CRITICAL_SECTION *pCritSec = reinterpret_cast<_RTL_CRITICAL_SECTION *>((reinterpret_cast<std::size_t>(m_pDevice9Ex.p) + sizeof(std::size_t)));
 
 		if (!IsBadReadPtr(pCritSec, sizeof(*pCritSec)) && !IsBadWritePtr(pCritSec, sizeof(*pCritSec))
-			&& !IsBadReadPtr(pCritSec->DebugInfo, sizeof(*(pCritSec->DebugInfo))) && !IsBadWritePtr(pCritSec->DebugInfo, sizeof(*(pCritSec->DebugInfo)))) {
-			if (pCritSec->DebugInfo->CriticalSection == pCritSec && pCritSec->OwningThread == lockOwner) {
-				LeaveCriticalSection(pCritSec);
+			&& (!IsBadReadPtr(pCritSec->DebugInfo, sizeof(*(pCritSec->DebugInfo)))) && (!IsBadWritePtr(pCritSec->DebugInfo, sizeof(*(pCritSec->DebugInfo))))) {
+			if ((pCritSec->DebugInfo->CriticalSection == pCritSec) && (pCritSec->OwningThread == lockOwner)) {
+				::LeaveCriticalSection(pCritSec);
 			}
 		}
 	}
 }
 
-static void GetMaxResolution(IDirect3D9Ex* pD3DEx, CSize& size)
-{
-	UINT cx = 0;
-	UINT cy = 0;
-	for (UINT adp = 0, num_adp = pD3DEx->GetAdapterCount(); adp < num_adp; ++adp) {
-		D3DDISPLAYMODE d3ddm = { sizeof(d3ddm) };
+static void GetMaxResolution(IDirect3D9Ex* const pD3DEx, CSize& size){
+	UINT cx{ 0U };
+	UINT cy{ 0U };
+	for (UINT adp{ 0U }, num_adp{ pD3DEx->GetAdapterCount() }; adp < num_adp; ++adp) {
+		D3DDISPLAYMODE d3ddm { sizeof(d3ddm) };
 		if (SUCCEEDED(pD3DEx->GetAdapterDisplayMode(adp, &d3ddm))) {
 			cx = std::max(cx, d3ddm.Width);
 			cy = std::max(cy, d3ddm.Height);
@@ -397,8 +400,7 @@ static void GetMaxResolution(IDirect3D9Ex* pD3DEx, CSize& size)
 	size.SetSize(cx, cy);
 }
 
-HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
-{
+[[nodiscard]] HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error) {
 	DLog(L"CDX9AllocatorPresenter::CreateDevice()");
 
 	// extern variable
@@ -406,17 +408,17 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 
 	CAutoLock lock(&m_RenderLock);
 
-	ZeroMemory(m_DetectedFrameTimeHistory, sizeof(m_DetectedFrameTimeHistory));
-	ZeroMemory(m_DetectedFrameTimeHistoryHistory, sizeof(m_DetectedFrameTimeHistoryHistory));
+	m_DetectedFrameTimeHistory.fill(0);
+	m_DetectedFrameTimeHistoryHistory.fill(0.0);
 
-	ZeroMemory(m_ldDetectedRefreshRateList, sizeof(m_ldDetectedRefreshRateList));
-	ZeroMemory(m_ldDetectedScanlineRateList, sizeof(m_ldDetectedScanlineRateList));
+	m_ldDetectedRefreshRateList.fill(0.0);
+	m_ldDetectedScanlineRateList.fill(0.0);
 
-	ZeroMemory(m_Jitters, sizeof(m_Jitters));
-	ZeroMemory(m_llSyncOffsets, sizeof(m_llSyncOffsets));
+	m_Jitters.fill(0);
+	m_llSyncOffsets.fill(0);
 
-	ZeroMemory(m_TimeChangeHistory, sizeof(m_TimeChangeHistory));
-	ZeroMemory(m_ClockChangeHistory, sizeof(m_ClockChangeHistory));
+	m_TimeChangeHistory.fill(0.0);
+	m_ClockChangeHistory.fill(0.0);
 
 	m_DetectedFrameRate				= 0.0;
 	m_DetectedFrameTime				= 0.0;
@@ -479,7 +481,7 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 
 	m_bAlphaBitmapEnable = false;
 	m_pAlphaBitmapTexture.Release();
-	ZeroMemory(&m_AlphaBitmapParams, sizeof(m_AlphaBitmapParams));
+	std::memset(&m_AlphaBitmapParams, 0, sizeof(m_AlphaBitmapParams));
 
 	CleanupRenderingEngine();
 
@@ -490,8 +492,8 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 
 	m_AdapterCount = m_pD3D9Ex->GetAdapterCount();
 
-	UINT currentAdapter = GetAdapter(m_pD3D9Ex);
-	bool bTryToReset = (currentAdapter == m_CurrentAdapter);
+	const UINT currentAdapter{ static_cast<UINT>(GetAdapter(m_pD3D9Ex)) };
+	bool bTryToReset{ static_cast<bool>((currentAdapter == m_CurrentAdapter)) };
 
 	if (m_bNeedCreateWindow || !bTryToReset) {
 		m_bNeedCreateWindow = false;
@@ -532,7 +534,7 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 		m_GPUUsage.Init(m_D3D9DeviceName, m_D3D9Device);
 	}
 
-	HRESULT hr = S_OK;
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 	m_bCompositionEnabled = FALSE;
 	DwmIsCompositionEnabled(&m_bCompositionEnabled);
@@ -549,7 +551,7 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 		}
 		[[fallthrough]];
 	case D3DFMT_A2R10G10B10: {
-		bool b10bitSupport = SUCCEEDED(m_pD3D9Ex->CheckDeviceFormat(m_CurrentAdapter, D3DDEVTYPE_HAL, D3DFMT_X8R8G8B8, D3DUSAGE_QUERY_FILTER, D3DRTYPE_TEXTURE, D3DFMT_A2R10G10B10));
+		const bool b10bitSupport{ static_cast<bool>(SUCCEEDED(m_pD3D9Ex->CheckDeviceFormat(m_CurrentAdapter, D3DDEVTYPE_HAL, D3DFMT_X8R8G8B8, D3DUSAGE_QUERY_FILTER, D3DRTYPE_TEXTURE, D3DFMT_A2R10G10B10))) };
 		if (b10bitSupport) {
 			m_SurfaceFmt = D3DFMT_A2R10G10B10;
 			break;
@@ -560,7 +562,7 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 		m_SurfaceFmt = D3DFMT_X8R8G8B8;
 	}
 
-	D3DDISPLAYMODEEX d3ddmEx = { sizeof(d3ddmEx) };
+	D3DDISPLAYMODEEX d3ddmEx { sizeof(d3ddmEx) };
 	m_pD3D9Ex->GetAdapterDisplayModeEx(m_CurrentAdapter, &d3ddmEx, nullptr);
 	m_ScreenSize.SetSize(d3ddmEx.Width, d3ddmEx.Height);
 
@@ -571,7 +573,7 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 		D3DHook::Hook(m_D3D9Device, d3ddmEx.RefreshRate);
 	}
 
-	bool b10BitOutput = m_ExtraSets.b10BitOutput;
+	bool b10BitOutput{ static_cast<bool>(m_ExtraSets.b10BitOutput) };
 
 	// set the display settings from D3DDISPLAYMODEEX
 	m_MonitorName.Empty();
@@ -581,21 +583,21 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 	m_dRefreshRate = d3ddmEx.RefreshRate;
 
 	{ // get more accurate and expanded display parameters
-		int monitorBitsPerChannel = 0;
+		int monitorBitsPerChannel{ 0 };
 
-		HMONITOR hMonitor = MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST);
-		MONITORINFOEXW mi = { sizeof(mi) };
-		if (GetMonitorInfoW(hMonitor, (MONITORINFO*)&mi)) {
+		const HMONITOR hMonitor{ ::MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST) };
+		MONITORINFOEXW mi { sizeof(mi) };
+		if (::GetMonitorInfoW(hMonitor, reinterpret_cast<MONITORINFO*>(const_cast<void*>(static_cast<const void*>(&mi))))) {
 			m_rcMonitor = mi.rcMonitor;
 
-			DisplayConfig_t dc = {};
+			DisplayConfig_t dc{};
 			if (GetDisplayConfig(mi.szDevice, dc)) {
-				m_MonitorName = dc.monitorName;
+				m_MonitorName = dc.monitorName.data();
 				m_nMonitorHorRes = dc.width;
 				m_nMonitorVerRes = dc.height;
 
 				if (dc.refreshRate.Numerator && dc.refreshRate.Denominator) {
-					m_dRefreshRate = (double)dc.refreshRate.Numerator / (double)dc.refreshRate.Denominator;
+					m_dRefreshRate = static_cast<double>(dc.refreshRate.Numerator) / static_cast<double>(dc.refreshRate.Denominator);
 				}
 				monitorBitsPerChannel = dc.bitsPerChannel;
 			}
@@ -608,7 +610,7 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 		DLogIf(m_MonitorName.IsEmpty(), "    => ERROR: failed to get expanded display parameters!");
 	}
 
-	ZeroMemory(&m_d3dpp, sizeof(m_d3dpp));
+	std::memset(&m_d3dpp, 0, sizeof(m_d3dpp));
 
 	if (m_bIsFullscreen) {
 		if (b10BitOutput) {
@@ -631,7 +633,7 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 		m_d3dpp.BackBufferHeight = m_ScreenSize.cy;
 
 		if (!m_FocusThread) {
-			m_FocusThread = (CFocusThread*)AfxBeginThread(RUNTIME_CLASS(CFocusThread), 0, 0, 0);
+			m_FocusThread = reinterpret_cast<CFocusThread*>(const_cast<void*>(static_cast<const void*>(AfxBeginThread(RUNTIME_CLASS(CFocusThread), 0, 0, 0))));
 		}
 
 		d3ddmEx.Format = m_d3dpp.BackBufferFormat;
@@ -658,7 +660,7 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 	} else {
 		m_d3dpp.Windowed = TRUE;
 		m_d3dpp.hDeviceWindow = m_hWndVR ? m_hWndVR : m_hWnd;
-		if (m_ExtraSets.iPresentMode == 0 || m_bPreviewMode) {
+		if ((m_ExtraSets.iPresentMode == 0) || m_bPreviewMode) {
 			m_d3dpp.SwapEffect = D3DSWAPEFFECT_COPY;
 		}
 		else {
@@ -736,7 +738,7 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 #endif
 	}
 
-	m_MainThreadId = GetCurrentThreadId();
+	m_MainThreadId = ::GetCurrentThreadId();
 
 	// Initialize the rendering engine
 	InitRenderingEngine();
@@ -754,7 +756,7 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 	m_strBackbufferFmt = GetD3DFormatStr(m_BackbufferFmt);
 
 	if (!m_pDevice9ExRefresh) {
-		D3DPRESENT_PARAMETERS d3dpp = { 0 };
+		D3DPRESENT_PARAMETERS d3dpp { 0 };
 		d3dpp.Windowed = TRUE;
 		d3dpp.BackBufferWidth = 640;
 		d3dpp.BackBufferHeight = 480;
@@ -772,7 +774,7 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 
 	if (!bTryToReset) {
 		m_Font3D.InvalidateDeviceObjects();
-		HRESULT hr2 = m_Font3D.InitDeviceObjects(m_pDevice9Ex);
+		[[maybe_unused]] const HRESULT hr2{ static_cast<HRESULT>(m_Font3D.InitDeviceObjects(m_pDevice9Ex)) };
 		DLogIf(FAILED(hr2), L"m_Font3D initialization failed with error %s", HR2Str(hr2));
 		m_bFont3DUpdate = true;
 
@@ -782,16 +784,14 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 	return S_OK;
 }
 
-HRESULT CDX9AllocatorPresenter::AllocSurfaces()
-{
+[[nodiscard]] HRESULT CDX9AllocatorPresenter::AllocSurfaces() {
 	CAutoLock cAutoLock(this);
 	CAutoLock cRenderLock(&m_RenderLock);
 
 	return CreateVideoSurfaces();
 }
 
-HRESULT CDX9AllocatorPresenter::ResetD3D9Device()
-{
+[[nodiscard]] HRESULT CDX9AllocatorPresenter::ResetD3D9Device() {
 	DLog(L"CDX9AllocatorPresenter::ResetD3D9Device()");
 
 	CAutoLock cRenderLock(&m_RenderLock);
@@ -799,15 +799,15 @@ HRESULT CDX9AllocatorPresenter::ResetD3D9Device()
 	CSize backBufferSize;
 	GetMaxResolution(m_pD3D9Ex, backBufferSize);
 
-	D3DDISPLAYMODEEX d3ddmEx = { sizeof(d3ddmEx) };
+	D3DDISPLAYMODEEX d3ddmEx { sizeof(d3ddmEx) };
 	m_pD3D9Ex->GetAdapterDisplayModeEx(m_CurrentAdapter, &d3ddmEx, nullptr);
 
-	if (m_ScreenSize.cx != d3ddmEx.Width || m_ScreenSize.cy != d3ddmEx.Height) {
+	if ((m_ScreenSize.cx != d3ddmEx.Width) || (m_ScreenSize.cy != d3ddmEx.Height)) {
 		m_ScreenSize.SetSize(d3ddmEx.Width, d3ddmEx.Height);
 		FreeScreenTextures();
 	}
 
-	HRESULT hr = E_FAIL;
+	HRESULT hr{ static_cast<HRESULT>(E_FAIL) };
 
 	if (m_bIsFullscreen) {
 		d3ddmEx.Format = m_d3dpp.BackBufferFormat;
@@ -839,8 +839,7 @@ HRESULT CDX9AllocatorPresenter::ResetD3D9Device()
 	return hr;
 }
 
-HRESULT CDX9AllocatorPresenter::InitializeISR(CString& _Error, const CSize& desktopSize)
-{
+[[nodiscard]] HRESULT CDX9AllocatorPresenter::InitializeISR(CString& _Error, const CSize& desktopSize) {
 	CComPtr<ISubPicProvider> pSubPicProvider;
 	if (m_pSubPicQueue) {
 		m_pSubPicQueue->GetSubPicProvider(&pSubPicProvider);
@@ -858,12 +857,12 @@ HRESULT CDX9AllocatorPresenter::InitializeISR(CString& _Error, const CSize& desk
 		return E_FAIL;
 	}
 
-	HRESULT hr = S_OK;
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 	if (!m_pSubPicQueue) {
 		CAutoLock cAutoLock(this);
 		m_pSubPicQueue = m_SubpicSets.nCount > 0
-						 ? (ISubPicQueue*)DNew CSubPicQueue(m_SubpicSets.nCount, !m_SubpicSets.bAnimationWhenBuffering, m_SubpicSets.bAllowDrop, m_pSubPicAllocator, &hr)
-						 : (ISubPicQueue*)DNew CSubPicQueueNoThread(!m_SubpicSets.bAnimationWhenBuffering, m_pSubPicAllocator, &hr);
+						 ? reinterpret_cast<ISubPicQueue*>(const_cast<void*>(static_cast<const void*>(DNew CSubPicQueue(m_SubpicSets.nCount, !m_SubpicSets.bAnimationWhenBuffering, m_SubpicSets.bAllowDrop, m_pSubPicAllocator, &hr))))
+						 : reinterpret_cast<ISubPicQueue*>(const_cast<void*>(static_cast<const void*>(DNew CSubPicQueueNoThread(!m_SubpicSets.bAnimationWhenBuffering, m_pSubPicAllocator, &hr))));
 	} else {
 		m_pSubPicQueue->Invalidate();
 	}
@@ -880,17 +879,15 @@ HRESULT CDX9AllocatorPresenter::InitializeISR(CString& _Error, const CSize& desk
 	return hr;
 }
 
-void CDX9AllocatorPresenter::DeleteSurfaces()
-{
+void CDX9AllocatorPresenter::DeleteSurfaces() {
 	CAutoLock cAutoLock(this);
 	CAutoLock cRenderLock(&m_RenderLock);
 
 	FreeVideoSurfaces();
 }
 
-UINT CDX9AllocatorPresenter::GetAdapter(IDirect3D9* pD3D)
-{
-	if (m_hWnd == nullptr || pD3D == nullptr) {
+[[nodiscard]] UINT CDX9AllocatorPresenter::GetAdapter(IDirect3D9* const pD3D) {
+	if ((m_hWnd == nullptr) || (pD3D == nullptr)) {
 		return D3DADAPTER_DEFAULT;
 	}
 
@@ -898,13 +895,13 @@ UINT CDX9AllocatorPresenter::GetAdapter(IDirect3D9* pD3D)
 	m_D3D9DeviceName.Empty();
 	m_D3D9VendorId = 0;
 
-	if (pD3D->GetAdapterCount() > 1 && m_ExtraSets.sD3DRenderDevice.GetLength() > 0) {
-		WCHAR strGUID[50] = { 0 };
+	if ((pD3D->GetAdapterCount() > 1) && (m_ExtraSets.sD3DRenderDevice.GetLength() > 0)) {
+		std::array<WCHAR, 50U> strGUID{};
 		D3DADAPTER_IDENTIFIER9 adapterIdentifier;
 
-		for (UINT adp = 0, num_adp = pD3D->GetAdapterCount(); adp < num_adp; ++adp) {
+		for (UINT adp{ 0U }, num_adp{ pD3D->GetAdapterCount() }; adp < num_adp; ++adp) {
 			if (pD3D->GetAdapterIdentifier(adp, 0, &adapterIdentifier) == S_OK) {
-				if ((::StringFromGUID2(adapterIdentifier.DeviceIdentifier, strGUID, 50) > 0) && (m_ExtraSets.sD3DRenderDevice == strGUID)) {
+				if ((::StringFromGUID2(adapterIdentifier.DeviceIdentifier, strGUID.data(), 50) > 0) && (m_ExtraSets.sD3DRenderDevice == strGUID.data())) {
 					m_D3D9Device     = adapterIdentifier.Description;
 					m_D3D9DeviceName = adapterIdentifier.DeviceName;
 					m_D3D9VendorId   = adapterIdentifier.VendorId;
@@ -918,13 +915,13 @@ UINT CDX9AllocatorPresenter::GetAdapter(IDirect3D9* pD3D)
 		}
 	}
 
-	HMONITOR hMonitor = MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST);
+	const HMONITOR hMonitor{ ::MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST) };
 	if (hMonitor == nullptr) {
 		return D3DADAPTER_DEFAULT;
 	}
 
-	for (UINT adp = 0, num_adp = pD3D->GetAdapterCount(); adp < num_adp; ++adp) {
-		HMONITOR hAdpMon = pD3D->GetAdapterMonitor(adp);
+	for (UINT adp{ 0U }, num_adp{ pD3D->GetAdapterCount() }; adp < num_adp; ++adp) {
+		const HMONITOR hAdpMon{ pD3D->GetAdapterMonitor(adp) };
 		if (hAdpMon == hMonitor) {
 			D3DADAPTER_IDENTIFIER9 adapterIdentifier;
 			if (pD3D->GetAdapterIdentifier(adp, 0, &adapterIdentifier) == S_OK) {
@@ -942,8 +939,7 @@ UINT CDX9AllocatorPresenter::GetAdapter(IDirect3D9* pD3D)
 	return D3DADAPTER_DEFAULT;
 }
 
-DWORD CDX9AllocatorPresenter::GetVertexProcessing()
-{
+[[nodiscard]] DWORD CDX9AllocatorPresenter::GetVertexProcessing() const {
 	HRESULT hr;
 	D3DCAPS9 caps;
 
@@ -952,8 +948,8 @@ DWORD CDX9AllocatorPresenter::GetVertexProcessing()
 		return D3DCREATE_SOFTWARE_VERTEXPROCESSING;
 	}
 
-	if ((caps.DevCaps & D3DDEVCAPS_HWTRANSFORMANDLIGHT) == 0 ||
-			caps.VertexShaderVersion < D3DVS_VERSION(2, 0)) {
+	if (((caps.DevCaps & D3DDEVCAPS_HWTRANSFORMANDLIGHT) == 0) ||
+			(caps.VertexShaderVersion < D3DVS_VERSION(2, 0))) {
 		return D3DCREATE_SOFTWARE_VERTEXPROCESSING;
 	}
 
@@ -962,55 +958,53 @@ DWORD CDX9AllocatorPresenter::GetVertexProcessing()
 
 // IAllocatorPresenter
 
-void CDX9AllocatorPresenter::CalculateJitter(LONGLONG PerfCounter)
-{
+void CDX9AllocatorPresenter::CalculateJitter(const LONGLONG PerfCounter) {
 	// Calculate the jitter!
-	LONGLONG curJitter = PerfCounter - m_llLastPerf;
-	if (llabs(curJitter) <= (INT_MAX / NB_JITTER)) { // filter out very large jetter values
+	const LONGLONG curJitter{ static_cast<LONGLONG>(PerfCounter - m_llLastPerf) };
+	if (std::llabs(curJitter) <= (INT_MAX / NB_JITTER)) { // filter out very large jetter values
 		m_nNextJitter = (m_nNextJitter + 1) % NB_JITTER;
-		m_Jitters[m_nNextJitter] = (int)curJitter;
+		m_Jitters[m_nNextJitter] = static_cast<int>(curJitter);
 
 		m_MaxJitter = MINLONG64;
 		m_MinJitter = MAXLONG64;
 
 		// Calculate the real FPS
-		int JitterSum = 0;
-		int OneSecSum = 0;
-		int OneSecCount = 0;
-		for (unsigned i = 0; i < NB_JITTER; i++) {
+		int JitterSum{ 0 };
+		int OneSecSum{ 0 };
+		int OneSecCount{ 0 };
+		for (unsigned i{ 0U }; i < NB_JITTER; ++i) {
 			JitterSum += m_Jitters[i];
 			if (OneSecSum < 10000000) {
-				unsigned index = (NB_JITTER + m_nNextJitter - i) % NB_JITTER;
+				const unsigned index{ static_cast<unsigned>((NB_JITTER + m_nNextJitter - i) % NB_JITTER) };
 				OneSecSum += m_Jitters[index];
-				OneSecCount++;
+				++OneSecCount;
 			}
 		}
 
-		int FrameTimeMean = JitterSum / NB_JITTER;
-		__int64 DeviationSum = 0;
+		const int FrameTimeMean{ static_cast<int>(JitterSum / NB_JITTER) };
+		__int64 DeviationSum{ 0 };
 		for (const auto& jitter : m_Jitters) {
-			int Deviation = jitter - FrameTimeMean;
-			DeviationSum += (__int64)Deviation * Deviation;
-			if (m_MaxJitter < Deviation) m_MaxJitter = Deviation;
-			if (m_MinJitter > Deviation) m_MinJitter = Deviation;
+			const int Deviation{ static_cast<int>(jitter - FrameTimeMean) };
+			DeviationSum += static_cast<__int64>(Deviation) * Deviation;
+			if (m_MaxJitter < Deviation) { m_MaxJitter = Deviation; }
+			if (m_MinJitter > Deviation) { m_MinJitter = Deviation; }
 		}
 
 		m_iJitterMean = FrameTimeMean;
-		m_fJitterStdDev = sqrt(DeviationSum / NB_JITTER);
+		m_fJitterStdDev = std::sqrt(DeviationSum / NB_JITTER);
 		m_fAvrFps = 10000000.0 * OneSecCount / OneSecSum;
 	}
 
 	m_llLastPerf = PerfCounter;
 }
 
-bool CDX9AllocatorPresenter::GetVBlank(int &_ScanLine, int &_bInVBlank, bool _bMeasureTime)
-{
-	LONGLONG llPerf = 0;
+[[nodiscard]] bool CDX9AllocatorPresenter::GetVBlank(int &_ScanLine, int &_bInVBlank, const bool _bMeasureTime) {
+	LONGLONG llPerf{ 0 };
 	if (_bMeasureTime) {
 		llPerf = GetPerfCounter();
 	}
 
-	int ScanLine = 0;
+	int ScanLine{ 0 };
 	_ScanLine = 0;
 	_bInVBlank = 0;
 	D3DRASTER_STATUS RasterStatus;
@@ -1022,7 +1016,7 @@ bool CDX9AllocatorPresenter::GetVBlank(int &_ScanLine, int &_bInVBlank, bool _bM
 
 	if (_bMeasureTime) {
 		m_VBlankMax = std::max(m_VBlankMax, ScanLine);
-		if (ScanLine != 0 && !_bInVBlank) {
+		if ((ScanLine != 0) && !_bInVBlank) {
 			m_VBlankMinCalc = std::min(m_VBlankMinCalc, ScanLine);
 		}
 		m_VBlankMin = m_VBlankMax - m_ScreenSize.cy;
@@ -1036,7 +1030,7 @@ bool CDX9AllocatorPresenter::GetVBlank(int &_ScanLine, int &_bInVBlank, bool _bM
 	}
 
 	if (_bMeasureTime) {
-		LONGLONG Time = GetPerfCounter() - llPerf;
+		const LONGLONG Time{ static_cast<LONGLONG>(GetPerfCounter() - llPerf) };
 		if (Time > 5000000) { // 0.5 sec
 			DLog(L"GetVBlank too long (%f sec)", Time / 10000000.0);
 		}
@@ -1046,15 +1040,14 @@ bool CDX9AllocatorPresenter::GetVBlank(int &_ScanLine, int &_bInVBlank, bool _bM
 	return true;
 }
 
-bool CDX9AllocatorPresenter::WaitForVBlankRange(int &_RasterStart, int _RasterSize, bool _bWaitIfInside, bool _bNeedAccurate, bool _bMeasure, HANDLE& lockOwner)
-{
+[[nodiscard]] bool CDX9AllocatorPresenter::WaitForVBlankRange(int &_RasterStart, const int _RasterSize, const bool _bWaitIfInside, const bool _bNeedAccurate, const bool _bMeasure, HANDLE& lockOwner) {
 	if (_bMeasure) {
 		m_RasterStatusWaitTimeMaxCalc = 0;
 	}
-	bool bWaited = false;
-	int ScanLine = 0;
-	int InVBlank = 0;
-	LONGLONG llPerf = 0;
+	bool bWaited{ false };
+	int ScanLine{ 0 };
+	int InVBlank{ 0 };
+	LONGLONG llPerf{ 0 };
 	if (_bMeasure) {
 		llPerf = GetPerfCounter();
 	}
@@ -1063,112 +1056,112 @@ bool CDX9AllocatorPresenter::WaitForVBlankRange(int &_RasterStart, int _RasterSi
 		m_VBlankStartWait = ScanLine;
 	}
 
-	static bool bOneWait = true;
+	static bool bOneWait{ true };
 	if (bOneWait && _bMeasure) {
 		bOneWait = false;
 		// If we are already in the wanted interval we need to wait until we aren't, this improves sync when for example you are playing 23.976 Hz material on a 24 Hz refresh rate
-		int nInVBlank = 0;
-		for (int i = 0; i < 50; i++) { // to prevent infinite loop
+		int nInVBlank{ 0 };
+		for (int i{ 0 }; i < 50; ++i) { // to prevent infinite loop
 			if (!GetVBlank(ScanLine, InVBlank, _bMeasure)) {
 				break;
 			}
 
-			if (InVBlank && nInVBlank == 0) {
+			if (InVBlank && (nInVBlank == 0)) {
 				nInVBlank = 1;
-			} else if (!InVBlank && nInVBlank == 1) {
+			} else if (!InVBlank && (nInVBlank == 1)) {
 				nInVBlank = 2;
-			} else if (InVBlank && nInVBlank == 2) {
+			} else if (InVBlank && (nInVBlank == 2)) {
 				nInVBlank = 3;
-			} else if (!InVBlank && nInVBlank == 3) {
+			} else if (!InVBlank && (nInVBlank == 3)) {
 				break;
 			}
 		}
 	}
 	if (_bWaitIfInside) {
-		int ScanLineDiff = long(ScanLine) - _RasterStart;
+		int ScanLineDiff{ static_cast<int>(static_cast<long>(ScanLine) - _RasterStart) };
 		if (ScanLineDiff > m_ScreenSize.cy / 2) {
 			ScanLineDiff -= m_ScreenSize.cy;
 		} else if (ScanLineDiff < -m_ScreenSize.cy / 2) {
 			ScanLineDiff += m_ScreenSize.cy;
 		}
 
-		if (ScanLineDiff >= 0 && ScanLineDiff <= _RasterSize) {
+		if ((ScanLineDiff >= 0) && (ScanLineDiff <= _RasterSize)) {
 			bWaited = true;
 			// If we are already in the wanted interval we need to wait until we aren't, this improves sync when for example you are playing 23.976 Hz material on a 24 Hz refresh rate
-			int LastLineDiff = ScanLineDiff;
-			for (int i = 0; i < 50; i++) { // to prevent infinite loop
+			int LastLineDiff{ static_cast<int>(ScanLineDiff) };
+			for (int i{ 0 }; i < 50; ++i) { // to prevent infinite loop
 				if (!GetVBlank(ScanLine, InVBlank, _bMeasure)) {
 					break;
 				}
-				int ScanLineDiff = long(ScanLine) - _RasterStart;
+				int ScanLineDiff{ static_cast<int>(static_cast<long>(ScanLine) - _RasterStart) };
 				if (ScanLineDiff > m_ScreenSize.cy / 2) {
 					ScanLineDiff -= m_ScreenSize.cy;
 				} else if (ScanLineDiff < -m_ScreenSize.cy / 2) {
 					ScanLineDiff += m_ScreenSize.cy;
 				}
-				if (!(ScanLineDiff >= 0 && ScanLineDiff <= _RasterSize) || (LastLineDiff < 0 && ScanLineDiff > 0)) {
+				if ((!((ScanLineDiff >= 0) && (ScanLineDiff <= _RasterSize))) || ((LastLineDiff < 0) && (ScanLineDiff > 0))) {
 					break;
 				}
 				LastLineDiff = ScanLineDiff;
-				Sleep(1); // Just sleep
+				::Sleep(1); // Just sleep
 			}
 		}
 	}
-	double RefreshRate = GetRefreshRate();
-	LONG ScanLines = GetScanLines();
-	int MinRange = std::clamp(long(0.0015 * double(ScanLines) * RefreshRate + 0.5), 5L, ScanLines/3); // 1.5 ms or max 33 % of Time
-	int NoSleepStart = _RasterStart - MinRange;
-	int NoSleepRange = MinRange;
+	const double RefreshRate{ static_cast<double>(GetRefreshRate()) };
+	const LONG ScanLines{ static_cast<LONG>(GetScanLines()) };
+	const int MinRange{ static_cast<int>(std::clamp(static_cast<long>(0.0015 * static_cast<double>(ScanLines) * RefreshRate + 0.5), 5L, ScanLines/3)) }; // 1.5 ms or max 33 % of Time
+	int NoSleepStart{ static_cast<int>(_RasterStart - MinRange) };
+	const int NoSleepRange{ static_cast<int>(MinRange) };
 	if (NoSleepStart < 0) {
 		NoSleepStart += m_ScreenSize.cy;
 	}
 
-	int MinRange2 = std::clamp(long(0.0050 * double(ScanLines) * RefreshRate + 0.5), 5L, ScanLines/3); // 5 ms or max 33 % of Time
-	int D3DDevLockStart = _RasterStart - MinRange2;
-	int D3DDevLockRange = MinRange2;
+	const int MinRange2{ static_cast<int>(std::clamp(static_cast<long>(0.0050 * static_cast<double>(ScanLines) * RefreshRate + 0.5), 5L, ScanLines/3)) }; // 5 ms or max 33 % of Time
+	int D3DDevLockStart{ static_cast<int>(_RasterStart - MinRange2) };
+	const int D3DDevLockRange{ static_cast<int>(MinRange2) };
 	if (D3DDevLockStart < 0) {
 		D3DDevLockStart += m_ScreenSize.cy;
 	}
 
-	int ScanLineDiff = ScanLine - _RasterStart;
+	int ScanLineDiff{ static_cast<int>(ScanLine - _RasterStart) };
 	if (ScanLineDiff > m_ScreenSize.cy / 2) {
 		ScanLineDiff -= m_ScreenSize.cy;
 	} else if (ScanLineDiff < -m_ScreenSize.cy / 2) {
 		ScanLineDiff += m_ScreenSize.cy;
 	}
-	int LastLineDiff = ScanLineDiff;
+	int LastLineDiff{ static_cast<int>(ScanLineDiff) };
 
 
-	int ScanLineDiffSleep = long(ScanLine) - NoSleepStart;
+	int ScanLineDiffSleep{ static_cast<int>(static_cast<long>(ScanLine) - NoSleepStart) };
 	if (ScanLineDiffSleep > m_ScreenSize.cy / 2) {
 		ScanLineDiffSleep -= m_ScreenSize.cy;
 	} else if (ScanLineDiffSleep < -m_ScreenSize.cy / 2) {
 		ScanLineDiffSleep += m_ScreenSize.cy;
 	}
-	int LastLineDiffSleep = ScanLineDiffSleep;
+	int LastLineDiffSleep{ static_cast<int>(ScanLineDiffSleep) };
 
 
-	int ScanLineDiffLock = long(ScanLine) - D3DDevLockStart;
+	int ScanLineDiffLock{ static_cast<int>(static_cast<long>(ScanLine) - D3DDevLockStart) };
 	if (ScanLineDiffLock > m_ScreenSize.cy / 2) {
 		ScanLineDiffLock -= m_ScreenSize.cy;
 	} else if (ScanLineDiffLock < -m_ScreenSize.cy / 2) {
 		ScanLineDiffLock += m_ScreenSize.cy;
 	}
-	int LastLineDiffLock = ScanLineDiffLock;
+	int LastLineDiffLock{ static_cast<int>(ScanLineDiffLock) };
 
-	LONGLONG llPerfLock = 0;
+	LONGLONG llPerfLock{ 0 };
 
-	for (int i = 0; i < 50; i++) { // to prevent infinite loop
+	for (int i{ 0 }; i < 50; ++i) { // to prevent infinite loop
 		if (!GetVBlank(ScanLine, InVBlank, _bMeasure)) {
 			break;
 		}
-		int ScanLineDiff = long(ScanLine) - _RasterStart;
+		int ScanLineDiff{ static_cast<int>(static_cast<long>(ScanLine) - _RasterStart) };
 		if (ScanLineDiff > m_ScreenSize.cy / 2) {
 			ScanLineDiff -= m_ScreenSize.cy;
 		} else if (ScanLineDiff < -m_ScreenSize.cy / 2) {
 			ScanLineDiff += m_ScreenSize.cy;
 		}
-		if ((ScanLineDiff >= 0 && ScanLineDiff <= _RasterSize) || (LastLineDiff < 0 && ScanLineDiff > 0)) {
+		if (((ScanLineDiff >= 0) && (ScanLineDiff <= _RasterSize)) || ((LastLineDiff < 0) && (ScanLineDiff > 0))) {
 			break;
 		}
 
@@ -1176,14 +1169,14 @@ bool CDX9AllocatorPresenter::WaitForVBlankRange(int &_RasterStart, int _RasterSi
 
 		bWaited = true;
 
-		int ScanLineDiffLock = long(ScanLine) - D3DDevLockStart;
+		int ScanLineDiffLock{ static_cast<int>(static_cast<long>(ScanLine) - D3DDevLockStart) };
 		if (ScanLineDiffLock > m_ScreenSize.cy / 2) {
 			ScanLineDiffLock -= m_ScreenSize.cy;
 		} else if (ScanLineDiffLock < -m_ScreenSize.cy / 2) {
 			ScanLineDiffLock += m_ScreenSize.cy;
 		}
 
-		if ((ScanLineDiffLock >= 0 && ScanLineDiffLock <= D3DDevLockRange) || (LastLineDiffLock < 0 && ScanLineDiffLock > 0)) {
+		if (((ScanLineDiffLock >= 0) && (ScanLineDiffLock <= D3DDevLockRange)) || ((LastLineDiffLock < 0) && (ScanLineDiffLock > 0))) {
 			if (!lockOwner && _bMeasure) {
 				llPerfLock = GetPerfCounter();
 				lockOwner = LockD3DDevice();
@@ -1192,16 +1185,16 @@ bool CDX9AllocatorPresenter::WaitForVBlankRange(int &_RasterStart, int _RasterSi
 		LastLineDiffLock = ScanLineDiffLock;
 
 
-		int ScanLineDiffSleep = long(ScanLine) - NoSleepStart;
+		int ScanLineDiffSleep{ static_cast<int>(static_cast<long>(ScanLine) - NoSleepStart) };
 		if (ScanLineDiffSleep > m_ScreenSize.cy / 2) {
 			ScanLineDiffSleep -= m_ScreenSize.cy;
 		} else if (ScanLineDiffSleep < -m_ScreenSize.cy / 2) {
 			ScanLineDiffSleep += m_ScreenSize.cy;
 		}
 
-		if (!((ScanLineDiffSleep >= 0 && ScanLineDiffSleep <= NoSleepRange) || (LastLineDiffSleep < 0 && ScanLineDiffSleep > 0)) || !_bNeedAccurate) {
+		if ((!(((ScanLineDiffSleep >= 0) && (ScanLineDiffSleep <= NoSleepRange)) || ((LastLineDiffSleep < 0) && (ScanLineDiffSleep > 0)))) || !_bNeedAccurate) {
 			//TRACE("%d\n", RasterStatus.ScanLine);
-			Sleep(1); // Don't sleep for the last 1.5 ms scan lines, so we get maximum precision
+			::Sleep(1); // Don't sleep for the last 1.5 ms scan lines, so we get maximum precision
 		}
 		LastLineDiffSleep = ScanLineDiffSleep;
 	}
@@ -1223,21 +1216,19 @@ bool CDX9AllocatorPresenter::WaitForVBlankRange(int &_RasterStart, int _RasterSi
 	return bWaited;
 }
 
-int CDX9AllocatorPresenter::GetVBlackPos()
-{
-	const int WaitRange = std::max(m_ScreenSize.cy / 40, 5L);
+[[nodiscard]] int CDX9AllocatorPresenter::GetVBlackPos() const {
+	const int WaitRange{ static_cast<int>(std::max(m_ScreenSize.cy / 40, 5L)) };
 	if (!m_bCompositionEnabled) {
-		const int MinRange = std::clamp(long(0.005 * double(m_ScreenSize.cy) * GetRefreshRate() + 0.5), 5L, m_ScreenSize.cy / 3); // 5  ms or max 33 % of Time
-		const int WaitFor = m_ScreenSize.cy - (MinRange + WaitRange);
+		const int MinRange{ static_cast<int>(std::clamp(static_cast<long>(0.005 * static_cast<double>(m_ScreenSize.cy) * GetRefreshRate() + 0.5), 5L, m_ScreenSize.cy / 3)) }; // 5  ms or max 33 % of Time
+		const int WaitFor{ static_cast<int>(m_ScreenSize.cy - (MinRange + WaitRange)) };
 		return WaitFor;
 	} else {
-		const int WaitFor = m_ScreenSize.cy / 2;
+		const int WaitFor{ static_cast<int>(m_ScreenSize.cy / 2) };
 		return WaitFor;
 	}
 }
 
-bool CDX9AllocatorPresenter::WaitForVBlank(bool &_Waited, HANDLE& lockOwner)
-{
+[[nodiscard]] bool CDX9AllocatorPresenter::WaitForVBlank(bool &_Waited, HANDLE& lockOwner) {
 	if (!m_ExtraSets.bVSyncInternal) {
 		_Waited = true;
 		m_VBlankWaitTime = 0;
@@ -1247,8 +1238,8 @@ bool CDX9AllocatorPresenter::WaitForVBlank(bool &_Waited, HANDLE& lockOwner)
 		return true;
 	}
 
-	const auto bCompositionEnabled = m_bCompositionEnabled;
-	int WaitFor = GetVBlackPos();
+	const auto bCompositionEnabled{ m_bCompositionEnabled };
+	int WaitFor{ static_cast<int>(GetVBlackPos()) };
 
 	if (!bCompositionEnabled) {
 		_Waited = WaitForVBlankRange(WaitFor, 0, false, true, true, lockOwner);
@@ -1260,8 +1251,7 @@ bool CDX9AllocatorPresenter::WaitForVBlank(bool &_Waited, HANDLE& lockOwner)
 	}
 }
 
-STDMETHODIMP CDX9AllocatorPresenter::DisableSubPicInitialization()
-{
+[[nodiscard]] STDMETHODIMP CDX9AllocatorPresenter::DisableSubPicInitialization() {
 	if (m_pDevice9Ex) {
 		// must be called before calling CreateRenderer
 		return E_ILLEGAL_METHOD_CALL;
@@ -1272,8 +1262,7 @@ STDMETHODIMP CDX9AllocatorPresenter::DisableSubPicInitialization()
 	return S_OK;
 }
 
-STDMETHODIMP CDX9AllocatorPresenter::EnablePreviewModeInitialization()
-{
+[[nodiscard]] STDMETHODIMP CDX9AllocatorPresenter::EnablePreviewModeInitialization() {
 	if (m_pDevice9Ex) {
 		// must be called before calling CreateRenderer
 		return E_ILLEGAL_METHOD_CALL;
@@ -1285,7 +1274,7 @@ STDMETHODIMP CDX9AllocatorPresenter::EnablePreviewModeInitialization()
 	return S_OK;
 }
 
-STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
+STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(const bool fAll)
 {
 	if (m_bPendingResetDevice) {
 		SendResetRequest();
@@ -1297,18 +1286,18 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 	}
 
 #if 0
-	if (TryEnterCriticalSection (&(CRITICAL_SECTION &)(*((CCritSec *)this)))) {
-		LeaveCriticalSection((&(CRITICAL_SECTION &)(*((CCritSec *)this))));
+	if (::TryEnterCriticalSection (&const_cast<CRITICAL_SECTION &>(reinterpret_cast<const CRITICAL_SECTION&>((*(reinterpret_cast<CCritSec *>(const_cast<void*>(static_cast<const void*>(this))))))))) {
+		::LeaveCriticalSection((&const_cast<CRITICAL_SECTION &>(reinterpret_cast<const CRITICAL_SECTION&>((*(reinterpret_cast<CCritSec *>(const_cast<void*>(static_cast<const void*>(this)))))))));
 	} else {
 		__debugbreak();
 	}
 #endif
 
-	LONGLONG StartPaint = GetPerfCounter();
+	const LONGLONG StartPaint{ static_cast<LONGLONG>(GetPerfCounter()) };
 	CAutoLock cRenderLock(&m_RenderLock);
 
-	if (m_windowRect.right <= m_windowRect.left || m_windowRect.bottom <= m_windowRect.top
-			|| m_nativeVideoSize.cx <= 0 || m_nativeVideoSize.cy <= 0) {
+	if ((m_windowRect.right <= m_windowRect.left) || (m_windowRect.bottom <= m_windowRect.top)
+			|| (m_nativeVideoSize.cx <= 0) || (m_nativeVideoSize.cy <= 0)) {
 		if (m_OrderedPaint) {
 			--m_OrderedPaint;
 		}
@@ -1316,8 +1305,8 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 		return false;
 	}
 
-	HRESULT hr = S_OK;
-	const bool bStereo3DTransform = (m_Stereo3DSets.iTransform != STEREO3D_AsIs && !m_bPreviewMode);
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
+	const bool bStereo3DTransform{ static_cast<bool>(((m_Stereo3DSets.iTransform != STEREO3D_AsIs) && !m_bPreviewMode)) };
 
 	m_pDevice9Ex->BeginScene();
 
@@ -1328,11 +1317,11 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 	m_pDevice9Ex->SetRenderTarget(0, pBackBuffer);
 	hr = m_pDevice9Ex->Clear(0, nullptr, D3DCLEAR_TARGET, 0, 1.0f, 0);
 
-	CRect rSrcVid(CPoint(0, 0), m_nativeVideoSize);
-	CRect rDstVid(m_videoRect);
+	CRect rSrcVid{CPoint{0, 0}, m_nativeVideoSize};
+	CRect rDstVid{m_videoRect};
 
-	CRect rSrcPri(CPoint(0, 0), m_windowRect.Size());
-	CRect rDstPri(m_windowRect);
+	CRect rSrcPri{CPoint{0, 0}, m_windowRect.Size()};
+	CRect rDstPri{m_windowRect};
 
 	// Render the current video frame
 	if (bStereo3DTransform) {
@@ -1347,11 +1336,11 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 	}
 
 	if (m_bAlphaBitmapEnable && m_pAlphaBitmapTexture) {
-		const int xOffsetInPixels = 4;
+		const int xOffsetInPixels{ 4 };
 
-		CRect rcDst(rSrcPri);
+		CRect rcDst{rSrcPri};
 		if (m_Stereo3DSets.iMode == SUBPIC_STEREO_SIDEBYSIDE) {
-			CRect rcTemp(rcDst);
+			CRect rcTemp{rcDst};
 			rcTemp.right -= rcTemp.Width() / 2;
 			rcTemp.OffsetRect(-xOffsetInPixels, 0);
 
@@ -1359,8 +1348,8 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 
 			rcDst.left += rcDst.Width() / 2;
 			rcTemp.OffsetRect(xOffsetInPixels * 2, 0);
-		} else if (m_Stereo3DSets.iMode == SUBPIC_STEREO_TOPANDBOTTOM || m_Stereo3DSets.iTransform == STEREO3D_HalfOverUnder_to_Interlace) {
-			CRect rcTemp(rcDst);
+		} else if ((m_Stereo3DSets.iMode == SUBPIC_STEREO_TOPANDBOTTOM) || (m_Stereo3DSets.iTransform == STEREO3D_HalfOverUnder_to_Interlace)) {
+			CRect rcTemp{rcDst};
 			rcTemp.bottom -= rcTemp.Height() / 2;
 			rcTemp.OffsetRect(-xOffsetInPixels, 0);
 
@@ -1383,9 +1372,9 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 
 	m_pDevice9Ex->EndScene();
 
-	bool bDoVSyncInPresent = !m_bCompositionEnabled || !m_ExtraSets.bVSyncInternal;
+	const bool bDoVSyncInPresent{ static_cast<bool>(!m_bCompositionEnabled || !m_ExtraSets.bVSyncInternal) };
 
-	LONGLONG PresentWaitTime = 0;
+	const LONGLONG PresentWaitTime{ 0 };
 
 	CComPtr<IDirect3DQuery9> pEventQuery;
 
@@ -1395,15 +1384,15 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 	}
 
 	if (m_ExtraSets.bFlushGPUBeforeVSync && pEventQuery) {
-		LONGLONG llPerf = GetPerfCounter();
+		const LONGLONG llPerf{ static_cast<LONGLONG>(GetPerfCounter()) };
 		BOOL Data;
 		//Sleep(5);
-		LONGLONG FlushStartTime = GetPerfCounter();
+		const LONGLONG FlushStartTime{ static_cast<LONGLONG>(GetPerfCounter()) };
 		while (S_FALSE == pEventQuery->GetData( &Data, sizeof(Data), D3DGETDATA_FLUSH )) {
 			if (!m_ExtraSets.bFlushGPUWait) {
 				break;
 			}
-			Sleep(1);
+			::Sleep(1);
 			if (GetPerfCounter() - FlushStartTime > 500000) {
 				break;    // timeout after 50 ms
 			}
@@ -1422,14 +1411,14 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 		expand_range(m_PaintTime, m_PaintTimeMin, m_PaintTimeMax);
 	}
 
-	bool bWaited = false;
-	HANDLE lockOwner = nullptr;
+	bool bWaited{ false };
+	HANDLE lockOwner{ nullptr };
 	if (fAll) {
 		// Only sync to refresh when redrawing all
-		bool bTest = WaitForVBlank(bWaited, lockOwner);
+		[[maybe_unused]] const bool bTest{ static_cast<bool>(WaitForVBlank(bWaited, lockOwner)) };
 		ASSERT(bTest == bDoVSyncInPresent);
 		if (!bDoVSyncInPresent) {
-			LONGLONG Time = GetPerfCounter();
+			const LONGLONG Time{ static_cast<LONGLONG>(GetPerfCounter()) };
 			OnVBlankFinished(fAll, Time);
 			if (m_OrderedPaint) {
 				CalculateJitter(Time);
@@ -1444,7 +1433,7 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 		CComPtr<IDirect3DQuery9> pEventQuery;
 		m_pDevice9Ex->CreateQuery(D3DQUERYTYPE_EVENT, &pEventQuery);
 
-		LONGLONG llPerf = GetPerfCounter();
+		const LONGLONG llPerf{ static_cast<LONGLONG>(GetPerfCounter()) };
 		if (m_d3dpp.SwapEffect == D3DSWAPEFFECT_COPY) {
 			hr = m_pDevice9Ex->PresentEx(rSrcPri, rDstPri, nullptr, nullptr, 0);
 		} else {
@@ -1459,7 +1448,7 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 		BOOL Data;
 
 		if (m_ExtraSets.bFlushGPUAfterPresent && pEventQuery) {
-			LONGLONG FlushStartTime = GetPerfCounter();
+			const LONGLONG FlushStartTime{ static_cast<LONGLONG>(GetPerfCounter()) };
 			while (S_FALSE == pEventQuery->GetData( &Data, sizeof(Data), D3DGETDATA_FLUSH )) {
 				if (!m_ExtraSets.bFlushGPUWait) {
 					break;
@@ -1478,7 +1467,7 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 			m_VBlankEndPresent = ScanLine;
 		}
 
-		for (int i = 0; i < 50 && (ScanLine == 0 || bInVBlank); i++) { // to prevent infinite loop
+		for (int i{ 0 }; (i < 50) && ((ScanLine == 0) || bInVBlank); ++i) { // to prevent infinite loop
 			if (!GetVBlank(ScanLine, bInVBlank, false)) {
 				break;
 			}
@@ -1496,7 +1485,7 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 	}
 
 	if (bDoVSyncInPresent) {
-		LONGLONG Time = GetPerfCounter();
+		const LONGLONG Time{ static_cast<LONGLONG>(GetPerfCounter()) };
 		if (m_OrderedPaint) {
 			CalculateJitter(Time);
 		}
@@ -1521,15 +1510,15 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 	}*/
 
 	if (!m_bPendingResetDevice) {
-		bool bResetDevice = false;
+		bool bResetDevice{ false };
 
-		if (hr == S_PRESENT_OCCLUDED && m_bIsFullscreen) {
+		if ((hr == S_PRESENT_OCCLUDED) && m_bIsFullscreen) {
 			// hmm. previous device reset was bad?
 			DLog(L"CDX9AllocatorPresenter::Paint() : S_PRESENT_OCCLUDED - need Reset Device");
 			bResetDevice = true;
 		}
 
-		if (hr == D3DERR_DEVICELOST && m_pDevice9Ex->CheckDeviceState(m_hWndVR ? m_hWndVR : m_hWnd) == D3DERR_DEVICENOTRESET) {
+		if ((hr == D3DERR_DEVICELOST) && (m_pDevice9Ex->CheckDeviceState(m_hWndVR ? m_hWndVR : m_hWnd) == D3DERR_DEVICENOTRESET)) {
 			DLog(L"CDX9AllocatorPresenter::Paint() : D3DERR_DEVICELOST - need Reset Device");
 			bResetDevice = true;
 		}
@@ -1547,7 +1536,7 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 		}
 
 		if (!bResetDevice) {
-			BOOL bCompositionEnabled = FALSE;
+			BOOL bCompositionEnabled{ static_cast<BOOL>(FALSE) };
 			DwmIsCompositionEnabled(&bCompositionEnabled);
 
 			if (bCompositionEnabled != m_bCompositionEnabled) {
@@ -1561,7 +1550,7 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 		}
 
 		if (m_ExtraSets.bResetDevice) {
-			LONGLONG time = GetPerfCounter();
+			const LONGLONG time{ static_cast<LONGLONG>(GetPerfCounter()) };
 			if (time > m_LastAdapterCheck + 20000000) { // check every 2 sec.
 				m_LastAdapterCheck = time;
 #ifdef _DEBUG
@@ -1596,8 +1585,7 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 	return true;
 }
 
-double CDX9AllocatorPresenter::GetFrameTime()
-{
+[[nodiscard]] double CDX9AllocatorPresenter::GetFrameTime() const {
 	if (m_DetectedLock) {
 		return m_DetectedFrameTime;
 	}
@@ -1605,8 +1593,7 @@ double CDX9AllocatorPresenter::GetFrameTime()
 	return m_rtTimePerFrame / 10000000.0;
 }
 
-double CDX9AllocatorPresenter::GetFrameRate()
-{
+[[nodiscard]] double CDX9AllocatorPresenter::GetFrameRate() const {
 	if (m_DetectedLock) {
 		return m_DetectedFrameRate;
 	}
@@ -1614,8 +1601,7 @@ double CDX9AllocatorPresenter::GetFrameRate()
 	return m_rtTimePerFrame ? (10000000.0 / m_rtTimePerFrame) : 0;
 }
 
-void CDX9AllocatorPresenter::SendResetRequest()
-{
+void CDX9AllocatorPresenter::SendResetRequest() {
 	if (!m_bDeviceResetRequested) {
 		m_bDeviceResetRequested = true;
 		AfxGetApp()->m_pMainWnd->PostMessage(WM_RESET_DEVICE);
@@ -1626,7 +1612,7 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::ResizeDevice()
 {
 	DLog(L"CDX9AllocatorPresenter::ResizeDevice()");
 
-	ASSERT(m_MainThreadId == GetCurrentThreadId());
+	ASSERT(m_MainThreadId == ::GetCurrentThreadId());
 
 	if (FAILED(ResetD3D9Device())) {
 		DLog(L"CDX9AllocatorPresenter::ResizeDevice() - ResetD3D9Device() FAILED, send reset request");
@@ -1645,7 +1631,7 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::ResetDevice()
 {
 	DLog(L"CDX9AllocatorPresenter::ResetDevice()");
 
-	ASSERT(m_MainThreadId == GetCurrentThreadId());
+	ASSERT(m_MainThreadId == ::GetCurrentThreadId());
 
 	DeleteSurfaces();
 
@@ -1669,7 +1655,7 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::DisplayChange()
 {
 	DLog(L"CDX9AllocatorPresenter::DisplayChange()");
 
-	ASSERT(m_MainThreadId == GetCurrentThreadId());
+	ASSERT(m_MainThreadId == ::GetCurrentThreadId());
 
 	CComPtr<IDirect3D9Ex> pD3DEx;
 
@@ -1681,7 +1667,7 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::DisplayChange()
 	}
 
 	if (pD3DEx) {
-		const UINT adapterCount = pD3DEx->GetAdapterCount();
+		const UINT adapterCount{ static_cast<UINT>(pD3DEx->GetAdapterCount()) };
 		if (adapterCount != m_AdapterCount) {
 			m_AdapterCount = adapterCount;
 			m_pD3D9Ex = pD3DEx;
@@ -1704,7 +1690,7 @@ STDMETHODIMP_(void) CDX9AllocatorPresenter::ResetStats()
 {
 	CAutoLock cRenderLock(&m_RenderLock);
 
-	LONGLONG Time = GetPerfCounter();
+	const LONGLONG Time{ static_cast<LONGLONG>(GetPerfCounter()) };
 
 	m_PaintTime = 0;
 	m_PaintTimeMin = 0;
@@ -1722,9 +1708,9 @@ STDMETHODIMP_(void) CDX9AllocatorPresenter::ResetStats()
 	CalculateJitter(Time);
 }
 
-STDMETHODIMP_(void) CDX9AllocatorPresenter::SetPosition(RECT w, RECT v)
+STDMETHODIMP_(void) CDX9AllocatorPresenter::SetPosition(const RECT w, const RECT v)
 {
-	const auto bWindowSizeChanged = m_windowRect.Size() != CRect(w).Size();
+	const auto bWindowSizeChanged{ m_windowRect.Size() != CRect{w}.Size() };
 
 	__super::SetPosition(w, v);
 
@@ -1732,7 +1718,7 @@ STDMETHODIMP_(void) CDX9AllocatorPresenter::SetPosition(RECT w, RECT v)
 		SetWindowPos(m_hWndVR, nullptr, m_windowRect.left, m_windowRect.top, m_windowRect.Width(), m_windowRect.Height(), SWP_NOZORDER | SWP_NOACTIVATE);
 	}
 
-	if (bWindowSizeChanged && !m_bIsFullscreen && m_d3dpp.SwapEffect != D3DSWAPEFFECT_COPY) {
+	if (bWindowSizeChanged && !m_bIsFullscreen && (m_d3dpp.SwapEffect != D3DSWAPEFFECT_COPY)) {
 		m_bResizingDevice = true;
 		AfxGetApp()->m_pMainWnd->PostMessage(WM_RESIZE_DEVICE);
 	}
@@ -1742,20 +1728,20 @@ STDMETHODIMP_(void) CDX9AllocatorPresenter::SetPosition(RECT w, RECT v)
 	}
 }
 
-STDMETHODIMP_(void) CDX9AllocatorPresenter::SetExtraSettings(ExtraRendererSettings* pExtraSets)
+STDMETHODIMP_(void) CDX9AllocatorPresenter::SetExtraSettings(ExtraRendererSettings* const pExtraSets)
 {
 	if (pExtraSets) {
 		CAutoLock cRenderLock(&m_RenderLock);
 
 		if (m_pDevice9Ex) {
-			if ((!m_bIsFullscreen && pExtraSets->bVSync != m_ExtraSets.bVSync)
-				|| (!m_bIsFullscreen && pExtraSets->iPresentMode != m_ExtraSets.iPresentMode)
-				|| pExtraSets->b10BitOutput != m_ExtraSets.b10BitOutput
-				|| pExtraSets->iSurfaceFormat != m_ExtraSets.iSurfaceFormat) {
+			if ((!m_bIsFullscreen && (pExtraSets->bVSync != m_ExtraSets.bVSync))
+				|| (!m_bIsFullscreen && (pExtraSets->iPresentMode != m_ExtraSets.iPresentMode))
+				|| (pExtraSets->b10BitOutput != m_ExtraSets.b10BitOutput)
+				|| (pExtraSets->iSurfaceFormat != m_ExtraSets.iSurfaceFormat)) {
 				m_bNeedResetDevice = true;
 			}
 
-			m_bNeedCreateWindow = (!m_bPreviewMode && !m_bIsFullscreen && pExtraSets->iPresentMode != m_ExtraSets.iPresentMode);
+			m_bNeedCreateWindow = (!m_bPreviewMode && !m_bIsFullscreen && (pExtraSets->iPresentMode != m_ExtraSets.iPresentMode));
 		}
 
 		m_ExtraSets = *pExtraSets;
@@ -1763,9 +1749,8 @@ STDMETHODIMP_(void) CDX9AllocatorPresenter::SetExtraSettings(ExtraRendererSettin
 	}
 }
 
-void CDX9AllocatorPresenter::DrawStats()
-{
-	int iDetailedStats = 2;
+void CDX9AllocatorPresenter::DrawStats() {
+	int iDetailedStats{ 2 };
 	switch (m_ExtraSets.iDisplayStats) {
 		case 1:
 			iDetailedStats = 2;
@@ -1778,17 +1763,17 @@ void CDX9AllocatorPresenter::DrawStats()
 			break;
 	}
 
-	const LONGLONG llMaxJitter     = m_MaxJitter;
-	const LONGLONG llMinJitter     = m_MinJitter;
-	const LONGLONG llMaxSyncOffset = m_MaxSyncOffset;
-	const LONGLONG llMinSyncOffset = m_MinSyncOffset;
+	const LONGLONG llMaxJitter{ static_cast<LONGLONG>(m_MaxJitter) };
+	const LONGLONG llMinJitter{ static_cast<LONGLONG>(m_MinJitter) };
+	const LONGLONG llMaxSyncOffset{ static_cast<LONGLONG>(m_MaxSyncOffset) };
+	const LONGLONG llMinSyncOffset{ static_cast<LONGLONG>(m_MinSyncOffset) };
 
 	if (m_bFont3DUpdate) {
-		const UINT fontH = std::max(m_windowRect.Height() / 35, 6); // must be equal to 5 or more
-		const UINT fontW = std::max(m_windowRect.Width() / 130, 4); // 0 = auto
-		const UINT fontFlags = (m_rcMonitor.Width() - m_windowRect.Width() > 100) ? 0 : D3DFONT_BOLD;
+		const UINT fontH{ static_cast<UINT>(std::max(m_windowRect.Height() / 35, 6)) }; // must be equal to 5 or more
+		const UINT fontW{ static_cast<UINT>(std::max(m_windowRect.Width() / 130, 4)) }; // 0 = auto
+		const UINT fontFlags{ static_cast<UINT>((m_rcMonitor.Width() - m_windowRect.Width() > 100) ? 0 : D3DFONT_BOLD) };
 
-		HRESULT hr2 = m_Font3D.CreateFontBitmap(L"Lucida Console", fontH, fontW, fontFlags);
+		[[maybe_unused]] const HRESULT hr2{ static_cast<HRESULT>(m_Font3D.CreateFontBitmap(L"Lucida Console", fontH, fontW, fontFlags)) };
 		DLogIf(FAILED(hr2), L"m_Font3D font creation failed with error %s", HR2Str(hr2));
 
 		m_bFont3DUpdate = false;
@@ -1806,8 +1791,8 @@ void CDX9AllocatorPresenter::DrawStats()
 			double rtMS, rtFPS;
 			rtMS = rtFPS = 0.0;
 			if (m_rtTimePerFrame) {
-				rtMS  = double(m_rtTimePerFrame) / 10000.0;
-				rtFPS = 10000000.0 / (double)(m_rtTimePerFrame);
+				rtMS  = static_cast<double>(m_rtTimePerFrame) / 10000.0;
+				rtFPS = 10000000.0 / static_cast<double>((m_rtTimePerFrame));
 			}
 
 			if (g_nFrameType != PICT_NONE) {
@@ -1901,33 +1886,33 @@ void CDX9AllocatorPresenter::DrawStats()
 			strText.AppendFormat(L"\nRefresh rate : %.05f Hz (%.3f Hz)    SL: %4d    Last Duration: %8.4f    Corrected Frame Time: %s",
 				m_DetectedRefreshRate,
 				m_dRefreshRate,
-				int(m_DetectedScanlinesPerFrame + 0.5),
-				double(m_LastFrameDuration) / 10000.0,
+				static_cast<int>(m_DetectedScanlinesPerFrame + 0.5),
+				static_cast<double>(m_LastFrameDuration) / 10000.0,
 				m_bCorrectedFrameTime ? L"Yes" : L"No");
 		}
 
 		if (m_bSyncStatsAvailable) {
 			if (iDetailedStats > 1) {
-				strText.AppendFormat(L"\nSync offset  : Min = %+8.3f ms, Max = %+8.3f ms, StdDev = %7.3f ms, Avr = %7.3f ms, Mode = %d", (double(llMinSyncOffset)/10000.0), (double(llMaxSyncOffset)/10000.0), m_fSyncOffsetStdDev/10000.0, m_fSyncOffsetAvr/10000.0, m_VSyncMode);
+				strText.AppendFormat(L"\nSync offset  : Min = %+8.3f ms, Max = %+8.3f ms, StdDev = %7.3f ms, Avr = %7.3f ms, Mode = %d", (static_cast<double>(llMinSyncOffset)/10000.0), (static_cast<double>(llMaxSyncOffset)/10000.0), m_fSyncOffsetStdDev/10000.0, m_fSyncOffsetAvr/10000.0, m_VSyncMode);
 			} else {
 				strText.AppendFormat(L"\nSync offset  : Mode = %d", m_VSyncMode);
 			}
 		}
 
 		if (iDetailedStats > 1) {
-			strText.AppendFormat(L"\nJitter       : Min = %+8.3f ms, Max = %+8.3f ms, StdDev = %7.3f ms", (double(llMinJitter)/10000.0), (double(llMaxJitter)/10000.0), m_fJitterStdDev/10000.0);
+			strText.AppendFormat(L"\nJitter       : Min = %+8.3f ms, Max = %+8.3f ms, StdDev = %7.3f ms", (static_cast<double>(llMinJitter)/10000.0), (static_cast<double>(llMaxJitter)/10000.0), m_fJitterStdDev/10000.0);
 		}
 
-		if (m_pSubPicAllocator && m_pSubPicProvider && iDetailedStats > 1) {
-			CDX9SubPicAllocator *pAlloc = (CDX9SubPicAllocator *)m_pSubPicAllocator.p;
-			int nFree = 0;
-			int nAlloc = 0;
-			int nSubPic = 0;
-			REFERENCE_TIME QueueStart = 0;
-			REFERENCE_TIME QueueEnd = 0;
+		if (m_pSubPicAllocator && m_pSubPicProvider && (iDetailedStats > 1)) {
+			CDX9SubPicAllocator *pAlloc = reinterpret_cast<CDX9SubPicAllocator *>(const_cast<void*>(static_cast<const void*>(m_pSubPicAllocator.p)));
+			int nFree{ 0 };
+			int nAlloc{ 0 };
+			int nSubPic{ 0 };
+			REFERENCE_TIME QueueStart{ 0 };
+			REFERENCE_TIME QueueEnd{ 0 };
 
 			if (m_pSubPicQueue) {
-				REFERENCE_TIME QueueNow = 0;
+				REFERENCE_TIME QueueNow{ 0 };
 				m_pSubPicQueue->GetStats(nSubPic, QueueNow, QueueStart, QueueEnd);
 
 				if (QueueStart) {
@@ -1940,15 +1925,15 @@ void CDX9AllocatorPresenter::DrawStats()
 			}
 
 			pAlloc->GetStats(nFree, nAlloc);
-			strText.AppendFormat(L"\nSubtitles    : Free %d     Allocated %d     Buffered %d     QueueStart %7.3f     QueueEnd %7.3f", nFree, nAlloc, nSubPic, (double(QueueStart)/10000000.0), (double(QueueEnd)/10000000.0));
+			strText.AppendFormat(L"\nSubtitles    : Free %d     Allocated %d     Buffered %d     QueueStart %7.3f     QueueEnd %7.3f", nFree, nAlloc, nSubPic, (static_cast<double>(QueueStart)/10000000.0), (static_cast<double>(QueueEnd)/10000000.0));
 		}
 
 		if (m_ExtraSets.bVSyncInternal) {
 			if (iDetailedStats > 1) {
 				if (m_VBlankEndPresent == -100000) {
-					strText.AppendFormat(L"\nVBlank Wait  : Start %4d   End %4d   Wait %7.3f ms   Lock %7.3f ms   Offset %4d   Max %4d", m_VBlankStartWait, m_VBlankEndWait, (double(m_VBlankWaitTime)/10000.0), (double(m_VBlankLockTime)/10000.0), m_VBlankMin, m_VBlankMax - m_VBlankMin);
+					strText.AppendFormat(L"\nVBlank Wait  : Start %4d   End %4d   Wait %7.3f ms   Lock %7.3f ms   Offset %4d   Max %4d", m_VBlankStartWait, m_VBlankEndWait, (static_cast<double>(m_VBlankWaitTime)/10000.0), (static_cast<double>(m_VBlankLockTime)/10000.0), m_VBlankMin, m_VBlankMax - m_VBlankMin);
 				} else {
-					strText.AppendFormat(L"\nVBlank Wait  : Start %4d   End %4d   Wait %7.3f ms   Lock %7.3f ms   Offset %4d   Max %4d   EndPresent %4d", m_VBlankStartWait, m_VBlankEndWait, (double(m_VBlankWaitTime)/10000.0), (double(m_VBlankLockTime)/10000.0), m_VBlankMin, m_VBlankMax - m_VBlankMin, m_VBlankEndPresent);
+					strText.AppendFormat(L"\nVBlank Wait  : Start %4d   End %4d   Wait %7.3f ms   Lock %7.3f ms   Offset %4d   Max %4d   EndPresent %4d", m_VBlankStartWait, m_VBlankEndWait, (static_cast<double>(m_VBlankWaitTime)/10000.0), (static_cast<double>(m_VBlankLockTime)/10000.0), m_VBlankMin, m_VBlankMax - m_VBlankMin, m_VBlankEndPresent);
 				}
 			} else {
 				if (m_VBlankEndPresent == -100000) {
@@ -1959,27 +1944,27 @@ void CDX9AllocatorPresenter::DrawStats()
 			}
 		}
 
-		bool bDoVSyncInPresent = !m_bCompositionEnabled || !m_ExtraSets.bVSyncInternal;
-		if (iDetailedStats > 1 && bDoVSyncInPresent) {
-			strText.AppendFormat(L"\nPresent Wait : Wait %7.3f ms   Min %7.3f ms   Max %7.3f ms", (double(m_PresentWaitTime)/10000.0), (double(m_PresentWaitTimeMin)/10000.0), (double(m_PresentWaitTimeMax)/10000.0));
+		const bool bDoVSyncInPresent{ static_cast<bool>(!m_bCompositionEnabled || !m_ExtraSets.bVSyncInternal) };
+		if ((iDetailedStats > 1) && bDoVSyncInPresent) {
+			strText.AppendFormat(L"\nPresent Wait : Wait %7.3f ms   Min %7.3f ms   Max %7.3f ms", (static_cast<double>(m_PresentWaitTime)/10000.0), (static_cast<double>(m_PresentWaitTimeMin)/10000.0), (static_cast<double>(m_PresentWaitTimeMax)/10000.0));
 		}
 
 		if (iDetailedStats > 1) {
 			if (m_WaitForGPUTime) {
-				strText.AppendFormat(L"\nPaint Time   : Draw %7.3f ms   Min %7.3f ms   Max %7.3f ms   GPU %7.3f ms", (double(m_PaintTime-m_WaitForGPUTime)/10000.0), (double(m_PaintTimeMin)/10000.0), (double(m_PaintTimeMax)/10000.0), (double(m_WaitForGPUTime)/10000.0));
+				strText.AppendFormat(L"\nPaint Time   : Draw %7.3f ms   Min %7.3f ms   Max %7.3f ms   GPU %7.3f ms", (static_cast<double>(m_PaintTime-m_WaitForGPUTime)/10000.0), (static_cast<double>(m_PaintTimeMin)/10000.0), (static_cast<double>(m_PaintTimeMax)/10000.0), (static_cast<double>(m_WaitForGPUTime)/10000.0));
 			} else {
-				strText.AppendFormat(L"\nPaint Time   : Draw %7.3f ms   Min %7.3f ms   Max %7.3f ms", (double(m_PaintTime-m_WaitForGPUTime)/10000.0), (double(m_PaintTimeMin)/10000.0), (double(m_PaintTimeMax)/10000.0));
+				strText.AppendFormat(L"\nPaint Time   : Draw %7.3f ms   Min %7.3f ms   Max %7.3f ms", (static_cast<double>(m_PaintTime-m_WaitForGPUTime)/10000.0), (static_cast<double>(m_PaintTimeMin)/10000.0), (static_cast<double>(m_PaintTimeMax)/10000.0));
 			}
 		} else {
 			if (m_WaitForGPUTime) {
-				strText.AppendFormat(L"\nPaint Time   : Draw %7.3f ms   GPU %7.3f ms", (double(m_PaintTime - m_WaitForGPUTime)/10000.0), (double(m_WaitForGPUTime)/10000.0));
+				strText.AppendFormat(L"\nPaint Time   : Draw %7.3f ms   GPU %7.3f ms", (static_cast<double>(m_PaintTime - m_WaitForGPUTime)/10000.0), (static_cast<double>(m_WaitForGPUTime)/10000.0));
 			} else {
-				strText.AppendFormat(L"\nPaint Time   : Draw %7.3f ms", (double(m_PaintTime - m_WaitForGPUTime)/10000.0));
+				strText.AppendFormat(L"\nPaint Time   : Draw %7.3f ms", (static_cast<double>(m_PaintTime - m_WaitForGPUTime)/10000.0));
 			}
 		}
 
-		if (iDetailedStats > 1 && m_ExtraSets.bVSyncInternal) {
-			strText.AppendFormat(L"\nRaster Status: Wait %7.3f ms   Min %7.3f ms   Max %7.3f ms", (double(m_RasterStatusWaitTime)/10000.0), (double(m_RasterStatusWaitTimeMin)/10000.0), (double(m_RasterStatusWaitTimeMax)/10000.0));
+		if ((iDetailedStats > 1) && m_ExtraSets.bVSyncInternal) {
+			strText.AppendFormat(L"\nRaster Status: Wait %7.3f ms   Min %7.3f ms   Max %7.3f ms", (static_cast<double>(m_RasterStatusWaitTime)/10000.0), (static_cast<double>(m_RasterStatusWaitTimeMin)/10000.0), (static_cast<double>(m_RasterStatusWaitTimeMax)/10000.0));
 		}
 
 		if (iDetailedStats > 1) {
@@ -1990,14 +1975,14 @@ void CDX9AllocatorPresenter::DrawStats()
 
 		if (iDetailedStats > 1) {
 			if (m_pVideoTextures[0] || m_pVideoSurfaces[0]) {
-				D3DSURFACE_DESC desc = {};
+				D3DSURFACE_DESC desc{};
 				if (m_pVideoTextures[0]) {
 					m_pVideoTextures[0]->GetLevelDesc(0, &desc);
 				} else if (m_pVideoSurfaces[0]) {
 					m_pVideoSurfaces[0]->GetDesc(&desc);
 				}
 
-				if (desc.Width != (UINT)m_nativeVideoSize.cx || desc.Height != (UINT)m_nativeVideoSize.cy) {
+				if ((desc.Width != static_cast<UINT>(m_nativeVideoSize.cx)) || (desc.Height != static_cast<UINT>(m_nativeVideoSize.cy))) {
 					strText.AppendFormat(L"\nTexture size : %u x %u", desc.Width, desc.Height);
 				}
 			}
@@ -2015,7 +2000,7 @@ void CDX9AllocatorPresenter::DrawStats()
 			}
 
 			strText.AppendFormat(L"\nVideo size   : %d x %d (%d:%d)", m_nativeVideoSize.cx, m_nativeVideoSize.cy, m_aspectRatio.cx, m_aspectRatio.cy);
-			CSize videoSize = m_videoRect.Size();
+			const CSize videoSize{ m_videoRect.Size() };
 			if (m_nativeVideoSize != videoSize) {
 				strText.AppendFormat(L" -> %d x %d", videoSize.cx, videoSize.cy);
 				if (m_wsResizer) {
@@ -2046,7 +2031,7 @@ void CDX9AllocatorPresenter::DrawStats()
 					CGPUUsage::statistic gpu_statistic;
 					m_GPUUsage.GetUsage(gpu_statistic);
 
-					if (m_GPUUsage.IsUseStatistics() || m_GPUUsage.GetType() != CGPUUsage::INTEL_GPU) {
+					if (m_GPUUsage.IsUseStatistics() || (m_GPUUsage.GetType() != CGPUUsage::INTEL_GPU)) {
 						strText.AppendFormat(L", GPU:%3u%%", gpu_statistic.gpu);
 					}
 
@@ -2067,7 +2052,7 @@ void CDX9AllocatorPresenter::DrawStats()
 					}
 				}
 
-				if (const size_t mem_usage = m_MemUsage.GetUsage()) {
+				if (const std::size_t mem_usage{ m_MemUsage.GetUsage() }) {
 					strText.AppendFormat(L", Memory:%4zu MB", mem_usage);
 				}
 			}
@@ -2082,30 +2067,30 @@ void CDX9AllocatorPresenter::DrawStats()
 	}
 
 	if (iDetailedStats && m_pLine) {
-		D3DXVECTOR2 Points[NB_JITTER];
+		std::array<D3DXVECTOR2, NB_JITTER> Points{};
 
-		const int defwidth  = 810;
-		const int defheight = 300;
+		const int defwidth{ 810 };
+		const int defheight{ 300 };
 
-		const float ScaleX = m_windowRect.Width() / 1920.0f;
-		const float ScaleY = m_windowRect.Height() / 1080.0f;
+		const float ScaleX{ static_cast<float>(m_windowRect.Width() / 1920.0f) };
+		const float ScaleY{ static_cast<float>(m_windowRect.Height() / 1080.0f) };
 
-		const float DrawWidth = defwidth * ScaleX;
-		const float DrawHeight = defheight * ScaleY;
-		const float StartX = m_windowRect.Width() - (DrawWidth + 20 * ScaleX);
-		const float StartY = m_windowRect.Height() - (DrawHeight + 20 * ScaleX);
-		const float StepX = DrawWidth / NB_JITTER;
-		const float StepY = DrawHeight / 24.0f;
-		const D3DCOLOR rectColor = D3DCOLOR_ARGB(80, 0, 0, 0);
+		const float DrawWidth{ static_cast<float>(defwidth * ScaleX) };
+		const float DrawHeight{ static_cast<float>(defheight * ScaleY) };
+		const float StartX{ static_cast<float>(m_windowRect.Width() - (DrawWidth + 20 * ScaleX)) };
+		const float StartY{ static_cast<float>(m_windowRect.Height() - (DrawHeight + 20 * ScaleX)) };
+		const float StepX{ static_cast<float>(DrawWidth / NB_JITTER) };
+		const float StepY{ static_cast<float>(DrawHeight / 24.0f) };
+		const D3DCOLOR rectColor{ D3DCOLOR_ARGB(80, 0, 0, 0) };
 
-		DrawRect(rectColor, CRect(StartX, StartY, StartX + DrawWidth, StartY + DrawHeight));
+		DrawRect(rectColor, CRect{static_cast<int>(StartX), static_cast<int>(StartY), static_cast<int>(StartX + DrawWidth), static_cast<int>(StartY + DrawHeight)});
 
 		m_pLine->SetWidth(2.5f * ScaleX);
 		m_pLine->SetAntialias(TRUE);
 		m_pLine->Begin();
 
 		// draw grid lines
-		for (unsigned i = 1; i < 24; ++i) {
+		for (unsigned i{ 1U }; i < 24; ++i) {
 			Points[0].x = StartX;
 			Points[0].y = StartY + i * StepY;
 			Points[1].y = Points[0].y;
@@ -2119,50 +2104,49 @@ void CDX9AllocatorPresenter::DrawStats()
 				lineLength = 0.93f;
 			}
 			Points[1].x = StartX + DrawWidth * lineLength;
-			m_pLine->Draw(Points, 2, D3DCOLOR_XRGB(100, 100, 255));
+			m_pLine->Draw(Points.data(), 2, D3DCOLOR_XRGB(100, 100, 255));
 		}
 
 		// draw jitter curve
 		if (m_rtTimePerFrame) {
-			for (unsigned i = 0; i < NB_JITTER; i++) {
-				unsigned index = (m_nNextJitter + 1 + i) % NB_JITTER;
-				float jitter = float(m_Jitters[index] - m_iJitterMean);
+			for (unsigned i{ 0U }; i < NB_JITTER; ++i) {
+				const unsigned index{ static_cast<unsigned>((m_nNextJitter + 1 + i) % NB_JITTER) };
+				const float jitter{ static_cast<float>(static_cast<float>(m_Jitters[index] - m_iJitterMean)) };
 
 				Points[i].x = StartX + i * StepX;
 				Points[i].y = StartY + (jitter * ScaleY / 5000.0f + DrawHeight / 2.0f);
 			}
-			m_pLine->Draw(Points, NB_JITTER, D3DCOLOR_XRGB(255, 100, 100));
+			m_pLine->Draw(Points.data(), NB_JITTER, D3DCOLOR_XRGB(255, 100, 100));
 
 			if (m_bSyncStatsAvailable) {
 				// draw sync offset
-				for (unsigned i = 0; i < NB_JITTER; i++) {
-					unsigned index = (m_nNextSyncOffset + 1 + i) % NB_JITTER;
+				for (unsigned i{ 0U }; i < NB_JITTER; ++i) {
+					const unsigned index{ static_cast<unsigned>((m_nNextSyncOffset + 1 + i) % NB_JITTER) };
 					Points[i].x = StartX + i * StepX;
 					Points[i].y = StartY + (m_llSyncOffsets[index] * ScaleY / 5000.0f + DrawHeight / 2.0f);
 				}
-				m_pLine->Draw(Points, NB_JITTER, D3DCOLOR_XRGB(100, 200, 100));
+				m_pLine->Draw(Points.data(), NB_JITTER, D3DCOLOR_XRGB(100, 200, 100));
 			}
 		}
 		m_pLine->End();
 	}
 }
 
-STDMETHODIMP CDX9AllocatorPresenter::GetDIB(BYTE* lpDib, DWORD* size)
-{
+[[nodiscard]] STDMETHODIMP CDX9AllocatorPresenter::GetDIB(BYTE* const lpDib, DWORD* const size){
 	CheckPointer(size, E_POINTER);
 
-	CSize framesize = GetVideoSize();
-	const CSize dar = GetVideoSizeAR();
-	const int rotation = GetRotation();
+	CSize framesize{ GetVideoSize() };
+	const CSize dar{ GetVideoSizeAR() };
+	const int rotation{ static_cast<int>(GetRotation()) };
 
-	if (dar.cx > 0 && dar.cy > 0) {
-		framesize.cx = MulDiv(framesize.cy, dar.cx, dar.cy);
+	if ((dar.cx > 0) && (dar.cy > 0)) {
+		framesize.cx = ::MulDiv(framesize.cy, dar.cx, dar.cy);
 	}
-	if (rotation == 90 || rotation == 270) {
+	if ((rotation == 90) || (rotation == 270)) {
 		std::swap(framesize.cx, framesize.cy);
 	}
 
-	const DWORD required = sizeof(BITMAPINFOHEADER) + (framesize.cx * framesize.cy * 4);
+	const DWORD required{ static_cast<DWORD>(sizeof(BITMAPINFOHEADER) + (framesize.cx * framesize.cy * 4)) };
 	if (!lpDib) {
 		*size = required;
 		return S_OK;
@@ -2180,13 +2164,13 @@ STDMETHODIMP CDX9AllocatorPresenter::GetDIB(BYTE* lpDib, DWORD* size)
 		return hr;
 	}
 
-	CComPtr<IDirect3DTexture9> pVideoTexture = m_pVideoTextures[m_iCurSurface];
+	CComPtr<IDirect3DTexture9> pVideoTexture{ m_pVideoTextures[m_iCurSurface] };
 	if (m_pPSCorrection) {
 		D3DSURFACE_DESC videoDesc;
 		m_pVideoTextures[m_iCurSurface]->GetLevelDesc(0, &videoDesc);
 
-		const float fConstData[4] = { 1.0f / videoDesc.Width, 1.0f / videoDesc.Height, 0, 0 };
-		hr = m_pDevice9Ex->SetPixelShaderConstantF(0, fConstData, 1);
+		const std::array<float, 4U> fConstData{ 1.0f / videoDesc.Width, 1.0f / videoDesc.Height, 0, 0 };
+		hr = m_pDevice9Ex->SetPixelShaderConstantF(0, fConstData.data(), 1);
 
 		CComPtr<IDirect3DSurface9> pTemporarySurface;
 		hr = m_pFrameTextures[0]->GetSurfaceLevel(0, &pTemporarySurface);
@@ -2196,15 +2180,15 @@ STDMETHODIMP CDX9AllocatorPresenter::GetDIB(BYTE* lpDib, DWORD* size)
 		pVideoTexture = m_pFrameTextures[0];
 	}
 
-	D3DLOCKED_RECT r = {};
-	if (FAILED(hr = m_pDevice9Ex->SetRenderTarget(0, pRGB32Surface))
-			|| FAILED(hr = Resize(pVideoTexture, { CPoint(0, 0), m_nativeVideoSize }, { CPoint(0, 0), framesize }))
-			|| FAILED(hr = pRGB32Surface->LockRect(&r, nullptr, D3DLOCK_READONLY))) {
+	D3DLOCKED_RECT r{};
+	if ((FAILED(hr = m_pDevice9Ex->SetRenderTarget(0, pRGB32Surface)))
+			|| FAILED(hr = Resize(pVideoTexture, { CPoint{0, 0}, m_nativeVideoSize }, { CPoint{0, 0}, framesize }))
+			|| (FAILED(hr = pRGB32Surface->LockRect(&r, nullptr, D3DLOCK_READONLY)))) {
 		return hr;
 	}
 
-	BITMAPINFOHEADER* bih = (BITMAPINFOHEADER*)lpDib;
-	memset(bih, 0, sizeof(BITMAPINFOHEADER));
+	BITMAPINFOHEADER* const bih{ reinterpret_cast<BITMAPINFOHEADER*>(const_cast<void*>(static_cast<const void*>(lpDib))) };
+	std::memset(bih, 0, sizeof(BITMAPINFOHEADER));
 	bih->biSize           = sizeof(BITMAPINFOHEADER);
 	bih->biWidth          = framesize.cx;
 	bih->biHeight         = framesize.cy;
@@ -2212,38 +2196,38 @@ STDMETHODIMP CDX9AllocatorPresenter::GetDIB(BYTE* lpDib, DWORD* size)
 	bih->biPlanes         = 1;
 	bih->biSizeImage      = DIBSIZE(*bih);
 
-	std::unique_ptr<uint32_t[]> tmp_frame;
+	std::unique_ptr<std::uint32_t[]> tmp_frame;
 	if (rotation) {
-		tmp_frame.reset(new(std::nothrow) uint32_t[bih->biWidth * bih->biHeight]);
+		tmp_frame.reset(new(std::nothrow) std::uint32_t[bih->biWidth * bih->biHeight]);
 	}
 
-	RetrieveBitmapData(framesize.cx, framesize.cy, 32, tmp_frame ? (BYTE*)tmp_frame.get() : (BYTE*)(bih + 1), (BYTE*)r.pBits, r.Pitch);
+	RetrieveBitmapData(framesize.cx, framesize.cy, 32, tmp_frame ? reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(tmp_frame.get()))) : reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>((bih + 1)))), reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(r.pBits))), r.Pitch);
 
 	pRGB32Surface->UnlockRect();
 
 	if (tmp_frame) {
-		int w = bih->biWidth;
-		int h = bih->biHeight;
-		uint32_t* src = tmp_frame.get();
-		uint32_t* out = (uint32_t*)(bih + 1);
+		const int w{ static_cast<int>(bih->biWidth) };
+		const int h{ static_cast<int>(bih->biHeight) };
+		std::uint32_t* const src{ tmp_frame.get() };
+		std::uint32_t* out{ reinterpret_cast<std::uint32_t*>(const_cast<void*>(static_cast<const void*>((bih + 1)))) };
 
 		switch (rotation) {
 		case 90:
-			for (int x = w-1; x >= 0; x--) {
-				for (int y = 0; y < h; y++) {
+			for (int x{ static_cast<int>(w-1) }; x >= 0; --x) {
+				for (int y{ 0 }; y < h; ++y) {
 					*out++ = src[x + w*y];
 				}
 			}
 			std::swap(bih->biWidth, bih->biHeight);
 			break;
 		case 180:
-			for (int i = w*h - 1; i >= 0; i--) {
+			for (int i{ static_cast<int>(w*h - 1) }; i >= 0; --i) {
 				*out++ = src[i];
 			}
 			break;
 		case 270:
-			for (int x = 0; x < w; x++) {
-				for (int y = h-1; y >= 0; y--) {
+			for (int x{ 0 }; x < w; ++x) {
+				for (int y{ static_cast<int>(h-1) }; y >= 0; --y) {
 					*out++ = src[x + w*y];
 				}
 			}
@@ -2255,19 +2239,18 @@ STDMETHODIMP CDX9AllocatorPresenter::GetDIB(BYTE* lpDib, DWORD* size)
 	return S_OK;
 }
 
-STDMETHODIMP CDX9AllocatorPresenter::GetDisplayedImage(LPVOID* dibImage)
-{
+[[nodiscard]] STDMETHODIMP CDX9AllocatorPresenter::GetDisplayedImage(LPVOID* const dibImage) {
 	CheckPointer(m_pDevice9Ex, E_ABORT);
 
 	// use the back buffer, because the display profile is applied to the front buffer
 	CComPtr<IDirect3DSurface9> pBackBuffer;
-	HRESULT hr = m_pDevice9Ex->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &pBackBuffer);
+	HRESULT hr{ static_cast<HRESULT>(m_pDevice9Ex->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &pBackBuffer)) };
 	if (FAILED(hr)) {
 		return hr;
 	}
 
-	const UINT width  = m_windowRect.Width();
-	const UINT height = m_windowRect.Height();
+	const UINT width{ static_cast<UINT>(m_windowRect.Width()) };
+	const UINT height{ static_cast<UINT>(m_windowRect.Height()) };
 	CComPtr<IDirect3DSurface9> pDestSurface;
 	hr = m_pDevice9Ex->CreateRenderTarget(width, height, D3DFMT_X8R8G8B8, D3DMULTISAMPLE_NONE, 0, TRUE, &pDestSurface, nullptr);
 	if (FAILED(hr)) {
@@ -2279,14 +2262,14 @@ STDMETHODIMP CDX9AllocatorPresenter::GetDisplayedImage(LPVOID* dibImage)
 		return hr;
 	}
 
-	const UINT len = width * height * 4 + sizeof(BITMAPINFOHEADER);
-	BYTE* p = (BYTE*)LocalAlloc(LMEM_FIXED, len); // only this allocator can be used
+	const UINT len{ static_cast<UINT>(width * height * 4 + sizeof(BITMAPINFOHEADER)) };
+	BYTE* const p{ reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(::LocalAlloc(LMEM_FIXED, len)))) }; // only this allocator can be used
 	if (!p) {
 		return E_OUTOFMEMORY;
 	}
 
-	BITMAPINFOHEADER* pBIH = (BITMAPINFOHEADER*)p;
-	ZeroMemory(pBIH, sizeof(BITMAPINFOHEADER));
+	BITMAPINFOHEADER* const pBIH{ reinterpret_cast<BITMAPINFOHEADER*>(const_cast<void*>(static_cast<const void*>(p))) };
+	std::memset(pBIH, 0, sizeof(BITMAPINFOHEADER));
 	pBIH->biSize      = sizeof(BITMAPINFOHEADER);
 	pBIH->biWidth     = width;
 	pBIH->biHeight    = height;
@@ -2297,12 +2280,12 @@ STDMETHODIMP CDX9AllocatorPresenter::GetDisplayedImage(LPVOID* dibImage)
 	D3DLOCKED_RECT r;
 	hr = pDestSurface->LockRect(&r, nullptr, D3DLOCK_READONLY);
 	if (S_OK == hr) {
-		RetrieveBitmapData(width, height, 32, (BYTE*)(pBIH + 1), (BYTE*)r.pBits, r.Pitch);
+		RetrieveBitmapData(width, height, 32, reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>((pBIH + 1)))), reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(r.pBits))), r.Pitch);
 		hr = pDestSurface->UnlockRect();
 	}
 
 	if (FAILED(hr)) {
-		LocalFree(p);
+		::LocalFree(p);
 		return hr;
 	}
 
@@ -2311,21 +2294,19 @@ STDMETHODIMP CDX9AllocatorPresenter::GetDisplayedImage(LPVOID* dibImage)
 	return S_OK;
 }
 
-STDMETHODIMP CDX9AllocatorPresenter::ClearPixelShaders(int target)
-{
+[[nodiscard]] STDMETHODIMP CDX9AllocatorPresenter::ClearPixelShaders(const int target) {
 	CAutoLock cRenderLock(&m_RenderLock);
 
 	return ClearCustomPixelShaders(target);
 }
 
-STDMETHODIMP CDX9AllocatorPresenter::AddPixelShader(int target, LPCWSTR name, LPCSTR profile, LPCSTR sourceCode)
-{
+[[nodiscard]] STDMETHODIMP CDX9AllocatorPresenter::AddPixelShader(const int target, [[maybe_unused]] const LPCWSTR name, const LPCSTR profile, const LPCSTR sourceCode) {
 	CAutoLock cRenderLock(&m_RenderLock);
 
 	return AddCustomPixelShader(target, sourceCode, profile);
 }
 
-void CDX9AllocatorPresenter::OnChangeInput(CComPtr<IPin> pPin)
+void CDX9AllocatorPresenter::OnChangeInput(const CComPtr<IPin> pPin)
 {
 	CMediaType input_mt;
 
@@ -2337,12 +2318,12 @@ void CDX9AllocatorPresenter::OnChangeInput(CComPtr<IPin> pPin)
 		}
 
 		// set mixer format string
-		CString subtypestr = GetGUIDString(input_mt.subtype);
+		const CString subtypestr{ GetGUIDString(input_mt.subtype) };
 		if (StartsWith(subtypestr, L"MEDIASUBTYPE_")) {
 			m_strInputFmt = subtypestr.Mid(13);
 		} else {
-			if (auto pBIH = GetBitmapInfoHeader(&input_mt)) {
-				auto pbiComp = (char*)&pBIH->biCompression;
+			if (auto pBIH{ GetBitmapInfoHeader(&input_mt) }) {
+				const auto pbiComp{ reinterpret_cast<char*>(const_cast<void*>(static_cast<const void*>(&pBIH->biCompression))) };
 				m_strInputFmt.Format(L"%C%C%C%C",
 					pbiComp[0],
 					pbiComp[1],
@@ -2352,7 +2333,7 @@ void CDX9AllocatorPresenter::OnChangeInput(CComPtr<IPin> pPin)
 		}
 
 		if (input_mt.formattype == FORMAT_VideoInfo2) {
-			VIDEOINFOHEADER2* vih2 = (VIDEOINFOHEADER2*)input_mt.pbFormat;
+			VIDEOINFOHEADER2* const vih2{ reinterpret_cast<VIDEOINFOHEADER2*>(input_mt.pbFormat) };
 			if (vih2->dwControlFlags & (AMCONTROL_USED | AMCONTROL_COLORINFO_PRESENT)) {
 				DXVA2_ExtendedFormat exfmt;
 				exfmt.value = vih2->dwControlFlags;
@@ -2375,18 +2356,18 @@ void CDX9AllocatorPresenter::OnChangeInput(CComPtr<IPin> pPin)
 	// set decoder string
 	m_Decoder.Empty();
 	CComPtr<IPin> pPinTo;
-	if (pPin && SUCCEEDED(pPin->ConnectedTo(&pPinTo)) && pPinTo) {
-		IBaseFilter* pBF = nullptr;
+	if (pPin && (SUCCEEDED(pPin->ConnectedTo(&pPinTo))) && pPinTo) {
+		IBaseFilter* pBF{ nullptr };
 
 		do {
 			pBF = GetFilterFromPin(pPinTo);
-			CLSID clsid = GetCLSID(pBF);
-			CComQIPtr<IDirectVobSub> pDVS = pBF;
+			const CLSID clsid{ GetCLSID(pBF) };
+			const CComQIPtr<IDirectVobSub> pDVS{ pBF };
 
 			if (!pDVS // VSFilter, xy-VSFilter
-				&& clsid != CLSID_ffdshowRawVideoFilter // ffdshow raw video filter
-				&& clsid != GUIDFromCString(L"{FCC4769C-1E45-4E60-8CBF-B159B2584587}") // Bluesky Frame Rate Converter
-				&& clsid != GUIDFromCString(L"{848E3162-C71A-4191-A0BE-0FFC449A7A35}")) { // DmitriRender
+				&& ((clsid != CLSID_ffdshowRawVideoFilter)) // ffdshow raw video filter
+				&& ((clsid != GUIDFromCString(L"{FCC4769C-1E45-4E60-8CBF-B159B2584587}"))) // Bluesky Frame Rate Converter
+				&& (clsid != GUIDFromCString(L"{848E3162-C71A-4191-A0BE-0FFC449A7A35}"))) { // DmitriRender
 				// skip some filters (not decoders)
 				break;
 			}
@@ -2401,14 +2382,12 @@ void CDX9AllocatorPresenter::OnChangeInput(CComPtr<IPin> pPin)
 }
 
 // ID3DFullscreenControl
-STDMETHODIMP CDX9AllocatorPresenter::SetD3DFullscreen(bool fEnabled)
-{
+[[nodiscard]] STDMETHODIMP CDX9AllocatorPresenter::SetD3DFullscreen(const bool fEnabled) {
 	m_bIsFullscreen = fEnabled;
 	return S_OK;
 }
 
-STDMETHODIMP CDX9AllocatorPresenter::GetD3DFullscreen(bool* pfEnabled)
-{
+[[nodiscard]] STDMETHODIMP CDX9AllocatorPresenter::GetD3DFullscreen(bool* const pfEnabled){
 	CheckPointer(pfEnabled, E_POINTER);
 	*pfEnabled = m_bIsFullscreen;
 	return S_OK;

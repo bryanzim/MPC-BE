@@ -26,8 +26,8 @@
 // CAuthDlg dialog
 
 IMPLEMENT_DYNAMIC(CAuthDlg, CDialog)
-CAuthDlg::CAuthDlg(CWnd* pParent)
-	: CDialog(CAuthDlg::IDD, pParent)
+CAuthDlg::CAuthDlg(CWnd* const pParent)
+	: CDialog{CAuthDlg::IDD, pParent}
 {
 }
 
@@ -35,8 +35,7 @@ CAuthDlg::~CAuthDlg()
 {
 }
 
-void CAuthDlg::DoDataExchange(CDataExchange* pDX)
-{
+void CAuthDlg::DoDataExchange(CDataExchange* const pDX){
 	CDialog::DoDataExchange(pDX);
 
 	DDX_Control(pDX, IDC_COMBO1, m_usernamectrl);
@@ -45,13 +44,13 @@ void CAuthDlg::DoDataExchange(CDataExchange* pDX)
 	DDX_Check(pDX, IDC_CHECK1, m_remember);
 }
 
-CString CAuthDlg::DEncrypt(CString str)
-{
-	for (int i = 0; i < str.GetLength(); i++) {
-		str.SetAt(i, str[i]^5);
+[[nodiscard]] CString CAuthDlg::DEncrypt(const CString str) {
+	CString strValue{ str };
+	for (int i{ 0 }; i < strValue.GetLength(); ++i) {
+		strValue.SetAt(i, strValue[i]^5);
 	}
 
-	return str;
+	return strValue;
 }
 
 BEGIN_MESSAGE_MAP(CAuthDlg, CDialog)
@@ -62,13 +61,12 @@ END_MESSAGE_MAP()
 
 // CAuthDlg message handlers
 
-BOOL CAuthDlg::OnInitDialog()
-{
+[[nodiscard]] BOOL CAuthDlg::OnInitDialog() {
 	CDialog::OnInitDialog();
 
-	CWinApp* pApp = AfxGetApp();
+	[[maybe_unused]] CWinApp* const pApp{ AfxGetApp() };
 
-	CProfile& profile = AfxGetProfile();
+	CProfile& profile{ AfxGetProfile() };
 
 	std::vector<CStringW> valuenames;
 	profile.EnumValueNames(IDS_R_LOGINS, valuenames);
@@ -88,8 +86,7 @@ BOOL CAuthDlg::OnInitDialog()
 	return TRUE;
 }
 
-void CAuthDlg::OnBnClickedOk()
-{
+void CAuthDlg::OnBnClickedOk() {
 	UpdateData();
 
 	if (!m_username.IsEmpty()) {
@@ -99,8 +96,7 @@ void CAuthDlg::OnBnClickedOk()
 	OnOK();
 }
 
-void CAuthDlg::OnCbnSelchangeCombo1()
-{
+void CAuthDlg::OnCbnSelchangeCombo1() {
 	CString username;
 	m_usernamectrl.GetLBText(m_usernamectrl.GetCurSel(), username);
 
@@ -113,8 +109,7 @@ void CAuthDlg::OnCbnSelchangeCombo1()
 	}
 }
 
-void CAuthDlg::OnEnSetfocusEdit3()
-{
+void CAuthDlg::OnEnSetfocusEdit3() {
 	UpdateData();
 
 	CString password;

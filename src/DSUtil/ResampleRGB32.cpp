@@ -19,6 +19,9 @@
 */
 
 #include "stdafx.h"
+#include <cstring>
+#include <cmath>
+
 #include <ppl.h>
 #include "ResampleRGB32.h"
 
@@ -32,69 +35,67 @@ struct filter_t {
 	double support;
 };
 
-static inline double box_filter(double x)
-{
-	if (x >= -0.5 && x < 0.5)
-		return 1.0;
+[[nodiscard]] static inline double box_filter(const double x) {
+	if ((x >= -0.5) && (x < 0.5))
+		{ return 1.0; }
 	return 0.0;
 }
 
-static inline double bilinear_filter(double x)
-{
-	if (x < 0.0)
-		x = -x;
-	if (x < 1.0)
-		return 1.0-x;
+[[nodiscard]] static inline double bilinear_filter(const double x) {
+	double value{ x };
+	if (value < 0.0)
+		{ value = -value; }
+	if (value < 1.0)
+		{ return 1.0-value; }
 	return 0.0;
 }
 
-static inline double hamming_filter(double x)
-{
-	if (x < 0.0)
-		x = -x;
-	if (x == 0.0)
-		return 1.0;
-	if (x >= 1.0)
-		return 0.0;
-	x = x * M_PI;
-	return sin(x) / x * (0.54f + 0.46f * cos(x));
+[[nodiscard]] static inline double hamming_filter(const double x) {
+	double value{ x };
+	if (value < 0.0)
+		{ value = -value; }
+	if (value == 0.0)
+		{ return 1.0; }
+	if (value >= 1.0)
+		{ return 0.0; }
+	value = value * M_PI;
+	return std::sin(value) / value * (0.54f + 0.46f * std::cos(value));
 }
 
-static inline double bicubic_filter(double x)
-{
+[[nodiscard]] static inline double bicubic_filter(const double x) {
+	double value{ x };
 	// https://en.wikipedia.org/wiki/Bicubic_interpolation#Bicubic_convolution_algorithm
 #define a -0.5
-	if (x < 0.0)
-		x = -x;
-	if (x < 1.0)
-		return ((a + 2.0) * x - (a + 3.0)) * x*x + 1;
-	if (x < 2.0)
-		return (((x - 5) * x + 8) * x - 4) * a;
+	if (value < 0.0)
+		{ value = -value; }
+	if (value < 1.0)
+		{ return ((a + 2.0) * value - (a + 3.0)) * value*value + 1; }
+	if (value < 2.0)
+		{ return (((value - 5) * value + 8) * value - 4) * a; }
 	return 0.0;
 #undef a
 }
 
-static inline double sinc_filter(double x)
-{
-	if (x == 0.0)
-		return 1.0;
-	x = x * M_PI;
-	return sin(x) / x;
+[[nodiscard]] static inline double sinc_filter(const double x) {
+	double value{ x };
+	if (value == 0.0)
+		{ return 1.0; }
+	value = value * M_PI;
+	return std::sin(value) / value;
 }
 
-static inline double lanczos_filter(double x)
-{
+[[nodiscard]] static inline double lanczos_filter(const double x) {
 	// truncated sinc
-	if (-3.0 <= x && x < 3.0)
-		return sinc_filter(x) * sinc_filter(x/3);
+	if ((-3.0 <= x) && (x < 3.0))
+		{ return sinc_filter(x) * sinc_filter(x/3); }
 	return 0.0;
 }
 
-static filter_t BOX      = { box_filter,      0.5 };
-static filter_t BILINEAR = { bilinear_filter, 1.0 };
-static filter_t HAMMING  = { hamming_filter,  1.0 };
-static filter_t BICUBIC  = { bicubic_filter,  2.0 };
-static filter_t LANCZOS  = { lanczos_filter,  3.0 };
+static filter_t BOX      { box_filter,      0.5 };
+static filter_t BILINEAR { bilinear_filter, 1.0 };
+static filter_t HAMMING  { hamming_filter,  1.0 };
+static filter_t BICUBIC  { bicubic_filter,  2.0 };
+static filter_t LANCZOS  { lanczos_filter,  3.0 };
 
 // 8 bits for result. Filter can have negative areas.
 // In one cases the sum of the coefficients will be negative,
@@ -102,7 +103,7 @@ static filter_t LANCZOS  = { lanczos_filter,  3.0 };
 // two extra bits for overflow and int type.
 #define PRECISION_BITS (32 - 8 - 2)
 
-UINT8 _lookups[512] = {
+std::array<UINT8, 512U> _lookups{
 	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -139,13 +140,11 @@ UINT8 _lookups[512] = {
 
 UINT8 *lookups = &_lookups[128];
 
-static inline UINT8 clip8(int in)
-{
+[[nodiscard]] static inline UINT8 clip8(const int in) {
 	return lookups[in >> PRECISION_BITS];
 }
 
-int precompute_coeffs(int inSize, int outSize, filter_t* filterp, int **boundsp, double **kkp)
-{
+[[nodiscard]] int precompute_coeffs(const int inSize, const int outSize, filter_t* const filterp, int ** const boundsp, double ** const kkp) {
 	double support, scale, filterscale;
 	double center, ww, ss;
 	int xx, x, kmax, xmin, xmax;
@@ -153,7 +152,7 @@ int precompute_coeffs(int inSize, int outSize, filter_t* filterp, int **boundsp,
 	double *kk, *k;
 
 	// prepare for horizontal stretch
-	filterscale = scale = (double)inSize / outSize;
+	filterscale = scale = static_cast<double>(inSize) / outSize;
 	if (filterscale < 1.0) {
 		filterscale = 1.0;
 	}
@@ -162,52 +161,52 @@ int precompute_coeffs(int inSize, int outSize, filter_t* filterp, int **boundsp,
 	support = filterp->support * filterscale;
 
 	// maximum number of coeffs
-	kmax = (int)ceil(support) * 2 + 1;
+	kmax = static_cast<int>(std::ceil(support)) * 2 + 1;
 
 	// check for overflow
-	if (outSize > INT_MAX / (kmax * (int)sizeof(double))) {
+	if (outSize > INT_MAX / (kmax * static_cast<int>(sizeof(double)))) {
 		return 0;
 	}
 
 	// coefficient buffer
 	// malloc check ok, overflow checked above
-	kk = (double*)malloc(outSize * kmax * sizeof(double));
+	kk = reinterpret_cast<double*>(const_cast<void*>(static_cast<const void*>(std::malloc(outSize * kmax * sizeof(double)))));
 	if (!kk) {
 		return 0;
 	}
 
 	// malloc check ok, kmax*sizeof(double) > 2*sizeof(int)
-	bounds = (int*)malloc(outSize * 2 * sizeof(int));
+	bounds = reinterpret_cast<int*>(const_cast<void*>(static_cast<const void*>(std::malloc(outSize * 2 * sizeof(int)))));
 	if (!bounds) {
-		free(kk);
+		std::free(kk);
 		return 0;
 	}
 
-	for (xx = 0; xx < outSize; xx++) {
+	for (xx = 0; xx < outSize; ++xx) {
 		center = (xx + 0.5) * scale;
 		ww = 0.0;
 		ss = 1.0 / filterscale;
 		// Round the value
-		xmin = (int) (center - support + 0.5);
+		xmin = static_cast<int>((center - support + 0.5));
 		if (xmin < 0)
-			xmin = 0;
+			{ xmin = 0; }
 		// Round the value
-		xmax = (int) (center + support + 0.5);
+		xmax = static_cast<int>((center + support + 0.5));
 		if (xmax > inSize)
-			xmax = inSize;
+			{ xmax = inSize; }
 		xmax -= xmin;
 		k = &kk[xx * kmax];
-		for (x = 0; x < xmax; x++) {
-			double w = filterp->pfilter((x + xmin - center + 0.5) * ss);
+		for (x = 0; x < xmax; ++x) {
+			const double w{ static_cast<double>(filterp->pfilter((x + xmin - center + 0.5) * ss)) };
 			k[x] = w;
 			ww += w;
 		}
-		for (x = 0; x < xmax; x++) {
+		for (x = 0; x < xmax; ++x) {
 			if (ww != 0.0)
-				k[x] /= ww;
+				{ k[x] /= ww; }
 		}
 		// Remaining values should stay empty if they are used despite of xmax.
-		for (; x < kmax; x++) {
+		for (; x < kmax; ++x) {
 			k[x] = 0;
 		}
 		bounds[xx * 2 + 0] = xmin;
@@ -218,22 +217,21 @@ int precompute_coeffs(int inSize, int outSize, filter_t* filterp, int **boundsp,
 	return kmax;
 }
 
-int normalize_coeffs_8bpc(int outSize, int kmax, double *prekk, INT32 **kkp)
-{
+[[nodiscard]] int normalize_coeffs_8bpc(const int outSize, const int kmax, double * const prekk, INT32 ** const kkp) {
 	int x;
 	INT32 *kk;
 
 	// malloc check ok, overflow checked in precompute_coeffs
-	kk = (INT32*)malloc(outSize * kmax * sizeof(INT32));
+	kk = reinterpret_cast<INT32*>(const_cast<void*>(static_cast<const void*>(std::malloc(outSize * kmax * sizeof(INT32)))));
 	if (!kk) {
 		return 0;
 	}
 
-	for (x = 0; x < outSize * kmax; x++) {
+	for (x = 0; x < outSize * kmax; ++x) {
 		if (prekk[x] < 0) {
-			kk[x] = (int) (-0.5 + prekk[x] * (1 << PRECISION_BITS));
+			kk[x] = static_cast<int>((-0.5 + prekk[x] * (1 << PRECISION_BITS)));
 		} else {
-			kk[x] = (int) (0.5 + prekk[x] * (1 << PRECISION_BITS));
+			kk[x] = static_cast<int>((0.5 + prekk[x] * (1 << PRECISION_BITS)));
 		}
 	}
 
@@ -241,21 +239,20 @@ int normalize_coeffs_8bpc(int outSize, int kmax, double *prekk, INT32 **kkp)
 	return kmax;
 }
 
-void CResampleRGB32::ResampleHorizontal(BYTE* dest, int destW, int H, const BYTE* const src, int srcW)
-{
+void CResampleRGB32::ResampleHorizontal(BYTE* const dest, const int destW, const int H, const BYTE* const src, const int srcW){
 	if (m_alpha) {
 		concurrency::parallel_for(0, H, [&](int yy) {
-			const BYTE* lineIn = src + yy * srcW * 4;
-			UINT32* const lineOut = (UINT32*)dest + yy * destW;
+			const BYTE* const lineIn{ src + yy * srcW * 4 };
+			UINT32* const lineOut = reinterpret_cast<UINT32*>(const_cast<void*>(static_cast<const void*>(dest))) + yy * destW;
 
 			int ss0, ss1, ss2, ss3;
-			for (int xx = 0; xx < destW; xx++) {
-				const INT32* k = &m_kkHor[xx * m_kmaxHor];
-				const int xmin = m_boundsHor[xx * 2 + 0];
-				const int xmax = m_boundsHor[xx * 2 + 1];
+			for (int xx{ 0 }; xx < destW; ++xx) {
+				const INT32* const k{ &m_kkHor[xx * m_kmaxHor] };
+				const int xmin{ static_cast<int>(m_boundsHor[xx * 2 + 0]) };
+				const int xmax{ static_cast<int>(m_boundsHor[xx * 2 + 1]) };
 				ss0 = ss1 = ss2 = ss3 = 1 << (PRECISION_BITS - 1);
 
-				for (int x = 0; x < xmax; x++) {
+				for (int x{ 0 }; x < xmax; ++x) {
 					ss0 += lineIn[(x + xmin) * 4 + 0] * k[x];
 					ss1 += lineIn[(x + xmin) * 4 + 1] * k[x];
 					ss2 += lineIn[(x + xmin) * 4 + 2] * k[x];
@@ -268,17 +265,17 @@ void CResampleRGB32::ResampleHorizontal(BYTE* dest, int destW, int H, const BYTE
 	}
 	else {
 		concurrency::parallel_for(0, H, [&](int yy) {
-			const BYTE* lineIn = src + yy * srcW * 4;
-			UINT32* const lineOut = (UINT32*)dest + yy * destW;
+			const BYTE* const lineIn{ src + yy * srcW * 4 };
+			UINT32* const lineOut = reinterpret_cast<UINT32*>(const_cast<void*>(static_cast<const void*>(dest))) + yy * destW;
 
 			int ss0, ss1, ss2;
-			for (int xx = 0; xx < destW; xx++) {
-				const INT32* k = &m_kkHor[xx * m_kmaxHor];
-				const int xmin = m_boundsHor[xx * 2 + 0];
-				const int xmax = m_boundsHor[xx * 2 + 1];
+			for (int xx{ 0 }; xx < destW; ++xx) {
+				const INT32* const k{ &m_kkHor[xx * m_kmaxHor] };
+				const int xmin{ static_cast<int>(m_boundsHor[xx * 2 + 0]) };
+				const int xmax{ static_cast<int>(m_boundsHor[xx * 2 + 1]) };
 				ss0 = ss1 = ss2 = 1 << (PRECISION_BITS - 1);
 
-				for (int x = 0; x < xmax; x++) {
+				for (int x{ 0 }; x < xmax; ++x) {
 					ss0 += lineIn[(x + xmin) * 4 + 0] * k[x];
 					ss1 += lineIn[(x + xmin) * 4 + 1] * k[x];
 					ss2 += lineIn[(x + xmin) * 4 + 2] * k[x];
@@ -290,19 +287,18 @@ void CResampleRGB32::ResampleHorizontal(BYTE* dest, int destW, int H, const BYTE
 	}
 }
 
-void CResampleRGB32::ResampleVertical(BYTE* dest, int W, int destH, const BYTE* const src, int srcH)
-{
+void CResampleRGB32::ResampleVertical(BYTE* const dest, const int W, const int destH, const BYTE* const src, [[maybe_unused]] const int srcH){
 	if (m_alpha) {
 		concurrency::parallel_for(0, destH, [&](int yy) {
-			UINT32* const lineOut = (UINT32*)dest + yy * W;
-			const INT32* k = &m_kkVer[yy * m_kmaxVer];
-			const int ymin = m_boundsVer[yy * 2 + 0];
-			const int ymax = m_boundsVer[yy * 2 + 1];
+			UINT32* const lineOut = reinterpret_cast<UINT32*>(const_cast<void*>(static_cast<const void*>(dest))) + yy * W;
+			const INT32* const k{ &m_kkVer[yy * m_kmaxVer] };
+			const int ymin{ static_cast<int>(m_boundsVer[yy * 2 + 0]) };
+			const int ymax{ static_cast<int>(m_boundsVer[yy * 2 + 1]) };
 			int ss0, ss1, ss2, ss3;
-			for (int xx = 0; xx < W; xx++) {
+			for (int xx{ 0 }; xx < W; ++xx) {
 				ss0 = ss1 = ss2 = ss3 = 1 << (PRECISION_BITS - 1);
-				for (int y = 0; y < ymax; y++) {
-					const BYTE* lineIn = src + (y + ymin) * W * 4;
+				for (int y{ 0 }; y < ymax; ++y) {
+					const BYTE* const lineIn{ src + (y + ymin) * W * 4 };
 					ss0 += lineIn[xx * 4 + 0] * k[y];
 					ss1 += lineIn[xx * 4 + 1] * k[y];
 					ss2 += lineIn[xx * 4 + 2] * k[y];
@@ -315,15 +311,15 @@ void CResampleRGB32::ResampleVertical(BYTE* dest, int W, int destH, const BYTE* 
 	}
 	else {
 		concurrency::parallel_for(0, destH, [&](int yy) {
-			UINT32* const lineOut = (UINT32*)dest + yy * W;
-			const INT32* k = &m_kkVer[yy * m_kmaxVer];
-			const int ymin = m_boundsVer[yy * 2 + 0];
-			const int ymax = m_boundsVer[yy * 2 + 1];
+			UINT32* const lineOut = reinterpret_cast<UINT32*>(const_cast<void*>(static_cast<const void*>(dest))) + yy * W;
+			const INT32* const k{ &m_kkVer[yy * m_kmaxVer] };
+			const int ymin{ static_cast<int>(m_boundsVer[yy * 2 + 0]) };
+			const int ymax{ static_cast<int>(m_boundsVer[yy * 2 + 1]) };
 			int ss0, ss1, ss2;
-			for (int xx = 0; xx < W; xx++) {
+			for (int xx{ 0 }; xx < W; ++xx) {
 				ss0 = ss1 = ss2 = 1 << (PRECISION_BITS - 1);
-				for (int y = 0; y < ymax; y++) {
-					const BYTE* lineIn = src + (y + ymin) * W * 4;
+				for (int y{ 0 }; y < ymax; ++y) {
+					const BYTE* const lineIn{ src + (y + ymin) * W * 4 };
 					ss0 += lineIn[xx * 4 + 0] * k[y];
 					ss1 += lineIn[xx * 4 + 1] * k[y];
 					ss2 += lineIn[xx * 4 + 2] * k[y];
@@ -335,27 +331,25 @@ void CResampleRGB32::ResampleVertical(BYTE* dest, int W, int destH, const BYTE* 
 	}
 }
 
-void CResampleRGB32::FreeData()
-{
-	free(m_pTemp);
+void CResampleRGB32::FreeData() {
+	std::free(m_pTemp);
 	m_pTemp = nullptr;
 
-	free(m_boundsHor);
+	std::free(m_boundsHor);
 	m_boundsHor = nullptr;
-	free(m_kkHor);
+	std::free(m_kkHor);
 	m_kkHor  = nullptr;
 
-	free(m_boundsVer);
+	std::free(m_boundsVer);
 	m_boundsVer = nullptr;
-	free(m_kkVer);
+	std::free(m_kkVer);
 	m_kkVer = nullptr;
 }
 
-HRESULT CResampleRGB32::Init()
-{
+[[nodiscard]] HRESULT CResampleRGB32::Init() {
 	FreeData();
 
-	if (m_srcW <= 0 || m_srcH <= 0 || m_destW <= 0 || m_destH <= 0) {
+	if ((m_srcW <= 0) || (m_srcH <= 0) || (m_destW <= 0) || (m_destH <= 0)) {
 		return E_INVALIDARG;
 	}
 
@@ -373,7 +367,7 @@ HRESULT CResampleRGB32::Init()
 	m_bResampleVer = (m_srcH != m_destH);
 
 	if (m_bResampleHor && m_bResampleVer) {
-		m_pTemp = (BYTE*)malloc(m_destW * m_srcH * 4);
+		m_pTemp = reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(std::malloc(m_destW * m_srcH * 4))));
 		if (!m_pTemp) {
 			FreeData();
 			return E_OUTOFMEMORY;
@@ -388,7 +382,7 @@ HRESULT CResampleRGB32::Init()
 			return E_OUTOFMEMORY;
 		}
 		m_kmaxHor = normalize_coeffs_8bpc(m_destW, m_kmaxHor, prekk, &m_kkHor);
-		free(prekk);
+		std::free(prekk);
 		if (!m_kmaxHor) {
 			FreeData();
 			return E_OUTOFMEMORY;
@@ -403,7 +397,7 @@ HRESULT CResampleRGB32::Init()
 			return E_OUTOFMEMORY;
 		}
 		m_kmaxVer = normalize_coeffs_8bpc(m_destH, m_kmaxVer, prekk, &m_kkVer);
-		free(prekk);
+		std::free(prekk);
 		if (!m_kmaxVer) {
 			FreeData();
 			return E_OUTOFMEMORY;
@@ -420,11 +414,10 @@ CResampleRGB32::~CResampleRGB32()
 	FreeData();
 }
 
-HRESULT CResampleRGB32::SetParameters(const int destW, const int destH, const int srcW, const int srcH, const int filter, const bool alpha)
-{
+[[nodiscard]] HRESULT CResampleRGB32::SetParameters(const int destW, const int destH, const int srcW, const int srcH, const int filter, const bool alpha) {
 	m_alpha = alpha; // does not affect initialization
 
-	if (m_actual && m_srcW == srcW && m_srcH == srcH && m_destW == destW && m_destH == destH && m_filter == filter) {
+	if (m_actual && (m_srcW == srcW) && (m_srcH == srcH) && (m_destW == destW) && (m_destH == destH) && (m_filter == filter)) {
 		return S_OK;
 	}
 
@@ -438,14 +431,13 @@ HRESULT CResampleRGB32::SetParameters(const int destW, const int destH, const in
 	return Init();
 }
 
-HRESULT CResampleRGB32::Process(BYTE* const dest, const BYTE* const src)
-{
+[[nodiscard]] HRESULT CResampleRGB32::Process(BYTE* const dest, const BYTE* const src){
 	if (!m_actual) {
 		return E_ABORT;
 	}
 
-	if (m_srcW == m_destW && m_srcH == m_destH) {
-		memcpy((BYTE*)dest, src, m_srcW * m_srcH * 4);
+	if ((m_srcW == m_destW) && (m_srcH == m_destH)) {
+		std::memcpy(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(dest))), src, m_srcW * m_srcH * 4);
 
 		return S_OK;
 	}

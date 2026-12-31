@@ -30,8 +30,8 @@
 
 //IMPLEMENT_DYNAMIC(CFavoriteOrganizeDlg, CResizableDialog)
 
-CFavoriteOrganizeDlg::CFavoriteOrganizeDlg(CWnd* pParent)
-	: CResizableDialog(CFavoriteOrganizeDlg::IDD, pParent)
+CFavoriteOrganizeDlg::CFavoriteOrganizeDlg(CWnd* const pParent)
+	: CResizableDialog{CFavoriteOrganizeDlg::IDD, pParent}
 {
 }
 
@@ -39,25 +39,24 @@ CFavoriteOrganizeDlg::~CFavoriteOrganizeDlg()
 {
 }
 
-void CFavoriteOrganizeDlg::SetupList()
-{
+void CFavoriteOrganizeDlg::SetupList() {
 	m_list.DeleteAllItems();
 
-	const int curTab = m_tab.GetCurSel();
+	const int curTab{ static_cast<int>(m_tab.GetCurSel()) };
 
 	if (curTab == 0) {
 		for (const auto& favFile : m_FavFiles) {
-			auto& favname = favFile.Title.GetLength() ? favFile.Title : favFile.Path;
-			int n = m_list.InsertItem(m_list.GetItemCount(), favname);
+			auto& favname{ favFile.Title.GetLength() ? favFile.Title : favFile.Path };
+			const int n{ static_cast<int>(m_list.InsertItem(m_list.GetItemCount(), favname)) };
 
-			m_list.SetItemData(n, (DWORD_PTR)&(favFile));
+			m_list.SetItemData(n, reinterpret_cast<DWORD_PTR>(&(favFile)));
 
 			if (favFile.Position > UNITS) {
 				CStringW str;
-				LONGLONG seconds = favFile.Position / UNITS;
-				int h = (int)(seconds / 3600);
-				int m = (int)(seconds / 60 % 60);
-				int s = (int)(seconds % 60);
+				const LONGLONG seconds{ static_cast<LONGLONG>(favFile.Position / UNITS) };
+				const int h{ static_cast<int>((seconds / 3600)) };
+				const int m{ static_cast<int>((seconds / 60 % 60)) };
+				const int s{ static_cast<int>((seconds % 60)) };
 				str.Format(L"[%02d:%02d:%02d]", h, m, s);
 				m_list.SetItemText(n, 1, str);
 			}
@@ -65,18 +64,18 @@ void CFavoriteOrganizeDlg::SetupList()
 	}
 	else if (curTab == 1) {
 		for (const auto& favDvd : m_FavDVDs) {
-			auto& favname = favDvd.Title.GetLength() ? favDvd.Title : favDvd.Path;
-			int n = m_list.InsertItem(m_list.GetItemCount(), favDvd.Title);
+			[[maybe_unused]] auto& favname{ favDvd.Title.GetLength() ? favDvd.Title : favDvd.Path };
+			const int n{ static_cast<int>(m_list.InsertItem(m_list.GetItemCount(), favDvd.Title)) };
 
-			m_list.SetItemData(n, (DWORD_PTR)&(favDvd));
+			m_list.SetItemData(n, reinterpret_cast<DWORD_PTR>(&(favDvd)));
 
 			if (favDvd.DVDTitle) {
 				CStringW str;
 				str.Format(L"[%02u,%02u:%02u:%02u]",
-					(unsigned)favDvd.DVDTitle,
-					(unsigned)favDvd.DVDTimecode.bHours,
-					(unsigned)favDvd.DVDTimecode.bMinutes,
-					(unsigned)favDvd.DVDTimecode.bSeconds);
+					static_cast<unsigned>(favDvd.DVDTitle),
+					static_cast<unsigned>(favDvd.DVDTimecode.bHours),
+					static_cast<unsigned>(favDvd.DVDTimecode.bMinutes),
+					static_cast<unsigned>(favDvd.DVDTimecode.bSeconds));
 				m_list.SetItemText(n, 1, str);
 			}
 		}
@@ -85,12 +84,11 @@ void CFavoriteOrganizeDlg::SetupList()
 	UpdateColumnsSizes();
 }
 
-void CFavoriteOrganizeDlg::SaveList()
-{
-	auto sync_favlist = [&](std::list<SessionInfo>& favlist) {
+void CFavoriteOrganizeDlg::SaveList() {
+	auto sync_favlist { [&](std::list<SessionInfo>& favlist) {
 		std::list<SessionInfo> newfavlist;
-		for (int i = 0; i < m_list.GetItemCount(); i++) {
-			auto it = FindInListByPointer(favlist, (SessionInfo*)m_list.GetItemData(i));
+		for (int i{ 0 }; i < m_list.GetItemCount(); ++i) {
+			const auto it{ FindInListByPointer(favlist, reinterpret_cast<SessionInfo*>(m_list.GetItemData(i))) };
 			if (it == favlist.end()) {
 				ASSERT(0);
 				break;
@@ -98,9 +96,9 @@ void CFavoriteOrganizeDlg::SaveList()
 			newfavlist.emplace_back(*it);
 		}
 		favlist = newfavlist;
-	};
+	}};
 
-	const int curTab = m_tab.GetCurSel();
+	const int curTab{ static_cast<int>(m_tab.GetCurSel()) };
 
 	if (curTab == 0) {
 		sync_favlist(m_FavFiles);
@@ -110,8 +108,7 @@ void CFavoriteOrganizeDlg::SaveList()
 	}
 }
 
-void CFavoriteOrganizeDlg::UpdateColumnsSizes()
-{
+void CFavoriteOrganizeDlg::UpdateColumnsSizes() {
 	CRect r;
 	m_list.GetClientRect(r);
 	m_list.SetColumnWidth(0, LVSCW_AUTOSIZE);
@@ -119,8 +116,7 @@ void CFavoriteOrganizeDlg::UpdateColumnsSizes()
 	m_list.SetColumnWidth(1, std::max(m_list.GetColumnWidth(1), r.Width() - m_list.GetColumnWidth(0)));
 }
 
-void CFavoriteOrganizeDlg::DoDataExchange(CDataExchange* pDX)
-{
+void CFavoriteOrganizeDlg::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 
 	DDX_Control(pDX, IDC_TAB1, m_tab);
@@ -150,11 +146,10 @@ END_MESSAGE_MAP()
 
 // CFavoriteOrganizeDlg message handlers
 
-BOOL CFavoriteOrganizeDlg::OnInitDialog()
-{
+[[nodiscard]] BOOL CFavoriteOrganizeDlg::OnInitDialog() {
 	__super::OnInitDialog();
 
-	CAppSettings& s = AfxGetAppSettings();
+	[[maybe_unused]] CAppSettings& s{ AfxGetAppSettings() };
 
 	m_tab.InsertItem(0, ResStr(IDS_FAVFILES));
 	m_tab.InsertItem(1, ResStr(IDS_FAVDVDS));
@@ -184,17 +179,15 @@ BOOL CFavoriteOrganizeDlg::OnInitDialog()
 	return TRUE;
 }
 
-BOOL CFavoriteOrganizeDlg::PreTranslateMessage(MSG* pMsg)
-{
-	if (pMsg->message == WM_KEYDOWN && pMsg->wParam == VK_RETURN && pMsg->hwnd == m_list.GetSafeHwnd() && m_list.GetSelectedCount() > 0) {
+[[nodiscard]] BOOL CFavoriteOrganizeDlg::PreTranslateMessage(MSG* const pMsg){
+	if ((pMsg->message == WM_KEYDOWN) && (pMsg->wParam == VK_RETURN) && (pMsg->hwnd == m_list.GetSafeHwnd()) && (m_list.GetSelectedCount() > 0)) {
 		return FALSE;
 	}
 
 	return __super::PreTranslateMessage(pMsg);
 }
 
-void CFavoriteOrganizeDlg::OnTcnSelChangeTab1(NMHDR* pNMHDR, LRESULT* pResult)
-{
+void CFavoriteOrganizeDlg::OnTcnSelChangeTab1([[maybe_unused]] NMHDR* const pNMHDR, LRESULT* const pResult) {
 	m_list.SetRedraw(FALSE);
 	m_list.SetWindowPos(&wndTop, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
 	SetupList();
@@ -203,20 +196,19 @@ void CFavoriteOrganizeDlg::OnTcnSelChangeTab1(NMHDR* pNMHDR, LRESULT* pResult)
 	*pResult = 0;
 }
 
-void CFavoriteOrganizeDlg::OnDrawItem(int nIDCtl, LPDRAWITEMSTRUCT lpDrawItemStruct)
-{
+void CFavoriteOrganizeDlg::OnDrawItem(const int nIDCtl, const LPDRAWITEMSTRUCT lpDrawItemStruct) {
 	if (nIDCtl != IDC_LIST2) {
 		return;
 	}
 
-	int nItem = lpDrawItemStruct->itemID;
-	CRect rcItem = lpDrawItemStruct->rcItem;
+	const int nItem{ static_cast<int>(lpDrawItemStruct->itemID) };
+	const CRect rcItem{ lpDrawItemStruct->rcItem };
 
-	CDC* pDC = CDC::FromHandle(lpDrawItemStruct->hDC);
+	CDC* const pDC{ CDC::FromHandle(lpDrawItemStruct->hDC) };
 
 	// This list is owner-drawn, so ThemeDialog can't recolour it — paint the rows in the dark palette
 	// ourselves (the fixed light COLOR_WINDOW / black text left the items white on the dark theme).
-	const bool dark = DarkTheme::IsActive();
+	const bool dark{ static_cast<bool>(DarkTheme::IsActive()) };
 
 	CBrush b;
 	if (!!m_list.GetItemState(nItem, LVIS_SELECTED)) {
@@ -249,13 +241,12 @@ void CFavoriteOrganizeDlg::OnDrawItem(int nIDCtl, LPDRAWITEMSTRUCT lpDrawItemStr
 	}
 }
 
-void CFavoriteOrganizeDlg::OnEditBnClicked()
-{
-	if (POSITION pos = m_list.GetFirstSelectedItemPosition()) {
-		int nItem = m_list.GetNextSelectedItem(pos);
+void CFavoriteOrganizeDlg::OnEditBnClicked() {
+	if (POSITION pos{ m_list.GetFirstSelectedItemPosition() }) {
+		const int nItem{ static_cast<int>(m_list.GetNextSelectedItem(pos)) };
 
-		auto edit_favitem = [&](std::list<SessionInfo>& favlist) {
-			auto it = FindInListByPointer(favlist, (SessionInfo*)m_list.GetItemData(nItem));
+		auto edit_favitem { [&](std::list<SessionInfo>& favlist) {
+			const auto it{ FindInListByPointer(favlist, reinterpret_cast<SessionInfo*>(m_list.GetItemData(nItem))) };
 			if (it == favlist.end()) {
 				ASSERT(0);
 				return;
@@ -267,9 +258,9 @@ void CFavoriteOrganizeDlg::OnEditBnClicked()
 				(*it).Title = ipd.GetPropertyName();
 				(*it).Path = ipd.GetPropertyPath();
 			}
-		};
+		}};
 
-		const int curTab = m_tab.GetCurSel();
+		const int curTab{ static_cast<int>(m_tab.GetCurSel()) };
 
 		if (curTab == 0) {
 			edit_favitem(m_FavFiles);
@@ -280,16 +271,14 @@ void CFavoriteOrganizeDlg::OnEditBnClicked()
 	}
 }
 
-void CFavoriteOrganizeDlg::OnUpdateEditBn(CCmdUI* pCmdUI)
-{
+void CFavoriteOrganizeDlg::OnUpdateEditBn(CCmdUI* const pCmdUI) {
 	pCmdUI->Enable(m_list.GetSelectedCount() == 1);
 }
 
-void CFavoriteOrganizeDlg::OnLvnEndLabelEditList2(NMHDR* pNMHDR, LRESULT* pResult)
-{
-	NMLVDISPINFO* pDispInfo = reinterpret_cast<NMLVDISPINFO*>(pNMHDR);
+void CFavoriteOrganizeDlg::OnLvnEndLabelEditList2(NMHDR* const pNMHDR, LRESULT* const pResult){
+	NMLVDISPINFO* const pDispInfo{ reinterpret_cast<NMLVDISPINFO*>(pNMHDR) };
 
-	if (pDispInfo->item.iItem >= 0 && pDispInfo->item.pszText) {
+	if ((pDispInfo->item.iItem >= 0) && (pDispInfo->item.pszText)) {
 		m_list.SetItemText(pDispInfo->item.iItem, 0, pDispInfo->item.pszText);
 	}
 
@@ -298,38 +287,35 @@ void CFavoriteOrganizeDlg::OnLvnEndLabelEditList2(NMHDR* pNMHDR, LRESULT* pResul
 	*pResult = 0;
 }
 
-void CFavoriteOrganizeDlg::PlayFavorite(int nItem)
-{
-	if (nItem < 0 || nItem >= m_list.GetItemCount()) {
+void CFavoriteOrganizeDlg::PlayFavorite(const int nItem) {
+	if ((nItem < 0) || (nItem >= m_list.GetItemCount())) {
 		return;
 	}
 
-	const int curTab = m_tab.GetCurSel();
+	const int curTab{ static_cast<int>(m_tab.GetCurSel()) };
 
 	if (curTab == 0) {
-		auto it = FindInListByPointer(m_FavFiles, (SessionInfo*)m_list.GetItemData(nItem));
+		const auto it{ FindInListByPointer(m_FavFiles, reinterpret_cast<SessionInfo*>(m_list.GetItemData(nItem))) };
 		if (it != m_FavFiles.end()) {
 			AfxGetMainFrame()->PlayFavoriteFile(*it);
 		}
 	}
 	else if (curTab == 1) {
-		auto it = FindInListByPointer(m_FavDVDs, (SessionInfo*)m_list.GetItemData(nItem));
+		const auto it{ FindInListByPointer(m_FavDVDs, reinterpret_cast<SessionInfo*>(m_list.GetItemData(nItem))) };
 		if (it != m_FavDVDs.end()) {
 			AfxGetMainFrame()->PlayFavoriteDVD(*it);
 		}
 	}
 }
 
-void CFavoriteOrganizeDlg::OnPlayFavorite(NMHDR *pNMHDR, LRESULT *pResult)
-{
-	LPNMITEMACTIVATE pItemActivate = reinterpret_cast<LPNMITEMACTIVATE>(pNMHDR);
+void CFavoriteOrganizeDlg::OnPlayFavorite(NMHDR * const pNMHDR, [[maybe_unused]] LRESULT * const pResult){
+	const LPNMITEMACTIVATE pItemActivate{ reinterpret_cast<LPNMITEMACTIVATE>(pNMHDR) };
 
 	PlayFavorite(pItemActivate->iItem);
 }
 
-void CFavoriteOrganizeDlg::OnKeyPressed(NMHDR* pNMHDR, LRESULT* pResult)
-{
-	LV_KEYDOWN* pLVKeyDow = (LV_KEYDOWN*)pNMHDR;
+void CFavoriteOrganizeDlg::OnKeyPressed(NMHDR* const pNMHDR, LRESULT* const pResult){
+	LV_KEYDOWN* const pLVKeyDow{ reinterpret_cast<LV_KEYDOWN*>(const_cast<void*>(static_cast<const void*>(pNMHDR))) };
 
 	switch (pLVKeyDow->wVKey) {
 		case VK_DELETE:
@@ -337,21 +323,21 @@ void CFavoriteOrganizeDlg::OnKeyPressed(NMHDR* pNMHDR, LRESULT* pResult)
 			*pResult = 1;
 			break;
 		case VK_RETURN:
-			if (POSITION pos = m_list.GetFirstSelectedItemPosition()) {
-				int nItem = m_list.GetNextSelectedItem(pos);
+			if (POSITION pos{ m_list.GetFirstSelectedItemPosition() }) {
+				const int nItem{ static_cast<int>(m_list.GetNextSelectedItem(pos)) };
 				PlayFavorite(nItem);
 			}
 			*pResult = 1;
 			break;
 		case 'A':
-			if (GetKeyState(VK_CONTROL) < 0) { // If the high-order bit is 1, the key is down; otherwise, it is up.
+			if (::GetKeyState(VK_CONTROL) < 0) { // If the high-order bit is 1, the key is down; otherwise, it is up.
 				m_list.SetItemState(-1, LVIS_SELECTED, LVIS_SELECTED);
 			}
 			*pResult = 1;
 			break;
 		case 'I':
-			if (GetKeyState(VK_CONTROL) < 0) { // If the high-order bit is 1, the key is down; otherwise, it is up.
-				for (int nItem = 0; nItem < m_list.GetItemCount(); nItem++) {
+			if (::GetKeyState(VK_CONTROL) < 0) { // If the high-order bit is 1, the key is down; otherwise, it is up.
+				for (int nItem{ 0 }; nItem < m_list.GetItemCount(); ++nItem) {
 					m_list.SetItemState(nItem, ~m_list.GetItemState(nItem, LVIS_SELECTED), LVIS_SELECTED);
 				}
 			}
@@ -362,28 +348,27 @@ void CFavoriteOrganizeDlg::OnKeyPressed(NMHDR* pNMHDR, LRESULT* pResult)
 	}
 }
 
-void CFavoriteOrganizeDlg::OnDeleteBnClicked()
-{
-	int nItem = 0;
+void CFavoriteOrganizeDlg::OnDeleteBnClicked() {
+	int nItem{ 0 };
 
-	auto erase_favitem = [&](std::list<SessionInfo>& favlist) {
+	auto erase_favitem { [&](std::list<SessionInfo>& favlist) {
 		POSITION pos;
 		while (pos = m_list.GetFirstSelectedItemPosition()) {
 			nItem = m_list.GetNextSelectedItem(pos);
-			if (nItem < 0 || nItem >= m_list.GetItemCount()) {
+			if ((nItem < 0) || (nItem >= m_list.GetItemCount())) {
 				return;
 			}
 
-			auto it = FindInListByPointer(favlist, (SessionInfo*)m_list.GetItemData(nItem));
+			const auto it{ FindInListByPointer(favlist, reinterpret_cast<SessionInfo*>(m_list.GetItemData(nItem))) };
 			if (it != favlist.end()) {
 				favlist.erase(it);
 			}
 
 			m_list.DeleteItem(nItem);
 		}
-	};
+	}};
 
-	const int curTab = m_tab.GetCurSel();
+	const int curTab{ static_cast<int>(m_tab.GetCurSel()) };
 
 	if (curTab == 0) {
 		erase_favitem(m_FavFiles);
@@ -396,36 +381,33 @@ void CFavoriteOrganizeDlg::OnDeleteBnClicked()
 	m_list.SetItemState(nItem, LVIS_SELECTED, LVIS_SELECTED);
 }
 
-void CFavoriteOrganizeDlg::OnUpdateDeleteBn(CCmdUI* pCmdUI)
-{
+void CFavoriteOrganizeDlg::OnUpdateDeleteBn(CCmdUI* const pCmdUI) {
 	pCmdUI->Enable(m_list.GetSelectedCount() > 0);
 }
 
-void CFavoriteOrganizeDlg::MoveItem(int nItem, int offset)
-{
-	DWORD_PTR data = m_list.GetItemData(nItem);
-	CStringW strName = m_list.GetItemText(nItem, 0);
-	CStringW strPos = m_list.GetItemText(nItem, 1);
+void CFavoriteOrganizeDlg::MoveItem(const int nItem, const int offset) {
+	const DWORD_PTR data{ m_list.GetItemData(nItem) };
+	const CStringW strName{ m_list.GetItemText(nItem, 0) };
+	const CStringW strPos{ m_list.GetItemText(nItem, 1) };
 
 	m_list.DeleteItem(nItem);
 
-	nItem += offset;
+	const int destItem{ nItem + offset };
 
-	m_list.InsertItem(nItem, strName);
-	m_list.SetItemData(nItem, data);
-	m_list.SetItemText(nItem, 1, strPos);
-	m_list.SetItemState(nItem, LVIS_SELECTED, LVIS_SELECTED);
+	m_list.InsertItem(destItem, strName);
+	m_list.SetItemData(destItem, data);
+	m_list.SetItemText(destItem, 1, strPos);
+	m_list.SetItemState(destItem, LVIS_SELECTED, LVIS_SELECTED);
 }
 
-void CFavoriteOrganizeDlg::OnUpBnClicked()
-{
-	POSITION pos = m_list.GetFirstSelectedItemPosition();
+void CFavoriteOrganizeDlg::OnUpBnClicked() {
+	POSITION pos{ m_list.GetFirstSelectedItemPosition() };
 	int nItem;
 
 	while (pos) {
 		nItem = m_list.GetNextSelectedItem(pos);
 
-		if (nItem <= 0 || nItem >= m_list.GetItemCount()) {
+		if ((nItem <= 0) || (nItem >= m_list.GetItemCount())) {
 			return;
 		}
 
@@ -433,56 +415,50 @@ void CFavoriteOrganizeDlg::OnUpBnClicked()
 	}
 }
 
-void CFavoriteOrganizeDlg::OnUpdateUpBn(CCmdUI* pCmdUI)
-{
-	pCmdUI->Enable(m_list.GetSelectedCount() > 0 && !m_list.GetItemState(0, LVIS_SELECTED));
+void CFavoriteOrganizeDlg::OnUpdateUpBn(CCmdUI* const pCmdUI) {
+	pCmdUI->Enable((m_list.GetSelectedCount() > 0) && !m_list.GetItemState(0, LVIS_SELECTED));
 }
 
-void CFavoriteOrganizeDlg::OnDownBnClicked()
-{
+void CFavoriteOrganizeDlg::OnDownBnClicked() {
 	std::vector<int> selectedItems;
 
-	POSITION pos = m_list.GetFirstSelectedItemPosition();
+	POSITION pos{ m_list.GetFirstSelectedItemPosition() };
 	while (pos) {
-		int nItem = m_list.GetNextSelectedItem(pos);
+		const int nItem{ static_cast<int>(m_list.GetNextSelectedItem(pos)) };
 
-		if (nItem < 0 || nItem >= m_list.GetItemCount() - 1) {
+		if ((nItem < 0) || (nItem >= m_list.GetItemCount() - 1)) {
 			return;
 		}
 
 		selectedItems.emplace_back(nItem);
 	}
 
-	for (int i = selectedItems.size() - 1; i >= 0; i--) {
+	for (int i{ static_cast<int>(selectedItems.size() - 1) }; i >= 0; --i) {
 		MoveItem(selectedItems[i], +1);
 	}
 }
 
-void CFavoriteOrganizeDlg::OnUpdateDownBn(CCmdUI* pCmdUI)
-{
-	pCmdUI->Enable(m_list.GetSelectedCount() > 0 && !m_list.GetItemState(m_list.GetItemCount() - 1, LVIS_SELECTED));
+void CFavoriteOrganizeDlg::OnUpdateDownBn(CCmdUI* const pCmdUI) {
+	pCmdUI->Enable((m_list.GetSelectedCount() > 0) && !m_list.GetItemState(m_list.GetItemCount() - 1, LVIS_SELECTED));
 }
 
-void CFavoriteOrganizeDlg::OnTcnSelChangingTab1(NMHDR *pNMHDR, LRESULT *pResult)
-{
+void CFavoriteOrganizeDlg::OnTcnSelChangingTab1([[maybe_unused]] NMHDR * const pNMHDR, LRESULT * const pResult) {
 	SaveList();
 
 	*pResult = 0;
 }
 
-void CFavoriteOrganizeDlg::OnBnClickedOk()
-{
+void CFavoriteOrganizeDlg::OnBnClickedOk() {
 	SaveList();
 
-	CAppSettings& s = AfxGetAppSettings();
+	[[maybe_unused]] CAppSettings& s{ AfxGetAppSettings() };
 
 	AfxGetMyApp()->m_FavoritesFile.SaveFavorites(m_FavFiles, m_FavDVDs);
 
 	OnOK();
 }
 
-void CFavoriteOrganizeDlg::OnSize(UINT nType, int cx, int cy)
-{
+void CFavoriteOrganizeDlg::OnSize(const UINT nType, const int cx, const int cy) {
 	__super::OnSize(nType, cx, cy);
 
 	if (IsWindow(m_list)) {
@@ -493,19 +469,18 @@ void CFavoriteOrganizeDlg::OnSize(UINT nType, int cx, int cy)
 	}
 }
 
-void CFavoriteOrganizeDlg::OnLvnGetInfoTipList(NMHDR* pNMHDR, LRESULT* pResult)
-{
-	LPNMLVGETINFOTIPW pGetInfoTip = reinterpret_cast<LPNMLVGETINFOTIPW>(pNMHDR);
+void CFavoriteOrganizeDlg::OnLvnGetInfoTipList(NMHDR* const pNMHDR, LRESULT* const pResult){
+	const LPNMLVGETINFOTIPW pGetInfoTip{ reinterpret_cast<LPNMLVGETINFOTIPW>(pNMHDR) };
 
-	auto setTipText = [&](std::list<SessionInfo>& favlist) {
-		auto it = FindInListByPointer(favlist, (SessionInfo*)m_list.GetItemData(pGetInfoTip->iItem));
+	auto setTipText { [&](std::list<SessionInfo>& favlist) {
+		const auto it{ FindInListByPointer(favlist, reinterpret_cast<SessionInfo*>(m_list.GetItemData(pGetInfoTip->iItem))) };
 		if (it != favlist.end()) {
 			StringCchCopyW(pGetInfoTip->pszText, pGetInfoTip->cchTextMax, (*it).Path);
 			*pResult = 0;
 		}
-	};
+	}};
 
-	const int curTab = m_tab.GetCurSel();
+	const int curTab{ static_cast<int>(m_tab.GetCurSel()) };
 
 	if (curTab == 0) {
 		setTipText(m_FavFiles);

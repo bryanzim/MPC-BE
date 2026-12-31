@@ -29,14 +29,14 @@ class CVobDec
 	void ClockLfsr1Forward(int& lfsr1);
 	void ClockBackward(int& lfsr0, int& lfsr1);
 	void Salt(const BYTE salt[5], int& lfsr0, int& lfsr1);
-	int FindLfsr(const BYTE* crypt, int offset, const BYTE* plain);
+	[[nodiscard]] int FindLfsr(const BYTE * const crypt, const int offset, const BYTE * const plain);
 
 public:
-	CVobDec();
+	explicit CVobDec();
 	virtual ~CVobDec();
 
 	bool m_fFoundKey;
 
-	bool FindKey(BYTE* buff);
-	void Decrypt(BYTE* buff);
+	[[nodiscard]] bool FindKey(BYTE* const buff);
+	void Decrypt(BYTE* const buff);
 };

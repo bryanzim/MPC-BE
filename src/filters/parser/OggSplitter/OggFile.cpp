@@ -20,11 +20,14 @@
  */
 
 #include "stdafx.h"
+#include <cstring>
+#include <cstddef>
+
 #include "OggFile.h"
 #include <numeric>
 
-COggFile::COggFile(IAsyncReader* pAsyncReader, HRESULT& hr)
-	: CBaseSplitterFile(pAsyncReader, hr, FM_FILE | FM_FILE_DL | FM_STREAM)
+COggFile::COggFile(IAsyncReader* const pAsyncReader, HRESULT& hr)
+	: CBaseSplitterFile{pAsyncReader, hr, FM_FILE | FM_FILE_DL | FM_STREAM}
 {
 	if (FAILED(hr)) {
 		return;
@@ -32,8 +35,7 @@ COggFile::COggFile(IAsyncReader* pAsyncReader, HRESULT& hr)
 	hr = Init();
 }
 
-HRESULT COggFile::Init()
-{
+[[nodiscard]] HRESULT COggFile::Init() {
 	Seek(0);
 	if (BitRead(32, true) != 'OggS') {
 		return E_FAIL;
@@ -46,15 +48,14 @@ HRESULT COggFile::Init()
 	return S_OK;
 }
 
-bool COggFile::Sync(HANDLE hBreak)
-{
-	__int64 start = GetPos();
+[[nodiscard]] bool COggFile::Sync(const HANDLE hBreak) {
+	const __int64 start{ static_cast<__int64>(GetPos()) };
 
 	DWORD dw;
-	for (__int64 i = 0, j = (hBreak && IsRandomAccess()) ? GetLength() - start : MAX_PAGE_SIZE;
-			i < j && S_OK == ByteRead(&dw, sizeof(dw))
-			&& ((i&0xffff) || !hBreak || WaitForSingleObject(hBreak, 0) != WAIT_OBJECT_0);
-			i++, Seek(start + i)) {
+	for (__int64 i{ 0 }, j{ (hBreak && IsRandomAccess()) ? GetLength() - start : MAX_PAGE_SIZE };
+			(i < j) && (S_OK == ByteRead(&dw, sizeof(dw)))
+			&& ((i&0xffff) || !hBreak || (::WaitForSingleObject(hBreak, 0) != WAIT_OBJECT_0));
+			++i, Seek(start + i)) {
 		if (dw == 'SggO') {
 			Seek(start + i);
 			return true;
@@ -66,14 +67,12 @@ bool COggFile::Sync(HANDLE hBreak)
 	return false;
 }
 
-bool COggFile::Read(OggPageHeader& hdr, HANDLE hBreak)
-{
-	return Sync(hBreak) && S_OK == ByteRead(&hdr, sizeof(hdr)) && hdr.capture_pattern == 'SggO';
+[[nodiscard]] bool COggFile::Read(OggPageHeader& hdr, const HANDLE hBreak) {
+	return Sync(hBreak) && (S_OK == ByteRead(&hdr, sizeof(hdr))) && (hdr.capture_pattern == 'SggO');
 }
 
-bool COggFile::Read(OggPage& page, const bool bFull, HANDLE hBreak)
-{
-	memset(&page.m_hdr, 0, sizeof(page.m_hdr));
+[[nodiscard]] bool COggFile::Read(OggPage& page, const bool bFull, const HANDLE hBreak) {
+	std::memset(&page.m_hdr, 0, sizeof(page.m_hdr));
 	page.pos = 0;
 	page.bComplete = false;
 	page.m_lens.clear();
@@ -90,7 +89,7 @@ bool COggFile::Read(OggPage& page, const bool bFull, HANDLE hBreak)
 
 	page.pos = GetPos() - page.m_hdr.number_page_segments - sizeof(OggPageHeader);
 
-	const size_t pagelen = std::accumulate(page.m_lens.cbegin(), page.m_lens.cend(), 0);
+	const std::size_t pagelen{ static_cast<std::size_t>(std::accumulate(page.m_lens.cbegin(), page.m_lens.cend(), 0)) };
 	if (bFull) {
 		page.resize(pagelen);
 		if (S_OK != ByteRead(page.data(), page.size())) {
@@ -107,15 +106,14 @@ bool COggFile::Read(OggPage& page, const bool bFull, HANDLE hBreak)
 	return true;
 }
 
-bool COggFile::ReadPages(OggPage& page)
-{
-	bool bRet = Read(page);
+[[nodiscard]] bool COggFile::ReadPages(OggPage& page) {
+	bool bRet{ static_cast<bool>(Read(page)) };
 	if (!page.bComplete) {
 		for (;;) {
-			const auto pos = GetPos();
+			const auto pos{ GetPos() };
 			OggPage page_next;
 			bRet = Read(page_next);
-			if (!bRet || page_next.m_hdr.bitstream_serial_number != page.m_hdr.bitstream_serial_number) {
+			if (!bRet || (page_next.m_hdr.bitstream_serial_number != page.m_hdr.bitstream_serial_number)) {
 				Seek(pos);
 				break;
 			}

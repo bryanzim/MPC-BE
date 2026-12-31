@@ -1,4 +1,4 @@
-/*
+﻿/*
  * (C) 2006-2024 see Authors.txt
  *
  * This file is part of MPC-BE.
@@ -19,6 +19,8 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
 #include <ks.h>
 #include <ksmedia.h>
 #include <ExtLib/BaseClasses/streams.h>
@@ -39,31 +41,30 @@
 #define LOG_FILE L"bda.log"
 
 #ifdef _DEBUG
-static void LOG(LPCWSTR fmt, ...)
-{
+static void LOG(const LPCWSTR fmt, ...) {
 	va_list args;
 	va_start(args, fmt);
 	//int nCount = _vsctprintf(fmt, args) + 1;
-	WCHAR buff[3000];
+	std::array<WCHAR, 3000U> buff{};
 	FILE* f;
-	vswprintf_s(buff, std::size(buff), fmt, args);
-	if (_wfopen_s(&f, LOG_FILE, L"at") == 0) {
-		fseek(f, 0, 2);
-		fwprintf_s(f, L"%s\n", buff);
-		fclose(f);
+	::vswprintf_s(buff.data(), std::size(buff), fmt, args);
+	if (::_wfopen_s(&f, LOG_FILE, L"at") == 0) {
+		std::fseek(f, 0, 2);
+		fwprintf_s(f, L"%s\n", buff.data());
+		std::fclose(f);
 	}
 
 	va_end(args);
 }
 #else
-inline void LOG(LPCWSTR fmt, ...) {}
+inline void LOG([[maybe_unused]] const LPCWSTR fmt, ...) {}
 #endif
 
 #define CheckAndLogBDA(x, msg)  hr = x; if (FAILED(hr)) { LOG(msg L": 0x%08x\n", hr); return hr; }
 #define CheckAndLogBDANoRet(x, msg)  hr = x; if (FAILED(hr)) { LOG(msg L": 0x%08x\n", hr); }
 
 /// Format, Video MPEG2
-static const MPEG2VIDEOINFO sMpv_fmt = {
+static const MPEG2VIDEOINFO sMpv_fmt {
 	{
 		// hdr
 		{0,0,720,576},				// rcSource
@@ -88,7 +89,7 @@ static const MPEG2VIDEOINFO sMpv_fmt = {
 };
 
 /// Media type, Video MPEG2
-static const AM_MEDIA_TYPE mt_Mpv = {
+static const AM_MEDIA_TYPE mt_Mpv {
 	MEDIATYPE_Video,				// majortype
 	MEDIASUBTYPE_MPEG2_VIDEO,		// subtype
 	FALSE,							// bFixedSizeSamples
@@ -97,13 +98,13 @@ static const AM_MEDIA_TYPE mt_Mpv = {
 	FORMAT_MPEG2Video,				// formattype
 	nullptr,						// pUnk
 	sizeof(sMpv_fmt),				// cbFormat
-	(LPBYTE)&sMpv_fmt				// pbFormat
+	reinterpret_cast<LPBYTE>(const_cast<void*>(static_cast<const void*>(&sMpv_fmt)))				// pbFormat
 };
 
 #define FCC_h264 MAKEFOURCC('h', '2', '6', '4')
 
 /// Format, Video H264
-static const VIDEOINFOHEADER2 vih2_H264 = {
+static const VIDEOINFOHEADER2 vih2_H264 {
 	{0,0,0,0},						// rcSource
 	{0,0,0,0},						// rcTarget
 	0,								// dwBitRate,
@@ -130,7 +131,7 @@ static const VIDEOINFOHEADER2 vih2_H264 = {
 };
 
 /// Media type, Video H264
-static const AM_MEDIA_TYPE mt_H264 = {
+static const AM_MEDIA_TYPE mt_H264 {
 	MEDIATYPE_Video,				// majortype
 	MEDIASUBTYPE_H264,				// subtype
 	FALSE,							// bFixedSizeSamples
@@ -139,11 +140,11 @@ static const AM_MEDIA_TYPE mt_H264 = {
 	FORMAT_VideoInfo2,				// formattype
 	nullptr,						// pUnk
 	sizeof(vih2_H264),				// cbFormat
-	(LPBYTE)&vih2_H264				// pbFormat
+	reinterpret_cast<LPBYTE>(const_cast<void*>(static_cast<const void*>(&vih2_H264)))				// pbFormat
 };
 
 /// Format, Audio (common)
-static const WAVEFORMATEX wf_Audio = {
+static const WAVEFORMATEX wf_Audio {
 	WAVE_FORMAT_PCM,				// wFormatTag
 	2,								// nChannels
 	48000,							// nSamplesPerSec
@@ -154,7 +155,7 @@ static const WAVEFORMATEX wf_Audio = {
 };
 
 /// Media type, Audio MPEG2
-static const AM_MEDIA_TYPE mt_Mpa = {
+static const AM_MEDIA_TYPE mt_Mpa {
 	MEDIATYPE_Audio,				// majortype
 	MEDIASUBTYPE_MPEG2_AUDIO,		// subtype
 	TRUE,							// bFixedSizeSamples
@@ -163,11 +164,11 @@ static const AM_MEDIA_TYPE mt_Mpa = {
 	FORMAT_WaveFormatEx,			// formattype
 	nullptr,						// pUnk
 	sizeof(wf_Audio),				// cbFormat
-	(LPBYTE)&wf_Audio				// pbFormat
+	reinterpret_cast<LPBYTE>(const_cast<void*>(static_cast<const void*>(&wf_Audio)))				// pbFormat
 };
 
 /// Media type, Audio AC3
-static const AM_MEDIA_TYPE mt_Ac3 = {
+static const AM_MEDIA_TYPE mt_Ac3 {
 	MEDIATYPE_Audio,				// majortype
 	MEDIASUBTYPE_DOLBY_AC3,			// subtype
 	TRUE,							// bFixedSizeSamples
@@ -176,11 +177,11 @@ static const AM_MEDIA_TYPE mt_Ac3 = {
 	FORMAT_WaveFormatEx,			// formattype
 	nullptr,						// pUnk
 	sizeof(wf_Audio),				// cbFormat
-	(LPBYTE)&wf_Audio,				// pbFormat
+	reinterpret_cast<LPBYTE>(const_cast<void*>(static_cast<const void*>(&wf_Audio))),				// pbFormat
 };
 
 /// Media type, Audio EAC3
-static const AM_MEDIA_TYPE mt_Eac3 = {
+static const AM_MEDIA_TYPE mt_Eac3 {
 	MEDIATYPE_Audio,				// majortype
 	MEDIASUBTYPE_DOLBY_DDPLUS,		// subtype
 	TRUE,							// bFixedSizeSamples
@@ -189,11 +190,11 @@ static const AM_MEDIA_TYPE mt_Eac3 = {
 	FORMAT_WaveFormatEx,			// formattype
 	nullptr,						// pUnk
 	sizeof(wf_Audio),				// cbFormat
-	(LPBYTE)&wf_Audio,				// pbFormat
+	reinterpret_cast<LPBYTE>(const_cast<void*>(static_cast<const void*>(&wf_Audio))),				// pbFormat
 };
 
 /// Media type, PSI
-static const AM_MEDIA_TYPE mt_Psi = {
+static const AM_MEDIA_TYPE mt_Psi {
 	MEDIATYPE_MPEG2_SECTIONS,		// majortype
 	MEDIASUBTYPE_MPEG2DATA,			// subtype
 	TRUE,							// bFixedSizeSamples
@@ -206,7 +207,7 @@ static const AM_MEDIA_TYPE mt_Psi = {
 };
 
 /// Media type, TIF
-static const AM_MEDIA_TYPE mt_Tif = {
+static const AM_MEDIA_TYPE mt_Tif {
 	MEDIATYPE_MPEG2_SECTIONS,		// majortype
 	MEDIASUBTYPE_DVB_SI,			// subtype
 	TRUE,							// bFixedSizeSamples
@@ -219,7 +220,7 @@ static const AM_MEDIA_TYPE mt_Tif = {
 };
 
 /// Media type, EPG
-static const AM_MEDIA_TYPE mt_Epg = {
+static const AM_MEDIA_TYPE mt_Epg {
 	MEDIATYPE_MPEG2_SECTIONS,		// majortype
 	MEDIASUBTYPE_DVB_SI,			// subtype
 	TRUE,							// bFixedSizeSamples
@@ -232,7 +233,7 @@ static const AM_MEDIA_TYPE mt_Epg = {
 };
 
 /// Media type, PMT
-static const AM_MEDIA_TYPE mt_Pmt = {
+[[maybe_unused]] static const AM_MEDIA_TYPE mt_Pmt {
 	MEDIATYPE_MPEG2_SECTIONS,		// majortype
 	MEDIASUBTYPE_DVB_SI,			// subtype
 	TRUE,							// bFixedSizeSamples
@@ -244,10 +245,10 @@ static const AM_MEDIA_TYPE mt_Pmt = {
 	nullptr							// pbFormat
 };
 
-static const SUBTITLEINFO SubFormat = { 0, "", L"" };
+static const SUBTITLEINFO SubFormat { 0, "", L"" };
 
 /// Media type, subtitle
-static const AM_MEDIA_TYPE mt_Subtitle = {
+static const AM_MEDIA_TYPE mt_Subtitle {
 	MEDIATYPE_Subtitle,				// majortype
 	MEDIASUBTYPE_DVB_SUBTITLES,		// subtype
 	FALSE,							// bFixedSizeSamples
@@ -256,16 +257,15 @@ static const AM_MEDIA_TYPE mt_Subtitle = {
 	FORMAT_None,					// formattype
 	nullptr,						// pUnk
 	sizeof(SubFormat),				// cbFormat
-	(LPBYTE)&SubFormat				// pbFormat
+	reinterpret_cast<LPBYTE>(const_cast<void*>(static_cast<const void*>(&SubFormat)))				// pbFormat
 };
 
 /// CLSID for TIF
 // FC772AB0-0C7F-11D3-8FF2-00A0C9224CF4
-static CLSID CLSID_BDA_MPEG2_TIF =
-{0xFC772AB0, 0x0C7F, 0x11D3, {0x8F, 0xF2, 0x00, 0xA0, 0xC9, 0x22, 0x4C, 0xF4}};
+[[maybe_unused]] static CLSID CLSID_BDA_MPEG2_TIF {0xFC772AB0, 0x0C7F, 0x11D3, {0x8F, 0xF2, 0x00, 0xA0, 0xC9, 0x22, 0x4C, 0xF4}};
 
-CFGManagerBDA::CFGManagerBDA(LPCWSTR pName, LPUNKNOWN pUnk, HWND hWnd)
-	: CFGManagerPlayer (pName, pUnk, hWnd)
+CFGManagerBDA::CFGManagerBDA(const LPCWSTR pName, const LPUNKNOWN pUnk, const HWND hWnd)
+	: CFGManagerPlayer {pName, pUnk, hWnd}
 {
 	LOG (L"\nStarting session ------------------------------------------------->");
 	m_DVBStreams[DVB_MPV]	= CDVBStream(L"mpv",	&mt_Mpv);
@@ -284,7 +284,7 @@ CFGManagerBDA::CFGManagerBDA(LPCWSTR pName, LPUNKNOWN pUnk, HWND hWnd)
 	m_fHideWindow = false;
 
 	// Hack : remove audio switcher !
-	for (auto it = m_transform.cbegin(); it != m_transform.cend(); ++it) {
+	for (auto it{ m_transform.cbegin() }; it != m_transform.cend(); ++it) {
 		if ((*it)->GetCLSID() == __uuidof(CAudioSwitcherFilter)) {
 			delete *it;
 			m_transform.erase(it);
@@ -300,22 +300,21 @@ CFGManagerBDA::~CFGManagerBDA()
 	LOG (L"\nCFGManagerBDA object destroyed.");
 }
 
-HRESULT CFGManagerBDA::CreateKSFilter(IBaseFilter** ppBF, CLSID KSCategory, CStringW& DisplayName)
-{
-	HRESULT		hr = VFW_E_NOT_FOUND;
+[[nodiscard]] HRESULT CFGManagerBDA::CreateKSFilter(IBaseFilter** const ppBF, const CLSID KSCategory, const CStringW& DisplayName){
+	HRESULT hr{ static_cast<HRESULT>(VFW_E_NOT_FOUND) };
 	BeginEnumSysDev (KSCategory, pMoniker) {
 		CComPtr<IPropertyBag>	pPB;
 		CComVariant				var;
-		LPOLESTR				strName = nullptr;
-		if (SUCCEEDED (pMoniker->BindToStorage(0, 0, IID_IPropertyBag, (void**)&pPB)) &&
-				SUCCEEDED (pMoniker->GetDisplayName(nullptr, nullptr, &strName)) &&
-				SUCCEEDED (pPB->Read(CComBSTR(L"FriendlyName"), &var, nullptr)) ) {
-			CStringW	Name = CStringW(strName);
+		LPOLESTR			 strName{ nullptr };
+		if ((SUCCEEDED (pMoniker->BindToStorage(0, 0, IID_IPropertyBag, reinterpret_cast<void**>(const_cast<void*>(static_cast<const void*>(&pPB)))))) &&
+				(SUCCEEDED (pMoniker->GetDisplayName(nullptr, nullptr, &strName))) &&
+				(SUCCEEDED (pPB->Read(CComBSTR(L"FriendlyName"), &var, nullptr))) ) {
+			const CStringW Name{ CStringW(strName) };
 			if (Name != DisplayName) {
 				continue;
 			}
 
-			hr = pMoniker->BindToObject(nullptr, nullptr, IID_IBaseFilter, (void**)ppBF);
+			hr = pMoniker->BindToObject(nullptr, nullptr, IID_IBaseFilter, reinterpret_cast<void**>(const_cast<void*>(static_cast<const void*>(ppBF))));
 			if (SUCCEEDED (hr)) {
 				hr = AddFilter (*ppBF, CStringW(var.bstrVal));
 			}
@@ -323,7 +322,7 @@ HRESULT CFGManagerBDA::CreateKSFilter(IBaseFilter** ppBF, CLSID KSCategory, CStr
 		}
 
 		if (strName) {
-			CoTaskMemFree(strName);
+			::CoTaskMemFree(strName);
 		}
 	}
 	EndEnumSysDev
@@ -333,29 +332,29 @@ HRESULT CFGManagerBDA::CreateKSFilter(IBaseFilter** ppBF, CLSID KSCategory, CStr
 
 HRESULT CFGManagerBDA::SearchIBDATopology(const CComPtr<IBaseFilter>& pTuner, REFIID iid, CComPtr<IUnknown>& pUnk)
 {
-	CComQIPtr<IBDA_Topology> pTop(pTuner);
+	const CComQIPtr<IBDA_Topology> pTop{pTuner};
 	CheckPointer (pTop, E_NOINTERFACE);
 
 	ULONG	NodeTypes;
-	ULONG	NodeType[32];
+	std::array<ULONG, 32U> NodeType{};
 
-	HRESULT	hr = pTop->GetNodeTypes(&NodeTypes, std::size(NodeType), NodeType);
+	HRESULT hr{ static_cast<HRESULT>(pTop->GetNodeTypes(&NodeTypes, std::size(NodeType), NodeType.data())) };
 
 	if (FAILED(hr)) {
 		return hr;
 	}
 
-	for (ULONG i = 0; i < NodeTypes; i++) {
+	for (ULONG i{ 0U }; i < NodeTypes; ++i) {
 		ULONG	nInterfaces;
-		GUID	aInterface[32];
+		std::array<GUID, 32U> aInterface{};
 
-		hr = pTop->GetNodeInterfaces(NodeType[i], &nInterfaces, std::size(aInterface), aInterface);
+		hr = pTop->GetNodeInterfaces(NodeType[i], &nInterfaces, std::size(aInterface), aInterface.data());
 
 		if (FAILED(hr)) {
 			continue;
 		}
 
-		for (ULONG j = 0; j < nInterfaces; j++) {
+		for (ULONG j{ 0U }; j < nInterfaces; ++j) {
 			if (aInterface[j] == iid) {
 				return pTop->GetControlNode(0, 1, NodeType[i], &pUnk);
 			}
@@ -365,15 +364,14 @@ HRESULT CFGManagerBDA::SearchIBDATopology(const CComPtr<IBaseFilter>& pTuner, RE
 	return hr;
 }
 
-HRESULT CFGManagerBDA::ConnectFilters(IBaseFilter* pOutFilter, IBaseFilter* pInFilter)
-{
-	HRESULT		hr = VFW_E_CANNOT_CONNECT;
+[[nodiscard]] HRESULT CFGManagerBDA::ConnectFilters(IBaseFilter* const pOutFilter, IBaseFilter* const pInFilter){
+	HRESULT hr{ static_cast<HRESULT>(VFW_E_CANNOT_CONNECT) };
 	BeginEnumPins(pOutFilter, pEP, pOutPin) {
-		if (S_OK == IsPinDirection(pOutPin, PINDIR_OUTPUT)
-				&& S_OK != IsPinConnected(pOutPin)) {
+		if ((S_OK == IsPinDirection(pOutPin, PINDIR_OUTPUT))
+				&& (S_OK != IsPinConnected(pOutPin))) {
 			BeginEnumPins(pInFilter, pEP, pInPin) {
-				if (S_OK == IsPinDirection(pInPin, PINDIR_INPUT)
-						&& S_OK != IsPinConnected(pInPin)) {
+				if ((S_OK == IsPinDirection(pInPin, PINDIR_INPUT))
+						&& (S_OK != IsPinConnected(pInPin))) {
 					hr = this->ConnectDirect(pOutPin, pInPin, nullptr);
 
 					/*#ifdef _DEBUG
@@ -402,10 +400,9 @@ HRESULT CFGManagerBDA::ConnectFilters(IBaseFilter* pOutFilter, IBaseFilter* pInF
 	return hr;
 }
 
-STDMETHODIMP CFGManagerBDA::RenderFile(LPCWSTR lpcwstrFile, LPCWSTR lpcwstrPlayList)
-{
+[[nodiscard]] STDMETHODIMP CFGManagerBDA::RenderFile([[maybe_unused]] const LPCWSTR lpcwstrFile, [[maybe_unused]] const LPCWSTR lpcwstrPlayList) {
 	HRESULT						hr;
-	CAppSettings&				s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 	CComPtr<IBaseFilter>		pNetwork;
 	CComPtr<IBaseFilter>		pTuner;
 	CComPtr<IBaseFilter>		pReceiver;
@@ -494,17 +491,15 @@ STDMETHODIMP CFGManagerBDA::RenderFile(LPCWSTR lpcwstrFile, LPCWSTR lpcwstrPlayL
 	return S_OK;
 }
 
-STDMETHODIMP CFGManagerBDA::ConnectDirect(IPin* pPinOut, IPin* pPinIn, const AM_MEDIA_TYPE* pmt)
-{
+[[nodiscard]] STDMETHODIMP CFGManagerBDA::ConnectDirect(IPin* const pPinOut, IPin* const pPinIn, const AM_MEDIA_TYPE* const pmt){
 	// Bypass CFGManagerPlayer limitation (IMediaSeeking for Mpeg2 demux)
 	return CFGManagerCustom::ConnectDirect (pPinOut, pPinIn, pmt);
 }
 
-STDMETHODIMP CFGManagerBDA::SetChannel (int nChannelPrefNumber)
-{
-	HRESULT			hr		 = E_INVALIDARG;
-	CAppSettings&	s		 = AfxGetAppSettings();
-	CDVBChannel*	pChannel = s.FindChannelByPref(nChannelPrefNumber);
+[[nodiscard]] STDMETHODIMP CFGManagerBDA::SetChannel(const int nChannelPrefNumber) {
+	HRESULT hr{ static_cast<HRESULT>(E_INVALIDARG) };
+	CAppSettings& s{ AfxGetAppSettings() };
+	CDVBChannel* const pChannel{ s.FindChannelByPref(nChannelPrefNumber) };
 
 	if (pChannel != nullptr) {
 		hr = SetChannelInternal (pChannel);
@@ -517,15 +512,13 @@ STDMETHODIMP CFGManagerBDA::SetChannel (int nChannelPrefNumber)
 	return hr;
 }
 
-STDMETHODIMP CFGManagerBDA::SetAudio (int nAudioIndex)
-{
+[[nodiscard]] STDMETHODIMP CFGManagerBDA::SetAudio([[maybe_unused]] const int nAudioIndex) {
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CFGManagerBDA::SetFrequency(ULONG freq)
-{
+[[nodiscard]] STDMETHODIMP CFGManagerBDA::SetFrequency(const ULONG freq) {
 	HRESULT			hr;
-	CAppSettings&	s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 	CheckPointer (m_pBDAControl, E_FAIL);
 	CheckPointer (m_pBDAFreq,	 E_FAIL);
 
@@ -538,8 +531,7 @@ STDMETHODIMP CFGManagerBDA::SetFrequency(ULONG freq)
 	return hr;
 }
 
-STDMETHODIMP CFGManagerBDA::Scan(ULONG ulFrequency, HWND hWnd)
-{
+[[nodiscard]] STDMETHODIMP CFGManagerBDA::Scan(const ULONG ulFrequency, const HWND hWnd) {
 	CMpeg2DataParser Parser (m_DVBStreams[DVB_PSI].GetFilter());
 
 	Parser.ParseSDT(ulFrequency);
@@ -548,15 +540,14 @@ STDMETHODIMP CFGManagerBDA::Scan(ULONG ulFrequency, HWND hWnd)
 
 	for (auto&[num, Channel] : Parser.Channels) {
 		if (Channel.HasName()) {
-			::SendMessageW(hWnd, WM_TUNER_NEW_CHANNEL, 0, (LPARAM)(LPCWSTR)Channel.ToString());
+			::SendMessageW(hWnd, WM_TUNER_NEW_CHANNEL, 0, reinterpret_cast<LPARAM>(reinterpret_cast<LPCWSTR>(const_cast<void*>(static_cast<const void*>(Channel.ToString())))));
 		}
 	}
 
 	return S_OK;
 }
 
-STDMETHODIMP CFGManagerBDA::GetStats (BOOLEAN& bPresent, BOOLEAN& bLocked, LONG& lStrength, LONG& lQuality)
-{
+[[nodiscard]] STDMETHODIMP CFGManagerBDA::GetStats(BOOLEAN& bPresent, BOOLEAN& bLocked, LONG& lStrength, LONG& lQuality) {
 	HRESULT		hr;
 	CheckPointer (m_pBDAStats, E_UNEXPECTED);
 
@@ -569,11 +560,10 @@ STDMETHODIMP CFGManagerBDA::GetStats (BOOLEAN& bPresent, BOOLEAN& bLocked, LONG&
 }
 
 // IAMStreamSelect
-STDMETHODIMP CFGManagerBDA::Count(DWORD* pcStreams)
-{
+[[nodiscard]] STDMETHODIMP CFGManagerBDA::Count(DWORD* const pcStreams){
 	CheckPointer(pcStreams, E_POINTER);
-	CAppSettings&	s		 = AfxGetAppSettings();
-	CDVBChannel*	pChannel = s.FindChannelByPref(s.nDVBLastChannel);
+	CAppSettings& s{ AfxGetAppSettings() };
+	CDVBChannel* const pChannel{ s.FindChannelByPref(s.nDVBLastChannel) };
 
 	*pcStreams = 0;
 
@@ -584,17 +574,16 @@ STDMETHODIMP CFGManagerBDA::Count(DWORD* pcStreams)
 	return S_OK;
 }
 
-STDMETHODIMP CFGManagerBDA::Enable(long lIndex, DWORD dwFlags)
-{
-	HRESULT			hr				= E_INVALIDARG;
-	CAppSettings&	s				= AfxGetAppSettings();
-	CDVBChannel*	pChannel		= s.FindChannelByPref(s.nDVBLastChannel);
-	DVBStreamInfo*	pStreamInfo		= nullptr;
-	CDVBStream*		pStream			= nullptr;
+[[nodiscard]] STDMETHODIMP CFGManagerBDA::Enable(const long lIndex, [[maybe_unused]] const DWORD dwFlags) {
+	HRESULT hr{ static_cast<HRESULT>(E_INVALIDARG) };
+	CAppSettings& s{ AfxGetAppSettings() };
+	CDVBChannel* const pChannel{ s.FindChannelByPref(s.nDVBLastChannel) };
+	DVBStreamInfo* pStreamInfo{ nullptr };
+	CDVBStream* pStream{ nullptr };
 	FILTER_STATE	nState;
 
 	if (pChannel) {
-		if (lIndex>=0 && lIndex < pChannel->GetAudioCount()) {
+		if ((lIndex>=0) && (lIndex < pChannel->GetAudioCount())) {
 			pStreamInfo = pChannel->GetAudio(lIndex);
 			if (pStreamInfo) {
 				pStream = &m_DVBStreams[pStreamInfo->Type];
@@ -604,12 +593,12 @@ STDMETHODIMP CFGManagerBDA::Enable(long lIndex, DWORD dwFlags)
 						SwitchStream(m_nCurAudioType, pStreamInfo->Type);
 					}
 					pStream->Map(pStreamInfo->PID);
-					ChangeState((FILTER_STATE)nState);
+					ChangeState(static_cast<FILTER_STATE>(nState));
 
 					hr = S_OK;
 				}
 			}
-		} else if (lIndex > 0 && lIndex < pChannel->GetAudioCount()+pChannel->GetSubtitleCount()) {
+		} else if ((lIndex > 0) && (lIndex < pChannel->GetAudioCount()+pChannel->GetSubtitleCount())) {
 			pStreamInfo	= pChannel->GetSubtitle(lIndex-pChannel->GetAudioCount());
 
 			if (pStreamInfo) {
@@ -622,17 +611,16 @@ STDMETHODIMP CFGManagerBDA::Enable(long lIndex, DWORD dwFlags)
 	return hr;
 }
 
-STDMETHODIMP CFGManagerBDA::Info(long lIndex, AM_MEDIA_TYPE** ppmt, DWORD* pdwFlags, LCID* plcid, DWORD* pdwGroup, WCHAR** ppszName, IUnknown** ppObject, IUnknown** ppUnk)
-{
-	HRESULT				hr				= E_INVALIDARG;
-	CAppSettings&		s				= AfxGetAppSettings();
-	CDVBChannel*		pChannel		= s.FindChannelByPref(s.nDVBLastChannel);
-	DVBStreamInfo*		pStreamInfo		= nullptr;
-	CDVBStream*			pStream			= nullptr;
-	CDVBStream*			pCurrentStream	= nullptr;
+[[nodiscard]] STDMETHODIMP CFGManagerBDA::Info(const long lIndex, AM_MEDIA_TYPE** const ppmt, DWORD* const pdwFlags, LCID* const plcid, DWORD* const pdwGroup, WCHAR** const ppszName, IUnknown** const ppObject, IUnknown** const ppUnk){
+	HRESULT hr{ static_cast<HRESULT>(E_INVALIDARG) };
+	CAppSettings& s{ AfxGetAppSettings() };
+	CDVBChannel* const pChannel{ s.FindChannelByPref(s.nDVBLastChannel) };
+	DVBStreamInfo* pStreamInfo{ nullptr };
+	CDVBStream* pStream{ nullptr };
+	CDVBStream* pCurrentStream{ nullptr };
 
 	if (pChannel) {
-		if (lIndex>=0 && lIndex < pChannel->GetAudioCount()) {
+		if ((lIndex>=0) && (lIndex < pChannel->GetAudioCount())) {
 			pCurrentStream	= &m_DVBStreams[m_nCurAudioType];
 			pStreamInfo		= pChannel->GetAudio(lIndex);
 			if (pStreamInfo) {
@@ -641,7 +629,7 @@ STDMETHODIMP CFGManagerBDA::Info(long lIndex, AM_MEDIA_TYPE** ppmt, DWORD* pdwFl
 			if (pdwGroup) {
 				*pdwGroup	= 1;    // Audio group
 			}
-		} else if (lIndex > 0 && lIndex < pChannel->GetAudioCount()+pChannel->GetSubtitleCount()) {
+		} else if ((lIndex > 0) && (lIndex < pChannel->GetAudioCount()+pChannel->GetSubtitleCount())) {
 			pCurrentStream	= &m_DVBStreams[DVB_SUB];
 			pStreamInfo		= pChannel->GetSubtitle(lIndex-pChannel->GetAudioCount());
 			if (pStreamInfo) {
@@ -673,11 +661,11 @@ STDMETHODIMP CFGManagerBDA::Info(long lIndex, AM_MEDIA_TYPE** ppmt, DWORD* pdwFl
 
 				str = StreamTypeToName(pStreamInfo->PesType);
 
-				*ppszName = (WCHAR*)CoTaskMemAlloc((str.GetLength()+1)*sizeof(WCHAR));
+				*ppszName = reinterpret_cast<WCHAR*>(const_cast<void*>(static_cast<const void*>(::CoTaskMemAlloc((str.GetLength()+1)*sizeof(WCHAR)))));
 				if (*ppszName == nullptr) {
 					return E_OUTOFMEMORY;
 				}
-				wcscpy_s(*ppszName, str.GetLength()+1, str);
+				::wcscpy_s(*ppszName, str.GetLength()+1, str);
 			}
 
 			hr = S_OK;
@@ -687,8 +675,7 @@ STDMETHODIMP CFGManagerBDA::Info(long lIndex, AM_MEDIA_TYPE** ppmt, DWORD* pdwFl
 	return hr;
 }
 
-STDMETHODIMP CFGManagerBDA::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CFGManagerBDA::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	CheckPointer(ppv, E_POINTER);
 
 	return
@@ -697,7 +684,7 @@ STDMETHODIMP CFGManagerBDA::NonDelegatingQueryInterface(REFIID riid, void** ppv)
 		__super::NonDelegatingQueryInterface(riid, ppv);
 }
 
-HRESULT CFGManagerBDA::CreateMicrosoftDemux(IBaseFilter* pReceiver, CComPtr<IBaseFilter>& pMpeg2Demux)
+HRESULT CFGManagerBDA::CreateMicrosoftDemux(IBaseFilter* const pReceiver, CComPtr<IBaseFilter>& pMpeg2Demux)
 {
 	CComPtr<IMpeg2Demultiplexer>	pDemux;
 	HRESULT							hr;
@@ -705,7 +692,7 @@ HRESULT CFGManagerBDA::CreateMicrosoftDemux(IBaseFilter* pReceiver, CComPtr<IBas
 	CheckNoLog (pMpeg2Demux.CoCreateInstance (CLSID_MPEG2Demultiplexer, nullptr, CLSCTX_INPROC_SERVER));
 	CheckNoLog (AddFilter (pMpeg2Demux, L"MPEG-2 Demultiplexer"));
 	CheckNoLog (ConnectFilters (pReceiver, pMpeg2Demux));
-	CheckNoLog (pMpeg2Demux->QueryInterface(IID_IMpeg2Demultiplexer, (void**)&pDemux));
+	CheckNoLog (pMpeg2Demux->QueryInterface(IID_IMpeg2Demultiplexer, reinterpret_cast<void**>(const_cast<void*>(static_cast<const void*>(&pDemux)))));
 
 	// Cleanup unnecessary pins
 	//for (int i=0; i<6; i++)
@@ -722,11 +709,11 @@ HRESULT CFGManagerBDA::CreateMicrosoftDemux(IBaseFilter* pReceiver, CComPtr<IBas
 
 		if (nType != DVB_EPG) { // Hack: DVB_EPG not required
 			if (!Stream.GetFindExisting() ||
-					(pPin = FindPin (pMpeg2Demux, PINDIR_OUTPUT, Stream.GetMediaType())) == nullptr) {
-				CheckNoLog (pDemux->CreateOutputPin ((AM_MEDIA_TYPE*)Stream.GetMediaType(), (LPWSTR)Stream.GetName(), &pPin));
+					((pPin = FindPin (pMpeg2Demux, PINDIR_OUTPUT, Stream.GetMediaType())) == nullptr)) {
+				CheckNoLog (pDemux->CreateOutputPin (reinterpret_cast<AM_MEDIA_TYPE*>(const_cast<void*>(static_cast<const void*>(Stream.GetMediaType()))), reinterpret_cast<LPWSTR>(const_cast<void*>(static_cast<const void*>(Stream.GetName()))), &pPin));
 			}
 
-			if (nType == m_nCurVideoType || nType == m_nCurAudioType) {
+			if ((nType == m_nCurVideoType) || (nType == m_nCurAudioType)) {
 				CheckNoLog (ConnectInternal (pPin, nullptr, true));
 				Stream.SetPin (pPin);
 				LOG (L"Graph completed for stream type %d.",nType);
@@ -744,12 +731,11 @@ HRESULT CFGManagerBDA::CreateMicrosoftDemux(IBaseFilter* pReceiver, CComPtr<IBas
 	return S_OK;
 }
 
-HRESULT CFGManagerBDA::SetChannelInternal (CDVBChannel* pChannel)
-{
-	HRESULT		hr = S_OK;
-	bool		fRadioToTV = false;
+[[nodiscard]] HRESULT CFGManagerBDA::SetChannelInternal(CDVBChannel* const pChannel) {
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
+	bool	 fRadioToTV{ false };
 
-	int nState = GetState();
+	const int nState{ static_cast<int>(GetState()) };
 
 	if (pChannel->GetVideoPID() != 0) {
 		SwitchStream (m_nCurVideoType, pChannel->GetVideoType());
@@ -783,12 +769,12 @@ HRESULT CFGManagerBDA::SetChannelInternal (CDVBChannel* pChannel)
 	CheckNoLog (m_DVBStreams[m_nCurAudioType].Map (pChannel->GetDefaultAudioPID()));
 
 	if (GetState() == State_Stopped) {
-		hr = ChangeState ((FILTER_STATE)nState);
+		hr = ChangeState (static_cast<FILTER_STATE>(nState));
 	}
 
 	if (fRadioToTV) {
 		m_fHideWindow = false;
-		Sleep(1800);
+		::Sleep(1800);
 		AfxGetMainFrame()->HideVideoWindow(m_fHideWindow);
 	}
 
@@ -798,14 +784,13 @@ HRESULT CFGManagerBDA::SetChannelInternal (CDVBChannel* pChannel)
 	return hr;
 }
 
-HRESULT CFGManagerBDA::SwitchStream (DVB_STREAM_TYPE& nOldType, DVB_STREAM_TYPE nNewType)
-{
+[[nodiscard]] HRESULT CFGManagerBDA::SwitchStream(DVB_STREAM_TYPE& nOldType, const DVB_STREAM_TYPE nNewType) {
 	if ((nNewType != nOldType) || (nNewType == DVB_H264)) {
-		CComPtr<IBaseFilter>		pFGOld   = m_DVBStreams[nOldType].GetFilter();
-		CComPtr<IBaseFilter>		pFGNew   = m_DVBStreams[nNewType].GetFilter();
-		CComPtr<IPin>				pOldOut  = GetFirstPin (pFGOld, PINDIR_OUTPUT);
+		const CComPtr<IBaseFilter> pFGOld{ m_DVBStreams[nOldType].GetFilter() };
+		const CComPtr<IBaseFilter> pFGNew{ m_DVBStreams[nNewType].GetFilter() };
+		const CComPtr<IPin> pOldOut{ GetFirstPin (pFGOld, PINDIR_OUTPUT) };
 		CComPtr<IPin>				pInPin;
-		CComPtr<IPin>				pNewOut  = GetFirstPin (pFGNew,  PINDIR_OUTPUT);
+		const CComPtr<IPin> pNewOut{ GetFirstPin (pFGNew,  PINDIR_OUTPUT) };
 
 		if (GetState() != State_Stopped) {
 			ChangeState (State_Stopped);
@@ -819,11 +804,10 @@ HRESULT CFGManagerBDA::SwitchStream (DVB_STREAM_TYPE& nOldType, DVB_STREAM_TYPE 
 	return S_OK;
 }
 
-HRESULT CFGManagerBDA::UpdatePSI(PresentFollowing &NowNext)
-{
-	HRESULT				hr		 = S_FALSE;
-	CAppSettings&		s		 = AfxGetAppSettings();
-	CDVBChannel*		pChannel = s.FindChannelByPref(s.nDVBLastChannel);
+[[nodiscard]] HRESULT CFGManagerBDA::UpdatePSI(PresentFollowing &NowNext) {
+	HRESULT hr{ static_cast<HRESULT>(S_FALSE) };
+	CAppSettings& s{ AfxGetAppSettings() };
+	CDVBChannel* const pChannel{ s.FindChannelByPref(s.nDVBLastChannel) };
 	CMpeg2DataParser	Parser (m_DVBStreams[DVB_PSI].GetFilter());
 
 	if (pChannel->GetNowNextFlag()) {
@@ -833,13 +817,12 @@ HRESULT CFGManagerBDA::UpdatePSI(PresentFollowing &NowNext)
 	return hr;
 }
 
-HRESULT CFGManagerBDA::ChangeState(FILTER_STATE nRequested)
-{
-	HRESULT hr = S_OK;
-	OAFilterState	nState	= nRequested+1;
+[[nodiscard]] HRESULT CFGManagerBDA::ChangeState(const FILTER_STATE nRequested) {
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
+	OAFilterState nState{ nRequested+1 };
 
 	CComPtr<IMediaControl>					pMC;
-	QueryInterface(__uuidof(IMediaControl), (void**) &pMC);
+	QueryInterface(__uuidof(IMediaControl), reinterpret_cast<void**>(const_cast<void*>(static_cast<const void*>(&pMC))));
 	pMC->GetState (500, &nState);
 	if (nState != nRequested) {
 		switch (nRequested) {
@@ -855,12 +838,12 @@ HRESULT CFGManagerBDA::ChangeState(FILTER_STATE nRequested)
 				return pMC->Pause();
 			}
 			case State_Running : {
-				int iCount = 0;
+				int iCount{ 0 };
 				hr = S_FALSE;
 				while ((hr == S_FALSE) && (iCount++ < 10)) {
 					hr = pMC->Run();
 					if (hr == S_FALSE) {
-						Sleep(50);
+						::Sleep(50);
 					}
 				}
 				if (SUCCEEDED(hr)) {
@@ -874,12 +857,11 @@ HRESULT CFGManagerBDA::ChangeState(FILTER_STATE nRequested)
 	return hr;
 }
 
-FILTER_STATE CFGManagerBDA::GetState()
-{
+[[nodiscard]] FILTER_STATE CFGManagerBDA::GetState() {
 	CComPtr<IMediaControl>		pMC;
 	OAFilterState				nState;
-	QueryInterface(__uuidof(IMediaControl), (void**) &pMC);
+	QueryInterface(__uuidof(IMediaControl), reinterpret_cast<void**>(const_cast<void*>(static_cast<const void*>(&pMC))));
 	pMC->GetState (500, &nState);
 
-	return (FILTER_STATE) nState;
+	return static_cast<FILTER_STATE>(nState);
 }

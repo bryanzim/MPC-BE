@@ -80,23 +80,23 @@ struct OggStreamHeader {
 class OggPage : public std::vector<BYTE>
 {
 public:
-	OggPageHeader m_hdr = {};
+	OggPageHeader m_hdr{};
 	std::vector<BYTE> m_lens;
-	__int64 pos = 0;
-	bool bComplete = false;
+	__int64 pos{ 0 };
+	bool bComplete{ false };
 
-	OggPage() = default;
+	explicit OggPage() = default;
 };
 
 class COggFile : public CBaseSplitterFile
 {
-	HRESULT Init();
+	[[nodiscard]] HRESULT Init();
 
 public:
-	COggFile(IAsyncReader* pAsyncReader, HRESULT& hr);
+	COggFile(IAsyncReader* const pAsyncReader, HRESULT& hr);
 
-	bool Sync(HANDLE hBreak = nullptr);
-	bool Read(OggPageHeader& hdr, HANDLE hBreak = nullptr);
-	bool Read(OggPage& page, const bool bFull = true, HANDLE hBreak = nullptr);
-	bool ReadPages(OggPage& page);
+	[[nodiscard]] bool Sync(const HANDLE hBreak = nullptr);
+	[[nodiscard]] bool Read(OggPageHeader& hdr, const HANDLE hBreak = nullptr);
+	[[nodiscard]] bool Read(OggPage& page, const bool bFull = true, const HANDLE hBreak = nullptr);
+	[[nodiscard]] bool ReadPages(OggPage& page);
 };

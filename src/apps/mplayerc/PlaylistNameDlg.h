@@ -27,7 +27,7 @@ class CPlaylistNameDlg : public CCmdUIDialog
 	DECLARE_DYNAMIC(CPlaylistNameDlg)
 
 public:
-	CPlaylistNameDlg(const CString& str, CWnd* pParent = nullptr);
+	explicit CPlaylistNameDlg(const CString& str, CWnd* const pParent = nullptr);
 	virtual ~CPlaylistNameDlg() = default;
 
 	enum { IDD = IDD_PLAYLISTNAME };
@@ -36,11 +36,11 @@ public:
 	CString m_name;
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL OnInitDialog();
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL OnInitDialog();
 
 	DECLARE_MESSAGE_MAP()
 
 public:
-	afx_msg void OnUpdateOk(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateOk(CCmdUI* const pCmdUI);
 };

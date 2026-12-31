@@ -31,44 +31,44 @@ class CPPagePlayback : public CPPageBase
 	DECLARE_DYNAMIC(CPPagePlayback)
 
 public:
-	CPPagePlayback();
+	explicit CPPagePlayback();
 	virtual ~CPPagePlayback();
 
-	int			m_iLoopForever = 0;
+	int		 m_iLoopForever{ 0 };
 	CEdit		m_loopnumctrl;
-	int			m_nLoops       = 0;
-	BOOL		m_fRewind      = FALSE;
+	int		 m_nLoops{ 0 };
+	BOOL	 m_fRewind{ static_cast<BOOL>(FALSE) };
 
-	int			m_nVolumeStep  = 1;
+	int		 m_nVolumeStep{ 1 };
 	CComboBox	m_nVolumeStepCtrl;
 	CComboBox	m_nSpeedStepCtrl;
-	BOOL		m_bSpeedNotReset = FALSE;
+	BOOL	 m_bSpeedNotReset{ static_cast<BOOL>(FALSE) };
 
-	BOOL		m_fUseInternalSelectTrackLogic = TRUE;
+	BOOL	 m_fUseInternalSelectTrackLogic{ static_cast<BOOL>(TRUE) };
 	CString		m_subtitlesLanguageOrder;
 	CString		m_audiosLanguageOrder;
 
-	BOOL		m_bRememberSelectedTracks = FALSE;
+	BOOL	 m_bRememberSelectedTracks{ static_cast<BOOL>(FALSE) };
 
 	CComboBox	m_cbAudioWindowMode;
 	CComboBox	m_cbAddSimilarFiles;
-	BOOL		m_fEnableWorkerThreadForOpening = FALSE;
-	BOOL		m_fReportFailedPins = FALSE;
+	BOOL	 m_fEnableWorkerThreadForOpening{ static_cast<BOOL>(FALSE) };
+	BOOL	 m_fReportFailedPins{ static_cast<BOOL>(FALSE) };
 
-	BOOL		m_bFastSeek = FALSE;
-	BOOL		m_bPauseMinimizedVideo = FALSE;
+	BOOL	 m_bFastSeek{ static_cast<BOOL>(FALSE) };
+	BOOL	 m_bPauseMinimizedVideo{ static_cast<BOOL>(FALSE) };
 
 	enum { IDD = IDD_PPAGEPLAYBACK };
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL OnInitDialog();
-	virtual BOOL OnApply();
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL OnInitDialog();
+	[[nodiscard]] virtual BOOL OnApply();
 
 	DECLARE_MESSAGE_MAP()
 
 public:
-	afx_msg void OnBnClickedRadio12(UINT nID);
-	afx_msg void OnUpdateLoopNum(CCmdUI* pCmdUI);
-	afx_msg void OnUpdateTrackOrder(CCmdUI* pCmdUI);
+	afx_msg void OnBnClickedRadio12(const UINT nID);
+	afx_msg void OnUpdateLoopNum(CCmdUI* const pCmdUI);
+	afx_msg void OnUpdateTrackOrder(CCmdUI* const pCmdUI);
 };

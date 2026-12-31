@@ -20,6 +20,9 @@
  */
 
 #include "stdafx.h"
+#include <cstring>
+#include <cmath>
+
 #include <mmintrin.h>
 #include <memory.h>
 #include <mfapi.h>
@@ -33,9 +36,9 @@
 // CBaseVideoFilter
 //
 
-CBaseVideoFilter::CBaseVideoFilter(LPCWSTR pName, LPUNKNOWN lpunk, HRESULT* phr, REFCLSID clsid, long cBuffers)
-	: CTransformFilter(pName, lpunk, clsid)
-	, m_cBuffers(cBuffers)
+CBaseVideoFilter::CBaseVideoFilter(const LPCWSTR pName, const LPUNKNOWN lpunk, HRESULT* const phr, REFCLSID clsid, const long cBuffers)
+	: CTransformFilter{pName, lpunk, clsid}
+	, m_cBuffers{cBuffers}
 {
 	if (phr) {
 		*phr = S_OK;
@@ -46,21 +49,18 @@ CBaseVideoFilter::~CBaseVideoFilter()
 {
 }
 
-void CBaseVideoFilter::SetAspect(CSize aspect)
-{
-	if (m_arx != aspect.cx || m_ary != aspect.cy) {
+void CBaseVideoFilter::SetAspect(const CSize aspect) {
+	if ((m_arx != aspect.cx) || (m_ary != aspect.cy)) {
 		m_arx = aspect.cx;
 		m_ary = aspect.cy;
 	}
 }
 
-int CBaseVideoFilter::GetPinCount()
-{
+[[nodiscard]] int CBaseVideoFilter::GetPinCount() {
 	return 2;
 }
 
-CBasePin* CBaseVideoFilter::GetPin(int n)
-{
+[[nodiscard]] CBasePin* CBaseVideoFilter::GetPin(const int n) {
 	switch (n) {
 		case 0:
 			return m_pInput;
@@ -70,8 +70,7 @@ CBasePin* CBaseVideoFilter::GetPin(int n)
 	return nullptr;
 }
 
-HRESULT CBaseVideoFilter::Receive(IMediaSample* pIn)
-{
+[[nodiscard]] HRESULT CBaseVideoFilter::Receive(IMediaSample* const pIn){
 #ifndef _WIN64
 	// TODOX64 : fixme!
 	_mm_empty(); // just for safety
@@ -87,7 +86,7 @@ HRESULT CBaseVideoFilter::Receive(IMediaSample* pIn)
 	}
 
 	AM_MEDIA_TYPE* pmt;
-	if (SUCCEEDED(pIn->GetMediaType(&pmt)) && pmt) {
+	if ((SUCCEEDED(pIn->GetMediaType(&pmt))) && pmt) {
 		CMediaType mt(*pmt);
 		DeleteMediaType(pmt);
 		if (mt != m_pInput->CurrentMediaType()) {
@@ -102,8 +101,7 @@ HRESULT CBaseVideoFilter::Receive(IMediaSample* pIn)
 	return S_OK;
 }
 
-HRESULT CBaseVideoFilter::GetDeliveryBuffer(int w, int h, IMediaSample** ppOut, REFERENCE_TIME AvgTimePerFrame, DXVA2_ExtendedFormat* dxvaExtFlags)
-{
+[[nodiscard]] HRESULT CBaseVideoFilter::GetDeliveryBuffer(const int w, const int h, IMediaSample** const ppOut, const REFERENCE_TIME AvgTimePerFrame, DXVA2_ExtendedFormat* const dxvaExtFlags){
 	CheckPointer(ppOut, E_POINTER);
 
 	HRESULT hr;
@@ -117,15 +115,15 @@ HRESULT CBaseVideoFilter::GetDeliveryBuffer(int w, int h, IMediaSample** ppOut, 
 	}
 
 	AM_MEDIA_TYPE* pmt;
-	if (SUCCEEDED((*ppOut)->GetMediaType(&pmt)) && pmt) {
-		CMediaType mt = *pmt;
+	if ((SUCCEEDED((*ppOut)->GetMediaType(&pmt))) && pmt) {
+		CMediaType mt{ *pmt };
 		m_pOutput->SetMediaType(&mt);
 		DeleteMediaType(pmt);
 	}
 
 	if (m_bSendMediaType) {
-		CMediaType& mt = m_pOutput->CurrentMediaType();
-		AM_MEDIA_TYPE* sendmt = CreateMediaType(&mt);
+		CMediaType& mt{ m_pOutput->CurrentMediaType() };
+		AM_MEDIA_TYPE* const sendmt{ CreateMediaType(&mt) };
 		(*ppOut)->SetMediaType(sendmt);
 		DeleteMediaType(sendmt);
 		m_bSendMediaType = false;
@@ -143,66 +141,67 @@ HRESULT CBaseVideoFilter::GetDeliveryBuffer(int w, int h, IMediaSample** ppOut, 
 	return S_OK;
 }
 
-HRESULT CBaseVideoFilter::ReconnectOutput(int width, int height, bool bForce/* = false*/, REFERENCE_TIME AvgTimePerFrame/* = 0*/, DXVA2_ExtendedFormat* dxvaExtFormat/* = nullptr*/)
+HRESULT CBaseVideoFilter::ReconnectOutput(const int width, const int height, const bool bForce/* = false*/, const REFERENCE_TIME AvgTimePerFrame/* = 0*/, DXVA2_ExtendedFormat* const dxvaExtFormat/* = nullptr*/)
 {
-	CMediaType& mt = m_pOutput->CurrentMediaType();
+	REFERENCE_TIME avgTimePerFrame{ AvgTimePerFrame };
+	CMediaType& mt{ m_pOutput->CurrentMediaType() };
 
-	bool bNeedReconnect = bForce;
+	bool bNeedReconnect{ static_cast<bool>(bForce) };
 	{
-		int wout = 0, hout = 0, arxout = 0, aryout = 0;
+		int wout{ 0 }, hout{ 0 }, arxout{ 0 }, aryout{ 0 };
 		ExtractDim(&mt, wout, hout, arxout, aryout);
-		if (arxout != m_arx || aryout != m_ary) {
+		if ((arxout != m_arx) || (aryout != m_ary)) {
 			bNeedReconnect = true;
 		}
 	}
 
-	REFERENCE_TIME nAvgTimePerFrame = 0;
+	REFERENCE_TIME nAvgTimePerFrame{ 0 };
 	ExtractAvgTimePerFrame(&mt, nAvgTimePerFrame);
-	if (!AvgTimePerFrame) {
-		AvgTimePerFrame = nAvgTimePerFrame;
+	if (!avgTimePerFrame) {
+		avgTimePerFrame = nAvgTimePerFrame;
 	}
 
-	if (!bNeedReconnect && abs(nAvgTimePerFrame - AvgTimePerFrame) > 10) {
+	if (!bNeedReconnect && (std::abs(nAvgTimePerFrame - avgTimePerFrame) > 10)) {
 		bNeedReconnect = true;
 	}
 
 	if (!bNeedReconnect &&
-			(width != m_wout || height != m_hout || m_arx != m_arxout || m_ary != m_aryout)) {
+			((width != m_wout) || (height != m_hout) || (m_arx != m_arxout) || (m_ary != m_aryout))) {
 		bNeedReconnect = true;
 	}
 
 	if (!bNeedReconnect && dxvaExtFormat) {
-		VIDEOINFOHEADER2* vih2 = (VIDEOINFOHEADER2*)mt.Format();
+		VIDEOINFOHEADER2* const vih2{ reinterpret_cast<VIDEOINFOHEADER2*>(const_cast<void*>(static_cast<const void*>(mt.Format()))) };
 		if (vih2->dwControlFlags != dxvaExtFormat->value) {
 			bNeedReconnect = true;
 		}
 	}
 
 	if (bNeedReconnect) {
-		const CLSID clsid = GetCLSID(m_pOutput->GetConnected());
+		const CLSID clsid{ GetCLSID(m_pOutput->GetConnected()) };
 		if (clsid == CLSID_VideoRenderer) {
 			NotifyEvent(EC_ERRORABORT, 0, 0);
 			return E_FAIL;
 		}
-		const bool m_bOverlayMixer = !!(clsid == CLSID_OverlayMixer);
+		const bool m_bOverlayMixer{ static_cast<bool>(!!(clsid == CLSID_OverlayMixer)) };
 
-		CRect vih_rect(0, 0, width, height);
-		VIDEOINFOHEADER2* vih2 = (VIDEOINFOHEADER2*)mt.Format();
+		const CRect vih_rect{0, 0, width, height};
+		VIDEOINFOHEADER2* vih2{ reinterpret_cast<VIDEOINFOHEADER2*>(const_cast<void*>(static_cast<const void*>(mt.Format()))) };
 
 #ifndef NDEBUG
-		CStringW debugMessage(L"CBaseVideoFilter::ReconnectOutput() : Performing reconnect\n");
+		CStringW debugMessage{L"CBaseVideoFilter::ReconnectOutput() : Performing reconnect\n"};
 		debugMessage.AppendFormat(L"    => SIZE  : %d:%d -> %d:%d\n", m_wout, m_hout, vih_rect.Width(), vih_rect.Height());
 		debugMessage.AppendFormat(L"    => AR    : %d:%d -> %d:%d\n", m_arxout, m_aryout, m_arx, m_ary);
-		debugMessage.AppendFormat(L"    => FPS   : %I64d -> %I64d\n", nAvgTimePerFrame, AvgTimePerFrame);
+		debugMessage.AppendFormat(L"    => FPS   : %I64d -> %I64d\n", nAvgTimePerFrame, avgTimePerFrame);
 		debugMessage.AppendFormat(L"    => FLAGS : 0x%0.8x -> 0x%0.8x", vih2->dwControlFlags, dxvaExtFormat ? dxvaExtFormat->value : vih2->dwControlFlags);
 		DLog(debugMessage);
 #endif
 
-		const bool bVideoSizeChanged = (width != m_wout || height != m_hout);
+		const bool bVideoSizeChanged{ static_cast<bool>(((width != m_wout) || (height != m_hout))) };
 		if (bVideoSizeChanged) {
 			vih2->rcSource = vih2->rcTarget = vih_rect;
 		}
-		vih2->AvgTimePerFrame    = AvgTimePerFrame;
+		vih2->AvgTimePerFrame    = avgTimePerFrame;
 		vih2->dwPictAspectRatioX = m_arx;
 		vih2->dwPictAspectRatioY = m_ary;
 
@@ -210,39 +209,39 @@ HRESULT CBaseVideoFilter::ReconnectOutput(int width, int height, bool bForce/* =
 			vih2->dwControlFlags = dxvaExtFormat->value;
 		}
 
-		auto pBMI         = &vih2->bmiHeader;
+		const auto pBMI{ &vih2->bmiHeader };
 		pBMI->biWidth     = width;
 		pBMI->biHeight    = height;
 		pBMI->biSizeImage = DIBSIZE(*pBMI);
 
-		HRESULT hrQA = m_pOutput->GetConnected()->QueryAccept(&mt);
+		const HRESULT hrQA{ static_cast<HRESULT>(m_pOutput->GetConnected()->QueryAccept(&mt)) };
 		ASSERT(SUCCEEDED(hrQA)); // should better not fail, after all "mt" is the current media type, just with a different resolution
-		HRESULT hr = S_OK;
+		HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 		if (m_nDecoderMode != MODE_SOFTWARE) {
 			m_pOutput->SetMediaType(&mt);
 			m_bSendMediaType = true;
 		} else {
-			bool tryReceiveConnection = true;
+			bool tryReceiveConnection{ true };
 			for (;;) {
 				hr = m_pOutput->GetConnected()->ReceiveConnection(m_pOutput, &mt);
 				if (SUCCEEDED(hr)) {
 					CComPtr<IMediaSample> pOut;
 					if (SUCCEEDED(hr = m_pOutput->GetDeliveryBuffer(&pOut, nullptr, nullptr, 0))) {
 						AM_MEDIA_TYPE* pmt;
-						if (SUCCEEDED(pOut->GetMediaType(&pmt)) && pmt) {
-							if (auto pBIH = GetBitmapInfoHeader(pmt)) {
+						if ((SUCCEEDED(pOut->GetMediaType(&pmt))) && pmt) {
+							if (auto pBIH{ GetBitmapInfoHeader(pmt) }) {
 								DLog(L"CBaseVideoFilter::ReconnectOutput() : new MediaType from IMediaSample negotiated, actual width: %d, requested: %ld", width, pBIH->biWidth);
 							}
 
-							CMediaType mt2 = *pmt;
+							CMediaType mt2{ *pmt };
 							m_pOutput->SetMediaType(&mt2);
 							DeleteMediaType(pmt);
 						} else {
 							if (m_bOverlayMixer) {
 								// stupid overlay mixer won't let us know the new pitch...
-								long size = pOut->GetSize();
-								pBMI->biWidth = size ? (size / abs(pBMI->biHeight) * 8 / pBMI->biBitCount) : pBMI->biWidth;
+								const long size{ static_cast<long>(pOut->GetSize()) };
+								pBMI->biWidth = size ? (size / std::abs(pBMI->biHeight) * 8 / pBMI->biBitCount) : pBMI->biWidth;
 							}
 							m_pOutput->SetMediaType(&mt);
 						}
@@ -250,7 +249,7 @@ HRESULT CBaseVideoFilter::ReconnectOutput(int width, int height, bool bForce/* =
 					} else {
 						return E_FAIL;
 					}
-				} else if (hr == VFW_E_BUFFERS_OUTSTANDING && tryReceiveConnection) {
+				} else if ((hr == VFW_E_BUFFERS_OUTSTANDING) && tryReceiveConnection) {
 					DLog(L"CBaseVideoFilter::ReconnectOutput() : VFW_E_BUFFERS_OUTSTANDING, flushing data ...");
 					m_pOutput->DeliverBeginFlush();
 					m_pOutput->DeliverEndFlush();
@@ -285,28 +284,24 @@ HRESULT CBaseVideoFilter::ReconnectOutput(int width, int height, bool bForce/* =
 	return S_FALSE;
 }
 
-HRESULT CBaseVideoFilter::CheckInputType(const CMediaType* mtIn)
-{
+[[nodiscard]] HRESULT CBaseVideoFilter::CheckInputType([[maybe_unused]] const CMediaType* const mtIn) {
 	return S_OK;
 }
 
-HRESULT CBaseVideoFilter::CheckOutputType(const CMediaType& mtOut)
-{
+[[nodiscard]] HRESULT CBaseVideoFilter::CheckOutputType([[maybe_unused]] const CMediaType& mtOut) {
 	return S_OK;
 }
 
-HRESULT CBaseVideoFilter::CheckTransform(const CMediaType* mtIn, const CMediaType* mtOut)
-{
+[[nodiscard]] HRESULT CBaseVideoFilter::CheckTransform([[maybe_unused]] const CMediaType* const mtIn, [[maybe_unused]] const CMediaType* const mtOut) {
 	return S_OK;
 }
 
-HRESULT CBaseVideoFilter::DecideBufferSize(IMemAllocator* pAllocator, ALLOCATOR_PROPERTIES* pProperties)
-{
+[[nodiscard]] HRESULT CBaseVideoFilter::DecideBufferSize(IMemAllocator* const pAllocator, ALLOCATOR_PROPERTIES* const pProperties){
 	if (m_pInput->IsConnected() == FALSE) {
 		return E_UNEXPECTED;
 	}
 
-	auto pBIH = GetBitmapInfoHeader(&m_pOutput->CurrentMediaType());
+	const auto pBIH{ GetBitmapInfoHeader(&m_pOutput->CurrentMediaType()) };
 	if (!pBIH) {
 		return E_UNEXPECTED;
 	}
@@ -322,13 +317,12 @@ HRESULT CBaseVideoFilter::DecideBufferSize(IMemAllocator* pAllocator, ALLOCATOR_
 		return hr;
 	}
 
-	return pProperties->cBuffers > Actual.cBuffers || pProperties->cbBuffer > Actual.cbBuffer
+	return (pProperties->cBuffers > Actual.cBuffers) || (pProperties->cbBuffer > Actual.cbBuffer)
 		   ? E_FAIL
 		   : NOERROR;
 }
 
-HRESULT CBaseVideoFilter::GetMediaType(int iPosition, CMediaType* pmt)
-{
+[[nodiscard]] HRESULT CBaseVideoFilter::GetMediaType(const int iPosition, CMediaType* const pmt) {
 	VFormatDesc* vfmts;
 	int                  nFormatCount;
 
@@ -344,15 +338,15 @@ HRESULT CBaseVideoFilter::GetMediaType(int iPosition, CMediaType* pmt)
 		return VFW_S_NO_MORE_ITEMS;
 	}
 
-	const auto& vfmt = vfmts[iPosition];
+	const auto& vfmt{ vfmts[iPosition] };
 
 	pmt->majortype = MEDIATYPE_Video;
 	pmt->subtype   = *vfmt.subtype;
 
-	int w = m_win;
-	int h = m_hin;
-	int arx = m_arxin;
-	int ary = m_aryin;
+	int w{ static_cast<int>(m_win) };
+	int h{ static_cast<int>(m_hin) };
+	int arx{ static_cast<int>(m_arxin) };
+	int ary{ static_cast<int>(m_aryin) };
 	GetOutputSize(w, h, arx, ary);
 
 	m_wout = m_win;
@@ -371,7 +365,7 @@ HRESULT CBaseVideoFilter::GetMediaType(int iPosition, CMediaType* pmt)
 		ReduceDim(m_arxout, m_aryout);
 	}
 
-	BITMAPINFOHEADER bihOut = { 0 };
+	BITMAPINFOHEADER bihOut { 0 };
 	bihOut.biSize        = sizeof(bihOut);
 	bihOut.biWidth       = w;
 	bihOut.biHeight      = vfmt.fourcc == BI_RGB ? -h : h; // top-down bitmap
@@ -381,8 +375,8 @@ HRESULT CBaseVideoFilter::GetMediaType(int iPosition, CMediaType* pmt)
 	bihOut.biSizeImage   = DIBSIZE(bihOut);
 
 	pmt->formattype = FORMAT_VideoInfo2;
-	VIDEOINFOHEADER2* vih2 = (VIDEOINFOHEADER2*)pmt->AllocFormatBuffer(sizeof(VIDEOINFOHEADER2));
-	memset(vih2, 0, sizeof(VIDEOINFOHEADER2));
+	VIDEOINFOHEADER2* const vih2{ reinterpret_cast<VIDEOINFOHEADER2*>(const_cast<void*>(static_cast<const void*>(pmt->AllocFormatBuffer(sizeof(VIDEOINFOHEADER2))))) };
+	std::memset(vih2, 0, sizeof(VIDEOINFOHEADER2));
 	vih2->bmiHeader = bihOut;
 	vih2->dwPictAspectRatioX = arx;
 	vih2->dwPictAspectRatioY = ary;
@@ -390,23 +384,23 @@ HRESULT CBaseVideoFilter::GetMediaType(int iPosition, CMediaType* pmt)
 		vih2->dwInterlaceFlags = AMINTERLACE_IsInterlaced | AMINTERLACE_DisplayModeBobOrWeave;
 	}
 
-	if (m_dxvaExtFormat.value && vih2->bmiHeader.biCompression != BI_RGB && pmt->subtype != MEDIASUBTYPE_RGB48) {
+	if (m_dxvaExtFormat.value && (vih2->bmiHeader.biCompression != BI_RGB) && (pmt->subtype != MEDIASUBTYPE_RGB48)) {
 		vih2->dwControlFlags = m_dxvaExtFormat.value;
 	}
 
-	const CMediaType& mtInput = m_pInput->CurrentMediaType();
+	const CMediaType& mtInput{ m_pInput->CurrentMediaType() };
 
 	// these fields have the same field offset in all four structs
-	((VIDEOINFOHEADER*)pmt->Format())->AvgTimePerFrame = ((VIDEOINFOHEADER*)mtInput.Format())->AvgTimePerFrame;
-	((VIDEOINFOHEADER*)pmt->Format())->dwBitRate       = ((VIDEOINFOHEADER*)mtInput.Format())->dwBitRate;
-	((VIDEOINFOHEADER*)pmt->Format())->dwBitErrorRate  = ((VIDEOINFOHEADER*)mtInput.Format())->dwBitErrorRate;
+	(reinterpret_cast<VIDEOINFOHEADER*>(const_cast<void*>(static_cast<const void*>(pmt->Format()))))->AvgTimePerFrame = (reinterpret_cast<VIDEOINFOHEADER*>(const_cast<void*>(static_cast<const void*>(mtInput.Format()))))->AvgTimePerFrame;
+	(reinterpret_cast<VIDEOINFOHEADER*>(const_cast<void*>(static_cast<const void*>(pmt->Format()))))->dwBitRate       = (reinterpret_cast<VIDEOINFOHEADER*>(const_cast<void*>(static_cast<const void*>(mtInput.Format()))))->dwBitRate;
+	(reinterpret_cast<VIDEOINFOHEADER*>(const_cast<void*>(static_cast<const void*>(pmt->Format()))))->dwBitErrorRate  = (reinterpret_cast<VIDEOINFOHEADER*>(const_cast<void*>(static_cast<const void*>(mtInput.Format()))))->dwBitErrorRate;
 
 	pmt->SetSampleSize(bihOut.biSizeImage);
 
 	{
 		// copy source and target rectangles from input pin
-		VIDEOINFOHEADER* vih      = (VIDEOINFOHEADER*)pmt->Format();
-		VIDEOINFOHEADER* vihInput = (VIDEOINFOHEADER*)mtInput.Format();
+		VIDEOINFOHEADER* const vih{ reinterpret_cast<VIDEOINFOHEADER*>(const_cast<void*>(static_cast<const void*>(pmt->Format()))) };
+		VIDEOINFOHEADER* const vihInput{ reinterpret_cast<VIDEOINFOHEADER*>(const_cast<void*>(static_cast<const void*>(mtInput.Format()))) };
 
 		ASSERT(vih);
 		if (vihInput) {
@@ -414,10 +408,10 @@ HRESULT CBaseVideoFilter::GetMediaType(int iPosition, CMediaType* pmt)
 			vih->rcTarget = vihInput->rcTarget;
 
 			// fix the bad source rectangle
-			vih->rcSource.left   = std::clamp(vih->rcSource.left  , 0L, (LONG)m_win);
-			vih->rcSource.top    = std::clamp(vih->rcSource.top   , 0L, (LONG)m_hin);
-			vih->rcSource.right  = std::clamp(vih->rcSource.right , 0L, (LONG)m_win);
-			vih->rcSource.bottom = std::clamp(vih->rcSource.bottom, 0L, (LONG)m_hin);
+			vih->rcSource.left   = std::clamp(vih->rcSource.left  , 0L, static_cast<LONG>(m_win));
+			vih->rcSource.top    = std::clamp(vih->rcSource.top   , 0L, static_cast<LONG>(m_hin));
+			vih->rcSource.right  = std::clamp(vih->rcSource.right , 0L, static_cast<LONG>(m_win));
+			vih->rcSource.bottom = std::clamp(vih->rcSource.bottom, 0L, static_cast<LONG>(m_hin));
 
 			if (m_bMVC_Output_TopBottom) {
 				vih->rcSource.bottom *= 2;
@@ -432,8 +426,7 @@ HRESULT CBaseVideoFilter::GetMediaType(int iPosition, CMediaType* pmt)
 	return S_OK;
 }
 
-HRESULT CBaseVideoFilter::SetMediaType(PIN_DIRECTION dir, const CMediaType* pmt)
-{
+[[nodiscard]] HRESULT CBaseVideoFilter::SetMediaType(const PIN_DIRECTION dir, const CMediaType* const pmt){
 	if (dir == PINDIR_INPUT) {
 		m_arx = m_ary = 0;
 		ExtractDim(pmt, m_win, m_hin, m_arx, m_ary);
@@ -453,28 +446,26 @@ HRESULT CBaseVideoFilter::SetMediaType(PIN_DIRECTION dir, const CMediaType* pmt)
 // CBaseVideoInputAllocator
 //
 
-CBaseVideoInputAllocator::CBaseVideoInputAllocator(HRESULT* phr)
-	: CMemAllocator(L"CBaseVideoInputAllocator", nullptr, phr)
+CBaseVideoInputAllocator::CBaseVideoInputAllocator(HRESULT* const phr)
+	: CMemAllocator{L"CBaseVideoInputAllocator", nullptr, phr}
 {
 	if (phr) {
 		*phr = S_OK;
 	}
 }
 
-void CBaseVideoInputAllocator::SetMediaType(const CMediaType& mt)
-{
+void CBaseVideoInputAllocator::SetMediaType(const CMediaType& mt) {
 	m_mt = mt;
 }
 
-STDMETHODIMP CBaseVideoInputAllocator::GetBuffer(IMediaSample** ppBuffer, REFERENCE_TIME* pStartTime, REFERENCE_TIME* pEndTime, DWORD dwFlags)
-{
+[[nodiscard]] STDMETHODIMP CBaseVideoInputAllocator::GetBuffer(IMediaSample** const ppBuffer, REFERENCE_TIME* const pStartTime, REFERENCE_TIME* const pEndTime, const DWORD dwFlags){
 	if (!m_bCommitted) {
 		return VFW_E_NOT_COMMITTED;
 	}
 
-	HRESULT hr = __super::GetBuffer(ppBuffer, pStartTime, pEndTime, dwFlags);
+	const HRESULT hr{ static_cast<HRESULT>(__super::GetBuffer(ppBuffer, pStartTime, pEndTime, dwFlags)) };
 
-	if (SUCCEEDED(hr) && m_mt.majortype != GUID_NULL) {
+	if (SUCCEEDED(hr) && (m_mt.majortype != GUID_NULL)) {
 		(*ppBuffer)->SetMediaType(&m_mt);
 		m_mt.majortype = GUID_NULL;
 	}
@@ -486,9 +477,9 @@ STDMETHODIMP CBaseVideoInputAllocator::GetBuffer(IMediaSample** ppBuffer, REFERE
 // CBaseVideoInputPin
 //
 
-CBaseVideoInputPin::CBaseVideoInputPin(LPCWSTR pObjectName, CBaseVideoFilter* pFilter, HRESULT* phr, LPCWSTR pName)
-	: CTransformInputPin(pObjectName, pFilter, phr, pName)
-	, m_pAllocator(nullptr)
+CBaseVideoInputPin::CBaseVideoInputPin(const LPCWSTR pObjectName, CBaseVideoFilter* const pFilter, HRESULT* const phr, const LPCWSTR pName)
+	: CTransformInputPin{pObjectName, pFilter, phr, pName}
+	, m_pAllocator{nullptr}
 {
 }
 
@@ -506,12 +497,11 @@ CBaseVideoInputPin::~CBaseVideoInputPin()
 	}
 }
 
-STDMETHODIMP CBaseVideoInputPin::GetAllocator(IMemAllocator** ppAllocator)
-{
+[[nodiscard]] STDMETHODIMP CBaseVideoInputPin::GetAllocator(IMemAllocator** const ppAllocator){
 	CheckPointer(ppAllocator, E_POINTER);
 
 	if (m_pAllocator == nullptr) {
-		HRESULT hr = S_OK;
+		HRESULT hr{ static_cast<HRESULT>(S_OK) };
 		m_pAllocator = DNew CBaseVideoInputAllocator(&hr);
 		m_pAllocator->AddRef();
 	}
@@ -521,8 +511,7 @@ STDMETHODIMP CBaseVideoInputPin::GetAllocator(IMemAllocator** ppAllocator)
 	return S_OK;
 }
 
-STDMETHODIMP CBaseVideoInputPin::ReceiveConnection(IPin* pConnector, const AM_MEDIA_TYPE* pmt)
-{
+[[nodiscard]] STDMETHODIMP CBaseVideoInputPin::ReceiveConnection(IPin* const pConnector, const AM_MEDIA_TYPE* const pmt){
 	CAutoLock cObjectLock(m_pLock);
 
 	if (m_Connected) {
@@ -536,19 +525,19 @@ STDMETHODIMP CBaseVideoInputPin::ReceiveConnection(IPin* pConnector, const AM_ME
 
 		CComPtr<IMemAllocator> pMemAllocator;
 		if (FAILED(GetAllocator(&pMemAllocator))
-				|| FAILED(pMemAllocator->Decommit())
-				|| FAILED(pMemAllocator->GetProperties(&props))) {
+				|| (FAILED(pMemAllocator->Decommit()))
+				|| (FAILED(pMemAllocator->GetProperties(&props)))) {
 			return E_FAIL;
 		}
 
-		const BITMAPINFOHEADER* pBIH = GetBitmapInfoHeader(pmt);
-		if (pBIH && pBIH->biSizeImage) {
+		const BITMAPINFOHEADER* const pBIH{ GetBitmapInfoHeader(pmt) };
+		if (pBIH && (pBIH->biSizeImage)) {
 			props.cbBuffer = pBIH->biSizeImage;
 		}
 
-		if (FAILED(pMemAllocator->SetProperties(&props, &actual))
-				|| FAILED(pMemAllocator->Commit())
-				|| props.cbBuffer != actual.cbBuffer) {
+		if ((FAILED(pMemAllocator->SetProperties(&props, &actual)))
+				|| (FAILED(pMemAllocator->Commit()))
+				|| (props.cbBuffer != actual.cbBuffer)) {
 			return E_FAIL;
 		}
 
@@ -568,15 +557,14 @@ STDMETHODIMP CBaseVideoInputPin::ReceiveConnection(IPin* pConnector, const AM_ME
 // CBaseVideoOutputPin
 //
 
-CBaseVideoOutputPin::CBaseVideoOutputPin(LPCWSTR pObjectName, CBaseVideoFilter* pFilter, HRESULT* phr, LPCWSTR pName)
-	: CTransformOutputPin(pObjectName, pFilter, phr, pName)
+CBaseVideoOutputPin::CBaseVideoOutputPin(const LPCWSTR pObjectName, CBaseVideoFilter* const pFilter, HRESULT* const phr, const LPCWSTR pName)
+	: CTransformOutputPin{pObjectName, pFilter, phr, pName}
 {
 }
 
-HRESULT CBaseVideoOutputPin::CheckMediaType(const CMediaType* mtOut)
-{
+[[nodiscard]] HRESULT CBaseVideoOutputPin::CheckMediaType(const CMediaType* const mtOut){
 	if (IsConnected()) {
-		HRESULT hr = (static_cast<CBaseVideoFilter*>(m_pFilter))->CheckOutputType(*mtOut);
+		const HRESULT hr{ static_cast<HRESULT>((static_cast<CBaseVideoFilter*>(m_pFilter))->CheckOutputType(*mtOut)) };
 		if (FAILED(hr)) {
 			return hr;
 		}

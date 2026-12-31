@@ -30,13 +30,13 @@ struct AVCodecContext;
 #define DXVA_HIGH_BIT					DXVA_UNSUPPORTED_LEVEL << 4
 
 // === H264 functions
-int FFH264CheckCompatibility(int nWidth, int nHeight, struct AVCodecContext* pAVCtx,
-							 UINT nPCIVendor, UINT nPCIDevice, UINT64 VideoDriverVersion);
+[[nodiscard]] int FFH264CheckCompatibility(const int nWidth, const int nHeight, struct AVCodecContext* const pAVCtx,
+							 const UINT nPCIVendor, const UINT nPCIDevice, const UINT64 VideoDriverVersion);
 
 // === Common functions
-void FillAVCodecProps(struct AVCodecContext* pAVCtx, BITMAPINFOHEADER* pBMI);
+void FillAVCodecProps(struct AVCodecContext* const pAVCtx, BITMAPINFOHEADER* const pBMI);
 
-bool IsATIUVD(UINT nPCIVendor, UINT nPCIDevice);
+[[nodiscard]] bool IsATIUVD(const UINT nPCIVendor, const UINT nPCIDevice);
 
 // check frame size for DXVA for old drivers
-BOOL DXVACheckFramesize(int width, int height, UINT nPCIVendor, UINT nPCIDevice, UINT64 VideoDriverVersion);
+[[nodiscard]] BOOL DXVACheckFramesize(const int width, const int height, const UINT nPCIVendor, [[maybe_unused]] const UINT nPCIDevice, const UINT64 VideoDriverVersion);

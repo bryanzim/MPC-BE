@@ -19,6 +19,7 @@
  */
 
 #include "stdafx.h"
+#include <array>
 
 #include "ID3V2PictureType.h"
 
@@ -26,7 +27,7 @@
 // FLAC Attached Picture - https://www.rfc-editor.org/rfc/rfc9639.html#table13
 // WM_PICTURE - https://learn.microsoft.com/ru-ru/previous-versions/windows/desktop/api/wmsdkidl/ns-wmsdkidl-wm_picture
 
-static LPCWSTR picture_types[] = {
+static std::array<LPCWSTR, 21U> picture_types{
 	L"Other",
 	L"Icon32x32.png",
 	L"Icon",
@@ -50,8 +51,7 @@ static LPCWSTR picture_types[] = {
 	L"Publisher(Studio) logotype"
 };
 
-LPCWSTR ID3v2PictureTypeToStr(BYTE pictureType)
-{
+[[nodiscard]] LPCWSTR ID3v2PictureTypeToStr(const BYTE pictureType) {
 	if (pictureType < std::size(picture_types)) {
 		return picture_types[pictureType];
 	}

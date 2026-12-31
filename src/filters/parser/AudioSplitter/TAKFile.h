@@ -24,18 +24,18 @@
 
 class CTAKFile : public CAudioFile
 {
-	__int64 m_samples = 0;
-	int     m_framelen = 0;
-	int     m_totalframes = 0;
+	__int64 m_samples{ 0 };
+	int     m_framelen{ 0 };
+	int     m_totalframes{ 0 };
 
-	bool ParseTAKStreamInfo(BYTE* buf, int size);
+	[[nodiscard]] bool ParseTAKStreamInfo(BYTE* const buf, const int size);
 
 public:
-	CTAKFile();
+	explicit CTAKFile();
 	~CTAKFile() = default;
 
-	HRESULT Open(CBaseSplitterFile* pFile, const int headerpos) override;
-	REFERENCE_TIME Seek(REFERENCE_TIME rt) override;
-	int GetAudioFrame(CPacket* packet, REFERENCE_TIME rtStart) override;
-	LPCWSTR GetName() const override { return L"TAK"; };
+	[[nodiscard]] HRESULT Open(CBaseSplitterFile* const pFile, const int headerpos)override;
+	[[nodiscard]] REFERENCE_TIME Seek(const REFERENCE_TIME rt)override;
+	[[nodiscard]] int GetAudioFrame(CPacket* const packet, const REFERENCE_TIME rtStart)override;
+	[[nodiscard]] LPCWSTR GetName() const override   { return L"TAK"; };
 };

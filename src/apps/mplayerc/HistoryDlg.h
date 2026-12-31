@@ -26,13 +26,12 @@
 
 class CExListCtrl : public CListCtrl
 {
-	BOOL PreTranslateMessage(MSG* pMsg) override
-	{
+	[[nodiscard]] BOOL PreTranslateMessage(MSG* const pMsg)override   {
 		if (pMsg->message == WM_CHAR) {
-			WCHAR chr = static_cast<WCHAR>(pMsg->wParam);
+			const WCHAR chr{ static_cast<WCHAR>(pMsg->wParam) };
 			switch (chr) {
 			case 0x01: // Ctrl-A
-				for (int i = 0, count = GetItemCount(); i < count; i++) {
+				for (int i{ 0 }, count{ GetItemCount() }; i < count; ++i) {
 					SetItemState(i, LVIS_SELECTED, LVIS_SELECTED);
 				}
 				break;
@@ -62,34 +61,34 @@ private:
 	CExListCtrl m_list;
 	std::vector<SessionInfo> m_recentSessions;
 
-	UINT_PTR m_nFilterTimerID = 0;
+	UINT_PTR m_nFilterTimerID{ 0 };
 	CEdit m_FilterEdit;
 	CButton m_DelSelButton;
 
 public:
-	CHistoryDlg(CWnd* pParent = nullptr);
+	explicit CHistoryDlg(CWnd* const pParent = nullptr);
 	virtual ~CHistoryDlg();
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL OnInitDialog();
-	virtual BOOL PreTranslateMessage(MSG* pMsg);
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL OnInitDialog();
+	[[nodiscard]] virtual BOOL PreTranslateMessage(MSG* const pMsg);
 
 	void SetupList();
 	void CopySelectedPaths();
 	void RemoveFromJumpList(const std::list<SessionInfo>& sessions);
 	void RemoveSelected();
-	int  RemoveMissingFiles();
+	[[nodiscard]] int RemoveMissingFiles();
 	void ClearHistory();
 
 	DECLARE_MESSAGE_MAP()
 public:
-	afx_msg void OnShowWindow(BOOL bShow, UINT nStatus);
-	afx_msg void OnTimer(UINT_PTR nIDEvent);
+	afx_msg void OnShowWindow(const BOOL bShow, const UINT nStatus);
+	afx_msg void OnTimer(const UINT_PTR nIDEvent);
 	afx_msg void OnChangeFilterEdit();
 	afx_msg void OnBnClickedMenu();
 	afx_msg void OnBnClickedRemoveSel();
-	afx_msg void OnDblclkList(NMHDR* pNMHDR, LRESULT* pResult);
-	afx_msg void OnKeydownList(NMHDR* pNMHDR, LRESULT* pResult);
+	afx_msg void OnDblclkList(NMHDR* const pNMHDR, LRESULT* const pResult);
+	afx_msg void OnKeydownList(NMHDR* const pNMHDR, LRESULT* const pResult);
 	afx_msg void OnClose();
 };

@@ -1,4 +1,4 @@
-/*
+﻿/*
  * (C) 2003-2006 Gabest
  * (C) 2006-2025 see Authors.txt
  *
@@ -50,12 +50,12 @@ namespace MatroskaReader
 	class CANSI : public CStringA
 	{
 	public:
-		HRESULT Parse(CMatroskaNode* pMN);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
 	};
 	class CUTF8 : public CStringW
 	{
 	public:
-		HRESULT Parse(CMatroskaNode* pMN);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
 	};
 
 	template<class T, class BASE>
@@ -65,7 +65,7 @@ namespace MatroskaReader
 		T m_val;
 		bool m_fValid;
 	public:
-		CSimpleVar(T val = 0) : m_val(val), m_fValid(false) {}
+		explicit CSimpleVar(const T val = 0) : m_val{val}, m_fValid{false} {}
 		BASE& operator = (const BASE& v) {
 			m_val = v.m_val;
 			m_fValid = true;
@@ -76,52 +76,48 @@ namespace MatroskaReader
 			m_fValid = true;
 			return *this;
 		}
-		operator T() const {
-			return m_val;
-		}
-		BASE& Set(T val) {
+		[[nodiscard]] constexpr operator T() const noexcept { return m_val; }
+		[[nodiscard]] BASE& Set(const T val) {
 			m_val = val;
 			m_fValid = true;
-			return (*(BASE*)this);
+			return (*reinterpret_cast<BASE*>(const_cast<void*>(static_cast<const void*>(this))));
 		}
-		bool IsValid() const {
-			return m_fValid;
-		}
-		virtual HRESULT Parse(CMatroskaNode* pMN);
+		[[nodiscard]] constexpr bool IsValid() const noexcept { return m_fValid; }
+		[[nodiscard]] virtual HRESULT Parse(CMatroskaNode* const pMN);
 	};
 
 	class CUInt : public CSimpleVar<UINT64, CUInt>
 	{
 	public:
-		HRESULT Parse(CMatroskaNode* pMN);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
 	};
 	class CInt : public CSimpleVar<INT64, CInt>
 	{
 	public:
-		HRESULT Parse(CMatroskaNode* pMN);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
 	};
 	class CByte : public CSimpleVar<BYTE, CByte> {};
 	class CShort : public CSimpleVar<short, CShort> {};
 	class CFloat : public CSimpleVar<double, CFloat>
 	{
 	public:
-		HRESULT Parse(CMatroskaNode* pMN);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
 	};
 	class CID : public CSimpleVar<DWORD, CID>
 	{
 	public:
-		HRESULT Parse(CMatroskaNode* pMN);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
 	};
 	class CLength : public CSimpleVar<UINT64, CLength>
 	{
 		bool m_fSigned;
 	public:
-		CLength(bool fSigned = false) : m_fSigned(fSigned) {} HRESULT Parse(CMatroskaNode* pMN);
+		explicit CLength(const bool fSigned = false) : m_fSigned{fSigned} {} HRESULT Parse(CMatroskaNode* const pMN);
 	};
 	class CSignedLength : public CLength
 	{
 	public:
-		CSignedLength() : CLength(true) {}
+		explicit CSignedLength() : CLength{true} {}
 	};
 
 	class ContentCompression;
@@ -129,19 +125,19 @@ namespace MatroskaReader
 	class CBinary : public std::vector<BYTE>
 	{
 	public:
-		CStringA ToString() {
-			return CStringA((LPCSTR)data(), (int)size());
+		[[nodiscard]] CStringA ToString() const {
+			return CStringA(reinterpret_cast<LPCSTR>(const_cast<void*>(static_cast<const void*>(data()))), static_cast<int>(size()));
 		}
-		bool Compress(ContentCompression& cc);
-		bool Decompress(ContentCompression& cc);
-		HRESULT Parse(CMatroskaNode* pMN);
+		[[nodiscard]] bool Compress(ContentCompression& cc);
+		[[nodiscard]] bool Decompress(ContentCompression& cc);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
 	};
 
 	template<class T>
 	class CNode : public std::list<std::unique_ptr<T>>
 	{
 	public:
-		HRESULT Parse(CMatroskaNode* pMN);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
 	};
 
 	class EBML
@@ -152,7 +148,7 @@ namespace MatroskaReader
 		CANSI DocType;
 		CUInt DocTypeVersion, DocTypeReadVersion;
 
-		HRESULT Parse(CMatroskaNode* pMN);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
 	};
 
 	class Info
@@ -165,10 +161,10 @@ namespace MatroskaReader
 		CInt DateUTC;
 		CUTF8 Title, MuxingApp, WritingApp;
 
-		Info() {
+		explicit Info() {
 			TimeCodeScale.Set(1000000ui64);
 		}
-		HRESULT Parse(CMatroskaNode* pMN);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
 	};
 
 	class SeekHead
@@ -177,7 +173,7 @@ namespace MatroskaReader
 		CID SeekID;
 		CUInt SeekPosition;
 
-		HRESULT Parse(CMatroskaNode* pMN);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
 	};
 
 	class Seek
@@ -185,7 +181,7 @@ namespace MatroskaReader
 	public:
 		CNode<SeekHead> SeekHeads;
 
-		HRESULT Parse(CMatroskaNode* pMN);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
 	};
 
 	class TimeSlice
@@ -194,13 +190,13 @@ namespace MatroskaReader
 		CUInt LaceNumber, FrameNumber;
 		CUInt Delay, Duration;
 
-		TimeSlice() {
+		explicit TimeSlice() {
 			LaceNumber.Set(0);
 			FrameNumber.Set(0);
 			Delay.Set(0);
 			Duration.Set(0);
 		}
-		HRESULT Parse(CMatroskaNode* pMN);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
 	};
 
 	class SimpleBlock
@@ -211,7 +207,7 @@ namespace MatroskaReader
 		CByte Lacing;
 		std::list<std::unique_ptr<CBinary>> BlockData;
 
-		HRESULT Parse(CMatroskaNode* pMN, bool fFull);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN, const bool fFull);
 	};
 
 	class BlockMore
@@ -220,10 +216,10 @@ namespace MatroskaReader
 		CInt BlockAddID;
 		CBinary BlockAdditional;
 
-		BlockMore() {
+		explicit BlockMore() {
 			BlockAddID.Set(1);
 		}
-		HRESULT Parse(CMatroskaNode* pMN);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
 	};
 
 	class BlockAdditions
@@ -231,7 +227,7 @@ namespace MatroskaReader
 	public:
 		CNode<BlockMore> bm;
 
-		HRESULT Parse(CMatroskaNode* pMN);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
 	};
 
 	class BlockGroup
@@ -247,19 +243,19 @@ namespace MatroskaReader
 		CNode<TimeSlice> TimeSlices;
 		BlockAdditions ba;
 
-		HRESULT Parse(CMatroskaNode* pMN, bool fFull);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN, const bool fFull);
 	};
 
 	class CBlockGroupNode : public CNode<BlockGroup>
 	{
 	public:
-		HRESULT Parse(CMatroskaNode* pMN, bool fFull);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN, const bool fFull);
 	};
 
 	class CSimpleBlockNode : public CNode<SimpleBlock>
 	{
 	public:
-		HRESULT Parse(CMatroskaNode* pMN, bool fFull);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN, const bool fFull);
 	};
 
 	class Cluster
@@ -269,13 +265,13 @@ namespace MatroskaReader
 		CBlockGroupNode BlockGroups;
 		CSimpleBlockNode SimpleBlocks;
 
-		HRESULT Parse(CMatroskaNode* pMN);
-		HRESULT ParseTimeCode(CMatroskaNode* pMN);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
+		[[nodiscard]] HRESULT ParseTimeCode(CMatroskaNode* const pMN);
 	};
 
 	class CMasteringMetadata
 	{
-		bool m_bValid = false;
+		bool m_bValid{ false };
 	public:
 		CFloat PrimaryRChromaticityX, PrimaryRChromaticityY;
 		CFloat PrimaryGChromaticityX, PrimaryGChromaticityY;
@@ -283,22 +279,20 @@ namespace MatroskaReader
 		CFloat WhitePointChromaticityX, WhitePointChromaticityY;
 		CFloat LuminanceMax, LuminanceMin;
 
-		CMasteringMetadata() {
+		explicit CMasteringMetadata() {
 			PrimaryRChromaticityX.Set(0.0); PrimaryRChromaticityY.Set(0.0);
 			PrimaryGChromaticityX.Set(0.0); PrimaryGChromaticityY.Set(0.0);
 			PrimaryBChromaticityX.Set(0.0); PrimaryBChromaticityX.Set(0.0);
 			WhitePointChromaticityX.Set(0.0); WhitePointChromaticityY.Set(0.0);
 			LuminanceMax.Set(0.0); LuminanceMin.Set(0.0);
 		}
-		bool IsValid() const {
-			return m_bValid;
-		}
-		HRESULT Parse(CMatroskaNode* pMN);
+		[[nodiscard]] constexpr bool IsValid() const noexcept { return m_bValid; }
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
 	};
 
 	class CColour
 	{
-		bool m_bValid = false;
+		bool m_bValid{ false };
 	public:
 		CUInt MatrixCoefficients;
 		CUInt ChromaSitingHorz;
@@ -310,17 +304,15 @@ namespace MatroskaReader
 		CUInt MaxFALL;
 		CMasteringMetadata MasteringMetadata;
 
-		CColour() {
+		explicit CColour() {
 			MatrixCoefficients.Set(0);
 			ChromaSitingHorz.Set(0); ChromaSitingHorz.Set(0);
 			Range.Set(0);
 			TransferCharacteristics.Set(0);
 			Primaries.Set(0);
 		}
-		bool IsValid() const {
-			return m_bValid;
-		}
-		HRESULT Parse(CMatroskaNode* pMN);
+		[[nodiscard]] constexpr bool IsValid() const noexcept { return m_bValid; }
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
 	};
 
 	class CProjection
@@ -332,7 +324,7 @@ namespace MatroskaReader
 		CFloat  ProjectionPosePitch;
 		CFloat  ProjectionPoseRoll;
 
-		HRESULT Parse(CMatroskaNode* pMN);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
 	};
 
 	class Video
@@ -349,14 +341,14 @@ namespace MatroskaReader
 		CColour Colour;
 		CProjection Projection;
 
-		Video() {
+		explicit Video() {
 			FlagInterlaced.Set(0);
 			FieldOrder.Set(-1);
 			StereoMode.Set(0);
 			DisplayUnit.Set(0);
 			AspectRatioType.Set(0);
 		}
-		HRESULT Parse(CMatroskaNode* pMN);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
 	};
 
 	class Audio
@@ -368,11 +360,11 @@ namespace MatroskaReader
 		CBinary ChannelPositions;
 		CUInt BitDepth;
 
-		Audio() {
+		explicit Audio() {
 			SamplingFrequency.Set(8000.0);
 			Channels.Set(1);
 		}
-		HRESULT Parse(CMatroskaNode* pMN);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
 	};
 
 	class ContentCompression
@@ -382,10 +374,10 @@ namespace MatroskaReader
 		enum {ZLIB, BZLIB, LZO1X, HDRSTRIP};
 		CBinary ContentCompSettings;
 
-		ContentCompression() {
+		explicit ContentCompression() {
 			ContentCompAlgo.Set(ZLIB);
 		}
-		HRESULT Parse(CMatroskaNode* pMN);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
 	};
 
 	class ContentEncryption
@@ -399,12 +391,12 @@ namespace MatroskaReader
 		CUInt ContentSigHashAlgo;
 		enum {UNKSH, SHA1_160, MD5};
 
-		ContentEncryption() {
+		explicit ContentEncryption() {
 			ContentEncAlgo.Set(0);
 			ContentSigAlgo.Set(0);
 			ContentSigHashAlgo.Set(0);
 		}
-		HRESULT Parse(CMatroskaNode* pMN);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
 	};
 
 	class ContentEncoding
@@ -418,12 +410,12 @@ namespace MatroskaReader
 		ContentCompression cc;
 		ContentEncryption ce;
 
-		ContentEncoding() {
+		explicit ContentEncoding() {
 			ContentEncodingOrder.Set(0);
 			ContentEncodingScope.Set(AllFrameContents);
 			ContentEncodingType.Set(Compression);
 		}
-		HRESULT Parse(CMatroskaNode* pMN);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
 	};
 
 	class ContentEncodings
@@ -431,8 +423,8 @@ namespace MatroskaReader
 	public:
 		CNode<ContentEncoding> ce;
 
-		ContentEncodings() = default;
-		HRESULT Parse(CMatroskaNode* pMN);
+		explicit ContentEncodings() = default;
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
 	};
 
 	class BlockAdditionMapping
@@ -443,7 +435,7 @@ namespace MatroskaReader
 		CUInt Type;
 		CBinary ExtraData;
 
-		HRESULT Parse(CMatroskaNode* pMN);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
 	};
 
 	class TrackEntry
@@ -481,7 +473,7 @@ namespace MatroskaReader
 		ContentEncodings ces;
 		CNode<BlockAdditionMapping> BlockAdditionMappings;
 
-		TrackEntry() {
+		explicit TrackEntry() {
 			DescType = NoDesc;
 			FlagEnabled.Set(1);
 			FlagDefault.Set(1);
@@ -492,9 +484,9 @@ namespace MatroskaReader
 			MaxBlockAdditionID.Set(0);
 			CodecDecodeAll.Set(1);
 		}
-		HRESULT Parse(CMatroskaNode* pMN);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
 
-		bool Expand(CBinary& data, UINT64 Scope);
+		[[nodiscard]] bool Expand(CBinary& data, const UINT64 Scope);
 	};
 
 	class Track
@@ -502,7 +494,7 @@ namespace MatroskaReader
 	public:
 		CNode<TrackEntry> TrackEntries;
 
-		HRESULT Parse(CMatroskaNode* pMN);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
 	};
 
 	class CueReference
@@ -510,11 +502,11 @@ namespace MatroskaReader
 	public:
 		CUInt CueRefTime, CueRefCluster, CueRefNumber, CueRefCodecState;
 
-		CueReference() {
+		explicit CueReference() {
 			CueRefNumber.Set(1);
 			CueRefCodecState.Set(0);
 		}
-		HRESULT Parse(CMatroskaNode* pMN);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
 	};
 
 	class CueTrackPosition
@@ -523,11 +515,11 @@ namespace MatroskaReader
 		CUInt CueTrack, CueDuration, CueRelativePosition, CueClusterPosition, CueBlockNumber, CueCodecState;
 		CNode<CueReference> CueReferences;
 
-		CueTrackPosition() {
+		explicit CueTrackPosition() {
 			CueBlockNumber.Set(1);
 			CueCodecState.Set(0);
 		}
-		HRESULT Parse(CMatroskaNode* pMN);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
 	};
 
 	class CuePoint
@@ -536,7 +528,7 @@ namespace MatroskaReader
 		CUInt CueTime;
 		CNode<CueTrackPosition> CueTrackPositions;
 
-		HRESULT Parse(CMatroskaNode* pMN);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
 	};
 
 	class Cue
@@ -544,7 +536,7 @@ namespace MatroskaReader
 	public:
 		CNode<CuePoint> CuePoints;
 
-		HRESULT Parse(CMatroskaNode* pMN);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
 	};
 
 	class AttachedFile
@@ -556,10 +548,10 @@ namespace MatroskaReader
 		UINT64 FileDataPos, FileDataLen; // BYTE* FileData
 		CUInt FileUID;
 
-		AttachedFile() {
+		explicit AttachedFile() {
 			FileDataPos = FileDataLen = 0;
 		}
-		HRESULT Parse(CMatroskaNode* pMN);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
 	};
 
 	class Attachment
@@ -567,7 +559,7 @@ namespace MatroskaReader
 	public:
 		CNode<AttachedFile> AttachedFiles;
 
-		HRESULT Parse(CMatroskaNode* pMN);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
 	};
 
 	class ChapterDisplay
@@ -578,7 +570,7 @@ namespace MatroskaReader
 		CANSI ChapLanguageBCP47;
 		CANSI ChapCountry;
 
-		HRESULT Parse(CMatroskaNode* pMN);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
 	};
 
 	class ChapterAtom
@@ -590,19 +582,19 @@ namespace MatroskaReader
 		CNode<ChapterDisplay> ChapterDisplays;
 		CNode<ChapterAtom> ChapterAtoms;
 
-		ChapterAtom() {
+		explicit ChapterAtom() {
 			ChapterUID.Set(0);// 0 = not set (ChapUID zero not allow by Matroska specs)
 			ChapterFlagHidden.Set(0);
 			ChapterFlagEnabled.Set(1);
 		}
-		HRESULT Parse(CMatroskaNode* pMN);
-		ChapterAtom* FindChapterAtom(UINT64 id);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
+		[[nodiscard]] ChapterAtom* FindChapterAtom(const UINT64 id);
 	};
 
 	class EditionEntry : public ChapterAtom
 	{
 	public:
-		HRESULT Parse(CMatroskaNode* pMN);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
 	};
 
 	class Chapter
@@ -610,7 +602,7 @@ namespace MatroskaReader
 	public:
 		CNode<EditionEntry> EditionEntries;
 
-		HRESULT Parse(CMatroskaNode* pMN);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
 	};
 
 	class Targets
@@ -623,11 +615,11 @@ namespace MatroskaReader
 		CUInt ChapterUID;
 		CUInt AttachmentUID;
 
-		Targets() {
+		explicit Targets() {
 			TargetTypeValue.Set(50);
 		}
 
-		HRESULT Parse(CMatroskaNode* pMN);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
 	};
 
 	class SimpleTag
@@ -638,7 +630,7 @@ namespace MatroskaReader
 		CANSI TagLanguageBCP47;
 		CUTF8 TagString;
 
-		HRESULT Parse(CMatroskaNode* pMN);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
 	};
 
 	class Tag
@@ -647,7 +639,7 @@ namespace MatroskaReader
 		CNode<SimpleTag> SimpleTag;
 		CNode<Targets> Targets;
 
-		HRESULT Parse(CMatroskaNode* pMN);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
 	};
 
 	class Tags
@@ -655,7 +647,7 @@ namespace MatroskaReader
 	public:
 		CNode<Tag> Tag;
 
-		HRESULT Parse(CMatroskaNode* pMN);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
 	};
 
 	class Segment
@@ -671,24 +663,24 @@ namespace MatroskaReader
 		CNode<Chapter> Chapters;
 		CNode<Tags> Tags;
 
-		HRESULT Parse(CMatroskaNode* pMN);
-		HRESULT ParseMinimal(CMatroskaNode* pMN);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
+		[[nodiscard]] HRESULT ParseMinimal(CMatroskaNode* const pMN);
 
-		UINT64 GetMasterTrack();
+		[[nodiscard]] UINT64 GetMasterTrack() const;
 
-		REFERENCE_TIME GetRefTime(INT64 t) const {
+		[[nodiscard]] REFERENCE_TIME GetRefTime(const INT64 t) const   {
 			return llMulDiv(t, SegmentInfo.TimeCodeScale, 100, 0);
 		}
-		ChapterAtom* FindChapterAtom(UINT64 id, int nEditionEntry = 0);
+		[[nodiscard]] ChapterAtom* FindChapterAtom(const UINT64 id, const int nEditionEntry = 0) const;
 	};
 
 	class CMatroskaFile : public CBaseSplitterFileEx
 	{
 	public:
-		CMatroskaFile(IAsyncReader* pAsyncReader, HRESULT& hr);
+		CMatroskaFile(IAsyncReader* const pAsyncReader, HRESULT& hr);
 		virtual ~CMatroskaFile() {}
 
-		HRESULT Init();
+		[[nodiscard]] HRESULT Init();
 
 		//using CBaseSplitterFile::Read;
 		template <class T> HRESULT Read(T& var);
@@ -697,7 +689,7 @@ namespace MatroskaReader
 		Segment m_segment;
 		REFERENCE_TIME m_rtOffset;
 
-		HRESULT Parse(CMatroskaNode* pMN);
+		[[nodiscard]] HRESULT Parse(CMatroskaNode* const pMN);
 	};
 
 	class CMatroskaNode
@@ -705,39 +697,40 @@ namespace MatroskaReader
 		CMatroskaNode* m_pParent;
 		CMatroskaFile* m_pMF;
 
-		bool Resync();
+		[[nodiscard]] bool Resync();
 
 	public:
 		CID m_id;
 		CLength m_len;
 		UINT64 m_filepos, m_start;
 
-		HRESULT Parse();
+		[[nodiscard]] HRESULT Parse();
 
 	public:
-		CMatroskaNode(CMatroskaFile* pMF); // creates the root
-		CMatroskaNode(CMatroskaNode* pParent);
+		explicit CMatroskaNode(CMatroskaFile* const pMF); // creates the root
+		explicit CMatroskaNode(CMatroskaNode* const pParent);
 
-		CMatroskaNode* Parent() {
+		[[nodiscard]] CMatroskaNode* Parent() const {
 			return m_pParent;
 		}
-		std::unique_ptr<CMatroskaNode> Child(DWORD id = 0, bool fSearch = true);
-		bool Next(bool fSame = false);
-		bool Find(DWORD id, bool fSearch = true);
+		std::unique_ptr<CMatroskaNode> Child(const DWORD id = 0U, const bool fSearch = true);
+		[[nodiscard]] bool Next(const bool fSame = false);
+		[[nodiscard]] bool Find(const DWORD id, const bool fSearch = true);
 
-		UINT64 FindPos(DWORD id, UINT64 start = 0);
+		[[nodiscard]] UINT64 FindPos(const DWORD id, const UINT64 start = 0U) const;
 
-		void SeekTo(UINT64 pos);
-		UINT64 GetPos(), GetLength();
+		void SeekTo(const UINT64 pos);
+		[[nodiscard]] UINT64 GetPos() const;
+		[[nodiscard]] UINT64 GetLength() const;
 		template <class T> HRESULT Read(T& var);
-		HRESULT Read(BYTE* pData, UINT64 len);
+		[[nodiscard]] HRESULT Read(BYTE* const pData, const UINT64 len);
 
 		std::unique_ptr<CMatroskaNode> Copy();
 
-		std::unique_ptr<CMatroskaNode> GetFirstBlock();
-		bool NextBlock();
+		[[nodiscard]] std::unique_ptr<CMatroskaNode> GetFirstBlock();
+		[[nodiscard]] bool NextBlock();
 
-		bool IsRandomAccess() {
+		[[nodiscard]] bool IsRandomAccess() const {
 			return m_pMF->IsRandomAccess();
 		}
 	};

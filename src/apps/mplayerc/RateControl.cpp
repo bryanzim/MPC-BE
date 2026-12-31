@@ -19,55 +19,59 @@
  */
 
 #include "stdafx.h"
+#include <array>
+#include <cstddef>
+
 #include "RateControl.h"
 
-const static double s_autorates[] = { 0.125, 0.25, 0.5, 1.0, 1.2, 1.5, 2.0, 4.0, 8.0, 16.0 };
-const static double s_dvdautorates[] = { -16.0, -8.0, -4.0, -2.0, -1.0, 1.0, 2.0, 4.0, 8.0, 16.0 };
+static const std::array<double, 10U> s_autorates{ 0.125, 0.25, 0.5, 1.0, 1.2, 1.5, 2.0, 4.0, 8.0, 16.0 };
+static const std::array<double, 10U> s_dvdautorates{ -16.0, -8.0, -4.0, -2.0, -1.0, 1.0, 2.0, 4.0, 8.0, 16.0 };
 
-double GetNextRate(double rate, int step_pct) // 0..100%
+[[nodiscard]] double GetNextRate(const double rate, const int step_pct) // 0..100%
 {
+	double nextRate{ rate };
 	if (step_pct == 0) {
-		size_t i = 0;
-		for (; i < std::size(s_autorates) - 1; i++) {
+		std::size_t i{ 0U };
+		for (; i < std::size(s_autorates) - 1; ++i) {
 			if (s_autorates[i] > rate) {
 				break;
 			}
 		}
-		rate = s_autorates[i];
+		nextRate = s_autorates[i];
 	} else {
-		rate = IncreaseFloatByGrid(rate, -100 / step_pct);
-		if (rate > MAXRATE) {
-			rate = MAXRATE;
+		nextRate = IncreaseFloatByGrid(rate, -100 / step_pct);
+		if (nextRate > MAXRATE) {
+			nextRate = MAXRATE;
 		}
 	}
 
-	return rate;
+	return nextRate;
 }
 
-double GetPreviousRate(double rate, int step_pct) // 0..100%
+[[nodiscard]] double GetPreviousRate(const double rate, const int step_pct) // 0..100%
 {
+	double previousRate{ rate };
 	if (step_pct == 0) {
-		size_t i = 1;
-		for (; i < std::size(s_autorates); i++) {
+		std::size_t i{ 1U };
+		for (; i < std::size(s_autorates); ++i) {
 			if (s_autorates[i] >= rate) {
 				break;
 			}
 		}
-		rate = s_autorates[i - 1];
+		previousRate = s_autorates[i - 1];
 	} else {
-		rate = DecreaseFloatByGrid(rate, -100 / step_pct);
-		if (rate < MINRATE) {
-			rate = MINRATE;
+		previousRate = DecreaseFloatByGrid(rate, -100 / step_pct);
+		if (previousRate < MINRATE) {
+			previousRate = MINRATE;
 		}
 	}
 
-	return rate;
+	return previousRate;
 }
 
-double GetNextDVDRate(double rate)
-{
-	size_t i = 0;
-	for (; i < std::size(s_dvdautorates) - 1; i++) {
+[[nodiscard]] double GetNextDVDRate(const double rate) {
+	std::size_t i{ 0U };
+	for (; i < std::size(s_dvdautorates) - 1; ++i) {
 		if (s_dvdautorates[i] > rate) {
 			break;
 		}
@@ -76,10 +80,9 @@ double GetNextDVDRate(double rate)
 	return s_dvdautorates[i];
 }
 
-double GetPreviousDVDRate(double rate)
-{
-	size_t i = 1;
-	for (; i < std::size(s_dvdautorates); i++) {
+[[nodiscard]] double GetPreviousDVDRate(const double rate) {
+	std::size_t i{ 1U };
+	for (; i < std::size(s_dvdautorates); ++i) {
 		if (s_dvdautorates[i] >= rate) {
 			break;
 		}
@@ -88,8 +91,7 @@ double GetPreviousDVDRate(double rate)
 	return s_dvdautorates[i - 1];
 }
 
-CString Rate2String(double rate)
-{
+[[nodiscard]] CString Rate2String(const double rate) {
 	CString str;
 	str.Format(L"%.3g", rate);
 	if (str.Find('.') < 0) {

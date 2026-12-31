@@ -25,13 +25,12 @@
 
 IMPLEMENT_DYNAMIC(CPlayerBar, CSizingControlBarG)
 
-COLORREF CPlayerBar::ColorThemeRGB(const int iR, const int iG, const int iB) const
-{
+[[nodiscard]] COLORREF CPlayerBar::ColorThemeRGB(const int iR, const int iG, const int iB) const   {
 	return ThemeRGB(iR, iG, iB);
 }
 
 CPlayerBar::CPlayerBar(void)
-	: m_defDockBarID(0)
+	: m_defDockBarID{0}
 {
 }
 
@@ -43,34 +42,32 @@ BEGIN_MESSAGE_MAP(CPlayerBar, CSizingControlBarG)
 	ON_WM_WINDOWPOSCHANGED()
 END_MESSAGE_MAP()
 
-BOOL CPlayerBar::Create(LPCWSTR lpszWindowName, CWnd* pParentWnd, UINT nID, UINT defDockBarID, CString const& strSettingName)
-{
+[[nodiscard]] BOOL CPlayerBar::Create(const LPCWSTR lpszWindowName, CWnd* const pParentWnd, const UINT nID, const UINT defDockBarID, const CString& strSettingName){
 	m_defDockBarID = defDockBarID;
 	m_strSettingName = strSettingName;
 
 	return __super::Create(lpszWindowName, pParentWnd, nID);
 }
 
-void CPlayerBar::LoadState(CFrameWnd *pParent)
-{
-	CProfile& profile = AfxGetProfile();
+void CPlayerBar::LoadState(CFrameWnd * const pParent) {
+	CProfile& profile{ AfxGetProfile() };
 
 	CRect r;
 	pParent->GetWindowRect(r);
 	CRect rDesktop;
 	GetDesktopWindow()->GetWindowRect(&rDesktop);
 
-	CString section = L"ToolBars\\" + m_strSettingName;
+	const CString section{ L"ToolBars\\" + m_strSettingName };
 
 	__super::LoadState(section);
 
-	UINT dockBarID = m_defDockBarID;
-	profile.ReadInt(section, L"DockState", *(int*)&dockBarID);
+	UINT dockBarID{ static_cast<UINT>(m_defDockBarID) };
+	profile.ReadInt(section, L"DockState", *reinterpret_cast<int*>(const_cast<void*>(static_cast<const void*>(&dockBarID))));
 
 	if (dockBarID == AFX_IDW_DOCKBAR_FLOAT) {
-		CPoint p(r.right, r.top);
-		profile.ReadInt(section, L"DockPosX", *(int*)&p.x);
-		profile.ReadInt(section, L"DockPosY", *(int*)&p.y);
+		CPoint p{r.right, r.top};
+		profile.ReadInt(section, L"DockPosX", *reinterpret_cast<int*>(const_cast<void*>(static_cast<const void*>(&p.x))));
+		profile.ReadInt(section, L"DockPosY", *reinterpret_cast<int*>(const_cast<void*>(static_cast<const void*>(&p.y))));
 
 		if (p.x < rDesktop.left) {
 			p.x = rDesktop.left;
@@ -94,15 +91,14 @@ void CPlayerBar::LoadState(CFrameWnd *pParent)
 	}
 }
 
-void CPlayerBar::SaveState()
-{
-	CProfile& profile = AfxGetProfile();
+void CPlayerBar::SaveState() {
+	CProfile& profile{ AfxGetProfile() };
 
-	CString section = L"ToolBars\\" + m_strSettingName;
+	const CString section{ L"ToolBars\\" + m_strSettingName };
 
 	__super::SaveState(section);
 
-	UINT dockBarID = GetParent()->GetDlgCtrlID();
+	const UINT dockBarID{ static_cast<UINT>(GetParent()->GetDlgCtrlID()) };
 
 	if (dockBarID == AFX_IDW_DOCKBAR_FLOAT) {
 		CRect r;
@@ -114,8 +110,7 @@ void CPlayerBar::SaveState()
 	profile.WriteInt(section, L"DockState", dockBarID);
 }
 
-void CPlayerBar::OnWindowPosChanged(WINDOWPOS* lpwndpos)
-{
+void CPlayerBar::OnWindowPosChanged(WINDOWPOS* const lpwndpos){
 	__super::OnWindowPosChanged(lpwndpos);
 
 	if (lpwndpos->flags & SWP_HIDEWINDOW) {
@@ -125,8 +120,7 @@ void CPlayerBar::OnWindowPosChanged(WINDOWPOS* lpwndpos)
 	ThemeMiniFrame(false);
 }
 
-void CPlayerBar::ThemeMiniFrame(bool bForce)
-{
+void CPlayerBar::ThemeMiniFrame(const bool bForce) {
 	// When floated, the bar lives in an MFC mini-frame that is an independent top-level window whose
 	// caption Windows paints light. Give it the dark title bar (immersive dark mode + themed caption
 	// colour) whenever the dialogs are dark, like the Options sheet and the auxiliary dialogs get -
@@ -144,13 +138,13 @@ void CPlayerBar::ThemeMiniFrame(bool bForce)
 		m_hThemedMiniFrame = nullptr; // redocked / hidden - handle it again next time it floats
 		return;
 	}
-	CFrameWnd* pMiniFrame = GetParentFrame();
-	if (!pMiniFrame || !pMiniFrame->IsKindOf(RUNTIME_CLASS(CMiniDockFrameWnd))) {
+	CFrameWnd* const pMiniFrame{ GetParentFrame() };
+	if (!pMiniFrame || (!pMiniFrame->IsKindOf(RUNTIME_CLASS(CMiniDockFrameWnd)))) {
 		m_hThemedMiniFrame = nullptr;
 		return;
 	}
-	HWND hMiniFrame = pMiniFrame->GetSafeHwnd();
-	if (hMiniFrame == m_hThemedMiniFrame && !bForce) {
+	const HWND hMiniFrame{ pMiniFrame->GetSafeHwnd() };
+	if ((hMiniFrame == m_hThemedMiniFrame) && !bForce) {
 		return;
 	}
 	if (DarkTheme::IsActive()) {
@@ -161,15 +155,13 @@ void CPlayerBar::ThemeMiniFrame(bool bForce)
 	m_hThemedMiniFrame = hMiniFrame;
 }
 
-void CPlayerBar::RefreshDarkTheme()
-{
+void CPlayerBar::RefreshDarkTheme() {
 	ThemeMiniFrame(true);
 }
 
-CSize CPlayerBar::CalcFixedLayout(BOOL bStretch, BOOL bHorz)
-{
-	CSize ret = __super::CalcFixedLayout(bStretch, bHorz);
-	if (bStretch == TRUE && bHorz == TRUE && IsVertDocked()) {
+[[nodiscard]] CSize CPlayerBar::CalcFixedLayout(const BOOL bStretch, const BOOL bHorz) {
+	CSize ret{ __super::CalcFixedLayout(bStretch, bHorz) };
+	if ((bStretch == TRUE) && (bHorz == TRUE) && IsVertDocked()) {
 		ret.cy += m_cyGripper + 5;
 	}
 	return ret;

@@ -20,6 +20,10 @@
 
 #pragma once
 
+#include <cstdint>
+#include <cstddef>
+
+
 #include <list>
 #include "AudioTools/SampleFormat.h"
 #include "DSUtil/Packet.h"
@@ -42,43 +46,43 @@ private:
 	AVFrame         *m_pInputFrame       = nullptr;
 	AVFrame         *m_pOutputFrame      = nullptr;
 
-	SampleFormat    m_inSampleFmt        = SAMPLE_FMT_NONE;
-	AVSampleFormat  m_inAvSampleFmt      = (AVSampleFormat)-1;
-	uint64_t        m_inLayout           = 0;
-	int             m_inChannels         = 0;
-	int             m_inSamplerate       = 0;
+	SampleFormat    m_inSampleFmt{ SAMPLE_FMT_NONE };
+	AVSampleFormat m_inAvSampleFmt{ static_cast<AVSampleFormat>(-1) };
+	std::uint64_t        m_inLayout{ 0U };
+	int             m_inChannels{ 0 };
+	int             m_inSamplerate{ 0 };
 
-	SampleFormat    m_outSampleFmt       = SAMPLE_FMT_NONE;
-	AVSampleFormat  m_outAvSampleFmt     = (AVSampleFormat)-1;
-	uint64_t        m_outLayout          = 0;
-	int             m_outChannels        = 0;
-	int             m_outSamplerate      = 0;
+	SampleFormat    m_outSampleFmt{ SAMPLE_FMT_NONE };
+	AVSampleFormat m_outAvSampleFmt{ static_cast<AVSampleFormat>(-1) };
+	std::uint64_t        m_outLayout{ 0U };
+	int             m_outChannels{ 0 };
+	int             m_outSamplerate{ 0 };
 
-	fraction_t      m_time_base          = { 0, 0 };
+	fraction_t      m_time_base          { 0, 0 };
 
 public:
-	CAudioFilter();
+	explicit CAudioFilter();
 	~CAudioFilter();
 
 private:
-	int InitFilterBufferSrc();
-	int InitFilterBufferSink();
+	[[nodiscard]] int InitFilterBufferSrc();
+	[[nodiscard]] int InitFilterBufferSink();
 
 public:
 	HRESULT Initialize(
-		const SampleFormat in_format, const uint32_t in_layout, const int in_samplerate,
-		const SampleFormat out_format, const uint32_t out_layout, const int out_samplerate,
+		const SampleFormat in_format, const std::uint32_t in_layout, const int in_samplerate,
+		const SampleFormat out_format, const std::uint32_t out_layout, const int out_samplerate,
 		const bool autoconvert,
 		const std::list<std::pair<CStringA, CStringA>>& filters);
 
 	HRESULT Push(const std::unique_ptr<CPacket>& p);
-	HRESULT Push(const REFERENCE_TIME time_start, BYTE* pData, const size_t size);
+	[[nodiscard]] HRESULT Push(const REFERENCE_TIME time_start, BYTE* const pData, const std::size_t size);
 	void PushEnd();
 
 	HRESULT Pull(std::unique_ptr<CPacket>& p);
 	HRESULT Pull(REFERENCE_TIME& time_start, CSimpleBuffer<float>& simpleBuffer, unsigned& allsamples);
 
-	BOOL IsInitialized() const { return m_pFilterGraph != nullptr; }
+	[[nodiscard]] constexpr BOOL IsInitialized() const   noexcept { return m_pFilterGraph != nullptr; }
 
 	void Flush();
 };

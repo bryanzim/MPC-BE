@@ -65,7 +65,7 @@ class CPPageSoundProcessing : public CPPageBase
 	CSpinButtonCtrl m_spnTimeShift;
 
 public:
-	CPPageSoundProcessing();
+	explicit CPPageSoundProcessing();
 	virtual ~CPPageSoundProcessing();
 
 private:
@@ -75,12 +75,12 @@ private:
 	void UpdateNormLevelInfo();
 	void UpdateNormRealeaseTimeInfo();
 
-	int GetSampleFormats();
+	[[nodiscard]] int GetSampleFormats() const;
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL OnInitDialog();
-	virtual BOOL OnApply();
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL OnInitDialog();
+	[[nodiscard]] virtual BOOL OnApply();
 
 	DECLARE_MESSAGE_MAP()
 
@@ -98,6 +98,6 @@ public:
 	afx_msg void OnBnClickedStereoSpeakers();
 	afx_msg void OnBnClickedDefault();
 
-	afx_msg void OnHScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar);
+	afx_msg void OnHScroll(const UINT nSBCode, const UINT nPos, CScrollBar* const pScrollBar);
 	afx_msg void OnCancel();
 };

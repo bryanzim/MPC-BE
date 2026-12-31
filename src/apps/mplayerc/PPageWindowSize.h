@@ -29,14 +29,14 @@ class CPPageWindowSize : public CPPageBase
 {
 	DECLARE_DYNAMIC(CPPageWindowSize)
 
-	int m_nRadioStartup = 0;
-	int m_iWindowWidth = 460;
-	int m_iWindowHeigth = 390;
+	int m_nRadioStartup{ 0 };
+	int m_iWindowWidth{ 460 };
+	int m_iWindowHeigth{ 390 };
 	CButton m_btnCurrentSize;
 
-	int m_nRadioPlayback = 0;
+	int m_nRadioPlayback{ 0 };
 	CComboBox m_cmbScaleLevel;
-	int m_nFitFactor = 50;
+	int m_nFitFactor{ 50 };
 	CSpinButtonCtrl m_spnFitFactor;
 	CButton m_chkFitLargerOnly;
 	CButton m_chkResetWindowAfterClosingFile;
@@ -46,20 +46,20 @@ class CPPageWindowSize : public CPPageBase
 	CButton m_chkSnapToDesktopEdges;
 
 public:
-	CPPageWindowSize();
+	explicit CPPageWindowSize();
 	virtual ~CPPageWindowSize();
 
 	enum { IDD = IDD_PPAGEWINDOWSIZE };
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL OnInitDialog();
-	virtual BOOL OnApply();
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL OnInitDialog();
+	[[nodiscard]] virtual BOOL OnApply();
 
 	DECLARE_MESSAGE_MAP()
 
 public:
-	afx_msg void OnRadioStartupClicked(UINT nID);
-	afx_msg void OnRadioPlaybackClicked(UINT nID);
+	afx_msg void OnRadioStartupClicked(const UINT nID);
+	afx_msg void OnRadioPlaybackClicked(const UINT nID);
 	afx_msg void OnBtnCurrentSizeClicked();
 };

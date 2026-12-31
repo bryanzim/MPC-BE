@@ -19,6 +19,12 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cstdint>
+#include <cstddef>
+
 #include "TAKFile.h"
 
 enum TAKMetaDataType {
@@ -58,13 +64,14 @@ enum TAKFrameType {
 #define CRC24_INIT 0xb704ceL
 #define CRC24_POLY 0x1864cfbL
 
-inline long crc_octets(BYTE *octets, size_t len)
-{
-	long crc = CRC24_INIT;
+[[nodiscard]] inline long crc_octets(BYTE* const octets, const std::size_t len){
+	BYTE* octetsPtr{ octets };
+	std::size_t remaining{ len };
+	long crc{ static_cast<long>(CRC24_INIT) };
 
-	while (len--) {
-		crc ^= (*octets++) << 16;
-		for (int i = 0; i < 8; i++) {
+	while (remaining--) {
+		crc ^= (*octetsPtr++) << 16;
+		for (int i{ 0 }; i < 8; ++i) {
 			crc <<= 1;
 			if (crc & 0x1000000) {
 				crc ^= CRC24_POLY;
@@ -75,40 +82,39 @@ inline long crc_octets(BYTE *octets, size_t len)
 	return crc & 0xffffffL;
 }
 
-static int GetTAKFrameNumber(BYTE* buf, int size)
-{
-	if (size < 32 || GETU16(buf) != 0xA0FF) { // sync
+[[nodiscard]] static int GetTAKFrameNumber(BYTE* const buf, const int size){
+	if ((size < 32) || (GETU16(buf) != 0xA0FF)) { // sync
 		return -1;
 	}
 
-	uint8_t  LastFrame   = buf[2] & 0x1;
-	uint8_t  HasInfo     = buf[2] >> 1 & 0x1;
-	uint32_t FrameNumber = *(uint32_t*)(buf + 1) >> 11;
+	const std::uint8_t LastFrame{ static_cast<std::uint8_t>(buf[2] & 0x1) };
+	const std::uint8_t HasInfo{ static_cast<std::uint8_t>(buf[2] >> 1 & 0x1) };
+	const std::uint32_t FrameNumber{ static_cast<std::uint32_t>(*reinterpret_cast<std::uint32_t*>(const_cast<void*>(static_cast<const void*>((buf + 1))))>> 11) };
 
-	int shiftbytes = 5; // (16 + 1 + 1 + 1 + 21) bits
+	int shiftbytes{ 5 }; // (16 + 1 + 1 + 1 + 21) bits
 
 	if (LastFrame) {
 		shiftbytes += 2; // (14 + 2) bits
 	}
 
 	if (HasInfo) {
-		uint8_t  FrameSizeType  = buf[shiftbytes + 1] >> 2 & 0xF;
-		uint8_t  DataType       = (buf[shiftbytes + 6] >> 1 & 0x7); // 0 - PCM
-		if (FrameSizeType > TAK_FRAME_2048 || DataType != 0) {
+		const std::uint8_t FrameSizeType{ static_cast<std::uint8_t>(buf[shiftbytes + 1] >> 2 & 0xF) };
+		const std::uint8_t DataType{ static_cast<std::uint8_t>((buf[shiftbytes + 6] >> 1 & 0x7)) }; // 0 - PCM
+		if ((FrameSizeType > TAK_FRAME_2048) || (DataType != 0)) {
 			return -1;
 		}
 
-		int infobits = (6 + 4) + (4 + 35) + (3 + 18 + 5 + 4 + 1);
-		uint8_t ChannelNum   = (buf[shiftbytes + 9] >> 3 & 0xF) + 1;
-		uint8_t HasExtension = buf[shiftbytes + 9] >> 7;
+		int infobits{ static_cast<int>((6 + 4) + (4 + 35) + (3 + 18 + 5 + 4 + 1)) };
+		const std::uint8_t ChannelNum{ static_cast<std::uint8_t>((buf[shiftbytes + 9] >> 3 & 0xF) + 1) };
+		const std::uint8_t HasExtension{ static_cast<std::uint8_t>(buf[shiftbytes + 9] >> 7) };
 		if (HasExtension) {
 			infobits += (5 + 1);
-			uint8_t HasSpeakerAssignment = buf[shiftbytes + 10] >> 5 & 0x1;
+			const std::uint8_t HasSpeakerAssignment{ static_cast<std::uint8_t>(buf[shiftbytes + 10] >> 5 & 0x1) };
 			if (HasSpeakerAssignment) {
 				infobits += ChannelNum * 6;
 			}
 		}
-		uint8_t PrevFramePos = buf[shiftbytes + infobits/8] >> (infobits % 8) & 0x1;
+		const std::uint8_t PrevFramePos{ static_cast<std::uint8_t>(buf[shiftbytes + infobits/8] >> (infobits % 8) & 0x1) };
 		infobits += (1 + 5); // Extra info
 		if (PrevFramePos) {
 			infobits += 25;
@@ -117,12 +123,12 @@ static int GetTAKFrameNumber(BYTE* buf, int size)
 		shiftbytes += (infobits + 7) / 8; // 0..7 bits for padding
 	}
 
-	int crc = int(*(uint32_t*)(buf + shiftbytes - 1) >> 8);
+	const int crc{ static_cast<int>(static_cast<int>(*reinterpret_cast<std::uint32_t*>(const_cast<void*>(static_cast<const void*>((buf + shiftbytes - 1)))) >> 8)) };
 	if (crc != crc_octets(buf, shiftbytes)) {
 		return -1;
 	}
 
-	return (int)FrameNumber;
+	return static_cast<int>(FrameNumber);
 }
 
 //
@@ -130,15 +136,14 @@ static int GetTAKFrameNumber(BYTE* buf, int size)
 //
 
 CTAKFile::CTAKFile()
-	: CAudioFile()
+	: CAudioFile{}
 {
 	m_subtype = MEDIASUBTYPE_TAK;
 }
 
-bool CTAKFile::ParseTAKStreamInfo(BYTE* buf, int size)
-{
-	static const uint16_t frame_duration_type_quants[] = { 3, 4, 6, 8, 4096, 8192, 16384, 512, 1024, 2048 };
-	static const DWORD tak_channels[] = {
+[[nodiscard]] bool CTAKFile::ParseTAKStreamInfo(BYTE* const buf, const int size) {
+	static const std::array<std::uint16_t, 10U> frame_duration_type_quants{ 3, 4, 6, 8, 4096, 8192, 16384, 512, 1024, 2048 };
+	static const std::array<DWORD, 19U> tak_channels{
 		0,
 		SPEAKER_FRONT_LEFT,
 		SPEAKER_FRONT_RIGHT,
@@ -165,35 +170,35 @@ bool CTAKFile::ParseTAKStreamInfo(BYTE* buf, int size)
 	}
 
 	// Encoder info
-	uint8_t  Codec          = buf[0] & 0x3F;
-	uint16_t Profile        = *(uint16_t*)&buf[0] >> 6 & 0xF;
+	[[maybe_unused]] const std::uint8_t Codec{ static_cast<std::uint8_t>(buf[0] & 0x3F) };
+	[[maybe_unused]] const std::uint16_t Profile{ static_cast<std::uint16_t>(*reinterpret_cast<std::uint16_t*>(const_cast<void*>(static_cast<const void*>(&buf[0]))) >> 6 & 0xF) };
 
 	// Frame size information
-	uint8_t  FrameSizeType  = buf[1] >> 2 & 0xF;
-	uint64_t SampleNum      = *(uint64_t*)&buf[1] >> 6 & 0x1FFFFFFFFF;
+	const std::uint8_t FrameSizeType{ static_cast<std::uint8_t>(buf[1] >> 2 & 0xF) };
+	const std::uint64_t SampleNum{ static_cast<std::uint64_t>(*reinterpret_cast<std::uint64_t*>(const_cast<void*>(static_cast<const void*>(&buf[1]))) >> 6 & 0x1FFFFFFFFF) };
 	if (FrameSizeType > TAK_FRAME_2048) {
 		return false;
 	}
 
 	// Audio format
-	uint8_t  DataType       = (buf[6] >> 1 & 0x7); // 0 - PCM
-	uint32_t SampleRate     = (*(uint32_t*)&buf[6] >> 4 & 0x3FFFF) + 6000;
-	uint16_t SampleBits     = (*(uint16_t*)&buf[8] >> 6 & 0x1F) + 8;
-	uint8_t  ChannelNum     = (buf[9] >> 3 & 0xF) + 1;
-	uint8_t  HasExtension   = buf[9] >> 7;
+	const std::uint8_t DataType{ static_cast<std::uint8_t>((buf[6] >> 1 & 0x7)) }; // 0 - PCM
+	const std::uint32_t SampleRate{ static_cast<std::uint32_t>((*reinterpret_cast<std::uint32_t*>(const_cast<void*>(static_cast<const void*>(&buf[6]))) >> 4 & 0x3FFFF) + 6000) };
+	const std::uint16_t SampleBits{ static_cast<std::uint16_t>((*reinterpret_cast<std::uint16_t*>(const_cast<void*>(static_cast<const void*>(&buf[8]))) >> 6 & 0x1F) + 8) };
+	const std::uint8_t ChannelNum{ static_cast<std::uint8_t>((buf[9] >> 3 & 0xF) + 1) };
+	const std::uint8_t HasExtension{ static_cast<std::uint8_t>(buf[9] >> 7) };
 	if (DataType != 0) {
 		return false;
 	}
-	DWORD   ChannelMask = 0;
-	if (HasExtension && size >= 11) {
-		uint8_t ValidBitsPerSample   = (buf[10] & 0x1F) + 1;
-		uint8_t HasSpeakerAssignment = (buf[10] >> 5 & 0x1);
-		if (HasSpeakerAssignment && size >= (80 + ChannelNum * 6 + 7) / 8) {
-			int ch = 1;
-			int bytepos = 10;
+	DWORD   ChannelMask{ 0U };
+	if (HasExtension && (size >= 11)) {
+		[[maybe_unused]] const std::uint8_t ValidBitsPerSample{ static_cast<std::uint8_t>((buf[10] & 0x1F) + 1) };
+		const std::uint8_t HasSpeakerAssignment{ static_cast<std::uint8_t>((buf[10] >> 5 & 0x1)) };
+		if (HasSpeakerAssignment && (size >= (80 + ChannelNum * 6 + 7) / 8)) {
+			int ch{ 1 };
+			int bytepos{ 10 };
 			do {
-				ChannelMask |= (ch++ <= ChannelNum) ? tak_channels[*(uint16_t*)&buf[bytepos + 0] >> 6 & 0x3F] : 0;
-				ChannelMask |= (ch++ <= ChannelNum) ? tak_channels[*(uint16_t*)&buf[bytepos + 1] >> 4 & 0x3F] : 0;
+				ChannelMask |= (ch++ <= ChannelNum) ? tak_channels[*reinterpret_cast<std::uint16_t*>(const_cast<void*>(static_cast<const void*>(&buf[bytepos + 0]))) >> 6 & 0x3F] : 0;
+				ChannelMask |= (ch++ <= ChannelNum) ? tak_channels[*reinterpret_cast<std::uint16_t*>(const_cast<void*>(static_cast<const void*>(&buf[bytepos + 1]))) >> 4 & 0x3F] : 0;
 				ChannelMask |= (ch++ <= ChannelNum) ? tak_channels[buf[bytepos + 2] >> 2 & 0x3F]              : 0;
 				ChannelMask |= (ch++ <= ChannelNum) ? tak_channels[buf[bytepos + 3] & 0x3F]                   : 0;
 				bytepos += 3;
@@ -226,21 +231,20 @@ bool CTAKFile::ParseTAKStreamInfo(BYTE* buf, int size)
 	return true;
 }
 
-HRESULT CTAKFile::Open(CBaseSplitterFile* pFile, const int headerpos)
-{
+[[nodiscard]] HRESULT CTAKFile::Open(CBaseSplitterFile* const pFile, const int headerpos) {
 	m_pFile = pFile;
 	m_pFile->Seek(headerpos);
 
-	DWORD id = 0;
-	if (m_pFile->ByteRead(&id, 4) != S_OK || id != FCC('tBaK')) {
+	DWORD id{ 0U };
+	if ((m_pFile->ByteRead(&id, 4) != S_OK) || (id != FCC('tBaK'))) {
 		return E_FAIL;
 	}
 
-	BOOL bLastFrame	= FALSE;
-	BOOL bIsEnd		= FALSE;
+	BOOL bLastFrame{ static_cast<BOOL>(FALSE) };
+	BOOL bIsEnd{ static_cast<BOOL>(FALSE) };
 	while ((m_pFile->GetRemaining() >= 4) && !bIsEnd) {
-		TAKMetaDataType type	= (TAKMetaDataType)(m_pFile->BitRead(8) & 0x7f);
-		int size				= m_pFile->BitRead(24);
+		TAKMetaDataType type{ static_cast<TAKMetaDataType>((m_pFile->BitRead(8) & 0x7f)) };
+		int size{ static_cast<int>(m_pFile->BitRead(24)) };
 		BSWAP24(size);
 
 		m_startpos				= std::min(m_pFile->GetPos() + size, m_pFile->GetLength());
@@ -261,7 +265,7 @@ HRESULT CTAKFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 
 					// check crc
 					m_pFile->Seek(m_pFile->GetPos() - 3);
-					int crc		= m_pFile->BitRead(24);
+					int crc{ static_cast<int>(m_pFile->BitRead(24)) };
 					BSWAP24(crc);
 					if (crc != crc_octets(buffer.get(), size - 3)) {
 						return E_FAIL;
@@ -273,9 +277,9 @@ HRESULT CTAKFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 					m_endpos += m_pFile->GetPos();
 
 					// parse APE Tag Header
-					__int64 cur_pos = m_pFile->GetPos();
+					const __int64 cur_pos{ static_cast<__int64>(m_pFile->GetPos()) };
 					if (cur_pos + APE_TAG_FOOTER_BYTES < m_pFile->GetLength()) {
-						size_t tag_size;
+						std::size_t tag_size;
 						ReadApeTag(tag_size);
 
 						m_pFile->Seek(cur_pos);
@@ -295,12 +299,12 @@ HRESULT CTAKFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 			m_rtduration = m_samples * UNITS / m_samplerate;
 
 			m_extradata.SetSize(size - 3);
-			memcpy(m_extradata.Data(), buffer.get(), m_extradata.Bytes());
+			std::memcpy(m_extradata.Data(), buffer.get(), m_extradata.Bytes());
 		}
 		else if (type == TAK_METADATA_LAST_FRAME) {
 			bLastFrame				= TRUE;
-			uint64_t LastFramePos	= *(uint64_t*)buffer.get() & 0xFFFFFFFFFF;
-			uint64_t LastFrameSize	= *(uint32_t*)&buffer[4] >> 8;
+			const std::uint64_t LastFramePos{ static_cast<std::uint64_t>(*reinterpret_cast<std::uint64_t*>(const_cast<void*>(static_cast<const void*>(buffer.get()))) & 0xFFFFFFFFFF) };
+			const std::uint64_t LastFrameSize{ static_cast<std::uint64_t>(*reinterpret_cast<std::uint32_t*>(const_cast<void*>(static_cast<const void*>(&buffer[4]))) >> 8) };
 
 			m_endpos				= LastFramePos + LastFrameSize;
 		}
@@ -320,46 +324,46 @@ HRESULT CTAKFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 	return S_OK;
 }
 
-REFERENCE_TIME CTAKFile::Seek(REFERENCE_TIME rt)
-{
+[[nodiscard]] REFERENCE_TIME CTAKFile::Seek(const REFERENCE_TIME rt) {
+	REFERENCE_TIME seekTime{ rt };
 #define BUFSIZE 32
 #define BACKSTEP (12288 - BUFSIZE)
 
-	if (rt <= 0) {
+	if (seekTime <= 0) {
 		m_pFile->Seek(m_startpos);
 		return 0;
 	}
 
-	const int FrameNumber = (int)SCALE64(m_totalframes, rt, m_rtduration);
-	__int64 pos		= m_startpos + SCALE64(m_endpos - m_startpos, rt , m_rtduration);
-	__int64 start	= pos;
-	__int64 end		= m_endpos - BUFSIZE;
+	const int FrameNumber{ static_cast<int>(SCALE64(m_totalframes, seekTime, m_rtduration)) };
+	__int64 pos{ static_cast<__int64>(m_startpos + SCALE64(m_endpos - m_startpos, seekTime , m_rtduration)) };
+	__int64 start{ static_cast<__int64>(pos) };
+	__int64 end{ static_cast<__int64>(m_endpos - BUFSIZE) };
 
-	BYTE buf[BUFSIZE];
-	int direction		= 0;
-	int CurFrmNum		= -1;
-	__int64 CurFrmPos	= m_endpos;
+	std::array<BYTE, BUFSIZE> buf{};
+	int direction{ 0 };
+	int CurFrmNum{ -1 };
+	__int64 CurFrmPos{ static_cast<__int64>(m_endpos) };
 
-	while (pos >= m_startpos && pos < end) {
+	while ((pos >= m_startpos) && (pos < end)) {
 		m_pFile->Seek(pos);
-		WORD sync = 0;
+		WORD sync{ 0U };
 		m_pFile->ByteRead(&sync, sizeof(sync));
 		if (sync == 0xA0FF) {
 			m_pFile->Seek(pos);
-			m_pFile->ByteRead(buf, BUFSIZE);
+			m_pFile->ByteRead(buf.data(), BUFSIZE);
 
-			int ret = GetTAKFrameNumber(buf, sizeof(buf));
+			const int ret{ static_cast<int>(GetTAKFrameNumber(buf.data(), (sizeof(buf[0]) * buf.size()))) };
 			if (ret >= 0) {
 				CurFrmNum = ret;
 				CurFrmPos = pos;
-				if (direction <= 0 && CurFrmNum > FrameNumber) {
+				if ((direction <= 0) && (CurFrmNum > FrameNumber)) {
 					direction = -1;
 					end = start;
 					start = std::max(m_startpos, start - BACKSTEP);
 					pos = start;
 					continue;
 				}
-				if (direction >= 0 && CurFrmNum < FrameNumber) {
+				if ((direction >= 0) && (CurFrmNum < FrameNumber)) {
 					direction = +1;
 					pos = std::min(end, pos + 32 * (FrameNumber - CurFrmNum));
 					continue;
@@ -367,8 +371,8 @@ REFERENCE_TIME CTAKFile::Seek(REFERENCE_TIME rt)
 				break; // CurFrmNum == FrameNumber or direction changed
 			}
 		}
-		pos++;
-		if (pos == end && direction == -1) {
+		++pos;
+		if ((pos == end) && (direction == -1)) {
 			end = start;
 			start = std::max(m_startpos, start - BACKSTEP);
 			pos = start;
@@ -379,31 +383,30 @@ REFERENCE_TIME CTAKFile::Seek(REFERENCE_TIME rt)
 
 	m_pFile->Seek(CurFrmPos);
 
-	rt = CurFrmNum < 0 ? m_rtduration : SCALE64(UNITS, CurFrmNum * m_framelen, m_samplerate);
-	return rt;
+	seekTime = CurFrmNum < 0 ? m_rtduration : SCALE64(UNITS, CurFrmNum * m_framelen, m_samplerate);
+	return seekTime;
 }
 
-int CTAKFile::GetAudioFrame(CPacket* packet, REFERENCE_TIME rtStart)
-{
+[[nodiscard]] int CTAKFile::GetAudioFrame(CPacket* const packet, const REFERENCE_TIME rtStart) {
 	if (m_pFile->GetPos() >= m_endpos) {
 		return 0;
 	}
 
-	BYTE buffer[128 * KILOBYTE];
-	int size = 0;
-	int pos = 1;
-	bool syncfound = false;
+	std::array<BYTE, 128 * KILOBYTE> buffer{};
+	int size{ 0 };
+	int pos{ 1 };
+	bool syncfound{ false };
 
 	while (!syncfound) {
-		int len = (int)std::min(1024LL, m_endpos - m_pFile->GetPos());
+		const int len{ static_cast<int>(std::min(1024LL, m_endpos - m_pFile->GetPos())) };
 
-		if (len <= 0 || size + len >= (int)std::size(buffer) || m_pFile->ByteRead(buffer + size, len) != S_OK) {
+		if ((len <= 0) || (size + len >= static_cast<int>(std::size(buffer))) || (m_pFile->ByteRead(buffer.data() + size, len) != S_OK)) {
 			break;
 		}
 		size += len;
 
-		for (; pos < (size - 2); pos++) {
-			if (GETU16(buffer + pos) == 0xA0FF) {
+		for (; pos < (size - 2); ++pos) {
+			if (GETU16(buffer.data() + pos) == 0xA0FF) {
 				syncfound = true;
 				m_pFile->Seek(m_pFile->GetPos() + pos - size);
 				size = pos;
@@ -416,7 +419,7 @@ int CTAKFile::GetAudioFrame(CPacket* packet, REFERENCE_TIME rtStart)
 		return 0;
 	}
 
-	memcpy(packet->data(), buffer, size);
+	std::memcpy(packet->data(), buffer.data(), size);
 
 	packet->rtStart	= rtStart;
 	packet->rtStop	= rtStart + UNITS * m_framelen / m_samplerate;

@@ -37,28 +37,28 @@ class CDXVA2Sample : public CMediaSampleSideData, public IMFGetService, public I
 	friend class CVideoDecDXVAAllocator;
 
 public:
-	CDXVA2Sample(CVideoDecDXVAAllocator *pAlloc, HRESULT *phr);
+	CDXVA2Sample(CVideoDecDXVAAllocator * const pAlloc, HRESULT * const phr);
 
 	//Note: CMediaSample does not derive from CUnknown, so we cannot use the
 	//		DECLARE_IUNKNOWN macro that is used by most of the filter classes.
 
-	STDMETHODIMP         QueryInterface(REFIID riid, __deref_out void **ppv);
+	[[nodiscard]] STDMETHODIMP QueryInterface(REFIID riid, __deref_out void ** const ppv);
 	STDMETHODIMP_(ULONG) AddRef();
 	STDMETHODIMP_(ULONG) Release();
 
 	// IMFGetService::GetService
-	STDMETHODIMP GetService(REFGUID guidService, REFIID riid, LPVOID *ppv);
+	[[nodiscard]] STDMETHODIMP GetService(REFGUID guidService, REFIID riid, LPVOID * const ppv);
 
 	// IMPCDXVA2Sample
 	STDMETHODIMP_(int) GetDXSurfaceId();
 
 	// Override GetPointer because this class does not manage a system memory buffer.
 	// The EVR uses the MR_BUFFER_SERVICE service to get the Direct3D surface.
-	STDMETHODIMP GetPointer(BYTE ** ppBuffer);
+	[[nodiscard]] STDMETHODIMP GetPointer(BYTE ** const ppBuffer);
 
 private:
 	// Sets the pointer to the Direct3D surface.
-	void SetSurface(DWORD surfaceId, IDirect3DSurface9 *pSurf);
+	void SetSurface(const DWORD surfaceId, IDirect3DSurface9 * const pSurf);
 
 	CComPtr<IDirect3DSurface9> m_pSurface;
 	DWORD m_dwSurfaceId;
@@ -67,15 +67,15 @@ private:
 class CVideoDecDXVAAllocator : public CBaseAllocator
 {
 public:
-	CVideoDecDXVAAllocator(CMPCVideoDecFilter* pVideoDecFilter, HRESULT* phr);
+	CVideoDecDXVAAllocator(CMPCVideoDecFilter* const pVideoDecFilter, HRESULT* const phr);
 	virtual ~CVideoDecDXVAAllocator();
 
 	// *** from LAV
 	STDMETHODIMP_(BOOL) DecommitInProgress() { CAutoLock lock(this); return m_bDecommitInProgress; }
 
 protected:
-	HRESULT Alloc(void);
-	void    Free(void);
+	[[nodiscard]] HRESULT Alloc(void);
+	void Free(void);
 
 private :
 	CMPCVideoDecFilter* m_pVideoDecFilter;

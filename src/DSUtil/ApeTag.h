@@ -20,6 +20,9 @@
 
 #pragma once
 
+#include <cstddef>
+
+
 #include <variant>
 #include "GolombBuffer.h"
 
@@ -35,32 +38,32 @@ public:
 	using binary = std::vector<BYTE>;
 
 protected:
-	size_t m_TagSize = 0;
-	size_t m_TagFields = 0;
+	std::size_t m_TagSize{ 0U };
+	std::size_t m_TagFields{ 0U };
 
 	using values = std::variant<CString, binary>;
 	using tagItem = std::tuple<CString, CString, values>;
 
-	bool LoadItems(CGolombBuffer &gb);
+	[[nodiscard]] bool LoadItems(CGolombBuffer &gb);
 	void Clear();
 
 public:
-	CAPETag() = default;
+	explicit CAPETag() = default;
 	~CAPETag() = default;
 
-	virtual bool ReadFooter(BYTE* buf, const size_t len);
-	bool ReadTags(BYTE *buf, const size_t len);
+	[[nodiscard]] virtual bool ReadFooter(BYTE * const buf, const std::size_t len);
+	[[nodiscard]] bool ReadTags(BYTE * const buf, const std::size_t len);
 
-	size_t GetTagSize() const { return m_TagSize; }
+	[[nodiscard]] constexpr std::size_t GetTagSize() const noexcept { return m_TagSize; }
 
 	std::list<tagItem> TagItems;
 };
 
 // additional functions
-void SetAPETagProperties(IBaseFilter* pBF, const CAPETag* pAPETag);
+void SetAPETagProperties(IBaseFilter* const pBF, const CAPETag* const pAPETag);
 
 class CAPEChapters : public CAPETag
 {
 public:
-	bool ReadFooter(BYTE* buf, const size_t len) override;
+	[[nodiscard]] bool ReadFooter(BYTE * const buf, const std::size_t len)override;
 };

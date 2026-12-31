@@ -34,10 +34,10 @@ private:
 	CFont m_font;
 
 	std::list<CStringW> m_files;
-	int m_fileindex = -1;
+	int m_fileindex{ -1 };
 
 public:
-	CPPageFileMediaInfo(const std::list<CStringW>& files, CDPI* pSheetDpi);
+	CPPageFileMediaInfo(const std::list<CStringW>& files, CDPI* const pSheetDpi);
 	virtual ~CPPageFileMediaInfo() = default;
 
 	enum { IDD = IDD_FILEMEDIAINFO };
@@ -45,10 +45,10 @@ public:
 	CStringW MI_Text;
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL PreTranslateMessage(MSG* pMsg);
-	virtual BOOL OnInitDialog();
-	afx_msg void OnSize(UINT nType, int cx, int cy);
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL PreTranslateMessage(MSG* const pMsg);
+	[[nodiscard]] virtual BOOL OnInitDialog();
+	afx_msg void OnSize(const UINT nType, const int cx, const int cy);
 
 	DECLARE_MESSAGE_MAP()
 

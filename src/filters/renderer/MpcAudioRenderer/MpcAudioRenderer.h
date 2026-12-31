@@ -20,6 +20,10 @@
 
 #pragma once
 
+#include <cstdint>
+#include <cstddef>
+
+
 #include <ExtLib/BaseClasses/streams.h>
 #include <mmdeviceapi.h>
 #include <audioclient.h>
@@ -80,27 +84,27 @@ class __declspec(uuid("601D2A2B-9CDE-40bd-8650-0485E3522727"))
 	BOOL              m_bDVDPlayback;
 
 public:
-	CMpcAudioRenderer(LPUNKNOWN punk, HRESULT *phr);
+	CMpcAudioRenderer(const LPUNKNOWN punk, HRESULT * const phr);
 	~CMpcAudioRenderer();
 
-	HRESULT CheckInputType(const CMediaType* mtIn);
+	[[nodiscard]] HRESULT CheckInputType(const CMediaType* const mtIn);
 
-	HRESULT Receive(IMediaSample* pSample) override;
-	HRESULT CheckMediaType(const CMediaType *pmt) override;
-	HRESULT SetMediaType(const CMediaType *pmt) override;
-	HRESULT CompleteConnect(IPin *pReceivePin) override;
-	HRESULT DoRenderSample(IMediaSample *pMediaSample) override { return E_NOTIMPL; }
+	[[nodiscard]] HRESULT Receive(IMediaSample* const pSample)override;
+	[[nodiscard]] HRESULT CheckMediaType(const CMediaType* const pmt)override;
+	[[nodiscard]] HRESULT SetMediaType(const CMediaType* const pmt)override;
+	[[nodiscard]] HRESULT CompleteConnect(IPin* const pReceivePin)override;
+	[[nodiscard]] HRESULT DoRenderSample([[maybe_unused]] IMediaSample * const pMediaSample)override   { return E_NOTIMPL; }
 
-	HRESULT EndFlush() override;
+	[[nodiscard]] HRESULT EndFlush()override;
 
 	void NewSegment();
 	void Flush();
 
-	size_t WasapiQueueSize();
+	[[nodiscard]] std::size_t WasapiQueueSize();
 	void WaitFinish();
 
-	bool m_bReleased             = false;
-	HANDLE m_hReleaseTimerHandle = nullptr;
+	bool m_bReleased{ false };
+	HANDLE m_hReleaseTimerHandle{ nullptr };
 
 	void StartReleaseTimer();
 	void EndReleaseTimer();
@@ -108,88 +112,88 @@ public:
 
 	DECLARE_IUNKNOWN
 
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void **ppv) override;
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv)override;
 
 	// === IMediaFilter
-	STDMETHODIMP Run(REFERENCE_TIME rtStart) override;
-	STDMETHODIMP Stop() override;
-	STDMETHODIMP Pause() override;
+	[[nodiscard]] STDMETHODIMP Run(const REFERENCE_TIME rtStart)override;
+	[[nodiscard]] STDMETHODIMP Stop()override;
+	[[nodiscard]] STDMETHODIMP Pause()override;
 
 	// === IDispatch (pour IBasicAudio)
-	STDMETHODIMP GetTypeInfoCount(UINT * pctinfo) override { return E_NOTIMPL; };
-	STDMETHODIMP GetTypeInfo(UINT itinfo, LCID lcid, ITypeInfo ** pptinfo) override { return E_NOTIMPL; };
-	STDMETHODIMP GetIDsOfNames(REFIID riid, OLECHAR** rgszNames, UINT cNames, LCID lcid, DISPID* rgdispid) override { return E_NOTIMPL; };
-	STDMETHODIMP Invoke(DISPID dispidMember, REFIID riid, LCID lcid, WORD wFlags, DISPPARAMS* pdispparams, VARIANT* pvarResult, EXCEPINFO* pexcepinfo, UINT* puArgErr) override { return E_NOTIMPL; };
+	[[nodiscard]] STDMETHODIMP GetTypeInfoCount([[maybe_unused]] UINT * const pctinfo)override   { return E_NOTIMPL; };
+	[[nodiscard]] STDMETHODIMP GetTypeInfo([[maybe_unused]] const UINT itinfo, [[maybe_unused]] const LCID lcid, [[maybe_unused]] ITypeInfo ** const pptinfo)override   { return E_NOTIMPL; };
+	[[nodiscard]] STDMETHODIMP GetIDsOfNames([[maybe_unused]] REFIID riid, [[maybe_unused]] OLECHAR** const rgszNames, [[maybe_unused]] const UINT cNames, [[maybe_unused]] const LCID lcid, [[maybe_unused]] DISPID* const rgdispid)override   { return E_NOTIMPL; };
+	[[nodiscard]] STDMETHODIMP Invoke([[maybe_unused]] const DISPID dispidMember, [[maybe_unused]] REFIID riid, [[maybe_unused]] const LCID lcid, [[maybe_unused]] const WORD wFlags, [[maybe_unused]] DISPPARAMS* const pdispparams, [[maybe_unused]] VARIANT* const pvarResult, [[maybe_unused]] EXCEPINFO* const pexcepinfo, [[maybe_unused]] UINT* const puArgErr)override   { return E_NOTIMPL; };
 
 	// === IBasicAudio
-	STDMETHODIMP put_Volume(long lVolume) override;
-	STDMETHODIMP get_Volume(long *plVolume) override;
-	STDMETHODIMP put_Balance(long lBalance) override;
-	STDMETHODIMP get_Balance(long *plBalance) override;
+	[[nodiscard]] STDMETHODIMP put_Volume(const long lVolume)override;
+	[[nodiscard]] STDMETHODIMP get_Volume(long * const plVolume)override;
+	[[nodiscard]] STDMETHODIMP put_Balance(const long lBalance)override;
+	[[nodiscard]] STDMETHODIMP get_Balance(long * const plBalance)override;
 
 	// === IMediaSeeking
-	STDMETHODIMP GetCapabilities(DWORD* pCapabilities) override;
-	STDMETHODIMP CheckCapabilities(DWORD* pCapabilities) override;
-	STDMETHODIMP IsFormatSupported(const GUID* pFormat) override;
-	STDMETHODIMP QueryPreferredFormat(GUID* pFormat) override;
-	STDMETHODIMP GetTimeFormat(GUID* pFormat) override;
-	STDMETHODIMP IsUsingTimeFormat(const GUID* pFormat) override;
-	STDMETHODIMP SetTimeFormat(const GUID* pFormat) override;
-	STDMETHODIMP GetDuration(LONGLONG* pDuration) override;
-	STDMETHODIMP GetStopPosition(LONGLONG* pStop) override;
-	STDMETHODIMP GetCurrentPosition(LONGLONG* pCurrent) override;
-	STDMETHODIMP ConvertTimeFormat(LONGLONG* pTarget, const GUID* pTargetFormat, LONGLONG Source, const GUID* pSourceFormat) override;
-	STDMETHODIMP SetPositions(LONGLONG* pCurrent, DWORD dwCurrentFlags, LONGLONG* pStop, DWORD dwStopFlags) override;
-	STDMETHODIMP GetPositions(LONGLONG* pCurrent, LONGLONG* pStop) override;
-	STDMETHODIMP GetAvailable(LONGLONG* pEarliest, LONGLONG* pLatest) override;
-	STDMETHODIMP SetRate(double dRate) override;
-	STDMETHODIMP GetRate(double* pdRate) override;
-	STDMETHODIMP GetPreroll(LONGLONG* pllPreroll) override;
+	[[nodiscard]] STDMETHODIMP GetCapabilities(DWORD* const pCapabilities)override;
+	[[nodiscard]] STDMETHODIMP CheckCapabilities(DWORD* const pCapabilities)override;
+	[[nodiscard]] STDMETHODIMP IsFormatSupported(const GUID* const pFormat)override;
+	[[nodiscard]] STDMETHODIMP QueryPreferredFormat(GUID* const pFormat)override;
+	[[nodiscard]] STDMETHODIMP GetTimeFormat(GUID* const pFormat)override;
+	[[nodiscard]] STDMETHODIMP IsUsingTimeFormat(const GUID* const pFormat)override;
+	[[nodiscard]] STDMETHODIMP SetTimeFormat(const GUID* const pFormat)override;
+	[[nodiscard]] STDMETHODIMP GetDuration(LONGLONG* const pDuration)override;
+	[[nodiscard]] STDMETHODIMP GetStopPosition(LONGLONG* const pStop)override;
+	[[nodiscard]] STDMETHODIMP GetCurrentPosition(LONGLONG* const pCurrent)override;
+	[[nodiscard]] STDMETHODIMP ConvertTimeFormat(LONGLONG* const pTarget, const GUID* const pTargetFormat, const LONGLONG Source, const GUID* const pSourceFormat)override;
+	[[nodiscard]] STDMETHODIMP SetPositions(LONGLONG* const pCurrent, const DWORD dwCurrentFlags, LONGLONG* const pStop, const DWORD dwStopFlags)override;
+	[[nodiscard]] STDMETHODIMP GetPositions(LONGLONG* const pCurrent, LONGLONG* const pStop)override;
+	[[nodiscard]] STDMETHODIMP GetAvailable(LONGLONG* const pEarliest, LONGLONG* const pLatest)override;
+	[[nodiscard]] STDMETHODIMP SetRate(const double dRate)override;
+	[[nodiscard]] STDMETHODIMP GetRate(double* const pdRate)override;
+	[[nodiscard]] STDMETHODIMP GetPreroll(LONGLONG* const pllPreroll)override;
 
 	// === IMMNotificationClient
-	STDMETHODIMP OnDeviceStateChanged(__in LPCWSTR pwstrDeviceId, __in DWORD dwNewState) override;
-	STDMETHODIMP OnDeviceAdded(__in LPCWSTR pwstrDeviceId) override { return E_NOTIMPL; }
-	STDMETHODIMP OnDeviceRemoved(__in LPCWSTR pwstrDeviceId) override { return E_NOTIMPL; }
-	STDMETHODIMP OnDefaultDeviceChanged(__in EDataFlow flow, __in ERole role, __in LPCWSTR pwstrDefaultDeviceId) override;
-	STDMETHODIMP OnPropertyValueChanged(__in LPCWSTR pwstrDeviceId, __in const PROPERTYKEY key) override { return E_NOTIMPL; }
+	[[nodiscard]] STDMETHODIMP OnDeviceStateChanged(const __in LPCWSTR pwstrDeviceId, const __in DWORD dwNewState)override;
+	[[nodiscard]] STDMETHODIMP OnDeviceAdded([[maybe_unused]] const __in LPCWSTR pwstrDeviceId)override   { return E_NOTIMPL; }
+	[[nodiscard]] STDMETHODIMP OnDeviceRemoved([[maybe_unused]] const __in LPCWSTR pwstrDeviceId)override   { return E_NOTIMPL; }
+	[[nodiscard]] STDMETHODIMP OnDefaultDeviceChanged(const __in EDataFlow flow, const __in ERole role, const __in LPCWSTR pwstrDefaultDeviceId)override;
+	[[nodiscard]] STDMETHODIMP OnPropertyValueChanged([[maybe_unused]] const __in LPCWSTR pwstrDeviceId, [[maybe_unused]] const PROPERTYKEY key)override   { return E_NOTIMPL; }
 
 	// === IAMStreamSelect
-	STDMETHODIMP Count(DWORD* pcStreams);
-	STDMETHODIMP Info(long lIndex, AM_MEDIA_TYPE** ppmt, DWORD* pdwFlags, LCID* plcid, DWORD* pdwGroup, WCHAR** ppszName, IUnknown** ppObject, IUnknown** ppUnk);
-	STDMETHODIMP Enable(long lIndex, DWORD dwFlags);
+	[[nodiscard]] STDMETHODIMP Count(DWORD* const pcStreams);
+	[[nodiscard]] STDMETHODIMP Info(const long lIndex, AM_MEDIA_TYPE** const ppmt, DWORD* const pdwFlags, LCID* const plcid, DWORD* const pdwGroup, WCHAR** const ppszName, IUnknown** const ppObject, IUnknown** const ppUnk);
+	[[nodiscard]] STDMETHODIMP Enable(const long lIndex, const DWORD dwFlags);
 
 	// === ISpecifyPropertyPages2
-	STDMETHODIMP GetPages(CAUUID* pPages) override;
-	STDMETHODIMP CreatePage(const GUID& guid, IPropertyPage** ppPage) override;
+	[[nodiscard]] STDMETHODIMP GetPages(CAUUID* const pPages)override;
+	[[nodiscard]] STDMETHODIMP CreatePage(const GUID& guid, IPropertyPage** const ppPage)override;
 
 	// === IMpcAudioRendererFilter
-	STDMETHODIMP                  SaveSettings() override;
-	STDMETHODIMP                  SetWasapiMode(INT nValue) override;
+	[[nodiscard]] STDMETHODIMP SaveSettings()override;
+	[[nodiscard]] STDMETHODIMP SetWasapiMode(const INT nValue)override;
 	STDMETHODIMP_(INT)            GetWasapiMode() override;
-	STDMETHODIMP                  SetWasapiMethod(INT nValue) override;
+	[[nodiscard]] STDMETHODIMP SetWasapiMethod(const INT nValue)override;
 	STDMETHODIMP_(INT)            GetWasapiMethod() override;
-	STDMETHODIMP                  SetDevicePeriod(INT nValue) override;
+	[[nodiscard]] STDMETHODIMP SetDevicePeriod(const INT nValue)override;
 	STDMETHODIMP_(INT)            GetDevicePeriod() override;
-	STDMETHODIMP                  SetDeviceId(const CString& deviceId, const CString& deviceName) override;
-	STDMETHODIMP                  GetDeviceId(CString& deviceId, CString& deviceName) override;
+	[[nodiscard]] STDMETHODIMP SetDeviceId(const CString& deviceId, const CString& deviceName)override;
+	[[nodiscard]] STDMETHODIMP GetDeviceId(CString& deviceId, CString& deviceName)override;
 	STDMETHODIMP_(UINT)           GetMode() override;
-	STDMETHODIMP                  GetStatus(WAVEFORMATEX** ppWfxIn, WAVEFORMATEX** ppWfxOut) override;
-	STDMETHODIMP                  SetBitExactOutput(BOOL bValue) override;
+	[[nodiscard]] STDMETHODIMP GetStatus(WAVEFORMATEX** const ppWfxIn, WAVEFORMATEX** const ppWfxOut)override;
+	[[nodiscard]] STDMETHODIMP SetBitExactOutput(const BOOL bValue)override;
 	STDMETHODIMP_(BOOL)           GetBitExactOutput() override;
-	STDMETHODIMP                  SetSystemLayoutChannels(BOOL bValue) override;
+	[[nodiscard]] STDMETHODIMP SetSystemLayoutChannels(const BOOL bValue)override;
 	STDMETHODIMP_(BOOL)           GetSystemLayoutChannels() override;
-	STDMETHODIMP                  SetAltCheckFormat(BOOL bValue) override;
+	[[nodiscard]] STDMETHODIMP SetAltCheckFormat(const BOOL bValue)override;
 	STDMETHODIMP_(BOOL)           GetAltCheckFormat() override;
-	STDMETHODIMP                  SetReleaseDeviceIdle(BOOL bValue) override;
+	[[nodiscard]] STDMETHODIMP SetReleaseDeviceIdle(const BOOL bValue)override;
 	STDMETHODIMP_(BOOL)           GetReleaseDeviceIdle() override;
 	STDMETHODIMP_(BITSTREAM_MODE) GetBitstreamMode() override;
 	STDMETHODIMP_(CString)        GetCurrentDeviceName() override;
 	STDMETHODIMP_(CString)        GetCurrentDeviceId() override;
-	STDMETHODIMP                  SetCrossFeed(BOOL bValue) override;
+	[[nodiscard]] STDMETHODIMP SetCrossFeed(const BOOL bValue)override;
 	STDMETHODIMP_(BOOL)           GetCrossFeed() override;
-	STDMETHODIMP                  SetDummyChannels(BOOL bValue) override;
+	[[nodiscard]] STDMETHODIMP SetDummyChannels(const BOOL bValue)override;
 	STDMETHODIMP_(BOOL)           GetDummyChannels() override;
-	STDMETHODIMP                  SetPauseKeepActive(BOOL bValue) override;
+	[[nodiscard]] STDMETHODIMP SetPauseKeepActive(const BOOL bValue)override;
 	STDMETHODIMP_(BOOL)           GetPauseKeepActive() override;
 	STDMETHODIMP_(float)          GetLowLatencyMS() override;
 
@@ -208,44 +212,44 @@ private:
 	bool   m_bUpdateBalanceMask; // TODO: remove it
 
 	void SetBalanceMask(const DWORD output_layout);
-	void ApplyVolumeBalance(BYTE* pData, UINT32 size);
+	void ApplyVolumeBalance(BYTE* const pData, const UINT32 size);
 
-	REFERENCE_TIME m_rtNextFilteredSampleTime = INVALID_TIME;
-	REFERENCE_TIME m_rtFilteredSampleTimeOffset = 0;
+	REFERENCE_TIME m_rtNextFilteredSampleTime{ INVALID_TIME };
+	REFERENCE_TIME m_rtFilteredSampleTimeOffset{ 0 };
 	CAudioFilter m_AudioFilter;
-	HRESULT SetupAudioFilter();
+	[[nodiscard]] HRESULT SetupAudioFilter();
 	void FlushAudioFilter();
 
 	CDitherInt16 m_DitherInt16;
 
 	// CMpcAudioRenderer WASAPI methods
-	HRESULT GetAudioDevice(const BOOL bForceUseDefaultDevice);
-	HRESULT InitAudioClient();
-	HRESULT CreateAudioClient(const BOOL bForceUseDefaultDevice = FALSE);
-	HRESULT CheckAudioClient(const WAVEFORMATEX *pWaveFormatEx);
-	HRESULT CreateRenderClient(WAVEFORMATEX *pWaveFormatEx, const BOOL bCheckFormat = TRUE);
+	[[nodiscard]] HRESULT GetAudioDevice(const BOOL bForceUseDefaultDevice);
+	[[nodiscard]] HRESULT InitAudioClient();
+	[[nodiscard]] HRESULT CreateAudioClient(const BOOL bForceUseDefaultDevice = FALSE);
+	[[nodiscard]] HRESULT CheckAudioClient(const WAVEFORMATEX * const pWaveFormatEx);
+	[[nodiscard]] HRESULT CreateRenderClient(WAVEFORMATEX * const pWaveFormatEx, const BOOL bCheckFormat = TRUE);
 
-	HRESULT Transform(IMediaSample *pMediaSample);
+	[[nodiscard]] HRESULT Transform(IMediaSample* const pMediaSample);
 	HRESULT PushToQueue(std::unique_ptr<CPacket>& p);
 
-	bool IsFormatChanged(const WAVEFORMATEX *pWaveFormatEx, const WAVEFORMATEX *pNewWaveFormatEx);
-	bool CopyWaveFormat(const WAVEFORMATEX *pSrcWaveFormatEx, WAVEFORMATEX **ppDestWaveFormatEx);
+	[[nodiscard]] bool IsFormatChanged(const WAVEFORMATEX * const pWaveFormatEx, const WAVEFORMATEX * const pNewWaveFormatEx) const;
+	[[nodiscard]] bool CopyWaveFormat(const WAVEFORMATEX * const pSrcWaveFormatEx, WAVEFORMATEX ** const ppDestWaveFormatEx);
 
-	bool    IsBitstream(const WAVEFORMATEX *pWaveFormatEx) const;
-	bool    CreateSupportedFormatList();
-	HRESULT SelectFormat(const WAVEFORMATEX* pwfx, WAVEFORMATEXTENSIBLE& wfex);
-	void    CreateFormat(WAVEFORMATEXTENSIBLE& wfex,
-						 WORD wBitsPerSample, WORD nChannels, DWORD dwChannelMask, DWORD nSamplesPerSec, WORD wValidBitsPerSample = 0) const;
+	[[nodiscard]] bool IsBitstream(const WAVEFORMATEX * const pWaveFormatEx) const;
+	[[nodiscard]] bool CreateSupportedFormatList();
+	[[nodiscard]] HRESULT SelectFormat(const WAVEFORMATEX* const pwfx, WAVEFORMATEXTENSIBLE& wfex);
+	void CreateFormat(WAVEFORMATEXTENSIBLE& wfex,
+						 const WORD wBitsPerSample, const WORD nChannels, const DWORD dwChannelMask, const DWORD nSamplesPerSec, const WORD wValidBitsPerSample = 0U) const;
 
-	HRESULT StartAudioClient();
+	[[nodiscard]] HRESULT StartAudioClient();
 
-	void    SetReinitializeAudioDevice(BOOL bFullInitialization = FALSE);
-	HRESULT ReinitializeAudioDevice(BOOL bFullInitialization = FALSE);
+	void SetReinitializeAudioDevice(const BOOL bFullInitialization = FALSE);
+	[[nodiscard]] HRESULT ReinitializeAudioDevice(const BOOL bFullInitialization = FALSE);
 
-	HRESULT RenderWasapiBuffer();
-	void    CheckBufferStatus();
-	void    WasapiFlush();
-	void    FillPauseWhiteNoise(BYTE* pData, UINT32 nBytes);
+	[[nodiscard]] HRESULT RenderWasapiBuffer();
+	void CheckBufferStatus();
+	void WasapiFlush();
+	void FillPauseWhiteNoise(BYTE* const pData, const UINT32 nBytes);
 
 	// WASAPI variables
 	HMODULE            m_hAvrtLib;
@@ -261,7 +265,7 @@ private:
 	int                m_BufferDuration; // 0 - default, 1 - reserved, 50 ms, 100 ms
 	REFERENCE_TIME     m_hnsBufferDuration;
 	UINT32             m_nFramesInBuffer;
-	size_t             m_nMaxWasapiQueueSize;
+	std::size_t             m_nMaxWasapiQueueSize;
 	bool               m_bIsAudioClientStarted;
 	BOOL               m_bIsBitstream;
 	BITSTREAM_MODE     m_BitstreamMode;
@@ -272,25 +276,25 @@ private:
 	BOOL               m_bUseCrossFeed;
 	BOOL               m_bDummyChannels;
 	BOOL               m_bPauseKeepActive;
-	uint32_t           m_nWhiteNoiseSeed;
+	std::uint32_t           m_nWhiteNoiseSeed;
 	FILTER_STATE       m_filterState;
 	float              m_fLowLatencyMS;
 
 	CComPtr<IMMDeviceEnumerator> m_pMMDeviceEnumerator;
 
-	typedef HANDLE (__stdcall *PTR_AvSetMmThreadCharacteristicsW)(LPCWSTR TaskName, LPDWORD TaskIndex);
-	typedef BOOL   (__stdcall *PTR_AvRevertMmThreadCharacteristics)(HANDLE AvrtHandle);
+	using PTR_AvSetMmThreadCharacteristicsW = HANDLE (__stdcall *)(LPCWSTR TaskName, LPDWORD TaskIndex);
+	using PTR_AvRevertMmThreadCharacteristics = BOOL (__stdcall *)(HANDLE AvrtHandle);
 	PTR_AvSetMmThreadCharacteristicsW	pfAvSetMmThreadCharacteristicsW;
 	PTR_AvRevertMmThreadCharacteristics	pfAvRevertMmThreadCharacteristics;
 
 	// Rendering thread
-	static DWORD WINAPI RenderThreadEntryPoint(LPVOID lpParameter);
-	DWORD               RenderThread();
+	static DWORD WINAPI RenderThreadEntryPoint(const LPVOID lpParameter);
+	[[nodiscard]] DWORD RenderThread();
 	DWORD               m_nThreadId;
 	BOOL                m_bThreadPaused;
-	HRESULT             StopRendererThread();
-	HRESULT             StartRendererThread();
-	HRESULT             PauseRendererThread();
+	[[nodiscard]] HRESULT StopRendererThread();
+	[[nodiscard]] HRESULT StartRendererThread();
+	[[nodiscard]] HRESULT PauseRendererThread();
 
 	HANDLE              m_hRenderThread;
 	HANDLE              m_hDataEvent;
@@ -318,51 +322,51 @@ private:
 		WORD  wBitsPerSample;
 		DWORD nSamplesPerSec;
 
-		AudioParams(WORD v1, DWORD v2) {
+		AudioParams(const WORD v1, const DWORD v2) {
 			wBitsPerSample = v1;
 			nSamplesPerSec = v2;
 		}
 
 		bool operator == (const struct AudioParams& ap) const {
-			return (this->wBitsPerSample == ap.wBitsPerSample
-					&& this->nSamplesPerSec == ap.nSamplesPerSec);
+			return ((this->wBitsPerSample == ap.wBitsPerSample)
+					&& (this->nSamplesPerSec == ap.nSamplesPerSec));
 		}
 	};
 	std::vector<AudioParams> m_AudioParamsList;
 
 	struct AudioFormats {
-		SampleFormat sf = SAMPLE_FMT_NONE;
-		DWORD layout    = 0;
-		int channels    = 0;
-		int samplerate  = 0;
+		SampleFormat sf{ SAMPLE_FMT_NONE };
+		DWORD layout{ 0U };
+		int channels{ 0 };
+		int samplerate{ 0 };
 	};
 	AudioFormats m_input_params, m_output_params;
 	CSimpleBuffer<BYTE> m_TempBuffer;
 
 	void WasapiQueueAdd(std::unique_ptr<CPacket>& p);
 
-	bool IsExclusiveMode() const {
-		return m_DeviceModeCurrent == MODE_WASAPI_EXCLUSIVE || m_bIsBitstream;
+	[[nodiscard]] bool IsExclusiveMode() const   {
+		return (m_DeviceModeCurrent == MODE_WASAPI_EXCLUSIVE) || m_bIsBitstream;
 	}
 
-	bool IsExclusive(const WAVEFORMATEX* pWaveFormatEx) const {
-		return m_DeviceModeCurrent == MODE_WASAPI_EXCLUSIVE || IsBitstream(pWaveFormatEx);
+	[[nodiscard]] bool IsExclusive(const WAVEFORMATEX* const pWaveFormatEx) const   {
+		return (m_DeviceModeCurrent == MODE_WASAPI_EXCLUSIVE) || IsBitstream(pWaveFormatEx);
 	}
 };
 
 class CMpcAudioRendererInputPin final
 	: public CRendererInputPin
 {
-	CMpcAudioRenderer* m_pRenderer = nullptr;
+	CMpcAudioRenderer* m_pRenderer{ nullptr };
 	CCritSec m_csReceive;
 
 public:
-	CMpcAudioRendererInputPin(CBaseRenderer* pRenderer, HRESULT* phr);
+	CMpcAudioRendererInputPin(CBaseRenderer* const pRenderer, HRESULT* const phr);
 
-	STDMETHODIMP NewSegment(REFERENCE_TIME startTime, REFERENCE_TIME stopTime, double rate) override;
-	STDMETHODIMP Receive(IMediaSample* pSample) override;
+	[[nodiscard]] STDMETHODIMP NewSegment(const REFERENCE_TIME startTime, const REFERENCE_TIME stopTime, const double rate)override;
+	[[nodiscard]] STDMETHODIMP Receive(IMediaSample* const pSample)override;
 
-	STDMETHODIMP EndOfStream() override;
-	STDMETHODIMP BeginFlush() override;
-	STDMETHODIMP EndFlush() override;
+	[[nodiscard]] STDMETHODIMP EndOfStream()override;
+	[[nodiscard]] STDMETHODIMP BeginFlush()override;
+	[[nodiscard]] STDMETHODIMP EndFlush()override;
 };

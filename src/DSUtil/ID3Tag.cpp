@@ -19,6 +19,9 @@
  */
 
 #include "stdafx.h"
+#include <array>
+#include <cstddef>
+
 #include "ID3Tag.h"
 #include "DSUtil.h"
 #include "DSMPropertyBag.h"
@@ -27,9 +30,9 @@
 //
 // ID3Tag class
 //
-CID3Tag::CID3Tag(BYTE major/* = 0*/, BYTE flags/* = 0*/)
-	: m_major(major)
-	, m_flags(flags)
+CID3Tag::CID3Tag(const BYTE major/* = 0*/, const BYTE flags/* = 0*/)
+	: m_major{major}
+	, m_flags{flags}
 {
 }
 
@@ -46,23 +49,23 @@ enum ID3v2Encoding {
 	UTF8     = 3,
 };
 
-CString CID3Tag::ReadText(CGolombBuffer& gb, DWORD size, const BYTE encoding)
-{
+[[nodiscard]] CString CID3Tag::ReadText(CGolombBuffer& gb, const DWORD size, const BYTE encoding) {
+	DWORD remaining{ size };
 	CString  str;
 	CStringA strA;
 
-	BOOL bUTF16LE = FALSE;
-	BOOL bUTF16BE = FALSE;
+	BOOL bUTF16LE{ static_cast<BOOL>(FALSE) };
+	BOOL bUTF16BE{ static_cast<BOOL>(FALSE) };
 	switch (encoding) {
 		case ID3v2Encoding::ISO8859:
 		case ID3v2Encoding::UTF8:
-			gb.ReadBuffer((BYTE*)strA.GetBufferSetLength(size), size);
+			gb.ReadBuffer(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(strA.GetBufferSetLength(remaining)))), remaining);
 			str = encoding == ID3v2Encoding::ISO8859 ? CString(strA) : UTF8ToWStr(strA);
 			break;
 		case ID3v2Encoding::UTF16BOM:
-			if (size > 2) {
-				WORD bom = (WORD)gb.BitRead(16);
-				size -= 2;
+			if (remaining > 2) {
+				const WORD bom{ static_cast<WORD>(gb.BitRead(16)) };
+				remaining -= 2;
 				if (bom == 0xfffe) {
 					bUTF16LE = TRUE;
 				} else if (bom == 0xfeff) {
@@ -71,17 +74,17 @@ CString CID3Tag::ReadText(CGolombBuffer& gb, DWORD size, const BYTE encoding)
 			}
 			break;
 		case ID3v2Encoding::UTF16BE:
-			if (size >= 2) {
+			if (remaining >= 2) {
 				bUTF16BE = TRUE;
 			}
 			break;
 	}
 
 	if (bUTF16LE || bUTF16BE) {
-		size /= 2;
-		gb.ReadBuffer((BYTE*)str.GetBufferSetLength(size), size * 2);
+		remaining /= 2;
+		gb.ReadBuffer(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(str.GetBufferSetLength(remaining)))), remaining * 2);
 		if (bUTF16BE) {
-			for (int i = 0, j = str.GetLength(); i < j; i++) {
+			for (int i{ 0 }, j{ str.GetLength() }; i < j; ++i) {
 				str.SetAt(i, (str[i] << 8) | (str[i] >> 8));
 			}
 		}
@@ -91,12 +94,11 @@ CString CID3Tag::ReadText(CGolombBuffer& gb, DWORD size, const BYTE encoding)
 	return str.Trim();
 }
 
-CString CID3Tag::ReadField(CGolombBuffer& gb, DWORD &size, const BYTE encoding)
-{
-	int pos = gb.GetPos();
+[[nodiscard]] CString CID3Tag::ReadField(CGolombBuffer& gb, DWORD &size, const BYTE encoding) {
+	const int pos{ static_cast<int>(gb.GetPos()) };
 
-	DWORD fieldSize = 0;
-	const DWORD fieldseparatorSize = (encoding == ID3v2Encoding::ISO8859 || encoding == ID3v2Encoding::UTF8)? 1 : 2;
+	DWORD fieldSize{ 0U };
+	const DWORD fieldseparatorSize{ static_cast<DWORD>(((encoding == ID3v2Encoding::ISO8859) || (encoding == ID3v2Encoding::UTF8))? 1 : 2) };
 	while (size >= fieldseparatorSize) {
 		size      -= fieldseparatorSize;
 		fieldSize += fieldseparatorSize;
@@ -120,7 +122,7 @@ CString CID3Tag::ReadField(CGolombBuffer& gb, DWORD &size, const BYTE encoding)
 	}
 	*/
 
-	if (size && size < fieldseparatorSize) {
+	if (size && (size < fieldseparatorSize)) {
 		size = 0;
 		gb.SkipBytes(size);
 	}
@@ -128,8 +130,7 @@ CString CID3Tag::ReadField(CGolombBuffer& gb, DWORD &size, const BYTE encoding)
 	return str;
 }
 
-static void ReadLang(CGolombBuffer &gb, DWORD &size)
-{
+static void ReadLang(CGolombBuffer &gb, DWORD &size) {
 	// Language
 	/*
 	CHAR lang[3] = { 0 };
@@ -140,32 +141,30 @@ static void ReadLang(CGolombBuffer &gb, DWORD &size)
 	size -= 3;
 }
 
-pID3TagItem CID3Tag::ReadTag(const DWORD tag, CGolombBuffer& gbData, DWORD &size)
-{
-	BYTE encoding = (BYTE)gbData.BitRead(8);
-	size--;
+[[nodiscard]] pID3TagItem CID3Tag::ReadTag(const DWORD tag, CGolombBuffer& gbData, DWORD &size) {
+	const BYTE encoding{ static_cast<BYTE>(gbData.BitRead(8)) };
+	--size;
 
-	if (tag == 'APIC' || tag == '\0PIC') {
+	if ((tag == 'APIC') || (tag == '\0PIC')) {
 
 		CString mime;
 		if (tag == '\0PIC') {
-			mime.AppendChar((wchar_t)gbData.BitRead(8));
-			mime.AppendChar((wchar_t)gbData.BitRead(8));
-			mime.AppendChar((wchar_t)gbData.BitRead(8));
+			mime.AppendChar(static_cast<wchar_t>(gbData.BitRead(8)));
+			mime.AppendChar(static_cast<wchar_t>(gbData.BitRead(8)));
+			mime.AppendChar(static_cast<wchar_t>(gbData.BitRead(8)));
 			size -= 3;
 		}
 		else {
 			mime = ReadField(gbData, size, ID3v2Encoding::ISO8859);
 		}
 
-		BYTE pict_type = (BYTE)gbData.BitRead(8);
-		size--;
-		CString pictStr = ID3v2PictureTypeToStr(pict_type);
+		const BYTE pict_type{ static_cast<BYTE>(gbData.BitRead(8)) };
+		--size;
+		const CString pictStr{ ID3v2PictureTypeToStr(pict_type) };
 
-		CString Desc = ReadField(gbData, size, encoding);
-		UNREFERENCED_PARAMETER(Desc);
+		[[maybe_unused]] const CString Desc{ ReadField(gbData, size, encoding) };
 
-		CString mimeStrLower(mime); mimeStrLower.MakeLower();
+		CString mimeStrLower{mime}; mimeStrLower.MakeLower();
 		if (mimeStrLower == L"jpg") {
 			mime = L"image/jpeg";
 		} else if (mimeStrLower == L"png") {
@@ -180,16 +179,15 @@ pID3TagItem CID3Tag::ReadTag(const DWORD tag, CGolombBuffer& gbData, DWORD &size
 
 		return std::make_unique<CID3TagItem>(tag, std::move(data), mime, pictStr);
 	} else {
-		if (tag == 'COMM' || tag == '\0ULT' || tag == 'USLT') {
+		if ((tag == 'COMM') || (tag == '\0ULT') || (tag == 'USLT')) {
 			ReadLang(gbData, size);
-			CString Desc = ReadField(gbData, size, encoding);
-			UNREFERENCED_PARAMETER(Desc);
+			[[maybe_unused]] const CString Desc{ ReadField(gbData, size, encoding) };
 		}
 
 		CString text;
-		if (((char*)&tag)[3] == 'T') {
+		if ((reinterpret_cast<char*>(const_cast<void*>(static_cast<const void*>(&tag))))[3] == 'T') {
 			while (size) {
-				CString field = ReadField(gbData, size, encoding);
+				const CString field{ ReadField(gbData, size, encoding) };
 				if (!field.IsEmpty()) {
 					if (text.IsEmpty()) {
 						text = field;
@@ -210,29 +208,28 @@ pID3TagItem CID3Tag::ReadTag(const DWORD tag, CGolombBuffer& gbData, DWORD &size
 	return {};
 }
 
-void CID3Tag::ReadChapter(CGolombBuffer& gbData, DWORD &size)
-{
+void CID3Tag::ReadChapter(CGolombBuffer& gbData, DWORD &size) {
 	CString chapterName;
-	CString element = ReadField(gbData, size, ID3v2Encoding::ISO8859);
+	const CString element{ ReadField(gbData, size, ID3v2Encoding::ISO8859) };
 
-	DWORD start = gbData.ReadDword();
-	DWORD end   = gbData.ReadDword();
+	const DWORD start{ static_cast<DWORD>(gbData.ReadDword()) };
+	[[maybe_unused]] const DWORD end{ static_cast<DWORD>(gbData.ReadDword()) };
 	gbData.SkipBytes(8);
 
 	size -= 16;
 
-	int pos = gbData.GetPos();
+	int pos{ static_cast<int>(gbData.GetPos()) };
 	while (size > 10) {
 		gbData.Seek(pos);
 
-		DWORD tag   = (DWORD)gbData.BitRead(32);
-		DWORD len   = (DWORD)gbData.BitRead(32);
-		DWORD flags = (WORD)gbData.BitRead(16); UNREFERENCED_PARAMETER(flags);
+		const DWORD tag{ static_cast<DWORD>(gbData.BitRead(32)) };
+		DWORD len{ static_cast<DWORD>(gbData.BitRead(32)) };
+		[[maybe_unused]] const DWORD flags{ static_cast<DWORD>(static_cast<WORD>(gbData.BitRead(16))) };
 		size -= 10;
 
 		pos += gbData.GetPos() + len;
 
-		if (len > size || tag == 0) {
+		if ((len > size) || (tag == 0)) {
 			break;
 		}
 
@@ -242,9 +239,9 @@ void CID3Tag::ReadChapter(CGolombBuffer& gbData, DWORD &size)
 
 		size -= len;
 
-		if (((char*)&tag)[3] == 'T') {
-			auto item = ReadTag(tag, gbData, len);
-			if (item && item->GetType() == ID3Type::ID3_TYPE_STRING) {
+		if ((reinterpret_cast<char*>(const_cast<void*>(static_cast<const void*>(&tag))))[3] == 'T') {
+			const auto item{ ReadTag(tag, gbData, len) };
+			if (item && (item->GetType() == ID3Type::ID3_TYPE_STRING)) {
 				if (chapterName.IsEmpty()) {
 					chapterName = item->GetValue();
 				} else {
@@ -264,9 +261,9 @@ void CID3Tag::ReadChapter(CGolombBuffer& gbData, DWORD &size)
 #define ID3v2_FLAG_DATALEN 0x0001
 #define ID3v2_FLAG_UNSYNCH 0x0002
 
-BOOL CID3Tag::ReadTagsV2(BYTE *buf, size_t len)
-{
-	CGolombBuffer gb(buf, len);
+[[nodiscard]] BOOL CID3Tag::ReadTagsV2(BYTE * const buf, const std::size_t len){
+	std::size_t remaining{ len };
+	CGolombBuffer gb(buf, remaining);
 
 	DWORD tag;
 	DWORD size;
@@ -281,7 +278,7 @@ BOOL CID3Tag::ReadTagsV2(BYTE *buf, size_t len)
 	} else {
 		if (m_flags & 0x40) {
 			// Extended header present, skip it
-			DWORD extlen = gb.BitRead(32);
+			DWORD extlen{ static_cast<DWORD>(gb.BitRead(32)) };
 			extlen = hexdec2uint(extlen);
 			if (m_major == 4) {
 				if (extlen < 4) {
@@ -289,46 +286,46 @@ BOOL CID3Tag::ReadTagsV2(BYTE *buf, size_t len)
 				}
 				extlen -= 4;
 			}
-			if (extlen + 4 > len) {
+			if (extlen + 4 > remaining) {
 				return FALSE;
 			}
 
 			gb.SkipBytes(extlen);
-			len -= extlen + 4;
+			remaining -= extlen + 4;
 		}
 		tagsize = 10;
 	}
-	int pos = gb.GetPos();
+	int pos{ static_cast<int>(gb.GetPos()) };
 
 	while (!gb.IsEOF()) {
 		if (m_major == 2) {
-			tag   = (DWORD)gb.BitRead(24);
-			size  = (DWORD)gb.BitRead(24);
+			tag   = static_cast<DWORD>(gb.BitRead(24));
+			size  = static_cast<DWORD>(gb.BitRead(24));
 		} else {
-			tag   = (DWORD)gb.BitRead(32);
-			size  = (DWORD)gb.BitRead(32);
-			flags = (WORD)gb.BitRead(16);
+			tag   = static_cast<DWORD>(gb.BitRead(32));
+			size  = static_cast<DWORD>(gb.BitRead(32));
+			flags = static_cast<WORD>(gb.BitRead(16));
 			if (m_major == 4) {
 				size = hexdec2uint(size);
 			}
 		}
 
-		if (pos + tagsize + size > len) {
+		if (pos + tagsize + size > remaining) {
 			break;
 		}
 
 		pos += tagsize + size;
 
-		if (pos > gb.GetSize() || tag == 0) {
+		if ((pos > gb.GetSize()) || (tag == 0)) {
 			break;
 		}
 
 		if (pos < gb.GetSize()) {
-			const int save_pos = gb.GetPos();
+			const int save_pos{ static_cast<int>(gb.GetPos()) };
 
 			gb.Seek(pos);
-			while (pos < gb.GetSize() && !gb.BitRead(8)) {
-				pos++;
+			while ((pos < gb.GetSize()) && !gb.BitRead(8)) {
+				++pos;
 			}
 
 			gb.Seek(save_pos);
@@ -348,19 +345,19 @@ BOOL CID3Tag::ReadTagsV2(BYTE *buf, size_t len)
 		}
 
 		std::vector<BYTE> Data;
-		BOOL bUnSync = m_flags & 0x80 || flags & ID3v2_FLAG_UNSYNCH;
+		const BOOL bUnSync{ static_cast<BOOL>(m_flags & 0x80 || flags & ID3v2_FLAG_UNSYNCH) };
 		if (bUnSync) {
-			DWORD dwSize = size;
+			DWORD dwSize{ static_cast<DWORD>(size) };
 			while (dwSize) {
-				BYTE b = gb.ReadByte();
+				BYTE b{ static_cast<BYTE>(gb.ReadByte()) };
 				Data.push_back(b);
-				dwSize--;
-				if (b == 0xFF && dwSize > 1) {
+				--dwSize;
+				if ((b == 0xFF) && (dwSize > 1)) {
 					b = gb.ReadByte();
-					dwSize--;
+					--dwSize;
 					if (!b) {
 						b = gb.ReadByte();
-						dwSize--;
+						--dwSize;
 					}
 					Data.push_back(b);
 				}
@@ -372,19 +369,19 @@ BOOL CID3Tag::ReadTagsV2(BYTE *buf, size_t len)
 		CGolombBuffer gbData(Data.data(), Data.size());
 		size = Data.size();
 
-		if (tag == 'TIT2'
-				|| tag == 'TPE1'
-				|| tag == 'TALB' || tag == '\0TAL'
-				|| tag == 'TYER'
-				|| tag == 'COMM'
-				|| tag == 'TRCK'
-				|| tag == 'TCOP'
-				|| tag == 'TXXX'
-				|| tag == '\0TP1'
-				|| tag == '\0TT2'
-				|| tag == '\0PIC' || tag == 'APIC'
-				|| tag == '\0ULT' || tag == 'USLT') {
-			auto item = ReadTag(tag, gbData, size);
+		if ((tag == 'TIT2')
+				|| (tag == 'TPE1')
+				|| (tag == 'TALB') || (tag == '\0TAL')
+				|| (tag == 'TYER')
+				|| (tag == 'COMM')
+				|| (tag == 'TRCK')
+				|| (tag == 'TCOP')
+				|| (tag == 'TXXX')
+				|| (tag == '\0TP1')
+				|| (tag == '\0TT2')
+				|| (tag == '\0PIC') || (tag == 'APIC')
+				|| (tag == '\0ULT') || (tag == 'USLT')) {
+			auto item{ ReadTag(tag, gbData, size) };
 			if (item) {
 				TagItems.emplace_back(std::move(item));
 			}
@@ -396,7 +393,7 @@ BOOL CID3Tag::ReadTagsV2(BYTE *buf, size_t len)
 	}
 
 	for (const auto& item : TagItems) {
-		if (item->GetType() == ID3Type::ID3_TYPE_STRING && item->GetTag()) {
+		if ((item->GetType() == ID3Type::ID3_TYPE_STRING) && (item->GetTag())) {
 			Tags[item->GetTag()] = item->GetValue();
 		}
 	}
@@ -404,7 +401,7 @@ BOOL CID3Tag::ReadTagsV2(BYTE *buf, size_t len)
 	return !TagItems.empty() ? TRUE : FALSE;
 }
 
-static const LPCSTR s_genre[] = {
+static const std::array<LPCSTR, 148U> s_genre{
 	"Blues", "Classic Rock", "Country", "Dance",
 	"Disco", "Funk", "Grunge", "Hip-Hop",
 	"Jazz", "Metal", "New Age", "Oldies",
@@ -444,8 +441,7 @@ static const LPCSTR s_genre[] = {
 	"Thrash Metal", "Anime", "JPop", "SynthPop",
 };
 
-BOOL CID3Tag::ReadTagsV1(BYTE *buf, size_t len)
-{
+[[nodiscard]] BOOL CID3Tag::ReadTagsV1(BYTE * const buf, const std::size_t len){
 	CGolombBuffer gb(buf, len);
 
 	CStringA str;
@@ -454,66 +450,66 @@ BOOL CID3Tag::ReadTagsV1(BYTE *buf, size_t len)
 	DWORD tag;
 
 	// title
-	gb.ReadBuffer((BYTE*)str.GetBufferSetLength(30), 30);
+	gb.ReadBuffer(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(str.GetBufferSetLength(30)))), 30);
 	tag = 'TIT2';
 	if (Tags.find(tag) == Tags.cend()) {
-		CID3TagItem* item = DNew CID3TagItem(tag, CString(str).Trim());
+		CID3TagItem* const item{ DNew CID3TagItem(tag, CString(str).Trim()) };
 		TagItems.emplace_back(item);
 
 		Tags[tag] = CString(str).Trim();
 	}
 
 	// artist
-	gb.ReadBuffer((BYTE*)str.GetBufferSetLength(30), 30);
+	gb.ReadBuffer(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(str.GetBufferSetLength(30)))), 30);
 	tag = 'TPE1';
 	if (Tags.find(tag) == Tags.cend()) {
 		value = CString(str).Trim();
-		CID3TagItem* item = DNew CID3TagItem(tag, value);
+		CID3TagItem* const item{ DNew CID3TagItem(tag, value) };
 		TagItems.emplace_back(item);
 
 		Tags[tag] = value;
 	}
 
 	// album
-	gb.ReadBuffer((BYTE*)str.GetBufferSetLength(30), 30);
+	gb.ReadBuffer(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(str.GetBufferSetLength(30)))), 30);
 	tag = 'TALB';
 	if (Tags.find(tag) == Tags.cend()) {
 		value = CString(str).Trim();
-		CID3TagItem* item = DNew CID3TagItem(tag, value);
+		CID3TagItem* const item{ DNew CID3TagItem(tag, value) };
 		TagItems.emplace_back(item);
 
 		Tags[tag] = value;
 	}
 
 	// year
-	gb.ReadBuffer((BYTE*)str.GetBufferSetLength(4), 4);
+	gb.ReadBuffer(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(str.GetBufferSetLength(4)))), 4);
 	tag = 'TYER';
 	if (Tags.find(tag) == Tags.cend()) {
 		value = CString(str).Trim();
-		CID3TagItem* item = DNew CID3TagItem(tag, value);
+		CID3TagItem* const item{ DNew CID3TagItem(tag, value) };
 		TagItems.emplace_back(item);
 
 		Tags[tag] = value;
 	}
 
 	// comment
-	gb.ReadBuffer((BYTE*)str.GetBufferSetLength(30), 30);
+	gb.ReadBuffer(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(str.GetBufferSetLength(30)))), 30);
 	tag = 'COMM';
 	if (Tags.find(tag) == Tags.cend()) {
 		value = CString(str).Trim();
-		CID3TagItem* item = DNew CID3TagItem(tag, value);
+		CID3TagItem* const item{ DNew CID3TagItem(tag, value) };
 		TagItems.emplace_back(item);
 
 		Tags[tag] = value;
 	}
 
 	// track
-	LPCSTR s = str;
-	if (s[28] == 0 && s[29] != 0) {
+	const LPCSTR s{ str };
+	if ((s[28] == 0) && (s[29] != 0)) {
 		tag = 'TRCK';
 		if (Tags.find(tag) == Tags.cend()) {
 			value.Format(L"%d", s[29]);
-			CID3TagItem* item = DNew CID3TagItem(tag, value);
+			CID3TagItem* const item{ DNew CID3TagItem(tag, value) };
 			TagItems.emplace_back(item);
 
 			Tags[tag] = value;
@@ -521,12 +517,12 @@ BOOL CID3Tag::ReadTagsV1(BYTE *buf, size_t len)
 	}
 
 	// genre
-	BYTE genre = (BYTE)gb.BitRead(8);
+	const BYTE genre{ static_cast<BYTE>(gb.BitRead(8)) };
 	if (genre < std::size(s_genre)) {
 		tag = 'TCON';
 		if (Tags.find(tag) == Tags.cend()) {
 			value = s_genre[genre];
-			CID3TagItem* item = DNew CID3TagItem(tag, value);
+			CID3TagItem* const item{ DNew CID3TagItem(tag, value) };
 			TagItems.emplace_back(item);
 
 			Tags[tag] = value;
@@ -537,23 +533,22 @@ BOOL CID3Tag::ReadTagsV1(BYTE *buf, size_t len)
 }
 
 // additional functions
-void SetID3TagProperties(IBaseFilter* pBF, const CID3Tag* pID3tag)
-{
+void SetID3TagProperties(IBaseFilter* const pBF, const CID3Tag* const pID3tag) {
 	if (!pID3tag || (pID3tag->Tags.empty() && pID3tag->TagItems.empty())) {
 		return;
 	}
 
-	const auto Lookup = [&](const auto tag, CString& str) {
-		if (const auto it = pID3tag->Tags.find(tag); it != pID3tag->Tags.cend()) {
+	const auto Lookup { [&](const auto tag, CString& str) {
+		if (const auto it{ pID3tag->Tags.find(tag) }; it != pID3tag->Tags.cend()) {
 			str = it->second;
 			return true;
 		}
 		return false;
-	};
+	}};
 
-	bool bCueSheetPresent = false;
+	bool bCueSheetPresent{ false };
 
-	if (CComQIPtr<IDSMPropertyBag> pPB = pBF) {
+	if (CComQIPtr<IDSMPropertyBag> pPB{ pBF }) {
 		CString str, title, author;
 
 		if (Lookup('TXXX', str)) {
@@ -565,7 +560,7 @@ void SetID3TagProperties(IBaseFilter* pBF, const CID3Tag* pID3tag)
 					author = _author;
 					bCueSheetPresent = true;
 
-					if (CComQIPtr<IDSMChapterBag> pCB = pBF) {
+					if (CComQIPtr<IDSMChapterBag> pCB{ pBF }) {
 						pCB->ChapRemoveAll();
 						for (const auto& cp : ChaptersList) {
 							pCB->ChapAppend(cp.rt, cp.name);
@@ -606,17 +601,17 @@ void SetID3TagProperties(IBaseFilter* pBF, const CID3Tag* pID3tag)
 		}
 	}
 
-	if (CComQIPtr<IDSMResourceBag> pRB = pBF) {
-		DWORD_PTR tag = 0;
+	if (CComQIPtr<IDSMResourceBag> pRB{ pBF }) {
+		DWORD_PTR tag{ 0U };
 		for (const auto& item : pID3tag->TagItems) {
-			if (item->GetType() == ID3Type::ID3_TYPE_BINARY && item->GetDataLen()) {
-				pRB->ResAppend(item->GetValue(), item->GetValue(), item->GetMime(), (BYTE*)item->GetData(), (DWORD)item->GetDataLen(), tag++);
+			if ((item->GetType() == ID3Type::ID3_TYPE_BINARY) && (item->GetDataLen())) {
+				pRB->ResAppend(item->GetValue(), item->GetValue(), item->GetMime(), reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(item->GetData()))), static_cast<DWORD>(item->GetDataLen()), tag++);
 			}
 		}
 	}
 
 	if (!bCueSheetPresent) {
-		if (CComQIPtr<IDSMChapterBag> pCB = pBF) {
+		if (CComQIPtr<IDSMChapterBag> pCB{ pBF }) {
 			if (!pID3tag->ChaptersList.empty()) {
 				pCB->ChapRemoveAll();
 				for (const auto& cp : pID3tag->ChaptersList) {

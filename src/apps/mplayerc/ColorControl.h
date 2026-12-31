@@ -49,15 +49,15 @@ class CColorControl
 	bool					m_VMR9Used;
 
 public:
-	CColorControl();
+	explicit CColorControl();
 
-	VMR9ProcAmpControlRange*	GetVMR9ColorControl(ControlType nFlag);
-	DXVA2_ValueRange*			GetEVRColorControl(ControlType nFlag);
-	void						EnableVMR9ColorControl();
-	void						EnableEVRColorControl();
+	[[nodiscard]] VMR9ProcAmpControlRange* GetVMR9ColorControl(const ControlType nFlag);
+	[[nodiscard]] DXVA2_ValueRange* GetEVRColorControl(const ControlType nFlag);
+	void EnableVMR9ColorControl();
+	void EnableEVRColorControl();
 
-	VMR9ProcAmpControl			GetVMR9ProcAmpControl(DWORD flags, int brightness, int contrast, int hue, int saturation);
-	DXVA2_ProcAmpValues			GetEVRProcAmpValues(int brightness, int contrast, int hue, int saturation);
+	[[nodiscard]] VMR9ProcAmpControl GetVMR9ProcAmpControl(const DWORD flags, const int brightness, const int contrast, const int hue, const int saturation) const;
+	[[nodiscard]] DXVA2_ProcAmpValues GetEVRProcAmpValues(const int brightness, const int contrast, const int hue, const int saturation) const;
 
-	void						GetDefaultValues(int& brightness, int& contrast, int& hue, int& saturation);
+	void GetDefaultValues(int& brightness, int& contrast, int& hue, int& saturation) const;
 };

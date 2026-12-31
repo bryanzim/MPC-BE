@@ -19,6 +19,10 @@
 
 #pragma once
 
+#include <cstring>
+#include <cstddef>
+
+
 #include <IMediaSideData.h>
 
 struct SideDataGUIDComparer
@@ -26,29 +30,29 @@ struct SideDataGUIDComparer
   bool operator()(const GUID & Left, const GUID & Right) const
   {
     // comparison logic goes here
-    return memcmp(&Left, &Right, sizeof(Right)) < 0;
+    return std::memcmp(&Left, &Right, sizeof(Right)) < 0;
   }
 };
 
 class CMediaSampleSideData : public CMediaSample, public IMediaSideData
 {
 public:
-  CMediaSampleSideData(LPCTSTR pName, CBaseAllocator *pAllocator, HRESULT *phr, LPBYTE pBuffer, LONG length);
+  CMediaSampleSideData(const LPCTSTR pName, CBaseAllocator * const pAllocator, HRESULT * const phr, const LPBYTE pBuffer, const LONG length);
   virtual ~CMediaSampleSideData();
 
-  STDMETHODIMP          QueryInterface(REFIID riid, __deref_out void **ppv);
+  [[nodiscard]] STDMETHODIMP QueryInterface(REFIID riid, __deref_out void ** const ppv);
   STDMETHODIMP_(ULONG)  Release();
 
   // IMediaSideData
-  STDMETHODIMP SetSideData(GUID guidType, const BYTE *pData, size_t size);
-  STDMETHODIMP GetSideData(GUID guidType, const BYTE **pData, size_t *pSize);
+  [[nodiscard]] STDMETHODIMP SetSideData(const GUID guidType, const BYTE * const pData, const std::size_t size);
+  [[nodiscard]] STDMETHODIMP GetSideData(const GUID guidType, const BYTE ** const pData, std::size_t * const pSize);
 
 private:
   void ReleaseSideData();
 
   struct SideDataEntry {
     BYTE *pData;
-    size_t size;
+    std::size_t size;
   };
 
   CCritSec m_csSideData;

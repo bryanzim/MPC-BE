@@ -24,7 +24,7 @@ struct IDirect3D9;
 
 namespace D3D9Helper
 {
-	UINT GetAdapter(IDirect3D9* pD3D, HWND hWnd);
-	IDirect3D9* Direct3DCreate9();
-	HINSTANCE GetD3X9Dll();
+	[[nodiscard]] UINT GetAdapter(IDirect3D9* const pD3D, const HWND hWnd);
+	[[nodiscard]] IDirect3D9* Direct3DCreate9();
+	[[nodiscard]] HINSTANCE GetD3X9Dll();
 }

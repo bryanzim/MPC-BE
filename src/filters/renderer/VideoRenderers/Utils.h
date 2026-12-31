@@ -20,15 +20,17 @@
 
 #pragma once
 
+#include <array>
+
 #include <d3d9.h>
 
-bool RetrieveBitmapData(unsigned w, unsigned h, unsigned bpp, BYTE* dst, BYTE* src, int srcpitch);
+[[nodiscard]] bool RetrieveBitmapData(const unsigned w, const unsigned h, const unsigned bpp, BYTE* const dst, BYTE* const src, const int srcpitch);
 
-HRESULT DumpDX9Surface(IDirect3DDevice9* pD3DDev, IDirect3DSurface9* pSurface, wchar_t* filename);
-HRESULT DumpDX9Texture(IDirect3DDevice9* pD3DDev, IDirect3DTexture9* pTexture, wchar_t* filename);
-HRESULT DumpDX9RenderTarget(IDirect3DDevice9* pD3DDev, wchar_t* filename);
+[[nodiscard]] HRESULT DumpDX9Surface(IDirect3DDevice9* const pD3DDev, IDirect3DSurface9* const pSurface, wchar_t* const filename);
+[[nodiscard]] HRESULT DumpDX9Texture(IDirect3DDevice9* const pD3DDev, IDirect3DTexture9* const pTexture, wchar_t* const filename);
+[[nodiscard]] HRESULT DumpDX9RenderTarget(IDirect3DDevice9* const pD3DDev, wchar_t* const filename);
 
-HRESULT SaveRAWVideoAsBMP(BYTE* data, DWORD format, unsigned pitch, unsigned width, unsigned height, wchar_t* filename);
+[[nodiscard]] HRESULT SaveRAWVideoAsBMP(BYTE* const data, const DWORD format, const unsigned pitch, const unsigned width, const unsigned height, wchar_t* const filename);
 
 struct DisplayConfig_t {
 	UINT32 width;
@@ -48,11 +50,11 @@ struct DisplayConfig_t {
 	DISPLAYCONFIG_RATIONAL                refreshRate;
 	DISPLAYCONFIG_SCANLINE_ORDERING       scanLineOrdering;
 	DISPLAYCONFIG_VIDEO_OUTPUT_TECHNOLOGY outputTechnology;
-	WCHAR displayName[CCHDEVICENAME];
-	WCHAR monitorName[64];
+	std::array<WCHAR, CCHDEVICENAME> displayName{};
+	std::array<WCHAR, 64U> monitorName{};
 	DISPLAYCONFIG_MODE_INFO modeTarget;
 };
 
 // DisplayConfig
 
-bool GetDisplayConfig(const wchar_t* displayName, DisplayConfig_t& displayConfig);
+[[nodiscard]] bool GetDisplayConfig(const wchar_t* const displayName, DisplayConfig_t& displayConfig);

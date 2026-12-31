@@ -19,12 +19,14 @@
  */
 
 #include "stdafx.h"
+#include <cstring>
+#include <cstddef>
+
 #include "MFCHelper.h"
 
 #include <utility>
 
-CStringW ResStr(UINT nID)
-{
+[[nodiscard]] CStringW ResStr(const UINT nID) {
 	CStringW id;
 	if (!id.LoadStringW(nID)) {
 		std::ignore = id.LoadStringW(AfxGetApp()->m_hInstance, nID);
@@ -33,36 +35,33 @@ CStringW ResStr(UINT nID)
 	return id;
 }
 
-void SetCursor(HWND m_hWnd, LPCWSTR lpCursorName)
-{
-	SetClassLongPtrW(m_hWnd, GCLP_HCURSOR, (LONG_PTR)AfxGetApp()->LoadStandardCursor(lpCursorName));
+void SetCursor(const HWND m_hWnd, const LPCWSTR lpCursorName) {
+	SetClassLongPtrW(m_hWnd, GCLP_HCURSOR, reinterpret_cast<LONG_PTR>(AfxGetApp()->LoadStandardCursor(lpCursorName)));
 }
 
-void SetCursor(HWND m_hWnd, UINT nID, LPCWSTR lpCursorName)
-{
+void SetCursor(const HWND m_hWnd, const UINT nID, const LPCWSTR lpCursorName) {
 	SetCursor(::GetDlgItem(m_hWnd, nID), lpCursorName);
 }
 
-void CorrectComboListWidth(CComboBox& ComboBox)
-{
-	if (ComboBox.GetCount() <= 0) {
+void CorrectComboListWidth(CComboBox& ComboBox) {
+	if (ComboBox.GetCount() <= 0U) {
 		return;
 	}
 
 	CStringW    str;
 	CSize       sz;
 	TEXTMETRICW tm;
-	int         dx		= 0;
-	CDC*        pDC		= ComboBox.GetDC();
-	CFont*      pFont	= ComboBox.GetFont();
+	int         dx{ 0 };
+	CDC* const pDC{ ComboBox.GetDC() };
+	CFont* const pFont{ ComboBox.GetFont() };
 
 	// Select the listbox font, save the old font
-	CFont* pOldFont = pDC->SelectObject(pFont);
+	CFont* const pOldFont{ pDC->SelectObject(pFont) };
 	// Get the text metrics for avg char width
 	pDC->GetTextMetricsW(&tm);
 
 	// Find the longest string in the combo box.
-	for (int i = 0; i < ComboBox.GetCount(); i++) {
+	for (int i{ 0 }; i < ComboBox.GetCount(); ++i) {
 		ComboBox.GetLBText(i, str);
 		sz = pDC->GetTextExtent(str);
 
@@ -78,9 +77,9 @@ void CorrectComboListWidth(CComboBox& ComboBox)
 	ComboBox.ReleaseDC(pDC);
 
 	// Get the scrollbar width if it exists
-	int min_visible = ComboBox.GetMinVisible();
-	int scroll_width = (ComboBox.GetCount() > min_visible) ?
-					   ::GetSystemMetrics(SM_CXVSCROLL) : 0;
+	const int min_visible{ static_cast<int>(ComboBox.GetMinVisible()) };
+	const int scroll_width { (ComboBox.GetCount() > min_visible) ?
+					   ::GetSystemMetrics(SM_CXVSCROLL) : 0};
 
 	// Adjust the width for the vertical scroll bar and the left and right border.
 	dx += scroll_width + 2*::GetSystemMetrics(SM_CXEDGE);
@@ -89,19 +88,18 @@ void CorrectComboListWidth(CComboBox& ComboBox)
 	ComboBox.SetDroppedWidth(dx);
 }
 
-void CorrectCWndWidth(CWnd* pWnd)
-{
+void CorrectCWndWidth(CWnd* const pWnd) {
 	if (!pWnd) {
 		return;
 	}
 
-	CDC*   pDC = pWnd->GetDC();
-	CFont* pFont = pWnd->GetFont();
-	CFont* pOldFont = pDC->SelectObject(pFont);
+	CDC* const pDC{ pWnd->GetDC() };
+	CFont* const pFont{ pWnd->GetFont() };
+	CFont* const pOldFont{ pDC->SelectObject(pFont) };
 
 	CStringW str;
 	pWnd->GetWindowTextW(str);
-	CSize szText = pDC->GetTextExtent(str);
+	const CSize szText{ pDC->GetTextExtent(str) };
 
 	TEXTMETRICW tm;
 	pDC->GetTextMetricsW(&tm);
@@ -116,10 +114,9 @@ void CorrectCWndWidth(CWnd* pWnd)
 	pWnd->MoveWindow(r);
 }
 
-extern void SetMenuRadioCheck(CCmdUI* pCmdUI, bool bCheck)
-{
+extern void SetMenuRadioCheck(CCmdUI* const pCmdUI, const bool bCheck){
 	if (IsMenu(*pCmdUI->m_pMenu)) {
-		MENUITEMINFOW mii = { sizeof(mii) };
+		MENUITEMINFOW mii { sizeof(mii) };
 		mii.fMask = MIIM_FTYPE | MIIM_STATE;
 		mii.fType = bCheck ? MFT_RADIOCHECK : MFT_STRING;
 		mii.fState = bCheck ? MFS_CHECKED : MFS_UNCHECKED;
@@ -127,29 +124,24 @@ extern void SetMenuRadioCheck(CCmdUI* pCmdUI, bool bCheck)
 	}
 }
 
-inline void AddStringData(CComboBox& ComboBox, LPCWSTR str, DWORD_PTR data)
-{
+inline void AddStringData(CComboBox& ComboBox, const LPCWSTR str, const DWORD_PTR data) {
 	ComboBox.SetItemData(ComboBox.AddString(str), data);
 }
 
-inline void AddStringData(CListBox& ListBox, LPCWSTR str, DWORD_PTR data)
-{
+inline void AddStringData(CListBox& ListBox, const LPCWSTR str, const DWORD_PTR data) {
 	ListBox.SetItemData(ListBox.AddString(str), data);
 }
 
-inline DWORD_PTR GetCurItemData(CComboBox& ComboBox)
-{
+[[nodiscard]] inline DWORD_PTR GetCurItemData(CComboBox& ComboBox) {
 	return ComboBox.GetItemData(ComboBox.GetCurSel());
 }
 
-inline DWORD_PTR GetCurItemData(CListBox& ListBox)
-{
+[[nodiscard]] inline DWORD_PTR GetCurItemData(CListBox& ListBox) {
 	return ListBox.GetItemData(ListBox.GetCurSel());
 }
 
-void SelectByItemData(CComboBox& ComboBox, DWORD_PTR data)
-{
-	for (int i = 0; i < ComboBox.GetCount(); i++) {
+void SelectByItemData(CComboBox& ComboBox, const DWORD_PTR data) {
+	for (int i{ 0 }; i < ComboBox.GetCount(); ++i) {
 		if (ComboBox.GetItemData(i) == data) {
 			ComboBox.SetCurSel(i);
 			break;
@@ -157,9 +149,8 @@ void SelectByItemData(CComboBox& ComboBox, DWORD_PTR data)
 	}
 }
 
-void SelectByItemData(CListBox& ListBox, DWORD_PTR data)
-{
-	for (int i = 0; i < ListBox.GetCount(); i++) {
+void SelectByItemData(CListBox& ListBox, const DWORD_PTR data) {
+	for (int i{ 0 }; i < ListBox.GetCount(); ++i) {
 		if (ListBox.GetItemData(i) == data) {
 			ListBox.SetCurSel(i);
 			ListBox.SetTopIndex(i);
@@ -168,13 +159,12 @@ void SelectByItemData(CListBox& ListBox, DWORD_PTR data)
 	}
 }
 
-void CopyDataToClipboard(HWND hWnd, const UINT uFormat, const void* data, const size_t size)
-{
-	HGLOBAL hGlob = ::GlobalAlloc(GMEM_MOVEABLE, size);
+void CopyDataToClipboard(const HWND hWnd, const UINT uFormat, const void* const data, const std::size_t size){
+	HGLOBAL hGlob{ ::GlobalAlloc(GMEM_MOVEABLE, size) };
 	if (hGlob) {
-		LPVOID pData = ::GlobalLock(hGlob);
+		const LPVOID pData{ ::GlobalLock(hGlob) };
 		if (pData) {
-			memcpy(pData, data, size);
+			std::memcpy(pData, data, size);
 			::GlobalUnlock(hGlob);
 
 			if (::OpenClipboard(hWnd)) {
@@ -194,7 +184,6 @@ void CopyDataToClipboard(HWND hWnd, const UINT uFormat, const void* data, const 
 	}
 }
 
-void CopyStringToClipboard(HWND hWnd, const CStringW& str)
-{
+void CopyStringToClipboard(const HWND hWnd, const CStringW& str) {
 	CopyDataToClipboard(hWnd, CF_UNICODETEXT, str.GetString(), (str.GetLength() + 1) * sizeof(WCHAR));
 }

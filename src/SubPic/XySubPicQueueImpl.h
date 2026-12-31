@@ -29,12 +29,12 @@ class CXySubPicQueueNoThread : public CSubPicQueueNoThread
 	ULONGLONG m_llSubId;
 
 public:
-	CXySubPicQueueNoThread(ISubPicAllocator* pAllocator, HRESULT* phr);
+	CXySubPicQueueNoThread(ISubPicAllocator* const pAllocator, HRESULT* const phr);
 	virtual ~CXySubPicQueueNoThread();
 
 	// ISubPicQueue
 
-	STDMETHODIMP Invalidate(REFERENCE_TIME rtInvalidate = -1);
-	STDMETHODIMP_(bool) LookupSubPic(REFERENCE_TIME rtNow, CComPtr<ISubPic>& pSubPic);
-	STDMETHODIMP_(bool) LookupSubPic(REFERENCE_TIME rtNow, bool, CComPtr<ISubPic>& pSubPic);
+	[[nodiscard]] STDMETHODIMP Invalidate(const REFERENCE_TIME rtInvalidate = -1);
+	STDMETHODIMP_(bool) LookupSubPic(const REFERENCE_TIME rtNow, CComPtr<ISubPic>& pSubPic);
+	STDMETHODIMP_(bool) LookupSubPic(const REFERENCE_TIME rtNow, [[maybe_unused]] const bool bAdviseBlocking, CComPtr<ISubPic>& pSubPic);
 };

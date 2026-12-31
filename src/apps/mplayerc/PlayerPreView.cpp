@@ -19,32 +19,31 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
 #include "MainFrm.h"
 #include "PlayerPreView.h"
 
-int divRoundClosest(const int n, const int d)
-{
+[[nodiscard]] constexpr int divRoundClosest(const int n, const int d) {
 	return ((n < 0 == d < 0) ? (n + d / 2) : (n - d / 2)) / d;
 }
 
 // CPrevView
 
-COLORREF CPreView::RGBFill(const t_color& c, const int i, const int k)
-{
-	const int r = c.R1 + divRoundClosest(i * (c.R2 - c.R1), k);
-	const int g = c.G1 + divRoundClosest(i * (c.G2 - c.G1), k);
-	const int b = c.B1 + divRoundClosest(i * (c.B2 - c.B1), k);
+[[nodiscard]] COLORREF CPreView::RGBFill(const t_color& c, const int i, const int k) {
+	const int r{ static_cast<int>(c.R1 + divRoundClosest(i * (c.R2 - c.R1), k)) };
+	const int g{ static_cast<int>(c.G1 + divRoundClosest(i * (c.G2 - c.G1), k)) };
+	const int b{ static_cast<int>(c.B1 + divRoundClosest(i * (c.B2 - c.B1), k)) };
 
 	return RGB(r, g, b);
 }
 
-CPreView::CPreView(CMainFrame* pMainFrame)
-	: m_pMainFrame(pMainFrame)
+CPreView::CPreView(CMainFrame* const pMainFrame)
+	: m_pMainFrame{pMainFrame}
 {
 }
 
-BOOL CPreView::SetWindowTextW(LPCWSTR lpString)
-{
+[[nodiscard]] BOOL CPreView::SetWindowTextW(const LPCWSTR lpString) {
 	m_tooltipstr = lpString;
 
 	CRect rect;
@@ -60,13 +59,11 @@ BOOL CPreView::SetWindowTextW(LPCWSTR lpString)
 	return ::SetWindowTextW(m_hWnd, lpString);
 }
 
-void CPreView::GetVideoRect(LPRECT lpRect)
-{
+void CPreView::GetVideoRect(const LPRECT lpRect) const {
 	m_view.GetClientRect(lpRect);
 }
 
-HWND CPreView::GetVideoHWND()
-{
+[[nodiscard]] HWND CPreView::GetVideoHWND() const {
 	return m_view.GetSafeHwnd();
 }
 
@@ -80,8 +77,7 @@ END_MESSAGE_MAP()
 
 // CPreView message handlers
 
-BOOL CPreView::PreCreateWindow(CREATESTRUCT& cs)
-{
+[[nodiscard]] BOOL CPreView::PreCreateWindow(CREATESTRUCT& cs) {
 	if (!CWnd::PreCreateWindow(cs)) {
 		return FALSE;
 	}
@@ -91,8 +87,7 @@ BOOL CPreView::PreCreateWindow(CREATESTRUCT& cs)
 	return TRUE;
 }
 
-int CPreView::OnCreate(LPCREATESTRUCT lpCreateStruct)
-{
+[[nodiscard]] int CPreView::OnCreate(const LPCREATESTRUCT lpCreateStruct) {
 	if (CWnd::OnCreate(lpCreateStruct) == -1) {
 		return -1;
 	}
@@ -117,65 +112,64 @@ int CPreView::OnCreate(LPCREATESTRUCT lpCreateStruct)
 	return 0;
 }
 
-void CPreView::OnPaint()
-{
+void CPreView::OnPaint() {
 	CPaintDC dc(this);
 
 	CRect rc;
 	GetClientRect(&rc);
-	const int w = rc.Width();
-	const int h = rc.Height();
+	const int w{ static_cast<int>(rc.Width()) };
+	const int h{ static_cast<int>(rc.Height()) };
 
 	CDC mdc;
 	mdc.CreateCompatibleDC(&dc);
 	CBitmap bm;
 	bm.CreateCompatibleBitmap(&dc, w, h);
-	CBitmap* pOldBm = mdc.SelectObject(&bm);
+	CBitmap* const pOldBm{ mdc.SelectObject(&bm) };
 
-	TRIVERTEX vert[2] = {
-		{ 0, 0, COLOR16(m_cr1.R1 * 256), COLOR16(m_cr1.G1 * 256), COLOR16(m_cr1.B1 * 256), 0 },
-		{ w, h, COLOR16(m_cr1.R2 * 256), COLOR16(m_cr1.G2 * 256), COLOR16(m_cr1.B2 * 256), 0 }
-	};
-	GRADIENT_RECT GradientRect = { 0 , 1 };
-	mdc.GradientFill(vert, 2, &GradientRect, 1, GRADIENT_FILL_RECT_V);
+	std::array<TRIVERTEX, 2U> vert{{
+		{ 0, 0, static_cast<COLOR16>(m_cr1.R1 * 256), static_cast<COLOR16>(m_cr1.G1 * 256), static_cast<COLOR16>(m_cr1.B1 * 256), 0 },
+		{ w, h, static_cast<COLOR16>(m_cr1.R2 * 256), static_cast<COLOR16>(m_cr1.G2 * 256), static_cast<COLOR16>(m_cr1.B2 * 256), 0 }
+	}};
+	GRADIENT_RECT GradientRect { 0 , 1 };
+	mdc.GradientFill(vert.data(), 2, &GradientRect, 1, GRADIENT_FILL_RECT_V);
 
 	int i, k;
 
-	for(i = 0, k = w; i < k; i++) {
+	for(i = 0, k = w; i < k; ++i) {
 		mdc.SetPixelV(i, 0, RGBFill(m_cr2, i, k));
 	}
 
-	for(i = rc.left + m_border, k = w - m_border; i < k; i++) {
+	for(i = rc.left + m_border, k = w - m_border; i < k; ++i) {
 		mdc.SetPixelV(i, m_caption, RGBFill(m_cr3, i, k));
 	}
 
-	for(i = rc.left + m_border, k = w - m_border; i < k; i++) {
+	for(i = rc.left + m_border, k = w - m_border; i < k; ++i) {
 		mdc.SetPixelV(i, rc.bottom - m_border - 1, RGBFill(m_cr4, i, k));
 	}
 
-	for(i = 0, k = w; i < k; i++) {
+	for(i = 0, k = w; i < k; ++i) {
 		mdc.SetPixelV(i, rc.bottom - 1, RGBFill(m_cr5, i, k));
 	}
 
-	for(i = 0, k = h - 1; i < k; i++) {
+	for(i = 0, k = h - 1; i < k; ++i) {
 		mdc.SetPixelV(0, i, RGBFill(m_cr6, i, k));
 	}
 
-	for(i = m_caption, k = h - m_border; i < k; i++) {
+	for(i = m_caption, k = h - m_border; i < k; ++i) {
 		mdc.SetPixelV(m_border, i, RGBFill(m_cr7, i, k));
 	}
 
-	for(i = m_caption, k = h - m_border; i < k; i++) {
+	for(i = m_caption, k = h - m_border; i < k; ++i) {
 		mdc.SetPixelV(rc.right - m_border - 1, i, RGBFill(m_cr8, i, k));
 	}
 
-	for(i = 0, k = h ; i < k; i++) {
+	for(i = 0, k = h ; i < k; ++i) {
 		mdc.SetPixelV(rc.right - 1, i, RGBFill(m_cr9, i, k));
 	}
 
 	// text
 	mdc.SelectObject(&m_font);
-	CRect rtext(rc.left + m_border, rc.top + 1, rc.right - m_border, rc.top + m_caption - 1);
+	CRect rtext{rc.left + m_border, rc.top + 1, rc.right - m_border, rc.top + m_caption - 1};
 	mdc.SetBkMode(TRANSPARENT);
 	mdc.SetTextColor(m_crText);
 	mdc.DrawTextW(m_tooltipstr, m_tooltipstr.GetLength(), &rtext, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
@@ -188,8 +182,7 @@ void CPreView::OnPaint()
 	mdc.DeleteDC();
 }
 
-void CPreView::OnShowWindow(BOOL bShow, UINT nStatus)
-{
+void CPreView::OnShowWindow(const BOOL bShow, const UINT nStatus) {
 	if (bShow) {
 		m_pMainFrame->SetPreviewVideoPosition();
 	}
@@ -197,25 +190,24 @@ void CPreView::OnShowWindow(BOOL bShow, UINT nStatus)
 	__super::OnShowWindow(bShow, nStatus);
 }
 
-void CPreView::SetWindowSize()
-{
-	MONITORINFO mi = { sizeof(mi) };
-	GetMonitorInfoW(MonitorFromWindow(GetParent()->GetSafeHwnd(), MONITOR_DEFAULTTONEAREST), &mi);
+void CPreView::SetWindowSize() {
+	MONITORINFO mi { sizeof(mi) };
+	::GetMonitorInfoW(::MonitorFromWindow(GetParent()->GetSafeHwnd(), MONITOR_DEFAULTTONEAREST), &mi);
 
 	CRect wr;
 	GetParent()->GetClientRect(&wr);
 
-	int w = (mi.rcWork.right - mi.rcWork.left) * m_relativeSize / 100;
+	int w{ static_cast<int>((mi.rcWork.right - mi.rcWork.left) * m_relativeSize / 100) };
 	// the preview size should not be larger than half size of the main window, but not less than 160
 	w = std::max(160, std::min(w, wr.Width() / 2));
 
-	int h = (w - ((m_border + 1) * 2)) * 9 / 16;
+	int h{ static_cast<int>((w - ((m_border + 1) * 2)) * 9 / 16) };
 	h += (m_caption + 1);
 	h += (m_border + 1);
 
 	CRect rc;
 	GetClientRect(&rc);
-	if (rc.Width() != w || rc.Height() != h) {
+	if ((rc.Width() != w) || (rc.Height() != h)) {
 		SetWindowPos(nullptr, 0, 0, w, h, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
 
 		GetClientRect(&rc);
@@ -226,21 +218,19 @@ void CPreView::SetWindowSize()
 	}
 }
 
-void CPreView::ScaleFont()
-{
+void CPreView::ScaleFont() {
 	m_font.DeleteObject();
 	m_font.CreateFontW(m_pMainFrame->ScaleY(13), 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET,
 					   OUT_RASTER_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, VARIABLE_PITCH | FF_MODERN,
 					   L"Tahoma");
 }
 
-void CPreView::SetColor()
-{
-	const COLORREF bg = GetSysColor(COLOR_BTNFACE);
-	const COLORREF light = RGB(255, 255, 255);
-	const COLORREF shadow = GetSysColor(COLOR_BTNSHADOW);
+void CPreView::SetColor() {
+	const COLORREF bg{ static_cast<COLORREF>(::GetSysColor(COLOR_BTNFACE)) };
+	const COLORREF light{ static_cast<COLORREF>(RGB(255, 255, 255)) };
+	const COLORREF shadow{ static_cast<COLORREF>(::GetSysColor(COLOR_BTNSHADOW)) };
 
-	const auto bUseDarkTheme = AfxGetAppSettings().bUseDarkTheme;
+	const auto bUseDarkTheme{ AfxGetAppSettings().bUseDarkTheme };
 
 	if (bUseDarkTheme) {
 		ThemeRGB(95, 100, 105, m_cr1.R1, m_cr1.G1, m_cr1.B1);

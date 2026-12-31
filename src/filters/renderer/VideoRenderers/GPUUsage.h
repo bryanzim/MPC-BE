@@ -27,21 +27,21 @@
 
 class CGPUUsage
 {
-	typedef int (*ADL_MAIN_CONTROL_CREATE)(ADL_MAIN_MALLOC_CALLBACK, int);
-	typedef int (*ADL_MAIN_CONTROL_DESTROY)();
-	typedef int (*ADL_ADAPTER_NUMBEROFADAPTERS_GET)(int*);
-	typedef int (*ADL_ADAPTER_ADAPTERINFO_GET)(LPAdapterInfo, int);
-	typedef int (*ADL_ADAPTER_ACTIVE_GET)(int, int*);
-	typedef int (*ADL_OVERDRIVE_CAPS)(int iAdapterIndex, int *iSupported, int *iEnabled, int *iVersion);
+	using ADL_MAIN_CONTROL_CREATE = int (*)(ADL_MAIN_MALLOC_CALLBACK, int);
+	using ADL_MAIN_CONTROL_DESTROY = int (*)();
+	using ADL_ADAPTER_NUMBEROFADAPTERS_GET = int (*)(int*);
+	using ADL_ADAPTER_ADAPTERINFO_GET = int (*)(LPAdapterInfo, int);
+	using ADL_ADAPTER_ACTIVE_GET = int (*)(int, int*);
+	using ADL_OVERDRIVE_CAPS = int (*)(int iAdapterIndex, int *iSupported, int *iEnabled, int *iVersion);
 
-	typedef int (*ADL_OVERDRIVE5_ODPARAMETERS_GET)(int iAdapterIndex,  ADLODParameters *lpOdParameters);
-	typedef int (*ADL_OVERDRIVE5_CURRENTACTIVITY_GET)(int iAdapterIndex, ADLPMActivity *lpActivity);
+	using ADL_OVERDRIVE5_ODPARAMETERS_GET = int (*)(int iAdapterIndex,  ADLODParameters *lpOdParameters);
+	using ADL_OVERDRIVE5_CURRENTACTIVITY_GET = int (*)(int iAdapterIndex, ADLPMActivity *lpActivity);
 
-	typedef int (*ADL_OVERDRIVE6_CAPABILITIES_GET)(int iAdapterIndex, ADLOD6Capabilities *lpODCapabilities);
-	typedef int (*ADL_OVERDRIVE6_CURRENTSTATUS_GET)(int iAdapterIndex, ADLOD6CurrentStatus *lpCurrentStatus);
+	using ADL_OVERDRIVE6_CAPABILITIES_GET = int (*)(int iAdapterIndex, ADLOD6Capabilities *lpODCapabilities);
+	using ADL_OVERDRIVE6_CURRENTSTATUS_GET = int (*)(int iAdapterIndex, ADLOD6CurrentStatus *lpCurrentStatus);
 
-	typedef int (*ADL2_OVERDRIVEN_CAPABILITIES_GET)(ADL_CONTEXT_HANDLE, int, ADLODNCapabilities*);
-	typedef int (*ADL2_OVERDRIVEN_PERFORMANCESTATUS_GET)(ADL_CONTEXT_HANDLE, int, ADLODNPerformanceStatus*);
+	using ADL2_OVERDRIVEN_CAPABILITIES_GET = int (*)(ADL_CONTEXT_HANDLE, int, ADLODNCapabilities*);
+	using ADL2_OVERDRIVEN_PERFORMANCESTATUS_GET = int (*)(ADL_CONTEXT_HANDLE, int, ADLODNPerformanceStatus*);
 
 	#define OK                            0
 	#define NVAPI_MAX_PHYSICAL_GPUS      64
@@ -69,15 +69,15 @@ class CGPUUsage
 		UINT clock[NVAPI_MAX_CLOCKS_PER_GPU];
 	};
 
-	typedef char NvAPI_ShortString[64];
+	using NvAPI_ShortString = char[64];
 
-	typedef int *(*NvAPI_QueryInterface_t)(unsigned int offset);
-	typedef int (*NvAPI_Initialize_t)();
-	typedef int (*NvAPI_EnumPhysicalGPUs_t)(int **handles, int *count);
-	typedef int (*NvAPI_GPU_GetUsages_t)(int *handle, gpuUsages *gpuUsages);
-	typedef int (*NvAPI_GPU_GetPStates_t)(int *handle, gpuPStates *gpuPStates);
-	typedef int (*NvAPI_GPU_GetFullName_t)(int *handle, NvAPI_ShortString gpuName);
-	typedef int (*NvAPI_GPU_GetAllClocks_t)(int *handle, gpuClocks *gpuClocks);
+	using NvAPI_QueryInterface_t = int * (*)(unsigned int offset);
+	using NvAPI_Initialize_t = int (*)();
+	using NvAPI_EnumPhysicalGPUs_t = int (*)(int **handles, int *count);
+	using NvAPI_GPU_GetUsages_t = int (*)(int *handle, gpuUsages *gpuUsages);
+	using NvAPI_GPU_GetPStates_t = int (*)(int *handle, gpuPStates *gpuPStates);
+	using NvAPI_GPU_GetFullName_t = int (*)(int *handle, NvAPI_ShortString gpuName);
+	using NvAPI_GPU_GetAllClocks_t = int (*)(int *handle, gpuClocks *gpuClocks);
 
 public:
 	enum GPUType {
@@ -89,34 +89,34 @@ public:
 	};
 
 	struct statistic {
-		BYTE gpu = 0;
-		BYTE decode = 0;
-		BYTE processing = 0;
-		UINT clock = 0;
-		UINT64 memUsageCurrent = 0;
-		UINT64 memUsageTotal = 0;
+		BYTE gpu{ 0U };
+		BYTE decode{ 0U };
+		BYTE processing{ 0U };
+		UINT clock{ 0U };
+		UINT64 memUsageCurrent{ 0U };
+		UINT64 memUsageTotal{ 0U };
 
-		bool bUseDecode = false;
-		bool bUseProcessing = false;
+		bool bUseDecode{ false };
+		bool bUseProcessing{ false };
 	};
 
-	CGPUUsage();
+	explicit CGPUUsage();
 	~CGPUUsage();
-	HRESULT Init(const CString& DeviceName, const CString& Device);
+	[[nodiscard]] HRESULT Init(const CString& DeviceName, const CString& Device);
 
 	void    GetUsage(statistic& gpu_statistic);
-	GPUType GetType() const { return m_GPUType; }
+	[[nodiscard]] constexpr GPUType GetType() const noexcept { return m_GPUType; }
 
-	bool    IsUseStatistics() const { return !gpuTimeStatistics.empty(); }
+	[[nodiscard]] bool IsUseStatistics() const   { return !gpuTimeStatistics.empty(); }
 
 private:
-	bool EnoughTimePassed();
+	[[nodiscard]] bool EnoughTimePassed();
 
-	ULONGLONG     m_LastRun   = 0;
-	volatile LONG m_lRunCount = 0;
+	ULONGLONG     m_LastRun{ 0U };
+	volatile LONG m_lRunCount{ 0 };
 
-	GPUType m_GPUType = UNKNOWN_GPU;
-	statistic m_statistic = {};
+	GPUType m_GPUType{ UNKNOWN_GPU };
+	statistic m_statistic{};
 
 	struct {
 		HMODULE                               hAtiADL;
@@ -142,21 +142,21 @@ private:
 		NvAPI_GPU_GetAllClocks_t NvAPI_GPU_GetAllClocks;
 	} NVData;
 
-	PFND3DKMT_QUERYSTATISTICS pD3DKMTQueryStatistics = nullptr;
-	PFND3DKMT_OPENADAPTERFROMHDC pD3DKMTOpenAdapterFromHdc = nullptr;
-	PFND3DKMT_CLOSEADAPTER pD3DKMTCloseAdapter = nullptr;
-	PFND3DKMT_QUERYADAPTERINFO pD3DKMTQueryAdapterInfo = nullptr;
+	PFND3DKMT_QUERYSTATISTICS pD3DKMTQueryStatistics{ nullptr };
+	PFND3DKMT_OPENADAPTERFROMHDC pD3DKMTOpenAdapterFromHdc{ nullptr };
+	PFND3DKMT_CLOSEADAPTER pD3DKMTCloseAdapter{ nullptr };
+	PFND3DKMT_QUERYADAPTERINFO pD3DKMTQueryAdapterInfo{ nullptr };
 
-	D3DKMT_HANDLE AdapterHandle = 0;
-	LUID AdapterLuid = {};
+	D3DKMT_HANDLE AdapterHandle{ 0 };
+	LUID AdapterLuid{};
 
-	ULONG nodeCount = 0;
-	bool bUseNode = false;
-	ULONG gpuNode = -1;
-	ULONG decodeNode = -1;
-	ULONG processingNode = -1;
+	ULONG nodeCount{ 0U };
+	bool bUseNode{ false };
+	ULONG gpuNode{ static_cast<ULONG>(-1) };
+	ULONG decodeNode{ static_cast<ULONG>(-1) };
+	ULONG processingNode{ static_cast<ULONG>(-1) };
 
-	HANDLE processHandle = nullptr;
+	HANDLE processHandle{ nullptr };
 
 	struct LONGLONG_DELTA {
 		LONGLONG Value;
@@ -168,7 +168,7 @@ private:
 	};
 	std::vector <gpuTimeStatistic> gpuTimeStatistics;
 
-	LONGLONG_DELTA totalRunning = {};
+	LONGLONG_DELTA totalRunning{};
 
 	void Clean();
 };

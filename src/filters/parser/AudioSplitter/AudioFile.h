@@ -20,6 +20,10 @@
 
 #pragma once
 
+#include <cstdint>
+#include <cstddef>
+
+
 #include "../BaseSplitter/BaseSplitter.h"
 #include "DSUtil/ApeTag.h"
 #include "DSUtil/ID3Tag.h"
@@ -31,48 +35,48 @@
 class CAudioFile
 {
 protected:
-	CBaseSplitterFile* m_pFile = nullptr;
+	CBaseSplitterFile* m_pFile{ nullptr };
 
-	__int64 m_startpos = 0;
-	__int64 m_endpos = 0;
+	__int64 m_startpos{ 0 };
+	__int64 m_endpos{ 0 };
 
-	int   m_samplerate = 0;
-	int   m_bitdepth = 0;
-	int   m_channels = 0;
-	DWORD m_layout = 0;
+	int   m_samplerate{ 0 };
+	int   m_bitdepth{ 0 };
+	int   m_channels{ 0 };
+	DWORD m_layout{ 0U };
 
-	int   m_block_align = 0;
-	int   m_block_align_samples = 1;
+	int   m_block_align{ 0 };
+	int   m_block_align_samples{ 1 };
 
-	GUID  m_subtype = GUID_NULL;
-	WORD  m_wFormatTag = 0;
+	GUID  m_subtype{ GUID_NULL };
+	WORD  m_wFormatTag{ 0U };
 
-	REFERENCE_TIME m_rtduration = 0;
+	REFERENCE_TIME m_rtduration{ 0 };
 
 	CSimpleBlock<BYTE> m_extradata;
 
-	DWORD m_nAvgBytesPerSec = 0;
+	DWORD m_nAvgBytesPerSec{ 0U };
 
 	std::unique_ptr<CAPETag> m_pAPETag;
 	std::unique_ptr<CID3Tag> m_pID3Tag;
 
 public:
-	CAudioFile() = default;
+	explicit CAudioFile() = default;
 	virtual ~CAudioFile();
 
-	static CAudioFile* CreateFilter(CBaseSplitterFile* pFile);
+	[[nodiscard]] static CAudioFile* CreateFilter(CBaseSplitterFile* const pFile);
 
-	__int64 GetStartPos() const { return m_startpos; }
-	__int64 GetEndPos() const { return m_endpos; }
-	REFERENCE_TIME GetDuration() const { return m_rtduration;}
-	virtual bool SetMediaType(CMediaType& mt);
-	virtual void SetProperties(IBaseFilter* pBF);
+	[[nodiscard]] constexpr __int64 GetStartPos() const noexcept { return m_startpos; }
+	[[nodiscard]] constexpr __int64 GetEndPos() const noexcept { return m_endpos; }
+	[[nodiscard]] constexpr REFERENCE_TIME GetDuration() const noexcept { return m_rtduration; }
+	[[nodiscard]] virtual bool SetMediaType(CMediaType& mt);
+	virtual void SetProperties(IBaseFilter* const pBF);
 
-	virtual HRESULT Open(CBaseSplitterFile* pFile, const int headerpos) PURE;
-	virtual REFERENCE_TIME Seek(REFERENCE_TIME rt) PURE;
-	virtual int GetAudioFrame(CPacket* packet, REFERENCE_TIME rtStart) PURE;
+	virtual HRESULT Open(CBaseSplitterFile* const pFile, const int headerpos) PURE;
+	virtual REFERENCE_TIME Seek(const REFERENCE_TIME rt) PURE;
+	virtual int GetAudioFrame(CPacket* const packet, const REFERENCE_TIME rtStart) PURE;
 	virtual LPCWSTR GetName() const PURE;
 
-	bool ReadApeTag(size_t& size);
-	bool ReadID3Tag(const int64_t size);
+	[[nodiscard]] bool ReadApeTag(std::size_t& size);
+	[[nodiscard]] bool ReadID3Tag(const std::int64_t size);
 };

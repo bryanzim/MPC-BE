@@ -26,67 +26,64 @@
 
 namespace
 {
-    typedef enum MONITOR_DPI_TYPE {
+    enum MONITOR_DPI_TYPE {
         MDT_EFFECTIVE_DPI = 0,
         MDT_ANGULAR_DPI = 1,
         MDT_RAW_DPI = 2,
         MDT_DEFAULT = MDT_EFFECTIVE_DPI
-    } MONITOR_DPI_TYPE;
+    };
 
-    typedef HRESULT (WINAPI *tpGetDpiForMonitor)(HMONITOR hmonitor, MONITOR_DPI_TYPE dpiType, UINT* dpiX, UINT* dpiY);
-    typedef int (WINAPI *tpGetSystemMetricsForDpi)(int nIndex, UINT dpi);
+    using tpGetDpiForMonitor = HRESULT (WINAPI *)(HMONITOR hmonitor, MONITOR_DPI_TYPE dpiType, UINT* dpiX, UINT* dpiY);
+    using tpGetSystemMetricsForDpi = int (WINAPI *)(int nIndex, UINT dpi);
 }
 
 // Definition: relative pixel = 1 pixel at 96 DPI and scaled based on actual DPI.
 class CDPI
 {
 private:
-    int m_dpiX  = 96;
-    int m_dpiY  = 96;
-    int m_sdpiX = 96;
-    int m_sdpiY = 96;
+    int m_dpiX{ 96 };
+    int m_dpiY{ 96 };
+    int m_sdpiX{ 96 };
+    int m_sdpiY{ 96 };
 
 private:
-    void Init()
-    {
-        HDC hdc = GetDC(nullptr);
+    void Init() {
+        const HDC hdc{ ::GetDC(nullptr) };
         if (hdc) {
-            m_dpiX = m_sdpiX = GetDeviceCaps(hdc, LOGPIXELSX);
-            m_dpiY = m_sdpiY = GetDeviceCaps(hdc, LOGPIXELSY);
-            ReleaseDC(nullptr, hdc);
+            m_dpiX = m_sdpiX = ::GetDeviceCaps(hdc, LOGPIXELSX);
+            m_dpiY = m_sdpiY = ::GetDeviceCaps(hdc, LOGPIXELSY);
+            ::ReleaseDC(nullptr, hdc);
         }
     }
 
 public:
-    CDPI() { Init(); }
+    explicit CDPI() { Init(); }
 
     // Get screen DPI.
-    int GetDPIX() const { return m_dpiX; }
-    int GetDPIY() const { return m_dpiY; }
+    [[nodiscard]] constexpr int GetDPIX() const noexcept { return m_dpiX; }
+    [[nodiscard]] constexpr int GetDPIY() const noexcept { return m_dpiY; }
 
-    int GetDPIScalePercent() const { return 100 * m_dpiX / 96; }
+    [[nodiscard]] constexpr int GetDPIScalePercent() const noexcept { return 100 * m_dpiX / 96; }
 
     // Convert between raw pixels and relative pixels.
-    inline int ScaleX(int x) const { return MulDiv(x, m_dpiX, 96); }
-    inline int ScaleY(int y) const { return MulDiv(y, m_dpiY, 96); }
-    inline int ScaleFloorX(int x) const { return x * m_dpiX / 96; }
-    inline int ScaleFloorY(int y) const { return y * m_dpiY / 96; }
+    [[nodiscard]] inline int ScaleX(const int x) const noexcept { return ::MulDiv(x, m_dpiX, 96); }
+    [[nodiscard]] inline int ScaleY(const int y) const noexcept { return ::MulDiv(y, m_dpiY, 96); }
+    [[nodiscard]] constexpr inline int ScaleFloorX(const int x) const   noexcept { return x * m_dpiX / 96; }
+    [[nodiscard]] constexpr inline int ScaleFloorY(const int y) const   noexcept { return y * m_dpiY / 96; }
 
-	inline int TransposeXtoY(int x) const { return MulDiv(x, m_dpiY, m_dpiX); }
-	inline int TransposeYtoX(int y) const { return MulDiv(y, m_dpiX, m_dpiY); }
+	[[nodiscard]] inline int TransposeXtoY(const int x) const noexcept { return ::MulDiv(x, m_dpiY, m_dpiX); }
+	[[nodiscard]] inline int TransposeYtoX(const int y) const noexcept { return ::MulDiv(y, m_dpiX, m_dpiY); }
 
-    inline int ScaleSystemToMonitorX(int x) const { return MulDiv(x, m_dpiX, m_sdpiX); }
-    inline int ScaleSystemToMonitorY(int y) const { return MulDiv(y, m_dpiY, m_sdpiY); }
+    [[nodiscard]] inline int ScaleSystemToMonitorX(const int x) const noexcept { return ::MulDiv(x, m_dpiX, m_sdpiX); }
+    [[nodiscard]] inline int ScaleSystemToMonitorY(const int y) const noexcept { return ::MulDiv(y, m_dpiY, m_sdpiY); }
 
-    inline void ScaleSize(__inout SIZE* pSize)
-    {
+    inline void ScaleSize(__inout SIZE* const pSize) const {
         pSize->cx = ScaleX(pSize->cx);
         pSize->cy = ScaleY(pSize->cy);
     }
 
     // Scale rectangle from raw pixels to relative pixels.
-    inline void ScaleRect(__inout RECT *pRect)
-    {
+    inline void ScaleRect(__inout RECT * const pRect) const {
         pRect->left   = ScaleX(pRect->left);
         pRect->right  = ScaleX(pRect->right);
         pRect->top    = ScaleY(pRect->top);
@@ -94,10 +91,9 @@ public:
     }
 
     // Convert a point size (1/72 of an inch) to raw pixels.
-    inline int PointsToPixels(int pt) const { return MulDiv(pt, m_dpiY, 72); }
+    [[nodiscard]] inline int PointsToPixels(const int pt) const noexcept { return ::MulDiv(pt, m_dpiY, 72); }
 
-    int GetSystemMetricsDPI(int nIndex)
-    {
+    [[nodiscard]] int GetSystemMetricsDPI(const int nIndex) const {
         /*
         if (SysVersion::IsWin10orLater()) {
             static tpGetSystemMetricsForDpi pGetSystemMetricsForDpi = (tpGetSystemMetricsForDpi)GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetSystemMetricsForDpi");
@@ -110,15 +106,15 @@ public:
         return ScaleSystemToMonitorX(::GetSystemMetrics(nIndex));
     }
 
-    void UseCurentMonitorDPI(HWND hWindow)
-    {
+    void UseCurentMonitorDPI(const HWND hWindow) {
         if (SysVersion::IsWin8orLater()) {
-            static HMODULE hShcore = LoadLibraryW(L"Shcore.dll");
+            static const HMODULE hShcore{ ::LoadLibraryW(L"Shcore.dll") };
             if (hShcore) {
-                static tpGetDpiForMonitor pGetDpiForMonitor = (tpGetDpiForMonitor)GetProcAddress(hShcore, "GetDpiForMonitor");
+                static const tpGetDpiForMonitor pGetDpiForMonitor{ reinterpret_cast<tpGetDpiForMonitor>(::GetProcAddress(hShcore, "GetDpiForMonitor")) };
                 if (pGetDpiForMonitor) {
-                    UINT dpix, dpiy;
-                    if (S_OK == pGetDpiForMonitor(MonitorFromWindow(hWindow, MONITOR_DEFAULTTONEAREST), MDT_EFFECTIVE_DPI, &dpix, &dpiy)) {
+                    UINT dpix{ 0U };
+                    UINT dpiy{ 0U };
+                    if (S_OK == pGetDpiForMonitor(::MonitorFromWindow(hWindow, MONITOR_DEFAULTTONEAREST), MDT_EFFECTIVE_DPI, &dpix, &dpiy)) {
                         m_dpiX = dpix;
                         m_dpiY = dpiy;
                     }
@@ -128,8 +124,7 @@ public:
     }
 
 protected:
-    void OverrideDPI(int dpix, int dpiy)
-    {
+    void OverrideDPI(const int dpix, const int dpiy) {
         m_dpiX = dpix;
         m_dpiY = dpiy;
     }

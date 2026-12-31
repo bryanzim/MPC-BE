@@ -19,14 +19,15 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
 #include "vkCodes.h"
 
-LPCWSTR GetKeyName(UINT vkCode)
-{
+[[nodiscard]] LPCWSTR GetKeyName(const UINT vkCode) {
 	ASSERT(vkCode < 256);
-	vkCode &= 0xff;
+	const UINT key{ vkCode & 0xffU };
 
-	static LPCWSTR s_pszKeys[256] = {
+	static const std::array<LPCWSTR, 256U> s_pszKeys{
 		L"Unused",
 		L"Left mouse button",
 		L"Right mouse button",
@@ -285,10 +286,10 @@ LPCWSTR GetKeyName(UINT vkCode)
 		L"Unknown"
 	};
 
-	return(s_pszKeys[vkCode]);
+	return(s_pszKeys[key]);
 }
 
-BOOL HotkeyToString(UINT vkCode, UINT fModifiers, CString& s) {
+[[nodiscard]] BOOL HotkeyToString(const UINT vkCode, const UINT fModifiers, CString& s) {
 
 	s.Empty();
 
@@ -311,8 +312,7 @@ BOOL HotkeyToString(UINT vkCode, UINT fModifiers, CString& s) {
 	return(!s.IsEmpty());
 }
 
-BOOL HotkeyModToString(UINT vkCode, BYTE fModifiers, CString& s)
-{
+[[nodiscard]] BOOL HotkeyModToString(const UINT vkCode, const BYTE fModifiers, CString& s) {
 	s.Empty();
 
 	if (fModifiers & FCONTROL) {
@@ -334,7 +334,6 @@ BOOL HotkeyModToString(UINT vkCode, BYTE fModifiers, CString& s)
 	return(!s.IsEmpty());
 }
 
-BOOL HotkeyToString(DWORD dwHk, CString& s)
-{
+[[nodiscard]] BOOL HotkeyToString(const DWORD dwHk, CString& s) {
 	return(HotkeyToString(LOBYTE(LOWORD(dwHk)), HIBYTE(LOWORD(dwHk)), s));
 }

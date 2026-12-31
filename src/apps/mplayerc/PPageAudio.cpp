@@ -20,6 +20,8 @@
  */
 
 #include "stdafx.h"
+#include <cstddef>
+
 #include "filters/renderer/MpcAudioRenderer/MpcAudioRenderer.h"
 #include "ComPropertySheet.h"
 #include "PPageAudio.h"
@@ -30,7 +32,7 @@
 
 IMPLEMENT_DYNAMIC(CPPageAudio, CPPageBase)
 CPPageAudio::CPPageAudio()
-	: CPPageBase(CPPageAudio::IDD, CPPageAudio::IDD)
+	: CPPageBase{CPPageAudio::IDD, CPPageAudio::IDD}
 {
 }
 
@@ -38,8 +40,7 @@ CPPageAudio::~CPPageAudio()
 {
 }
 
-void CPPageAudio::DoDataExchange(CDataExchange* pDX)
-{
+void CPPageAudio::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 
 	DDX_Control(pDX, IDC_AUDRND_COMBO, m_iAudioRendererCtrl);
@@ -57,9 +58,8 @@ void CPPageAudio::DoDataExchange(CDataExchange* pDX)
 	DDX_Check(pDX, IDC_CHECK3, m_fPrioritizeExternalAudio);
 }
 
-BOOL CPPageAudio::PreTranslateMessage(MSG* pMsg)
-{
-	if (pMsg->message == WM_KEYDOWN && (pMsg->wParam == 'C' || pMsg->wParam == 'c') && GetKeyState(VK_CONTROL) < 0) {
+[[nodiscard]] BOOL CPPageAudio::PreTranslateMessage(MSG* const pMsg){
+	if ((pMsg->message == WM_KEYDOWN) && ((pMsg->wParam == 'C') || (pMsg->wParam == 'c')) && (::GetKeyState(VK_CONTROL) < 0)) {
 		if (pMsg->hwnd == m_iAudioRendererCtrl.m_hWnd) {
 			CStringW text;
 			m_iAudioRendererCtrl.GetWindowText(text);
@@ -83,13 +83,12 @@ END_MESSAGE_MAP()
 
 // CPPageAudio message handlers
 
-BOOL CPPageAudio::OnInitDialog()
-{
+[[nodiscard]] BOOL CPPageAudio::OnInitDialog() {
 	__super::OnInitDialog();
 
 	SetCursor(m_hWnd, IDC_AUDRND_COMBO, IDC_HAND);
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 	CString str;
 
 	m_iAudioRendererCtrl.SetRedraw(FALSE);
@@ -102,7 +101,7 @@ BOOL CPPageAudio::OnInitDialog()
 	// other DirectSound devices
 	BeginEnumSysDev(CLSID_AudioRendererCategory, pMoniker) {
 		CComPtr<IPropertyBag> pPB;
-		if (SUCCEEDED(pMoniker->BindToStorage(0, 0, IID_IPropertyBag, (void**)&pPB))) {
+		if (SUCCEEDED(pMoniker->BindToStorage(0, 0, IID_IPropertyBag, reinterpret_cast<void**>(const_cast<void*>(static_cast<const void*>(&pPB)))))) {
 			CComVariant var;
 			// skip WaveOut
 			if (pPB->Read(CComBSTR(L"WaveOutId"), &var, nullptr) == S_OK) {
@@ -112,14 +111,14 @@ BOOL CPPageAudio::OnInitDialog()
 			audioDeviceInfo_t audioDevice;
 
 			var.Clear();
-			if (pPB->Read(CComBSTR(L"CLSID"), &var, nullptr) == S_OK && var.vt == VT_BSTR) {
+			if ((pPB->Read(CComBSTR(L"CLSID"), &var, nullptr) == S_OK) && (var.vt == VT_BSTR)) {
 				audioDevice.clsid = GUIDFromCString(var.bstrVal);
 			} else {
 				continue;
 			}
 
 			var.Clear();
-			if (pPB->Read(CComBSTR(L"DSGuid"), &var, nullptr) == S_OK && var.vt == VT_BSTR) {
+			if ((pPB->Read(CComBSTR(L"DSGuid"), &var, nullptr) == S_OK) && (var.vt == VT_BSTR)) {
 				if (CString(var.bstrVal) == "{00000000-0000-0000-0000-000000000000}") {
 					// skip Default DirectSound Device
 					continue;
@@ -128,7 +127,7 @@ BOOL CPPageAudio::OnInitDialog()
 			}
 
 			var.Clear();
-			if (pPB->Read(CComBSTR(L"FriendlyName"), &var, nullptr) == S_OK && var.vt == VT_BSTR) {
+			if ((pPB->Read(CComBSTR(L"FriendlyName"), &var, nullptr) == S_OK) && (var.vt == VT_BSTR)) {
 				audioDevice.friendlyName = var.bstrVal;
 				if (audioDevice.clsid == CLSID_MpcAudioRenderer) {
 					audioDevice.friendlyName.AppendFormat(L" (%s)", ResStr(IDS_EXTERNAL));
@@ -137,12 +136,12 @@ BOOL CPPageAudio::OnInitDialog()
 				continue;
 			}
 
-			LPOLESTR olestr = nullptr;
+			LPOLESTR olestr{ nullptr };
 			if (FAILED(pMoniker->GetDisplayName(0, 0, &olestr))) {
 				continue;
 			}
 			audioDevice.displayName = olestr;
-			CoTaskMemFree(olestr);
+			::CoTaskMemFree(olestr);
 
 			m_audioDevices.emplace_back(audioDevice);
 		}
@@ -153,7 +152,7 @@ BOOL CPPageAudio::OnInitDialog()
 	m_audioDevices.emplace_back(audioDeviceInfo_t{ AUDRNDT_NULL_UNCOMP, CLSID_NullUAudioRenderer, GUID_NULL, AUDRNDT_NULL_UNCOMP });
 
 	m_iAudioRenderer = 0;
-	for (size_t idx = 0; idx < m_audioDevices.size(); idx++) {
+	for (std::size_t idx{ 0U }; idx < m_audioDevices.size(); ++idx) {
 		if (s.strAudioRendererDisplayName == m_audioDevices[idx].displayName) {
 			m_iAudioRenderer = idx;
 			break;
@@ -161,7 +160,7 @@ BOOL CPPageAudio::OnInitDialog()
 	}
 
 	m_iSecAudioRenderer = (m_iAudioRenderer == 0) ? 1 : 0;
-	for (size_t idx = 0; idx < m_audioDevices.size(); idx++) {
+	for (std::size_t idx{ 0U }; idx < m_audioDevices.size(); ++idx) {
 		if (s.strAudioRendererDisplayName2 == m_audioDevices[idx].displayName) {
 			if (idx != m_iAudioRenderer) {
 				m_iSecAudioRenderer = idx;
@@ -171,8 +170,8 @@ BOOL CPPageAudio::OnInitDialog()
 	}
 
 	DLog(L"Audio devices:");
-	for (size_t i = 0; i < m_audioDevices.size(); i++) {
-		const auto& audioDevice = m_audioDevices[i];
+	for (std::size_t i{ 0U }; i < m_audioDevices.size(); ++i) {
+		const auto& audioDevice{ m_audioDevices[i] };
 		DLog(L"%s, %s, %s, %s", CStringFromGUID(audioDevice.clsid), CStringFromGUID(audioDevice.dsGuid), audioDevice.displayName, audioDevice.friendlyName);
 
 		m_iAudioRendererCtrl.AddString(audioDevice.friendlyName);
@@ -218,14 +217,13 @@ BOOL CPPageAudio::OnInitDialog()
 	return TRUE;
 }
 
-BOOL CPPageAudio::OnApply()
-{
+[[nodiscard]] BOOL CPPageAudio::OnApply() {
 	UpdateData();
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	m_iAudioRenderer = m_iAudioRendererCtrl.GetCurSel();
-	m_iSecAudioRenderer = (int)GetCurItemData(m_iSecAudioRendererCtrl);
+	m_iSecAudioRenderer = static_cast<int>(GetCurItemData(m_iSecAudioRendererCtrl));
 
 	s.strAudioRendererDisplayName  = m_audioDevices[m_iAudioRenderer].displayName;
 	s.strAudioRendererDisplayName2 = m_audioDevices[m_iSecAudioRenderer].displayName;
@@ -241,8 +239,7 @@ BOOL CPPageAudio::OnApply()
 	return __super::OnApply();
 }
 
-void CPPageAudio::OnHScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar)
-{
+void CPPageAudio::OnHScroll(const UINT nSBCode, const UINT nPos, CScrollBar* const pScrollBar){
 	if (*pScrollBar == m_volumectrl) {
 		UpdateData();
 		AfxGetMainFrame()->m_wndToolBar.Volume = m_nVolume;
@@ -257,23 +254,23 @@ void CPPageAudio::OnHScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar)
 	__super::OnHScroll(nSBCode, nPos, pScrollBar);
 }
 
-void CPPageAudio::ShowPPage(CUnknown* (WINAPI * CreateInstance)(LPUNKNOWN lpunk, HRESULT* phr))
+void CPPageAudio::ShowPPage(CUnknown* (WINAPI * const CreateInstance)(LPUNKNOWN lpunk, HRESULT* phr))
 {
 	if (!CreateInstance) {
 		return;
 	}
 
 	HRESULT hr;
-	CUnknown* pObj = CreateInstance(nullptr, &hr);
+	CUnknown* const pObj{ CreateInstance(nullptr, &hr) };
 
 	if (!pObj) {
 		return;
 	}
 
-	CComPtr<IUnknown> pUnk = (IUnknown*)(INonDelegatingUnknown*)pObj;
+	const CComPtr<IUnknown> pUnk{ reinterpret_cast<IUnknown*>(const_cast<void*>(static_cast<const void*>(reinterpret_cast<INonDelegatingUnknown*>(const_cast<void*>(static_cast<const void*>(pObj)))))) };
 
 	if (SUCCEEDED(hr)) {
-		if (CComQIPtr<ISpecifyPropertyPages> pSPP = pUnk.p) {
+		if (CComQIPtr<ISpecifyPropertyPages> pSPP{ pUnk.p }) {
 			CComPropertySheet ps(ResStr(IDS_PROPSHEET_PROPERTIES), this);
 			ps.AddPages(pSPP);
 			ps.DoModal();
@@ -281,31 +278,30 @@ void CPPageAudio::ShowPPage(CUnknown* (WINAPI * CreateInstance)(LPUNKNOWN lpunk,
 	}
 }
 
-void CPPageAudio::OnAudioRendererChange()
-{
+void CPPageAudio::OnAudioRendererChange() {
 	UpdateData();
 
 	m_iAudioRenderer = m_iAudioRendererCtrl.GetCurSel();
 
-	BOOL flag = FALSE;
-	auto& displayName = m_audioDevices[m_iAudioRenderer].displayName;
+	BOOL flag{ static_cast<BOOL>(FALSE) };
+	auto& displayName{ m_audioDevices[m_iAudioRenderer].displayName };
 	if (displayName == AUDRNDT_MPC) {
 		flag = TRUE;
 	} else {
 		BeginEnumSysDev(CLSID_AudioRendererCategory, pMoniker) {
-			LPOLESTR olestr = nullptr;
+			LPOLESTR olestr{ nullptr };
 			if (FAILED(pMoniker->GetDisplayName(0, 0, &olestr))) {
 				continue;
 			}
 
-			CStringW str(olestr);
-			CoTaskMemFree(olestr);
+			const CStringW str{olestr};
+			::CoTaskMemFree(olestr);
 
 			if (str == m_audioDevices[m_iAudioRenderer].displayName) {
 				CComPtr<IBaseFilter> pBF;
-				HRESULT hr = pMoniker->BindToObject(nullptr, nullptr, IID_PPV_ARGS(&pBF));
+				const HRESULT hr{ static_cast<HRESULT>(pMoniker->BindToObject(nullptr, nullptr, IID_PPV_ARGS(&pBF))) };
 				if (SUCCEEDED(hr)) {
-					if (CComQIPtr<ISpecifyPropertyPages> pSPP = pBF.p) {
+					if (CComQIPtr<ISpecifyPropertyPages> pSPP{ pBF.p }) {
 						flag = TRUE;
 						break;
 					}
@@ -324,8 +320,8 @@ void CPPageAudio::OnAudioRendererChange()
 		m_iSecAudioRenderer = (m_iAudioRenderer == 0) ? 1 : 0;
 	}
 
-	for (size_t i = 0; i < m_audioDevices.size(); i++) {
-		const auto& audioDevice = m_audioDevices[i];
+	for (std::size_t i{ 0U }; i < m_audioDevices.size(); ++i) {
+		const auto& audioDevice{ m_audioDevices[i] };
 		if (i != m_iAudioRenderer) {
 			AddStringData(m_iSecAudioRendererCtrl, audioDevice.friendlyName, i);
 		}
@@ -336,27 +332,26 @@ void CPPageAudio::OnAudioRendererChange()
 	SetModified();
 }
 
-void CPPageAudio::OnAudioRenderPropClick()
-{
-	auto& displayName = m_audioDevices[m_iAudioRenderer].displayName;
+void CPPageAudio::OnAudioRenderPropClick() {
+	auto& displayName{ m_audioDevices[m_iAudioRenderer].displayName };
 
 	if (displayName == AUDRNDT_MPC) {
 		ShowPPage(CreateInstance<CMpcAudioRenderer>);
 	} else {
 		BeginEnumSysDev(CLSID_AudioRendererCategory, pMoniker) {
-			LPOLESTR olestr = nullptr;
+			LPOLESTR olestr{ nullptr };
 			if (FAILED(pMoniker->GetDisplayName(0, 0, &olestr))) {
 				continue;
 			}
 
-			CStringW str(olestr);
-			CoTaskMemFree(olestr);
+			const CStringW str{olestr};
+			::CoTaskMemFree(olestr);
 
 			if (str == displayName) {
 				CComPtr<IBaseFilter> pBF;
-				HRESULT hr = pMoniker->BindToObject(nullptr, nullptr, IID_PPV_ARGS(&pBF));
+				const HRESULT hr{ static_cast<HRESULT>(pMoniker->BindToObject(nullptr, nullptr, IID_PPV_ARGS(&pBF))) };
 				if (SUCCEEDED(hr)) {
-					if (CComQIPtr<ISpecifyPropertyPages> pSPP = pBF.p) {
+					if (CComQIPtr<ISpecifyPropertyPages> pSPP{ pBF.p }) {
 						CComPropertySheet ps(ResStr(IDS_PROPSHEET_PROPERTIES), this);
 						ps.AddPages(pSPP);
 						ps.DoModal();
@@ -369,15 +364,13 @@ void CPPageAudio::OnAudioRenderPropClick()
 	}
 }
 
-void CPPageAudio::OnDualAudioOutputCheck()
-{
+void CPPageAudio::OnDualAudioOutputCheck() {
 	m_iSecAudioRendererCtrl.EnableWindow(!!m_DualAudioOutput.GetCheck());
 
 	SetModified();
 }
 
-void CPPageAudio::OnBalanceTextDblClk()
-{
+void CPPageAudio::OnBalanceTextDblClk() {
 	// double click on text "Balance" resets the balance to zero
 	m_nBalance = 0;
 	m_balancectrl.SetPos(m_nBalance);
@@ -387,9 +380,8 @@ void CPPageAudio::OnBalanceTextDblClk()
 	SetModified();
 }
 
-void CPPageAudio::OnBnClickedResetAudioPaths()
-{
-	CAppSettings& s = AfxGetAppSettings();
+void CPPageAudio::OnBnClickedResetAudioPaths() {
+	[[maybe_unused]] CAppSettings& s{ AfxGetAppSettings() };
 
 	m_sAudioPaths = DEFAULT_AUDIO_PATHS;
 	m_sAudioPaths.Append(ResStr(IDS_ADDITIONAL_AUDIO_PATHS));
@@ -399,9 +391,8 @@ void CPPageAudio::OnBnClickedResetAudioPaths()
 	SetModified();
 }
 
-void CPPageAudio::OnCancel()
-{
-	CAppSettings& s = AfxGetAppSettings();
+void CPPageAudio::OnCancel() {
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	if (m_nVolume != m_oldVolume) {
 		AfxGetMainFrame()->m_wndToolBar.Volume = m_oldVolume;    //not very nice solution
@@ -414,14 +405,13 @@ void CPPageAudio::OnCancel()
 	__super::OnCancel();
 }
 
-BOOL CPPageAudio::OnToolTipNotify(UINT id, NMHDR* pNMHDR, LRESULT* pResult)
-{
-	TOOLTIPTEXTW* pTTT = (TOOLTIPTEXTW*)pNMHDR;
+[[nodiscard]] BOOL CPPageAudio::OnToolTipNotify([[maybe_unused]] const UINT id, NMHDR* const pNMHDR, LRESULT* const pResult){
+	TOOLTIPTEXTW* const pTTT{ reinterpret_cast<TOOLTIPTEXTW*>(const_cast<void*>(static_cast<const void*>(pNMHDR))) };
 
-	UINT_PTR nID = pNMHDR->idFrom;
+	UINT_PTR nID{ pNMHDR->idFrom };
 
 	if (pTTT->uFlags & TTF_IDISHWND) {
-		nID = ::GetDlgCtrlID((HWND)nID);
+		nID = ::GetDlgCtrlID(reinterpret_cast<HWND>(nID));
 	}
 
 	if (nID == 0) {
@@ -448,7 +438,7 @@ BOOL CPPageAudio::OnToolTipNotify(UINT id, NMHDR* pNMHDR, LRESULT* pResult)
 		return FALSE;
 	}
 
-	pTTT->lpszText = (LPWSTR)(LPCWSTR)strTipText;
+	pTTT->lpszText = const_cast<LPWSTR>(static_cast<LPCWSTR>(strTipText));
 
 	*pResult = 0;
 

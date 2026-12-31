@@ -19,6 +19,12 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cstdint>
+#include <cstddef>
+
 #include <fcntl.h>
 #include <io.h>
 #include <iostream>
@@ -42,8 +48,7 @@ CLiveStream::~CLiveStream()
 	Clear();
 }
 
-void CLiveStream::Clear()
-{
+void CLiveStream::Clear() {
 	if (CAMThread::ThreadExists()) {
 		CAMThread::CallWorker(CMD::CMD_EXIT);
 		CAMThread::Close();
@@ -55,20 +60,20 @@ void CLiveStream::Clear()
 		}
 
 		if (m_UdpSocket != INVALID_SOCKET) {
-			closesocket(m_UdpSocket);
+			::closesocket(m_UdpSocket);
 			m_UdpSocket = INVALID_SOCKET;
 		}
 
-		WSACleanup();
+		::WSACleanup();
 	} else if (m_protocol == protocol::PR_HLS) {
 		m_HTTPAsync.Close();
 		m_hlsData.Segments.clear();
 		m_hlsData.DiscontinuitySegments.clear();
-		m_hlsData.SequenceNumber = {};
-		m_hlsData.PlaylistDuration = {};
-		m_hlsData.bInit = {};
+		m_hlsData.SequenceNumber = std::remove_reference_t<decltype(m_hlsData.SequenceNumber)>{};
+		m_hlsData.PlaylistDuration = std::remove_reference_t<decltype(m_hlsData.PlaylistDuration)>{};
+		m_hlsData.bInit = std::remove_reference_t<decltype(m_hlsData.bInit)>{};
 
-		m_hlsData.SegmentPos = m_hlsData.SegmentSize = {};
+		m_hlsData.SegmentPos = m_hlsData.SegmentSize = std::remove_reference_t<decltype(m_hlsData.SegmentSize)>{};
 	}
 
 	m_HTTPAsync.Close();
@@ -79,30 +84,30 @@ void CLiveStream::Clear()
 	m_SizeComplete = 0;
 }
 
-void CLiveStream::Append(const BYTE* buff, UINT len)
-{
+void CLiveStream::Append(const BYTE* const buff, const UINT len){
 	CAutoLock cPacketLock(&m_csPacketsLock);
 
 	m_packets.emplace_back(buff, m_len, len);
 	m_len += len;
 
-	if (m_SizeComplete && m_len >= m_SizeComplete) {
+	if (m_SizeComplete && (m_len >= m_SizeComplete)) {
 		m_EventComplete.Set();
 	}
 }
 
-HRESULT CLiveStream::HTTPRead(PBYTE pBuffer, DWORD dwSizeToRead, DWORD& dwSizeRead, DWORD dwTimeOut/* = INFINITE*/)
+HRESULT CLiveStream::HTTPRead(const PBYTE pBuffer, const DWORD dwSizeToRead, DWORD& dwSizeRead, const DWORD dwTimeOut/* = INFINITE*/)
 {
+	DWORD sizeToRead{ dwSizeToRead };
 	if (m_protocol == protocol::PR_HTTP) {
 		if (m_icydata.metaint == 0) {
-			return m_HTTPAsync.Read(pBuffer, dwSizeToRead, dwSizeRead, dwTimeOut);
+			return m_HTTPAsync.Read(pBuffer, sizeToRead, dwSizeRead, dwTimeOut);
 		}
 
-		if (m_nBytesRead + dwSizeToRead > m_icydata.metaint) {
-			dwSizeToRead = m_icydata.metaint - m_nBytesRead;
+		if (m_nBytesRead + sizeToRead > m_icydata.metaint) {
+			sizeToRead = m_icydata.metaint - m_nBytesRead;
 		}
 
-		HRESULT hr = m_HTTPAsync.Read(pBuffer, dwSizeToRead, dwSizeRead, dwTimeOut);
+		const HRESULT hr{ static_cast<HRESULT>(m_HTTPAsync.Read(pBuffer, sizeToRead, dwSizeRead, dwTimeOut)) };
 		if (FAILED(hr)) {
 			return hr;
 		}
@@ -110,22 +115,23 @@ HRESULT CLiveStream::HTTPRead(PBYTE pBuffer, DWORD dwSizeToRead, DWORD& dwSizeRe
 		if ((m_nBytesRead += dwSizeRead) == m_icydata.metaint) {
 			m_nBytesRead = 0;
 
-			static BYTE buff[255 * 16], b = 0;
-			ZeroMemory(buff, sizeof(buff));
+			static std::array<BYTE, 255U * 16U> buff{};
+			BYTE b{ 0U };
+			buff.fill(0);
 
-			DWORD _dwSizeRead = 0;
-			if (S_OK == m_HTTPAsync.Read(&b, 1, _dwSizeRead, dwTimeOut) && _dwSizeRead == 1 && b) {
-				if (S_OK == m_HTTPAsync.Read(buff, b * 16, _dwSizeRead, dwTimeOut) && _dwSizeRead == b * 16) {
-					int len = decode_html_entities_utf8((char*)buff, nullptr);
+			DWORD _dwSizeRead{ 0U };
+			if ((S_OK == m_HTTPAsync.Read(&b, 1, _dwSizeRead, dwTimeOut)) && (_dwSizeRead == 1) && b) {
+				if ((S_OK == m_HTTPAsync.Read(buff.data(), b * 16, _dwSizeRead, dwTimeOut)) && (_dwSizeRead == b * 16)) {
+					[[maybe_unused]] const int len{ static_cast<int>(decode_html_entities_utf8(reinterpret_cast<char*>(const_cast<void*>(static_cast<const void*>(buff.data()))), nullptr)) };
 
-					CStringW str = UTF8orLocalToWStr((LPCSTR)buff);
+					const CStringW str{ UTF8orLocalToWStr(reinterpret_cast<LPCSTR>(const_cast<void*>(static_cast<const void*>(buff.data())))) };
 
 					DLog(L"CLiveStream::HTTPRead(): Metainfo: %s", str);
 
-					int i = str.Find(L"StreamTitle='");
+					int i{ static_cast<int>(str.Find(L"StreamTitle='")) };
 					if (i >= 0) {
 						i += 13;
-						int j = str.Find(L"';", i);
+						int j{ static_cast<int>(str.Find(L"';", i)) };
 						if (!j) {
 							j = str.ReverseFind('\'');
 						}
@@ -133,9 +139,9 @@ HRESULT CLiveStream::HTTPRead(PBYTE pBuffer, DWORD dwSizeToRead, DWORD& dwSizeRe
 							m_icydata.streamTitle = str.Mid(i, j - i);
 
 							// special code for 101.ru - it's use json format in MetaInfo
-							if (m_icydata.streamTitle.GetLength() && m_icydata.streamTitle.GetAt(0) == L'{') {
-								CStringW tmp(m_icydata.streamTitle);
-								const auto pos = tmp.ReverseFind(L'}');
+							if (m_icydata.streamTitle.GetLength() && (m_icydata.streamTitle.GetAt(0) == L'{')) {
+								CStringW tmp{m_icydata.streamTitle};
+								const auto pos{ tmp.ReverseFind(L'}') };
 								if (pos > 0) {
 									tmp.Delete(pos + 1, tmp.GetLength() - pos);
 
@@ -171,12 +177,11 @@ HRESULT CLiveStream::HTTPRead(PBYTE pBuffer, DWORD dwSizeToRead, DWORD& dwSizeRe
 	return E_FAIL;
 }
 
-static void GetType(const BYTE* buf, int size, GUID& subtype)
-{
-	if (size >= 188 && buf[0] == 0x47) {
-		BOOL bIsMPEGTS = TRUE;
+static void GetType(const BYTE* const buf, const int size, GUID& subtype){
+	if ((size >= 188) && (buf[0] == 0x47)) {
+		BOOL bIsMPEGTS{ static_cast<BOOL>(TRUE) };
 		// verify MPEG Stream
-		for (int i = 188; i < size; i += 188) {
+		for (int i{ 188 }; i < size; i += 188) {
 			if (buf[i] != 0x47) {
 				bIsMPEGTS = FALSE;
 				break;
@@ -186,68 +191,67 @@ static void GetType(const BYTE* buf, int size, GUID& subtype)
 		if (bIsMPEGTS) {
 			subtype = MEDIASUBTYPE_MPEG2_TRANSPORT;
 		}
-	} else if (size > 6 && GETU32(buf) == 0xBA010000) {
+	} else if ((size > 6) && (GETU32(buf) == 0xBA010000)) {
 		if ((buf[4] & 0xc4) == 0x44) {
 			subtype = MEDIASUBTYPE_MPEG2_PROGRAM;
 		} else if ((buf[4] & 0xf1) == 0x21) {
 			subtype = MEDIASUBTYPE_MPEG1System;
 		}
-	} else if (size > 4 && GETU32(buf) == 'SggO') {
+	} else if ((size > 4) && (GETU32(buf) == 'SggO')) {
 		subtype = MEDIASUBTYPE_Ogg;
-	} else if (size > 4 && GETU32(buf) == 0xA3DF451A) {
+	} else if ((size > 4) && (GETU32(buf) == 0xA3DF451A)) {
 		subtype = MEDIASUBTYPE_Matroska;
-	} else if (size > 4 && GETU32(buf) == MAKEFOURCC('F','L','V',1)) {
+	} else if ((size > 4) && (GETU32(buf) == MAKEFOURCC('F','L','V',1))) {
 		subtype = MEDIASUBTYPE_FLV;
-	} else if (size > 8 && GETU32(buf + 4) == FCC('ftyp')) {
+	} else if ((size > 8) && (GETU32(buf + 4) == FCC('ftyp'))) {
 		subtype = MEDIASUBTYPE_MP4;
 	}
 }
 
-bool CLiveStream::ParseM3U8(const CStringW& url, CStringW& realUrl)
-{
+[[nodiscard]] bool CLiveStream::ParseM3U8(const CStringW& url, CStringW& realUrl) {
 	CWebTextFile f(CP_UTF8, CP_ACP, false, 10 * MEGABYTE);
 	if (!f.Open(url)) {
 		return false;
 	}
 
 	CStringW str;
-	if (!f.ReadString(str) || str != L"#EXTM3U") {
+	if (!f.ReadString(str) || (str != L"#EXTM3U")) {
 		return false;
 	}
 
 	realUrl = url;
 
-	CStringW base(url);
+	CStringW base{url};
 	if (!f.GetRedirectURL().IsEmpty()) {
 		base = f.GetRedirectURL();
 	}
 	base.Truncate(base.ReverseFind('/') + 1);
 
-	bool bMediaSequence = false;
-	uint64_t sequenceNumber = {};
+	bool bMediaSequence{ false };
+	std::uint64_t sequenceNumber{};
 
-	double segmentDuration = {};
-	int64_t segmentsDuration = {};
+	double segmentDuration{};
+	std::int64_t segmentsDuration{};
 
-	bool bDiscontinuity = false;
+	bool bDiscontinuity{ false };
 
-	auto segmentsCount = m_hlsData.Segments.size();
+	const auto segmentsCount{ m_hlsData.Segments.size() };
 
-	int32_t bandwidth = {};
-	std::list<std::pair<uint32_t, CStringW>> PlaylistItems;
+	std::int32_t bandwidth{};
+	std::list<std::pair<std::uint32_t, CStringW>> PlaylistItems;
 
-	m_hlsData.PlaylistDuration = {};
+	m_hlsData.PlaylistDuration = std::remove_reference_t<decltype(m_hlsData.PlaylistDuration)>{};
 
-	auto CombinePath = [](const CStringW& base, const CStringW& relative) {
+	auto CombinePath { [](const CStringW& base, const CStringW& relative) {
 		CUrlParser urlParser(relative.GetString());
 		if (urlParser.IsValid()) {
 			return relative;
 		}
 
 		return CUrlParser::CombineUrl(base, relative);
-	};
+	}};
 
-	bool bItemsFound = false;
+	bool bItemsFound{ false };
 
 	while (f.ReadString(str)) {
 		FastTrim(str);
@@ -256,10 +260,10 @@ bool CLiveStream::ParseM3U8(const CStringW& url, CStringW& realUrl)
 			continue;
 		}
 
-		auto DeleteLeft = [](const auto pos, auto& str) {
+		auto DeleteLeft { [](const auto pos, auto& str) {
 			str = str.Mid(pos, str.GetLength() - pos);
 			str.TrimLeft();
-		};
+		}};
 
 		if (StartsWith(str, L"#EXT-X-TARGETDURATION:")) {
 			DeleteLeft(22, str);
@@ -285,7 +289,7 @@ bool CLiveStream::ParseM3U8(const CStringW& url, CStringW& realUrl)
 			m_hlsData.bEndList = true;
 			continue;
 		} else if (StartsWith(str, L"#EXT-X-STREAM-INF:")) {
-			auto pos = str.Find(L"BANDWIDTH=");
+			const auto pos{ str.Find(L"BANDWIDTH=") };
 			if (pos > 0) {
 				DeleteLeft(pos + 10, str);
 				StrToInt32(str, bandwidth);
@@ -300,10 +304,10 @@ bool CLiveStream::ParseM3U8(const CStringW& url, CStringW& realUrl)
 				std::list<CStringW> attributes;
 				Explode(str, attributes, L',');
 				for (const auto& attribute : attributes) {
-					const auto pos = attribute.Find(L'=');
+					const auto pos{ attribute.Find(L'=') };
 					if (pos > 0) {
-						const auto key = attribute.Left(pos);
-						const auto value = attribute.Mid(pos + 1);
+						const auto key{ attribute.Left(pos) };
+						const auto value{ attribute.Mid(pos + 1) };
 						if (key == L"METHOD") {
 							method = value;
 						} else if (key == L"URI") {
@@ -326,9 +330,9 @@ bool CLiveStream::ParseM3U8(const CStringW& url, CStringW& realUrl)
 						uri = CombinePath(base, uri);
 						CHTTPAsync http;
 						if (SUCCEEDED(http.Connect(uri, http::connectTimeout))) {
-							BYTE key[CAESDecryptor::AESBLOCKSIZE] = {};
-							DWORD dwSizeRead = 0;
-							if (SUCCEEDED(http.Read(key, CAESDecryptor::AESBLOCKSIZE, dwSizeRead, http::readTimeout)) && dwSizeRead == CAESDecryptor::AESBLOCKSIZE) {
+							std::array<BYTE, CAESDecryptor::AESBLOCKSIZE> key{};
+							DWORD dwSizeRead{ 0U };
+							if (SUCCEEDED(http.Read(key.data(), CAESDecryptor::AESBLOCKSIZE, dwSizeRead, http::readTimeout)) && (dwSizeRead == CAESDecryptor::AESBLOCKSIZE)) {
 								std::vector<BYTE> pIV;
 								iv.Delete(0, 2);
 								if (iv.GetLength() != (CAESDecryptor::AESBLOCKSIZE * 2)) {
@@ -337,7 +341,7 @@ bool CLiveStream::ParseM3U8(const CStringW& url, CStringW& realUrl)
 								}
 								CStringToBin(iv, pIV);
 
-								if (!m_hlsData.pAESDecryptor->SetKey(key, std::size(key), pIV.data(), pIV.size())) {
+								if (!m_hlsData.pAESDecryptor->SetKey(key.data(), std::size(key), pIV.data(), pIV.size())) {
 									DLog(L"CLiveStream::ParseM3U8() : can't initialize decrypting engine.");
 									return false;
 								}
@@ -363,10 +367,10 @@ bool CLiveStream::ParseM3U8(const CStringW& url, CStringW& realUrl)
 				std::list<CStringW> attributes;
 				Explode(str, attributes, L',');
 				for (const auto& attribute : attributes) {
-					const auto pos = attribute.Find(L'=');
+					const auto pos{ attribute.Find(L'=') };
 					if (pos > 0) {
-						const auto key = attribute.Left(pos);
-						auto value = attribute.Mid(pos + 1);
+						const auto key{ attribute.Left(pos) };
+						auto value{ attribute.Mid(pos + 1) };
 						if (key == L"URI") {
 							value.Trim(LR"(")");
 							m_hlsData.Segments.emplace_back(CombinePath(base, value));
@@ -384,11 +388,11 @@ bool CLiveStream::ParseM3U8(const CStringW& url, CStringW& realUrl)
 
 		if (!bMediaSequence) {
 			PlaylistItems.emplace_back(bandwidth, CombinePath(base, str));
-			bandwidth = {};
+			bandwidth = std::remove_reference_t<decltype(bandwidth)>{};
 		} else {
 			if (bDiscontinuity) {
-				auto fullUrl = CombinePath(base, str);
-				auto it = std::find(m_hlsData.DiscontinuitySegments.cbegin(), m_hlsData.DiscontinuitySegments.cend(), fullUrl);
+				const auto fullUrl{ CombinePath(base, str) };
+				const auto it{ std::find(m_hlsData.DiscontinuitySegments.cbegin(), m_hlsData.DiscontinuitySegments.cend(), fullUrl) };
 				if (it == m_hlsData.DiscontinuitySegments.cend()) {
 					m_hlsData.Segments.emplace_back(fullUrl);
 					m_hlsData.DiscontinuitySegments.emplace_back(fullUrl);
@@ -398,7 +402,7 @@ bool CLiveStream::ParseM3U8(const CStringW& url, CStringW& realUrl)
 					}
 				}
 			} else {
-				if (bMediaSequence && sequenceNumber > m_hlsData.SequenceNumber) {
+				if (bMediaSequence && (sequenceNumber > m_hlsData.SequenceNumber)) {
 					m_hlsData.Segments.emplace_back(CombinePath(base, str));
 					m_hlsData.SequenceNumber = sequenceNumber;
 
@@ -406,15 +410,15 @@ bool CLiveStream::ParseM3U8(const CStringW& url, CStringW& realUrl)
 						segmentsDuration += std::llround(segmentDuration * 1000.);
 					}
 				}
-				sequenceNumber++;
+				++sequenceNumber;
 			}
 		}
 
-		segmentDuration = {};
+		segmentDuration = std::remove_reference_t<decltype(segmentDuration)>{};
 	}
 
 	if (bDiscontinuity) {
-		m_hlsData.SequenceNumber = {};
+		m_hlsData.SequenceNumber = std::remove_reference_t<decltype(m_hlsData.SequenceNumber)>{};
 	} else {
 		m_hlsData.DiscontinuitySegments.clear();
 	}
@@ -435,13 +439,13 @@ bool CLiveStream::ParseM3U8(const CStringW& url, CStringW& realUrl)
 			We still need to check the EXT-X-ENDLIST tag and the duration of each segment - but so far so good.
 			If there are problems, we will look at specific links.
 			*/
-			if (m_hlsData.Segments.size() > 2) {
+			if (m_hlsData.Segments.size() > 2U) {
 				m_hlsData.Segments.erase(m_hlsData.Segments.begin(), m_hlsData.Segments.end() - 2);
 			}
 			m_hlsData.bInit = true;
 		}
 
-		bool ret = segmentsCount < m_hlsData.Segments.size();
+		const bool ret{ static_cast<bool>(segmentsCount < m_hlsData.Segments.size()) };
 		if (!ret) {
 			/* If we need to reload the playlist again
 			 * (if there are no new segments),
@@ -456,22 +460,21 @@ bool CLiveStream::ParseM3U8(const CStringW& url, CStringW& realUrl)
 		PlaylistItems.sort([](const auto& itemleft, const auto& itemright) {
 			return itemleft.first > itemright.first;
 		});
-		CStringW newUrl = PlaylistItems.front().second;
+		const CStringW newUrl{ PlaylistItems.front().second };
 		return ParseM3U8(newUrl, realUrl);
 	}
 
 	return false;
 }
 
-bool CLiveStream::OpenHLSSegment()
-{
+[[nodiscard]] bool CLiveStream::OpenHLSSegment() {
 	if (!m_hlsData.Segments.empty()) {
-		auto hr = m_HTTPAsync.Connect(m_hlsData.Segments.front(), http::connectTimeout);
+		const auto hr{ m_HTTPAsync.Connect(m_hlsData.Segments.front(), http::connectTimeout) };
 		m_hlsData.Segments.pop_front();
 		if (SUCCEEDED(hr)) {
 			m_hlsData.SegmentSize = m_HTTPAsync.GetLenght();
-			m_hlsData.SegmentPos = {};
-			m_hlsData.bEndOfSegment = {};
+			m_hlsData.SegmentPos = std::remove_reference_t<decltype(m_hlsData.SegmentPos)>{};
+			m_hlsData.bEndOfSegment = std::remove_reference_t<decltype(m_hlsData.bEndOfSegment)>{};
 			return true;
 		}
 	}
@@ -479,8 +482,7 @@ bool CLiveStream::OpenHLSSegment()
 	return false;
 }
 
-bool CLiveStream::Load(const WCHAR* fnw)
-{
+[[nodiscard]] bool CLiveStream::Load(const WCHAR* const fnw){
 	Clear();
 
 	m_url_str = fnw;
@@ -503,11 +505,11 @@ bool CLiveStream::Load(const WCHAR* fnw)
 		WSADATA wsaData;
 		WSAStartup(MAKEWORD(2, 2), &wsaData);
 
-		int m_addr_size = sizeof(m_addr);
+		int m_addr_size{ static_cast<int>(sizeof(m_addr)) };
 
-		memset(&m_addr, 0, m_addr_size);
+		std::memset(&m_addr, 0, m_addr_size);
 		m_addr.sin_family      = AF_INET;
-		m_addr.sin_port        = htons((u_short)urlParser.GetPortNumber());
+		m_addr.sin_port        = htons(static_cast<u_short>(urlParser.GetPortNumber()));
 		m_addr.sin_addr.s_addr = htonl(INADDR_ANY);
 
 		ip_mreq imr;
@@ -520,30 +522,30 @@ bool CLiveStream::Load(const WCHAR* fnw)
 			m_WSAEvent = WSACreateEvent();
 			WSAEventSelect(m_UdpSocket, m_WSAEvent, FD_READ);
 
-			DWORD dw = 1;
-			if (setsockopt(m_UdpSocket, SOL_SOCKET, SO_REUSEADDR, (const char*)&dw, sizeof(dw)) == SOCKET_ERROR) {
+			DWORD dw{ 1U };
+			if (setsockopt(m_UdpSocket, SOL_SOCKET, SO_REUSEADDR, reinterpret_cast<const char*>(const_cast<void*>(static_cast<const void*>(&dw))), sizeof(dw)) == SOCKET_ERROR) {
 				closesocket(m_UdpSocket);
 				m_UdpSocket = INVALID_SOCKET;
 			}
 
-			if (bind(m_UdpSocket, (struct sockaddr*)&m_addr, m_addr_size) == SOCKET_ERROR) {
+			if (bind(m_UdpSocket, reinterpret_cast<struct sockaddr*>(const_cast<void*>(static_cast<const void*>(&m_addr))), m_addr_size) == SOCKET_ERROR) {
 				closesocket(m_UdpSocket);
 				m_UdpSocket = INVALID_SOCKET;
 			}
 
 			if (IN_MULTICAST(htonl(imr.imr_multiaddr.s_addr))
-					&& (setsockopt(m_UdpSocket, IPPROTO_IP, IP_ADD_MEMBERSHIP, (const char*)&imr, sizeof(imr)) == SOCKET_ERROR)) {
+					&& (setsockopt(m_UdpSocket, IPPROTO_IP, IP_ADD_MEMBERSHIP, reinterpret_cast<const char*>(const_cast<void*>(static_cast<const void*>(&imr))), sizeof(imr)) == SOCKET_ERROR)) {
 				closesocket(m_UdpSocket);
 				m_UdpSocket = INVALID_SOCKET;
 			}
 
 			dw = MAXBUFSIZE;
-			if (setsockopt(m_UdpSocket, SOL_SOCKET, SO_RCVBUF, (const char*)&dw, sizeof(dw)) == SOCKET_ERROR) {
+			if (setsockopt(m_UdpSocket, SOL_SOCKET, SO_RCVBUF, reinterpret_cast<const char*>(const_cast<void*>(static_cast<const void*>(&dw))), sizeof(dw)) == SOCKET_ERROR) {
 				;
 			}
 
 			// set non-blocking mode
-			u_long param = 1;
+			u_long param{ 1 };
 			ioctlsocket(m_UdpSocket, FIONBIO, &param);
 		}
 
@@ -551,13 +553,13 @@ bool CLiveStream::Load(const WCHAR* fnw)
 			return false;
 		}
 
-		UINT timeout = 0;
+		UINT timeout{ 0U };
 		while (timeout < 500) {
-			DWORD res = WSAWaitForMultipleEvents(1, &m_WSAEvent, FALSE, 100, FALSE);
+			const DWORD res{ static_cast<DWORD>(WSAWaitForMultipleEvents(1, &m_WSAEvent, FALSE, 100, FALSE)) };
 			if (res == WSA_WAIT_EVENT_0) {
 				WSAResetEvent(m_WSAEvent);
-				auto buf = std::make_unique<BYTE[]>(MAXBUFSIZE);
-				int len = recvfrom(m_UdpSocket, (PCHAR)buf.get(), MAXBUFSIZE, 0, (SOCKADDR*)&m_addr, &m_addr_size);
+				const auto buf{ std::make_unique<BYTE[]>(MAXBUFSIZE) };
+				const int len{ static_cast<int>(recvfrom(m_UdpSocket, reinterpret_cast<PCHAR>(const_cast<void*>(static_cast<const void*>(buf.get()))), MAXBUFSIZE, 0, reinterpret_cast<SOCKADDR*>(const_cast<void*>(static_cast<const void*>(&m_addr))), &m_addr_size)) };
 				if (len <= 0) {
 					timeout += 100;
 					continue;
@@ -574,20 +576,20 @@ bool CLiveStream::Load(const WCHAR* fnw)
 		if (timeout == 500) {
 			return false;
 		}
-	} else if (str_protocol == L"http" || str_protocol == L"https") {
+	} else if ((str_protocol == L"http") || (str_protocol == L"https")) {
 		m_protocol = protocol::PR_HTTP;
-		HRESULT hr = m_HTTPAsync.Connect(m_url_str, http::connectTimeout, L"Icy-MetaData:1\r\n");
+		const HRESULT hr{ static_cast<HRESULT>(m_HTTPAsync.Connect(m_url_str, http::connectTimeout, L"Icy-MetaData:1\r\n")) };
 		if (FAILED(hr)) {
 			return false;
 		}
 
 		DLog(L"CLiveStream::Load() - HTTP content type: %hs", m_HTTPAsync.GetContentType());
 
-		BOOL bConnected = FALSE;
+		BOOL bConnected{ static_cast<BOOL>(FALSE) };
 
 		if (!m_HTTPAsync.GetLenght()) { // only streams without content length
-			BOOL bIcyFound = FALSE;
-			const CStringW hdr = UTF8orLocalToWStr(m_HTTPAsync.GetHeader());
+			BOOL bIcyFound{ static_cast<BOOL>(FALSE) };
+			const CStringW hdr{ UTF8orLocalToWStr(m_HTTPAsync.GetHeader()) };
 			DLog(L"CLiveStream::Load() - HTTP hdr:\n%s", hdr);
 
 			std::list<CStringW> sl;
@@ -595,13 +597,13 @@ bool CLiveStream::Load(const WCHAR* fnw)
 
 			for (const auto& hdrline : sl) {
 				CStringW param, value;
-				int k = hdrline.Find(':');
-				if (k > 0 && k + 1 < hdrline.GetLength()) {
+				const int k{ static_cast<int>(hdrline.Find(':')) };
+				if ((k > 0) && (k + 1 < hdrline.GetLength())) {
 					param = hdrline.Left(k).Trim().MakeLower();
 					value = hdrline.Mid(k + 1).Trim();
 				}
 
-				if (!bIcyFound && param.Find(L"icy-") == 0) {
+				if (!bIcyFound && (param.Find(L"icy-") == 0)) {
 					bIcyFound = TRUE;
 				}
 
@@ -619,24 +621,24 @@ bool CLiveStream::Load(const WCHAR* fnw)
 			}
 
 			bConnected = TRUE;
-			CStringA contentType = m_HTTPAsync.GetContentType();
+			const CStringA contentType{ m_HTTPAsync.GetContentType() };
 
-			if (contentType == "application/octet-stream"
-					|| contentType == "video/unknown" || contentType == "none"
+			if ((contentType == "application/octet-stream")
+					|| (contentType == "video/unknown") || (contentType == "none")
 					|| contentType.IsEmpty()) {
-				BYTE buf[1024] = {};
-				DWORD dwSizeRead = 0;
-				if (HTTPRead(buf, sizeof(buf), dwSizeRead, http::readTimeout) == S_OK && dwSizeRead) {
-					GetType(buf, dwSizeRead, m_subtype);
-					Append(buf, dwSizeRead);
+				std::array<BYTE, 1024U> buf{};
+				DWORD dwSizeRead{ 0U };
+				if ((HTTPRead(buf.data(), (sizeof(buf[0]) * buf.size()), dwSizeRead, http::readTimeout) == S_OK) && dwSizeRead) {
+					GetType(buf.data(), dwSizeRead, m_subtype);
+					Append(buf.data(), dwSizeRead);
 				}
-			} else if (contentType == "video/mp2t" || contentType == "video/mpeg") {
+			} else if ((contentType == "video/mp2t") || (contentType == "video/mpeg")) {
 				m_subtype = MEDIASUBTYPE_MPEG2_TRANSPORT;
-			} else if (contentType == "application/x-ogg" || contentType == "application/ogg" || contentType == "audio/ogg") {
+			} else if ((contentType == "application/x-ogg") || (contentType == "application/ogg") || (contentType == "audio/ogg")) {
 				m_subtype = MEDIASUBTYPE_Ogg;
 			} else if (contentType == "video/webm") {
 				m_subtype = MEDIASUBTYPE_Matroska;
-			} else if (contentType == "video/mp4" || contentType == "video/3gpp") {
+			} else if ((contentType == "video/mp4") || (contentType == "video/3gpp")) {
 				m_subtype = MEDIASUBTYPE_MP4;
 			} else if (contentType == "video/x-flv") {
 				m_subtype = MEDIASUBTYPE_FLV;
@@ -650,23 +652,23 @@ bool CLiveStream::Load(const WCHAR* fnw)
 			}
 		}
 
-		if (!bConnected && (m_HTTPAsync.GetLenght() || m_HTTPAsync.GetContentType().Find("mpegurl") > 0)) {
+		if (!bConnected && (m_HTTPAsync.GetLenght() || (m_HTTPAsync.GetContentType().Find("mpegurl") > 0))) {
 			DLog(L"CLiveStream::Load() - HTTP hdr:\n%s", UTF8orLocalToWStr(m_HTTPAsync.GetHeader()));
 
-			bool ret = {};
+			bool ret{};
 			if (m_HTTPAsync.IsCompressed()) {
 				if (m_HTTPAsync.GetLenght() <= 10 * MEGABYTE) {
 					std::vector<BYTE> body;
 					ret = m_HTTPAsync.GetUncompressed(body);
-					if (ret && memcmp(body.data(), "#EXTM3U", 7) == 0) {
+					if (ret && (std::memcmp(body.data(), "#EXTM3U", 7) == 0)) {
 						ret = ParseM3U8(m_url_str, m_hlsData.PlaylistUrl);
 					}
 				}
 			} else {
-				BYTE body[8] = {};
-				DWORD dwSizeRead = 0;
-				if (m_HTTPAsync.Read(body, 7, dwSizeRead, http::readTimeout) == S_OK) {
-					if (memcmp(body, "#EXTM3U", 7) == 0) {
+				std::array<BYTE, 8U> body{};
+				DWORD dwSizeRead{ 0U };
+				if (m_HTTPAsync.Read(body.data(), 7, dwSizeRead, http::readTimeout) == S_OK) {
+					if (std::memcmp(body.data(), "#EXTM3U", 7) == 0) {
 						ret = ParseM3U8(m_url_str, m_hlsData.PlaylistUrl);
 					}
 				}
@@ -695,26 +697,26 @@ bool CLiveStream::Load(const WCHAR* fnw)
 
 		m_protocol = protocol::PR_PIPE;
 
-		BYTE buf[1024] = {};
-		std::cin.read((PCHAR)buf, sizeof(buf));
-		std::streamsize len = std::cin.gcount();
+		std::array<BYTE, 1024U> buf{};
+		std::cin.read(reinterpret_cast<PCHAR>(const_cast<void*>(static_cast<const void*>(buf.data()))), (sizeof(buf[0]) * buf.size()));
+		std::streamsize len{ std::cin.gcount() };
 		if (len) {
-			GetType(buf, len, m_subtype);
-			Append(buf, len);
+			GetType(buf.data(), len, m_subtype);
+			Append(buf.data(), len);
 		}
 	} else {
 		return false; // not supported protocol
 	}
 
-	if (m_protocol == protocol::PR_HTTP && !m_len) {
-		BYTE buf[1024] = {};
-		DWORD dwSizeRead = 0;
-		if (HTTPRead(buf, sizeof(buf), dwSizeRead, http::readTimeout) != S_OK) {
+	if ((m_protocol == protocol::PR_HTTP) && !m_len) {
+		std::array<BYTE, 1024U> buf{};
+		DWORD dwSizeRead{ 0U };
+		if (HTTPRead(buf.data(), (sizeof(buf[0]) * buf.size()), dwSizeRead, http::readTimeout) != S_OK) {
 			return false;
 		}
 
 		if (dwSizeRead) {
-			Append(buf, dwSizeRead);
+			Append(buf.data(), dwSizeRead);
 		}
 	}
 
@@ -724,10 +726,10 @@ bool CLiveStream::Load(const WCHAR* fnw)
 		return false;
 	}
 
-	const clock_t start = clock();
-	const ULONGLONG len = (m_subtype == MEDIASUBTYPE_MPEG2_TRANSPORT ? 128 : 64) * KILOBYTE;
-	while (clock() - start < 500 && m_len < len) {
-		Sleep(50);
+	const clock_t start{ std::clock() };
+	const ULONGLONG len{ static_cast<ULONGLONG>((m_subtype == MEDIASUBTYPE_MPEG2_TRANSPORT ? 128 : 64) * KILOBYTE) };
+	while ((std::clock() - start < 500) && (m_len < len)) {
+		::Sleep(50);
 	}
 
 	return true;
@@ -735,8 +737,7 @@ bool CLiveStream::Load(const WCHAR* fnw)
 
 // CAsyncStream
 
-HRESULT CLiveStream::SetPointer(LONGLONG llPos)
-{
+[[nodiscard]] HRESULT CLiveStream::SetPointer(const LONGLONG llPos) {
 	CAutoLock cAutoLock(&m_csLock);
 
 	if (llPos < 0) {
@@ -745,7 +746,7 @@ HRESULT CLiveStream::SetPointer(LONGLONG llPos)
 
 	m_pos = llPos;
 
-	const __int64 start = m_packets.empty() ? 0 : m_packets.front().m_start;
+	const __int64 start{ static_cast<__int64>(m_packets.empty() ? 0 : m_packets.front().m_start) };
 	if (llPos < start) {
 		DLog(L"CLiveStream::SetPointer() warning! %lld misses in [%llu - %llu]", llPos, start, m_packets.back().m_end);
 		return S_FALSE;
@@ -754,25 +755,24 @@ HRESULT CLiveStream::SetPointer(LONGLONG llPos)
 	return S_OK;
 }
 
-HRESULT CLiveStream::Read(PBYTE pbBuffer, DWORD dwBytesToRead, BOOL bAlign, LPDWORD pdwBytesRead)
-{
-	DWORD len = dwBytesToRead;
-	BYTE* ptr = pbBuffer;
+[[nodiscard]] HRESULT CLiveStream::Read(const PBYTE pbBuffer, const DWORD dwBytesToRead, [[maybe_unused]] const BOOL bAlign, LPDWORD const pdwBytesRead) {
+	DWORD len{ static_cast<DWORD>(dwBytesToRead) };
+	BYTE* ptr{ pbBuffer };
 
 	if (!m_packets.empty()
-			&& m_pos + len > m_packets.back().m_end) {
+			&& (m_pos + len > m_packets.back().m_end)) {
 		m_SizeComplete = m_pos + len;
 
 #if _DEBUG
 		DLog(L"CLiveStream::Read() : wait %llu bytes, %llu -> %llu", m_SizeComplete - m_packets.back().m_end, m_packets.back().m_end, m_SizeComplete);
-		const ULONGLONG start = GetPerfCounter();
+		const ULONGLONG start{ static_cast<ULONGLONG>(GetPerfCounter()) };
 #endif
 
 		while (!m_bEndOfStream && !m_EventComplete.Wait(1));
 		m_SizeComplete = 0;
 
 #if _DEBUG
-		const ULONGLONG end = GetPerfCounter();
+		const ULONGLONG end{ static_cast<ULONGLONG>(GetPerfCounter()) };
 		DLog(L"    => do wait %0.3f ms", (end - start) / 10000.0);
 #endif
 
@@ -788,14 +788,14 @@ HRESULT CLiveStream::Read(PBYTE pbBuffer, DWORD dwBytesToRead, BOOL bAlign, LPDW
 	CAutoLock cAutoLock(&m_csLock);
 	CAutoLock cPacketLock(&m_csPacketsLock);
 
-	auto it = m_packets.cbegin();
-	while (it != m_packets.cend() && len > 0) {
-		const auto& p = *it++;
+	auto it{ m_packets.cbegin() };
+	while ((it != m_packets.cend()) && (len > 0)) {
+		const auto& p{ *it++ };
 
 		DLogIf(m_pos < p.m_start, L"CLiveStream::Read(): requested data is no longer available, %llu - %llu", m_pos, p.m_start);
-		if (p.m_start <= m_pos && m_pos < p.m_end) {
-			const DWORD size = std::min<DWORD>((ULONGLONG)len, p.m_end - m_pos);
-			memcpy(ptr, &p.m_buff.get()[m_pos - p.m_start], size);
+		if ((p.m_start <= m_pos) && (m_pos < p.m_end)) {
+			const DWORD size{ static_cast<DWORD>(std::min<DWORD>(static_cast<ULONGLONG>(len), p.m_end - m_pos)) };
+			std::memcpy(ptr, &p.m_buff.get()[m_pos - p.m_start], size);
 
 			m_pos += size;
 
@@ -813,8 +813,7 @@ HRESULT CLiveStream::Read(PBYTE pbBuffer, DWORD dwBytesToRead, BOOL bAlign, LPDW
 	return len == dwBytesToRead ? E_FAIL : (len > 0 ? S_FALSE : S_OK);
 }
 
-LONGLONG CLiveStream::Size(LONGLONG* pSizeAvailable)
-{
+[[nodiscard]] LONGLONG CLiveStream::Size(LONGLONG* const pSizeAvailable) {
 	CAutoLock cAutoLock(&m_csLock);
 
 	if (pSizeAvailable) {
@@ -824,51 +823,44 @@ LONGLONG CLiveStream::Size(LONGLONG* pSizeAvailable)
 	return 0;
 }
 
-DWORD CLiveStream::Alignment()
-{
+[[nodiscard]] DWORD CLiveStream::Alignment() {
 	return 1;
 }
 
-void CLiveStream::Lock()
-{
+void CLiveStream::Lock() {
 	m_csLock.Lock();
 }
 
-void CLiveStream::Unlock()
-{
+void CLiveStream::Unlock() {
 	m_csLock.Unlock();
 }
 
-CStringW CLiveStream::GetTitle() const
-{
+[[nodiscard]] CStringW CLiveStream::GetTitle() const   {
 	if (m_icydata.streamTitle.GetLength()) {
 		return m_icydata.streamTitle;
 	}
 	return m_icydata.stationName;
 }
 
-inline const ULONGLONG CLiveStream::GetPacketsSize()
-{
+[[nodiscard]] inline const ULONGLONG CLiveStream::GetPacketsSize() {
 	CAutoLock cPacketLock(&m_csPacketsLock);
 
 	return m_packets.empty() ? 0 : m_packets.back().m_end - m_packets.front().m_start;
 }
 
-void CLiveStream::CheckBuffer()
-{
+void CLiveStream::CheckBuffer() {
 	if (m_RequestCmd == CMD::CMD_RUN) {
 		CAutoLock cPacketLock(&m_csPacketsLock);
 
 		if (m_pos > 256 * KILOBYTE) {
-			while (!m_packets.empty() && m_packets.front().m_start < m_pos - 256 * KILOBYTE) {
+			while (!m_packets.empty() && (m_packets.front().m_start < m_pos - 256 * KILOBYTE)) {
 				m_packets.pop_front();
 			}
 		}
 	}
 }
 
-void CLiveStream::EmptyBuffer()
-{
+void CLiveStream::EmptyBuffer() {
 	CAutoLock cPacketLock(&m_csPacketsLock);
 
 	m_packets.clear();
@@ -877,8 +869,7 @@ void CLiveStream::EmptyBuffer()
 
 #define ENABLE_DUMP 0
 
-DWORD CLiveStream::ThreadProc()
-{
+[[nodiscard]] DWORD CLiveStream::ThreadProc() {
 	SetThreadPriority(m_hThread, THREAD_PRIORITY_TIME_CRITICAL);
 
 #if ENABLE_DUMP
@@ -893,15 +884,15 @@ DWORD CLiveStream::ThreadProc()
 	CStringW dump_filename;
 	dump_filename.Format(L"%s__%04u_%02u_%02u__%02u_%02u_%02u.dump", prefix, st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond);
 
-	FILE* dump_file = nullptr;
-	_wfopen_s(&dump_file, dump_filename.GetString(), L"wb");
+	FILE* dump_file{ nullptr };
+	::_wfopen_s(&dump_file, dump_filename.GetString(), L"wb");
 #endif
 
-	auto buff = std::make_unique<BYTE[]>(MAXBUFSIZE * 2);
-	int  buffsize = 0;
-	int  len = 0;
+	auto buff{ std::make_unique<BYTE[]>(MAXBUFSIZE * 2) };
+	int  buffsize{ 0 };
+	int  len{ 0 };
 
-	auto encryptedBuff = m_hlsData.bAes128 ? std::make_unique<BYTE[]>(MAXBUFSIZE) : nullptr;
+	const auto encryptedBuff{ m_hlsData.bAes128 ? std::make_unique<BYTE[]>(MAXBUFSIZE) : nullptr };
 
 	for (;;) {
 		m_RequestCmd = GetRequest();
@@ -912,7 +903,7 @@ DWORD CLiveStream::ThreadProc()
 				Reply(S_OK);
 #if ENABLE_DUMP
 				if (dump_file) {
-					fclose(dump_file);
+					std::fclose(dump_file);
 				}
 #endif
 				m_bEndOfStream = TRUE;
@@ -925,8 +916,8 @@ DWORD CLiveStream::ThreadProc()
 					m_HTTPAsync.Close();
 					m_hlsData.Segments.clear();
 					m_hlsData.DiscontinuitySegments.clear();
-					m_hlsData.SequenceNumber = {};
-					m_hlsData.bRunning = {};
+					m_hlsData.SequenceNumber = std::remove_reference_t<decltype(m_hlsData.SequenceNumber)>{};
+					m_hlsData.bRunning = std::remove_reference_t<decltype(m_hlsData.bRunning)>{};
 				}
 
 				buffsize = len = 0;
@@ -935,8 +926,8 @@ DWORD CLiveStream::ThreadProc()
 			case CMD::CMD_RUN:
 				Reply(S_OK);
 
-				UINT attempts = 0;
-				BOOL bEndOfStream = FALSE;
+				UINT attempts{ 0U };
+				BOOL bEndOfStream{ static_cast<BOOL>(FALSE) };
 
 				if (m_protocol == protocol::PR_HLS) {
 					if (!m_hlsData.bRunning) {
@@ -953,40 +944,40 @@ DWORD CLiveStream::ThreadProc()
 				}
 
 				while (!CheckRequest(nullptr)
-						&& attempts < 200 && !bEndOfStream) {
+						&& (attempts < 200) && !bEndOfStream) {
 
-					if (!m_SizeComplete && GetPacketsSize() > MAXSTORESIZE) {
-						Sleep(50);
+					if (!m_SizeComplete && (GetPacketsSize() > MAXSTORESIZE)) {
+						::Sleep(50);
 						continue;
 					}
 
 					len = 0;
 					if (m_protocol == protocol::PR_UDP) {
-						DWORD res = WSAWaitForMultipleEvents(1, &m_WSAEvent, FALSE, 100, FALSE);
+						const DWORD res{ static_cast<DWORD>(WSAWaitForMultipleEvents(1, &m_WSAEvent, FALSE, 100, FALSE)) };
 						if (res == WSA_WAIT_EVENT_0) {
 							WSAResetEvent(m_WSAEvent);
-							static int fromlen = sizeof(m_addr);
-							len = recvfrom(m_UdpSocket, (PCHAR)&buff[buffsize], MAXBUFSIZE, 0, (SOCKADDR*)&m_addr, &fromlen);
+							static int fromlen{ static_cast<int>(sizeof(m_addr)) };
+							len = recvfrom(m_UdpSocket, reinterpret_cast<PCHAR>(const_cast<void*>(static_cast<const void*>(&buff[buffsize]))), MAXBUFSIZE, 0, reinterpret_cast<SOCKADDR*>(const_cast<void*>(static_cast<const void*>(&m_addr))), &fromlen);
 							if (len <= 0) {
-								const int wsaLastError = WSAGetLastError();
+								const int wsaLastError{ static_cast<int>(::WSAGetLastError()) };
 								if (wsaLastError != WSAEWOULDBLOCK) {
-									attempts++;
+									++attempts;
 								}
 								continue;
 							}
 						} else {
-							attempts++;
+							++attempts;
 							continue;
 						}
 					} else if (m_protocol == protocol::PR_HTTP) {
-						DWORD dwSizeRead = 0;
-						const HRESULT hr = HTTPRead(&buff[buffsize], MAXBUFSIZE, dwSizeRead, http::readTimeout);
+						DWORD dwSizeRead{ 0U };
+						const HRESULT hr{ static_cast<HRESULT>(HTTPRead(&buff[buffsize], MAXBUFSIZE, dwSizeRead, http::readTimeout)) };
 						if (FAILED(hr)) {
 							attempts += 50;
 							continue;
 						} else if (hr == S_FALSE) {
-							attempts++;
-							Sleep(50);
+							++attempts;
+							::Sleep(50);
 							continue;
 						} else if (dwSizeRead == 0) {
 							bEndOfStream = TRUE;
@@ -994,7 +985,7 @@ DWORD CLiveStream::ThreadProc()
 						}
 						len = dwSizeRead;
 					} else if (m_protocol == protocol::PR_PIPE) {
-						std::cin.read((PCHAR)&buff[buffsize], MAXBUFSIZE);
+						std::cin.read(reinterpret_cast<PCHAR>(const_cast<void*>(static_cast<const void*>(&buff[buffsize]))), MAXBUFSIZE);
 						if (std::cin.fail() || std::cin.bad()) {
 							std::cin.clear();
 							attempts += 50;
@@ -1005,16 +996,16 @@ DWORD CLiveStream::ThreadProc()
 						} else {
 							len = std::cin.gcount();
 							if (len == 0) {
-								attempts++;
-								Sleep(50);
+								++attempts;
+								::Sleep(50);
 								continue;
 							}
 						}
 					} else if (m_protocol == protocol::PR_HLS) {
 						if (!m_hlsData.bEndList) {
-							auto now = std::chrono::high_resolution_clock::now();
-							auto milliseconds = std::chrono::duration_cast<std::chrono::milliseconds>(now - m_hlsData.PlaylistParsingTime).count();
-							if (milliseconds > static_cast<int64_t>(m_hlsData.PlaylistDuration)) {
+							const auto now{ std::chrono::high_resolution_clock::now() };
+							const auto milliseconds{ std::chrono::duration_cast<std::chrono::milliseconds>(now - m_hlsData.PlaylistParsingTime).count() };
+							if (milliseconds > static_cast<std::int64_t>(m_hlsData.PlaylistDuration)) {
 								ParseM3U8(m_hlsData.PlaylistUrl, m_hlsData.PlaylistUrl);
 							}
 						}
@@ -1027,8 +1018,8 @@ DWORD CLiveStream::ThreadProc()
 									bEndOfStream = TRUE;
 									break;
 								}
-								attempts++;
-								Sleep(50);
+								++attempts;
+								::Sleep(50);
 								continue;
 							} else {
 								if (!OpenHLSSegment()) {
@@ -1037,8 +1028,8 @@ DWORD CLiveStream::ThreadProc()
 							}
 						}
 
-						DWORD dwSizeRead = 0;
-						auto ptr = m_hlsData.bAes128 ? encryptedBuff.get() : &buff[buffsize];
+						DWORD dwSizeRead{ 0U };
+						const auto ptr{ m_hlsData.bAes128 ? encryptedBuff.get() : &buff[buffsize] };
 						if (FAILED(m_HTTPAsync.Read(ptr, MAXBUFSIZE, dwSizeRead, http::readTimeout))) {
 							bEndOfStream = TRUE;
 							break;
@@ -1049,7 +1040,7 @@ DWORD CLiveStream::ThreadProc()
 
 						m_hlsData.SegmentPos += dwSizeRead;
 						if (m_hlsData.bAes128) {
-							size_t decryptedSize = {};
+							std::size_t decryptedSize{};
 							if (m_hlsData.pAESDecryptor->Decrypt(ptr, dwSizeRead, &buff[buffsize], decryptedSize, m_hlsData.IsEndOfSegment())) {
 								len = decryptedSize;
 							} else {
@@ -1065,15 +1056,15 @@ DWORD CLiveStream::ThreadProc()
 					if (buffsize >= MAXBUFSIZE) {
 #if ENABLE_DUMP
 						if (dump_file) {
-							fwrite(buff.get(), static_cast<size_t>(buffsize), 1, dump_file);
+							std::fwrite(buff.get(), static_cast<std::size_t>(buffsize), 1, dump_file);
 						}
 #endif
-						Append(buff.get(), (UINT)buffsize);
+						Append(buff.get(), static_cast<UINT>(buffsize));
 						buffsize = 0;
 					}
 				}
 
-				if (attempts >= 200 || bEndOfStream) {
+				if ((attempts >= 200) || bEndOfStream) {
 					m_bEndOfStream = TRUE;
 				}
 
@@ -1085,11 +1076,11 @@ DWORD CLiveStream::ThreadProc()
 	return DWORD_MAX;
 }
 
-CLiveStream::CPacket::CPacket(const BYTE* p, ULONGLONG start, UINT size)
-	: m_start(start)
-	, m_end(start + size)
+CLiveStream::CPacket::CPacket(const BYTE* const p, const ULONGLONG start, const UINT size)
+	: m_start{start}
+	, m_end{start + size}
 {
 	ASSERT(size > 0);
 	m_buff = std::make_unique<BYTE[]>(size);
-	memcpy(m_buff.get(), p, size);
+	std::memcpy(m_buff.get(), p, size);
 }

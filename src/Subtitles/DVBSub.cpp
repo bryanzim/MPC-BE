@@ -32,7 +32,7 @@
 #define BUFFER_CHUNK_GROW 0x1000
 
 CDVBSub::CDVBSub()
-	: CBaseSub(ST_DVB)
+	: CBaseSub{ST_DVB}
 {
 }
 
@@ -42,66 +42,61 @@ CDVBSub::~CDVBSub()
 	SAFE_DELETE(m_pBuffer);
 }
 
-CDVBSub::DVB_PAGE* CDVBSub::FindPage(REFERENCE_TIME rt)
-{
-	POSITION pos = m_pages.GetHeadPosition();
+[[nodiscard]] CDVBSub::DVB_PAGE* CDVBSub::FindPage(const REFERENCE_TIME rt) const {
+	POSITION pos{ m_pages.GetHeadPosition() };
 	while (pos) {
-		DVB_PAGE* pPage = m_pages.GetNext(pos);
+		DVB_PAGE* const pPage{ m_pages.GetNext(pos) };
 
-		if (rt >= pPage->rtStart && rt < pPage->rtStop) {
+		if ((rt >= pPage->rtStart) && (rt < pPage->rtStop)) {
 			return pPage;
 		}
 	}
-	return NULL;
+	return nullptr;
 }
 
-CDVBSub::DVB_REGION* CDVBSub::FindRegion(DVB_PAGE* pPage, BYTE bRegionId)
-{
-	if (pPage != NULL) {
-		POSITION pos = pPage->regions.GetHeadPosition();
+[[nodiscard]] CDVBSub::DVB_REGION* CDVBSub::FindRegion(DVB_PAGE* const pPage, const BYTE bRegionId) const {
+	if (pPage != nullptr) {
+		POSITION pos{ pPage->regions.GetHeadPosition() };
 		while (pos) {
-			DVB_REGION* pRegion = pPage->regions.GetNext(pos);
+			DVB_REGION* const pRegion{ pPage->regions.GetNext(pos) };
 			if (pRegion->id == bRegionId) {
 				return pRegion;
 			}
 		}
 	}
-	return NULL;
+	return nullptr;
 }
 
-CDVBSub::DVB_CLUT* CDVBSub::FindClut(DVB_PAGE* pPage, BYTE bClutId)
-{
-	if (pPage != NULL) {
-		POSITION pos = pPage->CLUTs.GetHeadPosition();
+[[nodiscard]] CDVBSub::DVB_CLUT* CDVBSub::FindClut(DVB_PAGE* const pPage, const BYTE bClutId) const {
+	if (pPage != nullptr) {
+		POSITION pos{ pPage->CLUTs.GetHeadPosition() };
 		while (pos) {
-			DVB_CLUT* pCLUT = pPage->CLUTs.GetNext(pos);
+			DVB_CLUT* const pCLUT{ pPage->CLUTs.GetNext(pos) };
 			if (pCLUT->id == bClutId) {
 				return pCLUT;
 			}
 		}
 	}
-	return NULL;
+	return nullptr;
 }
 
-CompositionObject* CDVBSub::FindObject(DVB_PAGE* pPage, SHORT sObjectId)
-{
-	if (pPage != NULL) {
-		POSITION pos = pPage->objects.GetHeadPosition();
+[[nodiscard]] CompositionObject* CDVBSub::FindObject(DVB_PAGE* const pPage, const SHORT sObjectId) const {
+	if (pPage != nullptr) {
+		POSITION pos{ pPage->objects.GetHeadPosition() };
 		while (pos) {
-			CompositionObject* pObject = pPage->objects.GetNext(pos);
+			CompositionObject* const pObject{ pPage->objects.GetNext(pos) };
 			if (pObject->m_object_id_ref == sObjectId) {
 				return pObject;
 			}
 		}
 	}
-	return NULL;
+	return nullptr;
 }
 
-HRESULT CDVBSub::AddToBuffer(BYTE* pData, int nSize)
-{
-	bool bFirstChunk = (*((LONG*)pData) & 0x00FFFFFF) == 0x000f0020;	// DVB sub start with 0x20 0x00 0x0F ...
+[[nodiscard]] HRESULT CDVBSub::AddToBuffer(BYTE* const pData, const int nSize){
+	const bool bFirstChunk{ static_cast<bool>((*(reinterpret_cast<LONG*>(const_cast<void*>(static_cast<const void*>(pData)))) & 0x00FFFFFF) == 0x000f0020) };	// DVB sub start with 0x20 0x00 0x0F ...
 
-	if (m_nBufferWritePos > 0 || bFirstChunk) {
+	if ((m_nBufferWritePos > 0) || bFirstChunk) {
 		if (bFirstChunk) {
 			m_nBufferWritePos	= 0;
 			m_nBufferReadPos	= 0;
@@ -117,15 +112,15 @@ HRESULT CDVBSub::AddToBuffer(BYTE* pData, int nSize)
 				return E_INVALIDARG;
 			}
 
-			BYTE* pPrev		= m_pBuffer;
+			BYTE* pPrev{ m_pBuffer };
 			m_nBufferSize	= std::max(m_nBufferWritePos + nSize, m_nBufferSize + BUFFER_CHUNK_GROW);
 			m_pBuffer		= DNew BYTE[m_nBufferSize];
-			if (pPrev != NULL) {
-				memcpy_s(m_pBuffer, m_nBufferSize, pPrev, m_nBufferWritePos);
+			if (pPrev != nullptr) {
+				::memcpy_s(m_pBuffer, m_nBufferSize, pPrev, m_nBufferWritePos);
 				SAFE_DELETE(pPrev);
 			}
 		}
-		memcpy_s(m_pBuffer + m_nBufferWritePos, m_nBufferSize, pData, nSize);
+		::memcpy_s(m_pBuffer + m_nBufferWritePos, m_nBufferSize, pData, nSize);
 		m_nBufferWritePos += nSize;
 		return S_OK;
 	}
@@ -138,21 +133,22 @@ HRESULT CDVBSub::AddToBuffer(BYTE* pData, int nSize)
 		return E_FAIL;			\
 	}
 
-HRESULT CDVBSub::ParseSample(BYTE* pData, long nLen, REFERENCE_TIME rtStart, REFERENCE_TIME rtStop)
-{
-	CheckPointer(pData, E_POINTER);
+[[nodiscard]] HRESULT CDVBSub::ParseSample(BYTE* const pData, const long nLen, const REFERENCE_TIME rtStart, const REFERENCE_TIME rtStop){
+	BYTE* sample{ pData };
+	long remaining{ nLen };
+	REFERENCE_TIME startTime{ rtStart };
+	CheckPointer(sample, E_POINTER);
 
-	HRESULT				hr = S_OK;
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 	DVB_SEGMENT_TYPE	nCurSegment;
 
-	if (*((LONG*)pData) == 0xBD010000) {
-		CGolombBuffer gb(pData, nLen);
+	if (*(reinterpret_cast<LONG*>(const_cast<void*>(static_cast<const void*>(sample)))) == 0xBD010000) {
+		CGolombBuffer gb(sample, remaining);
 
-		int headerSize = 9;
+		int headerSize{ 9 };
 
 		gb.SkipBytes(4);
-		WORD wLength = (WORD)gb.BitRead(16);
-		UNREFERENCED_PARAMETER(wLength);
+		[[maybe_unused]] const WORD wLength{ static_cast<WORD>(gb.BitRead(16)) };
 
 		if (gb.BitRead(2) != 2) {
 			return E_FAIL;	// type
@@ -163,8 +159,8 @@ HRESULT CDVBSub::ParseSample(BYTE* pData, long nLen, REFERENCE_TIME rtStart, REF
 		gb.BitRead(1);	// alignment
 		gb.BitRead(1);	// copyright
 		gb.BitRead(1);	// original
-		BYTE fpts = (BYTE)gb.BitRead(1);	// fpts
-		BYTE fdts = (BYTE)gb.BitRead(1);	// fdts
+		const BYTE fpts{ static_cast<BYTE>(gb.BitRead(1)) };	// fpts
+		const BYTE fdts{ static_cast<BYTE>(gb.BitRead(1)) };	// fdts
 		gb.BitRead(1);	// escr
 		gb.BitRead(1);	// esrate
 		gb.BitRead(1);	// dsmtrickmode
@@ -174,13 +170,13 @@ HRESULT CDVBSub::ParseSample(BYTE* pData, long nLen, REFERENCE_TIME rtStart, REF
 		gb.BitRead(8);	// hdrlen
 
 		if (fpts) {
-			BYTE b = (BYTE)gb.BitRead(4);
-			if (!(fdts && b == 3 || !fdts && b == 2)) {
+			const BYTE b{ static_cast<BYTE>(gb.BitRead(4)) };
+			if (!((fdts && (b == 3)) || (!fdts && (b == 2)))) {
 				ASSERT(0);
 				return E_FAIL;
 			}
 
-			REFERENCE_TIME	pts = 0;
+			REFERENCE_TIME pts{ 0 };
 			pts |= gb.BitRead(3) << 30;
 			MARKER; // 32..30
 			pts |= gb.BitRead(15) << 15;
@@ -190,29 +186,29 @@ HRESULT CDVBSub::ParseSample(BYTE* pData, long nLen, REFERENCE_TIME rtStart, REF
 			pts = 10000*pts / 90;
 
 			TRACE_DVB(L"DVB - Received a packet with a presentation timestamp PTS = %i64d[%s]", pts, ReftimeToString(pts));
-			if (pts != rtStart) {
-				TRACE_DVB(L"DVB - WARNING: The parsed PTS doesn't match the sample start time (%i64d[%s])", rtStart, ReftimeToString(rtStart));
+			if (pts != startTime) {
+				TRACE_DVB(L"DVB - WARNING: The parsed PTS doesn't match the sample start time (%i64d[%s])", startTime, ReftimeToString(startTime));
 				ASSERT(FALSE);
-				rtStart = pts;
+				startTime = pts;
 			}
 
 			headerSize	+= 5;
 		}
 
-		nLen  -= headerSize;
-		pData += headerSize;
+		remaining  -= headerSize;
+		sample += headerSize;
 	}
 
-	if (AddToBuffer(pData, nLen) == S_OK) {
+	if (AddToBuffer(sample, remaining) == S_OK) {
 		CGolombBuffer	gb(m_pBuffer + m_nBufferReadPos, m_nBufferWritePos - m_nBufferReadPos);
-		int				nLastPos = 0;
+		int			 nLastPos{ 0 };
 
 		while (gb.RemainingSize() >= 6) { // Ensure there is enough data to parse the entire segment header
 			if (gb.ReadByte() == 0x0F) {
 				WORD	wPageId;
 				WORD	wSegLength;
 
-				nCurSegment	= (DVB_SEGMENT_TYPE)gb.ReadByte();
+				nCurSegment	= static_cast<DVB_SEGMENT_TYPE>(gb.ReadByte());
 				wPageId		= gb.ReadShort();
 				wSegLength	= gb.ReadShort();
 
@@ -225,44 +221,44 @@ HRESULT CDVBSub::ParseSample(BYTE* pData, long nLen, REFERENCE_TIME rtStart, REF
 
 				switch (nCurSegment) {
 					case PAGE : {
-						if (m_pCurrentPage != NULL) {
+						if (m_pCurrentPage != nullptr) {
 							TRACE_DVB(L"DVB - Force End display");
-							EnqueuePage(rtStart);
+							EnqueuePage(startTime);
 						}
-						UpdateTimeStamp(rtStart);
+						UpdateTimeStamp(startTime);
 
 						CAutoPtr<DVB_PAGE> pPage;
 						ParsePage(gb, wSegLength, pPage);
 
-						if (pPage->pageState == DPS_ACQUISITION || pPage->pageState == DPS_MODE_CHANGE) {
+						if ((pPage->pageState == DPS_ACQUISITION) || (pPage->pageState == DPS_MODE_CHANGE)) {
 							m_pCurrentPage			= pPage;
-							m_pCurrentPage->rtStart	= rtStart;
+							m_pCurrentPage->rtStart	= startTime;
 							m_pCurrentPage->rtStop	= m_pCurrentPage->rtStart + m_pCurrentPage->pageTimeOut * 10000000;
 
-							TRACE_DVB(L"DVB - Page started [pageState = %d] %s, TimeOut = %ds", m_pCurrentPage->pageState, ReftimeToString(rtStart), m_pCurrentPage->pageTimeOut);
+							TRACE_DVB(L"DVB - Page started [pageState = %d] %s, TimeOut = %ds", m_pCurrentPage->pageState, ReftimeToString(startTime), m_pCurrentPage->pageTimeOut);
 						} else if (!m_pages.IsEmpty()) {
 							m_pCurrentPage			= pPage;
-							m_pCurrentPage->rtStart	= rtStart;
+							m_pCurrentPage->rtStart	= startTime;
 							m_pCurrentPage->rtStop	= m_pCurrentPage->rtStart + m_pCurrentPage->pageTimeOut * 10000000;
 
 							// Copy data from the previous page
-							DVB_PAGE* pPrevPage = m_pages.GetTail();
+							DVB_PAGE* const pPrevPage{ m_pages.GetTail() };
 
-							for (POSITION pos = pPrevPage->regions.GetHeadPosition(); pos;) {
+							for (POSITION pos{ pPrevPage->regions.GetHeadPosition() }; pos;) {
 								m_pCurrentPage->regions.AddTail(DNew DVB_REGION(*pPrevPage->regions.GetNext(pos)));
 							}
 
-							for (POSITION pos = pPrevPage->objects.GetHeadPosition(); pos;) {
+							for (POSITION pos{ pPrevPage->objects.GetHeadPosition() }; pos;) {
 								m_pCurrentPage->objects.AddTail(pPrevPage->objects.GetNext(pos)->Copy());
 							}
 
-							for (POSITION pos = pPrevPage->CLUTs.GetHeadPosition(); pos;) {
+							for (POSITION pos{ pPrevPage->CLUTs.GetHeadPosition() }; pos;) {
 								m_pCurrentPage->CLUTs.AddTail(DNew DVB_CLUT(*pPrevPage->CLUTs.GetNext(pos)));
 							}
 
-							TRACE_DVB(L"DVB - Page started [update] %s, TimeOut = %ds", ReftimeToString(rtStart), m_pCurrentPage->pageTimeOut);
+							TRACE_DVB(L"DVB - Page started [update] %s, TimeOut = %ds", ReftimeToString(startTime), m_pCurrentPage->pageTimeOut);
 						} else {
-							TRACE_DVB(L"DVB - Page update ignored %s", ReftimeToString(rtStart));
+							TRACE_DVB(L"DVB - Page update ignored %s", ReftimeToString(startTime));
 						}
 					}
 					break;
@@ -283,13 +279,13 @@ HRESULT CDVBSub::ParseSample(BYTE* pData, long nLen, REFERENCE_TIME rtStart, REF
 						TRACE_DVB (L"DVB - Display");
 						break;
 					case END_OF_DISPLAY :
-						if (m_pCurrentPage == NULL) {
-							TRACE_DVB(L"DVB - Ignored End display %s: no current page", ReftimeToString(rtStart));
-						} else if (m_pCurrentPage->rtStart < rtStart) {
+						if (m_pCurrentPage == nullptr) {
+							TRACE_DVB(L"DVB - Ignored End display %s: no current page", ReftimeToString(startTime));
+						} else if (m_pCurrentPage->rtStart < startTime) {
 							TRACE_DVB(L"DVB - End display");
-							EnqueuePage(rtStart);
+							EnqueuePage(startTime);
 						} else {
-							TRACE_DVB(L"DVB - Ignored End display %s: no information on page duration", ReftimeToString(rtStart));
+							TRACE_DVB(L"DVB - Ignored End display %s: no information on page duration", ReftimeToString(startTime));
 						}
 						break;
 					default :
@@ -304,8 +300,7 @@ HRESULT CDVBSub::ParseSample(BYTE* pData, long nLen, REFERENCE_TIME rtStart, REF
 	return hr;
 }
 
-HRESULT CDVBSub::EndOfStream()
-{
+[[nodiscard]] HRESULT CDVBSub::EndOfStream() {
 	// Enqueue the last page if necessary.
 	TRACE_DVB(L"DVB - EndOfStream");
 	if (m_pCurrentPage) {
@@ -318,11 +313,10 @@ HRESULT CDVBSub::EndOfStream()
 	return S_OK;
 }
 
-void CDVBSub::CleanOld(REFERENCE_TIME rt)
-{
+void CDVBSub::CleanOld(const REFERENCE_TIME rt) {
 	// Cleanup old PG
-	while (m_pages.GetCount() && m_pages.GetHead()->rtStart < rt) {
-		DVB_PAGE* pPage_old = m_pages.GetHead();
+	while (m_pages.GetCount() && (m_pages.GetHead()->rtStart < rt)) {
+		DVB_PAGE* const pPage_old{ m_pages.GetHead() };
 		if (!pPage_old->rendered) {
 			TRACE_DVB (L"DVB - remove unrendered object, %s => %s, (rt = %s)",
 						ReftimeToString(pPage_old->rtStart), ReftimeToString(pPage_old->rtStop),
@@ -333,32 +327,31 @@ void CDVBSub::CleanOld(REFERENCE_TIME rt)
 	}
 }
 
-HRESULT CDVBSub::Render(SubPicDesc& spd, REFERENCE_TIME rt, RECT& bbox)
-{
-	HRESULT hr = E_FAIL;
+[[nodiscard]] HRESULT CDVBSub::Render(SubPicDesc& spd, const REFERENCE_TIME rt, RECT& bbox) {
+	HRESULT hr{ static_cast<HRESULT>(E_FAIL) };
 
-	if (DVB_PAGE* pPage = FindPage(rt)) {
+	if (DVB_PAGE* pPage{ FindPage(rt) }) {
 		pPage->rendered = true;
 		TRACE_DVB(L"DVB - Renderer - %s - %s", ReftimeToString(pPage->rtStart), ReftimeToString(pPage->rtStop));
 
 		m_conv.Set(ResolveColorSpace(m_Display.width), convertType);
 
-		int nRegion = 1, nObject = 1;
-		for (POSITION pos = pPage->regionsPos.GetHeadPosition(); pos; nRegion++) {
-			DVB_REGION_POS regionPos = pPage->regionsPos.GetNext(pos);
-			if (DVB_REGION* pRegion = FindRegion(pPage, regionPos.id)) {
-				if (DVB_CLUT* pCLUT = FindClut(pPage, pRegion->CLUT_id)) {
-					for (POSITION posO = pRegion->objects.GetHeadPosition(); posO; nObject++) {
-						DVB_OBJECT objectPos = pRegion->objects.GetNext(posO);
-						if (CompositionObject* pObject = FindObject(pPage, objectPos.object_id)) {
-							SHORT nX = regionPos.horizAddr + objectPos.object_horizontal_position;
-							SHORT nY = regionPos.vertAddr  + objectPos.object_vertical_position;
+		int nRegion{ 1 }, nObject{ 1 };
+		for (POSITION pos{ pPage->regionsPos.GetHeadPosition() }; pos; ++nRegion) {
+			const DVB_REGION_POS regionPos{ pPage->regionsPos.GetNext(pos) };
+			if (DVB_REGION* pRegion{ FindRegion(pPage, regionPos.id) }) {
+				if (DVB_CLUT* pCLUT{ FindClut(pPage, pRegion->CLUT_id) }) {
+					for (POSITION posO{ pRegion->objects.GetHeadPosition() }; posO; ++nObject) {
+						const DVB_OBJECT objectPos{ pRegion->objects.GetNext(posO) };
+						if (CompositionObject* pObject{ FindObject(pPage, objectPos.object_id) }) {
+							SHORT nX{ static_cast<SHORT>(regionPos.horizAddr + objectPos.object_horizontal_position) };
+							SHORT nY{ static_cast<SHORT>(regionPos.vertAddr  + objectPos.object_vertical_position) };
 							pObject->m_width  = pRegion->width;
 							pObject->m_height = pRegion->height;
-							pObject->SetPalette(pCLUT->size, pCLUT->palette, m_conv);
+							pObject->SetPalette(pCLUT->size, pCLUT->palette.data(), m_conv);
 
 							InitSpd(spd, m_Display.width, m_Display.height);
-							pObject->RenderDvb(spd, nX, nY, m_bResizedRender ? &m_spd : NULL);
+							pObject->RenderDvb(spd, nX, nY, m_bResizedRender ? &m_spd : nullptr);
 							TRACE_DVB(L" --> %d/%d - %d/%d", nRegion, pPage->regionsPos.GetCount(), nObject, pRegion->objects.GetCount());
 						}
 					}
@@ -379,8 +372,7 @@ HRESULT CDVBSub::Render(SubPicDesc& spd, REFERENCE_TIME rt, RECT& bbox)
 	return hr;
 }
 
-HRESULT CDVBSub::GetTextureSize(POSITION pos, SIZE& MaxTextureSize, SIZE& VideoSize, POINT& VideoTopLeft)
-{
+[[nodiscard]] HRESULT CDVBSub::GetTextureSize([[maybe_unused]] const POSITION pos, SIZE& MaxTextureSize, SIZE& VideoSize, POINT& VideoTopLeft) const {
 	MaxTextureSize.cx = VideoSize.cx = m_Display.width;
 	MaxTextureSize.cy = VideoSize.cy = m_Display.height;
 
@@ -390,7 +382,7 @@ HRESULT CDVBSub::GetTextureSize(POSITION pos, SIZE& MaxTextureSize, SIZE& VideoS
 	return S_OK;
 }
 
-POSITION CDVBSub::GetStartPosition(REFERENCE_TIME rt, double fps, bool CleanOld/* = false*/)
+POSITION CDVBSub::GetStartPosition(const REFERENCE_TIME rt, [[maybe_unused]] const double fps, const bool CleanOld/* = false*/)
 {
 	if (CleanOld) {
 		CDVBSub::CleanOld(rt);
@@ -400,9 +392,9 @@ POSITION CDVBSub::GetStartPosition(REFERENCE_TIME rt, double fps, bool CleanOld/
 		return nullptr;
 	}
 
-	POSITION pos = m_pages.GetHeadPosition();
+	POSITION pos{ m_pages.GetHeadPosition() };
 	while (pos) {
-		DVB_PAGE* pPage = m_pages.GetAt(pos);
+		DVB_PAGE* const pPage{ m_pages.GetAt(pos) };
 		if (pPage->rtStop <= rt) {
 			m_pages.GetNext(pos);
 		} else {
@@ -413,56 +405,53 @@ POSITION CDVBSub::GetStartPosition(REFERENCE_TIME rt, double fps, bool CleanOld/
 	return pos;
 }
 
-POSITION CDVBSub::GetNext(POSITION pos)
-{
+[[nodiscard]] POSITION CDVBSub::GetNext(const POSITION pos) const {
 	if (m_pages.IsEmpty()) {
 		return nullptr;
 	}
 
-	m_pages.GetNext(pos);
-	return pos;
+	POSITION nextPos{ pos };
+	m_pages.GetNext(nextPos);
+	return nextPos;
 }
 
-REFERENCE_TIME CDVBSub::GetStart(POSITION nPos)
-{
+[[nodiscard]] REFERENCE_TIME CDVBSub::GetStart(const POSITION nPos) const {
 	if (m_pages.IsEmpty()) {
 		return INVALID_TIME;
 	}
 
-	DVB_PAGE* pPage = m_pages.GetAt(nPos);
-	return pPage != NULL ? pPage->rtStart : INVALID_TIME;
+	DVB_PAGE* const pPage{ m_pages.GetAt(nPos) };
+	return pPage != nullptr ? pPage->rtStart : INVALID_TIME;
 }
 
-REFERENCE_TIME CDVBSub::GetStop(POSITION nPos)
-{
+[[nodiscard]] REFERENCE_TIME CDVBSub::GetStop(const POSITION nPos) const {
 	if (m_pages.IsEmpty()) {
 		return INVALID_TIME;
 	}
 
-	DVB_PAGE* pPage = m_pages.GetAt(nPos);
-	return pPage != NULL ? pPage->rtStop : INVALID_TIME;
+	DVB_PAGE* const pPage{ m_pages.GetAt(nPos) };
+	return pPage != nullptr ? pPage->rtStop : INVALID_TIME;
 }
 
-void CDVBSub::Reset()
-{
+void CDVBSub::Reset() {
 	m_nBufferReadPos	= 0;
 	m_nBufferWritePos	= 0;
 	m_pCurrentPage.Free();
 
 	while (!m_pages.IsEmpty()) {
-		DVB_PAGE* pPage = m_pages.RemoveHead();
+		DVB_PAGE* const pPage{ m_pages.RemoveHead() };
 		delete pPage;
 	}
 }
 
-HRESULT CDVBSub::ParsePage(CGolombBuffer& gb, WORD wSegLength, CAutoPtr<DVB_PAGE>& pPage)
+HRESULT CDVBSub::ParsePage(CGolombBuffer& gb, const WORD wSegLength, CAutoPtr<DVB_PAGE>& pPage)
 {
-	int nEnd = gb.GetPos() + wSegLength;
+	const int nEnd{ static_cast<int>(gb.GetPos() + wSegLength) };
 
 	pPage.Attach(DNew DVB_PAGE());
 	pPage->pageTimeOut			= gb.ReadByte();
-	pPage->pageVersionNumber	= (BYTE)gb.BitRead(4);
-	pPage->pageState			= (BYTE)gb.BitRead(2);
+	pPage->pageVersionNumber	= static_cast<BYTE>(gb.BitRead(4));
+	pPage->pageState			= static_cast<BYTE>(gb.BitRead(2));
 	gb.BitRead(2);  // Reserved
 	while (gb.GetPos() < nEnd) {
 		DVB_REGION_POS regionPos;
@@ -476,10 +465,9 @@ HRESULT CDVBSub::ParsePage(CGolombBuffer& gb, WORD wSegLength, CAutoPtr<DVB_PAGE
 	return S_OK;
 }
 
-HRESULT CDVBSub::ParseDisplay(CGolombBuffer& gb, WORD wSegLength)
-{
-	m_Display.version_number		= (BYTE)gb.BitRead(4);
-	m_Display.display_window_flag	= (BYTE)gb.BitRead(1);
+[[nodiscard]] HRESULT CDVBSub::ParseDisplay(CGolombBuffer& gb, [[maybe_unused]] const WORD wSegLength) {
+	m_Display.version_number		= static_cast<BYTE>(gb.BitRead(4));
+	m_Display.display_window_flag	= static_cast<BYTE>(gb.BitRead(1));
 	gb.BitRead(3);	// reserved
 	m_Display.width					= gb.ReadShort() + 1;
 	m_Display.height				= gb.ReadShort() + 1;
@@ -493,44 +481,43 @@ HRESULT CDVBSub::ParseDisplay(CGolombBuffer& gb, WORD wSegLength)
 	return S_OK;
 }
 
-HRESULT CDVBSub::ParseRegion(CGolombBuffer& gb, WORD wSegLength)
-{
-	HRESULT hr = E_FAIL;
-	int nEnd = gb.GetPos() + wSegLength;
+[[nodiscard]] HRESULT CDVBSub::ParseRegion(CGolombBuffer& gb, const WORD wSegLength) {
+	HRESULT hr{ static_cast<HRESULT>(E_FAIL) };
+	const int nEnd{ static_cast<int>(gb.GetPos() + wSegLength) };
 
-	if (m_pCurrentPage && wSegLength >= 9) {
-		BYTE id = gb.ReadByte();
-		DVB_REGION* pRegion = FindRegion(m_pCurrentPage, id);
+	if (m_pCurrentPage && (wSegLength >= 9)) {
+		const BYTE id{ static_cast<BYTE>(gb.ReadByte()) };
+		DVB_REGION* pRegion{ FindRegion(m_pCurrentPage, id) };
 
-		bool bIsNewRegion = (pRegion == NULL);
+		const bool bIsNewRegion{ static_cast<bool>((pRegion == nullptr)) };
 		if (bIsNewRegion) {
 			pRegion = DNew DVB_REGION();
 		}
 
 		pRegion->id = id;
-		pRegion->version_number			= (BYTE)gb.BitRead(4);
-		pRegion->fill_flag				= (BYTE)gb.BitRead(1);
+		pRegion->version_number			= static_cast<BYTE>(gb.BitRead(4));
+		pRegion->fill_flag				= static_cast<BYTE>(gb.BitRead(1));
 		gb.BitRead(3);  // Reserved
 		pRegion->width					= gb.ReadShort();
 		pRegion->height					= gb.ReadShort();
-		pRegion->level_of_compatibility	= (BYTE)gb.BitRead(3);
-		pRegion->depth					= (BYTE)gb.BitRead(3);
+		pRegion->level_of_compatibility	= static_cast<BYTE>(gb.BitRead(3));
+		pRegion->depth					= static_cast<BYTE>(gb.BitRead(3));
 		gb.BitRead(2);  // Reserved
 		pRegion->CLUT_id				= gb.ReadByte();
 		pRegion->_8_bit_pixel_code		= gb.ReadByte();
-		pRegion->_4_bit_pixel_code		= (BYTE)gb.BitRead(4);
-		pRegion->_2_bit_pixel_code		= (BYTE)gb.BitRead(2);
+		pRegion->_4_bit_pixel_code		= static_cast<BYTE>(gb.BitRead(4));
+		pRegion->_2_bit_pixel_code		= static_cast<BYTE>(gb.BitRead(2));
 		gb.BitRead(2);  // Reserved
 
 		while (gb.GetPos() < nEnd) {
 			DVB_OBJECT object;
 			object.object_id					= gb.ReadShort();
-			object.object_type					= (BYTE)gb.BitRead(2);
-			object.object_provider_flag			= (BYTE)gb.BitRead(2);
-			object.object_horizontal_position	= (SHORT)gb.BitRead(12);
+			object.object_type					= static_cast<BYTE>(gb.BitRead(2));
+			object.object_provider_flag			= static_cast<BYTE>(gb.BitRead(2));
+			object.object_horizontal_position	= static_cast<SHORT>(gb.BitRead(12));
 			gb.BitRead(4);  // Reserved
-			object.object_vertical_position = (SHORT)gb.BitRead(12);
-			if (object.object_type == 0x01 || object.object_type == 0x02) {
+			object.object_vertical_position = static_cast<SHORT>(gb.BitRead(12));
+			if ((object.object_type == 0x01) || (object.object_type == 0x02)) {
 				object.foreground_pixel_code	= gb.ReadByte();
 				object.background_pixel_code	= gb.ReadByte();
 			}
@@ -547,34 +534,30 @@ HRESULT CDVBSub::ParseRegion(CGolombBuffer& gb, WORD wSegLength)
 	return hr;
 }
 
-HRESULT CDVBSub::ParseClut(CGolombBuffer& gb, WORD wSegLength)
-{
-	HRESULT hr = E_FAIL;
-	int nEnd = gb.GetPos() + wSegLength;
+[[nodiscard]] HRESULT CDVBSub::ParseClut(CGolombBuffer& gb, const WORD wSegLength) {
+	HRESULT hr{ static_cast<HRESULT>(E_FAIL) };
+	const int nEnd{ static_cast<int>(gb.GetPos() + wSegLength) };
 
-	if (m_pCurrentPage && wSegLength > 2) {
-		BYTE id = gb.ReadByte();
-		DVB_CLUT* pClut = FindClut(m_pCurrentPage, id);
+	if (m_pCurrentPage && (wSegLength > 2)) {
+		const BYTE id{ static_cast<BYTE>(gb.ReadByte()) };
+		DVB_CLUT* pClut{ FindClut(m_pCurrentPage, id) };
 
-		bool bIsNewClut = (pClut == NULL);
+		const bool bIsNewClut{ static_cast<bool>((pClut == nullptr)) };
 		if (bIsNewClut) {
 			pClut = DNew DVB_CLUT();
 		}
 
 		pClut->id = id;
-		pClut->version_number = (BYTE)gb.BitRead(4);
+		pClut->version_number = static_cast<BYTE>(gb.BitRead(4));
 		gb.BitRead(4);  // Reserved
 
 		pClut->size = 0;
 		while (gb.GetPos() < nEnd) {
 			pClut->palette[pClut->size].entry_id = gb.ReadByte();
 
-			BYTE _2_bit = (BYTE)gb.BitRead(1);
-			BYTE _4_bit = (BYTE)gb.BitRead(1);
-			BYTE _8_bit = (BYTE)gb.BitRead(1);
-			UNREFERENCED_PARAMETER(_2_bit);
-			UNREFERENCED_PARAMETER(_4_bit);
-			UNREFERENCED_PARAMETER(_8_bit);
+			[[maybe_unused]] const BYTE _2_bit{ static_cast<BYTE>(gb.BitRead(1)) };
+			[[maybe_unused]] const BYTE _4_bit{ static_cast<BYTE>(gb.BitRead(1)) };
+			[[maybe_unused]] const BYTE _8_bit{ static_cast<BYTE>(gb.BitRead(1)) };
 			gb.BitRead(4);  // Reserved
 
 			if (gb.BitRead(1)) {
@@ -583,10 +566,10 @@ HRESULT CDVBSub::ParseClut(CGolombBuffer& gb, WORD wSegLength)
 				pClut->palette[pClut->size].Cb	= gb.ReadByte();
 				pClut->palette[pClut->size].T	= 0xff - gb.ReadByte();
 			} else {
-				pClut->palette[pClut->size].Y	= (BYTE)gb.BitRead(6) << 2;
-				pClut->palette[pClut->size].Cr	= (BYTE)gb.BitRead(4) << 4;
-				pClut->palette[pClut->size].Cb	= (BYTE)gb.BitRead(4) << 4;
-				pClut->palette[pClut->size].T	= 0xff - ((BYTE)gb.BitRead(2) << 6);
+				pClut->palette[pClut->size].Y	= static_cast<BYTE>(gb.BitRead(6)) << 2;
+				pClut->palette[pClut->size].Cr	= static_cast<BYTE>(gb.BitRead(4)) << 4;
+				pClut->palette[pClut->size].Cb	= static_cast<BYTE>(gb.BitRead(4)) << 4;
+				pClut->palette[pClut->size].T	= 0xff - (static_cast<BYTE>(gb.BitRead(2)) << 6);
 			}
 			if (!pClut->palette[pClut->size].Y) {
 				pClut->palette[pClut->size].Cr	= 0;
@@ -594,7 +577,7 @@ HRESULT CDVBSub::ParseClut(CGolombBuffer& gb, WORD wSegLength)
 				pClut->palette[pClut->size].T	= 0;
 			}
 
-			pClut->size++;
+			++pClut->size;
 		}
 
 		if (bIsNewClut) {
@@ -607,23 +590,22 @@ HRESULT CDVBSub::ParseClut(CGolombBuffer& gb, WORD wSegLength)
 	return hr;
 }
 
-HRESULT CDVBSub::ParseObject(CGolombBuffer& gb, WORD wSegLength)
-{
-	HRESULT hr = E_FAIL;
+[[nodiscard]] HRESULT CDVBSub::ParseObject(CGolombBuffer& gb, const WORD wSegLength) {
+	HRESULT hr{ static_cast<HRESULT>(E_FAIL) };
 
-	if (m_pCurrentPage && wSegLength > 2) {
-		SHORT id = gb.ReadShort();
-		CompositionObject* pObject = FindObject(m_pCurrentPage, id);
+	if (m_pCurrentPage && (wSegLength > 2)) {
+		SHORT id{ static_cast<SHORT>(gb.ReadShort()) };
+		CompositionObject* pObject{ FindObject(m_pCurrentPage, id) };
 
-		bool bIsNewObject = (pObject == NULL);
+		const bool bIsNewObject{ static_cast<bool>((pObject == nullptr)) };
 		if (bIsNewObject) {
 			pObject = DNew CompositionObject();
 		}
 
 		pObject->m_object_id_ref  = id;
-		pObject->m_version_number = (BYTE)gb.BitRead(4);
+		pObject->m_version_number = static_cast<BYTE>(gb.BitRead(4));
 
-		BYTE object_coding_method = (BYTE)gb.BitRead(2); // object_coding_method
+		const BYTE object_coding_method{ static_cast<BYTE>(gb.BitRead(2)) }; // object_coding_method
 		gb.BitRead(1);  // non_modifying_colour_flag
 		gb.BitRead(1);  // reserved
 
@@ -645,10 +627,9 @@ HRESULT CDVBSub::ParseObject(CGolombBuffer& gb, WORD wSegLength)
 	return hr;
 }
 
-HRESULT CDVBSub::EnqueuePage(REFERENCE_TIME rtStop)
-{
-	ASSERT(m_pCurrentPage != NULL);
-	if (m_pCurrentPage->rtStart < rtStop && m_pCurrentPage->rtStop > rtStop) {
+[[nodiscard]] HRESULT CDVBSub::EnqueuePage(const REFERENCE_TIME rtStop) {
+	ASSERT(m_pCurrentPage != nullptr);
+	if ((m_pCurrentPage->rtStart < rtStop) && (m_pCurrentPage->rtStop > rtStop)) {
 		m_pCurrentPage->rtStop = rtStop;
 	}
 	TRACE_DVB(L" %s (%s - %s)", ReftimeToString(rtStop), ReftimeToString(m_pCurrentPage->rtStart), ReftimeToString(m_pCurrentPage->rtStop));
@@ -657,12 +638,11 @@ HRESULT CDVBSub::EnqueuePage(REFERENCE_TIME rtStop)
 	return S_OK;
 }
 
-HRESULT CDVBSub::UpdateTimeStamp(REFERENCE_TIME rtStop)
-{
-	HRESULT hr = S_FALSE;
-	POSITION pos = m_pages.GetTailPosition();
+[[nodiscard]] HRESULT CDVBSub::UpdateTimeStamp(const REFERENCE_TIME rtStop) {
+	HRESULT hr{ static_cast<HRESULT>(S_FALSE) };
+	POSITION pos{ m_pages.GetTailPosition() };
 	while (pos) {
-		DVB_PAGE* pPage = m_pages.GetPrev(pos);
+		DVB_PAGE* const pPage{ m_pages.GetPrev(pos) };
 		if (pPage->rtStop > rtStop) {
 			TRACE_DVB(L"DVB - Updated end of display %s - %s --> %s - %s",
 					  ReftimeToString(pPage->rtStart),

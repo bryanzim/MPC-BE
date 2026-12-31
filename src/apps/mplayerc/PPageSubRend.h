@@ -32,32 +32,32 @@ class CPPageSubRend : public CPPageBase
 	DECLARE_DYNAMIC(CPPageSubRend)
 
 public:
-	CPPageSubRend();
+	explicit CPPageSubRend();
 	virtual ~CPPageSubRend();
 
-	BOOL m_fOverridePlacement = FALSE;
+	BOOL m_fOverridePlacement{ static_cast<BOOL>(FALSE) };
 	CIntEdit m_edtHorPos;
 	CSpinButtonCtrl m_nHorPosCtrl;
 	CIntEdit m_edtVerPos;
 	CSpinButtonCtrl m_nVerPosCtrl;
-	int m_nSPCSize = RS_SPCSIZE_DEF;
+	int m_nSPCSize{ static_cast<int>(RS_SPCSIZE_DEF) };
 	CSpinButtonCtrl m_nSPCSizeCtrl;
 	CComboBox m_spmaxres;
-	BOOL m_bSPCAllowAnimationWhenBuffering = TRUE;
-	BOOL m_bbSPAllowDropSubPic = TRUE;
-	int m_nSubDelayInterval    = 0;
+	BOOL m_bSPCAllowAnimationWhenBuffering{ static_cast<BOOL>(TRUE) };
+	BOOL m_bbSPAllowDropSubPic{ static_cast<BOOL>(TRUE) };
+	int m_nSubDelayInterval{ 0 };
 
 	enum { IDD = IDD_PPAGESUBRENDERING };
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL OnInitDialog();
-	virtual BOOL OnApply();
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL OnInitDialog();
+	[[nodiscard]] virtual BOOL OnApply();
 
 	DECLARE_MESSAGE_MAP()
 
 public:
-	afx_msg void OnUpdatePosOverride(CCmdUI* pCmdUI);
-	afx_msg void OnUpdateAllowDropSubPic(CCmdUI* pCmdUI);
+	afx_msg void OnUpdatePosOverride(CCmdUI* const pCmdUI);
+	afx_msg void OnUpdateAllowDropSubPic(CCmdUI* const pCmdUI);
 	afx_msg void OnSubDelayInterval();
 };

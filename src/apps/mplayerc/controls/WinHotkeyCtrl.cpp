@@ -31,12 +31,12 @@ CWinHotkeyCtrl* CWinHotkeyCtrl::sm_pwhcFocus = nullptr;
 
 IMPLEMENT_DYNAMIC(CWinHotkeyCtrl, CEdit)
 CWinHotkeyCtrl::CWinHotkeyCtrl():
-	m_vkCode(0),
-	m_fModSet(0),
-	m_fModRel(0),
-	m_vkCode_def(0),
-	m_fModSet_def(0),
-	m_fIsPressed(FALSE)
+	m_vkCode{0},
+	m_fModSet{0},
+	m_fModRel{0},
+	m_vkCode_def{0},
+	m_fModSet_def{0},
+	m_fIsPressed{FALSE}
 {
 }
 
@@ -57,41 +57,38 @@ END_MESSAGE_MAP()
 
 // CWinHotkeyCtrl
 
-void CWinHotkeyCtrl::PreSubclassWindow()
-{
+void CWinHotkeyCtrl::PreSubclassWindow() {
 	CEditWithButton::PreSubclassWindow();
 
 	UpdateText();
 }
 
-LRESULT CALLBACK CWinHotkeyCtrl::LowLevelKeyboardProc(int nCode, WPARAM wParam, LPARAM lParam)
+LRESULT CALLBACK CWinHotkeyCtrl::LowLevelKeyboardProc(const int nCode, const WPARAM wParam, const LPARAM lParam)
 {
-	LRESULT lResult = 1;
+	const LRESULT lResult{ 1 };
 
-	if (nCode == HC_ACTION && (wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN ||
-							   wParam == WM_KEYUP || wParam == WM_SYSKEYUP) && sm_pwhcFocus) {
-		sm_pwhcFocus->PostMessageW(WM_KEY, ((PKBDLLHOOKSTRUCT)lParam)->vkCode, (wParam & 1));
+	if ((nCode == HC_ACTION) && ((wParam == WM_KEYDOWN) || (wParam == WM_SYSKEYDOWN) ||
+							   (wParam == WM_KEYUP) || (wParam == WM_SYSKEYUP)) && sm_pwhcFocus) {
+		sm_pwhcFocus->PostMessageW(WM_KEY, (reinterpret_cast<PKBDLLHOOKSTRUCT>(lParam))->vkCode, (wParam & 1));
 	}
 
 	return(lResult);
 }
 
-BOOL CWinHotkeyCtrl::InstallKbHook()
-{
+[[nodiscard]] BOOL CWinHotkeyCtrl::InstallKbHook() {
 	if (sm_pwhcFocus && sm_hhookKb) {
 		sm_pwhcFocus->UninstallKbHook();
 	}
 
 	sm_pwhcFocus = this;
 
-	sm_hhookKb = ::SetWindowsHookExW(WH_KEYBOARD_LL, (HOOKPROC)LowLevelKeyboardProc, GetModuleHandleW(nullptr), 0);
+	sm_hhookKb = ::SetWindowsHookExW(WH_KEYBOARD_LL, reinterpret_cast<HOOKPROC>(LowLevelKeyboardProc), ::GetModuleHandleW(nullptr), 0);
 
 	return(sm_hhookKb != nullptr);
 }
 
-BOOL CWinHotkeyCtrl::UninstallKbHook()
-{
-	BOOL fOk = FALSE;
+[[nodiscard]] BOOL CWinHotkeyCtrl::UninstallKbHook() {
+	BOOL fOk{ static_cast<BOOL>(FALSE) };
 
 	if (sm_hhookKb) {
 		fOk = ::UnhookWindowsHookEx(sm_hhookKb);
@@ -103,33 +100,28 @@ BOOL CWinHotkeyCtrl::UninstallKbHook()
 	return(fOk);
 }
 
-void CWinHotkeyCtrl::UpdateText()
-{
+void CWinHotkeyCtrl::UpdateText() {
 	CString sText;
 	HotkeyToString(m_vkCode, m_fModSet, sText);
-	SetWindowTextW((LPCTSTR)sText);
+	SetWindowTextW(static_cast<LPCTSTR>(sText));
 	SetSel(0x8fffffff, 0x8fffffff, FALSE);
 }
 
-DWORD CWinHotkeyCtrl::GetWinHotkey()
-{
+[[nodiscard]] DWORD CWinHotkeyCtrl::GetWinHotkey() const {
 	return(MAKEWORD(m_vkCode, m_fModSet));
 }
 
-BOOL CWinHotkeyCtrl::GetWinHotkey(UINT* pvkCode, UINT* pfModifiers)
-{
+[[nodiscard]] BOOL CWinHotkeyCtrl::GetWinHotkey(UINT* const pvkCode, UINT* const pfModifiers) const {
 	*pvkCode = m_vkCode;
 	*pfModifiers = m_fModSet;
 	return(m_vkCode != 0);
 }
 
-void CWinHotkeyCtrl::SetWinHotkey(DWORD dwHk)
-{
+void CWinHotkeyCtrl::SetWinHotkey(const DWORD dwHk) {
 	SetWinHotkey(LOBYTE(LOWORD(dwHk)), HIBYTE(LOWORD(dwHk)));
 }
 
-void CWinHotkeyCtrl::SetWinHotkey(UINT vkCode, UINT fModifiers)
-{
+void CWinHotkeyCtrl::SetWinHotkey(const UINT vkCode, const UINT fModifiers) {
 	m_vkCode = m_vkCode_def = vkCode;
 	m_fModSet = m_fModSet_def = m_fModRel = fModifiers;
 	m_fIsPressed = FALSE;
@@ -137,10 +129,9 @@ void CWinHotkeyCtrl::SetWinHotkey(UINT vkCode, UINT fModifiers)
 	UpdateText();
 }
 
-LRESULT CWinHotkeyCtrl::OnKey(WPARAM wParam, LPARAM lParam)
-{
-	DWORD fMod = 0;
-	BOOL fRedraw = TRUE;
+[[nodiscard]] LRESULT CWinHotkeyCtrl::OnKey(const WPARAM wParam, const LPARAM lParam) {
+	DWORD fMod{ 0U };
+	BOOL fRedraw{ static_cast<BOOL>(TRUE) };
 
 	switch (wParam) {
 		case VK_CONTROL:
@@ -183,16 +174,16 @@ LRESULT CWinHotkeyCtrl::OnKey(WPARAM wParam, LPARAM lParam)
 			}
 		}
 	} else { // another key
-		if (wParam == VK_DELETE && m_fModSet == (MOD_CONTROL | MOD_ALT)                      // skip "Ctrl+Alt+Del"
-				|| wParam == VK_LWIN || wParam == VK_RWIN                                    // skip "Win"
-				|| wParam == VK_SNAPSHOT                                                     // skip "PrintScreen"
+		if ((((wParam == VK_DELETE) && (m_fModSet == (MOD_CONTROL | MOD_ALT))))                      // skip "Ctrl+Alt+Del"
+				|| (wParam == VK_LWIN) || ((wParam == VK_RWIN))                                    // skip "Win"
+				|| ((wParam == VK_SNAPSHOT))                                                     // skip "PrintScreen"
 				//|| wParam == VK_APPS                                                         // skip "Menu key"
-				|| (wParam == VK_ESCAPE && (m_fModSet == MOD_CONTROL || m_fModSet == MOD_ALT)) // skip "Ctrl+Esc", "Alt+Esc"
-				|| (wParam == VK_TAB && m_fModSet == MOD_ALT)) {                               // skip "Alt+Tab"
+				|| ((((wParam == VK_ESCAPE) && ((m_fModSet == MOD_CONTROL) || (m_fModSet == MOD_ALT))))) // skip "Ctrl+Esc", "Alt+Esc"
+				|| ((wParam == VK_TAB) && (m_fModSet == MOD_ALT))) {                               // skip "Alt+Tab"
 			m_fModSet = m_fModRel = 0;
 			m_vkCode = 0;
 			m_fIsPressed = FALSE;
-		} else if (wParam == m_vkCode && lParam) {
+		} else if ((wParam == m_vkCode) && lParam) {
 			m_fIsPressed = FALSE;
 			fRedraw = FALSE;
 		} else {
@@ -200,7 +191,7 @@ LRESULT CWinHotkeyCtrl::OnKey(WPARAM wParam, LPARAM lParam)
 				if (m_fModRel & m_fModSet) {
 					m_fModSet = m_fModRel = 0;
 				}
-				m_vkCode = (UINT)wParam;
+				m_vkCode = static_cast<UINT>(wParam);
 				m_fIsPressed = TRUE;
 			}
 		}
@@ -213,12 +204,11 @@ LRESULT CWinHotkeyCtrl::OnKey(WPARAM wParam, LPARAM lParam)
 	return(0L);
 }
 
-LRESULT CWinHotkeyCtrl::OnLeftClick(WPARAM wParam, LPARAM lParam)
-{
+[[nodiscard]] LRESULT CWinHotkeyCtrl::OnLeftClick([[maybe_unused]] const WPARAM wParam, [[maybe_unused]] const LPARAM lParam) {
 	CRect r;
 	CPoint pt;
 	CEditWithButton::GetWindowRect(r);
-	CRect rectButton = GetButtonRect(r);
+	const CRect rectButton{ GetButtonRect(r) };
 	pt = rectButton.BottomRight();
 	pt.x = pt.x-(rectButton.Width());
 	OnContextMenu(this, pt);
@@ -228,46 +218,42 @@ LRESULT CWinHotkeyCtrl::OnLeftClick(WPARAM wParam, LPARAM lParam)
 
 // CWinHotkeyCtrl message handlers
 
-void CWinHotkeyCtrl::OnChar(UINT nChar, UINT nRepCnt, UINT nFlags)
-{
+void CWinHotkeyCtrl::OnChar([[maybe_unused]] const UINT nChar, [[maybe_unused]] const UINT nRepCnt, [[maybe_unused]] const UINT nFlags) {
 }
 
-BOOL CWinHotkeyCtrl::OnSetCursor(CWnd* pWnd, UINT nHitTest, UINT message)
-{
+[[nodiscard]] BOOL CWinHotkeyCtrl::OnSetCursor([[maybe_unused]] CWnd* const pWnd, [[maybe_unused]] const UINT nHitTest, [[maybe_unused]] const UINT message) {
 	return FALSE;
 }
 
-void CWinHotkeyCtrl::OnSetFocus(CWnd* pOldWnd)
-{
+void CWinHotkeyCtrl::OnSetFocus(CWnd* const pOldWnd){
 	InstallKbHook();
 
 	CEditWithButton::OnSetFocus(pOldWnd);
 }
 
-void CWinHotkeyCtrl::OnKillFocus(CWnd* pNewWnd)
-{
+void CWinHotkeyCtrl::OnKillFocus(CWnd* const pNewWnd){
 	UninstallKbHook();
 
 	CEditWithButton::OnKillFocus(pNewWnd);
 }
 
-void CWinHotkeyCtrl::OnContextMenu(CWnd*, CPoint pt)
+void CWinHotkeyCtrl::OnContextMenu([[maybe_unused]] CWnd* const pWnd, const CPoint pt)
 {
-	HMENU hmenu = CreatePopupMenu();
-	UINT cod = 0, mod = 0;
+	const HMENU hmenu{ CreatePopupMenu() };
+	UINT cod{ 0U }, mod{ 0U };
 	AppendMenuW(hmenu, MF_STRING, 1, ResStr(IDS_APPLY));
 	AppendMenuW(hmenu, MF_STRING, 2, ResStr(IDS_CLEAR));
 	AppendMenuW(hmenu, MF_STRING, 3, ResStr(IDS_CANCEL));
 
-	UINT uMenuID = TrackPopupMenu(hmenu,
+	const UINT uMenuID{ static_cast<UINT>(TrackPopupMenu(hmenu,
 								  TPM_LEFTALIGN | TPM_RIGHTBUTTON | TPM_VERPOSANIMATION | TPM_NONOTIFY | TPM_RETURNCMD,
-								  pt.x, pt.y, 0, GetSafeHwnd(), nullptr);
+								  pt.x, pt.y, 0, GetSafeHwnd(), nullptr)) };
 
 	if (uMenuID) {
 		switch (uMenuID) {
 			case 1:
 				GetWinHotkey(&cod, &mod);
-				if (cod == 0 || m_vkCode == 0) {
+				if ((cod == 0) || (m_vkCode == 0)) {
 					mod = m_fModSet = m_fModRel = 0;
 				}
 				SetWinHotkey(cod, mod);
@@ -291,8 +277,7 @@ void CWinHotkeyCtrl::OnContextMenu(CWnd*, CPoint pt)
 	DestroyMenu(hmenu);
 }
 
-void CWinHotkeyCtrl::OnDestroy()
-{
+void CWinHotkeyCtrl::OnDestroy() {
 	if (sm_pwhcFocus == this) {
 		sm_pwhcFocus->UninstallKbHook();
 	}

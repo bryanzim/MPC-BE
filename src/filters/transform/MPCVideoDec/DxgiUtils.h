@@ -1,4 +1,4 @@
-/*
+﻿/*
  * (C) 2022 see Authors.txt
  *
  * This file is part of MPC-BE.
@@ -25,10 +25,9 @@
 class CDXGIFactory1
 {
 public:
-	inline static CDXGIFactory1& GetInstance()
-	{
+	[[nodiscard]] inline static CDXGIFactory1& GetInstance() {
 		if (nullptr == m_pInstance.get())
-			m_pInstance.reset(new CDXGIFactory1());
+			{ m_pInstance.reset(new CDXGIFactory1()); }
 		return *m_pInstance;
 	}
 
@@ -36,21 +35,20 @@ public:
 	// loaded (e.g. from the last filter instance's destructor). Without this,
 	// the unique_ptr's static destructor runs during process shutdown, after
 	// dxgi.dll may already have unloaded/torn down, crashing on exit.
-	inline static void ReleaseInstance()
-	{
+	inline static void ReleaseInstance() {
 		m_pInstance.reset();
 	}
 
-	IDXGIFactory1* GetFactory() const;
+	[[nodiscard]] IDXGIFactory1* GetFactory() const;
 
 protected:
 	CComPtr<IDXGIFactory1> m_pDXGIFactory1;
 
 private:
-	CDXGIFactory1();   // Private because singleton
+	explicit CDXGIFactory1();   // Private because singleton
 	inline static std::unique_ptr<CDXGIFactory1> m_pInstance;
 };
 
 ////////////////
 
-HRESULT GetDxgiAdapters(std::list<DXGI_ADAPTER_DESC>& dxgi_adapters);
+[[nodiscard]] HRESULT GetDxgiAdapters(std::list<DXGI_ADAPTER_DESC>& dxgi_adapters);

@@ -28,12 +28,12 @@ class CFontInstaller
 	std::list<CStringW> m_tempfiles;
 
 public:
-	CFontInstaller();
+	explicit CFontInstaller();
 	virtual ~CFontInstaller();
 
-	bool InstallFontMemory(const void* pData, UINT len);
-	bool InstallFontFile(LPCWSTR filename);
-	bool InstallFontTempFile(const void* pData, UINT len);
+	[[nodiscard]] bool InstallFontMemory(const void* const pData, const UINT len);
+	[[nodiscard]] bool InstallFontFile(const LPCWSTR filename);
+	[[nodiscard]] bool InstallFontTempFile(const void* const pData, const UINT len);
 
 	void UninstallFonts();
 };

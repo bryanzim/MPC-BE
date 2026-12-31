@@ -28,7 +28,7 @@
 
 IMPLEMENT_DYNAMIC(CPPageLogo, CPPageBase)
 CPPageLogo::CPPageLogo()
-	: CPPageBase(CPPageLogo::IDD, CPPageLogo::IDD)
+	: CPPageBase{CPPageLogo::IDD, CPPageLogo::IDD}
 {
 	m_logoids.emplace_back(IDF_LOGO0);
 	m_logoids.emplace_back(IDF_LOGO1);
@@ -38,8 +38,7 @@ CPPageLogo::~CPPageLogo()
 {
 }
 
-void CPPageLogo::DoDataExchange(CDataExchange* pDX)
-{
+void CPPageLogo::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 
 	DDX_Radio(pDX, IDC_RADIO1, m_intext);
@@ -48,18 +47,17 @@ void CPPageLogo::DoDataExchange(CDataExchange* pDX)
 	DDX_Text(pDX, IDC_AUTHOR, m_author);
 }
 
-BOOL CPPageLogo::OnInitDialog()
-{
+[[nodiscard]] BOOL CPPageLogo::OnInitDialog() {
 	__super::OnInitDialog();
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	m_intext = s.bLogoExternal ? 1 : 0;
 	m_logofn = s.strLogoFileName;
 
 	UpdateData(FALSE);
 
-	for (unsigned i = 0; i < m_logoids.size(); ++i) {
+	for (unsigned i{ 0U }; i < m_logoids.size(); ++i) {
 		if (m_logoids[i] == s.nLogoId) {
 			m_logoidpos = i;
 			break;
@@ -75,11 +73,10 @@ BOOL CPPageLogo::OnInitDialog()
 	return TRUE;
 }
 
-BOOL CPPageLogo::OnApply()
-{
+[[nodiscard]] BOOL CPPageLogo::OnApply() {
 	UpdateData();
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	s.bLogoExternal = !!m_intext;
 	s.strLogoFileName = m_logofn;
@@ -90,17 +87,16 @@ BOOL CPPageLogo::OnApply()
 	return __super::OnApply();
 }
 
-void CPPageLogo::GetDataFromRes()
-{
+void CPPageLogo::GetDataFromRes() {
 	m_author.Empty();
-	HBITMAP hBitmap = nullptr;
+	HBITMAP hBitmap{ nullptr };
 
-	UINT id = m_logoids[m_logoidpos];
+	const UINT id{ static_cast<UINT>(m_logoids[m_logoidpos]) };
 
 	if (IDF_LOGO0 != id) {
 		BYTE* data;
 		UINT size;
-		HRESULT hr = LoadResourceFile(id, &data, size);
+		HRESULT hr{ static_cast<HRESULT>(LoadResourceFile(id, &data, size)) };
 		if (SUCCEEDED(hr)) {
 			CComPtr<IWICBitmap> pBitmap;
 			hr = WicLoadImage(&pBitmap, true, data, size);
@@ -126,8 +122,7 @@ END_MESSAGE_MAP()
 
 // CPPageLogo message handlers
 
-void CPPageLogo::OnBnClickedRadio1()
-{
+void CPPageLogo::OnBnClickedRadio1() {
 	GetDataFromRes();
 	Invalidate();
 
@@ -137,30 +132,29 @@ void CPPageLogo::OnBnClickedRadio1()
 	SetModified();
 }
 
-void CPPageLogo::OnBnClickedRadio2()
-{
+void CPPageLogo::OnBnClickedRadio2() {
 	UpdateData();
 
 	m_author.Empty();
-	HBITMAP hBitmap = nullptr;
+	HBITMAP hBitmap{ nullptr };
 
 	CComPtr<IWICBitmap> pBitmap;
 	CComPtr<IWICBitmap> pBitmapScaled;
 	UINT bm_w, bm_h;
 
-	HRESULT hr = WicLoadImage(&pBitmap, true, m_logofn.GetString());
+	HRESULT hr{ static_cast<HRESULT>(WicLoadImage(&pBitmap, true, m_logofn.GetString())) };
 	if (SUCCEEDED(hr)) {
 		hr = pBitmap->GetSize(&bm_w, &bm_h);
 	}
 	if (SUCCEEDED(hr)) {
-		CRect rect = {};
+		CRect rect{};
 		m_logopreview.GetClientRect(&rect);
-		UINT w = rect.Width();
-		UINT h = rect.Height();
+		UINT w{ static_cast<UINT>(rect.Width()) };
+		UINT h{ static_cast<UINT>(rect.Height()) };
 
-		if (bm_w > w || bm_h > w) {
-			UINT wy = w * bm_h;
-			UINT hx = h * bm_w;
+		if ((bm_w > w) || (bm_h > w)) {
+			const UINT wy{ static_cast<UINT>(w * bm_h) };
+			const UINT hx{ static_cast<UINT>(h * bm_w) };
 			if (wy > hx) {
 				w = hx / bm_h;
 			} else {
@@ -186,12 +180,11 @@ void CPPageLogo::OnBnClickedRadio2()
 	SetModified();
 }
 
-void CPPageLogo::OnDeltaposSpin1(NMHDR *pNMHDR, LRESULT *pResult)
-{
-	LPNMUPDOWN pNMUpDown = reinterpret_cast<LPNMUPDOWN>(pNMHDR);
+void CPPageLogo::OnDeltaposSpin1(NMHDR * const pNMHDR, LRESULT * const pResult){
+	const LPNMUPDOWN pNMUpDown{ reinterpret_cast<LPNMUPDOWN>(pNMHDR) };
 
 	if (pNMUpDown->iDelta < 0) {
-		if (++m_logoidpos >= (int)m_logoids.size()) {
+		if (++m_logoidpos >= static_cast<int>(m_logoids.size())) {
 			m_logoidpos = 0;
 		}
 	} else {
@@ -209,9 +202,8 @@ void CPPageLogo::OnDeltaposSpin1(NMHDR *pNMHDR, LRESULT *pResult)
 	*pResult = 0;
 }
 
-void CPPageLogo::OnBnClickedButton2()
-{
-	CString formats(L"*.bmp;*.jpg;*.jpeg;*.png;*.gif");
+void CPPageLogo::OnBnClickedButton2() {
+	CString formats{L"*.bmp;*.jpg;*.jpeg;*.png;*.gif"};
 	if (WicMatchDecoderFileExtension(L".webp")) {
 		formats.Append(L";*.webp");
 	}

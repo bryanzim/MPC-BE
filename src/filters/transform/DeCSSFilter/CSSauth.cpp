@@ -20,66 +20,66 @@
  */
 
 #include "stdafx.h"
+#include <array>
 
-static void CSSengine(int varient,unsigned char const *input,unsigned char *output);
 
-void CSSkey1(int varient,unsigned char const *challenge,unsigned char *key)
-{
-	static unsigned char perm_challenge[] = {1,3,0,7,5, 2,9,6,4,8};
+static void CSSengine(const int varient,const unsigned char * const input,unsigned char * const output);
 
-	unsigned char scratch[10];
+void CSSkey1(const int varient,const unsigned char * const challenge,unsigned char * const key){
+	static const std::array<unsigned char, 10U> perm_challenge{{1,3,0,7,5, 2,9,6,4,8}};
+
+	std::array<unsigned char, 10U> scratch{};
 	int i;
 
 	for (i = 9; i >= 0; --i) {
 		scratch[i] = challenge[perm_challenge[i]];
 	}
 
-	CSSengine(varient, scratch, key);
+	CSSengine(varient, scratch.data(), key);
 }
 
-void CSSkey2(int varient,unsigned char const *challenge,unsigned char *key)
-{
-	static unsigned char perm_challenge[] = {6,1,9,3,8, 5,7,4,0,2};
+void CSSkey2(const int varient,const unsigned char * const challenge,unsigned char * const key){
+	static const std::array<unsigned char, 10U> perm_challenge{{6,1,9,3,8, 5,7,4,0,2}};
 
-	static unsigned char perm_varient[] = {
+	static const std::array<unsigned char, 32U> perm_varient{{
 		0x0a, 0x08, 0x0e, 0x0c, 0x0b, 0x09, 0x0f, 0x0d,
 		0x1a, 0x18, 0x1e, 0x1c, 0x1b, 0x19, 0x1f, 0x1d,
 		0x02, 0x00, 0x06, 0x04, 0x03, 0x01, 0x07, 0x05,
 		0x12, 0x10, 0x16, 0x14, 0x13, 0x11, 0x17, 0x15
-	};
+	}};
 
-	unsigned char scratch[10];
+	std::array<unsigned char, 10U> scratch{};
 	int i;
 
 	for (i = 9; i >= 0; --i) {
 		scratch[i] = challenge[perm_challenge[i]];
 	}
 
-	CSSengine(perm_varient[varient], scratch, key);
+	CSSengine(perm_varient[varient], scratch.data(), key);
 }
 
-void CSSbuskey(int varient,unsigned char const *challenge,unsigned char *key)
-{
-	static unsigned char perm_challenge[] = {4,0,3,5,7, 2,8,6,1,9};
-	static unsigned char perm_varient[] = {
+void CSSbuskey(const int varient,const unsigned char * const challenge,unsigned char * const key){
+	static const std::array<unsigned char, 10U> perm_challenge{{4,0,3,5,7, 2,8,6,1,9}};
+	static const std::array<unsigned char, 32U> perm_varient{{
 		0x12, 0x1a, 0x16, 0x1e, 0x02, 0x0a, 0x06, 0x0e,
 		0x10, 0x18, 0x14, 0x1c, 0x00, 0x08, 0x04, 0x0c,
 		0x13, 0x1b, 0x17, 0x1f, 0x03, 0x0b, 0x07, 0x0f,
 		0x11, 0x19, 0x15, 0x1d, 0x01, 0x09, 0x05, 0x0d
-	};
+	}};
 
-	unsigned char scratch[10];
+	std::array<unsigned char, 10U> scratch{};
 	int i;
 
 	for (i = 9; i >= 0; --i) {
 		scratch[i] = challenge[perm_challenge[i]];
 	}
 
-	CSSengine(perm_varient[varient], scratch, key);
+	CSSengine(perm_varient[varient], scratch.data(), key);
 }
 
-static void CSSgenbits(unsigned char *output, int len,unsigned char const *s)
-{
+static void CSSgenbits(unsigned char* const output, const int len, const unsigned char* const s){
+	unsigned char* outputPtr{ output };
+	int remaining{ len };
 	unsigned long lfsr0, lfsr1;
 	unsigned char b1_combined; /* Save the old value of bit 1 for feedback */
 
@@ -90,7 +90,7 @@ static void CSSgenbits(unsigned char *output, int len,unsigned char const *s)
 	lfsr0 = (s[0] << 17) | (s[1] << 9) | ((s[2] & ~7) << 1) | 8 | (s[2] & 7);
 	lfsr1 = (s[3] << 9) | 0x100 | s[4];
 
-	++output;
+	++outputPtr;
 
 	b1_combined = 0;
 	do {
@@ -115,8 +115,8 @@ static void CSSgenbits(unsigned char *output, int len,unsigned char const *s)
 			val |= BIT0(combined) << bit;
 		}
 
-		*--output = val;
-	} while (--len > 0);
+		*--outputPtr = val;
+	} while (--remaining > 0);
 }
 
 extern unsigned char CSSsecret[];
@@ -126,12 +126,11 @@ extern unsigned char CSStable1[];
 extern unsigned char CSStable2[];
 extern unsigned char CSStable3[];
 
-static void CSSengine(int varient, unsigned char const *input,unsigned char *output)
-{
+static void CSSengine(const int varient, const unsigned char * const input,unsigned char * const output) {
 	unsigned char cse, term, index;
-	unsigned char temp1[5];
-	unsigned char temp2[5];
-	unsigned char bits[30];
+	std::array<unsigned char, 5U> temp1{};
+	std::array<unsigned char, 5U> temp2{};
+	std::array<unsigned char, 30U> bits{};
 
 	int i;
 
@@ -143,7 +142,7 @@ static void CSSengine(int varient, unsigned char const *input,unsigned char *out
 		temp1[i] = input[5 + i] ^ CSSsecret[i] ^ CSStable2[i];
 	}
 
-	CSSgenbits(&bits[29], sizeof bits, temp1);
+	CSSgenbits(&bits[29], static_cast<int>(bits.size()), temp1.data());
 
 	/* This term is used throughout the following to
 	 * select one of 32 different variations on the

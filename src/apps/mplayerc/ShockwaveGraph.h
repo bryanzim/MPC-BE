@@ -36,47 +36,47 @@ namespace DSObjects
 
 		FILTER_STATE m_fs;
 
-		CSize vsize = { 0, 0 };
+		CSize vsize { 0, 0 };
 		CComPtr<ISimpleAudioVolume> m_pSimpleVolume;
-		float m_fInitialVolume = 1;
+		float m_fInitialVolume{ 1 };
 
 	public:
-		CShockwaveGraph(HWND hParent, HRESULT& hr);
+		CShockwaveGraph(const HWND hParent, HRESULT& hr);
 		virtual ~CShockwaveGraph();
 
 	protected:
 		// IGraphBuilder
-		STDMETHODIMP RenderFile(LPCWSTR lpcwstrFile, LPCWSTR lpcwstrPlayList);
-		STDMETHODIMP ShouldOperationContinue();
+		[[nodiscard]] STDMETHODIMP RenderFile(const LPCWSTR lpcwstrFile, const LPCWSTR lpcwstrPlayList);
+		[[nodiscard]] STDMETHODIMP ShouldOperationContinue();
 
 		// IMediaControl
-		STDMETHODIMP Run();
-		STDMETHODIMP Pause();
-		STDMETHODIMP Stop();
-		STDMETHODIMP GetState(LONG msTimeout, OAFilterState* pfs);
+		[[nodiscard]] STDMETHODIMP Run();
+		[[nodiscard]] STDMETHODIMP Pause();
+		[[nodiscard]] STDMETHODIMP Stop();
+		[[nodiscard]] STDMETHODIMP GetState(const LONG msTimeout, OAFilterState* const pfs);
 
 		// IMediaSeeking
-		STDMETHODIMP IsFormatSupported(const GUID* pFormat);
-		STDMETHODIMP GetTimeFormat(GUID* pFormat);
-		STDMETHODIMP GetDuration(LONGLONG* pDuration);
-		STDMETHODIMP GetCurrentPosition(LONGLONG* pCurrent);
-		STDMETHODIMP SetPositions(LONGLONG* pCurrent, DWORD dwCurrentFlags, LONGLONG* pStop, DWORD dwStopFlags);
+		[[nodiscard]] STDMETHODIMP IsFormatSupported(const GUID* const pFormat);
+		[[nodiscard]] STDMETHODIMP GetTimeFormat(GUID* const pFormat);
+		[[nodiscard]] STDMETHODIMP GetDuration(LONGLONG* const pDuration);
+		[[nodiscard]] STDMETHODIMP GetCurrentPosition(LONGLONG* const pCurrent);
+		[[nodiscard]] STDMETHODIMP SetPositions(LONGLONG* const pCurrent, const DWORD dwCurrentFlags, LONGLONG* const pStop, const DWORD dwStopFlags);
 
 		// IVideoWindow
-		STDMETHODIMP put_Visible(long Visible);
-		STDMETHODIMP get_Visible(long* pVisible);
-		STDMETHODIMP SetWindowPosition(long Left, long Top, long Width, long Height);
+		[[nodiscard]] STDMETHODIMP put_Visible(const long Visible);
+		[[nodiscard]] STDMETHODIMP get_Visible(long* const pVisible);
+		[[nodiscard]] STDMETHODIMP SetWindowPosition(const long Left, const long Top, const long Width, const long Height);
 
 		// IBasicVideo
-		STDMETHODIMP SetDestinationPosition(long Left, long Top, long Width, long Height);
-		STDMETHODIMP GetVideoSize(long* pWidth, long* pHeight);
+		[[nodiscard]] STDMETHODIMP SetDestinationPosition(const long Left, const long Top, const long Width, const long Height);
+		[[nodiscard]] STDMETHODIMP GetVideoSize(long* const pWidth, long* const pHeight);
 
 		// IBasicAudio
-		STDMETHODIMP put_Volume(long lVolume);
-		STDMETHODIMP get_Volume(long* plVolume);
+		[[nodiscard]] STDMETHODIMP put_Volume(const long lVolume);
+		[[nodiscard]] STDMETHODIMP get_Volume(long * const plVolume);
 
 		// IAMOpenProgress
-		STDMETHODIMP QueryProgress(LONGLONG* pllTotal, LONGLONG* pllCurrent);
+		[[nodiscard]] STDMETHODIMP QueryProgress(LONGLONG* const pllTotal, LONGLONG* const pllCurrent);
 	};
 
 }

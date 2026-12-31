@@ -41,27 +41,25 @@ bool CAviSplitterSettingsWnd::OnConnect(const std::list<CComQIPtr<IUnknown, &IID
 	return false;
 }
 
-void CAviSplitterSettingsWnd::OnDisconnect()
-{
+void CAviSplitterSettingsWnd::OnDisconnect() {
 	m_pMSF.Release();
 }
 
-bool CAviSplitterSettingsWnd::OnActivate()
-{
-	DWORD dwStyle = WS_VISIBLE | WS_CHILD | WS_TABSTOP;
-	CPoint p(10, 10);
+[[nodiscard]] bool CAviSplitterSettingsWnd::OnActivate() {
+	const DWORD dwStyle{ static_cast<DWORD>(WS_VISIBLE | WS_CHILD | WS_TABSTOP) };
+	CPoint p{10, 10};
 
-	m_cbBadInterleavedSuport.Create (ResStr(IDS_AVISPLITTER_NON_INTERLEAVED), dwStyle|BS_AUTOCHECKBOX|BS_LEFTTEXT, CRect(p, CSize(ScaleX(270), m_fontheight)), this, IDC_PP_INTERLEAVED_SUPPORT);
+	m_cbBadInterleavedSuport.Create (ResStr(IDS_AVISPLITTER_NON_INTERLEAVED), dwStyle|BS_AUTOCHECKBOX|BS_LEFTTEXT, CRect{p, CSize{ScaleX(270), m_fontheight}}, this, IDC_PP_INTERLEAVED_SUPPORT);
 	p.y += ScaleY(20);
 
-	m_cbSetReindex.Create (ResStr(IDS_AVISPLITTER_REINDEX_BROKEN), dwStyle|BS_AUTOCHECKBOX|BS_LEFTTEXT, CRect(p, CSize(ScaleX(270), m_fontheight)), this, IDC_PP_SET_REINDEX);
+	m_cbSetReindex.Create (ResStr(IDS_AVISPLITTER_REINDEX_BROKEN), dwStyle|BS_AUTOCHECKBOX|BS_LEFTTEXT, CRect{p, CSize{ScaleX(270), m_fontheight}}, this, IDC_PP_SET_REINDEX);
 
 	if (m_pMSF) {
 		m_cbBadInterleavedSuport.SetCheck(m_pMSF->GetBadInterleavedSuport());
 		m_cbSetReindex.SetCheck(m_pMSF->GetReindex());
 	}
 
-	for (CWnd* pWnd = GetWindow(GW_CHILD); pWnd; pWnd = pWnd->GetNextWindow()) {
+	for (CWnd* pWnd{ GetWindow(GW_CHILD) }; pWnd; pWnd = pWnd->GetNextWindow()) {
 		pWnd->SetFont(&m_font, FALSE);
 	}
 
@@ -71,12 +69,10 @@ bool CAviSplitterSettingsWnd::OnActivate()
 	return true;
 }
 
-void CAviSplitterSettingsWnd::OnDeactivate()
-{
+void CAviSplitterSettingsWnd::OnDeactivate() {
 }
 
-bool CAviSplitterSettingsWnd::OnApply()
-{
+[[nodiscard]] bool CAviSplitterSettingsWnd::OnApply() {
 	OnDeactivate();
 
 	if (m_pMSF) {

@@ -21,9 +21,11 @@
 
 #pragma once
 
-extern void CSSdisckey(unsigned char *dkey,unsigned char *pkey);
-extern void CSStitlekey(unsigned char *tkey,unsigned char *dkey);
-extern void CSSdescramble(unsigned char *sector,unsigned char *tkey);
+#include <array>
 
-extern unsigned char g_PlayerKeys[][6];
+extern void CSSdisckey(unsigned char* const dkey, const unsigned char* const pkey);
+extern void CSStitlekey(unsigned char* const tkey, const unsigned char* const dkey);
+extern void CSSdescramble(unsigned char* const sector, const unsigned char* const tkey);
+
+extern const std::array<std::array<unsigned char, 6U>, 31U> g_PlayerKeys;
 extern int g_nPlayerKeys;
