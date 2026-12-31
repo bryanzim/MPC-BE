@@ -6,7 +6,7 @@
 	url = https://github.com/v0lt/BaseClasses.git
 [submodule "src/ExtLib/Detours"]
 	path = src/ExtLib/Detours
-	url = https://github.com/microsoft/Detours.git
+	url = https://github.com/bryanzim/Detours.git
 [submodule "src/ExtLib/nv-codec-headers"]
 	path = src/ExtLib/nv-codec-headers
 	url = https://github.com/FFmpeg/nv-codec-headers.git
