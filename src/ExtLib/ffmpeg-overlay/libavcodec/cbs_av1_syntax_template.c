@@ -1071,7 +1071,7 @@ static int FUNC(skip_mode_params)(CodedBitstreamContext *ctx, RWContext *rw,
         skip_mode_allowed = 0;
     } else {
         int forward_idx,  backward_idx;
-        int forward_hint, backward_hint;
+        int forward_hint = 0, backward_hint = 0;
         int ref_hint, dist, i;
 
         forward_idx  = -1;
@@ -1104,7 +1104,7 @@ static int FUNC(skip_mode_params)(CodedBitstreamContext *ctx, RWContext *rw,
             // Frames for skip mode are forward_idx and backward_idx.
         } else {
             int second_forward_idx;
-            int second_forward_hint;
+            int second_forward_hint = 0;
 
             second_forward_idx = -1;
             for (i = 0; i < AV1_REFS_PER_FRAME; i++) {
@@ -1739,7 +1739,7 @@ static int FUNC(frame_header_obu)(CodedBitstreamContext *ctx, RWContext *rw,
 {
     CodedBitstreamAV1Context *priv = ctx->priv_data;
     int start_pos, fh_bits, fh_bytes, err;
-    uint8_t *fh_start;
+    const uint8_t *fh_start;
 
     if (priv->seen_frame_header) {
         if (!redundant) {
@@ -1797,7 +1797,7 @@ static int FUNC(frame_header_obu)(CodedBitstreamContext *ctx, RWContext *rw,
 
 #ifdef READ
             fh_bits  = get_bits_count(rw) - start_pos;
-            fh_start = (uint8_t*)rw->buffer + start_pos / 8;
+            fh_start = rw->buffer + start_pos / 8;
 #else
             // Need to flush the bitwriter so that we can copy its output,
             // but use a copy so we don't affect the caller's structure.
@@ -1823,8 +1823,11 @@ static int FUNC(frame_header_obu)(CodedBitstreamContext *ctx, RWContext *rw,
                     av_buffer_alloc(fh_bytes + AV_INPUT_BUFFER_PADDING_SIZE);
                 if (!priv->frame_header_ref)
                     return AVERROR(ENOMEM);
-                priv->frame_header = priv->frame_header_ref->data;
-                memcpy(priv->frame_header, fh_start, fh_bytes);
+                {
+                    uint8_t *fh_copy = priv->frame_header_ref->data;
+                    memcpy(fh_copy, fh_start, fh_bytes);
+                    priv->frame_header = fh_copy;
+                }
             }
         }
     }

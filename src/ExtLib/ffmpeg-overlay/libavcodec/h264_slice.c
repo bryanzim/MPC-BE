@@ -393,10 +393,10 @@ int ff_h264_update_thread_context(AVCodecContext *dst,
     memcpy(h->block_offset, h1->block_offset, sizeof(h->block_offset));
 
     // SPS/PPS
-    for (int i = 0; i < FF_ARRAY_ELEMS(h->ps.sps_list); i++)
-        av_refstruct_replace(&h->ps.sps_list[i], h1->ps.sps_list[i]);
-    for (int i = 0; i < FF_ARRAY_ELEMS(h->ps.pps_list); i++)
-        av_refstruct_replace(&h->ps.pps_list[i], h1->ps.pps_list[i]);
+    for (int sps_i = 0; sps_i < FF_ARRAY_ELEMS(h->ps.sps_list); sps_i++)
+        av_refstruct_replace(&h->ps.sps_list[sps_i], h1->ps.sps_list[sps_i]);
+    for (int pps_i = 0; pps_i < FF_ARRAY_ELEMS(h->ps.pps_list); pps_i++)
+        av_refstruct_replace(&h->ps.pps_list[pps_i], h1->ps.pps_list[pps_i]);
 
     av_refstruct_replace(&h->ps.pps, h1->ps.pps);
     h->ps.sps = h1->ps.sps;
@@ -495,7 +495,7 @@ int ff_h264_update_thread_context(AVCodecContext *dst,
     h->poc.prev_frame_num        = h->poc.frame_num;
 
     h->recovery_frame        = h1->recovery_frame;
-    h->non_gray              = h1->non_gray;
+    h->intra_seen            = h1->intra_seen;
 
     return err;
 }
@@ -1287,12 +1287,12 @@ static int h264_export_frame_props(H264Context *h)
     /* Prioritize picture timing SEI information over used
      * decoding process if it exists. */
     if (h->sei.picture_timing.present) {
-        int ret = ff_h264_sei_process_picture_timing(&h->sei.picture_timing, sps,
+        int sei_ret = ff_h264_sei_process_picture_timing(&h->sei.picture_timing, sps,
                                                      h->avctx);
-        if (ret < 0) {
+        if (sei_ret < 0) {
             av_log(h->avctx, AV_LOG_ERROR, "Error processing a picture timing SEI\n");
             if (h->avctx->err_recognition & AV_EF_EXPLODE)
-                return ret;
+                return sei_ret;
             h->sei.picture_timing.present = 0;
         }
     }
@@ -1764,6 +1764,7 @@ static int h264_field_start(H264Context *h, const H264SliceContext *sl,
         memset(h->slice_table, -1,
             (h->mb_height * h->mb_stride - 1) * sizeof(*h->slice_table));
     }
+    h->disable_row_progress = 0;
 
     ret = ff_h264_init_poc(h->cur_pic_ptr->field_poc, &h->cur_pic_ptr->poc,
                      h->ps.sps, &h->poc, h->picture_structure, nal->ref_idc);
@@ -2163,17 +2164,19 @@ static int h264_slice_init(H264Context *h, H264SliceContext *sl,
                              (sl->ref_list[j][i].reference & 3);
     }
 
-    if (sl->slice_type_nos == AV_PICTURE_TYPE_I) {
-        h->cur_pic_ptr->gray = 0;
-        h->non_gray = 1;
-    } else {
-        int gray = 0;
-        for (j = 0; j < sl->list_count; j++) {
-            for (i = 0; i < sl->ref_count[j]; i++) {
-                gray |= sl->ref_list[j][i].parent->gray;
+    if (!h->setup_finished) {
+        if (sl->slice_type_nos == AV_PICTURE_TYPE_I) {
+            h->cur_pic_ptr->gray = 0;
+            h->intra_seen = 1;
+        } else {
+            int gray = 0;
+            for (j = 0; j < sl->list_count; j++) {
+                for (i = 0; i < sl->ref_count[j]; i++) {
+                    gray |= sl->ref_list[j][i].parent->gray;
+                }
             }
+            h->cur_pic_ptr->gray = gray;
         }
-        h->cur_pic_ptr->gray = gray;
     }
 
     if (h->avctx->debug & FF_DEBUG_PICT_INFO) {
@@ -2757,7 +2760,7 @@ static void decode_finish_row(const H264Context *h, H264SliceContext *sl)
 
     ff_h264_draw_horiz_band(h, sl, top, height);
 
-    if (h->droppable || h->er.error_occurred)
+    if (h->droppable || h->er.error_occurred || h->disable_row_progress)
         return;
 
     ff_thread_report_progress(&h->cur_pic_ptr->tf, top + height - 1,
@@ -2845,7 +2848,7 @@ static int decode_slice(struct AVCodecContext *avctx, void *arg)
         ff_h264_init_cabac_states(h, sl);
 
         for (;;) {
-            int ret, eos;
+            int mb_ret, eos;
             if (sl->mb_x + sl->mb_y * h->mb_width >= sl->next_slice_idx) {
                 av_log(h->avctx, AV_LOG_ERROR, "Slice overlaps with next at %d\n",
                        sl->next_slice_idx);
@@ -2866,18 +2869,18 @@ static int decode_slice(struct AVCodecContext *avctx, void *arg)
                 return AVERROR_INVALIDDATA;
             }
 
-            ret = ff_h264_decode_mb_cabac(h, sl);
+            mb_ret = ff_h264_decode_mb_cabac(h, sl);
 
-            if (ret >= 0)
+            if (mb_ret >= 0)
                 ff_h264_hl_decode_mb(h, sl);
 
             // FIXME optimal? or let mb_decode decode 16x32 ?
-            if (ret >= 0 && FRAME_MBAFF(h)) {
+            if (mb_ret >= 0 && FRAME_MBAFF(h)) {
                 sl->mb_y++;
 
-                ret = ff_h264_decode_mb_cabac(h, sl);
+                mb_ret = ff_h264_decode_mb_cabac(h, sl);
 
-                if (ret >= 0)
+                if (mb_ret >= 0)
                     ff_h264_hl_decode_mb(h, sl);
                 sl->mb_y--;
             }
@@ -2885,7 +2888,7 @@ static int decode_slice(struct AVCodecContext *avctx, void *arg)
 
             if ((h->workaround_bugs & FF_BUG_TRUNCATED) &&
                 sl->cabac.bytestream > sl->cabac.bytestream_end + 2) {
-                if (ret < 0)
+                if (mb_ret < 0)
                     reset_mb_slice_table(h, sl);
                 er_add_slice(sl, sl->resync_mb_x, sl->resync_mb_y, sl->mb_x - 1,
                              sl->mb_y, ER_MB_END);
@@ -2895,7 +2898,7 @@ static int decode_slice(struct AVCodecContext *avctx, void *arg)
             }
             if (sl->cabac.bytestream > sl->cabac.bytestream_end + 2 )
                 av_log(h->avctx, AV_LOG_DEBUG, "bytestream overread %td\n", sl->cabac.bytestream_end - sl->cabac.bytestream);
-            if (ret < 0 || sl->cabac.bytestream > sl->cabac.bytestream_end + 4) {
+            if (mb_ret < 0 || sl->cabac.bytestream > sl->cabac.bytestream_end + 4) {
                 av_log(h->avctx, AV_LOG_ERROR,
                        "error while decoding MB %d %d, bytestream %td\n",
                        sl->mb_x, sl->mb_y,
@@ -2929,7 +2932,7 @@ static int decode_slice(struct AVCodecContext *avctx, void *arg)
         }
     } else {
         for (;;) {
-            int ret;
+            int mb_ret;
 
             if (sl->mb_x + sl->mb_y * h->mb_width >= sl->next_slice_idx) {
                 av_log(h->avctx, AV_LOG_ERROR, "Slice overlaps with next at %d\n",
@@ -2951,27 +2954,27 @@ static int decode_slice(struct AVCodecContext *avctx, void *arg)
                 return AVERROR_INVALIDDATA;
             }
 
-            ret = ff_h264_decode_mb_cavlc(h, sl);
+            mb_ret = ff_h264_decode_mb_cavlc(h, sl);
 
-            if (ret >= 0)
+            if (mb_ret >= 0)
                 ff_h264_hl_decode_mb(h, sl);
 
             // FIXME optimal? or let mb_decode decode 16x32 ?
-            if (ret >= 0 && FRAME_MBAFF(h)) {
+            if (mb_ret >= 0 && FRAME_MBAFF(h)) {
                 sl->mb_y++;
-                ret = ff_h264_decode_mb_cavlc(h, sl);
+                mb_ret = ff_h264_decode_mb_cavlc(h, sl);
 
-                if (ret >= 0)
+                if (mb_ret >= 0)
                     ff_h264_hl_decode_mb(h, sl);
                 sl->mb_y--;
             }
 
-            if (ret < 0) {
+            if (mb_ret < 0) {
                 av_log(h->avctx, AV_LOG_ERROR,
                        "error while decoding MB %d %d\n", sl->mb_x, sl->mb_y);
                 reset_mb_slice_table(h, sl);
                 er_add_slice_error(sl);
-                return ret;
+                return mb_ret;
             }
 
             if (get_bits_left(&sl->gb) < 0 && sl->mb_skip_run <= 0) {
@@ -3061,12 +3064,28 @@ int ff_h264_execute_decode_slices(H264Context *h)
     av_assert0(context_count && h->slice_ctx[context_count - 1].mb_y < h->mb_height);
 
     if (context_count == 1) {
+        sl = &h->slice_ctx[0];
 
-        h->slice_ctx[0].next_slice_idx = h->mb_width * h->mb_height;
+        /* Do not report intermediate row progress once a slice starts after
+         * undecoded macroblocks, so frame threads cannot read rows that later
+         * out-of-order slices still write. */
+        if ((avctx->active_thread_type & FF_THREAD_FRAME) &&
+            sl->first_mb_addr && !h->disable_row_progress) {
+            const int prev_x = sl->resync_mb_x ? sl->resync_mb_x - 1 : h->mb_width - 1;
+            const int prev_y = sl->resync_mb_x ? sl->resync_mb_y
+                                               : sl->resync_mb_y - (1 + FIELD_OR_MBAFF_PICTURE(h));
+            const int prev_xy = prev_x + prev_y * h->mb_stride;
+
+            if (h->slice_table[prev_xy] == 0xFFFF ||
+                (FRAME_MBAFF(h) && h->slice_table[prev_xy + h->mb_stride] == 0xFFFF))
+                h->disable_row_progress = 1;
+        }
+
+        sl->next_slice_idx = h->mb_width * h->mb_height;
         h->postpone_filter = 0;
 
-        ret = decode_slice(avctx, &h->slice_ctx[0]);
-        h->mb_y = FFMAX(h->mb_y, h->slice_ctx[0].mb_y);
+        ret = decode_slice(avctx, sl);
+        h->mb_y = FFMAX(h->mb_y, sl->mb_y);
     } else {
         av_assert0(context_count > 0);
         for (i = 0; i < context_count; i++) {

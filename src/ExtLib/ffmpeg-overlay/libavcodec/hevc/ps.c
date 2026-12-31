@@ -210,8 +210,8 @@ int ff_hevc_decode_short_term_rps(GetBitContext *gb, AVCodecContext *avctx,
             }
         }
 
-        for (unsigned i = 0; i < FF_ARRAY_ELEMS(used); i++)
-            rps->used |= (uint32_t)used[i] << i;
+        for (unsigned ui = 0; ui < FF_ARRAY_ELEMS(used); ui++)
+            rps->used |= (uint32_t)used[ui] << ui;
     } else {
         unsigned int nb_positive_pics;
 
@@ -273,9 +273,9 @@ static int decode_profile_tier_level(GetBitContext *gb, AVCodecContext *avctx,
 
 #if !CONFIG_SMALL
     const char *profile_name = NULL;
-    for (int i = 0; ff_hevc_profiles[i].profile != AV_PROFILE_UNKNOWN; i++)
-        if (ff_hevc_profiles[i].profile == ptl->profile_idc) {
-            profile_name = ff_hevc_profiles[i].name;
+    for (int pi = 0; ff_hevc_profiles[pi].profile != AV_PROFILE_UNKNOWN; pi++)
+        if (ff_hevc_profiles[pi].profile == ptl->profile_idc) {
+            profile_name = ff_hevc_profiles[pi].name;
             break;
         }
     av_log(avctx, profile_name ? AV_LOG_DEBUG : AV_LOG_WARNING,
@@ -913,12 +913,12 @@ int ff_hevc_decode_nal_vps(GetBitContext *gb, AVCodecContext *avctx,
 
     vps->nb_layers    = 1;
     vps->layer_idx[0] = 0;
-    for (int i = 1; i < FF_ARRAY_ELEMS(vps->layer_idx); i++)
-        vps->layer_idx[i] = -1;
+    for (int li = 1; li < FF_ARRAY_ELEMS(vps->layer_idx); li++)
+        vps->layer_idx[li] = -1;
 
     if (vps->vps_max_layers > 1 && get_bits1(gb)) { /* vps_extension_flag */
-        int ret = decode_vps_ext(gb, avctx, vps, layer1_id_included);
-        if (ret == AVERROR_PATCHWELCOME) {
+        int ext_ret = decode_vps_ext(gb, avctx, vps, layer1_id_included);
+        if (ext_ret == AVERROR_PATCHWELCOME) {
             /* If alpha layer info was already parsed, preserve it for alpha decoding */
             if (!(avctx->err_recognition & (AV_EF_BITSTREAM | AV_EF_COMPLIANT)) &&
                 vps->nb_layers == 2 &&
@@ -936,8 +936,8 @@ int ff_hevc_decode_nal_vps(GetBitContext *gb, AVCodecContext *avctx,
                 vps->nb_layers = 1;
                 av_log(avctx, AV_LOG_WARNING, "Ignoring unsupported VPS extension\n");
             }
-            ret = 0;
-        } else if (ret < 0)
+            ext_ret = 0;
+        } else if (ext_ret < 0)
             goto err;
     }
 
@@ -1430,10 +1430,10 @@ int ff_hevc_parse_sps(HEVCSPS *sps, GetBitContext *gb, unsigned int *sps_id,
             }
         }
     } else {
-        for (int i = 0; i < sps->max_sub_layers; i++) {
-            sps->temporal_layer[i].max_dec_pic_buffering = sps->vps->dpb_size.max_dec_pic_buffering;
-            sps->temporal_layer[i].num_reorder_pics      = sps->vps->dpb_size.max_num_reorder_pics;
-            sps->temporal_layer[i].max_latency_increase  = sps->vps->dpb_size.max_latency_increase;
+        for (int layer = 0; layer < sps->max_sub_layers; layer++) {
+            sps->temporal_layer[layer].max_dec_pic_buffering = sps->vps->dpb_size.max_dec_pic_buffering;
+            sps->temporal_layer[layer].num_reorder_pics      = sps->vps->dpb_size.max_num_reorder_pics;
+            sps->temporal_layer[layer].max_latency_increase  = sps->vps->dpb_size.max_latency_increase;
         }
     }
 
