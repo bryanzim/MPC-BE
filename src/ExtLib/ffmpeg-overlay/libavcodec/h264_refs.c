@@ -318,7 +318,7 @@ int ff_h264_build_ref_list(H264Context *h, H264SliceContext *sl)
         for (int index = 0; index < sl->nb_ref_modifications[list]; index++) {
             unsigned int modification_of_pic_nums_idc = sl->ref_modifications[list][index].op;
             unsigned int                          val = sl->ref_modifications[list][index].val;
-            unsigned int pic_id;
+            unsigned int pic_id = 0;
             int i, pic_structure;
             H264Picture *ref = NULL;
 
@@ -428,9 +428,9 @@ int ff_h264_build_ref_list(H264Context *h, H264SliceContext *sl)
                 (sl->ref_list[list][index].parent->concealed ||
                  sl->ref_list[list][index].parent->invalid_gap ||
                  sl->ref_list[list][index].parent->missing_ref ||
-                 (sl->ref_list[list][index].parent->gray && h->non_gray)))
+                 (sl->ref_list[list][index].parent->gray && h->intra_seen)))
                 h264_mark_missing_reference(h);
-            if (h->noref_gray>0 && sl->ref_list[list][index].parent->gray && h->non_gray) {
+            if (h->noref_gray>0 && sl->ref_list[list][index].parent->gray && h->intra_seen) {
                 for (int j=0; j<sl->list_count; j++) {
                     int list2 = (list+j)&1;
                     if (h->default_ref[list2].parent && !h->default_ref[list2].parent->gray
@@ -522,7 +522,7 @@ static H264Picture *find_short(H264Context *h, int frame_num, int *idx)
     for (int i = 0; i < h->short_ref_count; i++) {
         H264Picture *pic = h->short_ref[i];
         if (h->avctx->debug & FF_DEBUG_MMCO)
-            av_log(h->avctx, AV_LOG_DEBUG, "%d %d %p\n", i, pic->frame_num, pic);
+            av_log(h->avctx, AV_LOG_DEBUG, "%d %d %p\n", i, pic->frame_num, (void *) pic);
         if (pic->frame_num == frame_num) {
             *idx = i;
             return pic;

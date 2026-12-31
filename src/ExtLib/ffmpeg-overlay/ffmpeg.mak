@@ -33,11 +33,11 @@ TARGET_LIB         = $(TARGET_LIB_DIR)/ffmpeg.lib
 ARSCRIPT           = $(OBJ_DIR)script.ar
 
 # Compiler and NASM flags
-CFLAGS = -I. -Icompat/atomics/win32 -Icompat/windows \
+CFLAGS = -I. -Icompat/atomics/win32 -Icompat/windows -Icompat/stdbit \
 	   -DHAVE_AV_CONFIG_H -D_ISOC99_SOURCE -D_XOPEN_SOURCE=600 \
 	   -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -DOPJ_STATIC \
 	   -D_WIN32_WINNT=0x0601 -DWINVER=0x0601 -DWIN32_LEAN_AND_MEAN \
-	   -std=c17 \
+	   -std=c23 \
 	   -fno-common -fno-ident -mthreads -Wno-discarded-qualifiers -Wno-incompatible-pointer-types
 
 NASMFLAGS = -I. -Pconfig.asm
@@ -987,6 +987,7 @@ SRCS_ASM_LS = \
 	libswscale/x86/rgb_2_rgb.asm \
 	libswscale/x86/scale.asm \
 	libswscale/x86/scale_avx2.asm \
+	libswscale/x86/scale_avx512.asm \
 	libswscale/x86/uops_macros.asm \
 	libswscale/x86/yuv_2_rgb.asm \
 	libswscale/x86/yuv2yuvX.asm
@@ -1053,6 +1054,8 @@ $(OBJ_DIR)config.o: config.c
 $(OBJ_DIR)%.o: %.asm
 	@echo $<
 	@nasm $(NASMFLAGS) -I$(<D)/ -o $@ $<
+
+$(OBJ_DIR)libswscale/x86/ops_common.o $(OBJ_DIR)libswscale/x86/ops_int.o $(OBJ_DIR)libswscale/x86/ops_float.o: libswscale/x86/uops_macros.asm libswscale/x86/ops_include.asm
 
 # Write one MRI line per object so Windows command-line limits are not hit.
 define ARCHIVE_MRI

@@ -426,19 +426,19 @@ static int mpeg_decode_mb(Mpeg12SliceContext *const s, int *mb_skip_run)
             s->c.cur_pic.mb_type[s->c.mb_x + s->c.mb_y * s->c.mb_stride] =
                 MB_TYPE_SKIP | MB_TYPE_FORWARD_MV | MB_TYPE_16x16;
         } else {
-            int mb_type;
+            int prev_mb_type;
 
             if (s->c.mb_x)
-                mb_type = s->c.cur_pic.mb_type[s->c.mb_x + s->c.mb_y * s->c.mb_stride - 1];
+                prev_mb_type = s->c.cur_pic.mb_type[s->c.mb_x + s->c.mb_y * s->c.mb_stride - 1];
             else
                 // FIXME not sure if this is allowed in MPEG at all
-                mb_type = s->c.cur_pic.mb_type[s->c.mb_width + (s->c.mb_y - 1) * s->c.mb_stride - 1];
-            if (IS_INTRA(mb_type)) {
+                prev_mb_type = s->c.cur_pic.mb_type[s->c.mb_width + (s->c.mb_y - 1) * s->c.mb_stride - 1];
+            if (IS_INTRA(prev_mb_type)) {
                 av_log(s->c.avctx, AV_LOG_ERROR, "skip with previntra\n");
                 return AVERROR_INVALIDDATA;
             }
             s->c.cur_pic.mb_type[s->c.mb_x + s->c.mb_y * s->c.mb_stride] =
-                mb_type | MB_TYPE_SKIP;
+                prev_mb_type | MB_TYPE_SKIP;
 
             if ((s->c.mv[0][0][0] | s->c.mv[0][0][1] | s->c.mv[1][0][0] | s->c.mv[1][0][1]) == 0)
                 s->c.mb_skipped = 1;
@@ -1556,7 +1556,7 @@ static int mpeg_decode_slice(Mpeg12SliceContext *const s, int mb_y,
             s->c.mb_y += 1 << field_pic;
 
             if (s->c.mb_y >= s->c.mb_height) {
-                int left   = get_bits_left(&s->gb);
+                int bits_left   = get_bits_left(&s->gb);
                 int is_d10 = s->c.chroma_format == CHROMA_422 &&
                              s->c.pict_type == AV_PICTURE_TYPE_I &&
                              avctx->profile == 0 && avctx->level == 5 &&
@@ -1565,24 +1565,24 @@ static int mpeg_decode_slice(Mpeg12SliceContext *const s, int mb_y,
                              s->c.progressive_frame == 0
                              /* vbv_delay == 0xBBB || 0xE10 */;
 
-                if (left >= 32 && !is_d10) {
+                if (bits_left >= 32 && !is_d10) {
                     GetBitContext gb = s->gb;
                     align_get_bits(&gb);
                     if (show_bits(&gb, 24) == 0x060E2B) {
                         av_log(avctx, AV_LOG_DEBUG, "Invalid MXF data found in video stream\n");
                         is_d10 = 1;
                     }
-                    if (left > 32 && show_bits_long(&gb, 32) == 0x201) {
+                    if (bits_left > 32 && show_bits_long(&gb, 32) == 0x201) {
                         av_log(avctx, AV_LOG_DEBUG, "skipping m704 alpha (unsupported)\n");
                         goto eos;
                     }
                 }
 
-                if (left < 0 ||
-                    (left && show_bits(&s->gb, FFMIN(left, 23)) && !is_d10) ||
-                    ((avctx->err_recognition & (AV_EF_BITSTREAM | AV_EF_AGGRESSIVE)) && left > 8)) {
+                if (bits_left < 0 ||
+                    (bits_left && show_bits(&s->gb, FFMIN(bits_left, 23)) && !is_d10) ||
+                    ((avctx->err_recognition & (AV_EF_BITSTREAM | AV_EF_AGGRESSIVE)) && bits_left > 8)) {
                     av_log(avctx, AV_LOG_ERROR, "end mismatch left=%d %0X at %d %d\n",
-                           left, left>0 ? show_bits(&s->gb, FFMIN(left, 23)) : 0, s->c.mb_x, s->c.mb_y);
+                           bits_left, bits_left>0 ? show_bits(&s->gb, FFMIN(bits_left, 23)) : 0, s->c.mb_x, s->c.mb_y);
                     return AVERROR_INVALIDDATA;
                 } else
                     goto eos;
@@ -1836,10 +1836,10 @@ static int mpeg1_decode_sequence(AVCodecContext *avctx,
         load_matrix(s, gb, s->chroma_inter_matrix, s->inter_matrix, 0);
     } else {
         for (i = 0; i < 64; i++) {
-            int j = s->idsp.idct_permutation[i];
+            int perm = s->idsp.idct_permutation[i];
             v = ff_mpeg1_default_non_intra_matrix[i];
-            s->inter_matrix[j]        = v;
-            s->chroma_inter_matrix[j] = v;
+            s->inter_matrix[perm]        = v;
+            s->chroma_inter_matrix[perm] = v;
         }
     }
 
@@ -1891,8 +1891,8 @@ static int vcr2_init_sequence(AVCodecContext *avctx)
     if ((ret = ff_mpv_common_init(s)) < 0)
         return ret;
     if (!s->avctx->lowres)
-        for (int i = 0; i < s->slice_context_count; i++)
-            ff_mpv_framesize_disable(&s->thread_context[i]->sc);
+        for (int ctx = 0; ctx < s->slice_context_count; ctx++)
+            ff_mpv_framesize_disable(&s->thread_context[ctx]->sc);
 
     for (i = 0; i < 64; i++) {
         int j = s->idsp.idct_permutation[i];
@@ -2419,9 +2419,9 @@ static void mpeg12_execute_slice_threads(AVCodecContext *avctx,
                 break;
             case 0x8:
                 if (last_code == PICTURE_START_CODE) {
-                    int ret = mpeg_decode_picture_coding_extension(s, gb);
-                    if (ret < 0)
-                       return ret;
+                    int pret = mpeg_decode_picture_coding_extension(s, gb);
+                    if (pret < 0)
+                       return pret;
                 } else {
                     av_log(avctx, AV_LOG_ERROR,
                            "ignoring pic cod ext after %X\n", last_code);
@@ -2620,9 +2620,9 @@ static int mpeg_decode_frame(AVCodecContext *avctx, AVFrame *picture,
         /* special case for last picture */
         if (s2->low_delay == 0 && s2->next_pic.ptr) {
             if (!s2->next_pic.ptr->dummy) {
-                int ret = av_frame_ref(picture, s2->next_pic.ptr->f);
-                if (ret < 0)
-                    return ret;
+                int fret = av_frame_ref(picture, s2->next_pic.ptr->f);
+                if (fret < 0)
+                    return fret;
 
                 *got_output = 1;
             }
