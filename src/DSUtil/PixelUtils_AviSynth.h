@@ -20,4 +20,4 @@
 
 #pragma once
 
-void convert_yuv420p_to_yuy2(const BYTE* srcY, const BYTE* srcU, const BYTE* srcV, int src_width, int src_pitch_y, int src_pitch_uv, BYTE *dstp, int dst_pitch, int height, bool interlaced);
+void convert_yuv420p_to_yuy2(const BYTE* const srcY, const BYTE* const srcU, const BYTE* const srcV, const int src_width, const int src_pitch_y, const int src_pitch_uv, BYTE * const dstp, const int dst_pitch, const int height, const bool interlaced);

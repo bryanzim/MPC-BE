@@ -33,34 +33,34 @@ DECLARE_INTERFACE_IID_(ISubRenderCallback, IUnknown, "CD6D2AA5-20D3-4ebe-A8A9-34
 
 	// destination video rectangle, will be inside (0, 0)-(width, height)
 	// width,height is the size of the entire output window
-	STDMETHOD(Render)(REFERENCE_TIME rtStart,
-					  int left, int top, int right, int bottom,
-					  int width, int height) PURE;
+	STDMETHOD(Render)(const REFERENCE_TIME rtStart,
+					  const int left, const int top, const int right, const int bottom,
+					  const int width, const int height) PURE;
 };
 
 DECLARE_INTERFACE_IID_(ISubRenderCallback2, ISubRenderCallback, "E602585E-C05A-4828-AC69-AF92997F2E0C")
 {
-	STDMETHOD(RenderEx)(REFERENCE_TIME rtStart, REFERENCE_TIME rtStop,
-						REFERENCE_TIME avgTimePerFrame,
-						int left, int top, int right, int bottom,
-						int width, int height) PURE;
+	STDMETHOD(RenderEx)(const REFERENCE_TIME rtStart, const REFERENCE_TIME rtStop,
+						const REFERENCE_TIME avgTimePerFrame,
+						const int left, const int top, const int right, const int bottom,
+						const int width, const int height) PURE;
 };
 
 DECLARE_INTERFACE_IID_(ISubRenderCallback3, ISubRenderCallback2, "BAC4273A-3EAD-47F5-9710-8488E52AC618")
 {
-	STDMETHOD(RenderEx2)(REFERENCE_TIME rtStart, REFERENCE_TIME rtStop,
-						 REFERENCE_TIME avgTimePerFrame, RECT croppedVideoRect,
-						 RECT originalVideoRect, RECT viewportRect,
+	STDMETHOD(RenderEx2)(const REFERENCE_TIME rtStart, const REFERENCE_TIME rtStop,
+						 const REFERENCE_TIME avgTimePerFrame, const RECT croppedVideoRect,
+						 const RECT originalVideoRect, const RECT viewportRect,
 						 const double videoStretchFactor = 1.0) PURE;
 };
 
 DECLARE_INTERFACE_IID_(ISubRenderCallback4, ISubRenderCallback3, "C89CF1D4-29C5-4A96-8AAC-528EC6F7AF1E")
 {
-	STDMETHOD(RenderEx3)(REFERENCE_TIME rtStart, REFERENCE_TIME rtStop,
-						 REFERENCE_TIME avgTimePerFrame, RECT croppedVideoRect,
-						 RECT originalVideoRect, RECT viewportRect,
+	STDMETHOD(RenderEx3)(const REFERENCE_TIME rtStart, const REFERENCE_TIME rtStop,
+						 const REFERENCE_TIME avgTimePerFrame, const RECT croppedVideoRect,
+						 const RECT originalVideoRect, const RECT viewportRect,
 						 const double videoStretchFactor = 1.0,
-						 int xOffsetInPixels = 0, DWORD flags = 0) PURE;
+						 const int xOffsetInPixels = 0, const DWORD flags = 0U) PURE;
 };
 
 DECLARE_INTERFACE_IID_(ISubRender, IUnknown, "9CC7F9F7-3ED1-493c-AF65-527EA1D9947F")

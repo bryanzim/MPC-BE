@@ -27,8 +27,8 @@
 // CMacrovisionKicker
 //
 
-CMacrovisionKicker::CMacrovisionKicker(LPCWSTR pName, LPUNKNOWN pUnk)
-	: CUnknown(pName, pUnk)
+CMacrovisionKicker::CMacrovisionKicker(const LPCWSTR pName, const LPUNKNOWN pUnk)
+	: CUnknown{pName, pUnk}
 {
 }
 
@@ -36,31 +36,28 @@ CMacrovisionKicker::~CMacrovisionKicker()
 {
 }
 
-void CMacrovisionKicker::SetInner(IUnknown* pUnk)
-{
+void CMacrovisionKicker::SetInner(IUnknown* const pUnk) {
 	m_pInner = pUnk;
 }
 
-STDMETHODIMP CMacrovisionKicker::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CMacrovisionKicker::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	if (riid == __uuidof(IUnknown)) {
 		return __super::NonDelegatingQueryInterface(riid, ppv);
 	}
-	if (riid == __uuidof(IKsPropertySet) && CComQIPtr<IKsPropertySet>(m_pInner)) {
-		return GetInterface((IKsPropertySet*)this, ppv);
+	if ((riid == __uuidof(IKsPropertySet)) && (CComQIPtr<IKsPropertySet>(m_pInner))) {
+		return GetInterface(reinterpret_cast<IKsPropertySet*>(const_cast<void*>(static_cast<const void*>(this))), ppv);
 	}
 
-	HRESULT hr = m_pInner ? m_pInner->QueryInterface(riid, ppv) : E_NOINTERFACE;
+	const HRESULT hr{ static_cast<HRESULT>(m_pInner ? m_pInner->QueryInterface(riid, ppv) : E_NOINTERFACE) };
 
 	return SUCCEEDED(hr) ? hr : __super::NonDelegatingQueryInterface(riid, ppv);
 }
 
 // IKsPropertySet
 
-STDMETHODIMP CMacrovisionKicker::Set(REFGUID PropSet, ULONG Id, LPVOID pInstanceData, ULONG InstanceLength, LPVOID pPropertyData, ULONG DataLength)
-{
-	if (CComQIPtr<IKsPropertySet> pKsPS = m_pInner.p) {
-		if (PropSet == AM_KSPROPSETID_CopyProt && Id == AM_PROPERTY_COPY_MACROVISION
+[[nodiscard]] STDMETHODIMP CMacrovisionKicker::Set(REFGUID PropSet, const ULONG Id, const LPVOID pInstanceData, const ULONG InstanceLength, const LPVOID pPropertyData, const ULONG DataLength) {
+	if (CComQIPtr<IKsPropertySet> pKsPS{ m_pInner.p }) {
+		if ((PropSet == AM_KSPROPSETID_CopyProt) && ((Id == AM_PROPERTY_COPY_MACROVISION))
 				/*&& DataLength == 4 && *(DWORD*)pPropertyData*/) {
 			DLog(L"Oops, no-no-no, no macrovision please");
 			return S_OK;
@@ -72,18 +69,16 @@ STDMETHODIMP CMacrovisionKicker::Set(REFGUID PropSet, ULONG Id, LPVOID pInstance
 	return E_UNEXPECTED;
 }
 
-STDMETHODIMP CMacrovisionKicker::Get(REFGUID PropSet, ULONG Id, LPVOID pInstanceData, ULONG InstanceLength, LPVOID pPropertyData, ULONG DataLength, ULONG* pBytesReturned)
-{
-	if (CComQIPtr<IKsPropertySet> pKsPS = m_pInner.p) {
+[[nodiscard]] STDMETHODIMP CMacrovisionKicker::Get(REFGUID PropSet, const ULONG Id, const LPVOID pInstanceData, const ULONG InstanceLength, const LPVOID pPropertyData, const ULONG DataLength, ULONG* const pBytesReturned){
+	if (CComQIPtr<IKsPropertySet> pKsPS{ m_pInner.p }) {
 		return pKsPS->Get(PropSet, Id, pInstanceData, InstanceLength, pPropertyData, DataLength, pBytesReturned);
 	}
 
 	return E_UNEXPECTED;
 }
 
-STDMETHODIMP CMacrovisionKicker::QuerySupported(REFGUID PropSet, ULONG Id, ULONG* pTypeSupport)
-{
-	if (CComQIPtr<IKsPropertySet> pKsPS = m_pInner.p) {
+[[nodiscard]] STDMETHODIMP CMacrovisionKicker::QuerySupported(REFGUID PropSet, const ULONG Id, ULONG* const pTypeSupport){
+	if (CComQIPtr<IKsPropertySet> pKsPS{ m_pInner.p }) {
 		return pKsPS->QuerySupported(PropSet, Id, pTypeSupport);
 	}
 

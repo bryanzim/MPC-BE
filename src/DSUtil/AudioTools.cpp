@@ -19,6 +19,10 @@
  */
 
 #include "stdafx.h"
+#include <cmath>
+#include <cstdint>
+#include <cstddef>
+
 #include "math.h"
 #include "AudioTools.h"
 
@@ -31,161 +35,161 @@
 
 // gains
 
-void gain_uint8(const double factor, const size_t allsamples, uint8_t* pData)
-{
-    uint8_t* end = pData + allsamples;
-    for (; pData < end; ++pData) {
-        double d = factor * (int8_t)(*pData ^ 0x80);
+void gain_uint8(const double factor, const std::size_t allsamples, std::uint8_t* const pData){
+    std::uint8_t* p{ pData };
+    std::uint8_t* const end{ p + allsamples };
+    for (; p < end; ++p) {
+        double d{ static_cast<double>(factor * static_cast<std::int8_t>((*p ^ 0x80))) };
         limit(INT8_MIN, d, INT8_MAX);
-        *pData = (uint8_t)(int8_t)d ^ 0x80;
+        *p = static_cast<std::uint8_t>(static_cast<std::int8_t>(d)) ^ 0x80;
     }
 }
 
-void gain_int16(const double factor, const size_t allsamples, int16_t* pData)
-{
-    int16_t* end = pData + allsamples;
-    for (; pData < end; ++pData) {
-        double d = factor * (*pData);
+void gain_int16(const double factor, const std::size_t allsamples, std::int16_t* const pData){
+    std::int16_t* p{ pData };
+    std::int16_t* const end{ p + allsamples };
+    for (; p < end; ++p) {
+        double d{ static_cast<double>(factor * (*p)) };
         limit(INT16_MIN, d, INT16_MAX);
-        *pData = (int16_t)d;
+        *p = static_cast<std::int16_t>(d);
     }
 }
 
-void gain_int24(const double factor, const size_t allsamples, BYTE* pData)
-{
-    BYTE* end = pData + allsamples * 3;
-    while (pData < end) {
-        int32_t i32 = 0;
-        BYTE* p = (BYTE*)(&i32);
-        p[1] = *(pData);
-        p[2] = *(pData + 1);
-        p[3] = *(pData + 2);
-        double d = factor * i32;
+void gain_int24(const double factor, const std::size_t allsamples, BYTE* const pData){
+    BYTE* pDataPtr{ pData };
+    BYTE* const end{ pDataPtr + allsamples * 3 };
+    while (pDataPtr < end) {
+        std::int32_t i32{ 0 };
+        BYTE* const p{ reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>((&i32)))) };
+        p[1] = *(pDataPtr);
+        p[2] = *(pDataPtr + 1);
+        p[3] = *(pDataPtr + 2);
+        double d{ static_cast<double>(factor * i32) };
         limit(INT32_MIN, d, INT32_MAX);
-        i32 = (int32_t)d;
-        *pData++ = p[1];
-        *pData++ = p[2];
-        *pData++ = p[3];
+        i32 = static_cast<std::int32_t>(d);
+        *pDataPtr++ = p[1];
+        *pDataPtr++ = p[2];
+        *pDataPtr++ = p[3];
     }
 }
 
-void gain_int32(const double factor, const size_t allsamples, int32_t* pData)
-{
-    int32_t* end = pData + allsamples;
-    for (; pData < end; ++pData) {
-        double d = factor * (*pData);
+void gain_int32(const double factor, const std::size_t allsamples, std::int32_t* const pData){
+    std::int32_t* p{ pData };
+    std::int32_t* const end{ p + allsamples };
+    for (; p < end; ++p) {
+        double d{ static_cast<double>(factor * (*p)) };
         limit(INT32_MIN, d, INT32_MAX);
-        *pData = (int32_t)d;
+        *p = static_cast<std::int32_t>(d);
     }
 }
 
-void gain_float(const double factor, const size_t allsamples, float* pData)
-{
-    float* end = pData + allsamples;
-    for (; pData < end; ++pData) {
-        double d = factor * (*pData);
+void gain_float(const double factor, const std::size_t allsamples, float* const pData){
+    float* p{ pData };
+    float* const end{ p + allsamples };
+    for (; p < end; ++p) {
+        double d{ static_cast<double>(factor * (*p)) };
         limit(-1.0, d, 1.0);
-        *pData = (float)d;
+        *p = static_cast<float>(d);
     }
 }
 
-void gain_double(const double factor, const size_t allsamples, double* pData)
-{
-    double* end = pData + allsamples;
-    for (; pData < end; ++pData) {
-        double d = factor * (*pData);
+void gain_double(const double factor, const std::size_t allsamples, double* const pData){
+    double* p{ pData };
+    double* const end{ p + allsamples };
+    for (; p < end; ++p) {
+        double d{ static_cast<double>(factor * (*p)) };
         limit(-1.0, d, 1.0);
-        *pData = d;
+        *p = d;
     }
 }
 
 // get_peaks
 
-double get_max_peak_uint8(uint8_t* pData, const size_t allsamples)
-{
-    int max_peak = 0;
+[[nodiscard]] double get_max_peak_uint8(const std::uint8_t* const pData, const std::size_t allsamples){
+    int max_peak{ 0 };
+    const std::uint8_t* p{ pData };
 
-    for (uint8_t* end = pData + allsamples; pData < end; ++pData) {
-        int peak = abs((int8_t)(*pData ^ 0x80));
+    for (const std::uint8_t* end{ p + allsamples }; p < end; ++p) {
+        const int peak{ static_cast<int>(std::abs(static_cast<std::int8_t>((*p ^ 0x80)))) };
         if (peak > max_peak) {
             max_peak = peak;
         }
     }
 
-    return (double)max_peak / INT8_PEAK;
+    return static_cast<double>(max_peak) / INT8_PEAK;
 }
 
-double get_max_peak_int16(int16_t* pData, const size_t allsamples)
-{
-    int max_peak = 0;
+[[nodiscard]] double get_max_peak_int16(const std::int16_t* const pData, const std::size_t allsamples){
+    int max_peak{ 0 };
+    const std::int16_t* p{ pData };
 
-    for (int16_t* end = pData + allsamples; pData < end; ++pData) {
-        int peak = abs(*pData);
+    for (const std::int16_t* end{ p + allsamples }; p < end; ++p) {
+        const int peak{ static_cast<int>(std::abs(*p)) };
         if (peak > max_peak) {
             max_peak = peak;
         }
     }
 
-    return (double)max_peak / INT16_PEAK;
+    return static_cast<double>(max_peak) / INT16_PEAK;
 }
 
-double get_max_peak_int24(BYTE* pData, const size_t allsamples)
-{
-    int max_peak = 0;
+[[nodiscard]] double get_max_peak_int24(const BYTE* const pData, const std::size_t allsamples){
+    int max_peak{ 0 };
+    const BYTE* pDataPtr{ pData };
 
-    BYTE* end = pData + allsamples * 3;
-    while (pData < end) {
-        int32_t i32 = 0;
-        BYTE* p = (BYTE*)(&i32);
-        p[1] = *(pData++);
-        p[2] = *(pData++);
-        p[3] = *(pData++);
-        int peak = abs(i32 >> 8);
+    const BYTE* const end{ pDataPtr + allsamples * 3 };
+    while (pDataPtr < end) {
+        std::int32_t i32{ 0 };
+        BYTE* const p{ reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>((&i32)))) };
+        p[1] = *(pDataPtr++);
+        p[2] = *(pDataPtr++);
+        p[3] = *(pDataPtr++);
+        const int peak{ static_cast<int>(std::abs(i32 >> 8)) };
         if (peak > max_peak) {
             max_peak = peak;
         }
     }
 
-    return (double)max_peak / INT24_PEAK;
+    return static_cast<double>(max_peak) / INT24_PEAK;
 }
 
-double get_max_peak_int32 (int32_t* pData, const size_t allsamples)
-{
-    int max_peak = 0;
+[[nodiscard]] double get_max_peak_int32(const std::int32_t* const pData, const std::size_t allsamples){
+    int max_peak{ 0 };
+    const std::int32_t* p{ pData };
 
-    for (int32_t* end = pData + allsamples; pData < end; ++pData) {
-        if ((*pData) == INT32_MIN) {
+    for (const std::int32_t* end{ p + allsamples }; p < end; ++p) {
+        if ((*p) == INT32_MIN) {
             return 1.0;
         }
-        int peak = abs(*pData);
+        const int peak{ static_cast<int>(std::abs(*p)) };
         if (peak > max_peak) {
             max_peak = peak;
         }
     }
 
-    return (double)max_peak / INT32_PEAK;
+    return static_cast<double>(max_peak) / INT32_PEAK;
 }
 
-double get_max_peak_float(float* pData, const size_t allsamples)
-{
-    float max_peak = 0.0f;
+[[nodiscard]] double get_max_peak_float(const float* const pData, const std::size_t allsamples){
+    float max_peak{ 0.0f };
+    const float* p{ pData };
 
-    for (float* end = pData + allsamples; pData < end; ++pData) {
-        float peak = fabsf(*pData);
+    for (const float* end{ p + allsamples }; p < end; ++p) {
+        const float peak{ static_cast<float>(std::fabs(*p)) };
         if (peak > max_peak) {
             max_peak = peak;
         }
     }
 
-    return (double)max_peak;
+    return static_cast<double>(max_peak);
 }
 
-double get_max_peak_double(double* pData, const size_t allsamples)
-{
-    double max_peak = 0.0;
+[[nodiscard]] double get_max_peak_double(const double* const pData, const std::size_t allsamples){
+    double max_peak{ 0.0 };
+    const double* p{ pData };
 
-    for (double* end = pData + allsamples; pData < end; ++pData) {
-        double peak = fabs(*pData);
+    for (const double* end{ p + allsamples }; p < end; ++p) {
+        const double peak{ static_cast<double>(std::fabs(*p)) };
         if (peak > max_peak) {
             max_peak = peak;
         }

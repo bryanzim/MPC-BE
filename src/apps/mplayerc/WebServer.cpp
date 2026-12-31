@@ -20,14 +20,18 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+
 #include "MainFrm.h"
 #include <ExtLib/zlib/zlib.h>
 #include "DSUtil/FileHandle.h"
 #include "WebServer.h"
 #include "WebClient.h"
 
-CWebServerSocket::CWebServerSocket(CWebServer* pWebServer, int port)
-	: m_pWebServer(pWebServer)
+CWebServerSocket::CWebServerSocket(CWebServer* const pWebServer, const int port)
+	: m_pWebServer{pWebServer}
 {
 	Create(port);
 	Listen();
@@ -37,9 +41,8 @@ CWebServerSocket::~CWebServerSocket()
 {
 }
 
-void CWebServerSocket::OnAccept(int nErrorCode)
-{
-	if (nErrorCode == 0 && m_pWebServer) {
+void CWebServerSocket::OnAccept(const int nErrorCode) {
+	if ((nErrorCode == 0) && m_pWebServer) {
 		m_pWebServer->OnAccept(this);
 	}
 
@@ -98,22 +101,22 @@ const std::map<CString, UINT> CWebServer::m_downloads = {
 
 std::map<CStringA, CStringA> CWebServer::m_mimes;
 
-CWebServer::CWebServer(CMainFrame* pMainFrame, int nPort)
-	: m_pMainFrame(pMainFrame)
-	, m_nPort(nPort)
+CWebServer::CWebServer(CMainFrame* const pMainFrame, const int nPort)
+	: m_pMainFrame{pMainFrame}
+	, m_nPort{nPort}
 {
 	CRegKey key;
-	CString str(L"MIME\\Database\\Content Type");
+	CString str{L"MIME\\Database\\Content Type"};
 	if (ERROR_SUCCESS == key.Open(HKEY_CLASSES_ROOT, str, KEY_READ)) {
-		WCHAR buff[256];
-		DWORD len = std::size(buff);
-		for (int i = 0; ERROR_SUCCESS == key.EnumKey(i, buff, &len); i++, len = std::size(buff)) {
+		std::array<WCHAR, 256U> buff{};
+		DWORD len{ static_cast<DWORD>(std::size(buff)) };
+		for (int i{ 0 }; ERROR_SUCCESS == key.EnumKey(i, buff.data(), &len); ++i, len = std::size(buff)) {
 			CRegKey mime;
-			WCHAR ext[64];
-			ULONG extlen = std::size(ext);
-			if (ERROR_SUCCESS == mime.Open(HKEY_CLASSES_ROOT, str + L"\\" + buff, KEY_READ)
-					&& ERROR_SUCCESS == mime.QueryStringValue(L"Extension", ext, &extlen)) {
-				m_mimes[CStringA(ext).MakeLower()] = CStringA(buff).MakeLower();
+			std::array<WCHAR, 64U> ext{};
+			ULONG extlen{ static_cast<ULONG>(std::size(ext)) };
+			if ((ERROR_SUCCESS == mime.Open(HKEY_CLASSES_ROOT, str + L"\\" + buff.data(), KEY_READ))
+					&& (ERROR_SUCCESS == mime.QueryStringValue(L"Extension", ext.data(), &extlen))) {
+				m_mimes[CStringA(ext.data()).MakeLower()] = CStringA(buff.data()).MakeLower();
 			}
 		}
 	}
@@ -127,10 +130,10 @@ CWebServer::CWebServer(CMainFrame* pMainFrame, int nPort)
 	m_mimes[".png"] = "image/png";
 	m_mimes[".js"] = "text/javascript";
 
-	CString WebRoot = AfxGetAppSettings().strWebRoot;
+	CString WebRoot{ AfxGetAppSettings().strWebRoot };
 	WebRoot.Replace('/', '\\');
 	WebRoot.Trim();
-	if (WebRoot.Find(L":\\") < 0 && WebRoot.Find(L"\\\\") < 0) {
+	if ((WebRoot.Find(L":\\") < 0) && (WebRoot.Find(L"\\\\") < 0)) {
 		m_webroot = GetCombineFilePath(GetProgramDir(), WebRoot);
 	} else {
 		m_webroot = GetFullCannonFilePath(WebRoot);
@@ -145,35 +148,34 @@ CWebServer::CWebServer(CMainFrame* pMainFrame, int nPort)
 	Explode(AfxGetAppSettings().strWebServerCGI, sl, L';');
 	for (const auto& item : sl) {
 		std::list<CString> sl2;
-		CString ext = Explode(item, sl2, L'=', 2);
-		if (sl2.size() < 2) {
+		const CString ext{ Explode(item, sl2, L'=', 2) };
+		if (sl2.size() < 2U) {
 			continue;
 		}
 		m_cgi[ext] = sl2.back();
 	}
 
 	m_ThreadId = 0;
-	m_hThread = ::CreateThread(nullptr, 0, StaticThreadProc, (LPVOID)this, 0, &m_ThreadId);
+	m_hThread = ::CreateThread(nullptr, 0, StaticThreadProc, reinterpret_cast<LPVOID>(const_cast<void*>(static_cast<const void*>(this))), 0, &m_ThreadId);
 }
 
 CWebServer::~CWebServer()
 {
 	if (m_hThread != nullptr) {
 		PostThreadMessageW(m_ThreadId, WM_QUIT, 0, 0);
-		if (WaitForSingleObject(m_hThread, 10000) == WAIT_TIMEOUT) {
+		if (::WaitForSingleObject(m_hThread, 10000) == WAIT_TIMEOUT) {
 			TerminateThread (m_hThread, 0xDEAD);
 		}
-		EXECUTE_ASSERT(CloseHandle(m_hThread));
+		EXECUTE_ASSERT(::CloseHandle(m_hThread));
 	}
 }
 
-DWORD WINAPI CWebServer::StaticThreadProc(LPVOID lpParam)
+DWORD WINAPI CWebServer::StaticThreadProc(const LPVOID lpParam)
 {
 	return static_cast<CWebServer*>(lpParam)->ThreadProc();
 }
 
-DWORD CWebServer::ThreadProc()
-{
+[[nodiscard]] DWORD CWebServer::ThreadProc() {
 	if (!AfxSocketInit(nullptr)) {
 		return DWORD_ERROR;
 	}
@@ -181,25 +183,23 @@ DWORD CWebServer::ThreadProc()
 	CWebServerSocket s(this, m_nPort);
 
 	MSG msg;
-	while ((int)GetMessage(&msg, nullptr, 0, 0) > 0) {
-		TranslateMessage(&msg);
-		DispatchMessageW(&msg);
+	while (static_cast<int>(GetMessage(&msg, nullptr, 0, 0)) > 0) {
+		::TranslateMessage(&msg);
+		::DispatchMessageW(&msg);
 	}
 
 	return 0;
 }
 
-static void PutFileContents(LPCWSTR fn, const CStringA& data)
-{
-	FILE* f = nullptr;
-	if (_wfopen_s(&f, fn, L"wb") == 0) {
-		fwrite((LPCSTR)data, 1, data.GetLength(), f);
-		fclose(f);
+static void PutFileContents(const LPCWSTR fn, const CStringA& data) {
+	FILE* f{ nullptr };
+	if (::_wfopen_s(&f, fn, L"wb") == 0) {
+		std::fwrite(static_cast<LPCSTR>(data), 1, data.GetLength(), f);
+		std::fclose(f);
 	}
 }
 
-void CWebServer::Deploy(CString dir)
-{
+void CWebServer::Deploy(const CString dir) {
 	CStringA data;
 	if (LoadResource(IDR_HTML_INDEX, data, RT_HTML)) {
 		PutFileContents(dir + L"index.html", data);
@@ -230,20 +230,19 @@ void CWebServer::Deploy(CString dir)
 	}
 }
 
-bool CWebServer::ToLocalPath(CString& path, CString& redir)
-{
+[[nodiscard]] bool CWebServer::ToLocalPath(CString& path, CString& redir) {
 	if (!path.IsEmpty() && ::PathIsDirectoryW(m_webroot)) {
-		CString tmp = path;
+		CString tmp{ path };
 		tmp.Replace('/', '\\');
 		tmp.TrimLeft('\\');
 
-		CStringW p = GetCombineFilePath(m_webroot, tmp); // Combine and Canonicalize
+		CStringW p{ GetCombineFilePath(m_webroot, tmp) }; // Combine and Canonicalize
 
 		if (PathIsDirectoryW(p)) {
 			std::list<CString> sl;
 			Explode(AfxGetAppSettings().strWebDefIndex, sl, L';');
 			for (const auto& str : sl) {
-				CStringW p2 = GetCombineFilePath(p, str);
+				const CStringW p2{ GetCombineFilePath(p, str) };
 				if (::PathFileExistsW(p2)) {
 					p = p2;
 					redir = path;
@@ -256,8 +255,8 @@ bool CWebServer::ToLocalPath(CString& path, CString& redir)
 			}
 		}
 
-		if (wcslen(p) > wcslen(m_webroot) && ::PathFileExistsW(p)) {
-			path = (LPCWSTR)p;
+		if ((std::wcslen(p) > std::wcslen(m_webroot)) && ::PathFileExistsW(p)) {
+			path = static_cast<LPCWSTR>(p);
 			return true;
 		}
 	}
@@ -265,17 +264,17 @@ bool CWebServer::ToLocalPath(CString& path, CString& redir)
 	return false;
 }
 
-bool CWebServer::LoadPage(UINT resid, CStringA& str, CString path)
-{
+[[nodiscard]] bool CWebServer::LoadPage(const UINT resid, CStringA& str, const CString& path) {
+	CString localPath{ path };
 	CString redir;
-	if (ToLocalPath(path, redir)) {
-		FILE* f = nullptr;
-		if (_wfopen_s(&f, path, L"rb") == 0) {
-			fseek(f, 0, 2);
-			char* buff = str.GetBufferSetLength(ftell(f));
-			fseek(f, 0, 0);
-			int len = (int)fread(buff, 1, str.GetLength(), f);
-			fclose(f);
+	if (ToLocalPath(localPath, redir)) {
+		FILE* f{ nullptr };
+		if (::_wfopen_s(&f, localPath, L"rb") == 0) {
+			std::fseek(f, 0, 2);
+			char* const buff{ str.GetBufferSetLength(std::ftell(f)) };
+			std::fseek(f, 0, 0);
+			const int len{ static_cast<int>(std::fread(buff, 1, str.GetLength(), f)) };
+			std::fclose(f);
 			return len == str.GetLength();
 		}
 	}
@@ -283,13 +282,12 @@ bool CWebServer::LoadPage(UINT resid, CStringA& str, CString path)
 	return LoadResource(resid, str, RT_HTML);
 }
 
-void CWebServer::OnAccept(CWebServerSocket* pServer)
-{
-	auto p = std::make_unique<CWebClientSocket>(this, m_pMainFrame);
+void CWebServer::OnAccept(CWebServerSocket* const pServer) {
+	auto p{ std::make_unique<CWebClientSocket>(this, m_pMainFrame) };
 	if (pServer->Accept(*p)) {
 		CString name;
 		UINT port;
-		if (AfxGetAppSettings().fWebServerLocalhostOnly && p->GetPeerName(name, port) && name != L"127.0.0.1") {
+		if (AfxGetAppSettings().fWebServerLocalhostOnly && (p->GetPeerName(name, port)) && (name != L"127.0.0.1")) {
 			p->Close();
 			return;
 		}
@@ -298,9 +296,8 @@ void CWebServer::OnAccept(CWebServerSocket* pServer)
 	}
 }
 
-void CWebServer::OnClose(CWebClientSocket* pClient)
-{
-	for (auto it = m_clients.begin(); it != m_clients.end(); ++it) {
+void CWebServer::OnClose(CWebClientSocket* const pClient) {
+	for (auto it{ m_clients.begin() }; it != m_clients.end(); ++it) {
 		if ((*it).get() == pClient) {
 			m_clients.erase(it);
 			break;
@@ -308,14 +305,13 @@ void CWebServer::OnClose(CWebClientSocket* pClient)
 	}
 }
 
-void CWebServer::OnRequest(CWebClientSocket* pClient, CStringA& hdr, CStringA& body)
-{
-	CStringA ext(GetFileExt(pClient->m_path).MakeLower());
+void CWebServer::OnRequest(CWebClientSocket* const pClient, CStringA& hdr, CStringA& body){
+	const CStringA ext{GetFileExt(pClient->m_path).MakeLower()};
 	CStringA mime;
 	if (ext.IsEmpty()) {
 		mime = "text/html";
 	} else {
-		auto it = m_mimes.find(ext);
+		auto it{ m_mimes.find(ext) };
 		if (it != m_mimes.end()) {
 			mime = (*it).second;
 		}
@@ -323,7 +319,7 @@ void CWebServer::OnRequest(CWebClientSocket* pClient, CStringA& hdr, CStringA& b
 
 	hdr = "HTTP/1.1 200 OK\r\n";
 
-	bool fHandled = false, fCGI = false;
+	bool fHandled{ false }, fCGI{ false };
 
 	if (::PathIsDirectoryW(m_webroot)) {
 		CStringA tmphdr;
@@ -334,11 +330,11 @@ void CWebServer::OnRequest(CWebClientSocket* pClient, CStringA& hdr, CStringA& b
 			std::list<CStringA> hdrlines;
 			ExplodeMin(tmphdr, hdrlines, '\n');
 
-			for (auto it = hdrlines.begin(); it != hdrlines.end();) {
-				auto cur = it++;
+			for (auto it{ hdrlines.begin() }; it != hdrlines.end();) {
+				const auto cur{ ++it };
 				std::list<CStringA> sl;
-				CStringA key = Explode(*cur, sl, ':', 2);
-				if (sl.size() < 2) {
+				CStringA key{ Explode(*cur, sl, ':', 2) };
+				if (sl.size() < 2U) {
 					continue;
 				}
 				key.Trim().MakeLower();
@@ -354,17 +350,17 @@ void CWebServer::OnRequest(CWebClientSocket* pClient, CStringA& hdr, CStringA& b
 		}
 	}
 
-	RequestHandler rh = nullptr;
+	[[maybe_unused]] const RequestHandler rh{ nullptr };
 	if (!fHandled) {
-		auto it = m_internalpages.find(pClient->m_path);
-		if (it != m_internalpages.end() && (pClient->*(*it).second)(hdr, body, mime)) {
+		const auto it{ m_internalpages.find(pClient->m_path) };
+		if ((it != m_internalpages.end()) && ((pClient->*(*it).second)(hdr, body, mime))) {
 			if (mime.IsEmpty()) {
 				mime = "text/html";
 			}
 
-			auto it2 = pClient->m_get.find(L"redir");
-			if (it2 != pClient->m_get.end() || (it2 = pClient->m_post.find(L"redir")) != pClient->m_post.end()) {
-				CString redir = (*it2).second;
+			auto it2{ pClient->m_get.find(L"redir") };
+			if ((it2 != pClient->m_get.end()) || ((it2 = pClient->m_post.find(L"redir")) != pClient->m_post.end())) {
+				CString redir{ (*it2).second };
 				if (redir.IsEmpty()) {
 					redir = '/';
 				}
@@ -382,8 +378,8 @@ void CWebServer::OnRequest(CWebClientSocket* pClient, CStringA& hdr, CStringA& b
 	}
 
 	if (!fHandled) {
-		auto it = m_downloads.find(pClient->m_path);
-		if (it != m_downloads.end() && LoadResource((*it).second, body, L"FILE")) {
+		const auto it{ m_downloads.find(pClient->m_path) };
+		if ((it != m_downloads.end()) && LoadResource((*it).second, body, L"FILE")) {
 			if (mime.IsEmpty()) {
 				mime = "application/octet-stream";
 			}
@@ -398,7 +394,7 @@ void CWebServer::OnRequest(CWebClientSocket* pClient, CStringA& hdr, CStringA& b
 		return;
 	}
 
-	if (mime == "text/html" && !fCGI) {
+	if ((mime == "text/html") && !fCGI) {
 		hdr +=
 			"Expires: Thu, 19 Nov 1981 08:52:00 GMT\r\n"
 			"Cache-Control: no-store, no-cache, must-revalidate, post-check=0, pre-check=0\r\n"
@@ -442,11 +438,11 @@ void CWebServer::OnRequest(CWebClientSocket* pClient, CStringA& hdr, CStringA& b
 
 	// gzip
 	if (AfxGetAppSettings().fWebServerUseCompression && !body.IsEmpty()
-		&& hdr.Find("Content-Encoding:") < 0 && ext != ".png" && ext != ".jpg" && ext != ".gif")
-		do {
+		&& (hdr.Find("Content-Encoding:") < 0) && (ext != ".png") && (ext != ".jpg") && (ext != ".gif"))
+		{ do {
 			std::list<CString> sl;
 			CString accept_encoding;
-			if (const auto it = pClient->m_hdrlines.find(L"accept-encoding"); it != pClient->m_hdrlines.end()) {
+			if (const auto it{ pClient->m_hdrlines.find(L"accept-encoding") }; it != pClient->m_hdrlines.end()) {
 				accept_encoding = (*it).second;
 				accept_encoding.MakeLower();
 				ExplodeMin(accept_encoding, sl, ',');
@@ -461,38 +457,38 @@ void CWebServer::OnRequest(CWebClientSocket* pClient, CStringA& hdr, CStringA& b
 			strm.zalloc = Z_NULL;
 			strm.zfree = Z_NULL;
 			strm.opaque = Z_NULL;
-			int ret = deflateInit2(&strm, Z_DEFAULT_COMPRESSION, Z_DEFLATED, 15 + 16, 8, Z_DEFAULT_STRATEGY);
+			int ret{ static_cast<int>(deflateInit2(&strm, Z_DEFAULT_COMPRESSION, Z_DEFLATED, 15 + 16, 8, Z_DEFAULT_STRATEGY)) };
 			if (ret != Z_OK) {
 				ASSERT(0);
 				break;
 			}
 
-			int gzippedBuffLen = body.GetLength()+1;
-			BYTE* gzippedBuff = DNew BYTE[gzippedBuffLen];
+			int gzippedBuffLen{ static_cast<int>(body.GetLength()+1) };
+			BYTE* const gzippedBuff{ DNew BYTE[gzippedBuffLen] };
 
 			// Compress
 			strm.avail_in = body.GetLength();
-			strm.next_in = (Bytef*)(LPCSTR)body;
+			strm.next_in = reinterpret_cast<Bytef*>(const_cast<void*>(static_cast<const void*>(static_cast<LPCSTR>(body))));
 
 			strm.avail_out = gzippedBuffLen;
 			strm.next_out = gzippedBuff;
 
 			ret = deflate(&strm, Z_FINISH);
-			if (ret != Z_STREAM_END || strm.avail_in != 0) {
+			if ((ret != Z_STREAM_END) || (strm.avail_in != 0)) {
 				ASSERT(0);
 				deflateEnd(&strm);
 				delete [] gzippedBuff;
 				break;
 			}
 			gzippedBuffLen -= strm.avail_out;
-			memcpy(body.GetBufferSetLength(gzippedBuffLen), gzippedBuff, gzippedBuffLen);
+			std::memcpy(body.GetBufferSetLength(gzippedBuffLen), gzippedBuff, gzippedBuffLen);
 
 			// Clean up
 			deflateEnd(&strm);
 			delete [] gzippedBuff;
 
 			hdr += "Content-Encoding: gzip\r\n";
-		} while (0);
+		} while (0); }
 
 	CStringA content;
 	content.Format(
@@ -502,54 +498,51 @@ void CWebServer::OnRequest(CWebClientSocket* pClient, CStringA& hdr, CStringA& b
 	hdr += content;
 }
 
-static DWORD WINAPI KillCGI(LPVOID lParam)
+static DWORD WINAPI KillCGI(const LPVOID lParam)
 {
-	HANDLE hProcess = (HANDLE)lParam;
-	if (WaitForSingleObject(hProcess, 30000) == WAIT_TIMEOUT) {
-		TerminateProcess(hProcess, 0);
+	const HANDLE hProcess{ reinterpret_cast<HANDLE>(lParam) };
+	if (::WaitForSingleObject(hProcess, 30000) == WAIT_TIMEOUT) {
+		::TerminateProcess(hProcess, 0);
 	}
 	return 0;
 }
 
-bool CWebServer::CallCGI(CWebClientSocket* pClient, CStringA& hdr, CStringA& body, CStringA& mime)
-{
-	CString path = pClient->m_path, redir = path;
+[[nodiscard]] bool CWebServer::CallCGI(CWebClientSocket* const pClient, CStringA& hdr, CStringA& body, [[maybe_unused]] const CStringA& mime) {
+	CString path{ pClient->m_path }, redir{ path };
 	if (!ToLocalPath(path, redir)) {
 		return false;
 	}
-	CStringW ext = GetFileExt(path).MakeLower();
-	CStringW dir = GetFolderPath(path);
+	const CStringW ext{ GetFileExt(path).MakeLower() };
+	const CStringW dir{ GetFolderPath(path) };
 
 	CString cgi;
-	auto it = m_cgi.find(ext);
-	if (it == m_cgi.end() || !::PathFileExistsW((*it).second)) {
+	const auto it{ m_cgi.find(ext) };
+	if ((it == m_cgi.end()) || !::PathFileExistsW((*it).second)) {
 		return false;
 	}
 	cgi = (*it).second;
 
-	HANDLE hProcess = GetCurrentProcess();
+	const HANDLE hProcess{ ::GetCurrentProcess() };
 	HANDLE hChildStdinRd, hChildStdinWr, hChildStdinWrDup = nullptr;
 	HANDLE hChildStdoutRd, hChildStdoutWr, hChildStdoutRdDup = nullptr;
 
 	SECURITY_ATTRIBUTES saAttr;
-	ZeroMemory(&saAttr, sizeof(saAttr));
+	std::memset(&saAttr, 0, sizeof(saAttr));
 	saAttr.nLength = sizeof(saAttr);
 	saAttr.bInheritHandle = TRUE;
 
 	if (CreatePipe(&hChildStdoutRd, &hChildStdoutWr, &saAttr, 0)) {
-		BOOL fSuccess = DuplicateHandle(hProcess, hChildStdoutRd, hProcess, &hChildStdoutRdDup, 0, FALSE, DUPLICATE_SAME_ACCESS);
-		UNREFERENCED_PARAMETER(fSuccess);
-		CloseHandle(hChildStdoutRd);
+		[[maybe_unused]] const BOOL fSuccess{ static_cast<BOOL>(DuplicateHandle(hProcess, hChildStdoutRd, hProcess, &hChildStdoutRdDup, 0, FALSE, DUPLICATE_SAME_ACCESS)) };
+		::CloseHandle(hChildStdoutRd);
 	}
 
 	if (CreatePipe(&hChildStdinRd, &hChildStdinWr, &saAttr, 0)) {
-		BOOL fSuccess = DuplicateHandle(hProcess, hChildStdinWr, hProcess, &hChildStdinWrDup, 0, FALSE, DUPLICATE_SAME_ACCESS);
-		UNREFERENCED_PARAMETER(fSuccess);
-		CloseHandle(hChildStdinWr);
+		[[maybe_unused]] const BOOL fSuccess{ static_cast<BOOL>(DuplicateHandle(hProcess, hChildStdinWr, hProcess, &hChildStdinWrDup, 0, FALSE, DUPLICATE_SAME_ACCESS)) };
+		::CloseHandle(hChildStdinWr);
 	}
 
 	STARTUPINFO siStartInfo;
-	ZeroMemory(&siStartInfo, sizeof(siStartInfo));
+	std::memset(&siStartInfo, 0, sizeof(siStartInfo));
 	siStartInfo.cb = sizeof(siStartInfo);
 	siStartInfo.hStdError = hChildStdoutWr;
 	siStartInfo.hStdOutput = hChildStdoutWr;
@@ -558,19 +551,19 @@ bool CWebServer::CallCGI(CWebClientSocket* pClient, CStringA& hdr, CStringA& bod
 	siStartInfo.wShowWindow = SW_HIDE;
 
 	PROCESS_INFORMATION piProcInfo;
-	ZeroMemory(&piProcInfo, sizeof(piProcInfo));
+	std::memset(&piProcInfo, 0, sizeof(piProcInfo));
 
 	CStringA envstr;
 
-	LPVOID lpvEnv = GetEnvironmentStringsW();
+	const LPVOID lpvEnv{ GetEnvironmentStringsW() };
 	if (lpvEnv) {
 		CString str;
 
 		std::list<CString> env;
-		for (LPWSTR lpszVariable = (LPWSTR)lpvEnv; *lpszVariable; lpszVariable += wcslen(lpszVariable)+1)
-			if (lpszVariable != (LPWSTR)lpvEnv) {
+		for (LPWSTR lpszVariable{ reinterpret_cast<LPWSTR>(const_cast<void*>(static_cast<const void*>(lpvEnv))) }; *lpszVariable; lpszVariable += std::wcslen(lpszVariable)+1)
+			{ if (lpszVariable != reinterpret_cast<LPWSTR>(const_cast<void*>(static_cast<const void*>(lpvEnv)))) {
 				env.emplace_back(lpszVariable);
-			}
+			} }
 
 		env.emplace_back(L"GATEWAY_INTERFACE=CGI/1.1");
 		env.emplace_back(L"SERVER_SOFTWARE=MPC-BE/6.4.x.y");
@@ -581,15 +574,15 @@ bool CWebServer::CallCGI(CWebClientSocket* pClient, CStringA& hdr, CStringA& bod
 		env.emplace_back(L"SCRIPT_NAME=" + redir);
 		env.emplace_back(L"QUERY_STRING=" + pClient->m_query);
 
-		if (const auto it2 = pClient->m_hdrlines.find(L"content-type"); it2 != pClient->m_hdrlines.end()) {
+		if (const auto it2{ pClient->m_hdrlines.find(L"content-type") }; it2 != pClient->m_hdrlines.end()) {
 			env.emplace_back(L"CONTENT_TYPE=" + (*it2).second);
 		}
-		if (const auto it2 = pClient->m_hdrlines.find(L"content-length"); it2 != pClient->m_hdrlines.end()) {
+		if (const auto it2{ pClient->m_hdrlines.find(L"content-length") }; it2 != pClient->m_hdrlines.end()) {
 			env.emplace_back(L"CONTENT_LENGTH=" + (*it2).second);
 		}
 
 		for (const auto& [key, value] : pClient->m_hdrlines) {
-			CString Key = key;
+			CString Key{ key };
 			Key.Replace(L"-", L"_");
 			Key.MakeUpper();
 			env.emplace_back(L"HTTP_" + Key + L"=" + value);
@@ -616,53 +609,53 @@ bool CWebServer::CallCGI(CWebClientSocket* pClient, CStringA& hdr, CStringA& bod
 		str = Implode(env, '\0');
 		envstr = CStringA(str, str.GetLength());
 
-		FreeEnvironmentStringsW((LPWSTR)lpvEnv);
+		FreeEnvironmentStringsW(reinterpret_cast<LPWSTR>(const_cast<void*>(static_cast<const void*>(lpvEnv))));
 	}
 
-	WCHAR* cmdln = DNew WCHAR[32768];
-	_snwprintf_s(cmdln, 32768, 32768, L"\"%s\" \"%s\"", cgi.GetString(), path.GetString());
+	WCHAR* const cmdln{ DNew WCHAR[32768] };
+	::_snwprintf_s(cmdln, 32768, 32768, L"\"%s\" \"%s\"", cgi.GetString(), path.GetString());
 
 	if (hChildStdinRd && hChildStdoutWr) {
-		const BOOL bSuccess = CreateProcessW(
+		const BOOL bSuccess { CreateProcessW(
 			nullptr, cmdln, nullptr, nullptr, TRUE, 0,
-			envstr.GetLength() ? (LPVOID)envstr.GetString() : nullptr,
+			envstr.GetLength() ? reinterpret_cast<LPVOID>(const_cast<void*>(static_cast<const void*>(envstr.GetString()))) : nullptr,
 			dir, &siStartInfo, &piProcInfo
-		);
+		)};
 		if (bSuccess) {
 			DWORD ThreadId;
-			VERIFY(CreateThread(nullptr, 0, KillCGI, (LPVOID)piProcInfo.hProcess, 0, &ThreadId));
+			VERIFY(::CreateThread(nullptr, 0, KillCGI, reinterpret_cast<LPVOID>(const_cast<void*>(static_cast<const void*>(piProcInfo.hProcess))), 0, &ThreadId));
 
-			static const int BUFFSIZE = 1024;
+			static const int BUFFSIZE{ 1024 };
 			DWORD dwRead, dwWritten = 0;
 
-			int i = 0, len = pClient->m_data.GetLength();
+			int i{ 0 }, len{ pClient->m_data.GetLength() };
 			for (; i < len; i += dwWritten)
-				if (!WriteFile(hChildStdinWrDup, (LPCSTR)pClient->m_data + i, std::min(len - i, BUFFSIZE), &dwWritten, nullptr)) {
+				{ if (!WriteFile(hChildStdinWrDup, reinterpret_cast<LPCSTR>(const_cast<void*>(static_cast<const void*>(pClient->m_data))) + i, std::min(len - i, BUFFSIZE), &dwWritten, nullptr)) {
 					break;
-				}
+				} }
 
-			CloseHandle(hChildStdinWrDup);
-			CloseHandle(hChildStdoutWr);
+			::CloseHandle(hChildStdinWrDup);
+			::CloseHandle(hChildStdoutWr);
 
 			body.Empty();
 
 			CStringA buff;
-			while (i == len && ReadFile(hChildStdoutRdDup, buff.GetBuffer(BUFFSIZE), BUFFSIZE, &dwRead, nullptr) && dwRead) {
+			while ((i == len) && ::ReadFile(hChildStdoutRdDup, buff.GetBuffer(BUFFSIZE), BUFFSIZE, &dwRead, nullptr) && dwRead) {
 				buff.ReleaseBufferSetLength(dwRead);
 				body += buff;
 			}
 
-			int hdrend = body.Find("\r\n\r\n");
+			const int hdrend{ static_cast<int>(body.Find("\r\n\r\n")) };
 			if (hdrend >= 0) {
 				hdr = body.Left(hdrend + 2);
 				body = body.Mid(hdrend + 4);
 			}
 
-			CloseHandle(hChildStdinRd);
-			CloseHandle(hChildStdoutRdDup);
+			::CloseHandle(hChildStdinRd);
+			::CloseHandle(hChildStdoutRdDup);
 
-			CloseHandle(piProcInfo.hProcess);
-			CloseHandle(piProcInfo.hThread);
+			::CloseHandle(piProcInfo.hProcess);
+			::CloseHandle(piProcInfo.hThread);
 		} else {
 			body = L"CGI Error";
 		}

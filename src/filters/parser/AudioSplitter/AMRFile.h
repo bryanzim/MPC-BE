@@ -20,10 +20,14 @@
 
 #pragma once
 
+#include <array>
+#include <cstdint>
+
+
 #include "AudioFile.h"
 
-const uint8_t AMR_header[6]   = { '#', '!', 'A', 'M', 'R', 0x0A };
-const uint8_t AMRWB_header[9] = { '#', '!', 'A', 'M', 'R', '-', 'W', 'B', 0x0A };
+const std::array<std::uint8_t, 6U> AMR_header{ '#', '!', 'A', 'M', 'R', 0x0A };
+const std::array<std::uint8_t, 9U> AMRWB_header{ '#', '!', 'A', 'M', 'R', '-', 'W', 'B', 0x0A };
 
 class CAMRFile : public CAudioFile
 {
@@ -31,17 +35,17 @@ class CAMRFile : public CAudioFile
 		UINT64 size : 8, pos : 54;
 	};
 
-	int      m_framelen     = 0;
-	bool     m_isAMRWB      = false;
-	unsigned m_currentframe = 0;
+	int      m_framelen{ 0 };
+	bool     m_isAMRWB{ false };
+	unsigned m_currentframe{ 0U };
 	std::vector<frame_t> m_seek_table;
 
 public:
-	CAMRFile();
+	explicit CAMRFile();
 	~CAMRFile();
 
-	HRESULT Open(CBaseSplitterFile* pFile, const int headerpos) override;
-	REFERENCE_TIME Seek(REFERENCE_TIME rt) override;
-	int GetAudioFrame(CPacket* packet, REFERENCE_TIME rtStart) override;
-	LPCWSTR GetName() const override { return L"AMR"; };
+	[[nodiscard]] HRESULT Open(CBaseSplitterFile* const pFile, const int headerpos)override;
+	[[nodiscard]] REFERENCE_TIME Seek(const REFERENCE_TIME rt)override;
+	[[nodiscard]] int GetAudioFrame(CPacket* const packet, const REFERENCE_TIME rtStart)override;
+	[[nodiscard]] LPCWSTR GetName() const override   { return L"AMR"; };
 };

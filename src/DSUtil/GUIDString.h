@@ -20,5 +20,5 @@
 
 #pragma once
 
-CStringA GetGUIDName(const GUID& guid);
+[[nodiscard]] CStringA GetGUIDName(const GUID& guid);
 void SetExtraGuidStrings();

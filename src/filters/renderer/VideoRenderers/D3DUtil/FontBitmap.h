@@ -20,6 +20,10 @@
 
 #pragma once
 
+#include <cstdint>
+#include <cstddef>
+
+
 #include "D3DCommon.h"
 
 #define DUMP_BITMAP 0
@@ -29,52 +33,50 @@
 #endif
 
 struct Grid_t {
-	UINT stepX = 0;
-	UINT stepY = 0;
-	UINT columns = 0;
-	UINT lines = 0;
+	UINT stepX{ 0U };
+	UINT stepY{ 0U };
+	UINT columns{ 0U };
+	UINT lines{ 0U };
 };
 
-inline uint16_t A8R8G8B8toA8L8(uint32_t pix)
-{
-	uint32_t a = (pix & 0xff000000) >> 24;
-	uint32_t r = (pix & 0x00ff0000) >> 16;
-	uint32_t g = (pix & 0x0000ff00) >> 8;
-	uint32_t b = (pix & 0x000000ff);
-	uint32_t l = ((r * 1063 + g * 3576 + b * 361) / 5000);
+[[nodiscard]] inline std::uint16_t A8R8G8B8toA8L8(const std::uint32_t pix) {
+	const std::uint32_t a{ static_cast<std::uint32_t>((pix & 0xff000000) >> 24) };
+	const std::uint32_t r{ static_cast<std::uint32_t>((pix & 0x00ff0000) >> 16) };
+	const std::uint32_t g{ static_cast<std::uint32_t>((pix & 0x0000ff00) >> 8) };
+	const std::uint32_t b{ static_cast<std::uint32_t>((pix & 0x000000ff)) };
+	const std::uint32_t l{ static_cast<std::uint32_t>(((r * 1063 + g * 3576 + b * 361) / 5000)) };
 
-	return (uint16_t)((a << 8) + l);
+	return static_cast<std::uint16_t>(((a << 8) + l));
 }
 
 class CFontBitmapGDI
 {
 private:
-	HBITMAP m_hBitmap = nullptr;
-	DWORD* m_pBitmapBits = nullptr;
-	UINT m_bmWidth = 0;
-	UINT m_bmHeight = 0;
+	HBITMAP m_hBitmap{ nullptr };
+	DWORD* m_pBitmapBits{ nullptr };
+	UINT m_bmWidth{ 0U };
+	UINT m_bmHeight{ 0U };
 	std::vector<RECT> m_charCoords;
-	SIZE m_MaxCharMetric = {};
+	SIZE m_MaxCharMetric{};
 
 public:
-	CFontBitmapGDI() = default;
+	explicit CFontBitmapGDI() = default;
 
 	~CFontBitmapGDI()
 	{
 		DeleteObject(m_hBitmap);
 	}
 
-	HRESULT Initialize(const WCHAR* fontName, const int fontHeight, const int fontWidth, UINT fontFlags, const WCHAR* chars, UINT lenght)
-	{
+	[[nodiscard]] HRESULT Initialize(const WCHAR* const fontName, const int fontHeight, const int fontWidth, const UINT fontFlags, const WCHAR* const chars, const UINT lenght){
 		DeleteObject(m_hBitmap);
 		m_pBitmapBits = nullptr;
 		m_charCoords.clear();
 
-		HRESULT hr = S_OK;
+		HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 		// Create a font. By specifying ANTIALIASED_QUALITY, we might get an
 		// antialiased font, but this is not guaranteed.
-		HFONT hFont = CreateFontW(
+		const HFONT hFont { CreateFontW(
 			fontHeight, fontWidth,
 			0, 0,
 			(fontFlags & D3DFONT_BOLD)   ? FW_BOLD : FW_NORMAL,
@@ -82,19 +84,19 @@ public:
 			FALSE, FALSE,
 			DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
 			CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY,
-			DEFAULT_PITCH, fontName);
+			DEFAULT_PITCH, fontName)};
 
-		HDC hDC = CreateCompatibleDC(nullptr);
-		SetMapMode(hDC, MM_TEXT);
-		HFONT hFontOld = (HFONT)SelectObject(hDC, hFont);
+		const HDC hDC{ ::CreateCompatibleDC(nullptr) };
+		::SetMapMode(hDC, MM_TEXT);
+		const HFONT hFontOld{ reinterpret_cast<HFONT>(const_cast<void*>(static_cast<const void*>(::SelectObject(hDC, hFont)))) };
 
 		std::vector<SIZE> charSizes;
 		charSizes.reserve(lenght);
 		SIZE size;
-		LONG maxWidth = 0;
-		LONG maxHeight = 0;
-		for (UINT i = 0; i < lenght; i++) {
-			if (GetTextExtentPoint32W(hDC, &chars[i], 1, &size) == FALSE) {
+		LONG maxWidth{ 0 };
+		LONG maxHeight{ 0 };
+		for (UINT i{ 0U }; i < lenght; ++i) {
+			if (::GetTextExtentPoint32W(hDC, &chars[i], 1, &size) == FALSE) {
 				hr = E_FAIL;
 				break;
 			}
@@ -110,12 +112,12 @@ public:
 
 		if (S_OK == hr) {
 			m_MaxCharMetric = { maxWidth, maxHeight };
-			UINT stepX = m_MaxCharMetric.cx + 2;
-			UINT stepY = m_MaxCharMetric.cy;
-			UINT bmWidth = 128;
-			UINT bmHeight = 128;
-			UINT columns = bmWidth / stepX;
-			UINT lines = bmHeight / stepY;
+			const UINT stepX{ static_cast<UINT>(m_MaxCharMetric.cx + 2) };
+			const UINT stepY{ static_cast<UINT>(m_MaxCharMetric.cy) };
+			UINT bmWidth{ 128U };
+			UINT bmHeight{ 128U };
+			UINT columns{ static_cast<UINT>(bmWidth / stepX) };
+			UINT lines{ static_cast<UINT>(bmHeight / stepY) };
 
 			while (lenght > lines * columns) {
 				if (bmWidth <= bmHeight) {
@@ -128,71 +130,71 @@ public:
 			};
 
 			// Prepare to create a bitmap
-			BITMAPINFO bmi = {};
+			BITMAPINFO bmi{};
 			bmi.bmiHeader.biSize        = sizeof(BITMAPINFOHEADER);
-			bmi.bmiHeader.biWidth       =  (LONG)bmWidth;
-			bmi.bmiHeader.biHeight      = -(LONG)bmHeight;
+			bmi.bmiHeader.biWidth       =  static_cast<LONG>(bmWidth);
+			bmi.bmiHeader.biHeight      = -static_cast<LONG>(bmHeight);
 			bmi.bmiHeader.biPlanes      = 1;
 			bmi.bmiHeader.biCompression = BI_RGB;
 			bmi.bmiHeader.biBitCount    = 32;
 
 			// Create a bitmap for the font
-			m_hBitmap = CreateDIBSection(hDC, &bmi, DIB_RGB_COLORS, (void**)&m_pBitmapBits, nullptr, 0);
+			m_hBitmap = ::CreateDIBSection(hDC, &bmi, DIB_RGB_COLORS, reinterpret_cast<void**>(const_cast<void*>(static_cast<const void*>(&m_pBitmapBits))), nullptr, 0);
 			m_bmWidth = bmWidth;
 			m_bmHeight = bmHeight;
 
-			HGDIOBJ m_hBitmapOld = SelectObject(hDC, m_hBitmap);
+			const HGDIOBJ m_hBitmapOld{ ::SelectObject(hDC, m_hBitmap) };
 
 			SetTextColor(hDC, RGB(255, 255, 255));
 			SetBkColor(hDC, 0x00000000);
 			SetTextAlign(hDC, TA_TOP);
 
-			UINT idx = 0;
-			for (UINT y = 0; y < lines; y++) {
-				for (UINT x = 0; x < columns; x++) {
+			UINT idx{ 0U };
+			for (UINT y{ 0U }; y < lines; ++y) {
+				for (UINT x{ 0U }; x < columns; ++x) {
 					if (idx >= lenght) {
 						break;
 					}
-					UINT X = x * stepX + 1;
-					UINT Y = y * stepY;
+					const UINT X{ static_cast<UINT>(x * stepX + 1) };
+					const UINT Y{ static_cast<UINT>(y * stepY) };
 					if (ExtTextOutW(hDC, X, Y, ETO_OPAQUE, nullptr, &chars[idx], 1, nullptr) == FALSE) {
 						hr = E_FAIL;
 						break;
 					}
-					RECT rect = {
+					RECT rect {
 						X,
 						Y,
 						X + charSizes[idx].cx,
 						Y + charSizes[idx].cy
 					};
 					m_charCoords.emplace_back(rect);
-					idx++;
+					++idx;
 				}
 			}
 			GdiFlush();
 
-			SelectObject(hDC, m_hBitmapOld);
+			::SelectObject(hDC, m_hBitmapOld);
 		}
 
-		SelectObject(hDC, hFontOld);
+		::SelectObject(hDC, hFontOld);
 		DeleteObject(hFont);
-		DeleteDC(hDC);
+		::DeleteDC(hDC);
 
 		// set transparency
-		const UINT nPixels = m_bmWidth * m_bmHeight;
-		for (UINT i = 0; i < nPixels; i++) {
-			uint32_t pix = m_pBitmapBits[i];
-			uint32_t r = (pix & 0x00ff0000) >> 16;
-			uint32_t g = (pix & 0x0000ff00) >> 8;
-			uint32_t b = (pix & 0x000000ff);
-			uint32_t l = ((r * 1063 + g * 3576 + b * 361) / 5000);
+		const UINT nPixels{ static_cast<UINT>(m_bmWidth * m_bmHeight) };
+		for (UINT i{ 0U }; i < nPixels; ++i) {
+			const std::uint32_t pix{ static_cast<std::uint32_t>(m_pBitmapBits[i]) };
+			const std::uint32_t r{ static_cast<std::uint32_t>((pix & 0x00ff0000) >> 16) };
+			const std::uint32_t g{ static_cast<std::uint32_t>((pix & 0x0000ff00) >> 8) };
+			const std::uint32_t b{ static_cast<std::uint32_t>((pix & 0x000000ff)) };
+			const std::uint32_t l{ static_cast<std::uint32_t>(((r * 1063 + g * 3576 + b * 361) / 5000)) };
 			m_pBitmapBits[i] = (l << 24) | (pix & 0x00ffffff); // the darker the more transparent
 		}
 
 #if _DEBUG && DUMP_BITMAP
 		if (S_OK == hr) {
-			size_t outlen = 0;
-			WicSaveImage((BYTE*)m_pBitmapBits, m_bmWidth * 4,
+			const std::size_t outlen{ 0U };
+			WicSaveImage(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(m_pBitmapBits))), m_bmWidth * 4,
 				m_bmWidth, m_bmHeight, GUID_WICPixelFormat32bppPBGRA,
 				0, L"c:\\temp\\font_gdi_bitmap.png",
 				nullptr, outlen);
@@ -202,57 +204,52 @@ public:
 		return hr;
 	}
 
-	UINT GetWidth()
-	{
+	[[nodiscard]] constexpr UINT GetWidth() const noexcept {
 		return m_bmWidth;
 	}
 
-	UINT GetHeight()
-	{
+	[[nodiscard]] constexpr UINT GetHeight() const noexcept {
 		return m_bmHeight;
 	}
 
-	SIZE GetMaxCharMetric()
-	{
+	[[nodiscard]] constexpr SIZE GetMaxCharMetric() const noexcept {
 		return m_MaxCharMetric;
 	}
 
-	HRESULT GetFloatCoords(FloatRect* pTexCoords, const UINT lenght)
-	{
+	[[nodiscard]] HRESULT GetFloatCoords(FloatRect* const pTexCoords, const UINT lenght) const {
 		ASSERT(pTexCoords);
 
-		if (!m_hBitmap || !m_pBitmapBits || lenght != m_charCoords.size()) {
+		if (!m_hBitmap || !m_pBitmapBits || (lenght != m_charCoords.size())) {
 			return E_ABORT;
 		}
 
+		FloatRect* pTexCoordsPtr{ pTexCoords };
 		for (const auto coord : m_charCoords) {
-			*pTexCoords++ = {
-				(float)coord.left   / m_bmWidth,
-				(float)coord.top    / m_bmHeight,
-				(float)coord.right  / m_bmWidth,
-				(float)coord.bottom / m_bmHeight,
+			*pTexCoordsPtr++ = {
+				static_cast<float>(coord.left)   / m_bmWidth,
+				static_cast<float>(coord.top)    / m_bmHeight,
+				static_cast<float>(coord.right)  / m_bmWidth,
+				static_cast<float>(coord.bottom) / m_bmHeight,
 			};
 		}
 
 		return S_OK;
 	}
 
-	HRESULT Lock(BYTE** ppData, UINT& uStride)
-	{
+	[[nodiscard]] HRESULT Lock(BYTE** const ppData, UINT& uStride) {
 		if (!m_hBitmap || !m_pBitmapBits) {
 			return E_ABORT;
 		}
 
-		*ppData = (BYTE*)m_pBitmapBits;
+		*ppData = reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(m_pBitmapBits)));
 		uStride = m_bmWidth * 4;
 
 		return S_OK;
 	}
 
-	void Unlock()
-	{
+	void Unlock() {
 		// nothing
 	}
 };
 
-typedef CFontBitmapGDI CFontBitmap;
+using CFontBitmap = CFontBitmapGDI;

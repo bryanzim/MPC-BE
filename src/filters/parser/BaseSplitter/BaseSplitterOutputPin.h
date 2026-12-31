@@ -21,6 +21,9 @@
 
 #pragma once
 
+#include <cstddef>
+
+
 #include <IKeyFrameInfo.h>
 #include <IBufferInfo.h>
 #include <IBitRateInfo.h>
@@ -45,25 +48,25 @@ class CBaseSplitterOutputPin
 	, public IBitRateInfo
 {
 private:
-	bool			m_fFlushing			= false;
-	bool			m_fFlushed			= false;
-	CAMEvent		m_eEndFlush			= TRUE;
+	bool		 m_fFlushing{ false };
+	bool		 m_fFlushed{ false };
+	CAMEvent	 m_eEndFlush{ TRUE };
 
-	REFERENCE_TIME	m_maxQueueDuration	= QUEUE_DURATION_DEF * 10000;
-	size_t			m_maxQueueCount		= QUEUE_DURATION_DEF * 12 / 10;
+	REFERENCE_TIME m_maxQueueDuration{ QUEUE_DURATION_DEF * 10000 };
+	std::size_t m_maxQueueCount{ static_cast<std::size_t>(QUEUE_DURATION_DEF * 12 / 10) };
 
-	REFERENCE_TIME	m_rtPrev			= INVALID_TIME;
+	REFERENCE_TIME m_rtPrev{ INVALID_TIME };
 
 	enum {
 		CMD_EXIT
 	};
-	DWORD ThreadProc();
+	[[nodiscard]] DWORD ThreadProc();
 
 	void MakeISCRHappy();
 
 	// please only use DeliverPacket from the derived class
-	HRESULT GetDeliveryBuffer(IMediaSample** ppSample, REFERENCE_TIME* pStartTime, REFERENCE_TIME* pEndTime, DWORD dwFlags);
-	HRESULT Deliver(IMediaSample* pSample);
+	[[nodiscard]] HRESULT GetDeliveryBuffer(IMediaSample** const ppSample, REFERENCE_TIME* const pStartTime, REFERENCE_TIME* const pEndTime, const DWORD dwFlags);
+	[[nodiscard]] HRESULT Deliver(IMediaSample* const pSample);
 
 	// bitrate stats
 
@@ -81,8 +84,8 @@ protected:
 	std::vector<CMediaType> m_mts;
 	CPacketQueue m_queue;
 
-	HRESULT			m_hrDeliver	= S_OK;
-	REFERENCE_TIME	m_rtStart	= 0;
+	HRESULT m_hrDeliver{ static_cast<HRESULT>(S_OK) };
+	REFERENCE_TIME m_rtStart{ 0 };
 
 	// override this if you need some second level stream specific demuxing (optional)
 	// the default implementation will send the sample as is
@@ -90,70 +93,71 @@ protected:
 
 	// IMediaSeeking
 
-	STDMETHODIMP GetCapabilities(DWORD* pCapabilities);
-	STDMETHODIMP CheckCapabilities(DWORD* pCapabilities);
-	STDMETHODIMP IsFormatSupported(const GUID* pFormat);
-	STDMETHODIMP QueryPreferredFormat(GUID* pFormat);
-	STDMETHODIMP GetTimeFormat(GUID* pFormat);
-	STDMETHODIMP IsUsingTimeFormat(const GUID* pFormat);
-	STDMETHODIMP SetTimeFormat(const GUID* pFormat);
-	STDMETHODIMP GetDuration(LONGLONG* pDuration);
-	STDMETHODIMP GetStopPosition(LONGLONG* pStop);
-	STDMETHODIMP GetCurrentPosition(LONGLONG* pCurrent);
-	STDMETHODIMP ConvertTimeFormat(LONGLONG* pTarget, const GUID* pTargetFormat, LONGLONG Source, const GUID* pSourceFormat);
-	STDMETHODIMP SetPositions(LONGLONG* pCurrent, DWORD dwCurrentFlags, LONGLONG* pStop, DWORD dwStopFlags);
-	STDMETHODIMP GetPositions(LONGLONG* pCurrent, LONGLONG* pStop);
-	STDMETHODIMP GetAvailable(LONGLONG* pEarliest, LONGLONG* pLatest);
-	STDMETHODIMP SetRate(double dRate);
-	STDMETHODIMP GetRate(double* pdRate);
-	STDMETHODIMP GetPreroll(LONGLONG* pllPreroll);
+	[[nodiscard]] STDMETHODIMP GetCapabilities(DWORD* const pCapabilities);
+	[[nodiscard]] STDMETHODIMP CheckCapabilities(DWORD* const pCapabilities);
+	[[nodiscard]] STDMETHODIMP IsFormatSupported(const GUID* const pFormat);
+	[[nodiscard]] STDMETHODIMP QueryPreferredFormat(GUID* const pFormat);
+	[[nodiscard]] STDMETHODIMP GetTimeFormat(GUID* const pFormat);
+	[[nodiscard]] STDMETHODIMP IsUsingTimeFormat(const GUID* const pFormat);
+	[[nodiscard]] STDMETHODIMP SetTimeFormat(const GUID* const pFormat);
+	[[nodiscard]] STDMETHODIMP GetDuration(LONGLONG* const pDuration);
+	[[nodiscard]] STDMETHODIMP GetStopPosition(LONGLONG* const pStop);
+	[[nodiscard]] STDMETHODIMP GetCurrentPosition(LONGLONG* const pCurrent);
+	[[nodiscard]] STDMETHODIMP ConvertTimeFormat(LONGLONG* const pTarget, const GUID* const pTargetFormat, const LONGLONG Source, const GUID* const pSourceFormat);
+	[[nodiscard]] STDMETHODIMP SetPositions(LONGLONG* const pCurrent, const DWORD dwCurrentFlags, LONGLONG* const pStop, const DWORD dwStopFlags);
+	[[nodiscard]] STDMETHODIMP GetPositions(LONGLONG* const pCurrent, LONGLONG* const pStop);
+	[[nodiscard]] STDMETHODIMP GetAvailable(LONGLONG* const pEarliest, LONGLONG* const pLatest);
+	[[nodiscard]] STDMETHODIMP SetRate(const double dRate);
+	[[nodiscard]] STDMETHODIMP GetRate(double* const pdRate);
+	[[nodiscard]] STDMETHODIMP GetPreroll(LONGLONG* const pllPreroll);
 
 public:
-	CBaseSplitterOutputPin(std::vector<CMediaType>& mts, LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr);
-	CBaseSplitterOutputPin(LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr);
+	CBaseSplitterOutputPin(std::vector<CMediaType>& mts, const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr);
+	CBaseSplitterOutputPin(const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr);
 	virtual ~CBaseSplitterOutputPin();
 
 	DECLARE_IUNKNOWN;
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
-	HRESULT SetName(LPCWSTR pName);
+	[[nodiscard]] HRESULT SetName(const LPCWSTR pName);
 
-	HRESULT DecideBufferSize(IMemAllocator* pAlloc, ALLOCATOR_PROPERTIES* pProperties);
-	HRESULT CheckMediaType(const CMediaType* pmt);
-	HRESULT GetMediaType(int iPosition, CMediaType* pmt);
-	CMediaType& CurrentMediaType() {return m_mt;}
+	[[nodiscard]] HRESULT DecideBufferSize(IMemAllocator* const pAlloc, ALLOCATOR_PROPERTIES* const pProperties);
+	[[nodiscard]] HRESULT CheckMediaType(const CMediaType* const pmt);
+	[[nodiscard]] HRESULT GetMediaType(const int iPosition, CMediaType* const pmt);
+	[[nodiscard]] constexpr CMediaType& CurrentMediaType() noexcept {return m_mt;}
+	[[nodiscard]] constexpr const CMediaType& CurrentMediaType() const noexcept {return m_mt;}
 
-	STDMETHODIMP Notify(IBaseFilter* pSender, Quality q) { return E_NOTIMPL; }
+	[[nodiscard]] STDMETHODIMP Notify([[maybe_unused]] IBaseFilter* const pSender, [[maybe_unused]] const Quality q) { return E_NOTIMPL; }
 
 	// Queueing
 
-	HANDLE GetThreadHandle() {
+	[[nodiscard]] HANDLE GetThreadHandle() const {
 		ASSERT(m_hThread != nullptr);
 		return m_hThread;
 	}
-	void SetThreadPriority(int nPriority) {
+	void SetThreadPriority(const int nPriority) {
 		if (m_hThread) {
 			::SetThreadPriority(m_hThread, nPriority);
 		}
 	}
 
-	HRESULT Active();
-	HRESULT Inactive();
+	[[nodiscard]] HRESULT Active();
+	[[nodiscard]] HRESULT Inactive();
 
-	HRESULT DeliverBeginFlush();
-	HRESULT DeliverEndFlush();
-	virtual HRESULT DeliverNewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate);
+	[[nodiscard]] HRESULT DeliverBeginFlush();
+	[[nodiscard]] HRESULT DeliverEndFlush();
+	[[nodiscard]] virtual HRESULT DeliverNewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate);
 
-	size_t QueueCount();
-	size_t QueueSize();
-	HRESULT QueueEndOfStream();
+	[[nodiscard]] std::size_t QueueCount() const;
+	[[nodiscard]] std::size_t QueueSize() const;
+	[[nodiscard]] HRESULT QueueEndOfStream();
 	virtual HRESULT QueuePacket(std::unique_ptr<CPacket> p);
 
 	// returns true for everything which (the lack of) would not block other streams (subtitle streams, basically)
-	virtual bool IsDiscontinuous();
+	[[nodiscard]] virtual bool IsDiscontinuous() const;
 
 	// returns IStreamsSwitcherInputPin::IsActive(), when it can find one downstream
-	bool IsActive();
+	[[nodiscard]] bool IsActive();
 
 	// IBitRateInfo
 
@@ -170,9 +174,9 @@ protected:
 		dvbsub,
 	};
 
-	subtitletype_t m_SubtitleType = not_hdmv_dvbsub;
-	bool m_bNeedNextSubtitle = false;
+	subtitletype_t m_SubtitleType{ not_hdmv_dvbsub };
+	bool m_bNeedNextSubtitle{ false };
 
 public:
-	bool NeedNextSubtitle() { return m_bNeedNextSubtitle; }
+	[[nodiscard]] constexpr bool NeedNextSubtitle() const noexcept { return m_bNeedNextSubtitle; }
 };

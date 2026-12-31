@@ -22,24 +22,23 @@
 #include "DXVAAllocator.h"
 #include "../MPCVideoDec.h"
 
-CDXVA2Sample::CDXVA2Sample(CVideoDecDXVAAllocator *pAlloc, HRESULT *phr)
-	: CMediaSampleSideData(L"CDXVA2Sample", (CBaseAllocator*)pAlloc, phr, nullptr, 0)
-	, m_dwSurfaceId(0)
+CDXVA2Sample::CDXVA2Sample(CVideoDecDXVAAllocator * const pAlloc, HRESULT * const phr)
+	: CMediaSampleSideData{L"CDXVA2Sample", reinterpret_cast<CBaseAllocator*>(const_cast<void*>(static_cast<const void*>(pAlloc))), phr, nullptr, 0}
+	, m_dwSurfaceId{0}
 {
 }
 
 //Note: CMediaSample does not derive from CUnknown, so we cannot use the
 //		DECLARE_IUNKNOWN macro that is used by most of the filter classes.
 
-STDMETHODIMP CDXVA2Sample::QueryInterface(REFIID riid, __deref_out void **ppv)
-{
+[[nodiscard]] STDMETHODIMP CDXVA2Sample::QueryInterface(REFIID riid, __deref_out void ** const ppv){
 	CheckPointer(ppv, E_POINTER);
 	ValidateReadWritePtr(ppv, sizeof(PVOID));
 
 	if (riid == __uuidof(IMFGetService)) {
-		return GetInterface((IMFGetService*)this, ppv);
+		return GetInterface(reinterpret_cast<IMFGetService*>(const_cast<void*>(static_cast<const void*>(this))), ppv);
 	} else if (riid == __uuidof(IMPCDXVA2Sample)) {
-		return GetInterface((IMPCDXVA2Sample*)this, ppv);
+		return GetInterface(reinterpret_cast<IMPCDXVA2Sample*>(const_cast<void*>(static_cast<const void*>(this))), ppv);
 	} else {
 		return __super::QueryInterface(riid, ppv);
 	}
@@ -53,13 +52,12 @@ STDMETHODIMP_(ULONG) CDXVA2Sample::AddRef()
 STDMETHODIMP_(ULONG) CDXVA2Sample::Release()
 {
 	// Return a temporary variable for thread safety.
-	ULONG cRef = __super::Release();
+	const ULONG cRef{ static_cast<ULONG>(__super::Release()) };
 	return cRef;
 }
 
 // IMFGetService::GetService
-STDMETHODIMP CDXVA2Sample::GetService(REFGUID guidService, REFIID riid, LPVOID *ppv)
-{
+[[nodiscard]] STDMETHODIMP CDXVA2Sample::GetService(REFGUID guidService, REFIID riid, LPVOID * const ppv){
 	if (guidService != MR_BUFFER_SERVICE) {
 		return MF_E_UNSUPPORTED_SERVICE;
 	} else if (m_pSurface == nullptr) {
@@ -71,14 +69,12 @@ STDMETHODIMP CDXVA2Sample::GetService(REFGUID guidService, REFIID riid, LPVOID *
 
 // Override GetPointer because this class does not manage a system memory buffer.
 // The EVR uses the MR_BUFFER_SERVICE service to get the Direct3D surface.
-STDMETHODIMP CDXVA2Sample::GetPointer(BYTE ** ppBuffer)
-{
+[[nodiscard]] STDMETHODIMP CDXVA2Sample::GetPointer([[maybe_unused]] BYTE ** const ppBuffer) {
 	return E_NOTIMPL;
 }
 
 // Sets the pointer to the Direct3D surface.
-void CDXVA2Sample::SetSurface(DWORD surfaceId, IDirect3DSurface9 *pSurf)
-{
+void CDXVA2Sample::SetSurface(const DWORD surfaceId, IDirect3DSurface9 * const pSurf) {
 	m_pSurface = pSurf;
 	m_dwSurfaceId = surfaceId;
 }
@@ -88,11 +84,11 @@ STDMETHODIMP_(int) CDXVA2Sample::GetDXSurfaceId()
 	return m_dwSurfaceId;
 }
 
-CVideoDecDXVAAllocator::CVideoDecDXVAAllocator(CMPCVideoDecFilter* pVideoDecFilter,  HRESULT* phr)
-	: CBaseAllocator(L"CVideoDecDXVAAllocator", nullptr, phr)
-	, m_pVideoDecFilter(pVideoDecFilter)
-	, m_ppRTSurfaceArray(nullptr)
-	, m_nSurfaceArrayCount(0)
+CVideoDecDXVAAllocator::CVideoDecDXVAAllocator(CMPCVideoDecFilter* const pVideoDecFilter,  HRESULT* const phr)
+	: CBaseAllocator{L"CVideoDecDXVAAllocator", nullptr, phr}
+	, m_pVideoDecFilter{pVideoDecFilter}
+	, m_ppRTSurfaceArray{nullptr}
+	, m_nSurfaceArrayCount{0}
 {
 }
 
@@ -104,13 +100,12 @@ CVideoDecDXVAAllocator::~CVideoDecDXVAAllocator()
 		m_pVideoDecFilter->FlushDXVADecoder();
 	}
 	Free();
-	if (m_pVideoDecFilter && m_pVideoDecFilter->m_pDXVA2Allocator == this) {
+	if (m_pVideoDecFilter && (m_pVideoDecFilter->m_pDXVA2Allocator == this)) {
 		m_pVideoDecFilter->m_pDXVA2Allocator = nullptr;
 	}
 }
 
-HRESULT CVideoDecDXVAAllocator::Alloc()
-{
+[[nodiscard]] HRESULT CVideoDecDXVAAllocator::Alloc() {
 	HRESULT hr;
 	CComPtr<IDirectXVideoDecoderService> pDXVA2Service;
 
@@ -133,12 +128,12 @@ HRESULT CVideoDecDXVAAllocator::Alloc()
 		if (m_ppRTSurfaceArray == nullptr) {
 			hr = E_OUTOFMEMORY;
 		} else {
-			ZeroMemory(m_ppRTSurfaceArray, sizeof(IDirect3DSurface9*) * m_lCount);
+			std::memset(m_ppRTSurfaceArray, 0, sizeof(IDirect3DSurface9*) * m_lCount);
 		}
 	}
 
 	// Allocate the surfaces.
-	D3DFORMAT dwFormat = m_pVideoDecFilter->m_VideoDesc.Format;
+	D3DFORMAT dwFormat{ m_pVideoDecFilter->m_VideoDesc.Format };
 	if (SUCCEEDED(hr)) {
 		hr = pDXVA2Service->CreateSurface(
 				m_pVideoDecFilter->m_nSurfaceWidth,
@@ -163,7 +158,7 @@ HRESULT CVideoDecDXVAAllocator::Alloc()
 		m_ppRTSurfaceArray[0]->GetDevice(&pDev);
 
 		// Important : create samples in reverse order !
-		for (m_lAllocated = m_lCount - 1; m_lAllocated >= 0; m_lAllocated--) {
+		for (m_lAllocated = m_lCount - 1; m_lAllocated >= 0; --m_lAllocated) {
 			// fill the surface in black, to avoid the "green screen" in case the first frame fails to decode.
 			if (pDev) {
 				pDev->ColorFill(m_ppRTSurfaceArray[m_lAllocated], nullptr, D3DCOLOR_XYUV(0, 128, 128));
@@ -197,8 +192,7 @@ HRESULT CVideoDecDXVAAllocator::Alloc()
 	return hr;
 }
 
-void CVideoDecDXVAAllocator::Free()
-{
+void CVideoDecDXVAAllocator::Free() {
 	CMediaSample *pSample = nullptr;
 	CAutoLock lock(this);
 
@@ -210,7 +204,7 @@ void CVideoDecDXVAAllocator::Free()
 	} while (pSample);
 
 	if (m_ppRTSurfaceArray) {
-		for (UINT i = 0; i < m_nSurfaceArrayCount; i++) {
+		for (UINT i{ 0U }; i < m_nSurfaceArrayCount; ++i) {
 			if (m_ppRTSurfaceArray[i] != nullptr) {
 				m_ppRTSurfaceArray[i]->Release();
 			}

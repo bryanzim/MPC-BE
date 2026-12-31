@@ -37,10 +37,10 @@ private:
 	CStatic m_type;
 	CStatusLabel m_time;
 	CBitmap m_bm;
-	UINT m_bmid = 0;
+	UINT m_bmid{ 0U };
 
-	CRect m_time_rect  = { -1, -1, -1, -1 };
-	CRect m_time_rect2 = { -1, -1, -1, -1 };
+	CRect m_time_rect  { -1, -1, -1, -1 };
+	CRect m_time_rect2 { -1, -1, -1, -1 };
 
 	CFont m_font;
 
@@ -48,23 +48,23 @@ private:
 	CStatusLabel m_status;
 
 public:
-	CPlayerStatusBar(CMainFrame* pMainFrame);
+	explicit CPlayerStatusBar(CMainFrame* const pMainFrame);
 	virtual ~CPlayerStatusBar() = default;
 
 	void Clear();
 
-	void SetStatusBitmap(UINT id);
-	void SetStatusMessage(CString str);
-	void SetStatusTimer(CString str);
-	void SetStatusTimer(REFERENCE_TIME rtNow, REFERENCE_TIME rtDur, bool bShowMilliSecs, const GUID& timeFormat);
+	void SetStatusBitmap(const UINT id);
+	void SetStatusMessage(const CString str);
+	void SetStatusTimer(const CString str);
+	void SetStatusTimer(const REFERENCE_TIME rtNow, const REFERENCE_TIME rtDur, const bool bShowMilliSecs, const GUID& timeFormat);
 
-	CString GetStatusTimer();
+	[[nodiscard]] CString GetStatusTimer() const;
 
-	void ShowTimer(bool fShow);
+	void ShowTimer(const bool fShow);
 
-	virtual BOOL Create(CWnd* pParentWnd);
-	virtual BOOL PreCreateWindow(CREATESTRUCT& cs);
-	virtual CSize CalcFixedLayout(BOOL bStretch, BOOL bHorz);
+	[[nodiscard]] virtual BOOL Create(CWnd* const pParentWnd);
+	[[nodiscard]] virtual BOOL PreCreateWindow(CREATESTRUCT& cs);
+	[[nodiscard]] virtual CSize CalcFixedLayout(const BOOL bStretch, const BOOL bHorz);
 
 	void ScaleFont();
 	void SetMenu();
@@ -74,18 +74,18 @@ public:
 	DECLARE_MESSAGE_MAP()
 
 protected:
-	afx_msg BOOL OnEraseBkgnd(CDC* pDC);
+	afx_msg BOOL OnEraseBkgnd(CDC* const pDC);
 	afx_msg void OnPaint();
-	afx_msg void OnSize(UINT nType, int cx, int cy);
-	afx_msg int OnCreate(LPCREATESTRUCT lpCreateStruct);
-	afx_msg void OnLButtonDown(UINT nFlags, CPoint point);
-	afx_msg void OnRButtonDown(UINT nFlags, CPoint point);
-	afx_msg BOOL OnSetCursor(CWnd* pWnd, UINT nHitTest, UINT message);
-	afx_msg void OnDrawItem(int nIDCtl, LPDRAWITEMSTRUCT lpDrawItemStruct);
-	afx_msg void OnMeasureItem(int nIDCtl, LPMEASUREITEMSTRUCT lpMeasureItemStruct);
+	afx_msg void OnSize(const UINT nType, const int cx, const int cy);
+	afx_msg int OnCreate(const LPCREATESTRUCT lpCreateStruct);
+	afx_msg void OnLButtonDown(const UINT nFlags, CPoint point);
+	afx_msg void OnRButtonDown(const UINT nFlags, const CPoint point);
+	afx_msg BOOL OnSetCursor(CWnd* const pWnd, const UINT nHitTest, const UINT message);
+	afx_msg void OnDrawItem(const int nIDCtl, const LPDRAWITEMSTRUCT lpDrawItemStruct);
+	afx_msg void OnMeasureItem(const int nIDCtl, const LPMEASUREITEMSTRUCT lpMeasureItemStruct);
 
 	void ScaleFontInternal();
 
 public:
-	afx_msg HBRUSH OnCtlColor(CDC* pDC, CWnd* pWnd, UINT nCtlColor);
+	afx_msg HBRUSH OnCtlColor(CDC* const pDC, CWnd* const pWnd, const UINT nCtlColor);
 };

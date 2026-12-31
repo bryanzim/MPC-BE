@@ -20,14 +20,19 @@
  */
 
 #include "stdafx.h"
+#include <array>
+#include <cmath>
+
 #include "MainFrm.h"
 #include "PPageSubStyle.h"
 #include "controls/DarkTheme.h"
 
-const struct {
+const struct s_CharSetTable_t {
 	BYTE charSet;
 	const WCHAR* name;
-} s_CharSetTable[] = {
+};
+
+[[maybe_unused]] const std::array<s_CharSetTable_t, 16U> s_CharSetTable{{
 	{ ANSI_CHARSET,        L"ANSI"        },
 	{ DEFAULT_CHARSET,     L"DEFAULT"     },
 	{ SHIFTJIS_CHARSET,    L"SHIFTJIS"    },
@@ -44,15 +49,15 @@ const struct {
 	{ EASTEUROPE_CHARSET,  L"EASTEUROPE"  },
 	{ RUSSIAN_CHARSET,     L"RUSSIAN"     },
 	{ BALTIC_CHARSET,      L"BALTIC"      },
-};
+}};
 
 // CPPageSubStyle dialog
 
 IMPLEMENT_DYNAMIC(CPPageSubStyle, CPPageBase)
 CPPageSubStyle::CPPageSubStyle()
-	: CPPageBase(CPPageSubStyle::IDD, CPPageSubStyle::IDD)
-	, m_stss(&AfxGetAppSettings().subdefstyle)
-	, m_stss_init(AfxGetAppSettings().subdefstyle)
+	: CPPageBase{CPPageSubStyle::IDD, CPPageSubStyle::IDD}
+	, m_stss{&AfxGetAppSettings().subdefstyle}
+	, m_stss_init{AfxGetAppSettings().subdefstyle}
 {
 }
 
@@ -60,8 +65,7 @@ CPPageSubStyle::~CPPageSubStyle()
 {
 }
 
-void CPPageSubStyle::InitSubStyle(CString title, STSStyle* stss)
-{
+void CPPageSubStyle::InitSubStyle(const CString title, STSStyle* const stss) {
 	m_pPSP->pszTitle	= (m_title = title);
 	m_psp.dwFlags		|= PSP_USETITLE;
 
@@ -71,8 +75,7 @@ void CPPageSubStyle::InitSubStyle(CString title, STSStyle* stss)
 	m_bUseDefaultStyle	= FALSE;
 }
 
-void CPPageSubStyle::AskColor(int i)
-{
+void CPPageSubStyle::AskColor(const int i) {
 	CColorDialog dlg(m_stss->colors[i]);
 	dlg.m_cc.Flags |= CC_FULLOPEN|CC_RGBINIT;
 
@@ -84,8 +87,7 @@ void CPPageSubStyle::AskColor(int i)
 	}
 }
 
-void CPPageSubStyle::DoDataExchange(CDataExchange* pDX)
-{
+void CPPageSubStyle::DoDataExchange(CDataExchange* const pDX){
 	CPPageBase::DoDataExchange(pDX);
 
 	DDX_Control(pDX, IDC_BUTTON1, m_font);
@@ -137,8 +139,7 @@ END_MESSAGE_MAP()
 
 // CPPageSubStyle message handlers
 
-BOOL CPPageSubStyle::OnInitDialog()
-{
+[[nodiscard]] BOOL CPPageSubStyle::OnInitDialog() {
 	__super::OnInitDialog();
 
 	if (!m_bUseDefaultStyle) {
@@ -181,8 +182,7 @@ BOOL CPPageSubStyle::OnInitDialog()
 	return TRUE;
 }
 
-void CPPageSubStyle::Init()
-{
+void CPPageSubStyle::Init() {
 	m_font.SetWindowTextW(m_stss->fontName);
 
 	// TODO: allow floats in these edit boxes
@@ -192,11 +192,11 @@ void CPPageSubStyle::Init()
 		m_stss->fontAngleZ += 360;
 	}
 
-	m_angle = (int)fmod(m_stss->fontAngleZ, 360);
+	m_angle = static_cast<int>(std::fmod(m_stss->fontAngleZ, 360));
 
-	m_scalex = (int)m_stss->fontScaleX;
+	m_scalex = static_cast<int>(m_stss->fontScaleX);
 
-	m_scaley = (int)m_stss->fontScaleY;
+	m_scaley = static_cast<int>(m_stss->fontScaleY);
 
 
 	m_borderstyle = m_stss->borderStyle;
@@ -211,7 +211,7 @@ void CPPageSubStyle::Init()
 
 	m_relativeTo = m_stss->relativeTo;
 
-	for (unsigned i = 0; i < std::size(m_alpha); i++) {
+	for (unsigned i{ 0U }; i < std::size(m_alpha); ++i) {
 		m_alpha[i] = 255-m_stss->alpha[i];
 	}
 
@@ -220,8 +220,7 @@ void CPPageSubStyle::Init()
 	UpdateData(FALSE);
 }
 
-BOOL CPPageSubStyle::OnApply()
-{
+[[nodiscard]] BOOL CPPageSubStyle::OnApply() {
 	UpdateData();
 
 	m_stss->fontSpacing   = m_spacing;
@@ -234,14 +233,14 @@ BOOL CPPageSubStyle::OnApply()
 	m_stss->shadowDepthX  = m_stss->shadowDepthY  = m_shadowdepth;
 
 	m_stss->scrAlignment  = m_screenalignment + 1;
-	m_stss->marginRect    = CRect(m_marginleft, m_margintop, m_marginright, m_marginbottom);
-	m_stss->relativeTo    = (STSStyle::RelativeTo)m_relativeTo;
+	m_stss->marginRect    = CRect{m_marginleft, m_margintop, m_marginright, m_marginbottom};
+	m_stss->relativeTo    = static_cast<STSStyle::RelativeTo>(m_relativeTo);
 
-	for (unsigned i = 0; i < std::size(m_alpha); i++) {
+	for (unsigned i{ 0U }; i < std::size(m_alpha); ++i) {
 		m_stss->alpha[i] = 255 - m_alpha[i];
 	}
 
-	BOOL bStyleChanged = (m_stss_init != *m_stss);
+	const BOOL bStyleChanged{ static_cast<BOOL>((m_stss_init != *m_stss)) };
 	if (bStyleChanged) {
 		AfxGetMainFrame()->UpdateSubDefaultStyle();
 	}
@@ -251,15 +250,14 @@ BOOL CPPageSubStyle::OnApply()
 	return __super::OnApply();
 }
 
-void CPPageSubStyle::OnBnClickedButton1()
-{
+void CPPageSubStyle::OnBnClickedButton1() {
 	LOGFONTW lf;
 	lf <<= *m_stss;
 
 	CFontDialog dlg(&lf, CF_SCREENFONTS|CF_INITTOLOGFONTSTRUCT|CF_FORCEFONTEXIST|CF_SCALABLEONLY);
 
 	if (dlg.DoModal() == IDOK) {
-		CString str(lf.lfFaceName);
+		CString str{lf.lfFaceName};
 
 		if (str.GetLength() > 16) {
 			str = str.Left(14) + L"...";
@@ -273,8 +271,7 @@ void CPPageSubStyle::OnBnClickedButton1()
 	}
 }
 
-void CPPageSubStyle::OnBnClickedButton2()
-{
+void CPPageSubStyle::OnBnClickedButton2() {
 	m_stss->SetDefault();
 
 	Init();
@@ -282,31 +279,26 @@ void CPPageSubStyle::OnBnClickedButton2()
 	SetModified();
 }
 
-void CPPageSubStyle::OnStnClickedColorpri()
-{
+void CPPageSubStyle::OnStnClickedColorpri() {
 	AskColor(0);
 }
 
-void CPPageSubStyle::OnStnClickedColorsec()
-{
+void CPPageSubStyle::OnStnClickedColorsec() {
 	AskColor(1);
 }
 
-void CPPageSubStyle::OnStnClickedColoroutl()
-{
+void CPPageSubStyle::OnStnClickedColoroutl() {
 	AskColor(2);
 }
 
-void CPPageSubStyle::OnStnClickedColorshad()
-{
+void CPPageSubStyle::OnStnClickedColorshad() {
 	AskColor(3);
 }
 
-void CPPageSubStyle::OnBnClickedCheck1()
-{
+void CPPageSubStyle::OnBnClickedCheck1() {
 	UpdateData();
 
-	int avg = 0;
+	int avg{ 0 };
 
 	for (auto& slider : m_alphasliders) {
 		avg += slider.GetPos();
@@ -321,34 +313,33 @@ void CPPageSubStyle::OnBnClickedCheck1()
 	SetModified();
 }
 
-void CPPageSubStyle::OnCustomDrawBtns(NMHDR *pNMHDR, LRESULT *pResult)
-{
-	LPNMCUSTOMDRAW pNMCD = reinterpret_cast<LPNMCUSTOMDRAW>(pNMHDR);
+void CPPageSubStyle::OnCustomDrawBtns(NMHDR * const pNMHDR, LRESULT * const pResult){
+	LPNMCUSTOMDRAW pNMCD{ reinterpret_cast<LPNMCUSTOMDRAW>(pNMHDR) };
 	*pResult = CDRF_DODEFAULT;
 
 	if (pNMCD->dwDrawStage == CDDS_PREPAINT) {
-		if (pNMCD->dwItemSpec == IDC_COLORPRI
-			|| pNMCD->dwItemSpec == IDC_COLORSEC
-			|| pNMCD->dwItemSpec == IDC_COLOROUTL
-			|| pNMCD->dwItemSpec == IDC_COLORSHAD) {
+		if ((pNMCD->dwItemSpec == IDC_COLORPRI)
+			|| (pNMCD->dwItemSpec == IDC_COLORSEC)
+			|| (pNMCD->dwItemSpec == IDC_COLOROUTL)
+			|| (pNMCD->dwItemSpec == IDC_COLORSHAD)) {
 
 			CDC dc;
 			dc.Attach(pNMCD->hdc);
 			CRect r;
 			CopyRect(&r,&pNMCD->rc);
-			const bool bDark = DarkTheme::IsActive();
-			CPen penFrEnabled (PS_SOLID, 0, bDark ? DarkTheme::CtrlBorderColor() : GetSysColor(COLOR_BTNTEXT));
-			CPen penFrDisabled (PS_SOLID, 0, bDark ? DarkTheme::CtrlBorderColor() : GetSysColor(COLOR_BTNSHADOW));
+			const bool bDark{ static_cast<bool>(DarkTheme::IsActive()) };
+			CPen penFrEnabled {PS_SOLID, 0, bDark ? DarkTheme::CtrlBorderColor() : ::GetSysColor(COLOR_BTNTEXT)};
+			CPen penFrDisabled {PS_SOLID, 0, bDark ? DarkTheme::CtrlBorderColor() : ::GetSysColor(COLOR_BTNSHADOW)};
 			CPen *penOld = dc.SelectObject(&penFrEnabled);
 			// Dark only: fill the rounded swatch's surround with the page colour so no light ring shows.
 			// Light keeps the DC's default brush, exactly as upstream draws it.
-			CBrush brBack(DarkTheme::FaceColor());
-			CBrush* pOldBrush = bDark ? dc.SelectObject(&brBack) : nullptr;
+			CBrush brBack{DarkTheme::FaceColor()};
+			CBrush* const pOldBrush{ bDark ? dc.SelectObject(&brBack) : nullptr };
 			if (bDark) {
 				dc.FillSolidRect(&r, DarkTheme::FaceColor()); // avoid a light ring around the rounded swatch
 			}
 
-			if (CDIS_HOT == pNMCD->uItemState || CDIS_HOT + CDIS_FOCUS == pNMCD->uItemState || CDIS_DISABLED == pNMCD->uItemState) {
+			if ((CDIS_HOT == pNMCD->uItemState) || (CDIS_HOT + CDIS_FOCUS == pNMCD->uItemState) || (CDIS_DISABLED == pNMCD->uItemState)) {
 				dc.SelectObject(&penFrDisabled);
 			}
 
@@ -380,10 +371,9 @@ void CPPageSubStyle::OnCustomDrawBtns(NMHDR *pNMHDR, LRESULT *pResult)
 	}
 }
 
-void CPPageSubStyle::OnHScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar)
-{
+void CPPageSubStyle::OnHScroll(const UINT nSBCode, const UINT nPos, CScrollBar* const pScrollBar){
 	if (m_linkalphasliders && pScrollBar) {
-		int pos = ((CSliderCtrl*)pScrollBar)->GetPos();
+		const int pos{ static_cast<int>((reinterpret_cast<CSliderCtrl*>(const_cast<void*>(static_cast<const void*>(pScrollBar))))->GetPos()) };
 
 		for (auto& slider : m_alphasliders) {
 			slider.SetPos(pos);
@@ -395,7 +385,6 @@ void CPPageSubStyle::OnHScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar)
 	__super::OnHScroll(nSBCode, nPos, pScrollBar);
 }
 
-void CPPageSubStyle::OnCancel()
-{
+void CPPageSubStyle::OnCancel() {
 	*m_stss = m_stss_init;
 }

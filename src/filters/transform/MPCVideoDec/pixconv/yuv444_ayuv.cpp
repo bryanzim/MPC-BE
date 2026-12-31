@@ -21,6 +21,9 @@
  */
 
 #include "stdafx.h"
+#include <cstdint>
+#include <cstddef>
+
 #include "FormatConverter.h"
 #include "pixconv_internal.h"
 #include "DSUtil/pixconv/pixconv_sse2_templates.h"
@@ -37,16 +40,15 @@
 
 #define YUV444_PACK_AYUV(dst) *idst++ = v[i] | (u[i] << 8) | (y[i] << 16) | (0xff << 24);
 
-HRESULT CFormatConverter::convert_yuv444_ayuv(CONV_FUNC_PARAMS)
-{
-    const uint8_t *y = (const uint8_t *)src[0];
-    const uint8_t *u = (const uint8_t *)src[1];
-    const uint8_t *v = (const uint8_t *)src[2];
+[[nodiscard]] HRESULT CFormatConverter::convert_yuv444_ayuv(const CONV_FUNC_PARAMS) {
+    const std::uint8_t *y = reinterpret_cast<const std::uint8_t *>(const_cast<void*>(static_cast<const void*>(src[0])));
+    const std::uint8_t *u = reinterpret_cast<const std::uint8_t *>(const_cast<void*>(static_cast<const void*>(src[1])));
+    const std::uint8_t *v = reinterpret_cast<const std::uint8_t *>(const_cast<void*>(static_cast<const void*>(src[2])));
 
-    const ptrdiff_t inStride = srcStride[0];
-    const ptrdiff_t outStride = dstStride[0];
+    const std::ptrdiff_t inStride{ static_cast<std::ptrdiff_t>(srcStride[0]) };
+    const std::ptrdiff_t outStride{ static_cast<std::ptrdiff_t>(dstStride[0]) };
 
-    ptrdiff_t line, i;
+    std::ptrdiff_t line, i;
 
     __m128i xmm0, xmm1, xmm2, xmm3, xmm4, xmm5, xmm6;
 
@@ -56,7 +58,7 @@ HRESULT CFormatConverter::convert_yuv444_ayuv(CONV_FUNC_PARAMS)
 
     for (line = 0; line < height; ++line)
     {
-        __m128i *dst128 = (__m128i *)(dst[0] + line * outStride);
+        __m128i *dst128 = reinterpret_cast<__m128i *>(const_cast<void*>(static_cast<const void*>((dst[0] + line * outStride))));
 
         for (i = 0; i < width; i += 16)
         {
@@ -95,18 +97,17 @@ HRESULT CFormatConverter::convert_yuv444_ayuv(CONV_FUNC_PARAMS)
     return S_OK;
 }
 
-HRESULT CFormatConverter::convert_yuv444_ayuv_dither_le(CONV_FUNC_PARAMS)
-{
-    const auto& bpp = m_FProps.lumabits;
+[[nodiscard]] HRESULT CFormatConverter::convert_yuv444_ayuv_dither_le(const CONV_FUNC_PARAMS) {
+    const auto& bpp{ m_FProps.lumabits };
 
-    const uint16_t *y = (const uint16_t *)src[0];
-    const uint16_t *u = (const uint16_t *)src[1];
-    const uint16_t *v = (const uint16_t *)src[2];
+    const std::uint16_t *y = reinterpret_cast<const std::uint16_t *>(const_cast<void*>(static_cast<const void*>(src[0])));
+    const std::uint16_t *u = reinterpret_cast<const std::uint16_t *>(const_cast<void*>(static_cast<const void*>(src[1])));
+    const std::uint16_t *v = reinterpret_cast<const std::uint16_t *>(const_cast<void*>(static_cast<const void*>(src[2])));
 
-    const ptrdiff_t inStride = srcStride[0] >> 1;
-    const ptrdiff_t outStride = dstStride[0];
+    const std::ptrdiff_t inStride{ static_cast<std::ptrdiff_t>(srcStride[0] >> 1) };
+    const std::ptrdiff_t outStride{ static_cast<std::ptrdiff_t>(dstStride[0]) };
 
-    ptrdiff_t line, i;
+    std::ptrdiff_t line, i;
 
     __m128i xmm0, xmm1, xmm2, xmm3, xmm4, xmm5, xmm6, xmm7;
 
@@ -122,7 +123,7 @@ HRESULT CFormatConverter::convert_yuv444_ayuv_dither_le(CONV_FUNC_PARAMS)
             xmm4 = xmm5 = xmm6;
         }
 
-        __m128i *dst128 = (__m128i *)(dst[0] + line * outStride);
+        __m128i *dst128 = reinterpret_cast<__m128i *>(const_cast<void*>(static_cast<const void*>((dst[0] + line * outStride))));
 
         for (i = 0; i < width; i += 8)
         {

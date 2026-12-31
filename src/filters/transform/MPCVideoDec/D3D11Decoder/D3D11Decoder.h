@@ -33,21 +33,21 @@ struct AVBufferRef;
 class CD3D11Decoder
 {
 public:
-	CD3D11Decoder(CMPCVideoDecFilter* pFilter);
+	explicit CD3D11Decoder(CMPCVideoDecFilter* const pFilter);
 	virtual ~CD3D11Decoder();
 
-	HRESULT Init();
+	[[nodiscard]] HRESULT Init();
 
-	void AdditionaDecoderInit(AVCodecContext* c);
-	void PostInitDecoder(AVCodecContext* c);
+	void AdditionaDecoderInit(AVCodecContext* const c);
+	void PostInitDecoder(AVCodecContext* const c);
 
-	HRESULT PostConnect(AVCodecContext* c, IPin* pPin);
-	HRESULT DeliverFrame();
+	[[nodiscard]] HRESULT PostConnect(AVCodecContext* const c, IPin* const pPin);
+	[[nodiscard]] HRESULT DeliverFrame();
 
-	HRESULT InitAllocator(IMemAllocator** ppAlloc);
+	[[nodiscard]] HRESULT InitAllocator(IMemAllocator ** const ppAlloc);
 
-	GUID* GetDecoderGuid() { return m_DecoderGUID != GUID_NULL ? &m_DecoderGUID : nullptr; }
-	DXGI_ADAPTER_DESC* GetAdapterDesc() { return &m_AdapterDesc; }
+	[[nodiscard]] constexpr GUID* GetDecoderGuid() noexcept { return m_DecoderGUID != GUID_NULL ? &m_DecoderGUID : nullptr; }
+	[[nodiscard]] constexpr DXGI_ADAPTER_DESC* GetAdapterDesc() noexcept { return &m_AdapterDesc; }
 
 private:
 	friend class CD3D11SurfaceAllocator;
@@ -56,40 +56,40 @@ private:
 	struct {
 		HMODULE d3d11lib;
 		PFN_D3D11_CREATE_DEVICE mD3D11CreateDevice;
-	} m_dxLib = {};
+	} m_dxLib{};
 
-	DXGI_ADAPTER_DESC m_AdapterDesc = {};
+	DXGI_ADAPTER_DESC m_AdapterDesc{};
 
-	CD3D11SurfaceAllocator* m_pAllocator = nullptr;
+	CD3D11SurfaceAllocator* m_pAllocator{ nullptr };
 
-	AVBufferRef* m_pDevCtx = nullptr;
-	AVBufferRef* m_pFramesCtx = nullptr;
+	AVBufferRef* m_pDevCtx{ nullptr };
+	AVBufferRef* m_pFramesCtx{ nullptr };
 
-	D3D11_VIDEO_DECODER_CONFIG m_DecoderConfig = {};
-	ID3D11VideoDecoder* m_pDecoder = nullptr;
+	D3D11_VIDEO_DECODER_CONFIG m_DecoderConfig{};
+	ID3D11VideoDecoder* m_pDecoder{ nullptr };
 
-	int m_nOutputViews = 0;
-	ID3D11VideoDecoderOutputView** m_pOutputViews = nullptr;
+	int m_nOutputViews{ 0 };
+	ID3D11VideoDecoderOutputView** m_pOutputViews{ nullptr };
 
-	DWORD m_dwSurfaceWidth = 0;
-	DWORD m_dwSurfaceHeight = 0;
-	DWORD m_dwSurfaceCount = 0;
-	DXGI_FORMAT m_SurfaceFormat = DXGI_FORMAT_UNKNOWN;
-	GUID m_DecoderGUID = GUID_NULL;
+	DWORD m_dwSurfaceWidth{ 0U };
+	DWORD m_dwSurfaceHeight{ 0U };
+	DWORD m_dwSurfaceCount{ 0U };
+	DXGI_FORMAT m_SurfaceFormat{ DXGI_FORMAT_UNKNOWN };
+	GUID m_DecoderGUID{ GUID_NULL };
 
-	HRESULT CreateD3D11Device(UINT nDeviceIndex, ID3D11Device** ppDevice, DXGI_ADAPTER_DESC* pDesc);
-	HRESULT CreateD3D11Decoder(AVCodecContext* c);
-	HRESULT AllocateFramesContext(AVCodecContext* c, int width, int height, enum AVPixelFormat format, int nSurfaces, AVBufferRef** pFramesCtx);
+	[[nodiscard]] HRESULT CreateD3D11Device(const UINT nDeviceIndex, ID3D11Device** const ppDevice, DXGI_ADAPTER_DESC* const pDesc);
+	[[nodiscard]] HRESULT CreateD3D11Decoder(AVCodecContext* const c);
+	[[nodiscard]] HRESULT AllocateFramesContext(AVCodecContext* const c, const int width, const int height, const enum AVPixelFormat format, const int nSurfaces, AVBufferRef** const pFramesCtx);
 
-	HRESULT FindVideoServiceConversion(AVCodecContext* c, enum AVCodecID codec, int profile, DXGI_FORMAT surface_format, GUID* input);
-	HRESULT FindDecoderConfiguration(AVCodecContext* c, const D3D11_VIDEO_DECODER_DESC* desc, D3D11_VIDEO_DECODER_CONFIG* pConfig);
+	[[nodiscard]] HRESULT FindVideoServiceConversion(AVCodecContext* const c, const enum AVCodecID codec, const int profile, const DXGI_FORMAT surface_format, GUID* const input);
+	[[nodiscard]] HRESULT FindDecoderConfiguration(AVCodecContext* const c, const D3D11_VIDEO_DECODER_DESC* const desc, D3D11_VIDEO_DECODER_CONFIG* const pConfig) const;
 
-	HRESULT ReInitD3D11Decoder(AVCodecContext* c);
+	[[nodiscard]] HRESULT ReInitD3D11Decoder(AVCodecContext* const c);
 
 	void DestroyDecoder(const bool bFull);
 
-	void FillHWContext(AVD3D11VAContext* ctx);
+	void FillHWContext(AVD3D11VAContext* const ctx);
 
-	static enum AVPixelFormat get_d3d11_format(struct AVCodecContext* s, const enum AVPixelFormat* pix_fmts);
-	static int get_d3d11_buffer(struct AVCodecContext* c, AVFrame* pic, int flags);
+	static enum AVPixelFormat get_d3d11_format(struct AVCodecContext* const s, const enum AVPixelFormat* const pix_fmts);
+	[[nodiscard]] static int get_d3d11_buffer(struct AVCodecContext* const c, AVFrame* const pic, const int flags);
 };

@@ -31,11 +31,11 @@ class __declspec(uuid("B4A7BE85-551D-4594-BDC7-832B09185041"))
 	CDTSAC3Source : public CBaseSource<CDTSAC3Stream>
 {
 public:
-	CDTSAC3Source(LPUNKNOWN lpunk, HRESULT* phr);
+	CDTSAC3Source(const LPUNKNOWN lpunk, HRESULT* const phr);
 	virtual ~CDTSAC3Source();
 
 	// CBaseFilter
-	STDMETHODIMP QueryFilterInfo(FILTER_INFO* pInfo);
+	[[nodiscard]] STDMETHODIMP QueryFilterInfo(FILTER_INFO* const pInfo);
 };
 
 class CDTSAC3Stream : public CBaseStream
@@ -55,15 +55,15 @@ class CDTSAC3Stream : public CBaseStream
 	WORD m_bitdepth;       // bits per sample
 	int  m_streamtype;
 	BYTE m_dts_hd_profile;
-	bool m_atmos_flag = false;
+	bool m_atmos_flag{ false };
 
 public:
-	CDTSAC3Stream(const WCHAR* wfn, CSource* pParent, HRESULT* phr);
+	CDTSAC3Stream(const WCHAR* const wfn, CSource* const pParent, HRESULT* const phr);
 	virtual ~CDTSAC3Stream();
 
-	HRESULT FillBuffer(IMediaSample* pSample, int nFrame, BYTE* pOut, long& len);
+	[[nodiscard]] HRESULT FillBuffer(IMediaSample* const pSample, const int nFrame, BYTE* const pOut, long& len);
 
-	HRESULT DecideBufferSize(IMemAllocator* pIMemAlloc, ALLOCATOR_PROPERTIES* pProperties);
-	HRESULT CheckMediaType(const CMediaType* pMediaType);
-	HRESULT GetMediaType(int iPosition, CMediaType* pmt);
+	[[nodiscard]] HRESULT DecideBufferSize(IMemAllocator* const pIMemAlloc, ALLOCATOR_PROPERTIES* const pProperties);
+	[[nodiscard]] HRESULT CheckMediaType(const CMediaType* const pMediaType);
+	[[nodiscard]] HRESULT GetMediaType(const int iPosition, CMediaType* const pmt);
 };

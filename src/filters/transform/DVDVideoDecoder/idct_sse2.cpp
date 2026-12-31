@@ -20,6 +20,8 @@
  */
 
 #include "stdafx.h"
+#include <cstdint>
+
 #include "libmpeg2.h"
 #include "attributes.h"
 #include "simd.h"
@@ -28,12 +30,12 @@
 // AP-945
 // http://cache-www.intel.com/cd/00/00/01/76/17680_w_idct.pdf
 
-static const int BITS_INV_ACC  = 4;
-static const int SHIFT_INV_ROW = 16-BITS_INV_ACC;
-static const int SHIFT_INV_COL = 1+BITS_INV_ACC;
-static const int RND_INV_ROW   = 1024*(6-BITS_INV_ACC);
-static const int RND_INV_COL   = 16*(BITS_INV_ACC-3);
-static const int RND_INV_CORR  = RND_INV_COL-1;
+static const int BITS_INV_ACC{ 4 };
+[[maybe_unused]] static const int SHIFT_INV_ROW { 16-BITS_INV_ACC };
+static const int SHIFT_INV_COL { 1+BITS_INV_ACC };
+static const int RND_INV_ROW   { 1024*(6-BITS_INV_ACC) };
+static const int RND_INV_COL   { 16*(BITS_INV_ACC-3) };
+static const int RND_INV_CORR  { RND_INV_COL-1 };
 
 static __align16(const short,M128_round_inv_row[8]) = {RND_INV_ROW, 0, RND_INV_ROW, 0, RND_INV_ROW, 0, RND_INV_ROW, 0};
 static __align16(const short,M128_one_corr[8]) = {1,1,1,1,1,1,1,1};
@@ -44,12 +46,12 @@ static __align16(const short,M128_tg_2_16[8]) = {27146, 27146, 27146, 27146, 271
 static __align16(const short,M128_tg_3_16[8]) = {-21746, -21746, -21746, -21746, -21746, -21746, -21746, -21746}; // tg * (2<<16) + 0.5
 static __align16(const short,M128_cos_4_16[8]) = {-19195, -19195, -19195, -19195, -19195, -19195, -19195, -19195};// cos * (2<<16) + 0.5
 
-static __align16(const int16_t,M128_tab_i_04[])= {16384, 21407, 16384,  8867, 16384,  -8867, 16384, -21407, 16384,  8867, -16384, -21407, -16384, 21407, 16384,  -8867, 22725, 19266, 19266, -4520, 12873, -22725, 4520, -12873, 12873, 4520, -22725, -12873, 4520, 19266, 19266, -22725};
-static __align16(const int16_t,M128_tab_i_17[])= {22725, 29692, 22725, 12299, 22725, -12299, 22725, -29692, 22725, 12299, -22725, -29692, -22725, 29692, 22725, -12299, 31521, 26722, 26722, -6270, 17855, -31521, 6270, -17855, 17855, 6270, -31521, -17855, 6270, 26722, 26722, -31521};
-static __align16(const int16_t,M128_tab_i_26[])= {21407, 27969, 21407, 11585, 21407, -11585, 21407, -27969, 21407, 11585, -21407, -27969, -21407, 27969, 21407, -11585, 29692, 25172, 25172, -5906, 16819, -29692, 5906, -16819, 16819, 5906, -29692, -16819, 5906, 25172, 25172, -29692};
-static __align16(const int16_t,M128_tab_i_35[])= {19266, 25172, 19266, 10426, 19266, -10426, 19266, -25172, 19266, 10426, -19266, -25172, -19266, 25172, 19266, -10426, 26722, 22654, 22654, -5315, 15137, -26722, 5315, -15137, 15137, 5315, -26722, -15137, 5315, 22654, 22654, -26722};
+static __align16(const std::int16_t,M128_tab_i_04[])= {16384, 21407, 16384,  8867, 16384,  -8867, 16384, -21407, 16384,  8867, -16384, -21407, -16384, 21407, 16384,  -8867, 22725, 19266, 19266, -4520, 12873, -22725, 4520, -12873, 12873, 4520, -22725, -12873, 4520, 19266, 19266, -22725};
+static __align16(const std::int16_t,M128_tab_i_17[])= {22725, 29692, 22725, 12299, 22725, -12299, 22725, -29692, 22725, 12299, -22725, -29692, -22725, 29692, 22725, -12299, 31521, 26722, 26722, -6270, 17855, -31521, 6270, -17855, 17855, 6270, -31521, -17855, 6270, 26722, 26722, -31521};
+static __align16(const std::int16_t,M128_tab_i_26[])= {21407, 27969, 21407, 11585, 21407, -11585, 21407, -27969, 21407, 11585, -21407, -27969, -21407, 27969, 21407, -11585, 29692, 25172, 25172, -5906, 16819, -29692, 5906, -16819, 16819, 5906, -29692, -16819, 5906, 25172, 25172, -29692};
+static __align16(const std::int16_t,M128_tab_i_35[])= {19266, 25172, 19266, 10426, 19266, -10426, 19266, -25172, 19266, 10426, -19266, -25172, -19266, 25172, 19266, -10426, 26722, 22654, 22654, -5315, 15137, -26722, 5315, -15137, 15137, 5315, -26722, -15137, 5315, 22654, 22654, -26722};
 
-static __forceinline void DCT_8_INV_ROW(const uint8_t * const ecx,const uint8_t * const esi,__m128i &xmm0,__m128i &xmm1,__m128i &xmm2,__m128i &xmm3,__m128i &xmm4,__m128i &xmm5,__m128i &xmm6,__m128i &xmm7)
+static __forceinline void DCT_8_INV_ROW(const std::uint8_t * const ecx,const std::uint8_t * const esi,__m128i &xmm0,__m128i &xmm1,__m128i &xmm2,__m128i &xmm3,__m128i &xmm4,__m128i &xmm5,__m128i &xmm6,__m128i &xmm7)
 {
 	xmm0=_mm_shufflelo_epi16(xmm0, 0xD8 );
 	xmm1=_mm_shuffle_epi32( xmm0, 0 );
@@ -185,9 +187,9 @@ static __forceinline void idct_M128ASM(__m128i &src0,__m128i &src1,__m128i &src2
 {
 	__m128i xmm0,xmm1,xmm2,xmm3,xmm4,xmm5,xmm6,xmm7;
 	movdqa (xmm0, src0);
-	uint8_t *esi=(uint8_t*)M128_tab_i_04;
+	std::uint8_t *esi=reinterpret_cast<std::uint8_t*>(const_cast<void*>(static_cast<const void*>(M128_tab_i_04)));
 	movdqa (xmm4, src2);
-	uint8_t *ecx=(uint8_t*)M128_tab_i_26;
+	std::uint8_t *ecx=reinterpret_cast<std::uint8_t*>(const_cast<void*>(static_cast<const void*>(M128_tab_i_26)));
 	DCT_8_INV_ROW(ecx,esi,xmm0,xmm1,xmm2,xmm3,xmm4,xmm5,xmm6,xmm7);
 	movdqa (src0, xmm0);
 	movdqa (src2, xmm4);
@@ -199,9 +201,9 @@ static __forceinline void idct_M128ASM(__m128i &src0,__m128i &src1,__m128i &src2
 	movdqa (src6, xmm4);
 
 	movdqa (xmm0, src3);
-	esi=(uint8_t*)M128_tab_i_35;
+	esi=reinterpret_cast<std::uint8_t*>(const_cast<void*>(static_cast<const void*>(M128_tab_i_35)));
 	movdqa (xmm4, src1);
-	ecx=(uint8_t*)M128_tab_i_17;
+	ecx=reinterpret_cast<std::uint8_t*>(const_cast<void*>(static_cast<const void*>(M128_tab_i_17)));
 	DCT_8_INV_ROW(ecx,esi,xmm0,xmm1,xmm2,xmm3,xmm4,xmm5,xmm6,xmm7);
 	movdqa (src3, xmm0);
 	movdqa (src1, xmm4);
@@ -213,33 +215,32 @@ static __forceinline void idct_M128ASM(__m128i &src0,__m128i &src1,__m128i &src2
 					xmm0,xmm1,xmm2,xmm3,xmm4,xmm5,xmm6,xmm7);
 }
 
-void mpeg2_idct_copy_sse2(int16_t* block, uint8_t* dest, const int stride)
-{
-	__m128i &src0=*(__m128i*)(block+0*16/2);
-	__m128i &src1=*(__m128i*)(block+1*16/2);
-	__m128i &src2=*(__m128i*)(block+2*16/2);
-	__m128i &src3=*(__m128i*)(block+3*16/2);
-	__m128i &src4=*(__m128i*)(block+4*16/2);
-	__m128i &src5=*(__m128i*)(block+5*16/2);
-	__m128i &src6=*(__m128i*)(block+6*16/2);
-	__m128i &src7=*(__m128i*)(block+7*16/2);
+void mpeg2_idct_copy_sse2(std::int16_t* const block, std::uint8_t* const dest, const int stride) {
+	__m128i &src0=*reinterpret_cast<__m128i*>(const_cast<void*>(static_cast<const void*>((block+0*16/2))));
+	__m128i &src1=*reinterpret_cast<__m128i*>(const_cast<void*>(static_cast<const void*>((block+1*16/2))));
+	__m128i &src2=*reinterpret_cast<__m128i*>(const_cast<void*>(static_cast<const void*>((block+2*16/2))));
+	__m128i &src3=*reinterpret_cast<__m128i*>(const_cast<void*>(static_cast<const void*>((block+3*16/2))));
+	__m128i &src4=*reinterpret_cast<__m128i*>(const_cast<void*>(static_cast<const void*>((block+4*16/2))));
+	__m128i &src5=*reinterpret_cast<__m128i*>(const_cast<void*>(static_cast<const void*>((block+5*16/2))));
+	__m128i &src6=*reinterpret_cast<__m128i*>(const_cast<void*>(static_cast<const void*>((block+6*16/2))));
+	__m128i &src7=*reinterpret_cast<__m128i*>(const_cast<void*>(static_cast<const void*>((block+7*16/2))));
 	idct_M128ASM (src0,src1,src2,src3,src4,src5,src6,src7);
 
-	__m128i zero = _mm_setzero_si128();
+	__m128i zero{ _mm_setzero_si128() };
 
-	__m128i r0 = _mm_packus_epi16(_mm_load_si128(&src0), _mm_load_si128(&src1));
-	__m128i r1 = _mm_packus_epi16(_mm_load_si128(&src2), _mm_load_si128(&src3));
-	__m128i r2 = _mm_packus_epi16(_mm_load_si128(&src4), _mm_load_si128(&src5));
-	__m128i r3 = _mm_packus_epi16(_mm_load_si128(&src6), _mm_load_si128(&src7));
+	__m128i r0{ _mm_packus_epi16(_mm_load_si128(&src0), _mm_load_si128(&src1)) };
+	__m128i r1{ _mm_packus_epi16(_mm_load_si128(&src2), _mm_load_si128(&src3)) };
+	__m128i r2{ _mm_packus_epi16(_mm_load_si128(&src4), _mm_load_si128(&src5)) };
+	__m128i r3{ _mm_packus_epi16(_mm_load_si128(&src6), _mm_load_si128(&src7)) };
 
-	_mm_storel_pi((__m64*)&dest[0*stride], *(__m128*)&r0);
-	_mm_storeh_pi((__m64*)&dest[1*stride], *(__m128*)&r0);
-	_mm_storel_pi((__m64*)&dest[2*stride], *(__m128*)&r1);
-	_mm_storeh_pi((__m64*)&dest[3*stride], *(__m128*)&r1);
-	_mm_storel_pi((__m64*)&dest[4*stride], *(__m128*)&r2);
-	_mm_storeh_pi((__m64*)&dest[5*stride], *(__m128*)&r2);
-	_mm_storel_pi((__m64*)&dest[6*stride], *(__m128*)&r3);
-	_mm_storeh_pi((__m64*)&dest[7*stride], *(__m128*)&r3);
+	_mm_storel_pi(reinterpret_cast<__m64*>(const_cast<void*>(static_cast<const void*>(&dest[0*stride]))), *reinterpret_cast<__m128*>(const_cast<void*>(static_cast<const void*>(&r0))));
+	_mm_storeh_pi(reinterpret_cast<__m64*>(const_cast<void*>(static_cast<const void*>(&dest[1*stride]))), *reinterpret_cast<__m128*>(const_cast<void*>(static_cast<const void*>(&r0))));
+	_mm_storel_pi(reinterpret_cast<__m64*>(const_cast<void*>(static_cast<const void*>(&dest[2*stride]))), *reinterpret_cast<__m128*>(const_cast<void*>(static_cast<const void*>(&r1))));
+	_mm_storeh_pi(reinterpret_cast<__m64*>(const_cast<void*>(static_cast<const void*>(&dest[3*stride]))), *reinterpret_cast<__m128*>(const_cast<void*>(static_cast<const void*>(&r1))));
+	_mm_storel_pi(reinterpret_cast<__m64*>(const_cast<void*>(static_cast<const void*>(&dest[4*stride]))), *reinterpret_cast<__m128*>(const_cast<void*>(static_cast<const void*>(&r2))));
+	_mm_storeh_pi(reinterpret_cast<__m64*>(const_cast<void*>(static_cast<const void*>(&dest[5*stride]))), *reinterpret_cast<__m128*>(const_cast<void*>(static_cast<const void*>(&r2))));
+	_mm_storel_pi(reinterpret_cast<__m64*>(const_cast<void*>(static_cast<const void*>(&dest[6*stride]))), *reinterpret_cast<__m128*>(const_cast<void*>(static_cast<const void*>(&r3))));
+	_mm_storeh_pi(reinterpret_cast<__m64*>(const_cast<void*>(static_cast<const void*>(&dest[7*stride]))), *reinterpret_cast<__m128*>(const_cast<void*>(static_cast<const void*>(&r3))));
 
 	_mm_store_si128(&src0, zero);
 	_mm_store_si128(&src1, zero);
@@ -251,60 +252,59 @@ void mpeg2_idct_copy_sse2(int16_t* block, uint8_t* dest, const int stride)
 	_mm_store_si128(&src7, zero);
 }
 
-void mpeg2_idct_add_sse2(int,int16_t* block, uint8_t* dest, const int stride)
-{
-	__m128i &src0=*(__m128i*)(block+0*16/2);
-	__m128i &src1=*(__m128i*)(block+1*16/2);
-	__m128i &src2=*(__m128i*)(block+2*16/2);
-	__m128i &src3=*(__m128i*)(block+3*16/2);
-	__m128i &src4=*(__m128i*)(block+4*16/2);
-	__m128i &src5=*(__m128i*)(block+5*16/2);
-	__m128i &src6=*(__m128i*)(block+6*16/2);
-	__m128i &src7=*(__m128i*)(block+7*16/2);
+void mpeg2_idct_add_sse2([[maybe_unused]] const int last, std::int16_t* const block, std::uint8_t* const dest, const int stride) {
+	__m128i &src0=*reinterpret_cast<__m128i*>(const_cast<void*>(static_cast<const void*>((block+0*16/2))));
+	__m128i &src1=*reinterpret_cast<__m128i*>(const_cast<void*>(static_cast<const void*>((block+1*16/2))));
+	__m128i &src2=*reinterpret_cast<__m128i*>(const_cast<void*>(static_cast<const void*>((block+2*16/2))));
+	__m128i &src3=*reinterpret_cast<__m128i*>(const_cast<void*>(static_cast<const void*>((block+3*16/2))));
+	__m128i &src4=*reinterpret_cast<__m128i*>(const_cast<void*>(static_cast<const void*>((block+4*16/2))));
+	__m128i &src5=*reinterpret_cast<__m128i*>(const_cast<void*>(static_cast<const void*>((block+5*16/2))));
+	__m128i &src6=*reinterpret_cast<__m128i*>(const_cast<void*>(static_cast<const void*>((block+6*16/2))));
+	__m128i &src7=*reinterpret_cast<__m128i*>(const_cast<void*>(static_cast<const void*>((block+7*16/2))));
 	idct_M128ASM (src0,src1,src2,src3,src4,src5,src6,src7);
 
-	__m128i zero = _mm_setzero_si128();
+	__m128i zero{ _mm_setzero_si128() };
 
-	__m128i r0 = _mm_load_si128(&src0);
-	__m128i r1 = _mm_load_si128(&src1);
-	__m128i r2 = _mm_load_si128(&src2);
-	__m128i r3 = _mm_load_si128(&src3);
-	__m128i r4 = _mm_load_si128(&src4);
-	__m128i r5 = _mm_load_si128(&src5);
-	__m128i r6 = _mm_load_si128(&src6);
-	__m128i r7 = _mm_load_si128(&src7);
+	__m128i r0{ _mm_load_si128(&src0) };
+	__m128i r1{ _mm_load_si128(&src1) };
+	__m128i r2{ _mm_load_si128(&src2) };
+	__m128i r3{ _mm_load_si128(&src3) };
+	__m128i r4{ _mm_load_si128(&src4) };
+	__m128i r5{ _mm_load_si128(&src5) };
+	__m128i r6{ _mm_load_si128(&src6) };
+	__m128i r7{ _mm_load_si128(&src7) };
 
-	__m128 q0 = _mm_loadl_pi(*(__m128*)&zero, (__m64*)&dest[0*stride]);
-	__m128 q1 = _mm_loadl_pi(*(__m128*)&zero, (__m64*)&dest[1*stride]);
-	__m128 q2 = _mm_loadl_pi(*(__m128*)&zero, (__m64*)&dest[2*stride]);
-	__m128 q3 = _mm_loadl_pi(*(__m128*)&zero, (__m64*)&dest[3*stride]);
-	__m128 q4 = _mm_loadl_pi(*(__m128*)&zero, (__m64*)&dest[4*stride]);
-	__m128 q5 = _mm_loadl_pi(*(__m128*)&zero, (__m64*)&dest[5*stride]);
-	__m128 q6 = _mm_loadl_pi(*(__m128*)&zero, (__m64*)&dest[6*stride]);
-	__m128 q7 = _mm_loadl_pi(*(__m128*)&zero, (__m64*)&dest[7*stride]);
+	__m128 q0{ _mm_loadl_pi(*reinterpret_cast<__m128*>(const_cast<void*>(static_cast<const void*>(&zero))), reinterpret_cast<__m64*>(const_cast<void*>(static_cast<const void*>(&dest[0*stride])))) };
+	__m128 q1{ _mm_loadl_pi(*reinterpret_cast<__m128*>(const_cast<void*>(static_cast<const void*>(&zero))), reinterpret_cast<__m64*>(const_cast<void*>(static_cast<const void*>(&dest[1*stride])))) };
+	__m128 q2{ _mm_loadl_pi(*reinterpret_cast<__m128*>(const_cast<void*>(static_cast<const void*>(&zero))), reinterpret_cast<__m64*>(const_cast<void*>(static_cast<const void*>(&dest[2*stride])))) };
+	__m128 q3{ _mm_loadl_pi(*reinterpret_cast<__m128*>(const_cast<void*>(static_cast<const void*>(&zero))), reinterpret_cast<__m64*>(const_cast<void*>(static_cast<const void*>(&dest[3*stride])))) };
+	__m128 q4{ _mm_loadl_pi(*reinterpret_cast<__m128*>(const_cast<void*>(static_cast<const void*>(&zero))), reinterpret_cast<__m64*>(const_cast<void*>(static_cast<const void*>(&dest[4*stride])))) };
+	__m128 q5{ _mm_loadl_pi(*reinterpret_cast<__m128*>(const_cast<void*>(static_cast<const void*>(&zero))), reinterpret_cast<__m64*>(const_cast<void*>(static_cast<const void*>(&dest[5*stride])))) };
+	__m128 q6{ _mm_loadl_pi(*reinterpret_cast<__m128*>(const_cast<void*>(static_cast<const void*>(&zero))), reinterpret_cast<__m64*>(const_cast<void*>(static_cast<const void*>(&dest[6*stride])))) };
+	__m128 q7{ _mm_loadl_pi(*reinterpret_cast<__m128*>(const_cast<void*>(static_cast<const void*>(&zero))), reinterpret_cast<__m64*>(const_cast<void*>(static_cast<const void*>(&dest[7*stride])))) };
 
-	r0 = _mm_adds_epi16(r0, _mm_unpacklo_epi8(*(__m128i*)&q0, zero));
-	r1 = _mm_adds_epi16(r1, _mm_unpacklo_epi8(*(__m128i*)&q1, zero));
-	r2 = _mm_adds_epi16(r2, _mm_unpacklo_epi8(*(__m128i*)&q2, zero));
-	r3 = _mm_adds_epi16(r3, _mm_unpacklo_epi8(*(__m128i*)&q3, zero));
-	r4 = _mm_adds_epi16(r4, _mm_unpacklo_epi8(*(__m128i*)&q4, zero));
-	r5 = _mm_adds_epi16(r5, _mm_unpacklo_epi8(*(__m128i*)&q5, zero));
-	r6 = _mm_adds_epi16(r6, _mm_unpacklo_epi8(*(__m128i*)&q6, zero));
-	r7 = _mm_adds_epi16(r7, _mm_unpacklo_epi8(*(__m128i*)&q7, zero));
+	r0 = _mm_adds_epi16(r0, _mm_unpacklo_epi8(*reinterpret_cast<__m128i*>(const_cast<void*>(static_cast<const void*>(&q0))), zero));
+	r1 = _mm_adds_epi16(r1, _mm_unpacklo_epi8(*reinterpret_cast<__m128i*>(const_cast<void*>(static_cast<const void*>(&q1))), zero));
+	r2 = _mm_adds_epi16(r2, _mm_unpacklo_epi8(*reinterpret_cast<__m128i*>(const_cast<void*>(static_cast<const void*>(&q2))), zero));
+	r3 = _mm_adds_epi16(r3, _mm_unpacklo_epi8(*reinterpret_cast<__m128i*>(const_cast<void*>(static_cast<const void*>(&q3))), zero));
+	r4 = _mm_adds_epi16(r4, _mm_unpacklo_epi8(*reinterpret_cast<__m128i*>(const_cast<void*>(static_cast<const void*>(&q4))), zero));
+	r5 = _mm_adds_epi16(r5, _mm_unpacklo_epi8(*reinterpret_cast<__m128i*>(const_cast<void*>(static_cast<const void*>(&q5))), zero));
+	r6 = _mm_adds_epi16(r6, _mm_unpacklo_epi8(*reinterpret_cast<__m128i*>(const_cast<void*>(static_cast<const void*>(&q6))), zero));
+	r7 = _mm_adds_epi16(r7, _mm_unpacklo_epi8(*reinterpret_cast<__m128i*>(const_cast<void*>(static_cast<const void*>(&q7))), zero));
 
 	r0 = _mm_packus_epi16(r0, r1);
 	r1 = _mm_packus_epi16(r2, r3);
 	r2 = _mm_packus_epi16(r4, r5);
 	r3 = _mm_packus_epi16(r6, r7);
 
-	_mm_storel_pi((__m64*)&dest[0*stride], *(__m128*)&r0);
-	_mm_storeh_pi((__m64*)&dest[1*stride], *(__m128*)&r0);
-	_mm_storel_pi((__m64*)&dest[2*stride], *(__m128*)&r1);
-	_mm_storeh_pi((__m64*)&dest[3*stride], *(__m128*)&r1);
-	_mm_storel_pi((__m64*)&dest[4*stride], *(__m128*)&r2);
-	_mm_storeh_pi((__m64*)&dest[5*stride], *(__m128*)&r2);
-	_mm_storel_pi((__m64*)&dest[6*stride], *(__m128*)&r3);
-	_mm_storeh_pi((__m64*)&dest[7*stride], *(__m128*)&r3);
+	_mm_storel_pi(reinterpret_cast<__m64*>(const_cast<void*>(static_cast<const void*>(&dest[0*stride]))), *reinterpret_cast<__m128*>(const_cast<void*>(static_cast<const void*>(&r0))));
+	_mm_storeh_pi(reinterpret_cast<__m64*>(const_cast<void*>(static_cast<const void*>(&dest[1*stride]))), *reinterpret_cast<__m128*>(const_cast<void*>(static_cast<const void*>(&r0))));
+	_mm_storel_pi(reinterpret_cast<__m64*>(const_cast<void*>(static_cast<const void*>(&dest[2*stride]))), *reinterpret_cast<__m128*>(const_cast<void*>(static_cast<const void*>(&r1))));
+	_mm_storeh_pi(reinterpret_cast<__m64*>(const_cast<void*>(static_cast<const void*>(&dest[3*stride]))), *reinterpret_cast<__m128*>(const_cast<void*>(static_cast<const void*>(&r1))));
+	_mm_storel_pi(reinterpret_cast<__m64*>(const_cast<void*>(static_cast<const void*>(&dest[4*stride]))), *reinterpret_cast<__m128*>(const_cast<void*>(static_cast<const void*>(&r2))));
+	_mm_storeh_pi(reinterpret_cast<__m64*>(const_cast<void*>(static_cast<const void*>(&dest[5*stride]))), *reinterpret_cast<__m128*>(const_cast<void*>(static_cast<const void*>(&r2))));
+	_mm_storel_pi(reinterpret_cast<__m64*>(const_cast<void*>(static_cast<const void*>(&dest[6*stride]))), *reinterpret_cast<__m128*>(const_cast<void*>(static_cast<const void*>(&r3))));
+	_mm_storeh_pi(reinterpret_cast<__m64*>(const_cast<void*>(static_cast<const void*>(&dest[7*stride]))), *reinterpret_cast<__m128*>(const_cast<void*>(static_cast<const void*>(&r3))));
 
 	_mm_store_si128(&src0, zero);
 	_mm_store_si128(&src1, zero);
@@ -316,6 +316,5 @@ void mpeg2_idct_add_sse2(int,int16_t* block, uint8_t* dest, const int stride)
 	_mm_store_si128(&src7, zero);
 }
 
-void mpeg2_idct_init_sse2()
-{
+void mpeg2_idct_init_sse2() {
 }

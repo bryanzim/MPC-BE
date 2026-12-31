@@ -20,46 +20,49 @@
 
 #pragma once
 
+#include <cstdint>
+
+
 #include "AudioFile.h"
 
 class CMPC8File : public CAudioFile
 {
 	struct chunk_t {
-		uint16_t id = 0;
-		uint64_t pos = 0;
-		uint64_t size = 0;
+		std::uint16_t id{ 0U };
+		std::uint64_t pos{ 0U };
+		std::uint64_t size{ 0U };
 	};
 
-	uint64_t m_header_pos = 0;
-	uint64_t m_samples = 0;
+	std::uint64_t m_header_pos{ 0U };
+	std::uint64_t m_samples{ 0U };
 
-	uint32_t m_block_pwr = 0;
-	uint32_t m_seek_pwr = 0;
+	std::uint32_t m_block_pwr{ 0U };
+	std::uint32_t m_seek_pwr{ 0U };
 
-	uint32_t m_currentframe = 0;
-	uint32_t m_framesamples = 0;
+	std::uint32_t m_currentframe{ 0U };
+	std::uint32_t m_framesamples{ 0U };
 
-	std::vector<uint64_t> m_index;
+	std::vector<std::uint64_t> m_index;
 
 	std::vector<Chapters> m_chapters;
 
-	bool ReadChunkHeader(chunk_t& chunk);
+	[[nodiscard]] bool ReadChunkHeader(chunk_t& chunk);
 
-	uint64_t ReadVarLen();
-	int32_t ReadGolomb(const int bits);
+	[[nodiscard]] std::uint64_t ReadVarLen();
+	[[nodiscard]] std::int32_t ReadGolomb(const int bits);
 
-	bool ReadStreamHeader();
-	bool ReadSeekTable();
-	void ReadChapter(const uint64_t size);
+	[[nodiscard]] bool ReadStreamHeader();
+	[[nodiscard]] bool ReadSeekTable();
+	void ReadChapter(const std::uint64_t size);
 
 public:
-	CMPC8File();
+	explicit CMPC8File();
 	~CMPC8File() = default;
 
-	void SetProperties(IBaseFilter* pBF) override;
+	void SetProperties(IBaseFilter* const pBF)override;
 
-	HRESULT Open(CBaseSplitterFile* pFile, const int headerpos) override;
-	REFERENCE_TIME Seek(REFERENCE_TIME rt) override;
-	int GetAudioFrame(CPacket* packet, REFERENCE_TIME rtStart) override;
-	LPCWSTR GetName() const override { return L"MusePack 8"; };
+	[[nodiscard]] HRESULT Open(CBaseSplitterFile* const pFile, const int headerpos)override;
+	[[nodiscard]] REFERENCE_TIME Seek(const REFERENCE_TIME rt)override;
+	[[nodiscard]] int GetAudioFrame(CPacket* const packet, const REFERENCE_TIME rtStart)override;
+	[[nodiscard]] LPCWSTR GetName() const override   { return L"MusePack 8"; };
 };

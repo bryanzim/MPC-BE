@@ -20,16 +20,19 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
 #include "MainFrm.h"
 #include "PPageDVD.h"
 #include "DSUtil/SysVersion.h"
 
-struct {
+struct DvdLang {
 	WORD lcid;
 	LPCSTR iso639_1;
 	LPCSTR name;
-}
-const dvdlangs[] = {
+};
+
+const std::array<DvdLang, 112U> dvdlangs{{
 	{0x0436, "af", "Afrikaans"      },
 	{0x045e, "am", "Amharic"        },
 	{0x0401, "ar", "Arabic"         },
@@ -142,13 +145,13 @@ const dvdlangs[] = {
 	{0x046a, "yo", "Yoruba"         },
 	{0x0804, "zh", "Chinese"        },
 	{0x0435, "zu", "Zulu"           },
-};
+}};
 
 // CPPageDVD dialog
 
 IMPLEMENT_DYNAMIC(CPPageDVD, CPPageBase)
 CPPageDVD::CPPageDVD()
-	: CPPageBase(CPPageDVD::IDD, CPPageDVD::IDD)
+	: CPPageBase{CPPageDVD::IDD, CPPageDVD::IDD}
 {
 }
 
@@ -156,8 +159,7 @@ CPPageDVD::~CPPageDVD()
 {
 }
 
-void CPPageDVD::DoDataExchange(CDataExchange* pDX)
-{
+void CPPageDVD::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 
 	DDX_Radio(pDX, IDC_RADIO1, m_iDVDLocation);
@@ -170,15 +172,14 @@ void CPPageDVD::DoDataExchange(CDataExchange* pDX)
 	DDX_Check(pDX, IDC_CHECK3, m_bStartMainTitle);
 }
 
-void CPPageDVD::UpdateLCIDList()
-{
+void CPPageDVD::UpdateLCIDList() {
 	UpdateData();
 
-	LCID lcid = m_iDVDLangType == 0 ? m_idMenuLang
+	const LCID lcid { m_iDVDLangType == 0 ? m_idMenuLang
 				: m_iDVDLangType == 1 ? m_idAudioLang
-				: m_idSubtitlesLang;
+				: m_idSubtitlesLang};
 
-	for (int i = 0; i < m_lcids.GetCount(); i++) {
+	for (int i{ 0 }; i < m_lcids.GetCount(); ++i) {
 		if (m_lcids.GetItemData(i) == lcid) {
 			m_lcids.SetCurSel(i);
 			m_lcids.SetTopIndex(i);
@@ -197,11 +198,10 @@ END_MESSAGE_MAP()
 
 // CPPageDVD message handlers
 
-BOOL CPPageDVD::OnInitDialog()
-{
+[[nodiscard]] BOOL CPPageDVD::OnInitDialog() {
 	__super::OnInitDialog();
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	m_iDVDLocation	= s.bUseDVDPath ? 1 : 0;
 	m_dvdpath		= s.strDVDPath;
@@ -217,16 +217,16 @@ BOOL CPPageDVD::OnInitDialog()
 
 	AddStringData(m_lcids, ResStr(IDS_AG_DEFAULT), 0x0000);
 
-	wchar_t buffer[256] = {};
+	[[maybe_unused]] std::array<wchar_t, 256U> buffer{};
 
 	for (const auto& dvdlang : dvdlangs) {
-		CStringW code(dvdlang.iso639_1);
-		LCID lcid = LocaleNameToLCID(code, 0);
+		const CStringW code{dvdlang.iso639_1};
+		const LCID lcid{ LocaleNameToLCID(code, 0) };
 		if (lcid != LOCALE_CUSTOM_UNSPECIFIED) {
 #if 0
-			int ret = GetLocaleInfoEx(code, LOCALE_SLOCALIZEDLANGUAGENAME, buffer, std::size(buffer));
+			const int ret{ static_cast<int>(GetLocaleInfoEx(code, LOCALE_SLOCALIZEDLANGUAGENAME, buffer.data(), std::size(buffer))) };
 			if (ret) {
-				AddStringData(m_lcids, buffer, lcid);
+				AddStringData(m_lcids, buffer.data(), lcid);
 			}
 			else
 #endif
@@ -242,11 +242,10 @@ BOOL CPPageDVD::OnInitDialog()
 	return TRUE;
 }
 
-BOOL CPPageDVD::OnApply()
-{
+[[nodiscard]] BOOL CPPageDVD::OnApply() {
 	UpdateData();
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	s.strDVDPath		= m_dvdpath;
 	s.bUseDVDPath		= (m_iDVDLocation == 1);
@@ -261,10 +260,9 @@ BOOL CPPageDVD::OnApply()
 	return __super::OnApply();
 }
 
-void CPPageDVD::OnBnClickedButton1()
-{
+void CPPageDVD::OnBnClickedButton1() {
 	CString path;
-	CString strTitle = ResStr(IDS_MAINFRM_46);
+	const CString strTitle{ ResStr(IDS_MAINFRM_46) };
 
 	{
 		CFileDialog dlg(TRUE);
@@ -294,24 +292,21 @@ void CPPageDVD::OnBnClickedButton1()
 	}
 }
 
-void CPPageDVD::OnBnClickedLangradio123(UINT nID)
-{
+void CPPageDVD::OnBnClickedLangradio123([[maybe_unused]] const UINT nID) {
 	UpdateLCIDList();
 }
 
-void CPPageDVD::OnLbnSelchangeList1()
-{
-	LCID& lcid = m_iDVDLangType == 0 ? m_idMenuLang
+void CPPageDVD::OnLbnSelchangeList1() {
+	LCID& lcid { m_iDVDLangType == 0 ? m_idMenuLang
 				 : m_iDVDLangType == 1 ? m_idAudioLang
-				 : m_idSubtitlesLang;
+				 : m_idSubtitlesLang};
 
 	lcid = m_lcids.GetItemData(m_lcids.GetCurSel());
 
 	SetModified();
 }
 
-void CPPageDVD::OnUpdateDVDPath(CCmdUI* pCmdUI)
-{
+void CPPageDVD::OnUpdateDVDPath(CCmdUI* const pCmdUI) {
 	UpdateData();
 
 	pCmdUI->Enable(m_iDVDLocation == 1);

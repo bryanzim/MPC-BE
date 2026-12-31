@@ -29,24 +29,24 @@ class COpenFileDialog : public CFileDialog
 	DECLARE_DYNAMIC(COpenFileDialog)
 
 private:
-	CFileDialog::GetStartPosition;
-	CFileDialog::GetNextPathName;
+	using CFileDialog::GetStartPosition;
+	using CFileDialog::GetNextPathName;
 
 	CStringW m_strInitialDir;
 	CStringW m_strFileBuffer;
 
 public:
-	COpenFileDialog(
-		LPCWSTR lpszDefExt = NULL,
-		LPCWSTR lpszFileName = NULL,
-		DWORD dwFlags = OFN_HIDEREADONLY | OFN_OVERWRITEPROMPT,
-		LPCWSTR lpszFilter = NULL,
-		CWnd* pParentWnd = NULL);
+	explicit COpenFileDialog(
+		const LPCWSTR lpszDefExt = nullptr,
+		const LPCWSTR lpszFileName = nullptr,
+		const DWORD dwFlags = OFN_HIDEREADONLY | OFN_OVERWRITEPROMPT,
+		const LPCWSTR lpszFilter = nullptr,
+		CWnd* const pParentWnd = nullptr);
 	virtual ~COpenFileDialog() = default;
 
 	// Returns the file path selected for opening. Long paths are supported.
 	// PS: parent CFileDialog::GetPathName does not work for long paths.
-	CStringW GetPathName();
+	[[nodiscard]] CStringW GetPathName();
 
 	// Returns the file paths selected for opening. Long paths are supported.
 	// PS: parent CFileDialog::GetNextPathName does not work for long paths.
@@ -65,15 +65,15 @@ private:
 	CStringW m_strInitialDir;
 
 public:
-	CSaveFileDialog(
-		LPCWSTR lpszDefExt = NULL,
-		LPCWSTR lpszFileName = NULL,
-		DWORD dwFlags = OFN_HIDEREADONLY | OFN_OVERWRITEPROMPT,
-		LPCWSTR lpszFilter = NULL,
-		CWnd* pParentWnd = NULL);
+	explicit CSaveFileDialog(
+		const LPCWSTR lpszDefExt = nullptr,
+		const LPCWSTR lpszFileName = nullptr,
+		const DWORD dwFlags = OFN_HIDEREADONLY | OFN_OVERWRITEPROMPT,
+		const LPCWSTR lpszFilter = nullptr,
+		CWnd* const pParentWnd = nullptr);
 	virtual ~CSaveFileDialog() = default;
 
 	// Returns the file path selected for saving. Long paths are supported.
 	// PS: parent CFileDialog::GetPathName does not work for long paths.
-	CStringW GetPathName();
+	[[nodiscard]] CStringW GetPathName();
 };

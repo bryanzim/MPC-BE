@@ -20,19 +20,21 @@
 
 #pragma once
 
+#include <array>
+
 #include "BaseSub.h"
 
 #define MAX_WINDOWS 64
 class HDMV_WindowDefinition
 {
 public:
-	SHORT              m_compositionNumber  = -1;
-	SHORT              m_palette_id_ref     = -1;
-	BYTE               m_nObjectNumber      = 0;
-	CompositionObject* Objects[MAX_WINDOWS] = {};
+	SHORT m_compositionNumber{ -1 };
+	SHORT m_palette_id_ref{ -1 };
+	BYTE               m_nObjectNumber{ 0U };
+	std::array<CompositionObject*, MAX_WINDOWS> Objects{};
 
 	~HDMV_WindowDefinition() {
-		for (int i = 0; i < MAX_WINDOWS; i++) {
+		for (int i{ 0 }; i < MAX_WINDOWS; ++i) {
 			SAFE_DELETE(Objects[i]);
 		}
 	}
@@ -62,65 +64,65 @@ public:
 	};
 
 	struct VIDEO_DESCRIPTOR {
-		SHORT nVideoWidth  = 0;
-		SHORT nVideoHeight = 0;
-		BYTE  bFrameRate   = 0;
+		SHORT nVideoWidth{ 0 };
+		SHORT nVideoHeight{ 0 };
+		BYTE  bFrameRate{ 0U };
 	};
 
 	struct COMPOSITION_DESCRIPTOR {
-		SHORT nNumber = 0;
-		BYTE  bState  = 0;
+		SHORT nNumber{ 0 };
+		BYTE  bState{ 0U };
 	};
 
 	struct HDMV_CLUT {
-		int           pSize   = 0;
-		HDMV_PALETTE* Palette = nullptr;
+		int           pSize{ 0 };
+		HDMV_PALETTE* Palette{ nullptr };
 	};
 
-	CHdmvSub();
+	explicit CHdmvSub();
 	~CHdmvSub();
 
-	virtual POSITION       GetStartPosition(REFERENCE_TIME rt, double fps, bool CleanOld = false);
-	virtual POSITION       GetNext(POSITION pos);
-	virtual REFERENCE_TIME GetStart(POSITION nPos);
-	virtual REFERENCE_TIME GetStop(POSITION nPos);
-	virtual HRESULT        Render(SubPicDesc& spd, REFERENCE_TIME rt, RECT& bbox);
-	virtual HRESULT        GetTextureSize (POSITION pos, SIZE& MaxTextureSize, SIZE& VideoSize, POINT& VideoTopLeft);
-	virtual void           Reset();
-	virtual void           CleanOld(REFERENCE_TIME rt);
+	[[nodiscard]] virtual POSITION GetStartPosition(const REFERENCE_TIME rt, const double fps, const bool CleanOld = false);
+	[[nodiscard]] virtual POSITION GetNext(const POSITION pos) const;
+	[[nodiscard]] virtual REFERENCE_TIME GetStart(const POSITION nPos) const;
+	[[nodiscard]] virtual REFERENCE_TIME GetStop(const POSITION nPos) const;
+	[[nodiscard]] virtual HRESULT Render(SubPicDesc& spd, const REFERENCE_TIME rt, RECT& bbox);
+	[[nodiscard]] virtual HRESULT GetTextureSize(const POSITION pos, SIZE& MaxTextureSize, SIZE& VideoSize, POINT& VideoTopLeft) const;
+	virtual void Reset();
+	virtual void CleanOld(const REFERENCE_TIME rt);
 
-	HRESULT ParseSample(BYTE* pData, long nLen, REFERENCE_TIME rtStart, REFERENCE_TIME rtStop);
+	[[nodiscard]] HRESULT ParseSample(BYTE* const pData, const long nLen, const REFERENCE_TIME rtStart, const REFERENCE_TIME rtStop);
 
 private :
 
-	static const REFERENCE_TIME  UNKNOWN_TIME      = _I64_MAX;
+	static const REFERENCE_TIME  UNKNOWN_TIME      { _I64_MAX };
 
-	HDMV_SEGMENT_TYPE            m_nCurSegment     = NO_SEGMENT;
-	BYTE*                        m_pSegBuffer      = nullptr;
-	int                          m_nTotalSegBuffer = 0;
-	int                          m_nSegBufferPos   = 0;
-	int                          m_nSegSize        = 0;
+	HDMV_SEGMENT_TYPE            m_nCurSegment{ NO_SEGMENT };
+	BYTE* m_pSegBuffer{ nullptr };
+	int                          m_nTotalSegBuffer{ 0 };
+	int                          m_nSegBufferPos{ 0 };
+	int                          m_nSegSize{ 0 };
 
-	int                          m_nColorNumber    = 0;
+	int                          m_nColorNumber{ 0 };
 
 	VIDEO_DESCRIPTOR             m_VideoDescriptor;
 
 	CAtlList<CompositionObject*> m_pObjects;
-	HDMV_WindowDefinition*       m_pCurrentWindow = 0;
-	CompositionObject            m_ParsedObjects[MAX_WINDOWS];
+	HDMV_WindowDefinition* m_pCurrentWindow{ 0 };
+	std::array<CompositionObject, MAX_WINDOWS> m_ParsedObjects;
 
-	HDMV_CLUT                    m_CLUT[256];
+	std::array<HDMV_CLUT, 256U> m_CLUT;
 	HDMV_CLUT                    m_DefaultCLUT;
 
-	void UpdateTimeStamp(REFERENCE_TIME rtStop);
-	void ParsePresentationSegment(CGolombBuffer* pGBuffer, REFERENCE_TIME rtTime);
+	void UpdateTimeStamp(const REFERENCE_TIME rtStop);
+	void ParsePresentationSegment(CGolombBuffer* const pGBuffer, const REFERENCE_TIME rtTime);
 	void EnqueuePresentationSegment();
-	void ParsePalette(CGolombBuffer* pGBuffer, USHORT nSize);
-	void ParseObject(CGolombBuffer* pGBuffer, USHORT nUnitSize);
+	void ParsePalette(CGolombBuffer* const pGBuffer, const USHORT nSize);
+	void ParseObject(CGolombBuffer* const pGBuffer, const USHORT nUnitSize);
 
-	void ParseVideoDescriptor(CGolombBuffer* pGBuffer, VIDEO_DESCRIPTOR* pVideoDescriptor);
-	void ParseCompositionDescriptor(CGolombBuffer* pGBuffer, COMPOSITION_DESCRIPTOR* pCompositionDescriptor);
-	void ParseCompositionObject(CGolombBuffer* pGBuffer, CompositionObject* pCompositionObject);
+	void ParseVideoDescriptor(CGolombBuffer* const pGBuffer, VIDEO_DESCRIPTOR* const pVideoDescriptor);
+	void ParseCompositionDescriptor(CGolombBuffer* const pGBuffer, COMPOSITION_DESCRIPTOR* const pCompositionDescriptor);
+	void ParseCompositionObject(CGolombBuffer* const pGBuffer, CompositionObject* const pCompositionObject);
 
-	void AllocSegment(int nSize);
+	void AllocSegment(const int nSize);
 };

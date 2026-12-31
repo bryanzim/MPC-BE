@@ -31,26 +31,26 @@ class CThumbsTaskDlg : public CTaskDialog
 	DECLARE_DYNAMIC(CThumbsTaskDlg)
 
 private:
-	CMainFrame*      m_pMainFrm = nullptr;
+	CMainFrame* m_pMainFrm{ nullptr };
 
 	CStringW         m_filename;
 
 	std::thread      m_Thread;
-	std::atomic_int  m_iProgress = 0;
-	std::atomic_bool m_bAbort = false;
+	std::atomic_int  m_iProgress{ 0 };
+	std::atomic_bool m_bAbort{ false };
 	CStringW         m_ErrorMsg;
 
-	void SaveThumbnails(LPCWSTR filepath);
+	void SaveThumbnails(const LPCWSTR filepath);
 
 public:
-	CThumbsTaskDlg(LPCWSTR filename);
+	explicit CThumbsTaskDlg(const LPCWSTR filename);
 
-	bool IsCompleteOk();
+	[[nodiscard]] bool IsCompleteOk() const;
 
 private:
 	void StopThread();
 
-	HRESULT OnInit() override;
-	HRESULT OnDestroy() override;
-	HRESULT OnTimer(_In_ long lTime) override;
+	[[nodiscard]] HRESULT OnInit()override;
+	[[nodiscard]] HRESULT OnDestroy()override;
+	[[nodiscard]] HRESULT OnTimer(const _In_ long lTime)override;
 };

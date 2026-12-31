@@ -40,22 +40,22 @@ class ATL_NO_VTABLE CMPCBEContextMenu :
 {
 public:
 
-	CMPCBEContextMenu();
+	explicit CMPCBEContextMenu();
 	~CMPCBEContextMenu();
 
 	// IShellExtInit
-	STDMETHODIMP Initialize(LPCITEMIDLIST, LPDATAOBJECT, HKEY);
+	[[nodiscard]] STDMETHODIMP Initialize([[maybe_unused]] const LPCITEMIDLIST pidlFolder, const LPDATAOBJECT lpdobj, [[maybe_unused]] const HKEY hkeyProgID);
 
 	// IContextMenu
-	STDMETHODIMP GetCommandString(UINT_PTR idCmd, UINT, UINT*, LPSTR, UINT) { return E_NOTIMPL; }
-	STDMETHODIMP InvokeCommand(LPCMINVOKECOMMANDINFO);
-	STDMETHODIMP QueryContextMenu(HMENU, UINT, UINT, UINT, UINT);
+	[[nodiscard]] STDMETHODIMP GetCommandString([[maybe_unused]] const UINT_PTR idCmd, [[maybe_unused]] const UINT uType, [[maybe_unused]] UINT* const pwReserved, [[maybe_unused]] const LPSTR pszName, [[maybe_unused]] const UINT cchMax) { return E_NOTIMPL; }
+	[[nodiscard]] STDMETHODIMP InvokeCommand(const LPCMINVOKECOMMANDINFO lpici);
+	[[nodiscard]] STDMETHODIMP QueryContextMenu(const HMENU hmenu, const UINT indexMenu, const UINT idCmdFirst, [[maybe_unused]] const UINT idCmdLast, const UINT uFlags);
 
 	// IDropTarget
-	STDMETHODIMP DragEnter(LPDATAOBJECT, DWORD, POINTL, DWORD*);
-	STDMETHODIMP DragOver(DWORD, POINTL, DWORD*) { return E_NOTIMPL; }
-	STDMETHODIMP DragLeave() { return S_OK; }
-	STDMETHODIMP Drop(LPDATAOBJECT, DWORD, POINTL, DWORD*);
+	[[nodiscard]] STDMETHODIMP DragEnter(const LPDATAOBJECT lpdobj, [[maybe_unused]] const DWORD grfKeyState, [[maybe_unused]] const POINTL pt, DWORD* const pdwEffect);
+	[[nodiscard]] STDMETHODIMP DragOver([[maybe_unused]] const DWORD grfKeyState, [[maybe_unused]] const POINTL pt, [[maybe_unused]] DWORD* const pdwEffect) { return E_NOTIMPL; }
+	[[nodiscard]] STDMETHODIMP DragLeave() { return S_OK; }
+	[[nodiscard]] STDMETHODIMP Drop([[maybe_unused]] const LPDATAOBJECT lpdobj, [[maybe_unused]] const DWORD grfKeyState, [[maybe_unused]] const POINTL pt, DWORD* const pdwEffect);
 
 	DECLARE_REGISTRY_RESOURCEID(IDR_MPCBECONTEXTMENU)
 	DECLARE_NOT_AGGREGATABLE(CMPCBEContextMenu)
@@ -68,20 +68,19 @@ public:
 
 	DECLARE_PROTECT_FINAL_CONSTRUCT()
 
-	HRESULT FinalConstruct()
-	{
+	[[nodiscard]] HRESULT FinalConstruct() {
 		return S_OK;
 	}
 
-	void FinalRelease()
-	{
+	void FinalRelease() {
 	}
 
 private:
-	HBITMAP m_hPlayBmp, m_hAddBmp;
+	HBITMAP m_hPlayBmp{ nullptr };
+	HBITMAP m_hAddBmp{ nullptr };
 	std::vector<CStringW> m_fileNames;
 
-	void SendData(const bool bAddPlaylist, const bool bCheckMultipleInstances = false, HMONITOR hMonitor = nullptr);
+	void SendData(const bool bAddPlaylist, const bool bCheckMultipleInstances = false, const HMONITOR hMonitor = nullptr);
 };
 
 OBJECT_ENTRY_AUTO(__uuidof(MPCBEContextMenu), CMPCBEContextMenu)

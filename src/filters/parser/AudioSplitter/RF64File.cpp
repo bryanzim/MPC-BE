@@ -19,6 +19,9 @@
  */
 
 #include "stdafx.h"
+#include <cstring>
+#include <cstdint>
+
 #include "RF64File.h"
 
 union  chunk_t{
@@ -34,54 +37,53 @@ union  chunk_t{
 //
 
 CRF64File::CRF64File()
-	: CWAVFile()
+	: CWAVFile{}
 {
 }
 
-HRESULT CRF64File::Open(CBaseSplitterFile* pFile, const int headerpos)
-{
+[[nodiscard]] HRESULT CRF64File::Open(CBaseSplitterFile* const pFile, const int headerpos) {
 	m_pFile = pFile;
 	m_pFile->Seek(headerpos);
 	m_startpos = -1;
 
-	alignas(4) BYTE data[48];
-	if (m_pFile->ByteRead(data, sizeof(data)) != S_OK
-			|| GETU32(data) != FCC('RF64')
-			|| GETU32(data+8) != FCC('WAVE')
-			|| GETU32(data+12) != FCC('ds64')) {
+	alignas(4) std::array<BYTE, 48U> data;
+	if ((m_pFile->ByteRead(data.data(), sizeof(data)) != S_OK)
+			|| (GETU32(data.data()) != FCC('RF64'))
+			|| (GETU32(data.data()+8) != FCC('WAVE'))
+			|| (GETU32(data.data()+12) != FCC('ds64'))) {
 		return E_FAIL;
 	}
 
-	uint32_t ds64_size    = GETU32(data + 16);
-	uint64_t riff_size    = GETU64(data + 20);
-	uint64_t data_size    = GETU64(data + 28);
-	uint64_t sample_count = GETU64(data + 36);
-	uint32_t table_length = GETU32(data + 44);
+	[[maybe_unused]] const std::uint32_t ds64_size{ static_cast<std::uint32_t>(GETU32(data.data() + 16)) };
+	const std::uint64_t riff_size{ static_cast<std::uint64_t>(GETU64(data.data() + 20)) };
+	const std::uint64_t data_size{ static_cast<std::uint64_t>(GETU64(data.data() + 28)) };
+	[[maybe_unused]] const std::uint64_t sample_count{ static_cast<std::uint64_t>(GETU64(data.data() + 36)) };
+	const std::uint32_t table_length{ static_cast<std::uint32_t>(GETU32(data.data() + 44)) };
 
 	m_pFile->Skip(table_length);
 
-	__int64 end = std::min((__int64)(riff_size + 8), m_pFile->GetLength());
+	const __int64 end{ static_cast<__int64>(std::min(static_cast<__int64>((riff_size + 8)), m_pFile->GetLength())) };
 
 	chunk_t Chunk;
 
-	while (m_pFile->ByteRead(Chunk.data, sizeof(Chunk)) == S_OK && m_pFile->GetPos() < end) {
-		__int64 pos = m_pFile->GetPos();
+	while ((m_pFile->ByteRead(Chunk.data, sizeof(Chunk)) == S_OK) && (m_pFile->GetPos() < end)) {
+		const __int64 pos{ static_cast<__int64>(m_pFile->GetPos()) };
 
 		DLog(L"CRF64File::Open() : found '%c%c%c%c' chunk.",
-			WCHAR((Chunk.id >> 0) & 0xff),
-			WCHAR((Chunk.id >> 8) & 0xff),
-			WCHAR((Chunk.id >> 16) & 0xff),
-			WCHAR((Chunk.id >> 24) & 0xff));
+			static_cast<WCHAR>((Chunk.id >> 0) & 0xff),
+			static_cast<WCHAR>((Chunk.id >> 8) & 0xff),
+			static_cast<WCHAR>((Chunk.id >> 16) & 0xff),
+			static_cast<WCHAR>((Chunk.id >> 24) & 0xff));
 
 		switch (Chunk.id) {
 		case FCC('fmt '):
-			if (m_fmtdata || Chunk.size < sizeof(PCMWAVEFORMAT) || Chunk.size > 65536) {
+			if (m_fmtdata || (Chunk.size < sizeof(PCMWAVEFORMAT)) || (Chunk.size > 65536)) {
 				DLog(L"CRF64File::Open() : bad format");
 				return E_FAIL;
 			}
-			m_fmtsize = std::max(Chunk.size, (DWORD)sizeof(WAVEFORMATEX)); // PCMWAVEFORMAT to WAVEFORMATEX
+			m_fmtsize = std::max(Chunk.size, static_cast<DWORD>(sizeof(WAVEFORMATEX))); // PCMWAVEFORMAT to WAVEFORMATEX
 			m_fmtdata.reset(DNew BYTE[m_fmtsize]);
-			memset(m_fmtdata.get(), 0, m_fmtsize);
+			std::memset(m_fmtdata.get(), 0, m_fmtsize);
 			if (m_pFile->ByteRead(m_fmtdata.get(), Chunk.size) != S_OK) {
 				DLog(L"CRF64File::Open() : format can not be read.");
 				return E_FAIL;
@@ -89,7 +91,7 @@ HRESULT CRF64File::Open(CBaseSplitterFile* pFile, const int headerpos)
 			break;
 		case FCC('data'):
 			m_startpos = pos;
-			m_length = std::min((__int64)data_size, m_pFile->GetLength() - m_startpos);
+			m_length = std::min(static_cast<__int64>(data_size), m_pFile->GetLength() - m_startpos);
 			break;
 		case FCC('LIST'):
 			ReadRIFFINFO(Chunk.size);
@@ -109,9 +111,9 @@ HRESULT CRF64File::Open(CBaseSplitterFile* pFile, const int headerpos)
 			ReadCueTag(Chunk.size);
 			break;
 		default:
-			for (int i = 0; i < sizeof(Chunk.id); i++) {
-				BYTE ch = Chunk.data[i];
-				if (ch != 0x20 && (ch < '0' || ch > '9') && (ch < 'A' || ch > 'Z') && (ch < 'a' || ch > 'z') && ch != '_') {
+			for (int i{ 0 }; i < sizeof(Chunk.id); ++i) {
+				const BYTE ch{ static_cast<BYTE>(Chunk.data[i]) };
+				if ((ch != 0x20) && ((ch < '0') || (ch > '9')) && ((ch < 'A') || (ch > 'Z')) && ((ch < 'a') || (ch > 'z')) && (ch != '_')) {
 					DLog(L"CRF64File::Open() : broken file!");
 					return E_FAIL;
 				}
@@ -126,7 +128,7 @@ HRESULT CRF64File::Open(CBaseSplitterFile* pFile, const int headerpos)
 		}
 	}
 
-	if (m_startpos < 0 || !ProcessWAVEFORMATEX()) {
+	if ((m_startpos < 0) || !ProcessWAVEFORMATEX()) {
 		return E_FAIL;
 	}
 

@@ -20,43 +20,48 @@
 
 #pragma once
 
+#include <cstdint>
+#include <cstddef>
+
+
 class CBitsWriter
 {
-	uint8_t* m_buffer = nullptr;
-	size_t m_bufferSize = 0;
+	std::uint8_t* m_buffer{ nullptr };
+	std::size_t m_bufferSize{ 0U };
 
-	size_t m_bitPosition = 0;
+	std::size_t m_bitPosition{ 0U };
 public:
-	CBitsWriter(uint8_t* buf, const size_t size)
-		: m_buffer(buf)
-		, m_bufferSize(size)
+	CBitsWriter(std::uint8_t* const buf, const std::size_t size)
+		: m_buffer{buf}
+		, m_bufferSize{size}
 	{}
 
-	bool writeBits(size_t numBits, uint64_t value) {
-		if (numBits > 64 || (m_bitPosition + numBits) > m_bufferSize * 8) {
+	[[nodiscard]] bool writeBits(const std::size_t numBits, const std::uint64_t value) {
+	std::size_t remainingBits{ numBits };
+		if ((remainingBits > 64) || ((m_bitPosition + remainingBits) > m_bufferSize * 8)) {
 			return false;
 		}
 
-		auto bytePos = m_bitPosition >> 3;
-		auto bitOffset = 8 - (m_bitPosition & 7);
+		auto bytePos{ m_bitPosition >> 3 };
+		auto bitOffset{ 8 - (m_bitPosition & 7) };
 
-		m_bitPosition += numBits;
+		m_bitPosition += remainingBits;
 
-		for (; numBits > bitOffset; bitOffset = 8) {
-			auto bitMask = (1ull << bitOffset) - 1;
+		for (; remainingBits > bitOffset; bitOffset = 8) {
+			auto bitMask{ (1ull << bitOffset) - 1 };
 			m_buffer[bytePos] &= ~bitMask;
-			m_buffer[bytePos++] |= (value >> (numBits - bitOffset)) & bitMask;
+			m_buffer[bytePos++] |= (value >> (remainingBits - bitOffset)) & bitMask;
 
-			numBits -= bitOffset;
+			remainingBits -= bitOffset;
 		}
-		if (numBits == bitOffset) {
-			auto bitMask = (1ull << bitOffset) - 1;
+		if (remainingBits == bitOffset) {
+			auto bitMask{ (1ull << bitOffset) - 1 };
 			m_buffer[bytePos] &= ~bitMask;
 			m_buffer[bytePos] |= value & bitMask;
 		} else {
-			auto bitMask = (1ull << numBits) - 1;
-			m_buffer[bytePos] &= ~(bitMask << (bitOffset - numBits));
-			m_buffer[bytePos] |= (value & bitMask) << (bitOffset - numBits);
+			auto bitMask{ (1ull << remainingBits) - 1 };
+			m_buffer[bytePos] &= ~(bitMask << (bitOffset - remainingBits));
+			m_buffer[bytePos] |= (value & bitMask) << (bitOffset - remainingBits);
 		}
 
 		return true;

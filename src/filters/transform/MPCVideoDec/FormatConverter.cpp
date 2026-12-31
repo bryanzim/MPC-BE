@@ -19,6 +19,13 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cmath>
+#include <cstdint>
+#include <cstddef>
+
 #include <mpc_defines.h>
 #include <moreuuids.h>
 #include "FormatConverter.h"
@@ -38,13 +45,13 @@ extern "C" {
 #pragma warning(pop)
 
 FrameProps::FrameProps()
-	: avpixfmt(AV_PIX_FMT_NONE)
-	, colorspace(AVCOL_SPC_UNSPECIFIED)
-	, colorrange(AVCOL_RANGE_UNSPECIFIED)
+	: avpixfmt{AV_PIX_FMT_NONE}
+	, colorspace{AVCOL_SPC_UNSPECIFIED}
+	, colorrange{AVCOL_RANGE_UNSPECIFIED}
 {
 }
 
-const OutputFormatDesc s_outputFormats[] = {
+const std::array<OutputFormatDesc, 15U> s_outputFormats{{
 	//name             planeWidth planeHeight  av_pix_fmt          bpp
 	// YUV 8 bit
 	{ VFormat_NV12,      {1,1},   {1,2},   AV_PIX_FMT_NV12,        12 }, // PixFmt_NV12
@@ -69,23 +76,21 @@ const OutputFormatDesc s_outputFormats[] = {
 	// AV_PIX_FMT_YUV444P not equal to AYUV, but is used as an intermediate format.
 	// AV_PIX_FMT_YUV420P16LE not equal to P010, but is used as an intermediate format.
 	// AV_PIX_FMT_YUV422P16LE not equal to P210, but is used as an intermediate format.
-};
+}};
 
 static_assert(std::size(s_outputFormats) == PixFmt_count);
 
-const OutputFormatDesc* GetOutputFormatDesc(const int pixfmt)
-{
-	if (pixfmt < 0 || pixfmt >= PixFmt_count) {
+[[nodiscard]] const OutputFormatDesc* GetOutputFormatDesc(const int pixfmt) {
+	if ((pixfmt < 0) || (pixfmt >= PixFmt_count)) {
 		return nullptr;
 	}
 	return &s_outputFormats[pixfmt];
 }
 
-LPCWSTR GetChromaSubsamplingStr(const AVPixelFormat av_pix_fmt)
-{
-	const AVPixFmtDescriptor* pfdesc = av_pix_fmt_desc_get(av_pix_fmt);
-	if (pfdesc && pfdesc->nb_components >= 3) {
-		unsigned chroma_sub_sample = ((unsigned)pfdesc->log2_chroma_w << 8) + pfdesc->log2_chroma_h;
+[[nodiscard]] LPCWSTR GetChromaSubsamplingStr(const AVPixelFormat av_pix_fmt) {
+	const AVPixFmtDescriptor* const pfdesc{ av_pix_fmt_desc_get(av_pix_fmt) };
+	if (pfdesc && (pfdesc->nb_components >= 3)) {
+		const unsigned chroma_sub_sample{ static_cast<unsigned>((static_cast<unsigned>(pfdesc->log2_chroma_w) << 8) + pfdesc->log2_chroma_h) };
 
 		switch (chroma_sub_sample) {
 		case 0x0000: return L"4:4:4";
@@ -100,53 +105,47 @@ LPCWSTR GetChromaSubsamplingStr(const AVPixelFormat av_pix_fmt)
 	return L"";
 }
 
-static int GetLumaBits(const AVPixFmtDescriptor* avpfdesc)
-{
+[[nodiscard]] static int GetLumaBits(const AVPixFmtDescriptor* const avpfdesc) {
 	return (avpfdesc ? avpfdesc->comp[0].depth : 0);
 }
 
-int GetLumaBits(const AVPixelFormat av_pix_fmt)
-{
-	const AVPixFmtDescriptor* avpfdesc = av_pix_fmt_desc_get(av_pix_fmt);
+[[nodiscard]] int GetLumaBits(const AVPixelFormat av_pix_fmt) {
+	const AVPixFmtDescriptor* const avpfdesc{ av_pix_fmt_desc_get(av_pix_fmt) };
 
 	return GetLumaBits(avpfdesc);
 }
 
-static MPCPixelFormat GetPixFormat(const GUID& subtype)
-{
-	for (int i = 0; i < PixFmt_count; i++) {
+[[nodiscard]] static MPCPixelFormat GetPixFormat(const GUID& subtype) {
+	for (int i{ 0 }; i < PixFmt_count; ++i) {
 		if (*s_outputFormats[i].vdesc.subtype == subtype) {
-			return (MPCPixelFormat)i;
+			return static_cast<MPCPixelFormat>(i);
 		}
 	}
 
 	return PixFmt_None;
 }
 
-static MPCPixelFormat GetPixFormat(const AVPixelFormat av_pix_fmt)
-{
-	for (int i = 0; i < PixFmt_count; i++) {
+[[nodiscard]] static MPCPixelFormat GetPixFormat(const AVPixelFormat av_pix_fmt) {
+	for (int i{ 0 }; i < PixFmt_count; ++i) {
 		if (s_outputFormats[i].av_pix_fmt == av_pix_fmt) {
-			return (MPCPixelFormat)i;
+			return static_cast<MPCPixelFormat>(i);
 		}
 	}
 
 	return PixFmt_None;
 }
 
-static MPCPixelFormat GetPixFormat(const DWORD biCompression)
-{
-	for (int i = 0; i < PixFmt_count; i++) {
+[[nodiscard]] static MPCPixelFormat GetPixFormat(const DWORD biCompression) {
+	for (int i{ 0 }; i < PixFmt_count; ++i) {
 		if (s_outputFormats[i].vdesc.fourcc == biCompression) {
-			return (MPCPixelFormat)i;
+			return static_cast<MPCPixelFormat>(i);
 		}
 	}
 
 	return PixFmt_None;
 }
 
-MPCPixFmtType GetPixFmtType(const AVPixelFormat av_pix_fmt, const AVPixFmtDescriptor* avpfdesc)
-{
+[[nodiscard]] MPCPixFmtType GetPixFmtType(const AVPixelFormat av_pix_fmt, const AVPixFmtDescriptor* const avpfdesc){
 	switch (av_pix_fmt) {
 	case AV_PIX_FMT_YUV420P:
 	case AV_PIX_FMT_YUVJ420P:
@@ -237,10 +236,9 @@ CFormatConverter::~CFormatConverter()
 	Cleanup();
 }
 
-void* CFormatConverter::GetTempBuffer(const size_t size)
-{
+[[nodiscard]] void* CFormatConverter::GetTempBuffer(const std::size_t size) {
 	if (size > m_nTempBufferSize) {
-		void* pTmpBuffer = av_realloc(m_pTempBuffer, size + AV_INPUT_BUFFER_PADDING_SIZE);
+		void* const pTmpBuffer{ av_realloc(m_pTempBuffer, size + AV_INPUT_BUFFER_PADDING_SIZE) };
 		if (pTmpBuffer == nullptr) {
 			return nullptr;
 		}
@@ -250,8 +248,7 @@ void* CFormatConverter::GetTempBuffer(const size_t size)
 	return m_pTempBuffer;
 }
 
-bool CFormatConverter::InitSWSContext()
-{
+[[nodiscard]] bool CFormatConverter::InitSWSContext() {
 	if (m_FProps.avpixfmt == AV_PIX_FMT_NONE) {
 		DLog(L"FormatConverter::InitSWSContext() - incorrect source format");
 		return false;
@@ -261,7 +258,7 @@ bool CFormatConverter::InitSWSContext()
 		return false;
 	}
 
-	auto& outputFormat = s_outputFormats[m_out_pixfmt];
+	auto& outputFormat{ s_outputFormats[m_out_pixfmt] };
 
 	m_pSwsContext = sws_getContext(
 						m_FProps.width,
@@ -285,34 +282,32 @@ bool CFormatConverter::InitSWSContext()
 	return true;
 }
 
-void CFormatConverter::UpdateSWSContext()
-{
-	if (m_pSwsContext && m_FProps.pftype != PFType_RGB && (m_out_pixfmt == PixFmt_RGB32 || m_out_pixfmt == PixFmt_RGB48)) {
+void CFormatConverter::UpdateSWSContext() {
+	if (m_pSwsContext && (m_FProps.pftype != PFType_RGB) && ((m_out_pixfmt == PixFmt_RGB32) || (m_out_pixfmt == PixFmt_RGB48))) {
 		// needed for correct YUV to RGB conversion
 		int *inv_tbl = nullptr, *tbl = nullptr;
 		int srcRange, dstRange, brightness, contrast, saturation;
-		int ret = sws_getColorspaceDetails(m_pSwsContext, &inv_tbl, &srcRange, &tbl, &dstRange, &brightness, &contrast, &saturation);
+		int ret{ static_cast<int>(sws_getColorspaceDetails(m_pSwsContext, &inv_tbl, &srcRange, &tbl, &dstRange, &brightness, &contrast, &saturation)) };
 		if (ret >= 0) {
 			srcRange = (m_FProps.colorrange == AVCOL_RANGE_JPEG) ? 1 : 0;
 			dstRange = m_dstRGBRange;
 
-			inv_tbl = (int*)sws_getCoefficients(m_FProps.colorspace);
-			tbl = (int*)sws_getCoefficients(AVCOL_SPC_RGB);
+			inv_tbl = reinterpret_cast<int*>(const_cast<void*>(static_cast<const void*>(sws_getCoefficients(m_FProps.colorspace))));
+			tbl = reinterpret_cast<int*>(const_cast<void*>(static_cast<const void*>(sws_getCoefficients(AVCOL_SPC_RGB))));
 
 			ret = sws_setColorspaceDetails(m_pSwsContext, inv_tbl, srcRange, tbl, dstRange, brightness, contrast, saturation);
 		}
 	}
 }
 
-void CFormatConverter::SetConvertFunc()
-{
-	if (m_FProps.avpixfmt == AV_PIX_FMT_NONE || m_out_pixfmt == PixFmt_None) {
+void CFormatConverter::SetConvertFunc() {
+	if ((m_FProps.avpixfmt == AV_PIX_FMT_NONE) || (m_out_pixfmt == PixFmt_None)) {
 		m_pConvertFn = nullptr;
 		return;
 	}
 
 #ifdef DEBUG
-	if (auto outputFormat = GetOutputFormatDesc(m_out_pixfmt); outputFormat && m_FProps.avpfdesc) {
+	if (auto outputFormat{ GetOutputFormatDesc(m_out_pixfmt) }; outputFormat && m_FProps.avpfdesc) {
 		DLog(L"CFormatConverter::SetConvertFunc : %hs -> %s", m_FProps.avpfdesc->name, outputFormat->vdesc.name);
 	}
 #endif // DEBUG
@@ -331,7 +326,7 @@ void CFormatConverter::SetConvertFunc()
 			}
 		}
 		else if (m_FProps.pftype == PFType_P01x) {
-			if (m_out_pixfmt == PixFmt_P010 || m_out_pixfmt == PixFmt_P016) {
+			if ((m_out_pixfmt == PixFmt_P010) || (m_out_pixfmt == PixFmt_P016)) {
 				m_pConvertFn = &CFormatConverter::plane_copy_direct_nv12_sse4;
 			}
 			else if (m_out_pixfmt == PixFmt_NV12) {
@@ -339,7 +334,7 @@ void CFormatConverter::SetConvertFunc()
 			}
 		}
 		else if (m_FProps.pftype == PFType_Y21x) {
-			if (m_out_pixfmt == PixFmt_P210 || m_out_pixfmt == PixFmt_P216) {
+			if ((m_out_pixfmt == PixFmt_P210) || (m_out_pixfmt == PixFmt_P216)) {
 				m_pConvertFn = &CFormatConverter::convert_y210_p210_direct_sse4;
 			}
 		}
@@ -351,13 +346,13 @@ void CFormatConverter::SetConvertFunc()
 				//m_pConvertFn = &CFormatConverter::convert_yuy2_yv16_direct_sse4;
 			}
 		}
-		else if (m_FProps.avpixfmt == AV_PIX_FMT_VUYX && m_out_pixfmt == PixFmt_AYUV) {
+		else if ((m_FProps.avpixfmt == AV_PIX_FMT_VUYX) && (m_out_pixfmt == PixFmt_AYUV)) {
 			m_pConvertFn = &CFormatConverter::plane_copy_direct_sse4;
 		}
-		else if (m_FProps.avpixfmt == AV_PIX_FMT_XV30LE && m_out_pixfmt == PixFmt_Y410) {
+		else if ((m_FProps.avpixfmt == AV_PIX_FMT_XV30LE) && (m_out_pixfmt == PixFmt_Y410)) {
 			m_pConvertFn = &CFormatConverter::plane_copy_direct_sse4;
 		}
-		else if (m_FProps.avpixfmt == AV_PIX_FMT_XV36LE && m_out_pixfmt == PixFmt_Y416) {
+		else if ((m_FProps.avpixfmt == AV_PIX_FMT_XV36LE) && (m_out_pixfmt == PixFmt_Y416)) {
 			m_pConvertFn = &CFormatConverter::plane_copy_direct_sse4;
 		}
 	}
@@ -412,9 +407,9 @@ void CFormatConverter::SetConvertFunc()
 			m_pConvertFn = &CFormatConverter::convert_yuv422_yuy2_uyvy_dither_le;
 			m_RequiredAlignment = 16; // 8 pixel alignment
 		}
-		else if (m_FProps.pftype == PFType_YUV420
-			|| (m_FProps.pftype == PFType_YUV420Px && m_FProps.lumabits <= 14)
-			|| m_FProps.pftype == PFType_NV12) {
+		else if ((m_FProps.pftype == PFType_YUV420)
+			|| ((m_FProps.pftype == PFType_YUV420Px) && (m_FProps.lumabits <= 14))
+			|| (m_FProps.pftype == PFType_NV12)) {
 			m_pConvertFn = &CFormatConverter::convert_yuv420_yuy2;
 			m_RequiredAlignment = 16; // 8 pixel alignment
 		}
@@ -465,7 +460,7 @@ void CFormatConverter::SetConvertFunc()
 		break;
 	case PixFmt_P210:
 	case PixFmt_P216:
-		if (m_FProps.pftype == PFType_Y21x && CPUInfo::HaveSSE4()) {
+		if ((m_FProps.pftype == PFType_Y21x) && CPUInfo::HaveSSE4()) {
 			m_pConvertFn = &CFormatConverter::convert_y210_p210_sse4;
 			m_RequiredAlignment = 16; // 4 pixel alignment
 		}
@@ -478,7 +473,7 @@ void CFormatConverter::SetConvertFunc()
 			m_pConvertFn = &CFormatConverter::plane_copy_sse2;
 			m_RequiredAlignment = 0;
 		}
-		else if (m_FProps.pftype == PFType_YUV444Px && m_FProps.lumabits <= 10) {
+		else if ((m_FProps.pftype == PFType_YUV444Px) && (m_FProps.lumabits <= 10)) {
 			m_pConvertFn = &CFormatConverter::convert_yuv444_y410;
 		}
 		break;
@@ -515,11 +510,10 @@ void CFormatConverter::SetConvertFunc()
 	DLog("CFormatConverter::SetConvertFunc : swscale has been selected");
 }
 
-void CFormatConverter::UpdateInput(const AVFrame* pFrame)
-{
-	if (m_FProps.avpixfmt != (AVPixelFormat)pFrame->format || pFrame->width != m_FProps.width || pFrame->height != m_FProps.height) {
+void CFormatConverter::UpdateInput(const AVFrame* const pFrame) {
+	if ((m_FProps.avpixfmt != static_cast<AVPixelFormat>(pFrame->format)) || (pFrame->width != m_FProps.width) || (pFrame->height != m_FProps.height)) {
 		// update the basic properties
-		m_FProps.avpixfmt = (AVPixelFormat)pFrame->format;
+		m_FProps.avpixfmt = static_cast<AVPixelFormat>(pFrame->format);
 		m_FProps.width = pFrame->width;
 		m_FProps.height = pFrame->height;
 
@@ -538,9 +532,8 @@ void CFormatConverter::UpdateInput(const AVFrame* pFrame)
 	}
 }
 
-void CFormatConverter::UpdateOutput(const GUID& subtype, const BITMAPINFOHEADER* pBIH)
-{
-	MPCPixelFormat out_pixfmt = GetPixFormat(subtype);
+void CFormatConverter::UpdateOutput(const GUID& subtype, const BITMAPINFOHEADER* const pBIH) {
+	const MPCPixelFormat out_pixfmt{ GetPixFormat(subtype) };
 	if (out_pixfmt != m_out_pixfmt) {
 		m_out_pixfmt = out_pixfmt;
 		Cleanup();
@@ -550,14 +543,14 @@ void CFormatConverter::UpdateOutput(const GUID& subtype, const BITMAPINFOHEADER*
 		SetConvertFunc();
 	}
 
-	auto outputFormat = GetOutputFormatDesc(m_out_pixfmt);
+	const auto outputFormat{ GetOutputFormatDesc(m_out_pixfmt) };
 	if (outputFormat) {
-		const unsigned widthBytes = pBIH->biWidth * outputFormat->vdesc.packsize;
-		const unsigned height     = abs(pBIH->biHeight);
+		const unsigned widthBytes{ static_cast<unsigned>(pBIH->biWidth * outputFormat->vdesc.packsize) };
+		const unsigned height{ static_cast<unsigned>(std::abs(pBIH->biHeight)) };
 
-		for (size_t i = 0; i < 4; i++) {
-			auto& planeWidth  = outputFormat->planeWidth[i];
-			auto& planeHeight = outputFormat->planeHeight[i];
+		for (std::size_t i{ 0U }; i < 4; ++i) {
+			auto& planeWidth{ outputFormat->planeWidth[i] };
+			auto& planeHeight{ outputFormat->planeHeight[i] };
 
 			m_dstStrides[i] = (planeWidth) ? widthBytes / planeWidth : 0;
 			m_dstHeights[i] = (planeHeight) ? height / planeHeight : 0;
@@ -568,53 +561,52 @@ void CFormatConverter::UpdateOutput(const GUID& subtype, const BITMAPINFOHEADER*
 		std::fill(std::begin(m_dstHeights), std::end(m_dstHeights), 0);
 	}
 
-	m_dstBottomUp = (pBIH->biCompression == BI_RGB && pBIH->biHeight > 0);
+	m_dstBottomUp = ((pBIH->biCompression == BI_RGB) && (pBIH->biHeight > 0));
 }
 
-void CFormatConverter::SetOptions(const int rgblevels)
-{
+void CFormatConverter::SetOptions(const int rgblevels) {
 	m_dstRGBRange = (rgblevels == 1) ? 0 : 1;
 
 	UpdateSWSContext();
 }
 
-bool CFormatConverter::Converting(BYTE* dst, const AVFrame* pFrame)
-{
+[[nodiscard]] bool CFormatConverter::Converting(BYTE* const dst, const AVFrame* const pFrame){
 	UpdateInput(pFrame);
 
-	ptrdiff_t srcStride[4];
-	for (int i = 0; i < 4; i++) {
+	std::array<std::ptrdiff_t, 4U> srcStride{};
+	for (int i{ 0 }; i < 4; ++i) {
 		srcStride[i] = pFrame->linesize[i];
 	}
 
-	const uint8_t* srcData[4];
-	for (int i = 0; i < 4; i++) {
+	std::array<std::uint8_t*, 4U> srcData{};
+	for (int i{ 0 }; i < 4; ++i) {
 		srcData[i] = pFrame->data[i];
 	}
 
-	return Converting(dst, srcData, srcStride);
+	return Converting(dst, srcData.data(), srcStride.data());
 }
 
-bool CFormatConverter::Converting(BYTE* dst, const uint8_t* (&srcData)[4], const ptrdiff_t(&srcStride)[4])
+bool CFormatConverter::Converting(BYTE* const dst, const std::uint8_t* const srcData[4], const std::ptrdiff_t srcStride[4])
 {
 	if (!m_pConvertFn) {
 		return false;
 	}
 
-	auto& outputFormat = s_outputFormats[m_out_pixfmt];
+	auto& outputFormat{ s_outputFormats[m_out_pixfmt] };
 
-	ptrdiff_t dstStrideArray[4] = {};
-	uint8_t* out;
+	std::array<std::ptrdiff_t, 4U> dstStrideArray{};
+	std::uint8_t* out;
+	BYTE* dstPtr{ dst };
 
-	if (m_RequiredAlignment && FFALIGN(m_dstStrides[0], m_RequiredAlignment) != m_dstStrides[0] || ((uintptr_t)dst % 16u)) {
-		size_t requiredSize = 0;
+	if ((m_RequiredAlignment && (FFALIGN(m_dstStrides[0], m_RequiredAlignment) != m_dstStrides[0])) || (reinterpret_cast<std::uintptr_t>(dst) % 16u)) {
+		std::size_t requiredSize{ 0U };
 
-		for (size_t i = 0; i < 4; i++) {
+		for (std::size_t i{ 0U }; i < 4; ++i) {
 			dstStrideArray[i] = FFALIGN(m_dstStrides[i], m_RequiredAlignment);
 			requiredSize += dstStrideArray[i] * m_dstHeights[i];
 		}
 
-		uint8_t* pTmpBuffer = (uint8_t*)GetTempBuffer(requiredSize);
+		std::uint8_t* const pTmpBuffer{ reinterpret_cast<std::uint8_t*>(const_cast<void*>(static_cast<const void*>(GetTempBuffer(requiredSize)))) };
 		if (pTmpBuffer == nullptr) {
 			return false;
 		}
@@ -628,25 +620,25 @@ bool CFormatConverter::Converting(BYTE* dst, const uint8_t* (&srcData)[4], const
 		dstStrideArray[3] = m_dstStrides[3];
 	}
 
-	uint8_t* dstArray[4];
+	std::array<std::uint8_t*, 4U> dstArray{};
 	dstArray[0] = out;
 	dstArray[1] = dstArray[0] + dstStrideArray[0] * m_dstHeights[0];
 	dstArray[2] = dstArray[1] + dstStrideArray[1] * m_dstHeights[1];
 	dstArray[3] = dstArray[2] + dstStrideArray[2] * m_dstHeights[2];
 
-	(this->*m_pConvertFn)(srcData, srcStride, dstArray, m_FProps.width, m_FProps.height, dstStrideArray);
+	(this->*m_pConvertFn)(srcData, srcStride, dstArray.data(), m_FProps.width, m_FProps.height, dstStrideArray.data());
 
 	if (out != dst) {
-		for (int i = 0; i < outputFormat.vdesc.planes; ++i) {
-			auto& planeHeight = m_dstHeights[i];
-			auto& outStride = dstStrideArray[i];
-			auto& dstStride = m_dstStrides[i];
-			const size_t linesize = std::min<size_t>(outStride, dstStride);
+		for (int i{ 0 }; i < outputFormat.vdesc.planes; ++i) {
+			auto& planeHeight{ m_dstHeights[i] };
+			auto& outStride{ dstStrideArray[i] };
+			auto& dstStride{ m_dstStrides[i] };
+			const std::size_t linesize{ static_cast<std::size_t>(std::min<std::size_t>(outStride, dstStride)) };
 
-			for (unsigned line = 0; line < planeHeight; ++line) {
-				memcpy(dst, out, linesize);
+			for (unsigned line{ 0U }; line < planeHeight; ++line) {
+				std::memcpy(dstPtr, out, linesize);
 				out += outStride;
-				dst += dstStride;
+				dstPtr += dstStride;
 			}
  		}
 	}
@@ -654,8 +646,7 @@ bool CFormatConverter::Converting(BYTE* dst, const uint8_t* (&srcData)[4], const
 	return true;
 }
 
-void CFormatConverter::Cleanup()
-{
+void CFormatConverter::Cleanup() {
 	if (m_pSwsContext) {
 		sws_freeContext(m_pSwsContext);
 		m_pSwsContext = nullptr;
@@ -665,14 +656,13 @@ void CFormatConverter::Cleanup()
 	m_nTempBufferSize = 0;
 
 	if (m_rgbCoeffs) {
-		_aligned_free(m_rgbCoeffs);
+		::_aligned_free(m_rgbCoeffs);
 		m_rgbCoeffs = nullptr;
 	}
 
 	m_pConvertFn = nullptr;
 }
 
-void CFormatConverter::Clear()
-{
-	m_FProps = {};
+void CFormatConverter::Clear() {
+	m_FProps = std::remove_reference_t<decltype(m_FProps)>{};
 }

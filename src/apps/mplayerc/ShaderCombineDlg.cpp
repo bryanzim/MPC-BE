@@ -26,9 +26,9 @@
 
 // CShaderCombineDlg dialog
 
-CShaderCombineDlg::CShaderCombineDlg(CWnd* pParent, const bool bD3D11)
-	: CCmdUIDialog(CShaderCombineDlg::IDD, pParent)
-	, m_bEnableD3D11(bD3D11)
+CShaderCombineDlg::CShaderCombineDlg(CWnd* const pParent, const bool bD3D11)
+	: CCmdUIDialog{CShaderCombineDlg::IDD, pParent}
+	, m_bEnableD3D11{bD3D11}
 {
 	AfxGetMyApp()->GetAppSavePath(m_AppSavePath);
 }
@@ -37,8 +37,7 @@ CShaderCombineDlg::~CShaderCombineDlg()
 {
 }
 
-void CShaderCombineDlg::DoDataExchange(CDataExchange* pDX)
-{
+void CShaderCombineDlg::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 
 	DDX_Control(pDX, IDC_COMBO2, m_cbDXNum);
@@ -68,17 +67,16 @@ END_MESSAGE_MAP()
 
 // CShaderCombineDlg message handlers
 
-BOOL CShaderCombineDlg::OnInitDialog()
-{
+[[nodiscard]] BOOL CShaderCombineDlg::OnInitDialog() {
 	__super::OnInitDialog();
 
 	//AddAnchor(IDOK, TOP_RIGHT);
 	//AddAnchor(IDCANCEL, TOP_RIGHT);
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	// remember the initial state
-	auto pFrame = AfxGetMainFrame();
+	const auto pFrame{ AfxGetMainFrame() };
 	m_oldcheck1 = pFrame->m_bToggleShader;
 	m_oldcheck2 = pFrame->m_bToggleShaderScreenSpace;
 	m_oldlabels1    = s.ShaderList;
@@ -94,7 +92,7 @@ BOOL CShaderCombineDlg::OnInitDialog()
 	m_cbDXNum.AddString(L"DX9");
 	m_cbDXNum.AddString(L"DX11");
 
-	if (s.m_VRSettings.iVideoRenderer == VIDRNDT_MPCVR && IsWindows8OrGreater()) {
+	if ((s.m_VRSettings.iVideoRenderer == VIDRNDT_MPCVR) && IsWindows8OrGreater()) {
 		m_cbDXNum.SetCurSel(1);
 	}
 	else {
@@ -109,15 +107,13 @@ BOOL CShaderCombineDlg::OnInitDialog()
 	return TRUE;
 }
 
-void CShaderCombineDlg::OnOK()
-{
+void CShaderCombineDlg::OnOK() {
 	__super::OnOK();
 }
 
-void CShaderCombineDlg::OnCancel()
-{
-	auto pFrame = AfxGetMainFrame();
-	CAppSettings& s = AfxGetAppSettings();
+void CShaderCombineDlg::OnCancel() {
+	const auto pFrame{ AfxGetMainFrame() };
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	s.ShaderList = m_oldlabels1;
 	pFrame->EnableShaders1(m_oldcheck1);
@@ -129,18 +125,17 @@ void CShaderCombineDlg::OnCancel()
 	__super::OnCancel();
 }
 
-void CShaderCombineDlg::OnSelChangeDXNum()
-{
-	const int iSel = m_cbDXNum.GetCurSel();
+void CShaderCombineDlg::OnSelChangeDXNum() {
+	const int iSel{ static_cast<int>(m_cbDXNum.GetCurSel()) };
 	if (iSel == m_iLastSel) {
 		return;
 	}
 
 	m_iLastSel = iSel;
 	m_bD3D11 = (iSel == 1);
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
-	CString path(m_AppSavePath);
+	CString path{m_AppSavePath};
 	m_cbShaders.ResetContent();
 	m_cbList1.ResetContent();
 	m_cbList2.ResetContent();
@@ -176,14 +171,14 @@ void CShaderCombineDlg::OnSelChangeDXNum()
 
 	if (::PathFileExistsW(path)) {
 		WIN32_FIND_DATAW wfd;
-		HANDLE hFile = FindFirstFileW(path + L"*.hlsl", &wfd);
+		const HANDLE hFile{ ::FindFirstFileW(path + L"*.hlsl", &wfd) };
 		if (hFile != INVALID_HANDLE_VALUE) {
 			do {
-				CString filename(wfd.cFileName);
+				CString filename{wfd.cFileName};
 				filename.Truncate(filename.GetLength() - 5);
 				m_cbShaders.AddString(filename);
-			} while (FindNextFileW(hFile, &wfd));
-			FindClose(hFile);
+			} while (::FindNextFileW(hFile, &wfd));
+			::FindClose(hFile);
 		}
 
 		if (m_cbShaders.GetCount()) {
@@ -193,22 +188,19 @@ void CShaderCombineDlg::OnSelChangeDXNum()
 	}
 }
 
-void CShaderCombineDlg::OnUpdateCheck1()
-{
+void CShaderCombineDlg::OnUpdateCheck1() {
 	UpdateData();
 
 	AfxGetMainFrame()->EnableShaders1(!!m_chEnable1.GetCheck());
 }
 
-void CShaderCombineDlg::OnUpdateCheck2()
-{
+void CShaderCombineDlg::OnUpdateCheck2() {
 	UpdateData();
 
 	AfxGetMainFrame()->EnableShaders2(!!m_chEnable2.GetCheck());
 }
 
-void CShaderCombineDlg::OnSetFocusList1()
-{
+void CShaderCombineDlg::OnSetFocusList1() {
 	m_cbList2.SetCurSel(-1);
 
 	if (m_cbList1.GetCurSel() < 0) {
@@ -216,8 +208,7 @@ void CShaderCombineDlg::OnSetFocusList1()
 	}
 }
 
-void CShaderCombineDlg::OnSetFocusList2()
-{
+void CShaderCombineDlg::OnSetFocusList2() {
 	m_cbList1.SetCurSel(-1);
 
 	if (m_cbList2.GetCurSel() < 0) {
@@ -225,9 +216,8 @@ void CShaderCombineDlg::OnSetFocusList2()
 	}
 }
 
-void CShaderCombineDlg::OnBnClickedAdd()
-{
-	int i = m_cbShaders.GetCurSel();
+void CShaderCombineDlg::OnBnClickedAdd() {
+	int i{ static_cast<int>(m_cbShaders.GetCurSel()) };
 
 	if (i < 0) {
 		return;
@@ -253,15 +243,14 @@ void CShaderCombineDlg::OnBnClickedAdd()
 	}
 }
 
-void CShaderCombineDlg::OnBnClickedDel()
-{
-	int i = m_cbList1.GetCurSel();
+void CShaderCombineDlg::OnBnClickedDel() {
+	int i{ static_cast<int>(m_cbList1.GetCurSel()) };
 
-	if (i >= 0 && i < m_cbList1.GetCount()-1) {
+	if ((i >= 0) && (i < m_cbList1.GetCount()-1)) {
 		m_cbList1.DeleteString(i);
 
-		if (i == m_cbList1.GetCount()-1 && i > 0) {
-			i--;
+		if ((i == m_cbList1.GetCount()-1) && (i > 0)) {
+			--i;
 		}
 
 		m_cbList1.SetCurSel(i);
@@ -272,11 +261,11 @@ void CShaderCombineDlg::OnBnClickedDel()
 
 	i = m_cbList2.GetCurSel();
 
-	if (i >= 0 && i < m_cbList2.GetCount()-1) {
+	if ((i >= 0) && (i < m_cbList2.GetCount()-1)) {
 		m_cbList2.DeleteString(i);
 
-		if (i == m_cbList2.GetCount()-1 && i > 0) {
-			i--;
+		if ((i == m_cbList2.GetCount()-1) && (i > 0)) {
+			--i;
 		}
 
 		m_cbList2.SetCurSel(i);
@@ -286,15 +275,14 @@ void CShaderCombineDlg::OnBnClickedDel()
 	}
 }
 
-void CShaderCombineDlg::OnBnClickedUp()
-{
-	int i = m_cbList1.GetCurSel();
+void CShaderCombineDlg::OnBnClickedUp() {
+	int i{ static_cast<int>(m_cbList1.GetCurSel()) };
 
-	if (i >= 1 && i < m_cbList1.GetCount()-1) {
+	if ((i >= 1) && (i < m_cbList1.GetCount()-1)) {
 		CString label;
 		m_cbList1.GetText(i, label);
 		m_cbList1.DeleteString(i);
-		i--;
+		--i;
 		m_cbList1.InsertString(i, label);
 		m_cbList1.SetCurSel(i);
 
@@ -304,11 +292,11 @@ void CShaderCombineDlg::OnBnClickedUp()
 
 	i = m_cbList2.GetCurSel();
 
-	if (i >= 1 && i < m_cbList2.GetCount()-1) {
+	if ((i >= 1) && (i < m_cbList2.GetCount()-1)) {
 		CString label;
 		m_cbList2.GetText(i, label);
 		m_cbList2.DeleteString(i);
-		i--;
+		--i;
 		m_cbList2.InsertString(i, label);
 		m_cbList2.SetCurSel(i);
 
@@ -317,15 +305,14 @@ void CShaderCombineDlg::OnBnClickedUp()
 	}
 }
 
-void CShaderCombineDlg::OnBnClickedDown()
-{
-	int i = m_cbList1.GetCurSel();
+void CShaderCombineDlg::OnBnClickedDown() {
+	int i{ static_cast<int>(m_cbList1.GetCurSel()) };
 
-	if (i >= 0 && i < m_cbList1.GetCount()-2) {
+	if ((i >= 0) && (i < m_cbList1.GetCount()-2)) {
 		CString label;
 		m_cbList1.GetText(i, label);
 		m_cbList1.DeleteString(i);
-		i++;
+		++i;
 		m_cbList1.InsertString(i, label);
 		m_cbList1.SetCurSel(i);
 
@@ -335,11 +322,11 @@ void CShaderCombineDlg::OnBnClickedDown()
 
 	i = m_cbList2.GetCurSel();
 
-	if (i >= 0 && i < m_cbList2.GetCount()-2) {
+	if ((i >= 0) && (i < m_cbList2.GetCount()-2)) {
 		CString label;
 		m_cbList2.GetText(i, label);
 		m_cbList2.DeleteString(i);
-		i++;
+		++i;
 		m_cbList2.InsertString(i, label);
 		m_cbList2.SetCurSel(i);
 
@@ -350,15 +337,14 @@ void CShaderCombineDlg::OnBnClickedDown()
 
 // Update shaders
 
-void CShaderCombineDlg::UpdateShaders(unsigned type)
-{
-	auto pFrame = AfxGetMainFrame();
-	CAppSettings& s = AfxGetAppSettings();
+void CShaderCombineDlg::UpdateShaders(const unsigned type) {
+	const auto pFrame{ AfxGetMainFrame() };
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	if (type & SHADER1) {
 		s.ShaderList.clear();
 
-		for (int i = 0, j = m_cbList1.GetCount()-1; i < j; i++) {
+		for (int i{ 0 }, j{ m_cbList1.GetCount()-1 }; i < j; ++i) {
 			CString label;
 			m_cbList1.GetText(i, label);
 			s.ShaderList.emplace_back(label);
@@ -370,7 +356,7 @@ void CShaderCombineDlg::UpdateShaders(unsigned type)
 	if (type & SHADER2) {
 		s.ShaderListScreenSpace.clear();
 
-		for (int m = 0, n = m_cbList2.GetCount()-1; m < n; m++) {
+		for (int m{ 0 }, n{ m_cbList2.GetCount()-1 }; m < n; ++m) {
 			CString label;
 			m_cbList2.GetText(m, label);
 			s.ShaderListScreenSpace.emplace_back(label);
@@ -382,7 +368,7 @@ void CShaderCombineDlg::UpdateShaders(unsigned type)
 	if (type & SHADER11_2) {
 		s.Shaders11PostScale.clear();
 
-		for (int m = 0, n = m_cbList2.GetCount() - 1; m < n; m++) {
+		for (int m{ 0 }, n{ m_cbList2.GetCount() - 1 }; m < n; ++m) {
 			CString label;
 			m_cbList2.GetText(m, label);
 			s.Shaders11PostScale.emplace_back(label);

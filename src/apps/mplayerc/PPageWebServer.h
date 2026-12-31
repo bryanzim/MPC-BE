@@ -33,33 +33,33 @@ class CPPageWebServer : public CPPageBase
 	DECLARE_DYNAMIC(CPPageWebServer)
 
 private:
-	CString GetCurWebRoot();
-	bool PickDir(CString& dir);
+	[[nodiscard]] CString GetCurWebRoot() const;
+	[[nodiscard]] bool PickDir(CString& dir);
 
 public:
-	CPPageWebServer();
+	explicit CPPageWebServer();
 	virtual ~CPPageWebServer();
 
 	enum { IDD = IDD_PPAGEWEBSERVER };
-	BOOL m_fEnableWebServer = FALSE;
-	int m_nWebServerPort    = APP_WEBSRVPORT_DEF;
-	int m_nWebServerQuality = APP_WEBSRVQUALITY_DEF;
+	BOOL m_fEnableWebServer{ static_cast<BOOL>(FALSE) };
+	int m_nWebServerPort{ static_cast<int>(APP_WEBSRVPORT_DEF) };
+	int m_nWebServerQuality{ static_cast<int>(APP_WEBSRVQUALITY_DEF) };
 	CSpinButtonCtrl m_nWebServerQualityCtrl;
-	CStaticLink m_launch    = L"http://localhost:13579/";
-	BOOL m_fWebServerPrintDebugInfo = FALSE;
-	BOOL m_fWebServerUseCompression = FALSE;
-	BOOL m_fWebServerLocalhostOnly  = FALSE;
-	BOOL m_bWebUIEnablePreview      = FALSE;
-	BOOL m_fWebRoot                 = FALSE;
+	CStaticLink m_launch{ L"http://localhost:13579/" };
+	BOOL m_fWebServerPrintDebugInfo{ static_cast<BOOL>(FALSE) };
+	BOOL m_fWebServerUseCompression{ static_cast<BOOL>(FALSE) };
+	BOOL m_fWebServerLocalhostOnly{ static_cast<BOOL>(FALSE) };
+	BOOL m_bWebUIEnablePreview{ static_cast<BOOL>(FALSE) };
+	BOOL m_fWebRoot{ static_cast<BOOL>(FALSE) };
 	CString m_WebRoot;
 	CString m_WebServerCGI;
 	CString m_WebDefIndex;
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL OnInitDialog();
-	virtual BOOL OnApply();
-	virtual BOOL PreTranslateMessage(MSG* pMsg);
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL OnInitDialog();
+	[[nodiscard]] virtual BOOL OnApply();
+	[[nodiscard]] virtual BOOL PreTranslateMessage(MSG* const pMsg);
 
 	DECLARE_MESSAGE_MAP()
 
@@ -67,6 +67,6 @@ public:
 	afx_msg void OnEnChangeEdit1();
 	afx_msg void OnBnClickedButton1();
 	afx_msg void OnBnClickedButton2();
-	afx_msg void OnUpdateButton2(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateButton2(CCmdUI* const pCmdUI);
 	afx_msg void OnKillFocusEdit1();
 };

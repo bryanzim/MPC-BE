@@ -20,6 +20,8 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
 #include "MainFrm.h"
 #include "DSUtil/FileHandle.h"
 #include "WicUtils.h"
@@ -29,19 +31,18 @@
 
 IMPLEMENT_DYNAMIC(CVolumeCtrl, CSliderCtrl)
 
-CVolumeCtrl::CVolumeCtrl(bool bSelfDrawn/* = true*/)
-	: m_bSelfDrawn(bSelfDrawn)
+CVolumeCtrl::CVolumeCtrl(const bool bSelfDrawn/* = true*/)
+	: m_bSelfDrawn{bSelfDrawn}
 {
 }
 
-bool CVolumeCtrl::Create(CWnd* pParentWnd)
-{
-	VERIFY(CSliderCtrl::Create(WS_CHILD | WS_VISIBLE | TBS_NOTICKS | TBS_HORZ | TBS_TOOLTIPS, CRect(), pParentWnd, IDC_SLIDER1));
+[[nodiscard]] bool CVolumeCtrl::Create(CWnd* const pParentWnd){
+	VERIFY(CSliderCtrl::Create(WS_CHILD | WS_VISIBLE | TBS_NOTICKS | TBS_HORZ | TBS_TOOLTIPS, CRect{}, pParentWnd, IDC_SLIDER1));
 
-	const auto& s = AfxGetAppSettings();
+	const auto& s{ AfxGetAppSettings() };
 
 	CComPtr<IWICBitmap> pBitmap;
-	HRESULT hr = WicLoadImage(&pBitmap, false, (GetProgramDir() + L"background.png").GetString());
+	HRESULT hr{ static_cast<HRESULT>(WicLoadImage(&pBitmap, false, (GetProgramDir() + L"background.png").GetString())) };
 	if (SUCCEEDED(hr)) {
 		m_BackGroundGradient.Create(pBitmap);
 	}
@@ -58,7 +59,7 @@ bool CVolumeCtrl::Create(CWnd* pParentWnd)
 	SetPageSize(s.nVolumeStep);
 	SetLineSize(0);
 
-	m_nUseDarkTheme = (int)s.bUseDarkTheme + 1;
+	m_nUseDarkTheme = static_cast<int>(s.bUseDarkTheme) + 1;
 
 	m_nThemeBrightness = s.nThemeBrightness;
 	m_nThemeRed        = s.nThemeRed;
@@ -68,28 +69,25 @@ bool CVolumeCtrl::Create(CWnd* pParentWnd)
 	m_clrFaceABGR    = s.clrFaceABGR;
 	m_clrOutlineABGR = s.clrOutlineABGR;
 
-	m_toolTipHandle = (HWND)SendMessageW(TBM_GETTOOLTIPS);
+	m_toolTipHandle = reinterpret_cast<HWND>(SendMessageW(TBM_GETTOOLTIPS));
 
 	return TRUE;
 }
 
-void CVolumeCtrl::SetPosInternal(int pos)
-{
+void CVolumeCtrl::SetPosInternal(const int pos) {
 	m_bRedraw = true;
 
 	SetPos(pos);
 
-	GetParent()->PostMessageW(WM_HSCROLL, MAKEWPARAM((short)pos, SB_THUMBPOSITION), (LPARAM)m_hWnd);
+	GetParent()->PostMessageW(WM_HSCROLL, MAKEWPARAM(static_cast<short>(pos), SB_THUMBPOSITION), reinterpret_cast<LPARAM>(m_hWnd));
 }
 
-void CVolumeCtrl::IncreaseVolume()
-{
+void CVolumeCtrl::IncreaseVolume() {
 	// align volume up to step. recommend using steps 1, 2, 5 and 10
 	SetPosInternal(IncreaseByGrid(GetPos(), GetPageSize()));
 }
 
-void CVolumeCtrl::DecreaseVolume()
-{
+void CVolumeCtrl::DecreaseVolume() {
 	// align volume down to step. recommend using steps 1, 2, 5 and 10
 	SetPosInternal(DecreaseByGrid(GetPos(), GetPageSize()));
 }
@@ -109,32 +107,30 @@ END_MESSAGE_MAP()
 
 // CVolumeCtrl message handlers
 
-BOOL CVolumeCtrl::OnEraseBkgnd(CDC* pDC)
-{
+[[nodiscard]] BOOL CVolumeCtrl::OnEraseBkgnd([[maybe_unused]] CDC* const pDC) {
 	return TRUE;
 }
 
-void CVolumeCtrl::OnNMCustomdraw(NMHDR* pNMHDR, LRESULT* pResult)
-{
-	LPNMCUSTOMDRAW pNMCD = reinterpret_cast<LPNMCUSTOMDRAW>(pNMHDR);
-	LRESULT lr = CDRF_DODEFAULT;
-	const auto& s = AfxGetAppSettings();
+void CVolumeCtrl::OnNMCustomdraw(NMHDR* const pNMHDR, LRESULT* const pResult){
+	LPNMCUSTOMDRAW pNMCD{ reinterpret_cast<LPNMCUSTOMDRAW>(pNMHDR) };
+	LRESULT lr{ CDRF_DODEFAULT };
+	const auto& s{ AfxGetAppSettings() };
 
 	int R, G, B, R2, G2, B2;
 
-	GRADIENT_RECT gr = {0, 1};
+	GRADIENT_RECT gr {0, 1};
 
 	if (m_bSelfDrawn) {
 		switch (pNMCD->dwDrawStage) {
 			case CDDS_PREPAINT:
-				if (s.bUseDarkTheme && (m_bmUnderCtrl.GetSafeHandle() == nullptr
-						|| m_nUseDarkTheme == 1
-						|| m_nThemeBrightness != s.nThemeBrightness
-						|| m_nThemeRed != s.nThemeRed
-						|| m_nThemeGreen != s.nThemeGreen
-						|| m_nThemeBlue != s.nThemeBlue
-						|| m_clrFaceABGR != s.clrFaceABGR
-						|| m_clrOutlineABGR != s.clrOutlineABGR)) {
+				if (s.bUseDarkTheme && ((m_bmUnderCtrl.GetSafeHandle() == nullptr)
+						|| (m_nUseDarkTheme == 1)
+						|| (m_nThemeBrightness != s.nThemeBrightness)
+						|| (m_nThemeRed != s.nThemeRed)
+						|| (m_nThemeGreen != s.nThemeGreen)
+						|| (m_nThemeBlue != s.nThemeBlue)
+						|| (m_clrFaceABGR != s.clrFaceABGR)
+						|| (m_clrOutlineABGR != s.clrOutlineABGR))) {
 					CDC dc;
 					dc.Attach(pNMCD->hdc);
 
@@ -148,11 +144,11 @@ void CVolumeCtrl::OnNMCustomdraw(NMHDR* pNMHDR, LRESULT* pResult)
 					} else {
 						ThemeRGB(50, 55, 60, R, G, B);
 						ThemeRGB(20, 25, 30, R2, G2, B2);
-						TRIVERTEX tv[2] = {
+						std::array<TRIVERTEX, 2U> tv{{
 							{ r.left, r.top, R * 256, G * 256, B * 256, 255 * 256 },
 							{ r.Width(), r.Height(), R2 * 256, G2 * 256, B2 * 256, 255 * 256 },
-						};
-						dc.GradientFill(tv, 2, &gr, 1, GRADIENT_FILL_RECT_V);
+						}};
+						dc.GradientFill(tv.data(), 2, &gr, 1, GRADIENT_FILL_RECT_V);
 					}
 
 					CDC memdc;
@@ -166,7 +162,7 @@ void CVolumeCtrl::OnNMCustomdraw(NMHDR* pNMHDR, LRESULT* pResult)
 					CBitmap *bmOld = memdc.SelectObject(&m_bmUnderCtrl);
 
 					if (m_nUseDarkTheme == 1) {
-						m_nUseDarkTheme++;
+						++m_nUseDarkTheme;
 					}
 
 					memdc.BitBlt(r.left, r.top, r.Width(), r.Height(), &dc, r.left, r.top, SRCCOPY);
@@ -187,27 +183,27 @@ void CVolumeCtrl::OnNMCustomdraw(NMHDR* pNMHDR, LRESULT* pResult)
 
 			case CDDS_ITEMPREPAINT:
 			case CDDS_POSTPAINT:
-				if (s.bUseDarkTheme && m_bmUnderCtrl.GetSafeHandle() != nullptr) {
+				if (s.bUseDarkTheme && (m_bmUnderCtrl.GetSafeHandle() != nullptr)) {
 					CDC dc;
 					dc.Attach(pNMCD->hdc);
 
 					CDC imageDC;
 					imageDC.CreateCompatibleDC(&dc);
-					CBitmap* pOldBitmap = nullptr;
+					CBitmap* pOldBitmap{ nullptr };
 
 					CRect rc;
 					GetClientRect(&rc);
 					InvalidateRect(&rc);
-					const CSize sz = rc.Size();
+					const CSize sz{ rc.Size() };
 
 					if (m_bRedraw
-							|| m_nThemeBrightness != s.nThemeBrightness
-							|| m_nThemeRed != s.nThemeRed
-							|| m_nThemeGreen != s.nThemeGreen
-							|| m_nThemeBlue != s.nThemeBlue
-							|| m_clrFaceABGR != s.clrFaceABGR
-							|| m_clrOutlineABGR != s.clrOutlineABGR
-							|| m_bMute != s.fMute) {
+							|| (m_nThemeBrightness != s.nThemeBrightness)
+							|| (m_nThemeRed != s.nThemeRed)
+							|| (m_nThemeGreen != s.nThemeGreen)
+							|| (m_nThemeBlue != s.nThemeBlue)
+							|| (m_clrFaceABGR != s.clrFaceABGR)
+							|| (m_clrOutlineABGR != s.clrOutlineABGR)
+							|| (m_bMute != s.fMute)) {
 						m_bRedraw = false;
 
 						m_nThemeBrightness = s.nThemeBrightness;
@@ -226,49 +222,49 @@ void CVolumeCtrl::OnNMCustomdraw(NMHDR* pNMHDR, LRESULT* pResult)
 						pOldBitmap = imageDC.SelectObject(&m_cashedBitmap);
 
 						if (m_nUseDarkTheme == 0) {
-							m_nUseDarkTheme++;
+							++m_nUseDarkTheme;
 						}
 
-						const COLORREF p1 = s.clrOutlineABGR, p2 = s.clrFaceABGR;
-						int nVolume = GetPos();
+						const COLORREF p1{ s.clrOutlineABGR }, p2{ s.clrFaceABGR };
+						int nVolume{ static_cast<int>(GetPos()) };
 
 						if (nVolume <= GetPageSize()) {
 							nVolume = 0;
 						}
 
-						const CRect DeflateRect(4, 2 + 1, 9, 6 + 5);
+						const CRect DeflateRect{4, 2 + 1, 9, 6 + 5};
 
-						CRect r_volume(rc);
+						CRect r_volume{rc};
 						r_volume.DeflateRect(&DeflateRect);
-						const int width_volume = r_volume.Width() - 9;
-						const int nVolPos = rc.left + (nVolume * width_volume / 100) + 4;
+						const int width_volume{ static_cast<int>(r_volume.Width() - 9) };
+						const int nVolPos{ static_cast<int>(rc.left + (nVolume * width_volume / 100) + 4) };
 
 						if (m_VolumeGradient.Size()) {
 							m_VolumeGradient.Paint(&imageDC, rc, 0);
 						} else {
-							const COLOR16 ir1 = (p1 * 256);
-							const COLOR16 ig1 = (p1 >> 8) * 256;
-							const COLOR16 ib1 = (p1 >> 16) * 256;
-							const COLOR16 ir2 = (p2 * 256);
-							const COLOR16 ig2 = (p2 >> 8) * 256;
-							const COLOR16 ib2 = (p2 >> 16) * 256;
-							const COLOR16 pa = (255 * 256);
+							const COLOR16 ir1{ static_cast<COLOR16>(p1 * 256) };
+							const COLOR16 ig1{ static_cast<COLOR16>((p1 >> 8) * 256) };
+							const COLOR16 ib1{ static_cast<COLOR16>((p1 >> 16) * 256) };
+							const COLOR16 ir2{ static_cast<COLOR16>(p2 * 256) };
+							const COLOR16 ig2{ static_cast<COLOR16>((p2 >> 8) * 256) };
+							const COLOR16 ib2{ static_cast<COLOR16>((p2 >> 16) * 256) };
+							const COLOR16 pa{ static_cast<COLOR16>(255 * 256) };
 
-							TRIVERTEX tv[2] = {
+							std::array<TRIVERTEX, 2U> tv{{
 								{rc.left, rc.top, ir1, ig1, ib1, pa},
 								{r_volume.Width(), 1, ir2, ig2, ib2, pa},
-							};
-							imageDC.GradientFill(tv, 2, &gr, 1, GRADIENT_FILL_RECT_H);
+							}};
+							imageDC.GradientFill(tv.data(), 2, &gr, 1, GRADIENT_FILL_RECT_H);
 						}
 
-						const COLORREF p3 = nVolPos > 30 ? imageDC.GetPixel(nVolPos, 0) : imageDC.GetPixel(30, 0);
-						CPen penLeft(p2 == 0x00ff00ff ? PS_NULL : PS_SOLID, 0, p3);
+						const COLORREF p3{ static_cast<COLORREF>(nVolPos > 30 ? imageDC.GetPixel(nVolPos, 0) : imageDC.GetPixel(30, 0)) };
+						CPen penLeft{p2 == 0x00ff00ff ? PS_NULL : PS_SOLID, 0, p3};
 
 						{
 							CDC memdc;
 							memdc.CreateCompatibleDC(&dc);
 
-							CBitmap* bmOld = memdc.SelectObject(&m_bmUnderCtrl);
+							CBitmap* const bmOld{ memdc.SelectObject(&m_bmUnderCtrl) };
 
 							imageDC.BitBlt(0, 0, sz.cx, sz.cy, &memdc, 0, 0, SRCCOPY);
 
@@ -279,14 +275,14 @@ void CVolumeCtrl::OnNMCustomdraw(NMHDR* pNMHDR, LRESULT* pResult)
 						rc.DeflateRect(&DeflateRect);
 						CopyRect(&pNMCD->rc, &rc);
 
-						CPen penRight(p1 == 0x00ff00ff ? PS_NULL : PS_SOLID, 0, p1);
-						CPen* penOld = imageDC.SelectObject(&penRight);
+						CPen penRight{p1 == 0x00ff00ff ? PS_NULL : PS_SOLID, 0, p1};
+						CPen* const penOld{ imageDC.SelectObject(&penRight) };
 
 						int nposx, nposy;
-						const int width = rc.Width() - 9;
-						const int step = width / 10;
+						const int width{ static_cast<int>(rc.Width() - 9) };
+						const int step{ static_cast<int>(width / 10) };
 
-						int i = 4;
+						int i{ 4 };
 						while (i <= width) {
 							nposx = rc.left + i;
 							nposy = rc.bottom - (rc.Height() * i) / (rc.Width() + 6);
@@ -321,7 +317,7 @@ void CVolumeCtrl::OnNMCustomdraw(NMHDR* pNMHDR, LRESULT* pResult)
 
 					lr = CDRF_SKIPDEFAULT;
 					m_bItemRedraw = false;
-				} else if (!s.bUseDarkTheme && pNMCD->dwItemSpec == TBCD_CHANNEL) {
+				} else if (!s.bUseDarkTheme && (pNMCD->dwItemSpec == TBCD_CHANNEL)) {
 					if (m_bmUnderCtrl.GetSafeHandle() != nullptr) {
 						m_bmUnderCtrl.DeleteObject();
 					}
@@ -333,9 +329,9 @@ void CVolumeCtrl::OnNMCustomdraw(NMHDR* pNMHDR, LRESULT* pResult)
 					GetClientRect(r);
 					r.DeflateRect(8, 4, 10, 6);
 					CopyRect(&pNMCD->rc, &r);
-					CPen shadow(PS_SOLID, 1, GetSysColor(COLOR_3DSHADOW));
-					CPen light(PS_SOLID, 1, GetSysColor(COLOR_3DHILIGHT));
-					CPen* old = dc.SelectObject(&light);
+					CPen shadow{PS_SOLID, 1, ::GetSysColor(COLOR_3DSHADOW)};
+					CPen light{PS_SOLID, 1, ::GetSysColor(COLOR_3DHILIGHT)};
+					CPen* const old{ dc.SelectObject(&light) };
 					dc.MoveTo(pNMCD->rc.right, pNMCD->rc.top);
 					dc.LineTo(pNMCD->rc.right, pNMCD->rc.bottom);
 					dc.LineTo(pNMCD->rc.left, pNMCD->rc.bottom);
@@ -345,21 +341,21 @@ void CVolumeCtrl::OnNMCustomdraw(NMHDR* pNMHDR, LRESULT* pResult)
 
 					dc.Detach();
 					lr = CDRF_SKIPDEFAULT;
-				} else if (!s.bUseDarkTheme && pNMCD->dwItemSpec == TBCD_THUMB) {
+				} else if (!s.bUseDarkTheme && (pNMCD->dwItemSpec == TBCD_THUMB)) {
 					CDC dc;
 					dc.Attach(pNMCD->hdc);
-					pNMCD->rc.bottom--;
-					CRect r(pNMCD->rc);
+					--pNMCD->rc.bottom;
+					CRect r{pNMCD->rc};
 					r.DeflateRect(0, 0, 1, 0);
 
-					COLORREF shadow = GetSysColor(COLOR_3DSHADOW);
-					COLORREF light = GetSysColor(COLOR_3DHILIGHT);
+					const COLORREF shadow{ static_cast<COLORREF>(::GetSysColor(COLOR_3DSHADOW)) };
+					const COLORREF light{ static_cast<COLORREF>(::GetSysColor(COLOR_3DHILIGHT)) };
 					dc.Draw3dRect(&r, light, 0);
 					r.DeflateRect(0, 0, 1, 1);
 					dc.Draw3dRect(&r, light, shadow);
 					r.DeflateRect(1, 1, 1, 1);
-					dc.FillSolidRect(&r, GetSysColor(COLOR_BTNFACE));
-					dc.SetPixel(r.left + 7, r.top - 1, GetSysColor(COLOR_BTNFACE));
+					dc.FillSolidRect(&r, ::GetSysColor(COLOR_BTNFACE));
+					dc.SetPixel(r.left + 7, r.top - 1, ::GetSysColor(COLOR_BTNFACE));
 
 					dc.Detach();
 					lr = CDRF_SKIPDEFAULT;
@@ -393,7 +389,7 @@ void CVolumeCtrl::SetPosInternal(const CPoint& point, const bool bUpdateToolTip/
 	r.left += 3;
 	r.right -= 4;
 
-	int posX = point.x;
+	int posX{ static_cast<int>(point.x) };
 	if (point.x < r.left) {
 		SetPos(start);
 		posX = r.left;
@@ -402,7 +398,7 @@ void CVolumeCtrl::SetPosInternal(const CPoint& point, const bool bUpdateToolTip/
 		posX = r.right;
 	}
 
-	int w = r.right - r.left - 4;
+	const int w{ static_cast<int>(r.right - r.left - 4) };
 	SetPosInternal(start + ((stop - start) * (point.x - r.left) + (w / 2)) / w);
 
 	if (bUpdateToolTip && m_toolTipHandle) {
@@ -412,7 +408,7 @@ void CVolumeCtrl::SetPosInternal(const CPoint& point, const bool bUpdateToolTip/
 		CRect tooltipRect;
 		::GetWindowRect(m_toolTipHandle, &tooltipRect);
 
-		POINT p = { posX, point.y };
+		POINT p { posX, point.y };
 		ClientToScreen(&p);
 		p.y = r.top - tooltipRect.Height();
 
@@ -420,8 +416,7 @@ void CVolumeCtrl::SetPosInternal(const CPoint& point, const bool bUpdateToolTip/
 	}
 }
 
-void CVolumeCtrl::OnLButtonDown(UINT nFlags, CPoint point)
-{
+void CVolumeCtrl::OnLButtonDown(const UINT nFlags, const CPoint point) {
 	SetPosInternal(point);
 
 	if (AfxGetAppSettings().bUseDarkTheme) {
@@ -429,22 +424,21 @@ void CVolumeCtrl::OnLButtonDown(UINT nFlags, CPoint point)
 		SetCapture();
 
 		if (m_toolTipHandle) {
-			TOOLINFOW ti = { sizeof(TOOLINFOW) };
+			TOOLINFOW ti { sizeof(TOOLINFOW) };
 			ti.uFlags = TTF_TRACK | TTF_IDISHWND | TTF_ABSOLUTE;
 			ti.hwnd = m_hWnd;
-			ti.uId = (UINT_PTR)m_hWnd;
+			ti.uId = reinterpret_cast<UINT_PTR>(m_hWnd);
 			ti.hinst = AfxGetInstanceHandle();
 			ti.lpszText = LPSTR_TEXTCALLBACK;
 
-			::SendMessageW(m_toolTipHandle, TTM_TRACKACTIVATE, TRUE, (LPARAM)&ti);
+			::SendMessageW(m_toolTipHandle, TTM_TRACKACTIVATE, TRUE, reinterpret_cast<LPARAM>(&ti));
 		}
 	} else {
 		CSliderCtrl::OnLButtonDown(nFlags, point);
 	}
 }
 
-void CVolumeCtrl::OnMouseMove(UINT nFlags, CPoint point)
-{
+void CVolumeCtrl::OnMouseMove(const UINT nFlags, const CPoint point) {
 	if (AfxGetAppSettings().bUseDarkTheme && m_bDrag) {
 		SetPosInternal(point, true);
 	} else {
@@ -452,8 +446,7 @@ void CVolumeCtrl::OnMouseMove(UINT nFlags, CPoint point)
 	}
 }
 
-void CVolumeCtrl::OnLButtonUp(UINT nFlags, CPoint point)
-{
+void CVolumeCtrl::OnLButtonUp(const UINT nFlags, const CPoint point) {
 	if (AfxGetAppSettings().bUseDarkTheme) {
 		if (m_bDrag) {
 			ReleaseCapture();
@@ -467,26 +460,23 @@ void CVolumeCtrl::OnLButtonUp(UINT nFlags, CPoint point)
 	}
 }
 
-void CVolumeCtrl::OnSetFocus(CWnd* pOldWnd)
-{
+void CVolumeCtrl::OnSetFocus(CWnd* const pOldWnd){
 	CSliderCtrl::OnSetFocus(pOldWnd);
 
 	AfxGetMainWnd()->SetFocus();
 }
 
-void CVolumeCtrl::HScroll(UINT nSBCode, UINT nPos)
-{
+void CVolumeCtrl::HScroll(const UINT nSBCode, const UINT nPos) {
 	m_bRedraw = true;
 	AfxGetAppSettings().nVolume = GetPos();
 
-	CFrameWnd* pFrame = GetParentFrame();
-	if (pFrame && pFrame != GetParent()) {
-		pFrame->PostMessageW(WM_HSCROLL, MAKEWPARAM((short)nPos, nSBCode), (LPARAM)m_hWnd);
+	CFrameWnd* const pFrame{ GetParentFrame() };
+	if (pFrame && (pFrame != GetParent())) {
+		pFrame->PostMessageW(WM_HSCROLL, MAKEWPARAM(static_cast<short>(nPos), nSBCode), reinterpret_cast<LPARAM>(m_hWnd));
 	}
 }
 
-BOOL CVolumeCtrl::OnMouseWheel(UINT nFlags, short zDelta, CPoint point)
-{
+[[nodiscard]] BOOL CVolumeCtrl::OnMouseWheel([[maybe_unused]] const UINT nFlags, const short zDelta, [[maybe_unused]] const CPoint point) {
 	if (zDelta > 0) {
 		IncreaseVolume();
 	} else if (zDelta < 0) {
@@ -498,30 +488,28 @@ BOOL CVolumeCtrl::OnMouseWheel(UINT nFlags, short zDelta, CPoint point)
 	return TRUE;
 }
 
-BOOL CVolumeCtrl::OnSetCursor(CWnd* pWnd, UINT nHitTest, UINT message)
-{
+[[nodiscard]] BOOL CVolumeCtrl::OnSetCursor([[maybe_unused]] CWnd* const pWnd, [[maybe_unused]] const UINT nHitTest, [[maybe_unused]] const UINT message) {
 	::SetCursor(AfxGetApp()->LoadStandardCursor(IDC_HAND));
 
 	return TRUE;
 }
 
-BOOL CVolumeCtrl::OnToolTipNotify(UINT id, NMHDR* pNMHDR, LRESULT* pResult)
-{
+[[nodiscard]] BOOL CVolumeCtrl::OnToolTipNotify([[maybe_unused]] const UINT id, NMHDR* const pNMHDR, LRESULT* const pResult){
 	TOOLTIPTEXTW *pTTT = reinterpret_cast<LPTOOLTIPTEXTW>(pNMHDR);
 	CString str;
 
 	str.AppendFormat(L"%d%%", GetPos());
 
 	if (AfxGetAppSettings().fMute) { // TODO: remove i
-		CString no_sound_str = ResStr(ID_VOLUME_MUTE_DISABLED);
-		int i = no_sound_str.Find('\n');
+		CString no_sound_str{ ResStr(ID_VOLUME_MUTE_DISABLED) };
+		const int i{ static_cast<int>(no_sound_str.Find('\n')) };
 		if (i > 0) {
 			no_sound_str = no_sound_str.Left(i);
 		}
 		str.AppendFormat(L" [%s]", no_sound_str);
 	}
 
-	wcscpy_s(pTTT->szText, str);
+	::wcscpy_s(pTTT->szText, str);
 	pTTT->hinst = nullptr;
 
 	*pResult = 0;

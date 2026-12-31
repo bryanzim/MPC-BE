@@ -26,15 +26,15 @@
 IMPLEMENT_DYNAMIC(CSaveFFmpegDialog, CSaveFileDialog)
 CSaveFFmpegDialog::CSaveFFmpegDialog(
 	const bool bEnableFFmpeg, const bool bMuxFFmpeg,
-	LPCWSTR lpszDefExt, LPCWSTR lpszFileName,
-	LPCWSTR lpszFilter, CWnd* pParentWnd)
-	: CSaveFileDialog(lpszDefExt, lpszFileName,
+	const LPCWSTR lpszDefExt, const LPCWSTR lpszFileName,
+	const LPCWSTR lpszFilter, CWnd* const pParentWnd)
+	: CSaveFileDialog{lpszDefExt, lpszFileName,
 				  OFN_EXPLORER | OFN_ENABLESIZING | OFN_HIDEREADONLY | OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR,
-				  lpszFilter, pParentWnd)
-	, m_bMuxFFmpeg(bMuxFFmpeg)
+				  lpszFilter, pParentWnd}
+	, m_bMuxFFmpeg{bMuxFFmpeg}
 {
 	if (bEnableFFmpeg) {
-		IFileDialogCustomize* pfdc = GetIFileDialogCustomize();
+		IFileDialogCustomize* const pfdc{ GetIFileDialogCustomize() };
 		if (pfdc) {
 			pfdc->AddCheckButton(IDS_MERGE_USING_FFMPEG, ResStr(IDS_MERGE_USING_FFMPEG), m_bMuxFFmpeg);
 
@@ -43,8 +43,7 @@ CSaveFFmpegDialog::CSaveFFmpegDialog(
 	}
 }
 
-BOOL CSaveFFmpegDialog::OnInitDialog()
-{
+[[nodiscard]] BOOL CSaveFFmpegDialog::OnInitDialog() {
 	__super::OnInitDialog();
 
 	OnTypeChange();
@@ -52,9 +51,8 @@ BOOL CSaveFFmpegDialog::OnInitDialog()
 	return TRUE;
 }
 
-BOOL CSaveFFmpegDialog::OnFileNameOK()
-{
-	IFileDialogCustomize* pfdc = GetIFileDialogCustomize();
+[[nodiscard]] BOOL CSaveFFmpegDialog::OnFileNameOK() {
+	IFileDialogCustomize* const pfdc{ GetIFileDialogCustomize() };
 	if (pfdc) {
 		BOOL bChecked;
 		if (SUCCEEDED(pfdc->GetCheckButtonState(IDS_MERGE_USING_FFMPEG, &bChecked))) {

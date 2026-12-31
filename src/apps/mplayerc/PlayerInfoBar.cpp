@@ -20,6 +20,8 @@
  */
 
 #include "stdafx.h"
+#include <cstddef>
+
 #include "MainFrm.h"
 #include "PlayerInfoBar.h"
 
@@ -27,20 +29,19 @@
 
 IMPLEMENT_DYNAMIC(CPlayerInfoBar, CDialogBar)
 
-CPlayerInfoBar::CPlayerInfoBar(CMainFrame* pMainFrame, int nFirstColWidth)
-	: m_pMainFrame(pMainFrame)
-	, m_nFirstColWidth(nFirstColWidth)
+CPlayerInfoBar::CPlayerInfoBar(CMainFrame* const pMainFrame, const int nFirstColWidth)
+	: m_pMainFrame{pMainFrame}
+	, m_nFirstColWidth{nFirstColWidth}
 {
 }
 
-void CPlayerInfoBar::SetLine(const CString& label, const CString& info)
-{
+void CPlayerInfoBar::SetLine(const CString& label, const CString& info) {
 	if (info.IsEmpty()) {
 		RemoveLine(label);
 		return;
 	}
 
-	for (size_t idx = 0; idx < m_labels.size(); idx++) {
+	for (std::size_t idx{ 0U }; idx < m_labels.size(); ++idx) {
 		CString tmp;
 		m_labels[idx]->GetWindowTextW(tmp);
 
@@ -64,11 +65,10 @@ void CPlayerInfoBar::SetLine(const CString& label, const CString& info)
 	Relayout();
 }
 
-void CPlayerInfoBar::GetLine(const CString& label, CString& info)
-{
+void CPlayerInfoBar::GetLine(const CString& label, CString& info) const {
 	info.Empty();
 
-	for (size_t idx = 0; idx < m_labels.size(); idx++) {
+	for (std::size_t idx{ 0U }; idx < m_labels.size(); ++idx) {
 		CString tmp;
 		m_labels[idx]->GetWindowTextW(tmp);
 
@@ -81,9 +81,8 @@ void CPlayerInfoBar::GetLine(const CString& label, CString& info)
 	}
 }
 
-void CPlayerInfoBar::RemoveLine(const CString& label)
-{
-	for (size_t i = 0; i < m_labels.size(); i++) {
+void CPlayerInfoBar::RemoveLine(const CString& label) {
+	for (std::size_t i{ 0U }; i < m_labels.size(); ++i) {
 		CString tmp;
 		m_labels[i]->GetWindowTextW(tmp);
 
@@ -98,16 +97,14 @@ void CPlayerInfoBar::RemoveLine(const CString& label)
 	Relayout();
 }
 
-void CPlayerInfoBar::RemoveAllLines()
-{
+void CPlayerInfoBar::RemoveAllLines() {
 	m_labels.clear();
 	m_infos.clear();
 
 	Relayout();
 }
 
-void CPlayerInfoBar::ScaleFont()
-{
+void CPlayerInfoBar::ScaleFont() {
 	for (auto& label : m_labels) {
 		label->ScaleFont();
 	}
@@ -116,13 +113,11 @@ void CPlayerInfoBar::ScaleFont()
 	}
 }
 
-BOOL CPlayerInfoBar::Create(CWnd* pParentWnd)
-{
+[[nodiscard]] BOOL CPlayerInfoBar::Create(CWnd* const pParentWnd){
 	return CDialogBar::Create(pParentWnd, IDD_PLAYERINFOBAR, WS_CHILD | WS_VISIBLE | CBRS_ALIGN_BOTTOM, IDD_PLAYERINFOBAR);
 }
 
-BOOL CPlayerInfoBar::PreCreateWindow(CREATESTRUCT& cs)
-{
+[[nodiscard]] BOOL CPlayerInfoBar::PreCreateWindow(CREATESTRUCT& cs) {
 	if (!CDialogBar::PreCreateWindow(cs)) {
 		return FALSE;
 	}
@@ -133,8 +128,7 @@ BOOL CPlayerInfoBar::PreCreateWindow(CREATESTRUCT& cs)
 	return TRUE;
 }
 
-CSize CPlayerInfoBar::CalcFixedLayout(BOOL bStretch, BOOL bHorz)
-{
+[[nodiscard]] CSize CPlayerInfoBar::CalcFixedLayout([[maybe_unused]] const BOOL bStretch, [[maybe_unused]] const BOOL bHorz) {
 	CRect r;
 	GetParent()->GetClientRect(&r);
 
@@ -148,26 +142,26 @@ void CPlayerInfoBar::Relayout(const bool bForce/* = true*/)
 	CRect rc;
 	GetParent()->GetClientRect(&rc);
 
-	if (!bForce && rc == m_rc) {
+	if (!bForce && (rc == m_rc)) {
 		return;
 	}
 
 	m_rc = rc;
 
-	int w = m_pMainFrame->ScaleY(m_nFirstColWidth);
-	int h = m_pMainFrame->ScaleY(17);
-	int y = m_pMainFrame->ScaleY(2);
+	int w{ static_cast<int>(m_pMainFrame->ScaleY(m_nFirstColWidth)) };
+	const int h{ static_cast<int>(m_pMainFrame->ScaleY(17)) };
+	int y{ static_cast<int>(m_pMainFrame->ScaleY(2)) };
 
 	for (const auto& label : m_labels) {
-		CDC* pDC =label->GetDC();
+		CDC* const pDC{ label->GetDC() };
 		CString str;
 		label->GetWindowTextW(str);
-		w = std::max(w, (int)pDC->GetTextExtent(str).cx);
+		w = std::max(w, static_cast<int>(pDC->GetTextExtent(str).cx));
 		label->ReleaseDC(pDC);
 	}
 
-	const int sep = m_pMainFrame->ScaleX(10);
-	for (size_t i = 0; i < m_labels.size(); i++, y += h) {
+	const int sep{ static_cast<int>(m_pMainFrame->ScaleX(10)) };
+	for (std::size_t i{ 0U }; i < m_labels.size(); ++i, y += h) {
 		m_labels[i]->MoveWindow(1, y, w - sep, h);
 		m_infos[i]->MoveWindow(w + sep, y, rc.Width() - w - sep - 1, h);
 	}
@@ -186,9 +180,8 @@ END_MESSAGE_MAP()
 
 // CPlayerInfoBar message handlers
 
-BOOL CPlayerInfoBar::OnEraseBkgnd(CDC* pDC)
-{
-	for (CWnd* pChild = GetWindow(GW_CHILD); pChild; pChild = pChild->GetNextWindow()) {
+[[nodiscard]] BOOL CPlayerInfoBar::OnEraseBkgnd(CDC* const pDC) {
+	for (CWnd* pChild{ GetWindow(GW_CHILD) }; pChild; pChild = pChild->GetNextWindow()) {
 		CRect r;
 		pChild->GetClientRect(&r);
 		pChild->MapWindowPoints(this, &r);
@@ -198,7 +191,7 @@ BOOL CPlayerInfoBar::OnEraseBkgnd(CDC* pDC)
 	CRect r;
 	GetClientRect(&r);
 
-	if (m_pMainFrame->m_pLastBar != this || m_pMainFrame->m_bFullScreen) {
+	if ((m_pMainFrame->m_pLastBar != this) || (m_pMainFrame->m_bFullScreen)) {
 		r.InflateRect(0, 0, 0, 1);
 	}
 
@@ -207,7 +200,7 @@ BOOL CPlayerInfoBar::OnEraseBkgnd(CDC* pDC)
 	}
 
 	if (AfxGetAppSettings().bUseDarkTheme) {
-		CPen penBlend(PS_SOLID, 0, COLORREF(0));
+		CPen penBlend{PS_SOLID, 0, static_cast<COLORREF>(0)};
 		CPen *penSaved = pDC->SelectObject(&penBlend);
 		pDC->MoveTo(r.left,r.top);
 		pDC->LineTo(r.right,r.top);
@@ -216,7 +209,7 @@ BOOL CPlayerInfoBar::OnEraseBkgnd(CDC* pDC)
 		r.DeflateRect(0, 1, 0, 0);
 		pDC->FillSolidRect(&r, ThemeRGB(5, 10, 15));
 	} else {
-		pDC->Draw3dRect(&r, GetSysColor(COLOR_3DSHADOW), GetSysColor(COLOR_3DHILIGHT));
+		pDC->Draw3dRect(&r, ::GetSysColor(COLOR_3DSHADOW), ::GetSysColor(COLOR_3DHILIGHT));
 
 		r.DeflateRect(1, 1);
 		pDC->FillSolidRect(&r, 0);
@@ -225,24 +218,21 @@ BOOL CPlayerInfoBar::OnEraseBkgnd(CDC* pDC)
 	return TRUE;
 }
 
-void CPlayerInfoBar::OnSize(UINT nType, int cx, int cy)
-{
+void CPlayerInfoBar::OnSize(const UINT nType, const int cx, const int cy) {
 	CDialogBar::OnSize(nType, cx, cy);
 
 	Relayout();
 	Invalidate();
 }
 
-void CPlayerInfoBar::OnLButtonDown(UINT nFlags, CPoint point)
-{
-	if (!m_pMainFrame->m_bFullScreen && !m_pMainFrame->IsZoomed()) {
+void CPlayerInfoBar::OnLButtonDown([[maybe_unused]] const UINT nFlags, CPoint point) {
+	if ((!m_pMainFrame->m_bFullScreen) && (!m_pMainFrame->IsZoomed())) {
 		MapWindowPoints(m_pMainFrame, &point, 1);
 		m_pMainFrame->PostMessageW(WM_NCLBUTTONDOWN, HTCAPTION, MAKELPARAM(point.x, point.y));
 	}
 }
 
-void CPlayerInfoBar::OnWindowPosChanged(WINDOWPOS* lpwndpos)
-{
+void CPlayerInfoBar::OnWindowPosChanged(WINDOWPOS* const lpwndpos){
 	__super::OnWindowPosChanged(lpwndpos);
 
 	if (lpwndpos->flags & SWP_SHOWWINDOW) {

@@ -21,6 +21,8 @@
 
 #pragma once
 
+#include <array>
+
 #include "DX9RenderingEngine.h"
 #include <dx/d3dx9.h>
 #include <evr9.h>
@@ -45,22 +47,22 @@ namespace DSObjects
 		, public ID3DFullscreenControl
 	{
 	protected:
-		UINT	m_CurrentAdapter = UINT_MAX;
-		UINT	m_AdapterCount   = 0;
+		UINT m_CurrentAdapter{ static_cast<UINT>(UINT_MAX) };
+		UINT m_AdapterCount{ 0U };
 
 		BOOL	m_bCompositionEnabled;
-		int		m_OrderedPaint = 0;
-		int		m_VSyncMode    = 0;
+		int	 m_OrderedPaint{ 0 };
+		int	 m_VSyncMode{ 0 };
 		bool	m_bIsFullscreen;
-		bool	m_bNeedCheckSample = true;
-		DWORD	m_MainThreadId     = 0;
-		bool	m_bResizingDevice  = false;
+		bool m_bNeedCheckSample{ true };
+		DWORD m_MainThreadId{ 0U };
+		bool m_bResizingDevice{ false };
 
-		HWND	m_hWndVR = nullptr;
-		bool	m_bNeedCreateWindow = true;
+		HWND m_hWndVR{ nullptr };
+		bool m_bNeedCreateWindow{ true };
 
-		bool	m_bEnableSubPic = true;
-		bool	m_bPreviewMode = false;
+		bool m_bEnableSubPic{ true };
+		bool m_bPreviewMode{ false };
 
 		HMODULE m_hD3D9;
 		HRESULT (__stdcall * m_pfDirect3DCreate9Ex)(UINT SDKVersion, IDirect3D9Ex**) = nullptr;
@@ -69,73 +71,73 @@ namespace DSObjects
 
 		CComPtr<ID3DXLine> m_pLine;
 		CD3D9Font m_Font3D;
-		bool m_bFont3DUpdate = true;
+		bool m_bFont3DUpdate{ true };
 
-		bool                       m_bAlphaBitmapEnable = false;
+		bool                       m_bAlphaBitmapEnable{ false };
 		CComPtr<IDirect3DTexture9> m_pAlphaBitmapTexture;
-		MFVideoAlphaBitmapParams   m_AlphaBitmapParams = {};
+		MFVideoAlphaBitmapParams m_AlphaBitmapParams{};
 
-		HANDLE LockD3DDevice();
+		[[nodiscard]] HANDLE LockD3DDevice();
 		void UnlockD3DDevice(HANDLE& lockOwner);
 
-		HRESULT CreateDevice(CString &_Error);
-		HRESULT AllocSurfaces();
+		[[nodiscard]] HRESULT CreateDevice(CString &_Error);
+		[[nodiscard]] HRESULT AllocSurfaces();
 		void DeleteSurfaces();
 
-		HRESULT ResetD3D9Device();
-		HRESULT InitializeISR(CString& _Error, const CSize& desktopSize);
+		[[nodiscard]] HRESULT ResetD3D9Device();
+		[[nodiscard]] HRESULT InitializeISR(CString& _Error, const CSize& desktopSize);
 
 		LONGLONG m_LastAdapterCheck;
-		UINT GetAdapter(IDirect3D9 *pD3D);
-		DWORD GetVertexProcessing();
+		[[nodiscard]] UINT GetAdapter(IDirect3D9* const pD3D);
+		[[nodiscard]] DWORD GetVertexProcessing() const;
 
-		bool GetVBlank(int &_ScanLine, int &_bInVBlank, bool _bMeasureTime);
-		bool WaitForVBlankRange(int &_RasterStart, int _RasterEnd, bool _bWaitIfInside, bool _bNeedAccurate, bool _bMeasure, HANDLE& lockOwner);
-		bool WaitForVBlank(bool &_Waited, HANDLE& lockOwner);
-		int GetVBlackPos();
-		void CalculateJitter(LONGLONG PerformanceCounter);
-		virtual void OnVBlankFinished(bool fAll, LONGLONG PerformanceCounter) {}
+		[[nodiscard]] bool GetVBlank(int &_ScanLine, int &_bInVBlank, const bool _bMeasureTime);
+		[[nodiscard]] bool WaitForVBlankRange(int &_RasterStart, const int _RasterEnd, const bool _bWaitIfInside, const bool _bNeedAccurate, const bool _bMeasure, HANDLE& lockOwner);
+		[[nodiscard]] bool WaitForVBlank(bool &_Waited, HANDLE& lockOwner);
+		[[nodiscard]] int GetVBlackPos() const;
+		void CalculateJitter(const LONGLONG PerformanceCounter);
+		virtual void OnVBlankFinished([[maybe_unused]] const bool fAll, [[maybe_unused]] const LONGLONG PerformanceCounter) {}
 
 		// Casimir666
-		void				DrawStats();
-		virtual void		OnResetDevice() {};
-		void				SendResetRequest();
+		void DrawStats();
+		virtual void OnResetDevice() {};
+		void SendResetRequest();
 
-		double GetFrameTime();
-		double GetFrameRate();
+		[[nodiscard]] double GetFrameTime() const;
+		[[nodiscard]] double GetFrameRate() const;
 
-		long					m_nTearingPos = 0;
+		long				 m_nTearingPos{ 0 };
 
 		HRESULT (__stdcall *m_pfD3DXCreateLine)(
 			_In_  LPDIRECT3DDEVICE9 pDevice,
 			_Out_ LPD3DXLINE        *ppLine
 		) = nullptr;
 
-		long					m_nUsedBuffer = 0;
+		long				 m_nUsedBuffer{ 0 };
 
 		double					m_fAvrFps;						// Estimate the real FPS
 		double					m_fJitterStdDev;				// Estimate the Jitter std dev
 		int						m_iJitterMean;
 		double					m_fSyncOffsetStdDev;
 		double					m_fSyncOffsetAvr;
-		double					m_DetectedRefreshRate = 0.0;
+		double				 m_DetectedRefreshRate{ 0.0 };
 
 		CCritSec				m_RefreshRateLock;
 		double					m_DetectedRefreshTime;
 		double					m_DetectedRefreshTimePrim;
 		double					m_DetectedScanlineTime;
 		double					m_DetectedScanlineTimePrim;
-		double					m_DetectedScanlinesPerFrame = 0.0;
+		double				 m_DetectedScanlinesPerFrame{ 0.0 };
 
-		double GetRefreshRate() const { return m_DetectedRefreshRate ? m_DetectedRefreshRate : m_dRefreshRate; }
-		LONG GetScanLines() const { return m_DetectedRefreshRate ? m_DetectedScanlinesPerFrame : m_ScreenSize.cy; }
+		[[nodiscard]] constexpr double GetRefreshRate() const   noexcept { return m_DetectedRefreshRate ? m_DetectedRefreshRate : m_dRefreshRate; }
+		[[nodiscard]] constexpr LONG GetScanLines() const   noexcept { return m_DetectedRefreshRate ? m_DetectedScanlinesPerFrame : m_ScreenSize.cy; }
 
-		double					m_ldDetectedRefreshRateList[100];
-		double					m_ldDetectedScanlineRateList[100];
+		std::array<double, 100U> m_ldDetectedRefreshRateList{};
+		std::array<double, 100U> m_ldDetectedScanlineRateList{};
 		unsigned				m_DetectedRefreshRatePos;
 		bool					m_bSyncStatsAvailable;
-		int						m_Jitters[NB_JITTER];       // Jitter buffer for stats
-		LONGLONG				m_llSyncOffsets[NB_JITTER]; // Sync offset time stats
+		std::array<int, NB_JITTER> m_Jitters{};       // Jitter buffer for stats
+		std::array<LONGLONG, NB_JITTER> m_llSyncOffsets{}; // Sync offset time stats
 		LONGLONG				m_llLastPerf;
 		LONGLONG				m_JitterStdDev;
 		LONGLONG				m_MaxJitter;
@@ -144,16 +146,16 @@ namespace DSObjects
 		LONGLONG				m_MinSyncOffset;
 		unsigned				m_nNextJitter;
 		unsigned				m_nNextSyncOffset;
-		REFERENCE_TIME			m_rtTimePerFrame = 0;
+		REFERENCE_TIME		 m_rtTimePerFrame{ 0 };
 		double					m_DetectedFrameRate;
 		double					m_DetectedFrameTime;
 		double					m_DetectedFrameTimeStdDev;
 		bool					m_DetectedLock;
-		LONGLONG				m_DetectedFrameTimeHistory[60];
-		double					m_DetectedFrameTimeHistoryHistory[500];
+		std::array<LONGLONG, 60U> m_DetectedFrameTimeHistory{};
+		std::array<double, 500U> m_DetectedFrameTimeHistoryHistory{};
 		unsigned				m_DetectedFrameTimePos;
 
-		double					m_TextScale = 1.0;
+		double				 m_TextScale{ 1.0 };
 
 		int						m_VBlankEndWait;
 		int						m_VBlankStartWait;
@@ -185,17 +187,17 @@ namespace DSObjects
 		double					m_ClockDiffPrim;
 		double					m_ClockDiff;
 
-		double					m_TimeChangeHistory[100];
-		double					m_ClockChangeHistory[100];
+		std::array<double, 100U> m_TimeChangeHistory{};
+		std::array<double, 100U> m_ClockChangeHistory{};
 		unsigned				m_ClockTimeChangeHistoryPos;
 		double					m_ModeratedTimeSpeed;
 		double					m_ModeratedTimeSpeedPrim;
 		double					m_ModeratedTimeSpeedDiff;
 
-		bool					m_bCorrectedFrameTime = false;
-		int						m_FrameTimeCorrection = 0;
-		LONGLONG				m_LastFrameDuration   = 0;
-		LONGLONG				m_LastSampleTime      = 0;
+		bool				 m_bCorrectedFrameTime{ false };
+		int					 m_FrameTimeCorrection{ 0 };
+		LONGLONG			 m_LastFrameDuration{ 0 };
+		LONGLONG			 m_LastSampleTime{ 0 };
 
 		CString					m_strInputFmt;
 		CString					m_strProcessingFmt;
@@ -206,11 +208,11 @@ namespace DSObjects
 
 		CString					m_Decoder;
 
-		void					OnChangeInput(CComPtr<IPin> pPin);
+		void					OnChangeInput(const CComPtr<IPin> pPin);
 
 		CString					m_MonitorName;
-		UINT16					m_nMonitorHorRes = 0;
-		UINT16					m_nMonitorVerRes = 0;
+		UINT16				 m_nMonitorHorRes{ 0U };
+		UINT16				 m_nMonitorVerRes{ 0U };
 
 		CRect					m_rcMonitor;
 
@@ -220,34 +222,34 @@ namespace DSObjects
 		CGPUUsage				m_GPUUsage;
 		CMemUsage				m_MemUsage;
 
-		CFocusThread*			m_FocusThread = nullptr;
+		CFocusThread* m_FocusThread{ nullptr };
 
-		bool                       m_bDisplayChanged = false;
+		bool                       m_bDisplayChanged{ false };
 
-		CDX9AllocatorPresenter(HWND hWnd, bool bFullscreen, HRESULT& hr, CString &_Error);
+		CDX9AllocatorPresenter(const HWND hWnd, const bool bFullscreen, HRESULT& hr, CString &_Error);
 		~CDX9AllocatorPresenter();
 
-		HRESULT RegisterWindowClass();
+		[[nodiscard]] HRESULT RegisterWindowClass();
 
 	public:
 		// IAllocatorPresenter
-		STDMETHODIMP DisableSubPicInitialization() override;
-		STDMETHODIMP EnablePreviewModeInitialization() override;
-		STDMETHODIMP_(bool) Paint(bool fAll) override;
-		STDMETHODIMP GetDIB(BYTE* lpDib, DWORD* size) override;
-		STDMETHODIMP GetDisplayedImage(LPVOID* dibImage) override;
+		[[nodiscard]] STDMETHODIMP DisableSubPicInitialization()override;
+		[[nodiscard]] STDMETHODIMP EnablePreviewModeInitialization()override;
+		STDMETHODIMP_(bool) Paint(const bool fAll) override;
+		[[nodiscard]] STDMETHODIMP GetDIB(BYTE* const lpDib, DWORD* const size)override;
+		[[nodiscard]] STDMETHODIMP GetDisplayedImage(LPVOID* const dibImage)override;
 		STDMETHODIMP_(int) GetPixelShaderMode() override { return 9; }
-		STDMETHODIMP ClearPixelShaders(int target) override;
-		STDMETHODIMP AddPixelShader(int target, LPCWSTR name, LPCSTR profile, LPCSTR sourceCode) override;
+		[[nodiscard]] STDMETHODIMP ClearPixelShaders(const int target)override;
+		[[nodiscard]] STDMETHODIMP AddPixelShader(const int target, const LPCWSTR name, const LPCSTR profile, const LPCSTR sourceCode)override;
 		STDMETHODIMP_(bool) ResizeDevice() override;
 		STDMETHODIMP_(bool) ResetDevice() override;
 		STDMETHODIMP_(bool) DisplayChange() override;
 		STDMETHODIMP_(void) ResetStats() override;
-		STDMETHODIMP_(void) SetPosition(RECT w, RECT v) override;
-		STDMETHODIMP_(void) SetExtraSettings(ExtraRendererSettings* pExtraSets) override;
+		STDMETHODIMP_(void) SetPosition(const RECT w, const RECT v) override;
+		STDMETHODIMP_(void) SetExtraSettings(ExtraRendererSettings* const pExtraSets) override;
 
 		// ID3DFullscreenControl
-		STDMETHODIMP SetD3DFullscreen(bool fEnabled);
-		STDMETHODIMP GetD3DFullscreen(bool* pfEnabled);
+		[[nodiscard]] STDMETHODIMP SetD3DFullscreen(const bool fEnabled);
+		[[nodiscard]] STDMETHODIMP GetD3DFullscreen(bool* const pfEnabled);
 	};
 }

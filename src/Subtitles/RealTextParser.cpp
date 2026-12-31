@@ -19,18 +19,20 @@
  */
 
 #include "stdafx.h"
+#include <cstddef>
+
 #include "RealTextParser.h"
 
 CRealTextParser::CRealTextParser()
-	: m_bIgnoreFont(false)
-	, m_bIgnoreFontSize(false)
-	, m_bIgnoreFontColor(false)
-	, m_bIgnoreFontWeight(false)
-	, m_bIgnoreFontFace(false)
-	, m_iMinFontSize(14)
-	, m_iMaxFontSize(25)
-	, m_iDefaultSubtitleDurationInMillisecs(4000)
-	, m_bTryToIgnoreErrors(true)
+	: m_bIgnoreFont{false}
+	, m_bIgnoreFontSize{false}
+	, m_bIgnoreFontColor{false}
+	, m_bIgnoreFontWeight{false}
+	, m_bIgnoreFontFace{false}
+	, m_iMinFontSize{14}
+	, m_iMaxFontSize{25}
+	, m_iDefaultSubtitleDurationInMillisecs{4000}
+	, m_bTryToIgnoreErrors{true}
 {
 }
 
@@ -38,18 +40,18 @@ CRealTextParser::~CRealTextParser()
 {
 }
 
-bool CRealTextParser::ParseRealText(std::wstring p_szFile)
-{
+[[nodiscard]] bool CRealTextParser::ParseRealText(const std::wstring p_szFile) {
+	std::wstring file{ p_szFile };
 	std::vector<int> vStartTimecodes;
 	std::vector<int> vEndTimecodes;
-	bool bPrevEndTimeMissing = false;
+	bool bPrevEndTimeMissing{ false };
 	std::list<Tag> listTags;
 	std::list<Tag> listPreviousOpenTags;
 
-	while (p_szFile.length()) {
-		if (p_szFile.at(0) == '<') {
+	while (file.length()) {
+		if (file.at(0) == '<') {
 			Tag oTag;
-			if (!ExtractTag(p_szFile, oTag)) {
+			if (!ExtractTag(file, oTag)) {
 				return false;
 			}
 
@@ -58,11 +60,11 @@ bool CRealTextParser::ParseRealText(std::wstring p_szFile)
 			}
 
 			if (oTag.m_szName == L"time") {
-				int iStartTimecode = GetTimecode(oTag.m_mapAttributes[L"begin"]);
-				int iEndTimecode = GetTimecode(oTag.m_mapAttributes[L"end"]);
+				const int iStartTimecode{ static_cast<int>(GetTimecode(oTag.m_mapAttributes[L"begin"])) };
+				const int iEndTimecode{ static_cast<int>(GetTimecode(oTag.m_mapAttributes[L"end"])) };
 
 				//FilterReduntantTags(listTags);
-				std::wstring szLine = RenderTags(listTags);
+				const std::wstring szLine{ RenderTags(listTags) };
 
 				if (bPrevEndTimeMissing) {
 					std::pair<int, int> pairTimecodes(vStartTimecodes.back(), iStartTimecode);
@@ -84,7 +86,7 @@ bool CRealTextParser::ParseRealText(std::wstring p_szFile)
 						m_RealText.m_mapLines[pairTimecodes] = szLine;
 					}
 
-				} else if (vStartTimecodes.empty() && vEndTimecodes.empty() && m_RealText.m_mapLines.empty() && iStartTimecode > 0) {
+				} else if (vStartTimecodes.empty() && vEndTimecodes.empty() && m_RealText.m_mapLines.empty() && (iStartTimecode > 0)) {
 					// Handle first line
 					if (szLine.length()) {
 						m_RealText.m_mapLines[std::make_pair(0, iStartTimecode)] = szLine;
@@ -97,7 +99,7 @@ bool CRealTextParser::ParseRealText(std::wstring p_szFile)
 				} else {
 					vEndTimecodes.push_back(iEndTimecode);
 				}
-			} else if (oTag.m_szName == L"b" || oTag.m_szName == L"i" || oTag.m_szName == L"font") {
+			} else if ((oTag.m_szName == L"b") || (oTag.m_szName == L"i") || (oTag.m_szName == L"font")) {
 				if (oTag.m_bOpen) {
 					listPreviousOpenTags.push_back(oTag);
 				}
@@ -130,7 +132,7 @@ bool CRealTextParser::ParseRealText(std::wstring p_szFile)
 			}
 		} else {
 			Tag oTextTag;
-			if (!ExtractTextTag(p_szFile, oTextTag)) {
+			if (!ExtractTextTag(file, oTextTag)) {
 				return false;
 			}
 
@@ -140,7 +142,7 @@ bool CRealTextParser::ParseRealText(std::wstring p_szFile)
 
 	// Handle final line
 	//FilterReduntantTags(listTags);
-	std::wstring szLine = RenderTags(listTags);
+	const std::wstring szLine{ RenderTags(listTags) };
 
 	if (bPrevEndTimeMissing) {
 		std::pair<int, int> pairTimecodes(vStartTimecodes.back(), vStartTimecodes.back() + m_iDefaultSubtitleDurationInMillisecs);
@@ -161,21 +163,19 @@ bool CRealTextParser::ParseRealText(std::wstring p_szFile)
 	return true;
 }
 
-const CRealTextParser::Subtitles& CRealTextParser::GetParsedSubtitles()
-{
+[[nodiscard]] const CRealTextParser::Subtitles& CRealTextParser::GetParsedSubtitles() const {
 	return m_RealText;
 }
 
-bool CRealTextParser::ExtractTag(std::wstring& p_rszLine, Tag& p_rTag)
-{
-	if (p_rszLine.length() < 2 || p_rszLine.at(0) != '<') {
+[[nodiscard]] bool CRealTextParser::ExtractTag(std::wstring& p_rszLine, Tag& p_rTag) const {
+	if ((p_rszLine.length() < 2U) || (p_rszLine.at(0) != '<')) {
 		if (m_bTryToIgnoreErrors) {
-			size_t iTempPos = p_rszLine.find_first_of('<');
+			const std::size_t iTempPos{ static_cast<std::size_t>(p_rszLine.find_first_of('<')) };
 
 			if (iTempPos != std::wstring::npos) {
 				p_rszLine = p_rszLine.substr(iTempPos);
 
-				if (p_rszLine.length() < 2) {
+				if (p_rszLine.length() < 2U) {
 					return false;
 				}
 			}
@@ -185,7 +185,7 @@ bool CRealTextParser::ExtractTag(std::wstring& p_rszLine, Tag& p_rTag)
 		}
 	}
 
-	unsigned int iPos = 1;
+	unsigned int iPos{ 1U };
 
 	// skip comments
 	if (p_rszLine.at(iPos) == '!') {
@@ -243,7 +243,7 @@ bool CRealTextParser::ExtractTag(std::wstring& p_rszLine, Tag& p_rTag)
 		return true;
 	} else {
 		if (m_bTryToIgnoreErrors) {
-			size_t iTempPos = p_rszLine.find_first_of('>');
+			const std::size_t iTempPos{ static_cast<std::size_t>(p_rszLine.find_first_of('>')) };
 
 			if (iTempPos != std::wstring::npos) {
 				if (iTempPos - 1 >= p_rszLine.length()) {
@@ -262,15 +262,13 @@ bool CRealTextParser::ExtractTag(std::wstring& p_rszLine, Tag& p_rTag)
 	}
 }
 
-bool CRealTextParser::ExtractTextTag(std::wstring& p_rszLine, Tag& p_rTag)
-{
+[[nodiscard]] bool CRealTextParser::ExtractTextTag(std::wstring& p_rszLine, Tag& p_rTag) const {
 	p_rTag.m_bText = true;
 	return ExtractString(p_rszLine, p_rTag.m_szName);
 }
 
-bool CRealTextParser::ExtractString(std::wstring& p_rszLine, std::wstring& p_rszString)
-{
-	if (p_rszLine.empty() || p_rszLine.at(0) == '<') {
+[[nodiscard]] bool CRealTextParser::ExtractString(std::wstring& p_rszLine, std::wstring& p_rszString) const {
+	if (p_rszLine.empty() || (p_rszLine.at(0) == '<')) {
 		if (m_bTryToIgnoreErrors) {
 			p_rszString.clear();
 			return true;
@@ -279,7 +277,7 @@ bool CRealTextParser::ExtractString(std::wstring& p_rszLine, std::wstring& p_rsz
 		}
 	}
 
-	unsigned int iPos = 0;
+	unsigned int iPos{ 0U };
 
 	if (!SkipSpaces(p_rszLine, iPos)) {
 		return false;
@@ -293,18 +291,16 @@ bool CRealTextParser::ExtractString(std::wstring& p_rszLine, std::wstring& p_rsz
 	return true;
 }
 
-bool CRealTextParser::SkipSpaces(std::wstring& p_rszLine, unsigned int& p_riPos)
-{
-	while (p_rszLine.length() > p_riPos && iswspace(p_rszLine.at(p_riPos))) {
+[[nodiscard]] bool CRealTextParser::SkipSpaces(std::wstring& p_rszLine, unsigned int& p_riPos) const {
+	while ((p_rszLine.length() > p_riPos) && std::iswspace(p_rszLine.at(p_riPos))) {
 		++p_riPos;
 	}
 
 	return p_rszLine.length() > p_riPos;
 }
 
-bool CRealTextParser::GetString(std::wstring& p_rszLine, unsigned int& p_riPos, std::wstring& p_rszString, const std::wstring& p_crszEndChars)
-{
-	while (p_rszLine.length() > p_riPos && p_crszEndChars.find(p_rszLine.at(p_riPos)) == std::wstring::npos) {
+[[nodiscard]] bool CRealTextParser::GetString(std::wstring& p_rszLine, unsigned int& p_riPos, std::wstring& p_rszString, const std::wstring& p_crszEndChars) const {
+	while ((p_rszLine.length() > p_riPos) && (p_crszEndChars.find(p_rszLine.at(p_riPos)) == std::wstring::npos)) {
 		p_rszString += p_rszLine.at(p_riPos);
 		++p_riPos;
 	}
@@ -312,13 +308,13 @@ bool CRealTextParser::GetString(std::wstring& p_rszLine, unsigned int& p_riPos, 
 	return p_rszLine.length() > p_riPos;
 }
 
-bool CRealTextParser::GetAttributes(std::wstring& p_rszLine, unsigned int& p_riPos, std::map<std::wstring, std::wstring>& p_rmapAttributes)
+bool CRealTextParser::GetAttributes(std::wstring& p_rszLine, unsigned int& p_riPos, std::map<std::wstring, std::wstring>& p_rmapAttributes) const
 {
 	if (!SkipSpaces(p_rszLine, p_riPos)) {
 		return false;
 	}
 
-	while (p_riPos < p_rszLine.length() && p_rszLine.at(p_riPos) != '/' && p_rszLine.at(p_riPos) != '>') {
+	while ((p_riPos < p_rszLine.length()) && (p_rszLine.at(p_riPos) != '/') && (p_rszLine.at(p_riPos) != '>')) {
 		std::wstring szName;
 		if (!GetString(p_rszLine, p_riPos, szName, L"\r\n\t =")) {
 			return false;
@@ -330,11 +326,11 @@ bool CRealTextParser::GetAttributes(std::wstring& p_rszLine, unsigned int& p_riP
 
 		if (p_rszLine.at(p_riPos) != '=') {
 			if (m_bTryToIgnoreErrors) {
-				size_t pos = p_rszLine.find_first_of('=', p_riPos);
+				const std::size_t pos{ static_cast<std::size_t>(p_rszLine.find_first_of('=', p_riPos)) };
 				if (pos == std::wstring::npos) {
 					return false;
 				} else {
-					p_riPos = (unsigned int)pos;
+					p_riPos = static_cast<unsigned int>(pos);
 				}
 			} else {
 				return false;
@@ -347,8 +343,8 @@ bool CRealTextParser::GetAttributes(std::wstring& p_rszLine, unsigned int& p_riP
 			return false;
 		}
 
-		bool bUsesQuotes = false;
-		if (p_rszLine.at(p_riPos) == '\'' || p_rszLine.at(p_riPos) == '\"') {
+		bool bUsesQuotes{ false };
+		if ((p_rszLine.at(p_riPos) == '\'') || (p_rszLine.at(p_riPos) == '\"')) {
 			++p_riPos;
 			bUsesQuotes = true;
 		}
@@ -374,7 +370,7 @@ bool CRealTextParser::GetAttributes(std::wstring& p_rszLine, unsigned int& p_riP
 			return false;
 		}
 
-		if (p_rszLine.at(p_riPos) == '\'' || p_rszLine.at(p_riPos) == '\"') {
+		if ((p_rszLine.at(p_riPos) == '\'') || (p_rszLine.at(p_riPos) == '\"')) {
 			++p_riPos;
 		}
 
@@ -386,22 +382,21 @@ bool CRealTextParser::GetAttributes(std::wstring& p_rszLine, unsigned int& p_riP
 	return p_rszLine.length() > p_riPos;
 }
 
-int CRealTextParser::GetTimecode(const std::wstring& p_crszTimecode)
-{
-	int iTimecode = 0;
-	int iMultiplier = 1;
+[[nodiscard]] int CRealTextParser::GetTimecode(const std::wstring& p_crszTimecode) const {
+	int iTimecode{ 0 };
+	int iMultiplier{ 1 };
 
 	// Exception: if the timecode doesn't contain any separators, assume the time code is in seconds (and change multiplier to reflect that)
-	if (p_crszTimecode.find_first_of('.') == std::wstring::npos && p_crszTimecode.find_first_of(':') == std::wstring::npos) {
+	if ((p_crszTimecode.find_first_of('.') == std::wstring::npos) && (p_crszTimecode.find_first_of(':') == std::wstring::npos)) {
 		iMultiplier = 1000;
 	}
 
 	std::wstring szCurrentPart;
 
-	for (ptrdiff_t i = p_crszTimecode.length() - 1; i >= 0; --i) {
-		if (p_crszTimecode.at(i) == '.' || p_crszTimecode.at(i) == ':') {
+	for (std::ptrdiff_t i{ static_cast<std::ptrdiff_t>(p_crszTimecode.length() - 1) }; i >= 0; --i) {
+		if ((p_crszTimecode.at(i) == '.') || (p_crszTimecode.at(i) == ':')) {
 			if (iMultiplier == 1) {
-				while (szCurrentPart.length() < 3) {
+				while (szCurrentPart.length() < 3U) {
 					szCurrentPart += L"0";
 				}
 			}
@@ -425,29 +420,28 @@ int CRealTextParser::GetTimecode(const std::wstring& p_crszTimecode)
 	return iTimecode;
 }
 
-std::wstring CRealTextParser::FormatTimecode(int iTimecode,
-										int iMillisecondPrecision/* = 3*/,
-										bool p_bPadZeroes/* = true*/,
+std::wstring CRealTextParser::FormatTimecode(const int iTimecode,
+										const int iMillisecondPrecision/* = 3*/, [[maybe_unused]] const bool p_bPadZeroes/* = true*/,
 										const std::wstring& p_crszSeparator/* = ":"*/,
-										const std::wstring& p_crszMillisecondSeparator/* = "."*/)
+										const std::wstring& p_crszMillisecondSeparator/* = "."*/) const
 {
 	std::wostringstream ossTimecode;
 
-	int iHours = iTimecode / 1000 / 60 / 60;
+	const int iHours{ static_cast<int>(iTimecode / 1000 / 60 / 60) };
 
 	ossTimecode << iHours;
 
-	int iMinutes = (iTimecode / 1000 / 60) % 60;
+	const int iMinutes{ static_cast<int>((iTimecode / 1000 / 60) % 60) };
 
 	ossTimecode << p_crszSeparator;
 	ossTimecode << iMinutes;
 
-	int iSeconds = (iTimecode / 1000) % 60;
+	const int iSeconds{ static_cast<int>((iTimecode / 1000) % 60) };
 
 	ossTimecode << p_crszSeparator;
 	ossTimecode << iSeconds;
 
-	int iMilliSeconds = iTimecode % 1000;
+	int iMilliSeconds{ static_cast<int>(iTimecode % 1000) };
 
 	if (iMillisecondPrecision < 3) {
 		iMilliSeconds /= 10 * (3 - iMillisecondPrecision);
@@ -459,21 +453,20 @@ std::wstring CRealTextParser::FormatTimecode(int iTimecode,
 	return ossTimecode.str();
 }
 
-std::wstring CRealTextParser::StringToLower(const std::wstring& p_crszString)
-{
+[[nodiscard]] std::wstring CRealTextParser::StringToLower(const std::wstring& p_crszString) const {
 	std::wstring szLowercaseString;
-	for (unsigned int i = 0; i < p_crszString.length(); ++i) {
-		szLowercaseString += towlower(p_crszString.at(i));
+	for (unsigned int i{ 0U }; i < p_crszString.length(); ++i) {
+		szLowercaseString += std::towlower(p_crszString.at(i));
 	}
 	return szLowercaseString;
 }
 
-std::wstring CRealTextParser::RenderTags(const std::list<Tag>& p_crlTags)
+std::wstring CRealTextParser::RenderTags(const std::list<Tag>& p_crlTags) const
 {
-	bool bEmpty = true;
+	bool bEmpty{ true };
 	std::wstring szString;
 
-	for (auto iter = p_crlTags.cbegin(); iter != p_crlTags.cend(); ++iter) {
+	for (auto iter{ p_crlTags.cbegin() }; iter != p_crlTags.cend(); ++iter) {
 		Tag oTag(*iter);
 
 		if (oTag.m_szName == L"br") {
@@ -498,23 +491,23 @@ std::wstring CRealTextParser::RenderTags(const std::list<Tag>& p_crlTags)
 			if (!m_bIgnoreFont) {
 				if (oTag.m_bOpen) {
 					szString += L"<font";
-					for (std::map<std::wstring, std::wstring>:: iterator i = oTag.m_mapAttributes.begin(); i != oTag.m_mapAttributes.end(); ++i) {
-						if (m_bIgnoreFontSize && i->first == L"size") {
+					for (std::map<std::wstring, std::wstring>:: iterator i{ oTag.m_mapAttributes.begin() }; i != oTag.m_mapAttributes.end(); ++i) {
+						if (m_bIgnoreFontSize && (i->first == L"size")) {
 							continue;
 						}
 
-						if (m_bIgnoreFontColor && i->first == L"color") {
+						if (m_bIgnoreFontColor && (i->first == L"color")) {
 							continue;
 						}
 
-						if (m_bIgnoreFontFace && i->first == L"face") {
+						if (m_bIgnoreFontFace && (i->first == L"face")) {
 							continue;
 						}
 
-						if (i->first == L"size" && i->second.length() && ::iswdigit(i->second.at(0))) {
-							int iSize = ::_wtoi(i->second.c_str());
+						if ((i->first == L"size") && (i->second.length()) && (::iswdigit(i->second.at(0)))) {
+							const int iSize{ static_cast<int>(::_wtoi(i->second.c_str())) };
 
-							if (iSize > 0 && iSize < m_iMinFontSize) {
+							if ((iSize > 0) && (iSize < m_iMinFontSize)) {
 								continue;
 							}
 
@@ -554,11 +547,10 @@ std::wstring CRealTextParser::RenderTags(const std::list<Tag>& p_crlTags)
 	}
 }
 
-bool CRealTextParser::OutputSRT(std::wostream& p_rOutput)
-{
-	int iCounter = 1;
-	for (auto i = m_RealText.m_mapLines.cbegin(); i != m_RealText.m_mapLines.cend(); ++i) {
-		p_rOutput << iCounter++;
+[[nodiscard]] bool CRealTextParser::OutputSRT(std::wostream& p_rOutput) const {
+	int iCounter{ 1 };
+	for (auto i{ m_RealText.m_mapLines.cbegin() }; i != m_RealText.m_mapLines.cend(); ++i) {
+		p_rOutput << ++iCounter;
 		p_rOutput << std::endl;
 
 		p_rOutput << FormatTimecode(i->first.first);
@@ -574,9 +566,9 @@ bool CRealTextParser::OutputSRT(std::wostream& p_rOutput)
 	return true;
 }
 
-void CRealTextParser::PopTag(std::list<Tag>& p_rlistTags, const std::wstring& p_crszTagName)
+void CRealTextParser::PopTag(std::list<Tag>& p_rlistTags, const std::wstring& p_crszTagName) const
 {
-	for (auto riter = p_rlistTags.crbegin(); riter != p_rlistTags.crend(); ++riter) {
+	for (auto riter{ p_rlistTags.crbegin() }; riter != p_rlistTags.crend(); ++riter) {
 		if (riter->m_szName == p_crszTagName) {
 			p_rlistTags.erase((++riter).base());
 			return;
@@ -588,7 +580,7 @@ void CRealTextParser::PopTag(std::list<Tag>& p_rlistTags, const std::wstring& p_
 void CRealTextParser::FilterReduntantTags(std::list<Tag>& p_rlistTags)
 {
 	std::list<Tag>::iterator iterPrev;
-	for (std::list<Tag>::iterator iterCurrent = p_rlistTags.begin(); iterCurrent != p_rlistTags.end(); ++iterCurrent) {
+	for (std::list<Tag>::iterator iterCurrent{ p_rlistTags.begin() }; iterCurrent != p_rlistTags.end(); ++iterCurrent) {
 		if (iterCurrent != p_rlistTags.begin()) {
 			if (iterPrev->m_szName == L"font" && iterCurrent->m_szName == L"font" &&
 					iterPrev->m_bOpen && iterCurrent->m_bOpen) {

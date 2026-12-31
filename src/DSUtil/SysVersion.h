@@ -22,34 +22,31 @@
 
 #include <VersionHelpers.h>
 
-static VERSIONHELPERAPI
-IsWindowsVersionOrGreaterBuild(WORD wMajorVersion, WORD wMinorVersion, DWORD dwBuildNumber)
-{
-    OSVERSIONINFOEXW osvi = { sizeof(osvi), 0, 0, 0, 0, {0}, 0, 0 };
-    DWORDLONG        const dwlConditionMask = VerSetConditionMask(
-        VerSetConditionMask(
-        VerSetConditionMask(
+[[nodiscard]] static VERSIONHELPERAPI IsWindowsVersionOrGreaterBuild(const WORD wMajorVersion, const WORD wMinorVersion, const DWORD dwBuildNumber) {
+    OSVERSIONINFOEXW osvi{ sizeof(osvi), 0, 0, 0, 0, {0}, 0, 0 };
+    const DWORDLONG dwlConditionMask{ ::VerSetConditionMask(
+        ::VerSetConditionMask(
+        ::VerSetConditionMask(
             0, VER_MAJORVERSION, VER_GREATER_EQUAL),
                VER_MINORVERSION, VER_GREATER_EQUAL),
-               VER_BUILDNUMBER, VER_GREATER_EQUAL);
+               VER_BUILDNUMBER, VER_GREATER_EQUAL)};
 
     osvi.dwMajorVersion = wMajorVersion;
     osvi.dwMinorVersion = wMinorVersion;
     osvi.dwBuildNumber = dwBuildNumber;
 
-    return VerifyVersionInfoW(&osvi, VER_MAJORVERSION | VER_MINORVERSION | VER_BUILDNUMBER, dwlConditionMask) != FALSE;
+    return ::VerifyVersionInfoW(&osvi, VER_MAJORVERSION | VER_MINORVERSION | VER_BUILDNUMBER, dwlConditionMask) != FALSE;
 }
 
-static bool IsWindows64()
-{
+[[nodiscard]] static bool IsWindows64() {
 #ifdef _WIN64
 	return true;
 #else
-	typedef BOOL (WINAPI *LPFN_ISWOW64PROCESS)(HANDLE, PBOOL);
-	LPFN_ISWOW64PROCESS fnIsWow64Process = (LPFN_ISWOW64PROCESS)GetProcAddress(GetModuleHandleW(L"kernel32"), "IsWow64Process");
-	BOOL bIsWow64 = FALSE;
+	using LPFN_ISWOW64PROCESS = BOOL (WINAPI *)(HANDLE, PBOOL);
+	LPFN_ISWOW64PROCESS fnIsWow64Process{ reinterpret_cast<LPFN_ISWOW64PROCESS>(::GetProcAddress(::GetModuleHandleW(L"kernel32"), "IsWow64Process")) };
+	BOOL bIsWow64{ static_cast<BOOL>(FALSE) };
 	if (fnIsWow64Process) {
-		fnIsWow64Process(GetCurrentProcess(), &bIsWow64);
+		fnIsWow64Process(::GetCurrentProcess(), &bIsWow64);
 	}
 
 	return !!bIsWow64;
@@ -58,41 +55,40 @@ static bool IsWindows64()
 
 namespace SysVersion
 {
-	inline const bool IsWin7orLater() {
-		const static bool bIsWin7orLater = IsWindows7OrGreater();
+	[[nodiscard]] inline const bool IsWin7orLater() {
+		static const bool bIsWin7orLater { static_cast<bool>(IsWindows7OrGreater()) };
 		return bIsWin7orLater;
 	}
-	inline const bool IsWin8orLater() {
-		const static bool bIsWin8orLater = IsWindows8OrGreater();
+	[[nodiscard]] inline const bool IsWin8orLater() {
+		static const bool bIsWin8orLater { static_cast<bool>(IsWindows8OrGreater()) };
 		return bIsWin8orLater;
 	}
-	inline const bool IsWin81orLater() {
-		const static bool bIsWin81orLater = IsWindows8Point1OrGreater();
+	[[nodiscard]] inline const bool IsWin81orLater() {
+		static const bool bIsWin81orLater { static_cast<bool>(IsWindows8Point1OrGreater()) };
 		return bIsWin81orLater;
 	}
-	inline const bool IsWin10orLater() {
-		const static bool bIsWin10orLater = IsWindows10OrGreater();
+	[[nodiscard]] inline const bool IsWin10orLater() {
+		static const bool bIsWin10orLater { static_cast<bool>(IsWindows10OrGreater()) };
 		return bIsWin10orLater;
 	}
-	inline const bool IsWin10v1607orLater() { // LTSB 2016
-		const static bool bIsWin10v1803orLater = IsWindowsVersionOrGreaterBuild(HIBYTE(_WIN32_WINNT_WIN10), LOBYTE(_WIN32_WINNT_WIN10), 14393);
+	[[nodiscard]] inline const bool IsWin10v1607orLater() { // LTSB 2016
+		static const bool bIsWin10v1803orLater { static_cast<bool>(IsWindowsVersionOrGreaterBuild(HIBYTE(_WIN32_WINNT_WIN10), LOBYTE(_WIN32_WINNT_WIN10), 14393)) };
 		return bIsWin10v1803orLater;
 	}
-	inline const bool IsWin10v1803orLater() {
-		const static bool bIsWin10v1803orLater = IsWindowsVersionOrGreaterBuild(HIBYTE(_WIN32_WINNT_WIN10), LOBYTE(_WIN32_WINNT_WIN10), 17134);
+	[[nodiscard]] inline const bool IsWin10v1803orLater() {
+		static const bool bIsWin10v1803orLater { static_cast<bool>(IsWindowsVersionOrGreaterBuild(HIBYTE(_WIN32_WINNT_WIN10), LOBYTE(_WIN32_WINNT_WIN10), 17134)) };
 		return bIsWin10v1803orLater;
 	}
-	inline const bool IsWin10v1809orLater() { // LTSC 2019
-		const static bool bIsWin10v1809orLater = IsWindowsVersionOrGreaterBuild(HIBYTE(_WIN32_WINNT_WIN10), LOBYTE(_WIN32_WINNT_WIN10), 17763);
+	[[nodiscard]] inline const bool IsWin10v1809orLater() { // LTSC 2019
+		static const bool bIsWin10v1809orLater { static_cast<bool>(IsWindowsVersionOrGreaterBuild(HIBYTE(_WIN32_WINNT_WIN10), LOBYTE(_WIN32_WINNT_WIN10), 17763)) };
 		return bIsWin10v1809orLater;
 	}
-	inline const bool IsWin11orLater()
-	{
-		const static bool bIsWin11orLater = IsWindowsVersionOrGreaterBuild(HIBYTE(_WIN32_WINNT_WIN10), LOBYTE(_WIN32_WINNT_WIN10), 22000);
+	[[nodiscard]] inline const bool IsWin11orLater() {
+		static const bool bIsWin11orLater { static_cast<bool>(IsWindowsVersionOrGreaterBuild(HIBYTE(_WIN32_WINNT_WIN10), LOBYTE(_WIN32_WINNT_WIN10), 22000)) };
 		return bIsWin11orLater;
 	}
-	inline const bool IsW64() {
-		const static bool bIsW64 = IsWindows64();
+	[[nodiscard]] inline const bool IsW64() {
+		static const bool bIsW64 { static_cast<bool>(IsWindows64()) };
 		return bIsW64;
 	}
 }

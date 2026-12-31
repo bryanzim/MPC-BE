@@ -28,22 +28,22 @@ class CStreamDriveThruInputPin : public CBasePin
 	CComQIPtr<IAsyncReader> m_pAsyncReader;
 
 public:
-	CStreamDriveThruInputPin(LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr);
+	CStreamDriveThruInputPin(const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr);
 	virtual ~CStreamDriveThruInputPin();
 
-	HRESULT GetAsyncReader(IAsyncReader** ppAsyncReader);
+	[[nodiscard]] HRESULT GetAsyncReader(IAsyncReader** const ppAsyncReader) const;
 
 	DECLARE_IUNKNOWN;
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
-	HRESULT CheckMediaType(const CMediaType* pmt);
+	[[nodiscard]] HRESULT CheckMediaType(const CMediaType* const pmt);
 
-	HRESULT CheckConnect(IPin* pPin);
-	HRESULT BreakConnect();
-	HRESULT CompleteConnect(IPin* pPin);
+	[[nodiscard]] HRESULT CheckConnect(IPin* const pPin);
+	[[nodiscard]] HRESULT BreakConnect();
+	[[nodiscard]] HRESULT CompleteConnect(IPin* const pPin);
 
-	STDMETHODIMP BeginFlush();
-	STDMETHODIMP EndFlush();
+	[[nodiscard]] STDMETHODIMP BeginFlush();
+	[[nodiscard]] STDMETHODIMP EndFlush();
 };
 
 class CStreamDriveThruOutputPin : public CBaseOutputPin
@@ -51,27 +51,27 @@ class CStreamDriveThruOutputPin : public CBaseOutputPin
 	CComQIPtr<IStream> m_pStream;
 
 public:
-	CStreamDriveThruOutputPin(LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr);
+	CStreamDriveThruOutputPin(const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr);
 	virtual ~CStreamDriveThruOutputPin();
 
-	HRESULT GetStream(IStream** ppStream);
+	[[nodiscard]] HRESULT GetStream(IStream** const ppStream) const;
 
 	DECLARE_IUNKNOWN;
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
-	HRESULT DecideBufferSize(IMemAllocator* pAlloc, ALLOCATOR_PROPERTIES* pProperties);
+	[[nodiscard]] HRESULT DecideBufferSize(IMemAllocator* const pAlloc, ALLOCATOR_PROPERTIES* const pProperties);
 
-	HRESULT CheckMediaType(const CMediaType* pmt);
-	HRESULT GetMediaType(int iPosition, CMediaType* pmt);
+	[[nodiscard]] HRESULT CheckMediaType(const CMediaType* const pmt);
+	[[nodiscard]] HRESULT GetMediaType(const int iPosition, CMediaType* const pmt);
 
-	HRESULT CheckConnect(IPin* pPin);
-	HRESULT BreakConnect();
-	HRESULT CompleteConnect(IPin* pPin);
+	[[nodiscard]] HRESULT CheckConnect(IPin* const pPin);
+	[[nodiscard]] HRESULT BreakConnect();
+	[[nodiscard]] HRESULT CompleteConnect(IPin* const pPin);
 
-	STDMETHODIMP BeginFlush();
-	STDMETHODIMP EndFlush();
+	[[nodiscard]] STDMETHODIMP BeginFlush();
+	[[nodiscard]] STDMETHODIMP EndFlush();
 
-	STDMETHODIMP Notify(IBaseFilter* pSender, Quality q);
+	[[nodiscard]] STDMETHODIMP Notify(IBaseFilter* const pSender, const Quality q);
 };
 
 class __declspec(uuid("534FE6FD-F1F0-4aec-9F45-FF397320CE33"))
@@ -84,41 +84,41 @@ class __declspec(uuid("534FE6FD-F1F0-4aec-9F45-FF397320CE33"))
 
 protected:
 	enum {CMD_EXIT, CMD_STOP, CMD_PAUSE, CMD_RUN};
-	DWORD ThreadProc();
+	[[nodiscard]] DWORD ThreadProc();
 
 	LONGLONG m_position;
 
 public:
-	CStreamDriveThruFilter(LPUNKNOWN pUnk, HRESULT* phr);
+	CStreamDriveThruFilter(const LPUNKNOWN pUnk, HRESULT* const phr);
 	virtual ~CStreamDriveThruFilter();
 
 	DECLARE_IUNKNOWN;
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
-	int GetPinCount();
-	CBasePin* GetPin(int n);
+	[[nodiscard]] int GetPinCount();
+	[[nodiscard]] CBasePin* GetPin(const int n);
 
-	STDMETHODIMP Stop();
-	STDMETHODIMP Pause();
-	STDMETHODIMP Run(REFERENCE_TIME tStart);
+	[[nodiscard]] STDMETHODIMP Stop();
+	[[nodiscard]] STDMETHODIMP Pause();
+	[[nodiscard]] STDMETHODIMP Run(const REFERENCE_TIME tStart);
 
 	// IMediaSeeking
 
-	STDMETHODIMP GetCapabilities(DWORD* pCapabilities);
-	STDMETHODIMP CheckCapabilities(DWORD* pCapabilities);
-	STDMETHODIMP IsFormatSupported(const GUID* pFormat);
-	STDMETHODIMP QueryPreferredFormat(GUID* pFormat);
-	STDMETHODIMP GetTimeFormat(GUID* pFormat);
-	STDMETHODIMP IsUsingTimeFormat(const GUID* pFormat);
-	STDMETHODIMP SetTimeFormat(const GUID* pFormat);
-	STDMETHODIMP GetDuration(LONGLONG* pDuration);
-	STDMETHODIMP GetStopPosition(LONGLONG* pStop);
-	STDMETHODIMP GetCurrentPosition(LONGLONG* pCurrent);
-	STDMETHODIMP ConvertTimeFormat(LONGLONG* pTarget, const GUID* pTargetFormat, LONGLONG Source, const GUID* pSourceFormat);
-	STDMETHODIMP SetPositions(LONGLONG* pCurrent, DWORD dwCurrentFlags, LONGLONG* pStop, DWORD dwStopFlags);
-	STDMETHODIMP GetPositions(LONGLONG* pCurrent, LONGLONG* pStop);
-	STDMETHODIMP GetAvailable(LONGLONG* pEarliest, LONGLONG* pLatest);
-	STDMETHODIMP SetRate(double dRate);
-	STDMETHODIMP GetRate(double* pdRate);
-	STDMETHODIMP GetPreroll(LONGLONG* pllPreroll);
+	[[nodiscard]] STDMETHODIMP GetCapabilities(DWORD* const pCapabilities);
+	[[nodiscard]] STDMETHODIMP CheckCapabilities(DWORD* const pCapabilities);
+	[[nodiscard]] STDMETHODIMP IsFormatSupported(const GUID* const pFormat);
+	[[nodiscard]] STDMETHODIMP QueryPreferredFormat(GUID* const pFormat);
+	[[nodiscard]] STDMETHODIMP GetTimeFormat(GUID* const pFormat);
+	[[nodiscard]] STDMETHODIMP IsUsingTimeFormat(const GUID* const pFormat);
+	[[nodiscard]] STDMETHODIMP SetTimeFormat(const GUID* const pFormat);
+	[[nodiscard]] STDMETHODIMP GetDuration(LONGLONG* const pDuration);
+	[[nodiscard]] STDMETHODIMP GetStopPosition(LONGLONG* const pStop);
+	[[nodiscard]] STDMETHODIMP GetCurrentPosition(LONGLONG* const pCurrent);
+	[[nodiscard]] STDMETHODIMP ConvertTimeFormat(LONGLONG* const pTarget, const GUID* const pTargetFormat, const LONGLONG Source, const GUID* const pSourceFormat);
+	[[nodiscard]] STDMETHODIMP SetPositions(LONGLONG* const pCurrent, const DWORD dwCurrentFlags, LONGLONG* const pStop, const DWORD dwStopFlags);
+	[[nodiscard]] STDMETHODIMP GetPositions(LONGLONG* const pCurrent, LONGLONG* const pStop);
+	[[nodiscard]] STDMETHODIMP GetAvailable(LONGLONG* const pEarliest, LONGLONG* const pLatest);
+	[[nodiscard]] STDMETHODIMP SetRate(const double dRate);
+	[[nodiscard]] STDMETHODIMP GetRate(double* const pdRate);
+	[[nodiscard]] STDMETHODIMP GetPreroll(LONGLONG* const pllPreroll);
 };

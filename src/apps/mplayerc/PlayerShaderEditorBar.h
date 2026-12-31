@@ -31,23 +31,23 @@ class CPlayerShaderEditorBar : public CPlayerBar
 	DECLARE_DYNAMIC(CPlayerShaderEditorBar)
 
 public:
-	CPlayerShaderEditorBar();
+	explicit CPlayerShaderEditorBar();
 	virtual ~CPlayerShaderEditorBar();
 
-	BOOL Create(CWnd* pParentWnd, UINT defDockBarID);
+	[[nodiscard]] BOOL Create(CWnd* const pParentWnd, const UINT defDockBarID);
 
 	virtual void ReloadTranslatableResources();
-	void RefreshDarkTheme() override { __super::RefreshDarkTheme(); m_dlg.RefreshDarkTheme(); }
+	void RefreshDarkTheme()override   { __super::RefreshDarkTheme(); m_dlg.RefreshDarkTheme(); }
 
 public:
 	CShaderEditorDlg m_dlg;
 
 protected:
-	virtual BOOL PreTranslateMessage(MSG* pMsg);
+	[[nodiscard]] virtual BOOL PreTranslateMessage(MSG* const pMsg);
 
 	DECLARE_MESSAGE_MAP()
 
 public:
-	afx_msg void OnSize(UINT nType, int cx, int cy);
-	afx_msg void OnNcLButtonUp(UINT nHitTest, CPoint point);
+	afx_msg void OnSize(const UINT nType, const int cx, const int cy);
+	afx_msg void OnNcLButtonUp(const UINT nHitTest, const CPoint point);
 };

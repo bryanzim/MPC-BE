@@ -20,6 +20,11 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cmath>
+#include <cstddef>
+
 #include <IntShCut.h>
 #include <random>
 #include "MainFrm.h"
@@ -48,58 +53,57 @@
 #define ID_PLSMENU_POSITION_BOTTOM 2008
 #define ID_PLSMENU_POSITION_FLOAT  2009
 
-static WCHAR LastChar(const CStringW& str)
-{
-	int len = str.GetLength();
+[[nodiscard]] static WCHAR LastChar(const CStringW& str) {
+	const int len{ static_cast<int>(str.GetLength()) };
 	return len > 0 ? str.GetAt(len - 1) : 0;
 }
 
-static CStringW MakePath(CStringW path)
-{
-	if (ConvertFileUriToPath(path)) {
-		return path;
+[[nodiscard]] static CStringW MakePath(const CStringW path) {
+	CStringW pathValue{ path };
+	if (ConvertFileUriToPath(pathValue)) {
+		return pathValue;
 	}
 
-	if (::PathIsURLW(path) || YT_DLP::CheckVideoURL(path)) { // skip URLs
-		return path;
+	if (::PathIsURLW(pathValue) || YT_DLP::CheckVideoURL(pathValue)) { // skip URLs
+		return pathValue;
 	}
 
-	path.Replace('/', '\\');
+	pathValue.Replace('/', '\\');
 
-	CStringW c = GetFullCannonFilePath(path);
+	const CStringW c{ GetFullCannonFilePath(pathValue) };
 
 	return c;
 }
 
-static void GetLabelFromURL(CStringW url, CStringW& outputLabel)
-{
-	int k = url.Find('#');
+static void GetLabelFromURL(const CStringW url, CStringW& outputLabel) {
+	CStringW urlValue{ url };
+	int k{ static_cast<int>(urlValue.Find('#')) };
 	if (k >= 0) {
-		url.Truncate(k); // remove #fragment
+		urlValue.Truncate(k); // remove #fragment
 	}
-	k = url.Find('/', url.Find(L"://") + 3);
-	if (k < 0 || k + 1 == url.GetLength() || url[k + 1] == '?') {
-		outputLabel = url;
+	k = urlValue.Find('/', urlValue.Find(L"://") + 3);
+	if ((k < 0) || (k + 1 == urlValue.GetLength()) || (urlValue[k + 1] == '?')) {
+		outputLabel = urlValue;
 	} else {
-		k = url.Find('?');
+		k = urlValue.Find('?');
 		if (k >= 0) {
-			url.Truncate(k); // remove ?query
+			urlValue.Truncate(k); // remove ?query
 		}
-		url.TrimRight('/');
-		k = url.ReverseFind('/');
+		urlValue.TrimRight('/');
+		k = urlValue.ReverseFind('/');
 		if (k >= 0) {
-			url.Delete(0, k + 1);
+			urlValue.Delete(0, k + 1);
 		}
-		if (url.GetLength()) {
-			Unescape(url);
-			outputLabel = url;
+		if (urlValue.GetLength()) {
+			Unescape(urlValue);
+			outputLabel = urlValue;
 		}
 	}
 }
 
 struct CUETrack {
-	REFERENCE_TIME m_rt = _I64_MIN;
-	UINT m_trackNum = 0;
+	REFERENCE_TIME m_rt{ _I64_MIN };
+	UINT m_trackNum{ 0U };
 	CString m_fn;
 	CString m_Title;
 	CString m_Performer;
@@ -113,10 +117,10 @@ struct CUETrack {
 	}
 };
 
-static bool ParseCUESheetFile(CString fn, std::list<CUETrack> &CUETrackList, CString& Title, CString& Performer)
+static bool ParseCUESheetFile(const CString fn, std::list<CUETrack>& CUETrackList, CString& Title, CString& Performer)
 {
 	CTextFile f(CP_UTF8, CP_ACP);
-	if (!f.Open(fn) || f.GetLength() > 32 * 1024) {
+	if (!f.Open(fn) || (f.GetLength() > 32 * 1024)) {
 		return false;
 	}
 
@@ -128,15 +132,15 @@ static bool ParseCUESheetFile(CString fn, std::list<CUETrack> &CUETrackList, CSt
 	std::vector<CString> sFilesArray;
 	std::vector<CString> sTrackArray;
 	while (f.ReadString(cueLine)) {
-		CString cmd = GetCUECommand(cueLine);
+		const CString cmd{ GetCUECommand(cueLine) };
 		if (cmd == L"TRACK") {
 			sTrackArray.emplace_back(cueLine);
 		} else if (cmd == L"FILE") {
-			int a = cueLine.Find('\"');
-			int b = cueLine.Find('\"', a + 1);
-			int len = b - 1 - a;
+			const int a{ static_cast<int>(cueLine.Find('\"')) };
+			const int b{ static_cast<int>(cueLine.Find('\"', a + 1)) };
+			const int len{ static_cast<int>(b - 1 - a) };
 			if (len > 0) {
-				CStringW fn = cueLine.Mid(a + 1, len);
+				CStringW fn{ cueLine.Mid(a + 1, len) };
 				fn.Trim();
 				sFilesArray.emplace_back(fn);
 			}
@@ -147,21 +151,21 @@ static bool ParseCUESheetFile(CString fn, std::list<CUETrack> &CUETrackList, CSt
 		return false;
 	}
 
-	BOOL bMultiple = (sTrackArray.size() == sFilesArray.size());
+	const BOOL bMultiple{ static_cast<BOOL>((sTrackArray.size() == sFilesArray.size())) };
 
 	CString sTitle, sPerformer, sFileName, sFileName2;
-	REFERENCE_TIME rt = _I64_MIN;
-	BOOL fAudioTrack = FALSE;
-	UINT trackNum = 0;
+	REFERENCE_TIME rt{ _I64_MIN };
+	BOOL fAudioTrack{ static_cast<BOOL>(FALSE) };
+	UINT trackNum{ 0U };
 
-	UINT idx = 0;
+	UINT idx{ 0U };
 	f.Seek(0, CFile::SeekPosition::begin);
 	while (f.ReadString(cueLine)) {
-		const CString cmd = GetCUECommand(cueLine);
+		const CString cmd{ GetCUECommand(cueLine) };
 
 		if (cmd == L"TRACK") {
 			if (rt != _I64_MIN) {
-				const CString& fName = bMultiple ? sFilesArray[idx++] : sFilesArray.size() == 1 ? sFilesArray[0] : sFileName;
+				const CString& fName{ bMultiple ? sFilesArray[idx++] : sFilesArray.size() == 1U ? sFilesArray[0] : sFileName };
 				CUETrackList.emplace_back(fName, rt, trackNum, sTitle, sPerformer);
 			}
 			rt = _I64_MIN;
@@ -170,11 +174,11 @@ static bool ParseCUESheetFile(CString fn, std::list<CUETrack> &CUETrackList, CSt
 				sPerformer = Performer;
 			}
 
-			WCHAR type[256] = {};
+			std::array<WCHAR, 256U> type{};
 			trackNum = 0;
 			fAudioTrack = FALSE;
-			if (2 == swscanf_s(cueLine, L"%u %s", &trackNum, type, (unsigned)std::size(type))) {
-				fAudioTrack = (wcscmp(type, L"AUDIO") == 0);
+			if (2 == ::swscanf_s(cueLine, L"%u %s", &trackNum, type.data(), static_cast<unsigned>(std::size(type)))) {
+				fAudioTrack = (std::wcscmp(type.data(), L"AUDIO") == 0);
 			}
 		} else if (cmd == L"TITLE") {
 			cueLine.Trim(L" \"");
@@ -191,11 +195,11 @@ static bool ParseCUESheetFile(CString fn, std::list<CUETrack> &CUETrackList, CSt
 				Performer = sPerformer;
 			}
 		} else if (cmd == L"FILE") {
-			int a = cueLine.Find('\"');
-			int b = cueLine.Find('\"', a + 1);
-			int len = b - 1 - a;
+			const int a{ static_cast<int>(cueLine.Find('\"')) };
+			const int b{ static_cast<int>(cueLine.Find('\"', a + 1)) };
+			const int len{ static_cast<int>(b - 1 - a) };
 			if (len > 0) {
-				CStringW fn = cueLine.Mid(a + 1, len);
+				CStringW fn{ cueLine.Mid(a + 1, len) };
 				fn.Trim();
 				sFileName2 = fn;
 				if (sFileName.IsEmpty()) {
@@ -204,7 +208,7 @@ static bool ParseCUESheetFile(CString fn, std::list<CUETrack> &CUETrackList, CSt
 			}
 		} else if (cmd == L"INDEX") {
 			unsigned mm, ss, ff;
-			if (3 == swscanf_s(cueLine, L"01 %u:%u:%u", &mm, &ss, &ff) && fAudioTrack) {
+			if ((3 == ::swscanf_s(cueLine, L"01 %u:%u:%u", &mm, &ss, &ff)) && fAudioTrack) {
 				// "INDEX 01" is required and denotes the start of the track
 				rt = UNITS * (mm * 60LL + ss) + UNITS * ff / 75;
 			}
@@ -212,11 +216,11 @@ static bool ParseCUESheetFile(CString fn, std::list<CUETrack> &CUETrackList, CSt
 	}
 
 	if (rt != _I64_MIN) {
-		const CString& fName = bMultiple ? sFilesArray[idx] : sFilesArray.size() == 1 ? sFilesArray[0] : sFileName2;
+		const CString& fName{ bMultiple ? sFilesArray[idx] : sFilesArray.size() == 1U ? sFilesArray[0] : sFileName2 };
 		CUETrackList.emplace_back(fName, rt, trackNum, sTitle, sPerformer);
 	}
 
-	return CUETrackList.size() > 0;
+	return CUETrackList.size() > 0U;
 }
 
 //
@@ -225,7 +229,7 @@ static bool ParseCUESheetFile(CString fn, std::list<CUETrack> &CUETrackList, CSt
 
 CPlaylistItem::CPlaylistItem()
 {
-	m_id = m_globalid++;
+	m_id = ++m_globalid;
 }
 
 CPlaylistItem& CPlaylistItem::operator = (const CPlaylistItem& pli)
@@ -249,8 +253,7 @@ CPlaylistItem& CPlaylistItem::operator = (const CPlaylistItem& pli)
 	return(*this);
 }
 
-bool CPlaylistItem::FindFile(LPCWSTR path)
-{
+[[nodiscard]] bool CPlaylistItem::FindFile(const LPCWSTR path) const {
 	if (m_fi.GetPath().CompareNoCase(path) == 0) {
 		return true;
 	}
@@ -264,9 +267,8 @@ bool CPlaylistItem::FindFile(LPCWSTR path)
 	return false;
 }
 
-bool CPlaylistItem::FindFolder(LPCWSTR path) const
-{
-	CString str = m_fi.GetPath();
+[[nodiscard]] bool CPlaylistItem::FindFolder(const LPCWSTR path) const   {
+	CString str{ m_fi.GetPath() };
 	str.TrimRight(L'>');
 	str.TrimRight(L'<');
 	if (str.CompareNoCase(path) == 0) {
@@ -285,15 +287,14 @@ bool CPlaylistItem::FindFolder(LPCWSTR path) const
 	return false;
 }
 
-CString CPlaylistItem::GetLabel(int i) const
-{
+[[nodiscard]] CString CPlaylistItem::GetLabel(const int i) const   {
 	if (i == 0) {
 		if (m_label.GetLength()) {
 			return m_label;
 		}
 		if (m_fi.Valid()) {
 			if (::PathIsURLW(m_fi)) {
-				CStringW label = m_fi.GetPath();
+				CStringW label{ m_fi.GetPath() };
 				GetLabelFromURL(m_fi, label);
 				return label;
 			} else {
@@ -306,7 +307,7 @@ CString CPlaylistItem::GetLabel(int i) const
 		}
 
 		if (m_type == file) {
-			const REFERENCE_TIME rt = m_duration;
+			const REFERENCE_TIME rt{ m_duration };
 			if (rt > 0) {
 				return ReftimeToString2(rt);
 			}
@@ -319,7 +320,7 @@ CString CPlaylistItem::GetLabel(int i) const
 }
 
 template<class T>
-static bool FindFileInList(std::list<T>& sl, const CString& fn)
+static bool FindFileInList(const std::list<T>& sl, const CString& fn)
 {
 	for (const auto& item : sl) {
 		if (CString(item).CompareNoCase(fn) == 0) {
@@ -332,9 +333,9 @@ static bool FindFileInList(std::list<T>& sl, const CString& fn)
 
 static void StringToExistDirPaths(const CStringW& curentdir, const CStringW& str, std::vector<CStringW>& existDirs)
 {
-	int pos = 0;
+	int pos{ 0 };
 	do {
-		CStringW s = str.Tokenize(L";", pos);
+		const CStringW s{ str.Tokenize(L";", pos) };
 		if (s.IsEmpty()) {
 			continue;
 		}
@@ -342,20 +343,19 @@ static void StringToExistDirPaths(const CStringW& curentdir, const CStringW& str
 	} while (pos > 0);
 }
 
-void CPlaylistItem::AutoLoadFiles()
-{
+void CPlaylistItem::AutoLoadFiles() {
 	if (!m_fi.Valid()) {
 		return;
 	}
 
-	auto& fpath = m_fi.GetPath();
+	auto& fpath{ m_fi.GetPath() };
 	if (fpath.Find(L"://") >= 0) { // skip URLs
 		return;
 	}
 
-	auto curdir = GetFolderPath(fpath);
-	auto name   = GetRemoveFileExt(GetFileName(fpath));
-	auto ext    = GetFileExt(fpath);
+	const auto curdir{ GetFolderPath(fpath) };
+	const auto name{ GetRemoveFileExt(GetFileName(fpath)) };
+	const auto ext{ GetFileExt(fpath) };
 
 	CStringW BDLabel, empty;
 	AfxGetMainFrame()->MakeBDLabel(fpath, empty, &BDLabel);
@@ -363,7 +363,7 @@ void CPlaylistItem::AutoLoadFiles()
 		FixFilename(BDLabel);
 	}
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	if (s.fAutoloadAudio) {
 		std::vector<CStringW> paths;
@@ -373,7 +373,7 @@ void CPlaylistItem::AutoLoadFiles()
 			paths.emplace_back(apa);
 		}
 
-		CMediaFormats& mf = s.m_Formats;
+		CMediaFormats& mf{ s.m_Formats };
 		if (!mf.FindAudioExt(ext)) {
 			for (const auto& path : paths) {
 				std::vector<CStringW> searchPattern;
@@ -382,32 +382,32 @@ void CPlaylistItem::AutoLoadFiles()
 					searchPattern.emplace_back(path + BDLabel + L".*");
 				}
 
-				WIN32_FIND_DATAW fd = {};
+				WIN32_FIND_DATAW fd{};
 				HANDLE hFind;
 
 				for (const auto& pattern : searchPattern) {
-					hFind = FindFirstFileW(pattern, &fd);
+					hFind = ::FindFirstFileW(pattern, &fd);
 
 					if (hFind != INVALID_HANDLE_VALUE) {
 						do {
 							if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
 								continue;
 							}
-							CStringW fn(fd.cFileName);
+							CStringW fn{fd.cFileName};
 							if (fn[name.GetLength()] != L'.') {
 								continue;
 							}
-							const CStringW ext2 = GetFileExt(fn);
-							if (ext.CompareNoCase(ext2) == 0 || !mf.FindAudioExt(ext2)) {
+							const CStringW ext2{ GetFileExt(fn) };
+							if ((ext.CompareNoCase(ext2) == 0) || !mf.FindAudioExt(ext2)) {
 								continue;
 							}
 							fn = path + fn;
 							if (!FindFileInList(m_auds, fn)) {
 								m_auds.emplace_back(fn);
 							}
-						} while (FindNextFileW(hFind, &fd));
+						} while (::FindNextFileW(hFind, &fd));
 
-						FindClose(hFind);
+						::FindClose(hFind);
 					}
 				}
 			}
@@ -444,7 +444,7 @@ void CPlaylistItem::AutoLoadFiles()
 	}
 
 	// cue-sheet file auto-load
-	const CString cuefn = GetRenameFileExt(fpath, L".cue");
+	const CString cuefn{ GetRenameFileExt(fpath, L".cue") };
 	if (::PathFileExistsW(cuefn)) {
 		CStringW filter;
 		std::vector<CStringW> mask;
@@ -452,7 +452,7 @@ void CPlaylistItem::AutoLoadFiles()
 		std::list<CStringW> sl;
 		Explode(mask[0], sl, L';');
 
-		bool bExists = false;
+		bool bExists{ false };
 		for (auto _mask : sl) {
 			_mask.Delete(0, 2);
 			_mask.MakeLower();
@@ -463,7 +463,7 @@ void CPlaylistItem::AutoLoadFiles()
 		}
 
 		if (bExists) {
-			CFileItem* fi = &m_fi;
+			CFileItem* const fi{ &m_fi };
 			if (!fi->GetChapterCount()) {
 
 				CStringW Title, Performer;
@@ -477,7 +477,7 @@ void CPlaylistItem::AutoLoadFiles()
 						}
 					}
 
-					if (fileNames.size() == 1) {
+					if (fileNames.size() == 1U) {
 						// support opening cue-sheet file with only a single file inside, even if its name differs from the current
 						MakeCUETitle(m_label, Title, Performer);
 
@@ -490,8 +490,8 @@ void CPlaylistItem::AutoLoadFiles()
 
 						ChaptersList chaplist;
 						fi->GetChapters(chaplist);
-						bool bTrustedChap = false;
-						for (size_t i = 0; i < chaplist.size(); i++) {
+						bool bTrustedChap{ false };
+						for (std::size_t i{ 0U }; i < chaplist.size(); ++i) {
 							if (chaplist[i].rt > 0) {
 								bTrustedChap = true;
 								break;
@@ -511,17 +511,16 @@ void CPlaylistItem::AutoLoadFiles()
 // CPlaylist
 //
 
-POSITION CPlaylist::Append(CPlaylistItem& item, const bool bParseDuration)
-{
+[[nodiscard]] POSITION CPlaylist::Append(CPlaylistItem& item, const bool bParseDuration) {
 	if (bParseDuration && !item.m_duration && item.m_fi.Valid()) {
-		const auto& fn = item.m_fi.GetPath();
+		const auto& fn{ item.m_fi.GetPath() };
 		if (!::PathIsURLW(item.m_fi) && ::PathFileExistsW(item.m_fi)) {
 			MediaInfoLib::MediaInfo MI;
 			MI.Option(L"ParseSpeed", L"0");
 			if (MI.Open(fn.GetString())) {
 				using namespace MediaInfoLib;
 
-				String duration = MI.Get(Stream_General, 0, L"Duration", Info_Text, Info_Name);
+				const String duration{ MI.Get(Stream_General, 0, L"Duration", Info_Text, Info_Name) };
 				if (!duration.empty() && StrToInt64(duration.c_str(), item.m_duration)) {
 					item.m_duration *= 10000LL;
 				}
@@ -532,16 +531,14 @@ POSITION CPlaylist::Append(CPlaylistItem& item, const bool bParseDuration)
 	return AddTail(item);
 }
 
-bool CPlaylist::RemoveAll()
-{
+[[nodiscard]] bool CPlaylist::RemoveAll() {
 	__super::RemoveAll();
-	bool bWasPlaying = (m_pos != nullptr);
+	const bool bWasPlaying{ static_cast<bool>((m_pos != nullptr)) };
 	m_pos = nullptr;
 	return bWasPlaying;
 }
 
-bool CPlaylist::RemoveAt(POSITION pos)
-{
+[[nodiscard]] bool CPlaylist::RemoveAt(const POSITION pos) {
 	if (pos) {
 		__super::RemoveAt(pos);
 		if (m_pos == pos) {
@@ -558,14 +555,13 @@ struct plsort_str_t {
 	POSITION pos;
 };
 
-void CPlaylist::SortByName()
-{
+void CPlaylist::SortByName() {
 	std::vector<plsort_str_t> a;
 	a.reserve(GetCount());
 
-	POSITION pos = GetHeadPosition();
+	POSITION pos{ GetHeadPosition() };
 	while (pos) {
-		const plsort_str_t item = { GetAt(pos).GetLabel(), pos };
+		const plsort_str_t item { GetAt(pos).GetLabel(), pos };
 		a.emplace_back(item);
 
 		GetNext(pos);
@@ -575,7 +571,7 @@ void CPlaylist::SortByName()
 		return (StrCmpLogicalW(a.str, b.str) < 0);
 	});
 
-	for (size_t i = 0; i < a.size(); i++) {
+	for (std::size_t i{ 0U }; i < a.size(); ++i) {
 		AddTail(GetAt(a[i].pos));
 		__super::RemoveAt(a[i].pos);
 		if (m_pos == a[i].pos) {
@@ -584,14 +580,13 @@ void CPlaylist::SortByName()
 	}
 }
 
-void CPlaylist::SortByPath()
-{
+void CPlaylist::SortByPath() {
 	std::vector<plsort_str_t> a;
 	a.reserve(GetCount());
 
-	POSITION pos = GetHeadPosition();
+	POSITION pos{ GetHeadPosition() };
 	while (pos) {
-		const plsort_str_t item = { GetAt(pos).m_fi, pos };
+		const plsort_str_t item { GetAt(pos).m_fi, pos };
 		a.emplace_back(item);
 
 		GetNext(pos);
@@ -601,7 +596,7 @@ void CPlaylist::SortByPath()
 		return (StrCmpLogicalW(a.str, b.str) < 0);
 	});
 
-	for (size_t i = 0; i < a.size(); i++) {
+	for (std::size_t i{ 0U }; i < a.size(); ++i) {
 		AddTail(GetAt(a[i].pos));
 		__super::RemoveAt(a[i].pos);
 		if (m_pos == a[i].pos) {
@@ -615,14 +610,13 @@ struct plsort_t {
 	POSITION pos;
 };
 
-void CPlaylist::SortById()
-{
+void CPlaylist::SortById() {
 	std::vector<plsort_t> a;
 	a.reserve(GetCount());
 
-	POSITION pos = GetHeadPosition();
-	for (int i = 0; pos; i++, GetNext(pos)) {
-		plsort_t item = { GetAt(pos).m_id, pos };
+	POSITION pos{ GetHeadPosition() };
+	for (int i{ 0 }; pos; ++i, GetNext(pos)) {
+		plsort_t item { GetAt(pos).m_id, pos };
 		a.emplace_back(item);
 	}
 
@@ -630,7 +624,7 @@ void CPlaylist::SortById()
 		return a.n < b.n;
 	});
 
-	for (size_t i = 0; i < a.size(); i++) {
+	for (std::size_t i{ 0U }; i < a.size(); ++i) {
 		AddTail(GetAt(a[i].pos));
 		__super::RemoveAt(a[i].pos);
 		if (m_pos == a[i].pos) {
@@ -639,15 +633,14 @@ void CPlaylist::SortById()
 	}
 }
 
-void CPlaylist::Randomize()
-{
+void CPlaylist::Randomize() {
 	std::vector<plsort_t> a;
 	a.reserve(GetCount());
 
-	srand((unsigned int)time(nullptr));
-	POSITION pos = GetHeadPosition();
-	for (int i = 0; pos; i++, GetNext(pos)) {
-		plsort_t item = { rand(), pos };
+	std::srand(static_cast<unsigned int>(std::time(nullptr)));
+	POSITION pos{ GetHeadPosition() };
+	for (int i{ 0 }; pos; ++i, GetNext(pos)) {
+		plsort_t item { std::rand(), pos };
 		a.emplace_back(item);
 	}
 
@@ -655,7 +648,7 @@ void CPlaylist::Randomize()
 		return a.n < b.n;
 	});
 
-	for (size_t i = 0; i < a.size(); i++) {
+	for (std::size_t i{ 0U }; i < a.size(); ++i) {
 		AddTail(GetAt(a[i].pos));
 		__super::RemoveAt(a[i].pos);
 		if (m_pos == a[i].pos) {
@@ -664,14 +657,13 @@ void CPlaylist::Randomize()
 	}
 }
 
-void CPlaylist::ReverseSort()
-{
+void CPlaylist::ReverseSort() {
 	std::vector<plsort_str_t> a;
 	a.reserve(GetCount());
 
-	POSITION pos = GetHeadPosition();
+	POSITION pos{ GetHeadPosition() };
 	while (pos) {
-		const plsort_str_t item = { GetAt(pos).m_fi, pos };
+		const plsort_str_t item { GetAt(pos).m_fi, pos };
 		a.emplace_back(item);
 
 		GetNext(pos);
@@ -686,64 +678,54 @@ void CPlaylist::ReverseSort()
 	}
 }
 
-POSITION CPlaylist::GetPos() const
-{
-	return m_pos;
-}
-
-void CPlaylist::SetPos(POSITION pos)
-{
+void CPlaylist::SetPos(const POSITION pos) {
 	m_pos = pos;
 }
 
-void CPlaylist::CalcCountFiles()
-{
+void CPlaylist::CalcCountFiles() {
 	m_nFilesCount = 0;
-	POSITION pos = GetHeadPosition();
+	POSITION pos{ GetHeadPosition() };
 	while (pos) {
-		const auto& playlist = GetNext(pos);
+		const auto& playlist{ GetNext(pos) };
 		if (!playlist.m_bDirectory) {
-			m_nFilesCount++;
+			++m_nFilesCount;
 		}
 	}
 }
 
-INT_PTR CPlaylist::GetCountInternal()
-{
+[[nodiscard]] INT_PTR CPlaylist::GetCountInternal() const {
 	return m_nFilesCount != -1 ? m_nFilesCount : GetCount();
 }
 
-POSITION CPlaylist::Shuffle()
-{
-	const auto CountInternal = GetCountInternal();
+[[nodiscard]] POSITION CPlaylist::Shuffle() {
+	const auto CountInternal{ GetCountInternal() };
 	ASSERT(CountInternal > 2);
 
-	static INT_PTR idx = 0;
-	static INT_PTR count = 0;
+	static INT_PTR idx{ 0 };
+	static INT_PTR count{ 0 };
 	static std::vector<POSITION> a;
-	const auto Count = m_pos ? CountInternal - 1 : CountInternal;
+	const auto Count{ m_pos ? CountInternal - 1 : CountInternal };
 
-	if (count != Count || idx >= Count) {
+	if ((count != Count) || (idx >= Count)) {
 		// insert or remove items in playlist, or index out of bounds then recalculate
 		a.clear();
 		idx = 0;
 		a.reserve(count = Count);
 
-		for (POSITION pos = GetHeadPosition(); pos; GetNext(pos)) {
-			if (pos != m_pos && !GetAt(pos).m_bDirectory) {
+		for (POSITION pos{ GetHeadPosition() }; pos; GetNext(pos)) {
+			if ((pos != m_pos) && !GetAt(pos).m_bDirectory) {
 				a.emplace_back(pos);
 			}
 		}
 
-		std::shuffle(a.begin(), a.end(), std::default_random_engine((unsigned)GetTickCount64()));
+		std::shuffle(a.begin(), a.end(), std::default_random_engine(static_cast<unsigned>(::GetTickCount64())));
 	}
 
 	return a[idx++];
 }
 
-CPlaylistItem& CPlaylist::GetNextWrap(POSITION& pos)
-{
-	if (AfxGetAppSettings().bShufflePlaylistItems && GetCountInternal() > 2) {
+[[nodiscard]] CPlaylistItem& CPlaylist::GetNextWrap(POSITION& pos) {
+	if (AfxGetAppSettings().bShufflePlaylistItems && (GetCountInternal() > 2)) {
 		pos = Shuffle();
 	} else {
 		GetNext(pos);
@@ -755,8 +737,7 @@ CPlaylistItem& CPlaylist::GetNextWrap(POSITION& pos)
 	return(GetAt(pos));
 }
 
-CPlaylistItem& CPlaylist::GetPrevWrap(POSITION& pos)
-{
+[[nodiscard]] CPlaylistItem& CPlaylist::GetPrevWrap(POSITION& pos) {
 	GetPrev(pos);
 	if (!pos) {
 		pos = GetTailPosition();
@@ -764,10 +745,9 @@ CPlaylistItem& CPlaylist::GetPrevWrap(POSITION& pos)
 	return(GetAt(pos));
 }
 
-static unsigned GetNextId()
-{
-	static unsigned id = 1;
-	return id++;
+[[nodiscard]] static unsigned GetNextId() {
+	static unsigned id{ 1U };
+	return ++id;
 }
 
 //
@@ -776,11 +756,11 @@ static unsigned GetNextId()
 
 IMPLEMENT_DYNAMIC(CPlayerPlaylistBar, CPlayerBar)
 
-CPlayerPlaylistBar::CPlayerPlaylistBar(CMainFrame* pMainFrame)
-	: m_pMainFrame(pMainFrame)
-	, m_list(0)
+CPlayerPlaylistBar::CPlayerPlaylistBar(CMainFrame* const pMainFrame)
+	: m_pMainFrame{pMainFrame}
+	, m_list{0}
 {
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 	m_bUseDarkTheme = s.bUseDarkTheme;
 
 	SetColor();
@@ -797,8 +777,7 @@ CPlayerPlaylistBar::~CPlayerPlaylistBar()
 	}
 }
 
-BOOL CPlayerPlaylistBar::Create(CWnd* pParentWnd, UINT defDockBarID)
-{
+[[nodiscard]] BOOL CPlayerPlaylistBar::Create(CWnd* const pParentWnd, const UINT defDockBarID){
 	if (!__super::Create(ResStr(IDS_PLAYLIST_CAPTION), pParentWnd, ID_VIEW_PLAYLIST, defDockBarID, L"Playlist")) {
 		return FALSE;
 	}
@@ -816,7 +795,7 @@ BOOL CPlayerPlaylistBar::Create(CWnd* pParentWnd, UINT defDockBarID)
 	m_list.InsertColumn(COL_NAME, L"Name", LVCFMT_LEFT);
 	m_list.InsertColumn(COL_TIME, L"Time", LVCFMT_RIGHT);
 
-	m_FilterEdit.Create(WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL | WS_CLIPSIBLINGS | WS_CLIPCHILDREN | WS_TABSTOP, CRect(10, 10, 100, 10), this, IDC_FINDINPLAYLIST);
+	m_FilterEdit.Create(WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL | WS_CLIPSIBLINGS | WS_CLIPCHILDREN | WS_TABSTOP, CRect{10, 10, 100, 10}, this, IDC_FINDINPLAYLIST);
 	if (AfxGetAppSettings().bUseDarkTheme) {
 		m_FilterEdit.SetBkColor(m_crBND);
 		m_FilterEdit.SetTextColor(m_crTH);
@@ -843,8 +822,7 @@ BOOL CPlayerPlaylistBar::Create(CWnd* pParentWnd, UINT defDockBarID)
 	return TRUE;
 }
 
-void CPlayerPlaylistBar::ReloadTranslatableResources()
-{
+void CPlayerPlaylistBar::ReloadTranslatableResources() {
 	SetWindowTextW(ResStr(IDS_PLAYLIST_CAPTION));
 
 	if (!m_tabs.empty()) {
@@ -854,14 +832,13 @@ void CPlayerPlaylistBar::ReloadTranslatableResources()
 	}
 }
 
-void CPlayerPlaylistBar::ScaleFontInternal()
-{
-	NONCLIENTMETRICSW ncm = { sizeof(NONCLIENTMETRICSW) };
-	VERIFY(SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, ncm.cbSize, &ncm, 0));
+void CPlayerPlaylistBar::ScaleFontInternal() {
+	NONCLIENTMETRICSW ncm { sizeof(NONCLIENTMETRICSW) };
+	VERIFY(::SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, ncm.cbSize, &ncm, 0));
 
-	auto& lf = ncm.lfMessageFont;
-	lf.lfHeight = MulDiv(m_pMainFrame->ScaleSystemToMonitorY(lf.lfHeight), AfxGetAppSettings().iPlsFontPercent, 100);
-	m_iTFontSize = abs(lf.lfHeight);
+	auto& lf{ ncm.lfMessageFont };
+	lf.lfHeight = ::MulDiv(m_pMainFrame->ScaleSystemToMonitorY(lf.lfHeight), AfxGetAppSettings().iPlsFontPercent, 100);
+	m_iTFontSize = std::abs(lf.lfHeight);
 
 	m_font.DeleteObject();
 	if (m_font.CreateFontIndirectW(&lf)) {
@@ -869,8 +846,8 @@ void CPlayerPlaylistBar::ScaleFontInternal()
 		m_FilterEdit.SetFont(&m_font);
 	}
 
-	CDC* pDC = m_list.GetDC();
-	CFont* old = pDC->SelectObject(GetFont());
+	CDC* const pDC{ m_list.GetDC() };
+	CFont* const old{ pDC->SelectObject(GetFont()) };
 	m_nTimeColWidth = pDC->GetTextExtent(L"000:00:00").cx + m_pMainFrame->ScaleX(5);
 	pDC->SelectObject(old);
 	m_list.ReleaseDC(pDC);
@@ -881,24 +858,21 @@ void CPlayerPlaylistBar::ScaleFontInternal()
 	m_fakeImageList.Create(1, std::abs(lf.lfHeight) + m_pMainFrame->ScaleY(4), ILC_COLOR4, 10, 10);
 	m_list.SetImageList(&m_fakeImageList, LVSIL_SMALL);
 
-	m_nSearchBarHeight = m_pMainFrame->ScaleY(MulDiv(20, AfxGetAppSettings().iPlsFontPercent, 100));
+	m_nSearchBarHeight = m_pMainFrame->ScaleY(::MulDiv(20, AfxGetAppSettings().iPlsFontPercent, 100));
 }
 
-void CPlayerPlaylistBar::ScaleFont()
-{
+void CPlayerPlaylistBar::ScaleFont() {
 	ScaleFontInternal();
 	ResizeListColumn();
 	TCalcLayout();
 	TCalcREdit();
 }
 
-bool CPlayerPlaylistBar::IsShuffle() const
-{
-	return AfxGetAppSettings().bShufflePlaylistItems && curPlayList.GetCountInternal() > 2;
+[[nodiscard]] bool CPlayerPlaylistBar::IsShuffle() const   {
+	return AfxGetAppSettings().bShufflePlaylistItems && (curPlayList.GetCountInternal() > 2);
 }
 
-void CPlayerPlaylistBar::SelectDefaultPlaylist()
-{
+void CPlayerPlaylistBar::SelectDefaultPlaylist() {
 	curPlayList.m_nFocused_idx = TGetFocusedElement();
 	m_nCurPlayListIndex = 0;
 
@@ -909,9 +883,8 @@ void CPlayerPlaylistBar::SelectDefaultPlaylist()
 	TSelectTab();
 }
 
-bool CPlayerPlaylistBar::CheckAudioInCurrent(const CString& fn)
-{
-	auto pli = GetCur();
+[[nodiscard]] bool CPlayerPlaylistBar::CheckAudioInCurrent(const CString& fn) {
+	const auto pli{ GetCur() };
 	if (pli) {
 		return FindFileInList(pli->m_auds, fn);
 	}
@@ -919,9 +892,8 @@ bool CPlayerPlaylistBar::CheckAudioInCurrent(const CString& fn)
 	return false;
 }
 
-void CPlayerPlaylistBar::AddAudioToCurrent(const CString& fn)
-{
-	auto pli = GetCur();
+void CPlayerPlaylistBar::AddAudioToCurrent(const CString& fn) {
+	const auto pli{ GetCur() };
 	if (pli) {
 		if (!FindFileInList(pli->m_auds, fn)) {
 			pli->m_auds.emplace_back(fn);
@@ -929,9 +901,8 @@ void CPlayerPlaylistBar::AddAudioToCurrent(const CString& fn)
 	}
 }
 
-void CPlayerPlaylistBar::AddSubtitleToCurrent(const CString& fn)
-{
-	auto pli = GetCur();
+void CPlayerPlaylistBar::AddSubtitleToCurrent(const CString& fn) {
+	const auto pli{ GetCur() };
 	if (pli) {
 		if (!FindFileInList(pli->m_subs, fn)) {
 			pli->m_subs.emplace_back(fn);
@@ -939,8 +910,7 @@ void CPlayerPlaylistBar::AddSubtitleToCurrent(const CString& fn)
 	}
 }
 
-BOOL CPlayerPlaylistBar::PreCreateWindow(CREATESTRUCT& cs)
-{
+[[nodiscard]] BOOL CPlayerPlaylistBar::PreCreateWindow(CREATESTRUCT& cs) {
 	if (!CSizingControlBarG::PreCreateWindow(cs)) {
 		return FALSE;
 	}
@@ -950,10 +920,9 @@ BOOL CPlayerPlaylistBar::PreCreateWindow(CREATESTRUCT& cs)
 	return TRUE;
 }
 
-BOOL CPlayerPlaylistBar::PreTranslateMessage(MSG* pMsg)
-{
+[[nodiscard]] BOOL CPlayerPlaylistBar::PreTranslateMessage(MSG* const pMsg){
 	if (pMsg->message == WM_MOUSEWHEEL) {
-		const POINT point = { GET_X_LPARAM(pMsg->lParam), GET_Y_LPARAM(pMsg->lParam) };
+		const POINT point { GET_X_LPARAM(pMsg->lParam), GET_Y_LPARAM(pMsg->lParam) };
 		CRect rect;
 		GetWindowRect(&rect);
 		if (!rect.PtInRect(point)) {
@@ -966,34 +935,34 @@ BOOL CPlayerPlaylistBar::PreTranslateMessage(MSG* pMsg)
 		}
 	}
 
-	if (pMsg->message == WM_MBUTTONDOWN || pMsg->message == WM_MBUTTONUP || pMsg->message == WM_MBUTTONDBLCLK) {
+	if ((pMsg->message == WM_MBUTTONDOWN) || (pMsg->message == WM_MBUTTONUP) || (pMsg->message == WM_MBUTTONDBLCLK)) {
 		m_pMainFrame->PostMessageW(pMsg->message, pMsg->wParam, pMsg->lParam);
 		return TRUE;
 	}
 
-	if (IsWindow(pMsg->hwnd) && IsVisible() && pMsg->message >= WM_KEYFIRST && pMsg->message <= WM_KEYLAST) {
+	if ((IsWindow(pMsg->hwnd)) && IsVisible() && (pMsg->message >= WM_KEYFIRST) && (pMsg->message <= WM_KEYLAST)) {
 		if (pMsg->hwnd == m_FilterEdit.GetSafeHwnd()) {
 			IsDialogMessageW(pMsg);
 
-			auto& playlist = GetCurPlayList();
-			auto& curTab = GetCurTab();
+			auto& playlist{ GetCurPlayList() };
+			auto& curTab{ GetCurTab() };
 
-			if (playlist.GetCount() > 1
-					&& (pMsg->message == WM_CHAR
-						|| (pMsg->message == WM_KEYDOWN && (pMsg->wParam == VK_RETURN || pMsg->wParam == VK_F3 || pMsg->wParam == VK_DELETE || pMsg->wParam == VK_BACK)))) {
+			if ((playlist.GetCount() > 1U)
+					&& ((pMsg->message == WM_CHAR)
+						|| ((pMsg->message == WM_KEYDOWN) && ((pMsg->wParam == VK_RETURN) || (pMsg->wParam == VK_F3) || (pMsg->wParam == VK_DELETE) || (pMsg->wParam == VK_BACK))))) {
 				CString text; m_FilterEdit.GetWindowTextW(text);
 				if (!text.IsEmpty()) {
 					::CharLowerBuffW(text.GetBuffer(), text.GetLength());
 
-					POSITION pos = playlist.GetHeadPosition();
+					POSITION pos{ playlist.GetHeadPosition() };
 					if (curTab.type == PL_EXPLORER) {
 						playlist.GetNext(pos);
 					}
-					POSITION cur_pos = nullptr;
-					if (pMsg->wParam == VK_RETURN || pMsg->wParam == VK_F3) {
-						auto item = TGetFocusedElement();
-						if (item == 0 && curTab.type == PL_EXPLORER) {
-							item++;
+					POSITION cur_pos{ nullptr };
+					if ((pMsg->wParam == VK_RETURN) || (pMsg->wParam == VK_F3)) {
+						auto item{ TGetFocusedElement() };
+						if ((item == 0) && (curTab.type == PL_EXPLORER)) {
+							++item;
 						}
 						cur_pos = FindPos(item);
 						pos = FindPos(item + 1);
@@ -1005,8 +974,8 @@ BOOL CPlayerPlaylistBar::PreTranslateMessage(MSG* pMsg)
 						}
 					}
 					while (pos != cur_pos) {
-						auto& pl = playlist.GetAt(pos);
-						auto label = pl.GetLabel();
+						auto& pl{ playlist.GetAt(pos) };
+						auto label{ pl.GetLabel() };
 						::CharLowerBuffW(label.GetBuffer(), label.GetLength());
 						if (label.Find(text) >= 0) {
 							EnsureVisible(pos);
@@ -1024,7 +993,7 @@ BOOL CPlayerPlaylistBar::PreTranslateMessage(MSG* pMsg)
 				}
 			}
 
-			if (pMsg->message == WM_KEYDOWN && pMsg->wParam == VK_ESCAPE) {
+			if ((pMsg->message == WM_KEYDOWN) && (pMsg->wParam == VK_ESCAPE)) {
 				m_FilterEdit.SetSel(0, -1);
 				m_FilterEdit.Clear();
 				m_FilterEdit.SetSel(0, 0);
@@ -1036,18 +1005,18 @@ BOOL CPlayerPlaylistBar::PreTranslateMessage(MSG* pMsg)
 		}
 
 		if (!m_bEdit) {
-			if (pMsg->message == WM_SYSKEYDOWN
+			if ((pMsg->message == WM_SYSKEYDOWN)
 					&& (HIWORD(pMsg->lParam) & KF_ALTDOWN)) {
 				m_pMainFrame->PostMessageW(pMsg->message, pMsg->wParam, pMsg->lParam);
 				return TRUE;
 			}
 
 			if (pMsg->message == WM_KEYDOWN) {
-				auto& curTab = GetCurTab();
+				auto& curTab{ GetCurTab() };
 
 				switch (pMsg->wParam) {
 				case VK_RETURN:
-					if (GetKeyState(VK_CONTROL) < 0) {
+					if (::GetKeyState(VK_CONTROL) < 0) {
 						m_pMainFrame->PostMessageW(pMsg->message, pMsg->wParam, pMsg->lParam);
 						return TRUE;
 					}
@@ -1055,7 +1024,7 @@ BOOL CPlayerPlaylistBar::PreTranslateMessage(MSG* pMsg)
 						if (TNavigate()) {
 							break;// return FALSE;
 						}
-						const int item = m_list.GetNextItem(-1, LVNI_SELECTED);
+						const int item{ static_cast<int>(m_list.GetNextItem(-1, LVNI_SELECTED)) };
 						curPlayList.SetPos(FindPos(item));
 						m_pMainFrame->OpenCurPlaylistItem();
 
@@ -1066,7 +1035,7 @@ BOOL CPlayerPlaylistBar::PreTranslateMessage(MSG* pMsg)
 					if (curTab.type == PL_EXPLORER) {
 						break;
 					}
-					if (GetKeyState(VK_CONTROL) < 0) {
+					if (::GetKeyState(VK_CONTROL) < 0) {
 						m_list.SetItemState(-1, LVIS_SELECTED, LVIS_SELECTED);
 					}
 					break;
@@ -1074,14 +1043,14 @@ BOOL CPlayerPlaylistBar::PreTranslateMessage(MSG* pMsg)
 					if (curTab.type == PL_EXPLORER) {
 						break;
 					}
-					if (GetKeyState(VK_CONTROL) < 0) {
-						for (int nItem = 0; nItem < m_list.GetItemCount(); nItem++) {
+					if (::GetKeyState(VK_CONTROL) < 0) {
+						for (int nItem{ 0 }; nItem < m_list.GetItemCount(); ++nItem) {
 							m_list.SetItemState(nItem, ~m_list.GetItemState(nItem, LVIS_SELECTED), LVIS_SELECTED);
 						}
 					}
 					break;
 				case 'C':
-					if (GetKeyState(VK_CONTROL) < 0) {
+					if (::GetKeyState(VK_CONTROL) < 0) {
 						CopyToClipboard();
 					}
 					break;
@@ -1089,15 +1058,15 @@ BOOL CPlayerPlaylistBar::PreTranslateMessage(MSG* pMsg)
 					if (curTab.type == PL_EXPLORER) {
 						break;
 					}
-					if (GetKeyState(VK_CONTROL) < 0) {
+					if (::GetKeyState(VK_CONTROL) < 0) {
 						PasteFromClipboard();
 					}
 					break;
 				case VK_BACK:
 					if (curTab.type == PL_EXPLORER) {
-						auto path = curPlayList.GetHead().m_fi.GetPath();
+						auto path{ curPlayList.GetHead().m_fi.GetPath() };
 						if (LastChar(path) == L'<') {
-							auto oldPath = path;
+							auto oldPath{ path };
 							oldPath.TrimRight(L"\\<");
 
 							path.TrimRight(L"\\<");
@@ -1121,7 +1090,7 @@ BOOL CPlayerPlaylistBar::PreTranslateMessage(MSG* pMsg)
 				case VK_END:
 				case VK_PRIOR:
 				case VK_NEXT:
-					if (GetKeyState(VK_CONTROL) < 0 || m_list.GetItemCount() == 1) {
+					if ((::GetKeyState(VK_CONTROL) < 0) || (m_list.GetItemCount() == 1)) {
 						m_pMainFrame->PostMessageW(pMsg->message, pMsg->wParam, pMsg->lParam);
 						return TRUE;
 					}
@@ -1131,7 +1100,7 @@ BOOL CPlayerPlaylistBar::PreTranslateMessage(MSG* pMsg)
 					break;
 				case VK_F2:
 					if (m_list.GetSelectedCount() == 1) {
-						const auto nItem = m_list.GetNextItem(-1, LVNI_SELECTED);
+						const auto nItem{ m_list.GetNextItem(-1, LVNI_SELECTED) };
 						m_list.EditLabel(nItem);
 					}
 					break;
@@ -1150,26 +1119,22 @@ BOOL CPlayerPlaylistBar::PreTranslateMessage(MSG* pMsg)
 	return CSizingControlBarG::PreTranslateMessage(pMsg);
 }
 
-COLORREF CPlayerPlaylistBar::ColorThemeRGB(const int iR, const int iG, const int iB) const
-{
+[[nodiscard]] COLORREF CPlayerPlaylistBar::ColorThemeRGB(const int iR, const int iG, const int iB) const   {
 	return ThemeRGB(iR, iG,iB);
 }
 
-int CPlayerPlaylistBar::ScaleX(const int x) const
-{
+[[nodiscard]] int CPlayerPlaylistBar::ScaleX(const int x) const   {
 	return m_pMainFrame->ScaleX(x);
 }
 
-int CPlayerPlaylistBar::ScaleY(const int y) const
-{
+[[nodiscard]] int CPlayerPlaylistBar::ScaleY(const int y) const   {
 	return m_pMainFrame->ScaleY(y);
 }
 
-void CPlayerPlaylistBar::LoadState(CFrameWnd *pParent)
-{
-	CString section = L"ToolBars\\" + m_strSettingName;
+void CPlayerPlaylistBar::LoadState(CFrameWnd * const pParent){
+	const CString section{ L"ToolBars\\" + m_strSettingName };
 
-	bool visible = false;
+	bool visible{ false };
 	AfxGetProfile().ReadBool(section, L"Visible", visible);
 	if (visible) {
 		ShowWindow(SW_SHOW);
@@ -1179,29 +1144,22 @@ void CPlayerPlaylistBar::LoadState(CFrameWnd *pParent)
 	__super::LoadState(pParent);
 }
 
-void CPlayerPlaylistBar::SaveState()
-{
+void CPlayerPlaylistBar::SaveState() {
 	__super::SaveState();
 
-	const CString section = L"ToolBars\\" + m_strSettingName;
+	const CString section{ L"ToolBars\\" + m_strSettingName };
 	AfxGetProfile().WriteBool(section, L"Visible", IsWindowVisible() || m_bVisible || (AfxGetAppSettings().bHidePlaylistFullScreen && m_bHiddenDueToFullscreen));
 }
 
-bool CPlayerPlaylistBar::IsHiddenDueToFullscreen() const
-{
-	return m_bHiddenDueToFullscreen;
-}
-
-void CPlayerPlaylistBar::SetHiddenDueToFullscreen(bool bHiddenDueToFullscreen)
-{
+void CPlayerPlaylistBar::SetHiddenDueToFullscreen(const bool bHiddenDueToFullscreen) {
 	m_bHiddenDueToFullscreen = bHiddenDueToFullscreen;
 }
 
-void CPlayerPlaylistBar::AddItem(std::list<CString>& fns, CSubtitleItemList* subs)
+void CPlayerPlaylistBar::AddItem(std::list<CString>& fns, CSubtitleItemList* const subs)
 {
 	CPlaylistItem pli;
 
-	auto it = fns.cbegin();
+	auto it{ fns.cbegin() };
 	pli.m_fi = *it++;
 	while (it != fns.cend()) {
 		pli.m_auds.emplace_back(*it++);
@@ -1215,7 +1173,7 @@ void CPlayerPlaylistBar::AddItem(std::list<CString>& fns, CSubtitleItemList* sub
 		}
 	}
 
-	const CAppSettings& s = AfxGetAppSettings();
+	const CAppSettings& s{ AfxGetAppSettings() };
 
 	pli.AutoLoadFiles();
 	if (pli.m_auds.empty() && s.bPlaylistDetermineDuration) {
@@ -1242,50 +1200,51 @@ void CPlayerPlaylistBar::AddItem(std::list<CString>& fns, CSubtitleItemList* sub
 	curPlayList.Append(pli, s.bPlaylistDetermineDuration);
 }
 
-static bool SearchFiles(CString path, std::list<CString>& sl, bool bSingleElement)
+static bool SearchFiles(const CString path, std::list<CString>& sl, const bool bSingleElement)
 {
-	if (path.Find(L"://") >= 0
-			|| !::PathIsDirectoryW(path)) {
+	CString pathValue{ path };
+	if ((pathValue.Find(L"://") >= 0)
+			|| !::PathIsDirectoryW(pathValue)) {
 		return false;
 	}
 
 	sl.clear();
 
-	CMediaFormats& mf = AfxGetAppSettings().m_Formats;
+	CMediaFormats& mf{ AfxGetAppSettings().m_Formats };
 
-	path.Trim();
-	AddSlash(path);
-	const CString mask = path + L"*.*";
+	pathValue.Trim();
+	AddSlash(pathValue);
+	const CString mask{ pathValue + L"*.*" };
 
 	{
 		WIN32_FIND_DATAW fd;
-		HANDLE h = FindFirstFileW(mask, &fd);
+		const HANDLE h{ ::FindFirstFileW(mask, &fd) };
 		if (h != INVALID_HANDLE_VALUE) {
 			do {
 				if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
 					if (bSingleElement
-							&& (_wcsicmp(fd.cFileName, L"VIDEO_TS") == 0 || _wcsicmp(fd.cFileName, L"BDMV") == 0)) {
-						SearchFiles(path + fd.cFileName, sl, bSingleElement);
+							&& ((_wcsicmp(fd.cFileName, L"VIDEO_TS") == 0) || (_wcsicmp(fd.cFileName, L"BDMV") == 0))) {
+						SearchFiles(pathValue + fd.cFileName, sl, bSingleElement);
 					}
 					continue;
 				}
 
-				const CString ext = GetFileExt(fd.cFileName).MakeLower();
+				const CString ext{ GetFileExt(fd.cFileName).MakeLower() };
 				if (mf.FindExt(ext)) {
 					for (auto& mfc : mf) {
 						/* playlist files are skipped when playing the contents of an entire directory */
-						if (mfc.FindExt(ext) && mfc.GetFileType() != TPlaylist) {
-							sl.emplace_back(path + fd.cFileName);
+						if (mfc.FindExt(ext) && (mfc.GetFileType() != TPlaylist)) {
+							sl.emplace_back(pathValue + fd.cFileName);
 							break;
 						}
 					}
 				}
 
-			} while (FindNextFileW(h, &fd));
+			} while (::FindNextFileW(h, &fd));
 
-			FindClose(h);
+			::FindClose(h);
 
-			if (sl.size() == 0 && StartsWith(mask, L":\\", 1)) {
+			if ((sl.size() == 0U) && StartsWith(mask, L":\\", 1)) {
 				if (CDROM_VideoCD == GetCDROMType(mask[0], sl)) {
 					sl.clear();
 				}
@@ -1297,12 +1256,12 @@ static bool SearchFiles(CString path, std::list<CString>& sl, bool bSingleElemen
 		return (StrCmpLogicalW(a, b) < 0);
 	});
 
-	return(sl.size() > 1
-		   || sl.size() == 1 && sl.front().CompareNoCase(mask)
-		   || sl.size() == 0 && mask.FindOneOf(L"?*") >= 0);
+	return((sl.size() > 1U)
+		   || ((sl.size() == 1U) && sl.front().CompareNoCase(mask))
+		   || ((sl.size() == 0U) && (mask.FindOneOf(L"?*") >= 0)));
 }
 
-void CPlayerPlaylistBar::ParsePlayList(CString fn, CSubtitleItemList* subs, bool bCheck/* = true*/)
+void CPlayerPlaylistBar::ParsePlayList(const CString fn, CSubtitleItemList* const subs, const bool bCheck/* = true*/)
 {
 	std::list<CString> sl;
 	sl.emplace_back(fn);
@@ -1313,36 +1272,36 @@ void CPlayerPlaylistBar::ParsePlayList(CString fn, CSubtitleItemList* subs, bool
 void CPlayerPlaylistBar::ResolveLinkFiles(std::list<CString> &fns)
 {
 	for (auto& fn : fns) {
-		const CString extension = GetFileExt(fn).MakeLower();
+		const CString extension{ GetFileExt(fn).MakeLower() };
 
 		// Regular shortcut file.
 		if (extension == L".lnk") {
 			CComPtr<IShellLinkW> pShellLink;
 			if (SUCCEEDED(pShellLink.CoCreateInstance(CLSID_ShellLink))) {
-				if (CComQIPtr<IPersistFile> pPersistFile = pShellLink.p) {
-					WCHAR buffer[MAX_PATH] = {};
-					if (SUCCEEDED(pPersistFile->Load(fn, STGM_READ))
+				if (CComQIPtr<IPersistFile> pPersistFile{ pShellLink.p }) {
+					std::array<WCHAR, MAX_PATH> buffer{};
+					if (((SUCCEEDED(pPersistFile->Load(fn, STGM_READ))))
 							// Possible recontruction of path.
-							&& SUCCEEDED(pShellLink->Resolve(nullptr, SLR_ANY_MATCH | SLR_NO_UI))
+							&& ((SUCCEEDED(pShellLink->Resolve(nullptr, SLR_ANY_MATCH | SLR_NO_UI))))
 							// Retrieve path.
-							&& SUCCEEDED(pShellLink->GetPath(buffer, std::size(buffer), nullptr, 0))
+							&& ((SUCCEEDED(pShellLink->GetPath(buffer.data(), std::size(buffer), nullptr, 0))))
 							// non-empty buffer
-							&& wcslen(buffer)) {
-						fn = buffer;
+							&& std::wcslen(buffer.data())) {
+						fn = buffer.data();
 					}
 				}
 			}
 
 		// Internet shortcut file.
-		} else if (extension == L".url" || extension == L".website") {
+		} else if ((extension == L".url") || (extension == L".website")) {
 			CComPtr<IUniformResourceLocatorW> pUniformResourceLocator;
 			if (SUCCEEDED(pUniformResourceLocator.CoCreateInstance(CLSID_InternetShortcut))) {
-				if (CComQIPtr<IPersistFile> pPersistFile = pUniformResourceLocator.p) {
+				if (CComQIPtr<IPersistFile> pPersistFile{ pUniformResourceLocator.p }) {
 					WCHAR* buffer;
-					if (SUCCEEDED(pPersistFile->Load(fn, STGM_READ))
+					if (((SUCCEEDED(pPersistFile->Load(fn, STGM_READ))))
 							// Retrieve URL (foreign-allocated).
-							&& SUCCEEDED(pUniformResourceLocator->GetURL(&buffer))) {
-						if (wcslen(buffer)) {
+							&& (SUCCEEDED(pUniformResourceLocator->GetURL(&buffer)))) {
+						if (std::wcslen(buffer)) {
 							fn = buffer;
 						}
 
@@ -1362,22 +1321,23 @@ void CPlayerPlaylistBar::ResolveLinkFiles(std::list<CString> &fns)
 	}
 }
 
-void CPlayerPlaylistBar::ParsePlayList(std::list<CString>& fns, CSubtitleItemList* subs, bool bCheck/* = true*/)
+void CPlayerPlaylistBar::ParsePlayList(std::list<CString>& fns, CSubtitleItemList* const subs, const bool bCheck/* = true*/)
 {
 	if (fns.empty()) {
 		return;
 	}
 
-	CAppSettings& s = AfxGetAppSettings();
+	[[maybe_unused]] CAppSettings& s{ AfxGetAppSettings() };
 
 	ResolveLinkFiles(fns);
 
+	CSubtitleItemList* subsPtr{ subs };
 	if (bCheck && !YT_DLP::CheckVideoURL(fns.front())) {
 		std::list<CString> sl;
 		if (SearchFiles(fns.front(), sl, m_bSingleElement)) {
-			bool bDVD_BD = false;
+			bool bDVD_BD{ false };
 			for (const auto& fn : sl) {
-				if (m_pMainFrame->IsBDStartFile(fn) || m_pMainFrame->IsDVDStartFile(fn)) {
+				if ((m_pMainFrame->IsBDStartFile(fn)) || (m_pMainFrame->IsDVDStartFile(fn))) {
 					fns.clear();
 					fns.emplace_front(fn);
 					bDVD_BD = true;
@@ -1386,30 +1346,30 @@ void CPlayerPlaylistBar::ParsePlayList(std::list<CString>& fns, CSubtitleItemLis
 			}
 
 			if (!bDVD_BD) {
-				if (sl.size() > 1) {
-					subs = nullptr;
+				if (sl.size() > 1U) {
+					subsPtr = nullptr;
 				}
 				for (const auto& fn : sl) {
-					ParsePlayList(fn, subs);
+					ParsePlayList(fn, subsPtr);
 				}
 				return;
 			}
 		}
 
-		const CString fn = fns.front();
+		const CString fn{ fns.front() };
 		Content::Online::Clear(fn);
 
 		std::list<CString> redir;
-		const CString ct = Content::GetType(fn, &redir);
+		const CString ct{ Content::GetType(fn, &redir) };
 		if (!redir.empty()) {
 			Content::Online::Disconnect(fn);
 			for (const auto& r : redir) {
-				ParsePlayList(r, subs, !::PathIsURLW(r));
+				ParsePlayList(r, subsPtr, !::PathIsURLW(r));
 			}
 			return;
 		}
 
-		if (m_pMainFrame->IsBDStartFile(fn) || m_pMainFrame->IsBDPlsFile(fn)) {
+		if ((m_pMainFrame->IsBDStartFile(fn)) || (m_pMainFrame->IsBDPlsFile(fn))) {
 			AddItem(fns, subs);
 			CString empty, label;
 			m_pMainFrame->MakeBDLabel(fn, empty, &label);
@@ -1425,7 +1385,7 @@ void CPlayerPlaylistBar::ParsePlayList(std::list<CString>& fns, CSubtitleItemLis
 			if (ParseMPCPlayList(fn)) {
 				return;
 			}
-		} else if (ct == Content::kM3UPlaylistType || ct == Content::kM3ULivePlaylistType) {
+		} else if ((ct == Content::kM3UPlaylistType) || (ct == Content::kM3ULivePlaylistType)) {
 			if (ParseM3UPlayList(fn)) {
 				return;
 			}
@@ -1447,8 +1407,7 @@ void CPlayerPlaylistBar::ParsePlayList(std::list<CString>& fns, CSubtitleItemLis
 	AddItem(fns, subs);
 }
 
-static CString CombinePath(CStringW base, const CStringW& relative)
-{
+[[nodiscard]] static CString CombinePath(const CStringW base, const CStringW& relative) {
 	if (StartsWith(relative, L":\\", 1) || StartsWith(relative, L"\\") || StartsWith(relative, L"file://")) {
 		return relative;
 	}
@@ -1462,41 +1421,41 @@ static CString CombinePath(CStringW base, const CStringW& relative)
 		return CUrlParser::CombineUrl(base, relative);
 	}
 
-	CombineFilePath(base, relative);
-	return base;
+	CStringW combined{ base };
+	CombineFilePath(combined, relative);
+	return combined;
 }
 
-bool CPlayerPlaylistBar::ParseMPCPlayList(const CString& fn)
-{
+[[nodiscard]] bool CPlayerPlaylistBar::ParseMPCPlayList(const CString& fn) {
 	Content::Online::Disconnect(fn);
 
 	CString str;
 	std::map<int, CPlaylistItem> pli;
 	std::vector<int> idx;
-	int selected_idx = -1;
+	int selected_idx{ -1 };
 
-	auto& PlayList = GetCurPlayList();
-	auto& curTab = GetCurTab();
+	auto& PlayList{ GetCurPlayList() };
+	auto& curTab{ GetCurTab() };
 
 	CWebTextFile f(CP_UTF8, CP_ACP);
-	if (!f.Open(fn) || f.GetLength() > 10 * MEGABYTE || !f.ReadString(str) || str != L"MPCPLAYLIST") {
+	if (!f.Open(fn) || (f.GetLength() > 10 * MEGABYTE) || !f.ReadString(str) || (str != L"MPCPLAYLIST")) {
 		if (curTab.type == PL_EXPLORER) {
 			TParseFolder(L".\\");
 		}
 		return false;
 	}
 
-	CStringW base = GetFolderPath(fn);
+	const CStringW base{ GetFolderPath(fn) };
 
 	PlayList.m_nSelectedAudioTrack = PlayList.m_nSelectedSubtitleTrack = -1;
 
 	while (f.ReadString(str)) {
 		std::list<CString> sl;
 		Explode(str, sl, L',', 3);
-		if (sl.size() == 2) {
-			auto it = sl.cbegin();
-			const auto& key = (*it++);
-			int value = -1;
+		if (sl.size() == 2U) {
+			auto it{ sl.cbegin() };
+			const auto& key{ (*it++) };
+			int value{ -1 };
 			StrToInt32((*it), value);
 
 			if (key == L"audio") {
@@ -1506,17 +1465,17 @@ bool CPlayerPlaylistBar::ParseMPCPlayList(const CString& fn)
 			}
 
 			continue;
-		} else if (sl.size() != 3) {
+		} else if (sl.size() != 3U) {
 			continue;
 		}
 
-		auto it = sl.cbegin();
-		if (int i = _wtoi(*it++)) {
-			const auto& key = (*it++);
-			auto value = (*it);
+		auto it{ sl.cbegin() };
+		if (int i{ _wtoi(*it++) }) {
+			const auto& key{ (*it++) };
+			auto value{ (*it) };
 
 			if (key == L"type") {
-				pli[i].m_type = (CPlaylistItem::type_t)_wtol(value);
+				pli[i].m_type = static_cast<CPlaylistItem::type_t>(_wtol(value));
 				idx.emplace_back(i);
 			} else if (key == L"label") {
 				pli[i].m_label = value;
@@ -1560,19 +1519,19 @@ bool CPlayerPlaylistBar::ParseMPCPlayList(const CString& fn)
 		}
 	}
 
-	const BOOL bIsEmpty = PlayList.IsEmpty();
+	const BOOL bIsEmpty{ static_cast<BOOL>(PlayList.IsEmpty()) };
 
 	std::sort(idx.begin(), idx.end());
 
-	const bool bParseDuration = AfxGetAppSettings().bPlaylistDetermineDuration && curTab.type == PL_BASIC;
-	for (size_t i = 0; i < idx.size(); i++) {
+	const bool bParseDuration{ static_cast<bool>(AfxGetAppSettings().bPlaylistDetermineDuration && (curTab.type == PL_BASIC)) };
+	for (std::size_t i{ 0U }; i < idx.size(); ++i) {
 		PlayList.Append(pli[idx[i]], bParseDuration);
 	}
 
 	if (curTab.type == PL_EXPLORER) {
 		CString selected_path;
-		if (bIsEmpty && selected_idx >= 0 && selected_idx < PlayList.GetCount()) {
-			POSITION pos = PlayList.FindIndex(selected_idx);
+		if (bIsEmpty && (selected_idx >= 0) && (selected_idx < PlayList.GetCount())) {
+			POSITION pos{ PlayList.FindIndex(selected_idx) };
 			if (pos) {
 				selected_path = PlayList.GetAt(pos).m_fi.GetPath();
 			}
@@ -1583,7 +1542,7 @@ bool CPlayerPlaylistBar::ParseMPCPlayList(const CString& fn)
 			TParseFolder(L".\\");
 		}
 		else {
-			auto path = PlayList.GetHead().m_fi.GetPath();
+			auto path{ PlayList.GetHead().m_fi.GetPath() };
 			if (LastChar(path) == L'<') {
 				path.TrimRight(L'<');
 				PlayList.RemoveAll();
@@ -1601,30 +1560,29 @@ bool CPlayerPlaylistBar::ParseMPCPlayList(const CString& fn)
 		}
 
 		if (!selected_path.IsEmpty()) {
-			int idx = 0;
-			POSITION pos = PlayList.GetHeadPosition();
+			int idx{ 0 };
+			POSITION pos{ PlayList.GetHeadPosition() };
 			while (pos) {
-				CPlaylistItem& pli = PlayList.GetAt(pos);
+				CPlaylistItem& pli{ PlayList.GetAt(pos) };
 				if (pli.FindFile(selected_path)) {
 					selected_idx = idx;
 					break;
 				}
 				PlayList.GetNext(pos);
-				idx++;
+				++idx;
 			}
 		}
 	}
 
-	if (bIsEmpty && selected_idx >= 0 && selected_idx < PlayList.GetCount()) {
+	if (bIsEmpty && (selected_idx >= 0) && (selected_idx < PlayList.GetCount())) {
 		PlayList.m_nSelected_idx = selected_idx - 1;
 		PlayList.m_nFocused_idx = PlayList.m_nSelected_idx + 1;
 	}
 
-	return pli.size() > 0;
+	return pli.size() > 0U;
 }
 
-bool CPlayerPlaylistBar::SaveMPCPlayList(const CString& fn, const UINT e, const bool bRemovePath)
-{
+[[nodiscard]] bool CPlayerPlaylistBar::SaveMPCPlayList(const CString& fn, const UINT e, const bool bRemovePath) {
 	CTextFile f;
 	if (!f.Save(fn, e)) {
 		return false;
@@ -1638,12 +1596,12 @@ bool CPlayerPlaylistBar::SaveMPCPlayList(const CString& fn, const UINT e, const 
 	fmt.Format(L"subtitles,%d\n", curPlayList.m_nSelectedSubtitleTrack);
 	f.WriteString(fmt);
 
-	POSITION cur_pos = curPlayList.GetPos();
+	const POSITION cur_pos{ curPlayList.GetPos() };
 
-	POSITION pos = curPlayList.GetHeadPosition();
-	for (int i = 1; pos; i++) {
-		bool selected = (cur_pos == pos) && (curPlayList.GetCount() > 1);
-		CPlaylistItem& pli = curPlayList.GetNext(pos);
+	POSITION pos{ curPlayList.GetHeadPosition() };
+	for (int i{ 1 }; pos; ++i) {
+		const bool selected{ static_cast<bool>((cur_pos == pos) && (curPlayList.GetCount() > 1U)) };
+		CPlaylistItem& pli{ curPlayList.GetNext(pos) };
 
 		CString idx;
 		idx.Format(L"%d", i);
@@ -1665,7 +1623,7 @@ bool CPlayerPlaylistBar::SaveMPCPlayList(const CString& fn, const UINT e, const 
 		}
 
 		if (pli.m_type == CPlaylistItem::file) {
-			CString fn = pli.m_fi.GetPath();
+			CString fn{ pli.m_fi.GetPath() };
 			if (bRemovePath) {
 				fn = GetFileName(fn);
 			}
@@ -1686,7 +1644,7 @@ bool CPlayerPlaylistBar::SaveMPCPlayList(const CString& fn, const UINT e, const 
 				}
 				f.WriteString(idx + L",subtitle," + fn + L"\n");
 			}
-		} else if (pli.m_type == CPlaylistItem::device && pli.m_fi.Valid()) {
+		} else if ((pli.m_type == CPlaylistItem::device) && pli.m_fi.Valid()) {
 			f.WriteString(idx + L",video," + pli.m_fi.GetPath() + L"\n");
 			if (pli.m_auds.size()) {
 				f.WriteString(idx + L",audio," + pli.m_auds.front().GetPath() + L"\n");
@@ -1705,8 +1663,7 @@ bool CPlayerPlaylistBar::SaveMPCPlayList(const CString& fn, const UINT e, const 
 	return true;
 }
 
-bool CPlayerPlaylistBar::ParseM3UPlayList(CString fn)
-{
+[[nodiscard]] bool CPlayerPlaylistBar::ParseM3UPlayList(const CString fn) {
 	Content::Online::Disconnect(fn);
 
 	CWebTextFile f(CP_UTF8, CP_ACP, false, 3 * MEGABYTE);
@@ -1735,9 +1692,9 @@ bool CPlayerPlaylistBar::ParseM3UPlayList(CString fn)
 
 	CStringW title;
 	CStringW album;
-	REFERENCE_TIME duration = 0;
+	REFERENCE_TIME duration{ 0 };
 
-	INT_PTR c = curPlayList.GetCount();
+	const INT_PTR c{ curPlayList.GetCount() };
 	CStringW str;
 	while (f.ReadString(str)) {
 		FastTrim(str);
@@ -1747,20 +1704,20 @@ bool CPlayerPlaylistBar::ParseM3UPlayList(CString fn)
 		}
 
 		if (str.GetAt(0) == L'#') {
-			auto DeleteLeft = [](const auto pos, auto& str) {
+			auto DeleteLeft { [](const auto pos, auto& str) {
 				str = str.Mid(pos, str.GetLength() - pos);
 				str.TrimLeft();
-			};
+			}};
 
 			if (StartsWith(str, L"#EXTINF:")) {
 				DeleteLeft(8, str);
 
-				int pos = str.Find(L',');
+				int pos{ static_cast<int>(str.Find(L',')) };
 				if (pos > 0) {
-					const auto tmp = str.Left(pos);
-					int dur = 0;
-					if (swscanf_s(tmp, L"%dx", &dur) == 1) {
-						pos++;
+					const auto tmp{ str.Left(pos) };
+					int dur{ 0 };
+					if (::swscanf_s(tmp, L"%dx", &dur) == 1) {
+						++pos;
 						str = str.Mid(pos, str.GetLength() - pos);
 
 						if (dur > 0) {
@@ -1780,12 +1737,12 @@ bool CPlayerPlaylistBar::ParseM3UPlayList(CString fn)
 
 				audioId = RegExpParse(str.GetString(), LR"(AUDIO=\"(\S*?)\")");
 			}
-			else if (StartsWith(str, L"#EXT-X-MEDIA:") && str.Find(L"TYPE=AUDIO") >= 13) {
-				const auto id = RegExpParse(str.GetString(), LR"(GROUP-ID=\"(\S*?)\")");
+			else if (StartsWith(str, L"#EXT-X-MEDIA:") && (str.Find(L"TYPE=AUDIO") >= 13)) {
+				const auto id{ RegExpParse(str.GetString(), LR"(GROUP-ID=\"(\S*?)\")") };
 				if (!id.IsEmpty()) {
-					const auto url = RegExpParse(str.GetString(), LR"(URI=\"(.*?)\")");
+					const auto url{ RegExpParse(str.GetString(), LR"(URI=\"(.*?)\")") };
 					if (!url.IsEmpty()) {
-						auto& audio_items = audio_fns[id];
+						auto& audio_items{ audio_fns[id] };
 						audio_items.emplace_back(MakePath(CombinePath(base, url)));
 					}
 				}
@@ -1794,14 +1751,14 @@ bool CPlayerPlaylistBar::ParseM3UPlayList(CString fn)
 				return false;
 			}
 		} else {
-			const auto path = MakePath(CombinePath(base, str));
+			const auto path{ MakePath(CombinePath(base, str)) };
 			if (!fn.CompareNoCase(path)) {
 				continue;
 			}
 
 			if (!::PathIsURLW(path)) {
-				const auto ext = GetFileExt(path).MakeLower();
-				if (ext == L".m3u" || ext == L".m3u8") {
+				const auto ext{ GetFileExt(path).MakeLower() };
+				if ((ext == L".m3u") || (ext == L".m3u8")) {
 					if (ParseM3UPlayList(path)) {
 						continue;
 					}
@@ -1811,7 +1768,7 @@ bool CPlayerPlaylistBar::ParseM3UPlayList(CString fn)
 					}
 				} else {
 					std::list<CString> redir;
-					const auto ct = Content::GetType(path, &redir);
+					const auto ct{ Content::GetType(path, &redir) };
 					if (!redir.empty()) {
 						for (const auto& r : redir) {
 							ParsePlayList(r, nullptr);
@@ -1825,9 +1782,9 @@ bool CPlayerPlaylistBar::ParseM3UPlayList(CString fn)
 
 			pli.m_fi = path;
 			if (!audioId.IsEmpty()) {
-				const auto it = audio_fns.find(audioId);
+				const auto it{ audio_fns.find(audioId) };
 				if (it != audio_fns.cend()) {
-					const auto& audio_items = it->second;
+					const auto& audio_items{ it->second };
 					pli.m_auds.insert(pli.m_auds.end(), audio_items.begin(), audio_items.end());
 				}
 				audioId.Empty();
@@ -1853,17 +1810,17 @@ bool CPlayerPlaylistBar::ParseM3UPlayList(CString fn)
 		}
 	}
 
-	bool bNeedParse = false;
-	if (playlist.size() == 1) {
-		const auto& pli = playlist.front();
-		const auto& fn = pli.m_fi;
-		const auto ext = GetFileExt(fn).MakeLower();
+	bool bNeedParse{ false };
+	if (playlist.size() == 1U) {
+		const auto& pli{ playlist.front() };
+		const auto& fn{ pli.m_fi };
+		const auto ext{ GetFileExt(fn).MakeLower() };
 
-		if (ext == L".m3u" || ext == L".m3u8") {
+		if ((ext == L".m3u") || (ext == L".m3u8")) {
 			Content::Online::Clear(fn);
 			std::list<CString> redir;
-			const auto ct = Content::GetType(fn, &redir);
-			if (ct == Content::kM3UPlaylistType || ct == Content::kM3ULivePlaylistType) {
+			const auto ct{ Content::GetType(fn, &redir) };
+			if ((ct == Content::kM3UPlaylistType) || (ct == Content::kM3ULivePlaylistType)) {
 				bNeedParse = ParseM3UPlayList(fn);
 			}
 		}
@@ -1871,8 +1828,8 @@ bool CPlayerPlaylistBar::ParseM3UPlayList(CString fn)
 
 	if (!bNeedParse) {
 		for (auto& pli : playlist) {
-			const auto& fn = pli.m_fi;
-			if (::PathIsURLW(fn) && m_pMainFrame->OpenYoutubePlaylist(fn, TRUE)) {
+			const auto& fn{ pli.m_fi };
+			if (::PathIsURLW(fn) && (m_pMainFrame->OpenYoutubePlaylist(fn, TRUE))) {
 				continue;
 			}
 			curPlayList.Append(pli, AfxGetAppSettings().bPlaylistDetermineDuration);
@@ -1882,8 +1839,7 @@ bool CPlayerPlaylistBar::ParseM3UPlayList(CString fn)
 	return (curPlayList.GetCount() > c);
 }
 
-bool CPlayerPlaylistBar::ParseCUEPlayList(CString fn)
-{
+[[nodiscard]] bool CPlayerPlaylistBar::ParseCUEPlayList(const CString fn) {
 	CString Title, Performer;
 	std::list<CUETrack> CUETrackList;
 	if (!ParseCUESheetFile(fn, CUETrackList, Title, Performer)) {
@@ -1897,16 +1853,16 @@ bool CPlayerPlaylistBar::ParseCUEPlayList(CString fn)
 		}
 	}
 
-	CStringW base = GetFolderPath(fn);
+	CStringW base{ GetFolderPath(fn) };
 	AddSlash(base);
 
-	INT_PTR c = curPlayList.GetCount();
+	const INT_PTR c{ curPlayList.GetCount() };
 
 	for (const auto& fName : fileNames){
-		CString fullPath = MakePath(base + fName);
-		BOOL bExists = TRUE;
+		CString fullPath{ MakePath(base + fName) };
+		BOOL bExists{ static_cast<BOOL>(TRUE) };
 		if (!::PathFileExistsW(fullPath)) {
-			CString ext = GetFileExt(fullPath);
+			const CString ext{ GetFileExt(fullPath) };
 			bExists = FALSE;
 
 			CString filter;
@@ -1918,7 +1874,7 @@ bool CPlayerPlaylistBar::ParseCUEPlayList(CString fn)
 			for (CString _mask : sl) {
 				_mask.Delete(0, 1);
 
-				CString newPath = fullPath;
+				CString newPath{ fullPath };
 				newPath.Replace(ext, _mask);
 
 				if (::PathFileExistsW(newPath)) {
@@ -1933,15 +1889,15 @@ bool CPlayerPlaylistBar::ParseCUEPlayList(CString fn)
 			CPlaylistItem pli;
 			MakeCUETitle(pli.m_label, Title, Performer);
 
-			CFileItem fi = fullPath;
-			BOOL bFirst = TRUE;
+			CFileItem fi{ fullPath };
+			BOOL bFirst{ static_cast<BOOL>(TRUE) };
 			for (const auto& cueTrack : CUETrackList) {
 				if (cueTrack.m_fn == fName) {
 					CString cueTrackTitle;
 					MakeCUETitle(cueTrackTitle, cueTrack.m_Title, cueTrack.m_Performer, cueTrack.m_trackNum);
 					fi.AddChapter(cueTrackTitle, cueTrack.m_rt);
 
-					if (bFirst && fileNames.size() > 1) {
+					if (bFirst && (fileNames.size() > 1U)) {
 						MakeCUETitle(pli.m_label, cueTrack.m_Title, cueTrack.m_Performer);
 					}
 					bFirst = FALSE;
@@ -1952,8 +1908,8 @@ bool CPlayerPlaylistBar::ParseCUEPlayList(CString fn)
 
 			ChaptersList chaplist;
 			fi.GetChapters(chaplist);
-			BOOL bTrustedChap = FALSE;
-			for (size_t i = 0; i < chaplist.size(); i++) {
+			BOOL bTrustedChap{ static_cast<BOOL>(FALSE) };
+			for (std::size_t i{ 0U }; i < chaplist.size(); ++i) {
 				if (chaplist[i].rt > 0) {
 					bTrustedChap = TRUE;
 					break;
@@ -1972,8 +1928,7 @@ bool CPlayerPlaylistBar::ParseCUEPlayList(CString fn)
 	return (curPlayList.GetCount() > c);
 }
 
-bool CPlayerPlaylistBar::ParseASXPlayList(CString fn)
-{
+[[nodiscard]] bool CPlayerPlaylistBar::ParseASXPlayList(const CString fn) {
 	Content::Online::Disconnect(fn);
 
 	CWebTextFile f(CP_UTF8, CP_ACP, false, 3 * MEGABYTE);
@@ -1994,7 +1949,7 @@ bool CPlayerPlaylistBar::ParseASXPlayList(CString fn)
 		RemoveFileSpec(base);
 	}
 
-	INT_PTR c = curPlayList.GetCount();
+	const INT_PTR c{ curPlayList.GetCount() };
 
 	CStringW str;
 	CStringW allContents;
@@ -2008,37 +1963,37 @@ bool CPlayerPlaylistBar::ParseASXPlayList(CString fn)
 	}
 
 	if (!allContents.IsEmpty()) {
-		auto bPlaylistDetermineDuration = AfxGetAppSettings().bPlaylistDetermineDuration;
+		const auto bPlaylistDetermineDuration{ AfxGetAppSettings().bPlaylistDetermineDuration };
 
 		const std::wregex entryRegex(L"<Entry>(.+?)</Entry>", std::regex_constants::icase);
 		const std::wregex titleRegex(L"<title>(.+?)</title>", std::regex_constants::icase);
 		const std::wregex refRegex(L"<REF HREF[ \\t]*=[ \\t]*\"([^\"\\n]+)\"", std::regex_constants::icase);
 
-		auto getMatch = [](const wchar_t* str, const std::wregex& regex) -> CStringW {
+		auto getMatch { [](const wchar_t* str, const std::wregex& regex) -> CStringW {
 			std::wcmatch match;
-			if (std::regex_search(str, match, regex) && match.size() == 2) {
-				CStringW entry(match[1].first, match[1].length());
+			if (std::regex_search(str, match, regex) && (match.size() == 2U)) {
+				const CStringW entry{match[1].first, static_cast<int>(match[1].length())};
 				return entry;
 			}
 
 			return {};
-		};
+		}};
 
 		std::wcmatch match;
-		auto start = allContents.GetString();
-		while (std::regex_search(start, match, entryRegex) && match.size() == 2) {
+		auto start{ allContents.GetString() };
+		while (std::regex_search(start, match, entryRegex) && (match.size() == 2U)) {
 			start = match[0].second;
 
-			CStringW entry(match[1].first, match[1].length());
+			const CStringW entry{match[1].first, static_cast<int>(match[1].length())};
 			if (!entry.IsEmpty()) {
-				auto path = getMatch(entry.GetString(), refRegex);
+				auto path{ getMatch(entry.GetString(), refRegex) };
 				if (!path.IsEmpty()) {
 					path = MakePath(CombinePath(base, path));
 					if (!fn.CompareNoCase(path)) {
 						continue;
 					}
 
-					auto title = getMatch(entry.GetString(), titleRegex);
+					const auto title{ getMatch(entry.GetString(), titleRegex) };
 
 					CPlaylistItem pli;
 					pli.m_fi = path;
@@ -2052,32 +2007,31 @@ bool CPlayerPlaylistBar::ParseASXPlayList(CString fn)
 	return (curPlayList.GetCount() > c);
 }
 
-bool CPlayerPlaylistBar::ParseDplPlayList(CString fn)
-{
+[[nodiscard]] bool CPlayerPlaylistBar::ParseDplPlayList(const CString fn) {
 	CTextFile f(CP_UTF8, CP_ACP, false);
 	if (!f.Open(fn)) {
 		return false;
 	}
 
 	CStringW str;
-	if (!f.ReadString(str) || str != "DAUMPLAYLIST") {
+	if (!f.ReadString(str) || (str != "DAUMPLAYLIST")) {
 		return false;
 	}
 
-	CStringW base = GetFolderPath(fn);
-	INT_PTR c = curPlayList.GetCount();
+	[[maybe_unused]] const CStringW base{ GetFolderPath(fn) };
+	const INT_PTR c{ curPlayList.GetCount() };
 
-	auto submatch_compare = [](const std::wcsub_match submatch, const wchar_t* str)
+	auto submatch_compare { [](const std::wcsub_match submatch, const wchar_t* str)
 		{
-			const size_t len = std::char_traits<wchar_t>::length(str);
-			if (len == (size_t)submatch.length() && wcsncmp(submatch.first, str, len) == 0) {
+			const std::size_t len{ static_cast<std::size_t>(std::char_traits<wchar_t>::length(str)) };
+			if ((len == static_cast<std::size_t>(submatch.length())) && (std::wcsncmp(submatch.first, str, len) == 0)) {
 				return true;
 			}
 			return false;
-		};
+		}};
 
 	const std::wregex entrylineRegex(L"(\\d+)\\*([a-z]+)\\*(.+)");
-	UINT cur_idx = 0;
+	UINT cur_idx{ 0U };
 	CStringW path;
 	CStringW title;
 
@@ -2088,7 +2042,7 @@ bool CPlayerPlaylistBar::ParseDplPlayList(CString fn)
 		}
 
 		std::wcmatch match;
-		if (std::regex_match(str.GetString(), match, entrylineRegex) && match.size() == 4) {
+		if (std::regex_match(str.GetString(), match, entrylineRegex) && (match.size() == 4U)) {
 			UINT idx;
 			if (StrToUInt32(match[1].first, idx)) {
 				if (idx != cur_idx) {
@@ -2121,41 +2075,38 @@ bool CPlayerPlaylistBar::ParseDplPlayList(CString fn)
 	return (curPlayList.GetCount() > c);
 }
 
-void CPlayerPlaylistBar::Refresh()
-{
+void CPlayerPlaylistBar::Refresh() {
 	SetupList();
 	ResizeListColumn();
 }
 
-bool CPlayerPlaylistBar::Empty()
-{
+[[nodiscard]] bool CPlayerPlaylistBar::Empty() {
 	if (GetCurTab().type == PL_EXPLORER) {
 		return false;
 	}
 
-	bool bWasPlaying = curPlayList.RemoveAll();
+	const bool bWasPlaying{ static_cast<bool>(curPlayList.RemoveAll()) };
 	m_list.DeleteAllItems();
 	SavePlaylist();
 
 	return bWasPlaying;
 }
 
-void CPlayerPlaylistBar::RemoveMissingFiles()
-{
+void CPlayerPlaylistBar::RemoveMissingFiles() {
 	if (GetCurTab().type == PL_BASIC) {
-		auto& PlayList = GetCurPlayList();
+		auto& PlayList{ GetCurPlayList() };
 
-		int n = 0;
+		int n{ 0 };
 
-		POSITION pos = PlayList.GetHeadPosition();
+		POSITION pos{ PlayList.GetHeadPosition() };
 		while (pos) {
-			POSITION cur = pos;
-			CPlaylistItem& pli = PlayList.GetNext(pos);
+			POSITION cur{ pos };
+			CPlaylistItem& pli{ PlayList.GetNext(pos) };
 			if (pli.m_type == CPlaylistItem::file) {
-				LPCWSTR path = pli.m_fi;
+				const LPCWSTR path{ pli.m_fi };
 				if (!::PathIsURLW(path) && !::PathFileExistsW(path)) {
 					PlayList.RemoveAt(cur);
-					n++;
+					++n;
 				}
 			}
 		}
@@ -2177,17 +2128,17 @@ void CPlayerPlaylistBar::Remove(const std::vector<int>& items, const bool bDelet
 
 		m_list.SetRedraw(FALSE);
 
-		bool bWasPlaying = false;
+		bool bWasPlaying{ false };
 		std::list<CString> fns;
 
-		for (int i = (int)items.size() - 1; i >= 0; --i) {
-			POSITION pos = FindPos(items[i]);
+		for (int i{ static_cast<int>(static_cast<int>(items.size()) - 1) }; i >= 0; --i) {
+			POSITION pos{ FindPos(items[i]) };
 
 			if (bDelete) {
-				const auto& item = curPlayList.GetAt(pos);
+				const auto& item{ curPlayList.GetAt(pos) };
 				if (item.m_fi.Valid()) {
-					CStringW ext = item.m_fi.GetExt().MakeLower();
-					if (ext != L".ifo" && ext != L".bdmv" && ext != L".mpls") {
+					const CStringW ext{ item.m_fi.GetExt().MakeLower() };
+					if ((ext != L".ifo") && (ext != L".bdmv") && (ext != L".mpls")) {
 						if (::PathFileExistsW(item.m_fi)) {
 							fns.emplace_back(item.m_fi);
 						}
@@ -2241,8 +2192,7 @@ void CPlayerPlaylistBar::Remove(const std::vector<int>& items, const bool bDelet
 	}
 }
 
-void CPlayerPlaylistBar::Open(const CString& fn)
-{
+void CPlayerPlaylistBar::Open(const CString& fn) {
 	std::list<CString> fns;
 	fns.emplace_front(fn);
 
@@ -2251,7 +2201,7 @@ void CPlayerPlaylistBar::Open(const CString& fn)
 	m_bSingleElement = false;
 }
 
-void CPlayerPlaylistBar::Open(std::list<CString>& fns, const bool bMulti, CSubtitleItemList* subs/* = nullptr*/, bool bCheck/* = true*/)
+void CPlayerPlaylistBar::Open(std::list<CString>& fns, const bool bMulti, CSubtitleItemList* const subs/* = nullptr*/, const bool bCheck/* = true*/)
 {
 	SelectDefaultPlaylist();
 
@@ -2260,8 +2210,7 @@ void CPlayerPlaylistBar::Open(std::list<CString>& fns, const bool bMulti, CSubti
 	Append(fns, bMulti, subs, bCheck);
 }
 
-void CPlayerPlaylistBar::Append(const CString& fn)
-{
+void CPlayerPlaylistBar::Append(const CString& fn) {
 	std::list<CString> fns;
 	fns.emplace_front(fn);
 	Append(fns, false);
@@ -2272,10 +2221,10 @@ static void CorrectPaths(std::list<CString>& fns)
 	for (auto& fn : fns) {
 		if (std::regex_match(fn.GetString(), std::wregex(LR"(magnet:\?xt=urn:btih:[0-9a-fA-F]+(?:&\S+|$))"))) {
 			fn.Format(AfxGetAppSettings().strTorrServerAddress, fn.GetString());
-		} else if (fn.Right(8) == L".torrent" && ::PathFileExistsW(fn)) {
+		} else if ((fn.Right(8) == L".torrent") && ::PathFileExistsW(fn)) {
 			CTorrentInfo torrentInfo;
 			if (torrentInfo.Read(fn)) {
-				const auto magnet = torrentInfo.Magnet();
+				const auto magnet{ torrentInfo.Magnet() };
 				if (!magnet.empty()) {
 					fn.Format(AfxGetAppSettings().strTorrServerAddress, magnet.c_str());
 				}
@@ -2284,9 +2233,9 @@ static void CorrectPaths(std::list<CString>& fns)
 	}
 }
 
-void CPlayerPlaylistBar::Append(std::list<CString>& fns, const bool bMulti, CSubtitleItemList* subs/* = nullptr*/, bool bCheck/* = true*/)
+void CPlayerPlaylistBar::Append(std::list<CString>& fns, const bool bMulti, CSubtitleItemList* const subs/* = nullptr*/, const bool bCheck/* = true*/)
 {
-	const INT_PTR idx = curPlayList.GetCount();
+	const INT_PTR idx{ curPlayList.GetCount() };
 
 	CorrectPaths(fns);
 
@@ -2310,7 +2259,7 @@ void CPlayerPlaylistBar::Append(std::list<CString>& fns, const bool bMulti, CSub
 	}
 
 	if (bMulti) {
-		ASSERT(subs == nullptr || subs->size() == 0);
+		ASSERT((subs == nullptr) || (subs->size() == 0));
 
 		for (const auto& fn : fns) {
 			ParsePlayList(fn, nullptr, bCheck);
@@ -2321,7 +2270,7 @@ void CPlayerPlaylistBar::Append(std::list<CString>& fns, const bool bMulti, CSub
 
 	Refresh();
 	EnsureVisible(curPlayList.FindIndex(curPlayList.m_nSelected_idx != INT_MAX ? curPlayList.m_nSelected_idx + 1 : idx));
-	if (!idx && AfxGetAppSettings().bShufflePlaylistItems && GetCount() > 2) {
+	if ((!idx) && AfxGetAppSettings().bShufflePlaylistItems && (GetCount() > 2)) {
 		SetNext();
 	}
 	SavePlaylist();
@@ -2331,8 +2280,7 @@ void CPlayerPlaylistBar::Append(std::list<CString>& fns, const bool bMulti, CSub
 	curPlayList.m_nSelected_idx = INT_MAX;
 }
 
-void CPlayerPlaylistBar::Append(const CFileItemList& fis)
-{
+void CPlayerPlaylistBar::Append(const CFileItemList& fis) {
 	if (GetCurTab().type == PL_EXPLORER) {
 		curPlayList.m_nFocused_idx = TGetFocusedElement();
 		m_nCurPlayListIndex = 0;
@@ -2341,9 +2289,9 @@ void CPlayerPlaylistBar::Append(const CFileItemList& fis)
 		TSelectTab();
 	}
 
-	INT_PTR idx = curPlayList.GetCount();
+	INT_PTR idx{ curPlayList.GetCount() };
 	if (idx != 0) {
-		idx++;
+		++idx;
 	}
 
 	for (const auto& fi : fis) {
@@ -2361,14 +2309,12 @@ void CPlayerPlaylistBar::Append(const CFileItemList& fis)
 	UpdateList();
 }
 
-void CPlayerPlaylistBar::Open(const CStringW& vdn, const CStringW& adn, const int vinput, const int vchannel, const int ainput)
-{
+void CPlayerPlaylistBar::Open(const CStringW& vdn, const CStringW& adn, const int vinput, const int vchannel, const int ainput) {
 	Empty();
 	Append(vdn, adn, vinput, vchannel, ainput);
 }
 
-void CPlayerPlaylistBar::Append(const CStringW& vdn, const CStringW& adn, const int vinput, const int vchannel, const int ainput)
-{
+void CPlayerPlaylistBar::Append(const CStringW& vdn, const CStringW& adn, const int vinput, const int vchannel, const int ainput) {
 	CPlaylistItem pli;
 	pli.m_type = CPlaylistItem::device;
 	pli.m_fi       = vdn;
@@ -2377,15 +2323,15 @@ void CPlayerPlaylistBar::Append(const CStringW& vdn, const CStringW& adn, const 
 	pli.m_vchannel = vchannel;
 	pli.m_ainput   = ainput;
 	std::list<CStringW> sl;
-	CStringW vfn = GetFriendlyName(vdn);
-	CStringW afn = GetFriendlyName(adn);
+	const CStringW vfn{ GetFriendlyName(vdn) };
+	const CStringW afn{ GetFriendlyName(adn) };
 	if (!vfn.IsEmpty()) {
 		sl.emplace_back(vfn);
 	}
 	if (!afn.IsEmpty()) {
 		sl.emplace_back(afn);
 	}
-	CStringW label = Implode(sl, '|');
+	CStringW label{ Implode(sl, '|') };
 	label.Replace(L"|", L" - ");
 	pli.m_label = CString(label);
 	curPlayList.AddTail(pli);
@@ -2395,42 +2341,39 @@ void CPlayerPlaylistBar::Append(const CStringW& vdn, const CStringW& adn, const 
 	SavePlaylist();
 }
 
-void CPlayerPlaylistBar::SetupList()
-{
+void CPlayerPlaylistBar::SetupList() {
 	m_list.DeleteAllItems();
 
-	auto& PlayList = GetCurPlayList();
+	auto& PlayList{ GetCurPlayList() };
 
-	POSITION pos = PlayList.GetHeadPosition();
-	for (int i = 0; pos; i++) {
-		DWORD_PTR dwData = (DWORD_PTR)pos;
-		CPlaylistItem& pli = PlayList.GetNext(pos);
+	POSITION pos{ PlayList.GetHeadPosition() };
+	for (int i{ 0 }; pos; ++i) {
+		const DWORD_PTR dwData{ reinterpret_cast<DWORD_PTR>(pos) };
+		CPlaylistItem& pli{ PlayList.GetNext(pos) };
 		m_list.SetItemData(m_list.InsertItem(i, pli.GetLabel(0)), dwData);
 		m_list.SetItemText(i, COL_TIME, pli.GetLabel(1));
 	}
 }
 
-void CPlayerPlaylistBar::UpdateList()
-{
-	auto& PlayList = GetCurPlayList();
+void CPlayerPlaylistBar::UpdateList() {
+	auto& PlayList{ GetCurPlayList() };
 
-	POSITION pos = PlayList.GetHeadPosition();
-	for (int i = 0, len = m_list.GetItemCount(); pos && i < len; i++) {
-		DWORD_PTR dwData = (DWORD_PTR)pos;
-		CPlaylistItem& pli = PlayList.GetNext(pos);
+	POSITION pos{ PlayList.GetHeadPosition() };
+	for (int i{ 0 }, len{ m_list.GetItemCount() }; pos && (i < len); ++i) {
+		const DWORD_PTR dwData{ reinterpret_cast<DWORD_PTR>(pos) };
+		CPlaylistItem& pli{ PlayList.GetNext(pos) };
 		m_list.SetItemData(i, dwData);
 		m_list.SetItemText(i, COL_NAME, pli.GetLabel(0));
 		m_list.SetItemText(i, COL_TIME, pli.GetLabel(1));
 	}
 }
 
-void CPlayerPlaylistBar::EnsureVisible(POSITION pos, bool bMatchPos)
-{
+void CPlayerPlaylistBar::EnsureVisible(const POSITION pos, const bool bMatchPos) {
 	if (pos == nullptr) {
 		return;
 	}
 
-	int i = FindItem(pos);
+	const int i{ static_cast<int>(FindItem(pos)) };
 	if (i < 0) {
 		return;
 	}
@@ -2442,10 +2385,9 @@ void CPlayerPlaylistBar::EnsureVisible(POSITION pos, bool bMatchPos)
 	m_list.Invalidate();
 }
 
-int CPlayerPlaylistBar::FindItem(POSITION pos)
-{
-	for (int i = 0; i < m_list.GetItemCount(); i++) {
-		if ((POSITION)m_list.GetItemData(i) == pos) {
+[[nodiscard]] int CPlayerPlaylistBar::FindItem(const POSITION pos) const {
+	for (int i{ 0 }; i < m_list.GetItemCount(); ++i) {
+		if (reinterpret_cast<POSITION>(m_list.GetItemData(i)) == pos) {
 			return i;
 		}
 	}
@@ -2453,42 +2395,39 @@ int CPlayerPlaylistBar::FindItem(POSITION pos)
 	return -1;
 }
 
-POSITION CPlayerPlaylistBar::FindPos(int i)
-{
-	return (i < 0 || i >= m_list.GetItemCount()) ? nullptr : (POSITION)m_list.GetItemData(i);
+[[nodiscard]] POSITION CPlayerPlaylistBar::FindPos(const int i) const {
+	return ((i < 0) || (i >= m_list.GetItemCount())) ? nullptr : reinterpret_cast<POSITION>(m_list.GetItemData(i));
 }
 
-int CPlayerPlaylistBar::GetCount(const bool bOnlyFiles/* = false*/)
+int CPlayerPlaylistBar::GetCount(const bool bOnlyFiles/* = false*/) const
 {
-	if (bOnlyFiles && GetCurTab().type == PL_EXPLORER) {
+	if (bOnlyFiles && (GetCurTab().type == PL_EXPLORER)) {
 		return curPlayList.m_nFilesCount;
 	}
 
 	return curPlayList.GetCount();
 }
 
-int CPlayerPlaylistBar::GetSelIdx()
-{
+[[nodiscard]] int CPlayerPlaylistBar::GetSelIdx() const {
 	return FindItem(curPlayList.GetPos());
 }
 
-void CPlayerPlaylistBar::SetSelIdx(int i, bool bUpdatePos/* = false*/)
+void CPlayerPlaylistBar::SetSelIdx(const int i, const bool bUpdatePos/* = false*/)
 {
-	POSITION pos = FindPos(i);
+	POSITION pos{ FindPos(i) };
 	curPlayList.SetPos(pos);
 	if (bUpdatePos) {
 		EnsureVisible(pos, false);
 	}
 }
 
-bool CPlayerPlaylistBar::IsAtEnd()
-{
-	POSITION pos = curPlayList.GetPos(), tail = curPlayList.GetTailPosition();
-	bool isAtEnd = (pos && pos == tail);
+[[nodiscard]] bool CPlayerPlaylistBar::IsAtEnd() const {
+	POSITION pos{ curPlayList.GetPos() }, tail{ curPlayList.GetTailPosition() };
+	bool isAtEnd{ static_cast<bool>((pos && (pos == tail))) };
 
 	if (!isAtEnd && pos) {
 		isAtEnd = curPlayList.GetNextWrap(pos).MustBeSkipped();
-		while (isAtEnd && pos && pos != tail) {
+		while (isAtEnd && pos && (pos != tail)) {
 			isAtEnd = curPlayList.GetNextWrap(pos).MustBeSkipped();
 		}
 	}
@@ -2496,8 +2435,7 @@ bool CPlayerPlaylistBar::IsAtEnd()
 	return isAtEnd;
 }
 
-bool CPlayerPlaylistBar::GetCur(CPlaylistItem& pli)
-{
+[[nodiscard]] bool CPlayerPlaylistBar::GetCur(CPlaylistItem& pli) const {
 	if (!curPlayList.GetPos()) {
 		return false;
 	}
@@ -2505,31 +2443,28 @@ bool CPlayerPlaylistBar::GetCur(CPlaylistItem& pli)
 	return true;
 }
 
-CPlaylistItem* CPlayerPlaylistBar::GetCur()
-{
+[[nodiscard]] CPlaylistItem* CPlayerPlaylistBar::GetCur() {
 	return !curPlayList.GetPos() ? nullptr : &curPlayList.GetAt(curPlayList.GetPos());
 }
 
-CString CPlayerPlaylistBar::GetCurFileName()
-{
+[[nodiscard]] CString CPlayerPlaylistBar::GetCurFileName() const {
 	CString fn;
-	CPlaylistItem* pli = GetCur();
-	if (pli && pli->m_fi.Valid()) {
-		fn = pli->m_fi.GetPath();
+	CPlaylistItem pli;
+	if (GetCur(pli) && pli.m_fi.Valid()) {
+		fn = pli.m_fi.GetPath();
 	}
 	return fn;
 }
 
-bool CPlayerPlaylistBar::SetNext()
-{
-	POSITION pos = curPlayList.GetPos(), org = pos;
+[[nodiscard]] bool CPlayerPlaylistBar::SetNext() {
+	POSITION pos{ curPlayList.GetPos() }, org{ pos };
 	if (!pos) {
 		org = pos = curPlayList.GetHeadPosition();
 	}
 
 	for (;;) {
-		const auto& playlist = curPlayList.GetNextWrap(pos);
-		if ((playlist.MustBeSkipped() || playlist.m_bDirectory) && pos != org) {
+		const auto& playlist{ curPlayList.GetNextWrap(pos) };
+		if ((playlist.MustBeSkipped() || playlist.m_bDirectory) && (pos != org)) {
 			continue;
 		}
 		break;
@@ -2540,16 +2475,15 @@ bool CPlayerPlaylistBar::SetNext()
 	return (pos != org);
 }
 
-bool CPlayerPlaylistBar::SetPrev()
-{
-	POSITION pos = curPlayList.GetPos(), org = pos;
+[[nodiscard]] bool CPlayerPlaylistBar::SetPrev() {
+	POSITION pos{ curPlayList.GetPos() }, org{ pos };
 	if (!pos) {
 		org = pos = curPlayList.GetHeadPosition();
 	}
 
 	for (;;) {
-		const auto& playlist = curPlayList.GetPrevWrap(pos);
-		if ((playlist.MustBeSkipped() || playlist.m_bDirectory) && pos != org) {
+		const auto& playlist{ curPlayList.GetPrevWrap(pos) };
+		if ((playlist.MustBeSkipped() || playlist.m_bDirectory) && (pos != org)) {
 			continue;
 		}
 		break;
@@ -2560,17 +2494,16 @@ bool CPlayerPlaylistBar::SetPrev()
 	return (pos != org);
 }
 
-void CPlayerPlaylistBar::SetFirstSelected()
-{
-	POSITION pos = m_list.GetFirstSelectedItemPosition();
+void CPlayerPlaylistBar::SetFirstSelected() {
+	POSITION pos{ m_list.GetFirstSelectedItemPosition() };
 	if (pos) {
 		pos = FindPos(m_list.GetNextSelectedItem(pos));
 	} else {
 		pos = curPlayList.GetTailPosition();
-		POSITION org = pos;
+		const POSITION org{ pos };
 		for (;;) {
-			const auto& playlist = curPlayList.GetNextWrap(pos);
-			if ((playlist.MustBeSkipped() || playlist.m_bDirectory) && pos != org) {
+			const auto& playlist{ curPlayList.GetNextWrap(pos) };
+			if ((playlist.MustBeSkipped() || playlist.m_bDirectory) && (pos != org)) {
 				continue;
 			}
 			break;
@@ -2580,12 +2513,11 @@ void CPlayerPlaylistBar::SetFirstSelected()
 	EnsureVisible(pos);
 }
 
-void CPlayerPlaylistBar::SetFirst()
-{
-	POSITION pos = curPlayList.GetTailPosition(), org = pos;
+void CPlayerPlaylistBar::SetFirst() {
+	POSITION pos{ curPlayList.GetTailPosition() }, org{ pos };
 	for (;;) {
-		const auto& playlist = curPlayList.GetNextWrap(pos);
-		if ((playlist.MustBeSkipped() || playlist.m_bDirectory) && pos != org) {
+		const auto& playlist{ curPlayList.GetNextWrap(pos) };
+		if ((playlist.MustBeSkipped() || playlist.m_bDirectory) && (pos != org)) {
 			continue;
 		}
 		break;
@@ -2594,12 +2526,11 @@ void CPlayerPlaylistBar::SetFirst()
 	EnsureVisible(pos);
 }
 
-void CPlayerPlaylistBar::SetLast()
-{
-	POSITION pos = curPlayList.GetHeadPosition(), org = pos;
+void CPlayerPlaylistBar::SetLast() {
+	POSITION pos{ curPlayList.GetHeadPosition() }, org{ pos };
 	for (;;) {
-		const auto& playlist = curPlayList.GetPrevWrap(pos);
-		if ((playlist.MustBeSkipped() || playlist.m_bDirectory) && pos != org) {
+		const auto& playlist{ curPlayList.GetPrevWrap(pos) };
+		if ((playlist.MustBeSkipped() || playlist.m_bDirectory) && (pos != org)) {
 			continue;
 		}
 		break;
@@ -2608,16 +2539,15 @@ void CPlayerPlaylistBar::SetLast()
 	EnsureVisible(pos);
 }
 
-void CPlayerPlaylistBar::SetCurValid(const bool bValid)
-{
-	for (size_t i = 0; i < m_tabs.size(); i++) {
+void CPlayerPlaylistBar::SetCurValid(const bool bValid) {
+	for (std::size_t i{ 0U }; i < m_tabs.size(); ++i) {
 		if (m_nCurPlaybackListId == m_tabs[i].id) {
-			POSITION pos = m_pls[i]->GetPos();
+			POSITION pos{ m_pls[i]->GetPos() };
 			if (pos) {
-				auto& pli = m_pls[i]->GetAt(pos);
+				auto& pli{ m_pls[i]->GetAt(pos) };
 				pli.m_bInvalid = !bValid;
 				if (i == m_nCurPlayListIndex) {
-					auto index = FindItem(pos);
+					const auto index{ FindItem(pos) };
 					if (index >= 0) {
 						m_list.SetItemText(index, COL_NAME, pli.GetLabel(0));
 						m_list.SetItemText(index, COL_TIME, pli.GetLabel(1));
@@ -2629,18 +2559,17 @@ void CPlayerPlaylistBar::SetCurValid(const bool bValid)
 	}
 }
 
-void CPlayerPlaylistBar::SetCurLabel(const CString& label)
-{
-	for (size_t i = 0; i < m_tabs.size(); i++) {
+void CPlayerPlaylistBar::SetCurLabel(const CString& label) {
+	for (std::size_t i{ 0U }; i < m_tabs.size(); ++i) {
 		if (m_nCurPlaybackListId == m_tabs[i].id) {
-			POSITION pos = m_pls[i]->GetPos();
+			POSITION pos{ m_pls[i]->GetPos() };
 			if (pos) {
-				auto& pli = m_pls[i]->GetAt(pos);
+				auto& pli{ m_pls[i]->GetAt(pos) };
 				pli.m_label = label;
 				pli.m_autolabel = false;
 
 				if (i == m_nCurPlayListIndex) {
-					auto index = FindItem(pos);
+					const auto index{ FindItem(pos) };
 					if (index >= 0) {
 						m_list.SetItemText(index, COL_NAME, pli.GetLabel(0));
 					}
@@ -2651,24 +2580,22 @@ void CPlayerPlaylistBar::SetCurLabel(const CString& label)
 	}
 }
 
-void CPlayerPlaylistBar::Randomize()
-{
+void CPlayerPlaylistBar::Randomize() {
 	curPlayList.Randomize();
 	SetupList();
 	SavePlaylist();
 	EnsureVisible(curPlayList.GetPos(), true);
 }
 
-void CPlayerPlaylistBar::SetCurTime(REFERENCE_TIME rt)
-{
-	for (size_t i = 0; i < m_tabs.size(); i++) {
+void CPlayerPlaylistBar::SetCurTime(const REFERENCE_TIME rt) {
+	for (std::size_t i{ 0U }; i < m_tabs.size(); ++i) {
 		if (m_nCurPlaybackListId == m_tabs[i].id) {
-			POSITION pos = m_pls[i]->GetPos();
+			POSITION pos{ m_pls[i]->GetPos() };
 			if (pos) {
-				auto& pli = m_pls[i]->GetAt(pos);
+				auto& pli{ m_pls[i]->GetAt(pos) };
 				pli.m_duration = rt;
 				if (i == m_nCurPlayListIndex) {
-					auto index = FindItem(pos);
+					const auto index{ FindItem(pos) };
 					if (index >= 0) {
 						m_list.SetItemText(index, COL_TIME, pli.GetLabel(1));
 					}
@@ -2679,16 +2606,15 @@ void CPlayerPlaylistBar::SetCurTime(REFERENCE_TIME rt)
 	}
 }
 
-OpenMediaData* CPlayerPlaylistBar::GetCurOMD(REFERENCE_TIME rtStart)
-{
-	CPlaylistItem* pli = GetCur();
+[[nodiscard]] OpenMediaData* CPlayerPlaylistBar::GetCurOMD(const REFERENCE_TIME rtStart) {
+	CPlaylistItem* const pli{ GetCur() };
 	if (pli == nullptr) {
 		return nullptr;
 	}
 
 	pli->AutoLoadFiles();
 
-	CStringW fn = pli->m_fi.GetPath();
+	CStringW fn{ pli->m_fi.GetPath() };
 	fn.MakeLower();
 
 	if (TGetPathType(fn) != IT_FILE) {
@@ -2698,7 +2624,7 @@ OpenMediaData* CPlayerPlaylistBar::GetCurOMD(REFERENCE_TIME rtStart)
 	m_nCurPlaybackListId = GetCurTab().id;
 
 	if (fn.Find(L"video_ts.ifo") >= 0) {
-		if (OpenDVDData* p = DNew OpenDVDData()) {
+		if (OpenDVDData* p{ DNew OpenDVDData() }) {
 			p->path = pli->m_fi.GetPath();
 			p->subs = pli->m_subs;
 			return p;
@@ -2706,10 +2632,10 @@ OpenMediaData* CPlayerPlaylistBar::GetCurOMD(REFERENCE_TIME rtStart)
 	}
 
 	if (pli->m_type == CPlaylistItem::device) {
-		if (OpenDeviceData* p = DNew OpenDeviceData()) {
+		if (OpenDeviceData* p{ DNew OpenDeviceData() }) {
 			p->DisplayName[0] = pli->m_fi.GetPath();
-			auto it = pli->m_auds.cbegin();
-			for (unsigned i = 1; i < std::size(p->DisplayName) && it != pli->m_auds.cend(); ++i, ++it) {
+			auto it{ pli->m_auds.cbegin() };
+			for (unsigned i{ 1U }; (i < std::size(p->DisplayName)) && (it != pli->m_auds.cend()); ++i, ++it) {
 				p->DisplayName[i] = (*it).GetPath();
 			}
 
@@ -2719,7 +2645,7 @@ OpenMediaData* CPlayerPlaylistBar::GetCurOMD(REFERENCE_TIME rtStart)
 			return p;
 		}
 	} else {
-		if (OpenFileData* p = DNew OpenFileData()) {
+		if (OpenFileData* p{ DNew OpenFileData() }) {
 			p->fi = pli->m_fi;
 			p->auds = pli->m_auds;
 			p->subs = pli->m_subs;
@@ -2731,14 +2657,13 @@ OpenMediaData* CPlayerPlaylistBar::GetCurOMD(REFERENCE_TIME rtStart)
 	return nullptr;
 }
 
-bool CPlayerPlaylistBar::SelectFileInPlaylist(const CString& filename)
-{
+[[nodiscard]] bool CPlayerPlaylistBar::SelectFileInPlaylist(const CString& filename) {
 	if (filename.IsEmpty()) {
 		return false;
 	}
-	POSITION pos = curPlayList.GetHeadPosition();
+	POSITION pos{ curPlayList.GetHeadPosition() };
 	while (pos) {
-		CPlaylistItem& pli = curPlayList.GetAt(pos);
+		CPlaylistItem& pli{ curPlayList.GetAt(pos) };
 		if (pli.FindFile(filename)) {
 			curPlayList.SetPos(pos);
 			EnsureVisible(pos, false);
@@ -2749,19 +2674,18 @@ bool CPlayerPlaylistBar::SelectFileInPlaylist(const CString& filename)
 	return false;
 }
 
-void CPlayerPlaylistBar::LoadPlaylist(const CString& filename)
-{
-	const CAppSettings& s = AfxGetAppSettings();
+void CPlayerPlaylistBar::LoadPlaylist(const CString& filename) {
+	const CAppSettings& s{ AfxGetAppSettings() };
 
 	CStringW base;
 	if (AfxGetMyApp()->GetAppSavePath(base)) {
-		int curpl = m_nCurPlayListIndex;
-		for (size_t i = 0; i < m_tabs.size(); i++) {
+		const int curpl{ static_cast<int>(m_nCurPlayListIndex) };
+		for (std::size_t i{ 0U }; i < m_tabs.size(); ++i) {
 			m_nCurPlayListIndex = i;
-			const CStringW pl_path = base + m_tabs[i].mpcpl_fn;
+			const CStringW pl_path{ base + m_tabs[i].mpcpl_fn };
 
 			if (::PathFileExistsW(pl_path)) {
-				if (m_nCurPlayListIndex > 0 || s.bRememberPlaylistItems) {
+				if ((m_nCurPlayListIndex > 0) || s.bRememberPlaylistItems) {
 					ParseMPCPlayList(pl_path);
 				}
 				else {
@@ -2791,15 +2715,14 @@ void CPlayerPlaylistBar::LoadPlaylist(const CString& filename)
 	TDrawBar();
 }
 
-void CPlayerPlaylistBar::SavePlaylist()
-{
-	const CAppSettings& s = AfxGetAppSettings();
+void CPlayerPlaylistBar::SavePlaylist() {
+	const CAppSettings& s{ AfxGetAppSettings() };
 
 	CString base;
 	if (AfxGetMyApp()->GetAppSavePath(base)) {
-		CString file = base + GetCurTab().mpcpl_fn;
+		const CString file{ base + GetCurTab().mpcpl_fn };
 
-		if (m_nCurPlayListIndex > 0 || s.bRememberPlaylistItems) {
+		if ((m_nCurPlayListIndex > 0) || s.bRememberPlaylistItems) {
 			// create this folder when needed only
 			if (!::PathFileExistsW(base)) {
 				::CreateDirectoryW(base, nullptr);
@@ -2839,10 +2762,9 @@ END_MESSAGE_MAP()
 
 // CPlayerPlaylistBar message handlers
 
-void CPlayerPlaylistBar::ResizeListColumn()
-{
+void CPlayerPlaylistBar::ResizeListColumn() {
 	if (::IsWindow(m_list.m_hWnd)) {
-		const auto& s = AfxGetAppSettings();
+		const auto& s{ AfxGetAppSettings() };
 
 		CRect r;
 		GetClientRect(&r);
@@ -2860,7 +2782,7 @@ void CPlayerPlaylistBar::ResizeListColumn()
 
 		if (s.bUseDarkTheme) {
 			InitializeCoolSB(m_list.m_hWnd, ThemeRGB);
-			SCROLLINFO si = { sizeof(SCROLLINFO), SIF_ALL };
+			SCROLLINFO si { sizeof(SCROLLINFO), SIF_ALL };
 			m_list.GetScrollInfo(SB_VERT, &si);
 
 			CoolSB_SetScrollInfo(m_list.m_hWnd, SB_VERT, &si, TRUE);
@@ -2887,8 +2809,7 @@ void CPlayerPlaylistBar::ResizeListColumn()
 	}
 }
 
-void CPlayerPlaylistBar::OnWindowPosChanged(WINDOWPOS* lpwndpos)
-{
+void CPlayerPlaylistBar::OnWindowPosChanged(WINDOWPOS* const lpwndpos){
 	__super::OnWindowPosChanged(lpwndpos);
 
 	if (lpwndpos->flags & SWP_HIDEWINDOW) {
@@ -2899,8 +2820,7 @@ void CPlayerPlaylistBar::OnWindowPosChanged(WINDOWPOS* lpwndpos)
 	}
 }
 
-void CPlayerPlaylistBar::OnSize(UINT nType, int cx, int cy)
-{
+void CPlayerPlaylistBar::OnSize(const UINT nType, const int cx, const int cy) {
 	CSizingControlBarG::OnSize(nType, cx, cy);
 
 	ResizeListColumn();
@@ -2908,22 +2828,21 @@ void CPlayerPlaylistBar::OnSize(UINT nType, int cx, int cy)
 	TCalcREdit();
 }
 
-void CPlayerPlaylistBar::OnLvnKeyDown(NMHDR* pNMHDR, LRESULT* pResult)
-{
-	LPNMLVKEYDOWN pLVKeyDown = reinterpret_cast<LPNMLVKEYDOWN>(pNMHDR);
+void CPlayerPlaylistBar::OnLvnKeyDown(NMHDR* const pNMHDR, LRESULT* const pResult){
+	const LPNMLVKEYDOWN pLVKeyDown{ reinterpret_cast<LPNMLVKEYDOWN>(pNMHDR) };
 
 	*pResult = FALSE;
 
 	switch (pLVKeyDown->wVKey) {
 	case VK_DELETE:
-		if (GetCurTab().type == PL_BASIC && m_list.GetSelectedCount() > 0) {
+		if ((GetCurTab().type == PL_BASIC) && (m_list.GetSelectedCount() > 0)) {
 			std::vector<int> items;
 			items.reserve(m_list.GetSelectedCount());
-			POSITION pos = m_list.GetFirstSelectedItemPosition();
+			POSITION pos{ m_list.GetFirstSelectedItemPosition() };
 			while (pos) {
 				items.emplace_back(m_list.GetNextSelectedItem(pos));
 			}
-			Remove(items, GetKeyState(VK_SHIFT) < 0);
+			Remove(items, ::GetKeyState(VK_SHIFT) < 0);
 
 			*pResult = TRUE;
 		}
@@ -2931,17 +2850,16 @@ void CPlayerPlaylistBar::OnLvnKeyDown(NMHDR* pNMHDR, LRESULT* pResult)
 	}
 }
 
-void CPlayerPlaylistBar::OnNMDblclkList(NMHDR* pNMHDR, LRESULT* pResult)
-{
-	LPNMLISTVIEW lpnmlv = (LPNMLISTVIEW)pNMHDR;
-	auto& curTab = GetCurTab();
+void CPlayerPlaylistBar::OnNMDblclkList(NMHDR* const pNMHDR, LRESULT* const pResult){
+	const LPNMLISTVIEW lpnmlv{ reinterpret_cast<LPNMLISTVIEW>(const_cast<void*>(static_cast<const void*>(pNMHDR))) };
+	auto& curTab{ GetCurTab() };
 
 	if (curTab.type == PL_BASIC) {
-		if (lpnmlv->iItem >= 0 && lpnmlv->iSubItem >= 0) {
-			POSITION pos = FindPos(lpnmlv->iItem);
+		if ((lpnmlv->iItem >= 0) && (lpnmlv->iSubItem >= 0)) {
+			POSITION pos{ FindPos(lpnmlv->iItem) };
 			// If the file is already playing, don't try to restore a previously saved position
-			if (m_pMainFrame->GetPlaybackMode() == PM_FILE && pos == curPlayList.GetPos()) {
-				const CPlaylistItem& pli = curPlayList.GetAt(pos);
+			if ((m_pMainFrame->GetPlaybackMode() == PM_FILE) && (pos == curPlayList.GetPos())) {
+				[[maybe_unused]] const CPlaylistItem& pli{ curPlayList.GetAt(pos) };
 				//AfxGetAppSettings().RemoveFile(pli.m_fns);
 			}
 			else {
@@ -2955,11 +2873,11 @@ void CPlayerPlaylistBar::OnNMDblclkList(NMHDR* pNMHDR, LRESULT* pResult)
 	else if (curTab.type == PL_EXPLORER) {
 		if (TNavigate()) {
 		}
-		else if (lpnmlv->iItem >= 0 && lpnmlv->iSubItem >= 0) {
-			POSITION pos = FindPos(lpnmlv->iItem);
+		else if ((lpnmlv->iItem >= 0) && (lpnmlv->iSubItem >= 0)) {
+			POSITION pos{ FindPos(lpnmlv->iItem) };
 			// If the file is already playing, don't try to restore a previously saved position
-			if (m_pMainFrame->GetPlaybackMode() == PM_FILE && pos == curPlayList.GetPos()) {
-				const CPlaylistItem& pli = curPlayList.GetAt(pos);
+			if ((m_pMainFrame->GetPlaybackMode() == PM_FILE) && (pos == curPlayList.GetPos())) {
+				[[maybe_unused]] const CPlaylistItem& pli{ curPlayList.GetAt(pos) };
 				//AfxGetAppSettings().RemoveFile(pli.m_fns);
 			}
 			else {
@@ -2974,23 +2892,20 @@ void CPlayerPlaylistBar::OnNMDblclkList(NMHDR* pNMHDR, LRESULT* pResult)
 	*pResult = 0;
 }
 
-void CPlayerPlaylistBar::OnMouseLeave()
-{
+void CPlayerPlaylistBar::OnMouseLeave() {
 	m_tab_idx = -1;
 	m_button_idx = -1;
 	TDrawBar();
 }
 
-void CPlayerPlaylistBar::OnPaint()
-{
+void CPlayerPlaylistBar::OnPaint() {
 	CPaintDC dc(this);
 	TDrawBar();
 	TDrawSearchBar();
 }
 
-void CPlayerPlaylistBar::OnCustomdrawList(NMHDR* pNMHDR, LRESULT* pResult)
-{
-	NMLVCUSTOMDRAW* pLVCD = reinterpret_cast<NMLVCUSTOMDRAW*>(pNMHDR);
+void CPlayerPlaylistBar::OnCustomdrawList(NMHDR* const pNMHDR, LRESULT* const pResult){
+	NMLVCUSTOMDRAW* const pLVCD{ reinterpret_cast<NMLVCUSTOMDRAW*>(pNMHDR) };
 	*pResult = CDRF_DODEFAULT;
 
 	if (CDDS_PREPAINT == pLVCD->nmcd.dwDrawStage) {
@@ -3007,10 +2922,9 @@ void CPlayerPlaylistBar::OnCustomdrawList(NMHDR* pNMHDR, LRESULT* pResult)
 	}
 }
 
-void CPlayerPlaylistBar::OnDrawItem(int nIDCtl, LPDRAWITEMSTRUCT lpDrawItemStruct)
-{
+void CPlayerPlaylistBar::OnDrawItem(const int nIDCtl, const LPDRAWITEMSTRUCT lpDrawItemStruct) {
 	if (nIDCtl != IDC_PLAYLIST) {
-		if (!nIDCtl && lpDrawItemStruct->CtlType == ODT_MENU && AfxGetAppSettings().bUseDarkTheme && AfxGetAppSettings().bDarkMenu) {
+		if (!nIDCtl && (lpDrawItemStruct->CtlType == ODT_MENU) && AfxGetAppSettings().bUseDarkTheme && AfxGetAppSettings().bDarkMenu) {
 			CMenuEx::DrawItem(lpDrawItemStruct);
 			return;
 		}
@@ -3019,29 +2933,29 @@ void CPlayerPlaylistBar::OnDrawItem(int nIDCtl, LPDRAWITEMSTRUCT lpDrawItemStruc
 		return;
 	}
 
-	const int nItem = lpDrawItemStruct->itemID;
-	const CRect& rcItem = lpDrawItemStruct->rcItem;
-	CRect rcText(rcItem);
+	const int nItem{ static_cast<int>(lpDrawItemStruct->itemID) };
+	const CRect& rcItem{ lpDrawItemStruct->rcItem };
+	CRect rcText{rcItem};
 
-	POSITION pos = FindPos(nItem);
+	POSITION pos{ FindPos(nItem) };
 	if (!pos) {
 		ASSERT(FALSE);
 		return;
 	}
 
-	const CAppSettings& s = AfxGetAppSettings();
-	const auto bSelected = pos == curPlayList.GetPos();
-	const CPlaylistItem& pli = curPlayList.GetAt(pos);
+	const CAppSettings& s{ AfxGetAppSettings() };
+	const auto bSelected{ pos == curPlayList.GetPos() };
+	const CPlaylistItem& pli{ curPlayList.GetAt(pos) };
 
-	CDC* pDC = CDC::FromHandle(lpDrawItemStruct->hDC);
-	int oldDC = pDC->SaveDC();
+	CDC* const pDC{ CDC::FromHandle(lpDrawItemStruct->hDC) };
+	const int oldDC{ static_cast<int>(pDC->SaveDC()) };
 
 	if (!!m_list.GetItemState(nItem, LVIS_SELECTED)) {
 		if (s.bUseDarkTheme) {
-			GRADIENT_RECT gr = { 0, 1 };
+			GRADIENT_RECT gr { 0, 1 };
 			tvSelected[0].x = rcItem.left; tvSelected[0].y = rcItem.top;
 			tvSelected[1].x = rcItem.right; tvSelected[1].y = rcItem.bottom;
-			pDC->GradientFill(tvSelected, 2, &gr, 1, GRADIENT_FILL_RECT_V);
+			pDC->GradientFill(tvSelected.data(), 2, &gr, 1, GRADIENT_FILL_RECT_V);
 			pDC->Draw3dRect(rcItem, m_crAvtiveItem3dRectTopLeft, m_crAvtiveItem3dRectBottomRight);
 		}
 		else {
@@ -3051,10 +2965,10 @@ void CPlayerPlaylistBar::OnDrawItem(int nIDCtl, LPDRAWITEMSTRUCT lpDrawItemStruc
 		}
 	} else {
 		if (s.bUseDarkTheme) {
-			GRADIENT_RECT gr = { 0, 1 };
+			GRADIENT_RECT gr { 0, 1 };
 			tvNormal[0].x = rcItem.left; tvNormal[0].y = rcItem.top;
 			tvNormal[1].x = rcItem.right; tvNormal[1].y = rcItem.bottom;
-			pDC->GradientFill(tvNormal, 2, &gr, 1, GRADIENT_FILL_RECT_V);
+			pDC->GradientFill(tvNormal.data(), 2, &gr, 1, GRADIENT_FILL_RECT_V);
 		}
 		else {
 			FillRect(pDC->m_hDC, rcItem, CBrush(m_crBackground));
@@ -3067,7 +2981,7 @@ void CPlayerPlaylistBar::OnDrawItem(int nIDCtl, LPDRAWITEMSTRUCT lpDrawItemStruc
 		pDC->SetBkColor(m_crDragImage);
 	}
 
-	COLORREF textcolor = bSelected ? 0xFF : 0;
+	COLORREF textcolor{ static_cast<COLORREF>(bSelected ? 0xFF : 0) };
 
 	if (s.bUseDarkTheme) {
 		textcolor = bSelected ? m_crActiveItem : (!!m_list.GetItemState(nItem, LVIS_SELECTED) ? m_crSelectedItem : m_crNormalItem);
@@ -3079,11 +2993,11 @@ void CPlayerPlaylistBar::OnDrawItem(int nIDCtl, LPDRAWITEMSTRUCT lpDrawItemStruc
 
 	pDC->SetTextColor(textcolor);
 
-	CString time = m_list.GetItemText(nItem, COL_TIME);
+	const CString time{ m_list.GetItemText(nItem, COL_TIME) };
 	if (time.GetLength()) {
-		CSize timesize = pDC->GetTextExtent(time);
+		const CSize timesize{ pDC->GetTextExtent(time) };
 		if ((3 + timesize.cx + 3) < rcItem.Width() / 2) {
-			CRect rc(rcItem);
+			CRect rc{rcItem};
 			rc.left = rc.right - (3 + timesize.cx + 3);
 			pDC->DrawTextW(time, &rc, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
 
@@ -3092,15 +3006,15 @@ void CPlayerPlaylistBar::OnDrawItem(int nIDCtl, LPDRAWITEMSTRUCT lpDrawItemStruc
 	}
 
 	CString fmt, file;
-	fmt.Format(L"%%0%dd. %%s", (int)log10(0.1 + curPlayList.GetCount()) + 1);
+	fmt.Format(L"%%0%dd. %%s", static_cast<int>(std::log10(0.1 + curPlayList.GetCount())) + 1);
 	file.Format(fmt, nItem + 1, m_list.GetItemText(nItem, COL_NAME));
 
-	int offset = 0;
+	int offset{ 0 };
 	if (GetCurTab().type == PL_EXPLORER) {
 		file = m_list.GetItemText(nItem, COL_NAME);
-		const int w = rcItem.Height() - 4;
+		const int w{ static_cast<int>(rcItem.Height() - 4) };
 
-		bool bfsFolder = false;
+		bool bfsFolder{ false };
 		if (LastChar(file) == L'<') {
 			file = L"[..]";
 			bfsFolder = true;
@@ -3111,28 +3025,28 @@ void CPlayerPlaylistBar::OnDrawItem(int nIDCtl, LPDRAWITEMSTRUCT lpDrawItemStruc
 			bfsFolder = true;
 		}
 
-		HICON hIcon = nullptr;
+		HICON hIcon{ nullptr };
 		if (bfsFolder) { // draw Folder Icon
 			hIcon = w > 24 ? m_icons_large[L"_folder_"].get() : m_icons[L"_folder_"].get();
 		}
 		else { // draw Files Icon
 			CString path;
-			if (POSITION pos = FindPos(nItem); pos) {
-				const CPlaylistItem& pli = curPlayList.GetAt(pos);
+			if (POSITION pos{ FindPos(nItem) }; pos) {
+				const CPlaylistItem& pli{ curPlayList.GetAt(pos) };
 				if (pli.m_fi.Valid()) {
 					path = pli.m_fi.GetPath();
 				}
 			}
 
-			auto ext = GetFileExt(path).MakeLower();
-			if (ext.IsEmpty() && LastChar(path) == L':') {
+			auto ext{ GetFileExt(path).MakeLower() };
+			if (ext.IsEmpty() && (LastChar(path) == L':')) {
 				ext = path;
 			}
 
 			hIcon = w > 24 ? m_icons_large[ext].get() : m_icons[ext].get();
 		}
 
-		DrawIconEx(pDC->m_hDC, rcItem.left + 2, rcItem.top + 2, hIcon, w, w, 0, nullptr, DI_NORMAL);
+		::DrawIconEx(pDC->m_hDC, rcItem.left + 2, rcItem.top + 2, hIcon, w, w, 0, nullptr, DI_NORMAL);
 
 		offset = rcItem.Height();
 	}
@@ -3144,8 +3058,7 @@ void CPlayerPlaylistBar::OnDrawItem(int nIDCtl, LPDRAWITEMSTRUCT lpDrawItemStruc
 	pDC->RestoreDC(oldDC);
 }
 
-BOOL CPlayerPlaylistBar::OnPlayPlay(UINT nID)
-{
+[[nodiscard]] BOOL CPlayerPlaylistBar::OnPlayPlay([[maybe_unused]] const UINT nID) {
 	m_list.Invalidate();
 	return FALSE;
 }
@@ -3164,23 +3077,22 @@ void CPlayerPlaylistBar::DropFiles(std::list<CString>& slFiles)
 	Append(slFiles, true);
 }
 
-void CPlayerPlaylistBar::OnBeginDrag(NMHDR* pNMHDR, LRESULT* pResult)
-{
+void CPlayerPlaylistBar::OnBeginDrag(NMHDR* const pNMHDR, [[maybe_unused]] LRESULT* const pResult){
 	if (GetCurTab().type == PL_EXPLORER) {
 		return;
 	}
 
 	ModifyStyle(WS_EX_ACCEPTFILES, 0);
 
-	m_nDragIndex = ((LPNMLISTVIEW)pNMHDR)->iItem;
+	m_nDragIndex = (reinterpret_cast<LPNMLISTVIEW>(const_cast<void*>(static_cast<const void*>(pNMHDR))))->iItem;
 
-	UINT nSelected = m_list.GetSelectedCount();
+	const UINT nSelected{ static_cast<UINT>(m_list.GetSelectedCount()) };
 	m_DragIndexes.clear();
 	m_DragIndexes.reserve(nSelected);
 
-	int nItem = -1;
-	bool valid = false;
-	for (UINT i = 0; i < nSelected; i++) {
+	int nItem{ -1 };
+	bool valid{ false };
+	for (UINT i{ 0U }; i < nSelected; ++i) {
 		nItem = m_list.GetNextItem(nItem, LVNI_SELECTED);
 		m_DragIndexes.emplace_back(nItem);
 		if (nItem == m_nDragIndex) {
@@ -3194,17 +3106,17 @@ void CPlayerPlaylistBar::OnBeginDrag(NMHDR* pNMHDR, LRESULT* pResult)
 		m_DragIndexes.front() = m_nDragIndex;
 	}
 
-	const auto& s = AfxGetAppSettings();
+	[[maybe_unused]] const auto& s{ AfxGetAppSettings() };
 
 	m_bDrawDragImage = true;
 	CPoint p;
 	m_pDragImage = m_list.CreateDragImageEx(&p);
 	m_bDrawDragImage = false;
 
-	CPoint p2 = ((LPNMLISTVIEW)pNMHDR)->ptAction;
+	const CPoint p2{ (reinterpret_cast<LPNMLISTVIEW>(const_cast<void*>(static_cast<const void*>(pNMHDR))))->ptAction };
 
 	m_pDragImage->BeginDrag(0, p2 - p);
-	m_pDragImage->DragEnter(GetDesktopWindow(), ((LPNMLISTVIEW)pNMHDR)->ptAction);
+	m_pDragImage->DragEnter(GetDesktopWindow(), (reinterpret_cast<LPNMLISTVIEW>(const_cast<void*>(static_cast<const void*>(pNMHDR))))->ptAction);
 
 	m_bDragging = TRUE;
 	m_nDropIndex = -1;
@@ -3212,13 +3124,12 @@ void CPlayerPlaylistBar::OnBeginDrag(NMHDR* pNMHDR, LRESULT* pResult)
 	SetCapture();
 }
 
-void CPlayerPlaylistBar::OnMouseMove(UINT nFlags, CPoint point)
-{
+void CPlayerPlaylistBar::OnMouseMove(const UINT nFlags, const CPoint point) {
 	TRACKMOUSEEVENT tme;
 	tme.cbSize = sizeof(tme);
 	tme.hwndTrack = GetSafeHwnd();
 	tme.dwFlags = TME_LEAVE;
-	TrackMouseEvent(&tme);
+	::TrackMouseEvent(&tme);
 
 	TDrawBar();
 
@@ -3229,23 +3140,23 @@ void CPlayerPlaylistBar::OnMouseMove(UINT nFlags, CPoint point)
 		m_pDragImage->DragMove(m_ptDropPoint);
 		m_pDragImage->DragShowNolock(FALSE);
 
-		const auto CWnd = WindowFromPoint(m_ptDropPoint);
-		if (CWnd && CWnd->GetSafeHwnd() == m_list.GetSafeHwnd()) {
+		const auto CWnd{ WindowFromPoint(m_ptDropPoint) };
+		if (CWnd && (CWnd->GetSafeHwnd() == m_list.GetSafeHwnd())) {
 			CWnd->ScreenToClient(&m_ptDropPoint);
 
 			m_pDragImage->DragShowNolock(TRUE);
 
-			int iOverItem = m_list.HitTest(m_ptDropPoint);
-			int iTopItem = m_list.GetTopIndex();
-			int iBottomItem = m_list.GetBottomIndex();
+			const int iOverItem{ static_cast<int>(m_list.HitTest(m_ptDropPoint)) };
+			const int iTopItem{ static_cast<int>(m_list.GetTopIndex()) };
+			const int iBottomItem{ static_cast<int>(m_list.GetBottomIndex()) };
 
-			if (iOverItem == iTopItem && iTopItem != 0) { // top of list
+			if ((iOverItem == iTopItem) && (iTopItem != 0)) { // top of list
 				SetTimer(1, 100, nullptr);
 			} else {
 				KillTimer(1);
 			}
 
-			if ((iOverItem >= iBottomItem && iBottomItem != (m_list.GetItemCount() - 1))) { // bottom of list
+			if (((iOverItem >= iBottomItem) && (iBottomItem != (m_list.GetItemCount() - 1)))) { // bottom of list
 				SetTimer(2, 100, nullptr);
 			} else {
 				KillTimer(2);
@@ -3260,10 +3171,9 @@ void CPlayerPlaylistBar::OnMouseMove(UINT nFlags, CPoint point)
 	__super::OnMouseMove(nFlags, point);
 }
 
-void CPlayerPlaylistBar::OnTimer(UINT_PTR nIDEvent)
-{
-	int iTopItem = m_list.GetTopIndex();
-	int iBottomItem = iTopItem + m_list.GetCountPerPage() - 1;
+void CPlayerPlaylistBar::OnTimer(const UINT_PTR nIDEvent) {
+	const int iTopItem{ static_cast<int>(m_list.GetTopIndex()) };
+	const int iBottomItem{ static_cast<int>(iTopItem + m_list.GetCountPerPage() - 1) };
 
 	if (m_bDragging) {
 		m_pDragImage->DragShowNolock(FALSE);
@@ -3288,8 +3198,7 @@ void CPlayerPlaylistBar::OnTimer(UINT_PTR nIDEvent)
 	__super::OnTimer(nIDEvent);
 }
 
-void CPlayerPlaylistBar::OnLButtonDblClk(UINT nFlags, CPoint point)
-{
+void CPlayerPlaylistBar::OnLButtonDblClk(const UINT nFlags, const CPoint point) {
 	CRect rcBar;
 	GetClientRect(&rcBar);
 
@@ -3298,8 +3207,7 @@ void CPlayerPlaylistBar::OnLButtonDblClk(UINT nFlags, CPoint point)
 	}
 }
 
-void CPlayerPlaylistBar::OnLButtonDown(UINT nFlags, CPoint point)
-{
+void CPlayerPlaylistBar::OnLButtonDown(const UINT nFlags, const CPoint point) {
 	CRect rcBar;
 	GetClientRect(&rcBar);
 
@@ -3320,7 +3228,7 @@ void CPlayerPlaylistBar::OnLButtonDown(UINT nFlags, CPoint point)
 			TCalcLayout();
 			TDrawBar();
 		} else {
-			for (size_t i = 0; i < m_tabs.size(); i++) {
+			for (std::size_t i{ 0U }; i < m_tabs.size(); ++i) {
 				if (m_tabs[i].r.PtInRect(point)) {
 					SavePlaylist();
 					curPlayList.m_nFocused_idx = TGetFocusedElement();
@@ -3334,8 +3242,7 @@ void CPlayerPlaylistBar::OnLButtonDown(UINT nFlags, CPoint point)
 	m_list.SetFocus();
 }
 
-void CPlayerPlaylistBar::OnLButtonUp(UINT nFlags, CPoint point)
-{
+void CPlayerPlaylistBar::OnLButtonUp(const UINT nFlags, const CPoint point) {
 	if (m_bDragging) {
 		::ReleaseCapture();
 
@@ -3349,7 +3256,7 @@ void CPlayerPlaylistBar::OnLButtonUp(UINT nFlags, CPoint point)
 		KillTimer(1);
 		KillTimer(2);
 
-		CPoint pt(point);
+		CPoint pt{point};
 		ClientToScreen(&pt);
 
 		if (WindowFromPoint(pt) == &m_list) {
@@ -3362,27 +3269,26 @@ void CPlayerPlaylistBar::OnLButtonUp(UINT nFlags, CPoint point)
 	__super::OnLButtonUp(nFlags, point);
 }
 
-void CPlayerPlaylistBar::DropItemOnList()
-{
+void CPlayerPlaylistBar::DropItemOnList() {
 	m_ptDropPoint.y += 10;
-	m_nDropIndex = m_list.HitTest(CPoint(10, m_ptDropPoint.y));
+	m_nDropIndex = m_list.HitTest(CPoint{10, m_ptDropPoint.y});
 
-	if (m_nDropIndex == m_nDragIndex || m_DragIndexes.empty()) {
+	if ((m_nDropIndex == m_nDragIndex) || m_DragIndexes.empty()) {
 		return;
 	}
 	if (m_nDropIndex < 0) {
 		m_nDropIndex = m_list.GetItemCount();
 	}
 
-	WCHAR szLabel[MAX_PATH];
-	LVITEMW lvi = {};
+	std::array<WCHAR, MAX_PATH> szLabel{};
+	LVITEMW lvi{};
 	lvi.stateMask = LVIS_DROPHILITED | LVIS_FOCUSED | LVIS_SELECTED;
-	lvi.pszText = szLabel;
+	lvi.pszText = szLabel.data();
 	lvi.cchTextMax = MAX_PATH;
 
-	const int nColumnCount = ((CHeaderCtrl*)m_list.GetDlgItem(0))->GetItemCount();
+	const int nColumnCount{ static_cast<int>((reinterpret_cast<CHeaderCtrl*>(const_cast<void*>(static_cast<const void*>(m_list.GetDlgItem(0)))))->GetItemCount()) };
 
-	int dropIdx = m_nDropIndex;
+	int dropIdx{ static_cast<int>(m_nDropIndex) };
 	// copy dragged items to new positions
 	for (const auto& dragIdx : m_DragIndexes) {
 		lvi.mask = LVIF_TEXT | LVIF_IMAGE | LVIF_STATE | LVIF_PARAM;
@@ -3401,28 +3307,28 @@ void CPlayerPlaylistBar::DropItemOnList()
 		}
 
 		// copy data from other columns
-		for (int col = 1; col < nColumnCount; col++) {
+		for (int col{ 1 }; col < nColumnCount; ++col) {
 			lvi.mask = LVIF_TEXT;
-			wcscpy_s(lvi.pszText, MAX_PATH, (LPCWSTR)(m_list.GetItemText(dragIdx, col)));
+			::wcscpy_s(lvi.pszText, MAX_PATH, reinterpret_cast<LPCWSTR>(const_cast<void*>(static_cast<const void*>((m_list.GetItemText(dragIdx, col))))));
 			lvi.iSubItem = col;
 			m_list.SetItem(&lvi);
 		}
 
-		dropIdx++;
+		++dropIdx;
 	}
 
 	// delete dragged items in old positions
-	for (int i = (int)m_DragIndexes.size()-1; i >= 0; --i) {
+	for (int i{ static_cast<int>(static_cast<int>(m_DragIndexes.size())-1) }; i >= 0; --i) {
 		m_list.DeleteItem(m_DragIndexes[i]);
 	}
 
 	std::vector<CPlaylistItem> pli_tmp;
 	pli_tmp.reserve(m_list.GetItemCount());
 
-	UINT id = (UINT)-1;
-	for (int i = 0; i < m_list.GetItemCount(); i++) {
-		POSITION pos = (POSITION)m_list.GetItemData(i);
-		CPlaylistItem& pli = curPlayList.GetAt(pos);
+	UINT id{ static_cast<UINT>(-1) };
+	for (int i{ 0 }; i < m_list.GetItemCount(); ++i) {
+		POSITION pos{ reinterpret_cast<POSITION>(m_list.GetItemData(i)) };
+		CPlaylistItem& pli{ curPlayList.GetAt(pos) };
 		pli_tmp.emplace_back(pli);
 		if (pos == curPlayList.GetPos()) {
 			id = pli.m_id;
@@ -3430,34 +3336,33 @@ void CPlayerPlaylistBar::DropItemOnList()
 	}
 	curPlayList.RemoveAll();
 
-	for (size_t i = 0; i < pli_tmp.size(); i++) {
-		CPlaylistItem& pli = pli_tmp[i];
+	for (std::size_t i{ 0U }; i < pli_tmp.size(); ++i) {
+		CPlaylistItem& pli{ pli_tmp[i] };
 		curPlayList.AddTail(pli);
 		if (pli.m_id == id) {
 			curPlayList.SetPos(curPlayList.GetTailPosition());
 		}
-		m_list.SetItemData((int)i, (DWORD_PTR)curPlayList.GetTailPosition());
+		m_list.SetItemData(static_cast<int>(i), reinterpret_cast<DWORD_PTR>(curPlayList.GetTailPosition()));
 	}
 
 	ResizeListColumn();
 }
 
-BOOL CPlayerPlaylistBar::OnToolTipNotify(UINT id, NMHDR* pNMHDR, LRESULT* pResult)
-{
-	TOOLTIPTEXTW* pTTT = (TOOLTIPTEXTW*)pNMHDR;
+[[nodiscard]] BOOL CPlayerPlaylistBar::OnToolTipNotify([[maybe_unused]] const UINT id, NMHDR* const pNMHDR, LRESULT* const pResult){
+	TOOLTIPTEXTW* const pTTT{ reinterpret_cast<TOOLTIPTEXTW*>(const_cast<void*>(static_cast<const void*>(pNMHDR))) };
 
-	if ((HWND)pTTT->lParam != m_list.m_hWnd || !AfxGetAppSettings().bShowPlaylistTooltip) {
+	if ((reinterpret_cast<HWND>(pTTT->lParam) != m_list.m_hWnd) || !AfxGetAppSettings().bShowPlaylistTooltip) {
 		return FALSE;
 	}
 
-	const int row = ((pNMHDR->idFrom - 1) >> 10) & 0x3fffff;
-	const int col = (pNMHDR->idFrom - 1) & 0x3ff;
+	const int row{ static_cast<int>(((pNMHDR->idFrom - 1) >> 10) & 0x3fffff) };
+	const int col{ static_cast<int>((pNMHDR->idFrom - 1) & 0x3ff) };
 
-	if (row < 0 || row >= curPlayList.GetCount() || col == COL_TIME) {
+	if ((row < 0) || (row >= curPlayList.GetCount()) || (col == COL_TIME)) {
 		return FALSE;
 	}
 
-	const CPlaylistItem& pli = curPlayList.GetAt(FindPos(row));
+	const CPlaylistItem& pli{ curPlayList.GetAt(FindPos(row)) };
 
 	static CString strTipText; // static string
 	strTipText.Empty();
@@ -3488,22 +3393,22 @@ BOOL CPlayerPlaylistBar::OnToolTipNotify(UINT id, NMHDR* pNMHDR, LRESULT* pResul
 		}
 	}
 
-	::SendMessageW(pNMHDR->hwndFrom, TTM_SETMAXTIPWIDTH, 0, (LPARAM)(INT)800);
+	::SendMessageW(pNMHDR->hwndFrom, TTM_SETMAXTIPWIDTH, 0, static_cast<LPARAM>(static_cast<INT>(800)));
 
-	static auto wndStyle = ::GetWindowLongPtrW(pNMHDR->hwndFrom, GWL_STYLE);
+	static auto wndStyle{ ::GetWindowLongPtrW(pNMHDR->hwndFrom, GWL_STYLE) };
 	if ((wndStyle & TTS_NOPREFIX) == 0) {
 		wndStyle |= TTS_NOPREFIX;
 		::SetWindowLongPtrW(pNMHDR->hwndFrom, GWL_STYLE, wndStyle);
 	}
 
-	pTTT->lpszText = (LPWSTR)strTipText.GetString();
+	pTTT->lpszText = reinterpret_cast<LPWSTR>(const_cast<void*>(static_cast<const void*>(strTipText.GetString())));
 
 	*pResult = 0;
 
 	return TRUE;
 }
 
-void CPlayerPlaylistBar::OnContextMenu(CWnd* /*pWnd*/, CPoint p)
+void CPlayerPlaylistBar::OnContextMenu([[maybe_unused]] CWnd* const pWnd, CPoint p)
 {
 	if (bTMenuPopup) {
 		return;
@@ -3514,7 +3419,7 @@ void CPlayerPlaylistBar::OnContextMenu(CWnd* /*pWnd*/, CPoint p)
 	rcBar.bottom = rcBar.top + m_rcTPage.Height() + 2;
 
 	CPoint pt;
-	GetCursorPos(&pt);
+	::GetCursorPos(&pt);
 	ScreenToClient(&pt);
 
 	if (rcBar.PtInRect(pt)) {
@@ -3525,10 +3430,10 @@ void CPlayerPlaylistBar::OnContextMenu(CWnd* /*pWnd*/, CPoint p)
 	//
 	//}
 
-	if (p.x == -1 && p.y == -1 && m_list.GetSelectedCount()) {
+	if ((p.x == -1) && (p.y == -1) && m_list.GetSelectedCount()) {
 		// hack for the menu invoked with the VK_APPS key
-		POSITION pos = m_list.GetFirstSelectedItemPosition();
-		int nItem = m_list.GetNextSelectedItem(pos);
+		POSITION pos{ m_list.GetFirstSelectedItemPosition() };
+		const int nItem{ static_cast<int>(m_list.GetNextSelectedItem(pos)) };
 		RECT r;
 		if (m_list.GetItemRect(nItem, &r, LVIR_LABEL)) {
 			p.x = r.left;
@@ -3537,25 +3442,25 @@ void CPlayerPlaylistBar::OnContextMenu(CWnd* /*pWnd*/, CPoint p)
 		}
 	}
 
-	auto& curTab = GetCurTab();
+	auto& curTab{ GetCurTab() };
 
 	LVHITTESTINFO lvhti;
 	lvhti.pt = p;
 	m_list.ScreenToClient(&lvhti.pt);
 	m_list.SubItemHitTest(&lvhti);
 
-	POSITION pos = FindPos(lvhti.iItem);
+	POSITION pos{ FindPos(lvhti.iItem) };
 
-	ItemType item_type = IT_NONE;
+	ItemType item_type{ IT_NONE };
 	CString sCurrentPath;
 
 	if (pos) {
-		CPlaylistItem& pli = curPlayList.GetAt(pos);
+		CPlaylistItem& pli{ curPlayList.GetAt(pos) };
 		if (pli.m_fi.Valid()) {
 			sCurrentPath = pli.m_fi.GetPath();
 
 			if (curTab.type == PL_EXPLORER) {
-				item_type = (ItemType)TGetPathType(sCurrentPath);
+				item_type = static_cast<ItemType>(TGetPathType(sCurrentPath));
 			}
 			else if (::PathIsURLW(sCurrentPath)) {
 				item_type = IT_URL;
@@ -3568,7 +3473,7 @@ void CPlayerPlaylistBar::OnContextMenu(CWnd* /*pWnd*/, CPoint p)
 			}
 		}
 	}
-	const bool bOnItem = !!(lvhti.flags & LVHT_ONITEM);
+	const bool bOnItem{ static_cast<bool>(!!(lvhti.flags & LVHT_ONITEM)) };
 
 	CMenu m;
 	m.CreatePopupMenu();
@@ -3603,7 +3508,7 @@ void CPlayerPlaylistBar::OnContextMenu(CWnd* /*pWnd*/, CPoint p)
 		M_DURATION
 	};
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	m.AppendMenuW(MF_STRING | (bOnItem ? MF_ENABLED : (MF_DISABLED | MF_GRAYED)), M_OPEN, ResStr(IDS_PLAYLIST_OPEN) + L"\tEnter");
 	if (curTab.type == PL_BASIC) {
@@ -3618,8 +3523,8 @@ void CPlayerPlaylistBar::OnContextMenu(CWnd* /*pWnd*/, CPoint p)
 	}
 	m.AppendMenuW(MF_STRING | (m_list.GetSelectedCount() ? MF_ENABLED : (MF_DISABLED | MF_GRAYED)), M_TOCLIPBOARD, ResStr(IDS_PLAYLIST_COPYTOCLIPBOARD) + L"\tCtrl+C");
 	if (curTab.type == PL_EXPLORER) {
-		const bool bReverse = !!(curTab.sort >> 8);
-		const auto sort = (SORT)(curTab.sort & 0xF);
+		const bool bReverse{ static_cast<bool>(!!(curTab.sort >> 8)) };
+		const auto sort{ static_cast<SORT>((curTab.sort & 0xF)) };
 
 		m.AppendMenuW(MF_SEPARATOR);
 		CMenu submenu2;
@@ -3630,7 +3535,7 @@ void CPlayerPlaylistBar::OnContextMenu(CWnd* /*pWnd*/, CPoint p)
 		submenu2.AppendMenuW(MF_STRING | MF_ENABLED | (sort == SORT::SIZE ? (MFT_RADIOCHECK | MFS_CHECKED) : 0), M_SORTBYSIZE, ResStr(IDS_PLAYLIST_SORTBYSIZE));
 		submenu2.AppendMenuW(MF_SEPARATOR);
 		submenu2.AppendMenuW(MF_STRING | MF_ENABLED | (bReverse ? MF_CHECKED : MF_UNCHECKED), M_SORTREVERSE, ResStr(IDS_PLAYLIST_SORTREVERSE));
-		m.AppendMenuW(MF_STRING | MF_POPUP | (curPlayList.GetCount() ? MF_ENABLED : (MF_DISABLED | MF_GRAYED)), (UINT_PTR)submenu2.Detach(), ResStr(IDS_PLAYLIST_SORT));
+		m.AppendMenuW(MF_STRING | MF_POPUP | (curPlayList.GetCount() ? MF_ENABLED : (MF_DISABLED | MF_GRAYED)), reinterpret_cast<UINT_PTR>(submenu2.Detach()), ResStr(IDS_PLAYLIST_SORT));
 		m.AppendMenuW(MF_SEPARATOR);
 
 		m.AppendMenuW(MF_STRING | MF_ENABLED, M_REFRESH, ResStr(IDS_PLAYLIST_EXPLORER_REFRESH));
@@ -3647,14 +3552,14 @@ void CPlayerPlaylistBar::OnContextMenu(CWnd* /*pWnd*/, CPoint p)
 		submenu2.AppendMenuW(MF_STRING | MF_ENABLED, M_SORTBYNAME, ResStr(IDS_PLAYLIST_SORTBYLABEL));
 		submenu2.AppendMenuW(MF_STRING | MF_ENABLED, M_SORTBYPATH, ResStr(IDS_PLAYLIST_SORTBYPATH));
 		submenu2.AppendMenuW(MF_STRING | MF_ENABLED, M_SORTREVERSE, ResStr(IDS_PLAYLIST_SORTREVERSE));
-		m.AppendMenuW(MF_STRING | MF_POPUP | (curPlayList.GetCount() ? MF_ENABLED : (MF_DISABLED | MF_GRAYED)), (UINT_PTR)submenu2.Detach(), ResStr(IDS_PLAYLIST_SORT));
+		m.AppendMenuW(MF_STRING | MF_POPUP | (curPlayList.GetCount() ? MF_ENABLED : (MF_DISABLED | MF_GRAYED)), reinterpret_cast<UINT_PTR>(submenu2.Detach()), ResStr(IDS_PLAYLIST_SORT));
 		m.AppendMenuW(MF_STRING | (curPlayList.GetCount() ? MF_ENABLED : (MF_DISABLED | MF_GRAYED)), M_RANDOMIZE, ResStr(IDS_PLAYLIST_RANDOMIZE));
 		m.AppendMenuW(MF_STRING | (curPlayList.GetCount() ? MF_ENABLED : (MF_DISABLED | MF_GRAYED)), M_SORTBYID, ResStr(IDS_PLAYLIST_RESTORE));
 		m.AppendMenuW(MF_SEPARATOR);
 		m.AppendMenuW(MF_STRING | MF_ENABLED | (s.bShufflePlaylistItems ? MF_CHECKED : MF_UNCHECKED), M_SHUFFLE, ResStr(IDS_PLAYLIST_SHUFFLE));
 		m.AppendMenuW(MF_SEPARATOR);
 	}
-	m.AppendMenuW(MF_STRING | (bOnItem && item_type == IT_FILE ? MF_ENABLED : (MF_DISABLED | MF_GRAYED)), M_MEDIAINFO, L"MediaInfo");
+	m.AppendMenuW(MF_STRING | (bOnItem && (item_type == IT_FILE) ? MF_ENABLED : (MF_DISABLED | MF_GRAYED)), M_MEDIAINFO, L"MediaInfo");
 	if (item_type == IT_FILE) {
 		m.AppendMenuW(MF_STRING | MF_ENABLED, M_OPENFOLDER, ResStr(IDS_PLAYLIST_OPENFOLDER));
 	}
@@ -3673,7 +3578,7 @@ void CPlayerPlaylistBar::OnContextMenu(CWnd* /*pWnd*/, CPoint p)
 
 	m_pMainFrame->SetColorMenu(m);
 
-	int nID = (int)m.TrackPopupMenu(TPM_LEFTBUTTON | TPM_RETURNCMD, p.x, p.y, this);
+	const int nID{ static_cast<int>(m.TrackPopupMenu(TPM_LEFTBUTTON | TPM_RETURNCMD, p.x, p.y, this)) };
 
 	switch (nID) {
 		case M_OPEN:
@@ -3693,7 +3598,7 @@ void CPlayerPlaylistBar::OnContextMenu(CWnd* /*pWnd*/, CPoint p)
 					std::vector<CString> mask;
 					s.m_Formats.GetFilter(filter, mask);
 
-					DWORD dwFlags = OFN_EXPLORER | OFN_ENABLESIZING | OFN_HIDEREADONLY | OFN_ALLOWMULTISELECT | OFN_ENABLEINCLUDENOTIFY | OFN_NOCHANGEDIR;
+					DWORD dwFlags{ static_cast<DWORD>(OFN_EXPLORER | OFN_ENABLESIZING | OFN_HIDEREADONLY | OFN_ALLOWMULTISELECT | OFN_ENABLEINCLUDENOTIFY | OFN_NOCHANGEDIR) };
 					if (!s.bKeepHistory) {
 						dwFlags |= OFN_DONTADDTORECENT;
 					}
@@ -3703,7 +3608,7 @@ void CPlayerPlaylistBar::OnContextMenu(CWnd* /*pWnd*/, CPoint p)
 						std::list<CString> fns;
 						fd.GetFilePaths(fns);
 
-						Append(fns, fns.size() > 1, nullptr);
+						Append(fns, fns.size() > 1U, nullptr);
 					}
 				}
 			}
@@ -3713,7 +3618,7 @@ void CPlayerPlaylistBar::OnContextMenu(CWnd* /*pWnd*/, CPoint p)
 			if (curTab.type == PL_BASIC) {
 				std::vector<int> items;
 				items.reserve(m_list.GetSelectedCount());
-				POSITION pos = m_list.GetFirstSelectedItemPosition();
+				POSITION pos{ m_list.GetFirstSelectedItemPosition() };
 				while (pos) {
 					items.emplace_back(m_list.GetNextSelectedItem(pos));
 				}
@@ -3741,9 +3646,9 @@ void CPlayerPlaylistBar::OnContextMenu(CWnd* /*pWnd*/, CPoint p)
 			break;
 		case M_SORTBYNAME:
 			if (curTab.type == PL_EXPLORER) {
-				const auto sort = (SORT)(curTab.sort & 0xF);
+				const auto sort{ static_cast<SORT>((curTab.sort & 0xF)) };
 				if (sort != SORT::NAME) {
-					const auto bReverse = curTab.sort >> 8;
+					const auto bReverse{ curTab.sort >> 8 };
 					curTab.sort = (bReverse << 8) | SORT::NAME;
 					TSaveSettings();
 					TFillPlaylist();
@@ -3766,9 +3671,9 @@ void CPlayerPlaylistBar::OnContextMenu(CWnd* /*pWnd*/, CPoint p)
 			break;
 		case M_SORTBYDATE:
 			if (curTab.type == PL_EXPLORER) {
-				const auto sort = (SORT)(curTab.sort & 0xF);
+				const auto sort{ static_cast<SORT>((curTab.sort & 0xF)) };
 				if (sort != SORT::DATE) {
-					const auto bReverse = curTab.sort >> 8;
+					const auto bReverse{ curTab.sort >> 8 };
 					curTab.sort = (bReverse << 8) | SORT::DATE;
 					TSaveSettings();
 					TFillPlaylist();
@@ -3777,9 +3682,9 @@ void CPlayerPlaylistBar::OnContextMenu(CWnd* /*pWnd*/, CPoint p)
 			break;
 		case M_SORTBYDATECREATED:
 			if (curTab.type == PL_EXPLORER) {
-				const auto sort = (SORT)(curTab.sort & 0xF);
+				const auto sort{ static_cast<SORT>((curTab.sort & 0xF)) };
 				if (sort != SORT::DATE_CREATED) {
-					const auto bReverse = curTab.sort >> 8;
+					const auto bReverse{ curTab.sort >> 8 };
 					curTab.sort = (bReverse << 8) | SORT::DATE_CREATED;
 					TSaveSettings();
 					TFillPlaylist();
@@ -3788,9 +3693,9 @@ void CPlayerPlaylistBar::OnContextMenu(CWnd* /*pWnd*/, CPoint p)
 			break;
 		case M_SORTBYSIZE:
 			if (curTab.type == PL_EXPLORER) {
-				const auto sort = (SORT)(curTab.sort & 0xF);
+				const auto sort{ static_cast<SORT>((curTab.sort & 0xF)) };
 				if (sort != SORT::SIZE) {
-					const auto bReverse = curTab.sort >> 8;
+					const auto bReverse{ curTab.sort >> 8 };
 					curTab.sort = (bReverse << 8) | SORT::SIZE;
 					TSaveSettings();
 					TFillPlaylist();
@@ -3799,8 +3704,8 @@ void CPlayerPlaylistBar::OnContextMenu(CWnd* /*pWnd*/, CPoint p)
 			break;
 		case M_SORTREVERSE:
 			if (curTab.type == PL_EXPLORER) {
-				const auto bReverse = curTab.sort >> 8;
-				const auto sort = (SORT)(curTab.sort & 0xF);
+				const auto bReverse{ curTab.sort >> 8 };
+				const auto sort{ static_cast<SORT>((curTab.sort & 0xF)) };
 				curTab.sort = (!bReverse << 8) | sort;
 				TSaveSettings();
 				TFillPlaylist();
@@ -3835,15 +3740,15 @@ void CPlayerPlaylistBar::OnContextMenu(CWnd* /*pWnd*/, CPoint p)
 					break;
 				}
 
-				UINT encoding = fd.GetEncoding();
+				UINT encoding{ static_cast<UINT>(fd.GetEncoding()) };
 				if (encoding == CP_ASCII) {
 					encoding = CP_ACP;
 				}
 
-				int idx = fd.m_pOFN->nFilterIndex;
+				const int idx{ static_cast<int>(fd.m_pOFN->nFilterIndex) };
 
-				CStringW path(fd.GetPathName());
-				CStringW base = GetFolderPath(path);
+				CStringW path{fd.GetPathName()};
+				const CStringW base{ GetFolderPath(path) };
 				s.strLastSavedPlaylistDir = GetAddSlash(base);
 
 				if (GetFileExt(path).IsEmpty()) {
@@ -3865,31 +3770,31 @@ void CPlayerPlaylistBar::OnContextMenu(CWnd* /*pWnd*/, CPoint p)
 					}
 				}
 
-				bool fRemovePath = true;
+				bool fRemovePath{ true };
 
 				pos = curPlayList.GetHeadPosition();
 				while (pos && fRemovePath) {
-					CPlaylistItem& pli = curPlayList.GetNext(pos);
+					CPlaylistItem& pli{ curPlayList.GetNext(pos) };
 
 					if (pli.m_type != CPlaylistItem::file) {
 						fRemovePath = false;
 					} else {
 						{
-							CStringW fpath = GetFolderPath(pli.m_fi);
+							const CStringW fpath{ GetFolderPath(pli.m_fi) };
 							if (base != fpath) {
 								fRemovePath = false;
 							}
 						}
-						auto it_a = pli.m_auds.begin();
-						while (it_a != pli.m_auds.end() && fRemovePath) {
-							CStringW apath = GetFolderPath(*it_a++);
+						auto it_a{ pli.m_auds.begin() };
+						while ((it_a != pli.m_auds.end()) && fRemovePath) {
+							const CStringW apath{ GetFolderPath(*it_a++) };
 							if (base != apath) {
 								fRemovePath = false;
 							}
 						}
-						auto it_s = pli.m_subs.begin();
-						while (it_s != pli.m_subs.end() && fRemovePath) {
-							CStringW spath = GetFolderPath(*it_s++);
+						auto it_s{ pli.m_subs.begin() };
+						while ((it_s != pli.m_subs.end()) && fRemovePath) {
+							const CStringW spath{ GetFolderPath(*it_s++) };
 							if (base != spath) {
 								fRemovePath = false;
 							}
@@ -3918,19 +3823,19 @@ void CPlayerPlaylistBar::OnContextMenu(CWnd* /*pWnd*/, CPoint p)
 				pos = curPlayList.GetHeadPosition();
 				CString str;
 				int i;
-				for (i = 0; pos; i++) {
-					CPlaylistItem& pli = curPlayList.GetNext(pos);
+				for (i = 0; pos; ++i) {
+					CPlaylistItem& pli{ curPlayList.GetNext(pos) };
 
 					if (pli.m_type != CPlaylistItem::file) {
 						continue;
 					}
 
-					CString fn = pli.m_fi;
+					const CString fn{ pli.m_fi };
 
 					//if (fRemovePath) {
 					//	fn = GetFileOnly(fn);
 					//}
-					LPCWSTR labelstr = (pli.m_label.GetLength() && !pli.m_autolabel) ? pli.m_label.GetString() : L"";
+					const LPCWSTR labelstr{ (pli.m_label.GetLength() && !pli.m_autolabel) ? pli.m_label.GetString() : L"" };
 
 					switch (idx) {
 					case 2:
@@ -3944,7 +3849,7 @@ void CPlayerPlaylistBar::OnContextMenu(CWnd* /*pWnd*/, CPoint p)
 						break;
 					case 3:
 						str.Empty();
-						if (labelstr[0] || pli.m_duration > 0) {
+						if (labelstr[0] || (pli.m_duration > 0)) {
 							str.AppendFormat(L"#EXTINF:%I64d,%s\n",
 								pli.m_duration > 0 ? (pli.m_duration + UNITS / 2) / UNITS : -1LL,
 								labelstr);
@@ -3981,13 +3886,13 @@ void CPlayerPlaylistBar::OnContextMenu(CWnd* /*pWnd*/, CPoint p)
 		case M_REFRESH:
 			if (curTab.type == PL_EXPLORER) {
 				CString selected_path;
-				const auto focusedElement = TGetFocusedElement();
-				POSITION pos = curPlayList.FindIndex(focusedElement);
+				const auto focusedElement{ TGetFocusedElement() };
+				POSITION pos{ curPlayList.FindIndex(focusedElement) };
 				if (pos) {
 					selected_path = curPlayList.GetAt(pos).m_fi.GetPath();
 				}
 
-				auto path = curPlayList.GetHead().m_fi.GetPath();
+				auto path{ curPlayList.GetHead().m_fi.GetPath() };
 				if (LastChar(path) == L'<') {
 					path.TrimRight(L'<');
 					curPlayList.RemoveAll();
@@ -4010,16 +3915,16 @@ void CPlayerPlaylistBar::OnContextMenu(CWnd* /*pWnd*/, CPoint p)
 			break;
 		case M_MEDIAINFO:
 			{
-				const auto nID = s.nLastFileInfoPage;
+				const auto nID{ s.nLastFileInfoPage };
 				s.nLastFileInfoPage = IDD_FILEMEDIAINFO;
-				std::list<CString> files = { sCurrentPath };
+				std::list<CString> files { sCurrentPath };
 				CPPageFileInfoSheet fileInfo(files, m_pMainFrame, m_pMainFrame, true);
 				fileInfo.DoModal();
 				s.nLastFileInfoPage = nID;
 			}
 			break;
 		case M_OPENFOLDER:
-			ShellExecuteW(nullptr, nullptr, L"explorer.exe", L"/select,\"" + sCurrentPath + L"\"", nullptr, SW_SHOWNORMAL);
+			::ShellExecuteW(nullptr, nullptr, L"explorer.exe", L"/select,\"" + sCurrentPath + L"\"", nullptr, SW_SHOWNORMAL);
 			break;
 		case M_SHOWTOOLTIP:
 			s.bShowPlaylistTooltip = !s.bShowPlaylistTooltip;
@@ -4047,20 +3952,18 @@ void CPlayerPlaylistBar::OnContextMenu(CWnd* /*pWnd*/, CPoint p)
 	}
 }
 
-void CPlayerPlaylistBar::OnLvnBeginlabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
-{
-	auto hwnd = (HWND)m_list.SendMessage(LVM_GETEDITCONTROL);
+void CPlayerPlaylistBar::OnLvnBeginlabeleditList([[maybe_unused]] NMHDR* const pNMHDR, [[maybe_unused]] LRESULT* const pResult) {
+	const auto hwnd{ reinterpret_cast<HWND>(m_list.SendMessage(LVM_GETEDITCONTROL)) };
 	if (::IsWindow(hwnd)) {
 		m_bEdit = true;
 	}
 }
 
-void CPlayerPlaylistBar::OnLvnEndlabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
-{
-	NMLVDISPINFO* pDispInfo = reinterpret_cast<NMLVDISPINFO*>(pNMHDR);
+void CPlayerPlaylistBar::OnLvnEndlabeleditList(NMHDR* const pNMHDR, LRESULT* const pResult){
+	NMLVDISPINFO* const pDispInfo{ reinterpret_cast<NMLVDISPINFO*>(pNMHDR) };
 
-	if (pDispInfo->item.iItem >= 0 && pDispInfo->item.pszText) {
-		CPlaylistItem& pli = curPlayList.GetAt((POSITION)m_list.GetItemData(pDispInfo->item.iItem));
+	if ((pDispInfo->item.iItem >= 0) && (pDispInfo->item.pszText)) {
+		CPlaylistItem& pli{ curPlayList.GetAt(reinterpret_cast<POSITION>(m_list.GetItemData(pDispInfo->item.iItem))) };
 		pli.m_label = pDispInfo->item.pszText;
 		pli.m_autolabel = false;
 		m_list.SetItemText(pDispInfo->item.iItem, 0, pDispInfo->item.pszText);
@@ -4070,9 +3973,8 @@ void CPlayerPlaylistBar::OnLvnEndlabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
 	*pResult = 0;
 }
 
-void CPlayerPlaylistBar::OnMeasureItem(int nIDCtl, LPMEASUREITEMSTRUCT lpMeasureItemStruct)
-{
-	if (!nIDCtl && lpMeasureItemStruct->CtlType == ODT_MENU && AfxGetAppSettings().bUseDarkTheme && AfxGetAppSettings().bDarkMenu) {
+void CPlayerPlaylistBar::OnMeasureItem(const int nIDCtl, const LPMEASUREITEMSTRUCT lpMeasureItemStruct) {
+	if (!nIDCtl && (lpMeasureItemStruct->CtlType == ODT_MENU) && AfxGetAppSettings().bUseDarkTheme && AfxGetAppSettings().bDarkMenu) {
 		CMenuEx::MeasureItem(lpMeasureItemStruct);
 		return;
 	}
@@ -4080,8 +3982,7 @@ void CPlayerPlaylistBar::OnMeasureItem(int nIDCtl, LPMEASUREITEMSTRUCT lpMeasure
 	__super::OnMeasureItem(nIDCtl, lpMeasureItemStruct);
 }
 
-void CPlayerPlaylistBar::OnSetFocus(CWnd* pOldWnd)
-{
+void CPlayerPlaylistBar::OnSetFocus(CWnd* const pOldWnd){
 	__super::OnSetFocus(pOldWnd);
 
 	if (IsWindow(m_list.GetSafeHwnd())) {
@@ -4089,8 +3990,7 @@ void CPlayerPlaylistBar::OnSetFocus(CWnd* pOldWnd)
 	}
 }
 
-void CPlayerPlaylistBar::TCalcLayout()
-{
+void CPlayerPlaylistBar::TCalcLayout() {
 	CClientDC dc(this);
 	CDC mdc;
 	mdc.CreateCompatibleDC(&dc);
@@ -4102,7 +4002,7 @@ void CPlayerPlaylistBar::TCalcLayout()
 	rcTabBar.bottom = rcTabBar.top + m_iTFontSize + m_pMainFrame->ScaleY(WIDTH_TABBUTTON / 2);
 	rcTabBar.DeflateRect(2, 1, 2, 1);
 
-	const int wSysButton = rcTabBar.Height();
+	const int wSysButton{ static_cast<int>(rcTabBar.Height()) };
 
 	m_rcTPage = rcTabBar;
 	m_rcTPage.right = rcTabBar.right - wSysButton;
@@ -4110,8 +4010,8 @@ void CPlayerPlaylistBar::TCalcLayout()
 	m_tab_buttons[RIGHT].bVisible = false;
 	m_tab_buttons[LEFT].bVisible = false;
 
-	int wTsSize = 0;
-	for (size_t i = 0; i < m_tabs.size(); i++) {
+	int wTsSize{ 0 };
+	for (std::size_t i{ 0U }; i < m_tabs.size(); ++i) {
 		wTsSize += mdc.GetTextExtent(m_tabs[i].name).cx + WIDTH_TABBUTTON;
 	}
 	m_tab_buttons[MENU].r = rcTabBar;
@@ -4119,7 +4019,7 @@ void CPlayerPlaylistBar::TCalcLayout()
 	m_tab_buttons[MENU].r.right = m_tab_buttons[MENU].r.left + wSysButton;
 
 
-	if (wTsSize > rcTabBar.right - wSysButton || m_cntOffset > 0) {
+	if ((wTsSize > rcTabBar.right - wSysButton) || (m_cntOffset > 0)) {
 		m_rcTPage.left = rcTabBar.left + wSysButton;
 		m_rcTPage.right = rcTabBar.right - wSysButton * 2 - 3;
 		m_tab_buttons[LEFT].r = rcTabBar;
@@ -4136,11 +4036,11 @@ void CPlayerPlaylistBar::TCalcLayout()
 		m_rcTPage.left = rcTabBar.left;
 	}
 
-	for (size_t i = 0; i < m_tabs.size(); i++) {
-		auto& tab = m_tabs[i];
+	for (std::size_t i{ 0U }; i < m_tabs.size(); ++i) {
+		auto& tab{ m_tabs[i] };
 
 		tab.r = rcTabBar;
-		int wTab = mdc.GetTextExtent(tab.name).cx + WIDTH_TABBUTTON;
+		const int wTab{ static_cast<int>(mdc.GetTextExtent(tab.name).cx + WIDTH_TABBUTTON) };
 		if (i == 0) {
 			tab.r.left = m_rcTPage.left - TGetOffset();
 			tab.r.right = tab.r.left + wTab;
@@ -4156,40 +4056,38 @@ void CPlayerPlaylistBar::TCalcLayout()
 	CRect rcWindow, rcClient;
 	GetWindowRect(&rcWindow);
 	GetClientRect(&rcClient);
-	const int width = wSysButton * (m_tabs.size() > 1 ? 3 : 1) + m_tabs[0].r.Width() + (rcWindow.Width() - rcClient.Width()) * 2 - 3;
-	const CSize cz(width + (SysVersion::IsWin8orLater() ? m_pMainFrame->GetSystemMetricsDPI(SM_CXVSCROLL) : SM_CXVSCROLL),
-				   rcTabBar.Height() * 3 + (AfxGetAppSettings().bShowPlaylistSearchBar ? m_nSearchBarHeight * 2 : 0));
+	const int width{ static_cast<int>(wSysButton * (m_tabs.size() > 1U ? 3 : 1) + m_tabs[0].r.Width() + (rcWindow.Width() - rcClient.Width()) * 2 - 3) };
+	const CSize cz{width + (SysVersion::IsWin8orLater() ? m_pMainFrame->GetSystemMetricsDPI(SM_CXVSCROLL) : SM_CXVSCROLL),
+				   rcTabBar.Height() * 3 + (AfxGetAppSettings().bShowPlaylistSearchBar ? m_nSearchBarHeight * 2 : 0)};
 	m_szMinFloat = m_szMinHorz = m_szMinVert = m_szFixedFloat = cz;
 }
 
-void CPlayerPlaylistBar::TCalcREdit()
-{
+void CPlayerPlaylistBar::TCalcREdit() {
 	if (IsWindow(m_FilterEdit.GetSafeHwnd()) && AfxGetAppSettings().bShowPlaylistSearchBar) {
 		CRect rcTabBar;
 		GetClientRect(&rcTabBar);
 
-		CRect rc(rcTabBar);
+		CRect rc{rcTabBar};
 		rc.DeflateRect(3, 1);
 		rc.top = rc.bottom - m_nSearchBarHeight + 2;
 		m_FilterEdit.MoveWindow(rc.left, rc.top, rc.Width(), rc.Height());
 	}
 }
 
-void CPlayerPlaylistBar::TIndexHighighted()
-{
+void CPlayerPlaylistBar::TIndexHighighted() {
 	CPoint p;
-	GetCursorPos(&p);
+	::GetCursorPos(&p);
 	ScreenToClient(&p);
 
 	m_tab_idx = -1;
 	m_button_idx = -1;
-	for (size_t i = 0; i < m_tabs.size(); i++) {
+	for (std::size_t i{ 0U }; i < m_tabs.size(); ++i) {
 		if (m_tabs[i].r.PtInRect(p) && m_rcTPage.PtInRect(p)) {
 			m_tab_idx = i;
 			return;
 		}
 	}
-	for (size_t i = 0; i < std::size(m_tab_buttons); i++) {
+	for (std::size_t i{ 0U }; i < std::size(m_tab_buttons); ++i) {
 		if (m_tab_buttons[i].bVisible && m_tab_buttons[i].r.PtInRect(p)) {
 			m_button_idx = i;
 			return;
@@ -4197,8 +4095,7 @@ void CPlayerPlaylistBar::TIndexHighighted()
 	}
 }
 
-void CPlayerPlaylistBar::TDrawBar()
-{
+void CPlayerPlaylistBar::TDrawBar() {
 	CClientDC dc(this);
 	if (IsWindowVisible()) {
 		TIndexHighighted();
@@ -4213,14 +4110,14 @@ void CPlayerPlaylistBar::TDrawBar()
 
 		CBitmap bm;
 		bm.CreateCompatibleBitmap(&dc, rcTabBar.Width(), rcTabBar.Height());
-		CBitmap* pOldBm = mdc.SelectObject(&bm);
+		CBitmap* const pOldBm{ mdc.SelectObject(&bm) };
 		mdc.SetBkMode(TRANSPARENT);
 
 		// background Tab bar
 		mdc.FillSolidRect(rcTabBar, m_crBkBar);
 
-		for (size_t i = 0; i < std::size(m_tab_buttons); i++) {
-			auto& button = m_tab_buttons[i];
+		for (std::size_t i{ 0U }; i < std::size(m_tab_buttons); ++i) {
+			auto& button{ m_tab_buttons[i] };
 			if (button.bVisible) {
 				// Buttons
 				mdc.Draw3dRect(button.r, m_crBNL, m_crBND);
@@ -4239,17 +4136,17 @@ void CPlayerPlaylistBar::TDrawBar()
 		//HRGN hrgn;
 		//GetClipRgn(mdc, hrgn);
 
-		HRGN hRgnExclude = ::CreateRectRgnIndirect(&m_rcTPage);
+		const HRGN hRgnExclude{ ::CreateRectRgnIndirect(&m_rcTPage) };
 		SelectClipRgn(mdc, hRgnExclude);
-		for (size_t i = 0; i < m_tabs.size(); i++) {
-			auto& tab = m_tabs[i];
-			CRect rcText = tab.r;
+		for (std::size_t i{ 0U }; i < m_tabs.size(); ++i) {
+			auto& tab{ m_tabs[i] };
+			CRect rcText{ tab.r };
 			rcText.DeflateRect(2, 2, 2, 2);
 			// tab
 			mdc.SetTextColor(m_crTN);
 			mdc.DrawText(tab.name.GetString(), tab.name.GetLength(), &rcText, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 			// higjlighted tab
-			if (i == m_tab_idx && m_tab_idx != m_nCurPlayListIndex) {
+			if ((i == m_tab_idx) && (m_tab_idx != m_nCurPlayListIndex)) {
 				mdc.SetTextColor(m_crTH);
 				mdc.FillSolidRect(tab.r, m_crBH);
 				mdc.Draw3dRect(tab.r, m_crBHL, m_crBHL);
@@ -4282,8 +4179,7 @@ void CPlayerPlaylistBar::TDrawBar()
 	}
 }
 
-void CPlayerPlaylistBar::TDrawSearchBar()
- {
+void CPlayerPlaylistBar::TDrawSearchBar() {
 	CClientDC dc(this);
 	if (IsWindowVisible() && AfxGetAppSettings().bShowPlaylistSearchBar) {
 		CRect rc;
@@ -4296,7 +4192,7 @@ void CPlayerPlaylistBar::TDrawSearchBar()
 		CBitmap bm;
 		bm.CreateCompatibleBitmap(&dc, rc.Width(), rc.Height());
 
-		CBitmap* pOldBm = mdc.SelectObject(&bm);
+		CBitmap* const pOldBm{ mdc.SelectObject(&bm) };
 		mdc.SetBkMode(TRANSPARENT);
 
 		//mdc.FillSolidRect(0, 0, rc.Width(), rc.Height(), m_crBND);
@@ -4309,14 +4205,13 @@ void CPlayerPlaylistBar::TDrawSearchBar()
 	}
 }
 
-void CPlayerPlaylistBar::TOnMenu(bool bUnderCursor)
-{
+void CPlayerPlaylistBar::TOnMenu(const bool bUnderCursor) {
 	m_button_idx = -1;
 	bTMenuPopup = true;
 
 	CPoint p;
 	if (bUnderCursor) {
-		GetCursorPos(&p);
+		::GetCursorPos(&p);
 	}
 	else {
 		p.x = m_tab_buttons[MENU].r.left;
@@ -4327,10 +4222,10 @@ void CPlayerPlaylistBar::TOnMenu(bool bUnderCursor)
 	CMenu menu;
 	menu.CreatePopupMenu();
 
-	CAppSettings& s = AfxGetAppSettings();
+	[[maybe_unused]] CAppSettings& s{ AfxGetAppSettings() };
 
-	for (size_t i = 0; i < m_tabs.size(); i++) {
-		UINT flags = MF_BYPOSITION | MF_STRING | MF_ENABLED;
+	for (std::size_t i{ 0U }; i < m_tabs.size(); ++i) {
+		UINT flags{ static_cast<UINT>(MF_BYPOSITION | MF_STRING | MF_ENABLED) };
 		if (i == m_nCurPlayListIndex) {
 			flags |= MF_CHECKED | MFT_RADIOCHECK;
 		}
@@ -4342,19 +4237,19 @@ void CPlayerPlaylistBar::TOnMenu(bool bUnderCursor)
 	addPlaylistSubMenu.CreatePopupMenu();
 	addPlaylistSubMenu.AppendMenuW(MF_BYPOSITION | MF_STRING | MF_ENABLED, ID_PLSMENU_ADD_PLAYLIST, ResStr(IDS_PLAYLIST_ADD_PLAYLIST));
 	addPlaylistSubMenu.AppendMenuW(MF_BYPOSITION | MF_STRING | MF_ENABLED, ID_PLSMENU_ADD_EXPLORER, ResStr(IDS_PLAYLIST_ADD_EXPLORER));
-	menu.AppendMenuW(MF_BYPOSITION | MF_STRING | MF_POPUP | MF_ENABLED, (UINT_PTR)addPlaylistSubMenu.Detach(), ResStr(IDS_PLAYLIST_ADD_NEW));
+	menu.AppendMenuW(MF_BYPOSITION | MF_STRING | MF_POPUP | MF_ENABLED, reinterpret_cast<UINT_PTR>(addPlaylistSubMenu.Detach()), ResStr(IDS_PLAYLIST_ADD_NEW));
 	menu.AppendMenuW(MF_BYPOSITION | MF_STRING | ((m_nCurPlayListIndex > 0) ? MF_ENABLED : (MF_DISABLED | MF_GRAYED))
 		, ID_PLSMENU_RENAME_PLAYLIST, ResStr(IDS_PLAYLIST_RENAME_CURRENT));
 	menu.AppendMenuW(MF_BYPOSITION | MF_STRING | ((m_nCurPlayListIndex > 0) ? MF_ENABLED : (MF_DISABLED | MF_GRAYED))
 		, ID_PLSMENU_DELETE_PLAYLIST, ResStr(IDS_PLAYLIST_DELETE_CURRENT));
 
-	auto dockBarID = GetParent()->GetDlgCtrlID();
+	const auto dockBarID{ GetParent()->GetDlgCtrlID() };
 
 	menu.AppendMenuW(MF_SEPARATOR);
 	CMenu positionPlaylistSubMenu;
 	positionPlaylistSubMenu.CreatePopupMenu();
 
-	UINT flags = MF_BYPOSITION | MF_STRING | MF_ENABLED;
+	UINT flags{ static_cast<UINT>(MF_BYPOSITION | MF_STRING | MF_ENABLED) };
 	if (dockBarID == AFX_IDW_DOCKBAR_LEFT) {
 		flags |= MF_CHECKED | MFT_RADIOCHECK;
 	}
@@ -4384,18 +4279,18 @@ void CPlayerPlaylistBar::TOnMenu(bool bUnderCursor)
 	}
 	positionPlaylistSubMenu.AppendMenuW(flags, ID_PLSMENU_POSITION_FLOAT, ResStr(IDS_PLAYLIST_POSITION_FLOAT));
 
-	menu.AppendMenuW(MF_BYPOSITION | MF_STRING | MF_POPUP | MF_ENABLED, (UINT_PTR)positionPlaylistSubMenu.Detach(), ResStr(IDS_PLAYLIST_POSITION));
+	menu.AppendMenuW(MF_BYPOSITION | MF_STRING | MF_POPUP | MF_ENABLED, reinterpret_cast<UINT_PTR>(positionPlaylistSubMenu.Detach()), ResStr(IDS_PLAYLIST_POSITION));
 
 	m_pMainFrame->SetColorMenu(menu);
 
-	int nID = (int)menu.TrackPopupMenu(TPM_LEFTBUTTON | TPM_RETURNCMD, p.x, p.y, this);
-	int size = m_tabs.size();
+	const int nID{ static_cast<int>(menu.TrackPopupMenu(TPM_LEFTBUTTON | TPM_RETURNCMD, p.x, p.y, this)) };
+	const int size{ static_cast<int>(m_tabs.size()) };
 
 	bTMenuPopup = false;
 
-	bool bNewExplorer = false;
+	bool bNewExplorer{ false };
 
-	if (nID > 0 && nID <= size) {
+	if ((nID > 0) && (nID <= size)) {
 		SavePlaylist();
 		curPlayList.m_nFocused_idx = TGetFocusedElement();
 		m_nCurPlayListIndex = nID - 1;
@@ -4408,18 +4303,18 @@ void CPlayerPlaylistBar::TOnMenu(bool bUnderCursor)
 		switch (nID) {
 			case ID_PLSMENU_ADD_PLAYLIST:
 				{
-					unsigned number = 1;
+					unsigned number{ 1U };
 					CString mpcpl_fn;
 					for (;;) {
 						mpcpl_fn.Format(L"Playlist%u.mpcpl", number);
-						auto it = std::find_if(m_tabs.begin(), m_tabs.end(), [&mpcpl_fn](const tab_t& tab) {
-							return tab.type == PL_BASIC && tab.mpcpl_fn == mpcpl_fn;
-						});
+						auto it { std::find_if(m_tabs.begin(), m_tabs.end(), [&mpcpl_fn](const tab_t& tab) {
+							return (tab.type == PL_BASIC) && (tab.mpcpl_fn == mpcpl_fn);
+						})};
 						if (it == m_tabs.end()) {
 							break;
 						}
 
-						number++;
+						++number;
 					}
 
 					strDefName.Format(L"%s %u", ResStr(IDS_PLAYLIST_NAME).GetString(), number);
@@ -4439,11 +4334,11 @@ void CPlayerPlaylistBar::TOnMenu(bool bUnderCursor)
 					tab.id = GetNextId();
 					m_tabs.insert(m_tabs.begin() + m_nCurPlayListIndex + 1, tab);
 
-					CPlaylist* pl = DNew CPlaylist;
+					CPlaylist* const pl{ DNew CPlaylist };
 					m_pls.insert(m_pls.begin() + m_nCurPlayListIndex + 1, pl);
 
 					SavePlaylist(); // save current playlist
-					m_nCurPlayListIndex++;
+					++m_nCurPlayListIndex;
 					SavePlaylist(); //save new playlist
 
 					TSelectTab();
@@ -4453,18 +4348,18 @@ void CPlayerPlaylistBar::TOnMenu(bool bUnderCursor)
 				break;
 			case ID_PLSMENU_ADD_EXPLORER:
 				{
-					unsigned number = 1;
+					unsigned number{ 1U };
 					CString mpcpl_fn;
 					for (;;) {
 						mpcpl_fn.Format(L"Explorer%u.mpcpl", number);
-						auto it = std::find_if(m_tabs.begin(), m_tabs.end(), [&mpcpl_fn](const tab_t& tab) {
-							return tab.type == PL_EXPLORER && tab.mpcpl_fn == mpcpl_fn;
-						});
+						auto it { std::find_if(m_tabs.begin(), m_tabs.end(), [&mpcpl_fn](const tab_t& tab) {
+							return (tab.type == PL_EXPLORER) && (tab.mpcpl_fn == mpcpl_fn);
+						})};
 						if (it == m_tabs.end()) {
 							break;
 						}
 
-						number++;
+						++number;
 					}
 
 					strDefName.Format(L"%s %u", ResStr(IDS_PLAYLIST_EXPLORER_NAME).GetString(), number);
@@ -4484,11 +4379,11 @@ void CPlayerPlaylistBar::TOnMenu(bool bUnderCursor)
 					tab.id = GetNextId();
 					m_tabs.insert(m_tabs.begin() + m_nCurPlayListIndex + 1, tab);
 
-					CPlaylist* pl = DNew CPlaylist;
+					CPlaylist* const pl{ DNew CPlaylist };
 					m_pls.insert(m_pls.begin() + m_nCurPlayListIndex + 1, pl);
 
 					SavePlaylist(); //save current playlist
-					m_nCurPlayListIndex++;
+					++m_nCurPlayListIndex;
 					SavePlaylist(); //save new playlist
 
 					TSelectTab();
@@ -4535,7 +4430,7 @@ void CPlayerPlaylistBar::TOnMenu(bool bUnderCursor)
 					m_pls.erase(m_pls.begin() + m_nCurPlayListIndex);
 
 					if (m_tabs.size() <= m_nCurPlayListIndex) {
-						m_nCurPlayListIndex--;
+						--m_nCurPlayListIndex;
 					}
 
 					TSelectTab();
@@ -4545,11 +4440,11 @@ void CPlayerPlaylistBar::TOnMenu(bool bUnderCursor)
 				break;
 			case ID_PLSMENU_POSITION_FLOAT:
 				if (dockBarID != AFX_IDW_DOCKBAR_FLOAT) {
-					auto pMainFrame = AfxGetMainFrame();
+					const auto pMainFrame{ AfxGetMainFrame() };
 
 					CRect rectMain;
 					pMainFrame->GetWindowRect(rectMain);
-					CPoint p(rectMain.right, rectMain.top);
+					CPoint p{rectMain.right, rectMain.top};
 
 					CRect rectDesktop;
 					GetDesktopWindow()->GetWindowRect(&rectDesktop);
@@ -4614,24 +4509,22 @@ void CPlayerPlaylistBar::TOnMenu(bool bUnderCursor)
 	}
 }
 
-void CPlayerPlaylistBar::TDeleteAllPlaylists()
-{
+void CPlayerPlaylistBar::TDeleteAllPlaylists() {
 	m_pMainFrame->SendMessageW(WM_COMMAND, ID_FILE_CLOSEMEDIA);
 
 	CStringW base;
 	if (AfxGetMyApp()->GetAppSavePath(base)) {
-		for (size_t i = 0; i < m_tabs.size(); i++) {
-			const CStringW pl_path = base + m_tabs[i].mpcpl_fn;
+		for (std::size_t i{ 0U }; i < m_tabs.size(); ++i) {
+			const CStringW pl_path{ base + m_tabs[i].mpcpl_fn };
 			::DeleteFileW(pl_path);
 		}
 	}
 }
 
-void CPlayerPlaylistBar::TSaveAllPlaylists()
-{
-	const auto nCurPlayListIndex = m_nCurPlayListIndex;
+void CPlayerPlaylistBar::TSaveAllPlaylists() {
+	const auto nCurPlayListIndex{ m_nCurPlayListIndex };
 
-	for (size_t i = 0; i < m_tabs.size(); i++) {
+	for (std::size_t i{ 0U }; i < m_tabs.size(); ++i) {
 		m_nCurPlayListIndex = i;
 		SavePlaylist();
 	}
@@ -4639,8 +4532,7 @@ void CPlayerPlaylistBar::TSaveAllPlaylists()
 	m_nCurPlayListIndex = nCurPlayListIndex;
 }
 
-void CPlayerPlaylistBar::TSelectTab()
-{
+void CPlayerPlaylistBar::TSelectTab() {
 	TSaveSettings();
 	Refresh();
 
@@ -4657,19 +4549,18 @@ void CPlayerPlaylistBar::TSelectTab()
 	}
 }
 
-void CPlayerPlaylistBar::TParseFolder(const CString& path)
-{
-	CAppSettings& s = AfxGetAppSettings();
-	CMediaFormats& mf = s.m_Formats;
+void CPlayerPlaylistBar::TParseFolder(const CString& path) {
+	CAppSettings& s{ AfxGetAppSettings() };
+	CMediaFormats& mf{ s.m_Formats };
 
-	SHFILEINFOW shFileInfo = {};
-	UINT uFlags = SHGFI_ICON | SHGFI_SMALLICON;
-	UINT uFlagsLargeIcon = SHGFI_ICON | SHGFI_LARGEICON;
+	SHFILEINFOW shFileInfo{};
+	const UINT uFlags{ static_cast<UINT>(SHGFI_ICON | SHGFI_SMALLICON) };
+	const UINT uFlagsLargeIcon{ static_cast<UINT>(SHGFI_ICON | SHGFI_LARGEICON) };
 
 	if (path == L".\\") { // root
-		int nPos = 0;
-		CString strDrive = "?:\\";
-		DWORD dwDriveList = ::GetLogicalDrives();
+		int nPos{ 0 };
+		CString strDrive{ "?:\\" };
+		DWORD dwDriveList{ static_cast<DWORD>(::GetLogicalDrives()) };
 
 		while (dwDriveList) {
 			if (dwDriveList & 1) {
@@ -4690,7 +4581,7 @@ void CPlayerPlaylistBar::TParseFolder(const CString& path)
 				}
 			}
 			dwDriveList >>= 1;
-			nPos++;
+			++nPos;
 		}
 
 		curPlayList.CalcCountFiles();
@@ -4703,7 +4594,7 @@ void CPlayerPlaylistBar::TParseFolder(const CString& path)
 	pli.m_fi = GetRemoveSlash(path) + L"<"; // Parent folder mark;
 	curPlayList.AddTail(pli);
 
-	const CString folder(L"_folder_");
+	const CString folder{L"_folder_"};
 	if (m_icons.find(folder) == m_icons.cend()) {
 		SHGetFileInfoW(folder, FILE_ATTRIBUTE_DIRECTORY, &shFileInfo, sizeof(SHFILEINFOW), uFlags | SHGFI_USEFILEATTRIBUTES);
 		m_icons.emplace(folder, shFileInfo.hIcon);
@@ -4712,19 +4603,19 @@ void CPlayerPlaylistBar::TParseFolder(const CString& path)
 		m_icons_large.emplace(folder, shFileInfo.hIcon);
 	}
 
-	auto& curTab = GetCurTab();
-	auto& directory = curTab.directory; directory.clear();
-	auto& files = curTab.files; files.clear();
+	auto& curTab{ GetCurTab() };
+	auto& directory { curTab.directory }; directory.clear();
+	auto& files { curTab.files }; files.clear();
 
-	const CString mask = GetAddSlash(path) + L"*.*";
-	WIN32_FIND_DATAW FindFileData = {};
-	HANDLE hFind = FindFirstFileW(mask, &FindFileData);
+	const CString mask{ GetAddSlash(path) + L"*.*" };
+	WIN32_FIND_DATAW FindFileData{};
+	const HANDLE hFind{ ::FindFirstFileW(mask, &FindFileData) };
 	if (hFind != INVALID_HANDLE_VALUE) {
 		do {
-			const CString fileName = FindFileData.cFileName;
+			const CString fileName{ FindFileData.cFileName };
 
 			if (FindFileData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-				if (!(FindFileData.dwFileAttributes & FILE_ATTRIBUTE_HIDDEN) && fileName != L"." && fileName != L"..") {
+				if (!(FindFileData.dwFileAttributes & FILE_ATTRIBUTE_HIDDEN) && (fileName != L".") && (fileName != L"..")) {
 					file_data_t file_data;
 					file_data.name = GetAddSlash(path) + fileName;
 					file_data.time_created.LowPart  = FindFileData.ftCreationTime.dwLowDateTime;
@@ -4737,9 +4628,9 @@ void CPlayerPlaylistBar::TParseFolder(const CString& path)
 				}
 			}
 			else {
-				const CString ext = GetFileExt(FindFileData.cFileName).MakeLower();
-				auto mfc = mf.FindMediaByExt(ext);
-				if (ext == L".iso" || (mfc && mfc->GetFileType() != TPlaylist)) {
+				const CString ext{ GetFileExt(FindFileData.cFileName).MakeLower() };
+				const auto mfc{ mf.FindMediaByExt(ext) };
+				if ((ext == L".iso") || (mfc && (mfc->GetFileType() != TPlaylist))) {
 					file_data_t file_data;
 					file_data.name = GetAddSlash(path) + fileName;
 					file_data.time_created.LowPart  = FindFileData.ftCreationTime.dwLowDateTime;
@@ -4760,9 +4651,9 @@ void CPlayerPlaylistBar::TParseFolder(const CString& path)
 
 void CPlayerPlaylistBar::TFillPlaylist(const bool bFirst/* = false*/)
 {
-	auto& curTab = GetCurTab();
-	auto& directory = curTab.directory;
-	auto& files = curTab.files;
+	auto& curTab{ GetCurTab() };
+	auto& directory{ curTab.directory };
+	auto& files{ curTab.files };
 
 	if (directory.empty() && files.empty()) {
 		return;
@@ -4770,19 +4661,19 @@ void CPlayerPlaylistBar::TFillPlaylist(const bool bFirst/* = false*/)
 
 	CString selected_path;
 	if (!bFirst) {
-		const auto focusedElement = TGetFocusedElement();
-		POSITION pos = curPlayList.FindIndex(focusedElement);
+		const auto focusedElement{ TGetFocusedElement() };
+		POSITION pos{ curPlayList.FindIndex(focusedElement) };
 		if (pos) {
 			selected_path = curPlayList.GetAt(pos).m_fi.GetPath();
 		}
 
-		CPlaylistItem pli = curPlayList.GetHead(); // parent
+		CPlaylistItem pli{ curPlayList.GetHead() }; // parent
 		curPlayList.RemoveAll();
 		curPlayList.AddTail(pli);
 	}
 
-	const bool bReverse = !!(curTab.sort >> 8);
-	const auto sort = (SORT)(curTab.sort & 0xF);
+	const bool bReverse{ static_cast<bool>(!!(curTab.sort >> 8)) };
+	const auto sort{ static_cast<SORT>((curTab.sort & 0xF)) };
 
 	if (sort == SORT::NAME) {
 		std::sort(directory.begin(), directory.end(), [&](const file_data_t& a, const file_data_t& b) {
@@ -4834,9 +4725,9 @@ void CPlayerPlaylistBar::TFillPlaylist(const bool bFirst/* = false*/)
 		curPlayList.AddTail(pli);
 
 		if (bFirst) {
-			const auto ext = GetFileExt(file.name).MakeLower();
+			const auto ext{ GetFileExt(file.name).MakeLower() };
 			if (m_icons.find(ext) == m_icons.cend()) {
-				SHFILEINFOW shFileInfo = {};
+				SHFILEINFOW shFileInfo{};
 
 				SHGetFileInfoW(file.name, 0, &shFileInfo, sizeof(SHFILEINFOW), SHGFI_ICON | SHGFI_SMALLICON | SHGFI_USEFILEATTRIBUTES);
 				m_icons.emplace(ext, shFileInfo.hIcon);
@@ -4858,13 +4749,12 @@ void CPlayerPlaylistBar::TFillPlaylist(const bool bFirst/* = false*/)
 	}
 }
 
-int CPlayerPlaylistBar::TGetPathType(const CString& path) const
-{
+[[nodiscard]] int CPlayerPlaylistBar::TGetPathType(const CString& path) const   {
 	if (path.IsEmpty()) {
 		return -1;
 	}
 
-	const auto suffix = LastChar(path);
+	const auto suffix{ LastChar(path) };
 	if (suffix == L':') {
 		return IT_DRIVE;
 	}
@@ -4878,28 +4768,27 @@ int CPlayerPlaylistBar::TGetPathType(const CString& path) const
 	return IT_FILE;
 }
 
-void CPlayerPlaylistBar::TTokenizer(const CString& strFields, LPCWSTR strDelimiters, std::vector<CString>& arFields)
+void CPlayerPlaylistBar::TTokenizer(const CString& strFields, const LPCWSTR strDelimiters, std::vector<CString>& arFields)
 {
 	arFields.clear();
 
-	int curPos = 0;
-	CString token = strFields.Tokenize(strDelimiters, curPos);
+	int curPos{ 0 };
+	CString token{ strFields.Tokenize(strDelimiters, curPos) };
 	while (!token.IsEmpty()) {
 		arFields.emplace_back(token);
 		token = strFields.Tokenize(strDelimiters, curPos);
 	}
 }
 
-void CPlayerPlaylistBar::TSaveSettings()
-{
+void CPlayerPlaylistBar::TSaveSettings() {
 	CString str;
 
 	if (!m_tabs.empty()) {
 		// the first stroke has only saved last active playlist index and tabs offset (first visible tab on tabbar)
 		str.AppendFormat(L"%zu;%zu;|", m_nCurPlayListIndex, m_cntOffset);
-		const auto last = m_tabs.size() - 1;
-		for (size_t i = 0; i <= last; i++) {
-			const auto& tab = m_tabs[i];
+		const auto last{ m_tabs.size() - 1 };
+		for (std::size_t i{ 0U }; i <= last; ++i) {
+			const auto& tab{ m_tabs[i] };
 			str.AppendFormat(L"%d;%s;%u%s%s", tab.type, GetRemoveFileExt(tab.mpcpl_fn.GetString()).GetString(), tab.sort, i > 0 ? CString(L";" + tab.name).GetString() : L"", i < last ? L"|" : L"");
 		}
 	}
@@ -4908,16 +4797,15 @@ void CPlayerPlaylistBar::TSaveSettings()
 	AfxGetAppSettings().SavePlaylistTabSetting();
 }
 
-void CPlayerPlaylistBar::TGetSettings()
-{
+void CPlayerPlaylistBar::TGetSettings() {
 	std::vector<CString> arStrokes, arFields;
 	// parse strokes
 	TTokenizer(AfxGetAppSettings().strTabs, L"|", arStrokes);
 
-	for (size_t i = 0; i < arStrokes.size(); i++) {
+	for (std::size_t i{ 0U }; i < arStrokes.size(); ++i) {
 		// parse fields in stroke
 		TTokenizer(arStrokes[i], L";", arFields);
-		if (arFields.size() < 2) {
+		if (arFields.size() < 2U) {
 			continue;
 		}
 
@@ -4929,25 +4817,25 @@ void CPlayerPlaylistBar::TGetSettings()
 
 		// add tab
 		tab_t tab;
-		tab.type = (PLAYLIST_TYPE)_wtoi(arFields[0]);
+		tab.type = static_cast<PLAYLIST_TYPE>(_wtoi(arFields[0]));
 		tab.name = m_pls.empty() ? ResStr(IDS_PLAYLIST_MAIN_NAME) : arFields[1];
 		tab.mpcpl_fn = arFields[1] + (L".mpcpl");
 		tab.id = GetNextId();
-		if (arFields.size() >= 3) {
+		if (arFields.size() >= 3U) {
 			tab.sort = _wtoi(arFields[2]);
 		}
-		if (!m_pls.empty() && arFields.size() >= 4) {
+		if (!m_pls.empty() && (arFields.size() >= 4U)) {
 			tab.name = arFields[3];
 		}
 		m_tabs.emplace_back(tab);
 
 		// add playlist
-		CPlaylist* pl = DNew CPlaylist;
+		CPlaylist* const pl{ DNew CPlaylist };
 		m_pls.emplace_back(pl);
 	}
 
 	// if we have no tabs settings, create "Main"
-	if (m_tabs.size() == 0) {
+	if (m_tabs.size() == 0U) {
 		tab_t tab;
 		tab.type = PL_BASIC;
 		tab.name = ResStr(IDS_PLAYLIST_MAIN_NAME);
@@ -4956,7 +4844,7 @@ void CPlayerPlaylistBar::TGetSettings()
 		m_tabs.emplace_back(tab);
 
 		// add playlist
-		CPlaylist* pl = DNew CPlaylist;
+		CPlaylist* const pl{ DNew CPlaylist };
 		m_pls.emplace_back(pl);
 	}
 
@@ -4969,13 +4857,12 @@ void CPlayerPlaylistBar::TGetSettings()
 	}
 }
 
-void CPlayerPlaylistBar::TSetOffset(bool toRight)
-{
+void CPlayerPlaylistBar::TSetOffset(const bool toRight) {
 	if (toRight) {
-		for (size_t i = 1; i < m_tabs.size(); i++) {
+		for (std::size_t i{ 1U }; i < m_tabs.size(); ++i) {
 			if (m_tabs[i].r.left == m_rcTPage.left) {
 				if (m_cntOffset > 0) {
-					m_cntOffset--;
+					--m_cntOffset;
 				}
 				return;
 			}
@@ -4983,45 +4870,43 @@ void CPlayerPlaylistBar::TSetOffset(bool toRight)
 		return;
 	}
 
-	for (size_t i = 0; i < m_tabs.size() - 1; i++) {
+	for (std::size_t i{ 0U }; i < m_tabs.size() - 1; ++i) {
 		if (m_tabs[i].r.left == m_rcTPage.left) {
-			m_cntOffset++;
+			++m_cntOffset;
 			return;
 		}
 	}
 }
 
-void CPlayerPlaylistBar::TEnsureVisible(int idx)
-{
-	if (m_tabs[idx].r.left >= m_rcTPage.left && m_tabs[idx].r.right <= m_rcTPage.right) {
+void CPlayerPlaylistBar::TEnsureVisible(const int idx) {
+	if ((m_tabs[idx].r.left >= m_rcTPage.left) && (m_tabs[idx].r.right <= m_rcTPage.right)) {
 		return;
 	}
 
 	if (m_tabs[idx].r.left < m_rcTPage.left) {
-		for (size_t i = idx; i < m_tabs.size(); i++) {
+		for (std::size_t i{ static_cast<std::size_t>(idx) }; i < m_tabs.size(); ++i) {
 			if (m_cntOffset > 0) {
-				m_cntOffset--;
+				--m_cntOffset;
 			}
 			if (m_tabs[i].r.left + m_tabs[i].r.Width() == m_rcTPage.left) {
 				return;
 			}
 		}
-	} else if (m_tabs[idx].r.left > m_rcTPage.left && m_tabs[idx].r.right > m_rcTPage.right) {
-		int ftab = TGetFirstVisible();
-		int tempOffset = 0;
+	} else if ((m_tabs[idx].r.left > m_rcTPage.left) && (m_tabs[idx].r.right > m_rcTPage.right)) {
+		int ftab{ static_cast<int>(TGetFirstVisible()) };
+		int tempOffset{ 0 };
 		do {
 			tempOffset += m_tabs[ftab].r.Width();
-			ftab++;
-			m_cntOffset++;
-		} while (m_tabs[idx].r.right - tempOffset > m_rcTPage.right && m_tabs[idx].r.Width() <= m_rcTPage.Width());
+			++ftab;
+			++m_cntOffset;
+		} while ((m_tabs[idx].r.right - tempOffset > m_rcTPage.right) && (m_tabs[idx].r.Width() <= m_rcTPage.Width()));
 	}
 }
 
-int CPlayerPlaylistBar::TGetFirstVisible()
-{
-	int idx = -1;
-	for (size_t i = 0; i < m_tabs.size(); i++) {
-		idx++;
+[[nodiscard]] int CPlayerPlaylistBar::TGetFirstVisible() {
+	int idx{ -1 };
+	for (std::size_t i{ 0U }; i < m_tabs.size(); ++i) {
+		++idx;
 		if (m_tabs[i].r.left == m_rcTPage.left) {
 			return idx;
 		}
@@ -5030,17 +4915,15 @@ int CPlayerPlaylistBar::TGetFirstVisible()
 	return idx;
 }
 
-static COLORREF ColorBrightness(const int lSkale, const COLORREF color)
-{
-	const int R = std::clamp(GetRValue(color) + lSkale, 0, 255);
-	const int G = std::clamp(GetGValue(color) + lSkale, 0, 255);
-	const int B = std::clamp(GetBValue(color) + lSkale, 0, 255);
+[[nodiscard]] static COLORREF ColorBrightness(const int lSkale, const COLORREF color) {
+	const int R{ static_cast<int>(std::clamp(GetRValue(color) + lSkale, 0, 255)) };
+	const int G{ static_cast<int>(std::clamp(GetGValue(color) + lSkale, 0, 255)) };
+	const int B{ static_cast<int>(std::clamp(GetBValue(color) + lSkale, 0, 255)) };
 
 	return RGB(R, G, B);
 }
 
-void CPlayerPlaylistBar::SetColor()
-{
+void CPlayerPlaylistBar::SetColor() {
 	if (AfxGetAppSettings().bUseDarkTheme) {
 		m_crBkBar = ThemeRGB(45, 50, 55);           // background tab bar
 
@@ -5076,15 +4959,15 @@ void CPlayerPlaylistBar::SetColor()
 		// gradients
 		int R, G, B;
 		ThemeRGB(60, 65, 70, R, G, B);
-		tvSelected[0] = { 0, 0, COLOR16(R * 256), COLOR16(G * 256), COLOR16(B * 256), 255 * 256 };
+		tvSelected[0] = { 0, 0, static_cast<COLOR16>(R * 256), static_cast<COLOR16>(G * 256), static_cast<COLOR16>(B * 256), 255 * 256 };
 		ThemeRGB(50, 55, 60, R, G, B);
-		tvSelected[1] = { 0, 0, COLOR16(R * 256), COLOR16(G * 256), COLOR16(B * 256), 255 * 256 };
+		tvSelected[1] = { 0, 0, static_cast<COLOR16>(R * 256), static_cast<COLOR16>(G * 256), static_cast<COLOR16>(B * 256), 255 * 256 };
 
 		ThemeRGB(10, 15, 20, R, G, B);
-		tvNormal[0] = tvNormal[1] = { 0, 0, COLOR16(R * 256), COLOR16(G * 256), COLOR16(B * 256), 255 * 256 };
+		tvNormal[0] = tvNormal[1] = { 0, 0, static_cast<COLOR16>(R * 256), static_cast<COLOR16>(G * 256), static_cast<COLOR16>(B * 256), 255 * 256 };
 	}
 	else {
-		m_crBkBar = GetSysColor(COLOR_BTNFACE);   // background tab bar
+		m_crBkBar = ::GetSysColor(COLOR_BTNFACE);   // background tab bar
 
 		m_crBN = m_crBkBar;                       // backgroung normal
 		m_crBNL = ColorBrightness(+15, m_crBN);   // backgroung normal lighten (for light edge)
@@ -5120,15 +5003,14 @@ void CPlayerPlaylistBar::SetColor()
 	}
 }
 
-int CPlayerPlaylistBar::TGetOffset()
-{
+[[nodiscard]] int CPlayerPlaylistBar::TGetOffset() {
 	CClientDC dc(this);
 	CDC mdc;
 	mdc.CreateCompatibleDC(&dc);
 	mdc.SelectObject(&m_font);
 
-	int widthOffset = 0;
-	for (size_t i = 0; i < m_cntOffset; i++) {
+	int widthOffset{ 0 };
+	for (std::size_t i{ 0U }; i < m_cntOffset; ++i) {
 		widthOffset += mdc.GetTextExtent(m_tabs[i].name).cx + WIDTH_TABBUTTON;
 	}
 
@@ -5137,25 +5019,24 @@ int CPlayerPlaylistBar::TGetOffset()
 	return widthOffset;
 }
 
-bool CPlayerPlaylistBar::TNavigate()
-{
+[[nodiscard]] bool CPlayerPlaylistBar::TNavigate() {
 	if (GetCurTab().type == PL_EXPLORER) {
 		m_list.SetFocus();
 
-		int item = m_list.GetNextItem(-1, LVNI_SELECTED);
+		int item{ static_cast<int>(m_list.GetNextItem(-1, LVNI_SELECTED)) };
 		if (item < 0) {
-			item++;
+			++item;
 		}
 
-		POSITION pos = FindPos(item);
+		POSITION pos{ FindPos(item) };
 		if (pos) {
-			const auto& pli = curPlayList.GetAt(pos);
+			const auto& pli{ curPlayList.GetAt(pos) };
 			if (pli.m_bDirectory && pli.m_fi.Valid()) {
-				CString path = pli.m_fi.GetPath();
+				CString path{ pli.m_fi.GetPath() };
 				if (!path.IsEmpty()) {
-					auto oldPath = path;
+					auto oldPath{ path };
 
-					const auto type = TGetPathType(path);
+					const auto type{ TGetPathType(path) };
 					switch (type) {
 						case IT_DRIVE:
 							break;
@@ -5196,15 +5077,14 @@ bool CPlayerPlaylistBar::TNavigate()
 	return false;
 }
 
-bool CPlayerPlaylistBar::TSelectFolder(const CString& path)
-{
+[[nodiscard]] bool CPlayerPlaylistBar::TSelectFolder(const CString& path) {
 	if (path.IsEmpty()) {
 		return false;
 	}
 
-	POSITION pos = curPlayList.GetHeadPosition();
+	POSITION pos{ curPlayList.GetHeadPosition() };
 	while (pos) {
-		const auto& pli = curPlayList.GetAt(pos);
+		const auto& pli{ curPlayList.GetAt(pos) };
 		if (pli.m_bDirectory && pli.FindFolder(path)) {
 			curPlayList.SetPos(pos);
 			EnsureVisible(pos, false);
@@ -5215,9 +5095,8 @@ bool CPlayerPlaylistBar::TSelectFolder(const CString& path)
 	return false;
 }
 
-int CPlayerPlaylistBar::TGetFocusedElement() const
-{
-	for (int i = 0; i < m_list.GetItemCount(); i++) {
+[[nodiscard]] int CPlayerPlaylistBar::TGetFocusedElement() const   {
+	for (int i{ 0 }; i < m_list.GetItemCount(); ++i) {
 		if (m_list.GetItemState(i, LVIS_FOCUSED)) {
 			return i;
 		}
@@ -5227,17 +5106,16 @@ int CPlayerPlaylistBar::TGetFocusedElement() const
 }
 
 void CPlayerPlaylistBar::CloseMedia() const
-{
+  {
 	if (m_nCurPlaybackListId == m_tabs[m_nCurPlayListIndex].id) {
 		m_pMainFrame->SendMessageW(WM_COMMAND, ID_FILE_CLOSEPLAYLIST);
 	}
 }
 
-void CPlayerPlaylistBar::CopyToClipboard()
-{
+void CPlayerPlaylistBar::CopyToClipboard() {
 	std::vector<int> items;
 	items.reserve(m_list.GetSelectedCount());
-	POSITION pos = m_list.GetFirstSelectedItemPosition();
+	POSITION pos{ m_list.GetFirstSelectedItemPosition() };
 	while (pos) {
 		items.emplace_back(m_list.GetNextSelectedItem(pos));
 	}
@@ -5245,9 +5123,9 @@ void CPlayerPlaylistBar::CopyToClipboard()
 	if (items.size()) {
 		CString str;
 		for (const auto& item : items) {
-			CPlaylistItem& pli = curPlayList.GetAt(FindPos(item));
+			CPlaylistItem& pli{ curPlayList.GetAt(FindPos(item)) };
 			str = str.IsEmpty() ? pli.m_fi.GetPath() : str + L"\r\n" + pli.m_fi.GetPath();
-			if (items.size() == 1) {
+			if (items.size() == 1U) {
 				for (const auto& fi : pli.m_auds) {
 					str += L"\r\n" + fi.GetPath();
 				}
@@ -5258,12 +5136,11 @@ void CPlayerPlaylistBar::CopyToClipboard()
 	}
 }
 
-void CPlayerPlaylistBar::PasteFromClipboard()
-{
+void CPlayerPlaylistBar::PasteFromClipboard() {
 	std::list<CString> sl;
 	if (m_pMainFrame->GetFromClipboard(sl)) {
-		if (!(sl.size() == 1 && m_pMainFrame->OpenYoutubePlaylist(sl.front(), TRUE))) {
-			Append(sl, sl.size() > 1, nullptr);
+		if (!((sl.size() == 1U) && m_pMainFrame->OpenYoutubePlaylist(sl.front(), TRUE))) {
+			Append(sl, sl.size() > 1U, nullptr);
 		}
 	}
 }

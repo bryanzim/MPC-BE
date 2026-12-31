@@ -21,6 +21,8 @@
 
 #pragma once
 
+#include <array>
+
 #include "filters/filters/InternalPropertyPage.h"
 #include "IMpcDvdVideoDec.h"
 #include "resource.h"
@@ -31,7 +33,7 @@ class __declspec(uuid("E5FB6957-65E6-491B-BB37-B25C9FE3BEA7"))
 	CComQIPtr<IMpcDvdVideoDec> m_pM2DF;
 
 	ditype m_ditype;
-	int m_procamp[4];
+	std::array<int, 4U> m_procamp{};
 	bool m_interlaced;
 	bool m_forcedsubs;
 
@@ -50,9 +52,9 @@ class __declspec(uuid("E5FB6957-65E6-491B-BB37-B25C9FE3BEA7"))
 
 	CStatic m_ditype_static;
 	CComboBox m_ditype_combo;
-	CStatic m_procamp_static[4];
-	CSliderCtrl m_procamp_slider[4];
-	CStatic m_procamp_value[4];
+	std::array<CStatic, 4U> m_procamp_static;
+	std::array<CSliderCtrl, 4U> m_procamp_slider;
+	std::array<CStatic, 4U> m_procamp_value;
 	CButton m_procamp_tv2pc;
 	CButton m_procamp_reset;
 	CButton m_planaryuv_check;
@@ -63,21 +65,21 @@ class __declspec(uuid("E5FB6957-65E6-491B-BB37-B25C9FE3BEA7"))
 	void UpdateProcampValues();
 
 public:
-	CMpeg2DecSettingsWnd();
+	explicit CMpeg2DecSettingsWnd();
 
 	bool OnConnect(const std::list<CComQIPtr<IUnknown, &IID_IUnknown>>& pUnks) override;
 	void OnDisconnect();
-	bool OnActivate();
+	[[nodiscard]] bool OnActivate();
 	void OnDeactivate();
-	bool OnApply();
+	[[nodiscard]] bool OnApply();
 
-	static LPCWSTR GetWindowTitle() { return MAKEINTRESOURCEW(IDS_FILTER_SETTINGS_CAPTION); }
-	static CSize GetWindowSize() { return CSize(340, 251); }
+	[[nodiscard]] static LPCWSTR GetWindowTitle() { return MAKEINTRESOURCEW(IDS_FILTER_SETTINGS_CAPTION); }
+	[[nodiscard]] static CSize GetWindowSize() { return CSize{340, 251}; }
 
 	DECLARE_MESSAGE_MAP()
 
 	afx_msg void OnButtonProcampPc2Tv();
 	afx_msg void OnButtonProcampReset();
 	afx_msg void OnButtonInterlaced();
-	afx_msg void OnHScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar);
+	afx_msg void OnHScroll(const UINT nSBCode, const UINT nPos, CScrollBar* const pScrollBar);
 };

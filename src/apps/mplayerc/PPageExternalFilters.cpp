@@ -36,21 +36,20 @@
 #include <d3d9.h>
 #include <mvrInterfaces.h>
 
-bool IsSupportedExternalVideoRenderer(CLSID clsid)
-{
+[[nodiscard]] bool IsSupportedExternalVideoRenderer(const CLSID clsid) {
 #if 1
 	return 
-		clsid == CLSID_EnhancedVideoRenderer ||
-		clsid == CLSID_MPCVR ||
-		clsid == CLSID_DXR   ||
-		clsid == CLSID_madVR ||
-		clsid == CLSID_FrankyRenderer;
+		(clsid == CLSID_EnhancedVideoRenderer) ||
+		(clsid == CLSID_MPCVR) ||
+		(clsid == CLSID_DXR)   ||
+		(clsid == CLSID_madVR) ||
+		(clsid == CLSID_FrankyRenderer);
 #else
 	return false;
 #endif
 }
 
-static const std::vector<GUID> s_MajorTypes = {
+static const std::vector<GUID> s_MajorTypes {
 	MEDIATYPE_NULL,
 	MEDIATYPE_Video,
 	MEDIATYPE_Audio,
@@ -75,7 +74,7 @@ static const std::vector<GUID> s_MajorTypes = {
 	MEDIATYPE_DVD_NAVIGATION,
 };
 
-static const std::vector<GUID> s_SubTypes = {
+static const std::vector<GUID> s_SubTypes {
 	MEDIASUBTYPE_None,
 	MEDIASUBTYPE_YUY2,
 	MEDIASUBTYPE_MJPG,
@@ -174,7 +173,7 @@ static const std::vector<GUID> s_SubTypes = {
 
 IMPLEMENT_DYNAMIC(CPPageExternalFilters, CPPageBase)
 CPPageExternalFilters::CPPageExternalFilters()
-	: CPPageBase(CPPageExternalFilters::IDD, CPPageExternalFilters::IDD)
+	: CPPageBase{CPPageExternalFilters::IDD, CPPageExternalFilters::IDD}
 {
 }
 
@@ -182,8 +181,7 @@ CPPageExternalFilters::~CPPageExternalFilters()
 {
 }
 
-void CPPageExternalFilters::DoDataExchange(CDataExchange* pDX)
-{
+void CPPageExternalFilters::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 	DDX_Control(pDX, IDC_LIST1, m_filters);
 	DDX_Radio(pDX, IDC_RADIO1, m_iLoadType);
@@ -191,19 +189,18 @@ void CPPageExternalFilters::DoDataExchange(CDataExchange* pDX)
 	DDX_Control(pDX, IDC_TREE2, m_tree);
 }
 
-void CPPageExternalFilters::StepUp(CCheckListBox& list)
-{
-	int i = list.GetCurSel();
+void CPPageExternalFilters::StepUp(CCheckListBox& list) {
+	int i{ static_cast<int>(list.GetCurSel()) };
 	if (i < 1) {
 		return;
 	}
 
 	CString str;
 	list.GetText(i, str);
-	DWORD_PTR dwItemData = list.GetItemData(i);
-	int nCheck = list.GetCheck(i);
+	const DWORD_PTR dwItemData{ list.GetItemData(i) };
+	const int nCheck{ static_cast<int>(list.GetCheck(i)) };
 	list.DeleteString(i);
-	i--;
+	--i;
 	list.InsertString(i, str);
 	list.SetItemData(i, dwItemData);
 	list.SetCheck(i, nCheck);
@@ -212,19 +209,18 @@ void CPPageExternalFilters::StepUp(CCheckListBox& list)
 	SetModified();
 }
 
-void CPPageExternalFilters::StepDown(CCheckListBox& list)
-{
-	int i = list.GetCurSel();
-	if (i < 0 || i >= list.GetCount()-1) {
+void CPPageExternalFilters::StepDown(CCheckListBox& list) {
+	int i{ static_cast<int>(list.GetCurSel()) };
+	if ((i < 0) || (i >= list.GetCount()-1)) {
 		return;
 	}
 
 	CString str;
 	list.GetText(i, str);
-	DWORD_PTR dwItemData = list.GetItemData(i);
-	int nCheck = list.GetCheck(i);
+	const DWORD_PTR dwItemData{ list.GetItemData(i) };
+	const int nCheck{ static_cast<int>(list.GetCheck(i)) };
 	list.DeleteString(i);
-	i++;
+	++i;
 	list.InsertString(i, str);
 	list.SetItemData(i, dwItemData);
 	list.SetCheck(i, nCheck);
@@ -233,10 +229,9 @@ void CPPageExternalFilters::StepDown(CCheckListBox& list)
 	SetModified();
 }
 
-FilterOverride* CPPageExternalFilters::GetCurFilter()
-{
-	int i = m_filters.GetCurSel();
-	auto it = FindInListByPointer(m_ExtFilters, (FilterOverride*)m_filters.GetItemDataPtr(i));
+[[nodiscard]] FilterOverride* CPPageExternalFilters::GetCurFilter() const {
+	const int i{ static_cast<int>(m_filters.GetCurSel()) };
+	const auto it{ FindInListByPointer(m_ExtFilters, reinterpret_cast<FilterOverride*>(const_cast<void*>(static_cast<const void*>(m_filters.GetItemDataPtr(i))))) };
 	if (it != m_ExtFilters.end()) {
 		return (*it).get();
 	}
@@ -280,13 +275,12 @@ END_MESSAGE_MAP()
 
 // CPPageExternalFilters message handlers
 
-BOOL CPPageExternalFilters::OnInitDialog()
-{
+[[nodiscard]] BOOL CPPageExternalFilters::OnInitDialog() {
 	__super::OnInitDialog();
 
 	DragAcceptFiles(TRUE);
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	m_ExtFilters.clear();
 	for (const auto& f : s.m_ExternalFilters) {
@@ -296,7 +290,7 @@ BOOL CPPageExternalFilters::OnInitDialog()
 	m_filters.SetItemHeight(0, ScaleY(13)+3); // 16 without scale
 
 	for (const auto& f : m_ExtFilters) {
-		CString name(L"<unknown>");
+		CString name{L"<unknown>"};
 
 		if (f->type == FilterOverride::REGISTERED) {
 			name = CFGFilterRegistry(f->dispname).GetName();
@@ -313,7 +307,7 @@ BOOL CPPageExternalFilters::OnInitDialog()
 			}
 		}
 
-		int i = m_filters.AddString(name);
+		const int i{ static_cast<int>(m_filters.AddString(name)) };
 		m_filters.SetItemDataPtr(i, f.get());
 		m_filters.SetCheck(i, f->fDisabled ? BST_UNCHECKED : BST_CHECKED);
 	}
@@ -324,16 +318,16 @@ BOOL CPPageExternalFilters::OnInitDialog()
 	// EXCEPTION: OCX Property Pages should return FALSE
 }
 
-BOOL CPPageExternalFilters::OnApply()
-{
+
+[[nodiscard]] BOOL CPPageExternalFilters::OnApply() {
 	UpdateData();
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	s.m_ExternalFilters.clear();
 
-	for (int i = 0; i < m_filters.GetCount(); i++) {
-		auto it = FindInListByPointer(m_ExtFilters, (FilterOverride*)m_filters.GetItemDataPtr(i));
+	for (int i{ 0 }; i < m_filters.GetCount(); ++i) {
+		const auto it{ FindInListByPointer(m_ExtFilters, reinterpret_cast<FilterOverride*>(const_cast<void*>(static_cast<const void*>(m_filters.GetItemDataPtr(i))))) };
 		if (it != m_ExtFilters.end()) {
 			(*it)->fDisabled = !m_filters.GetCheck(i);
 			s.m_ExternalFilters.emplace_back(DNew FilterOverride((*it).get())); // make an independent copy
@@ -345,48 +339,41 @@ BOOL CPPageExternalFilters::OnApply()
 	return __super::OnApply();
 }
 
-void CPPageExternalFilters::OnUpdateFilter(CCmdUI* pCmdUI)
-{
-	if (FilterOverride* f = GetCurFilter()) {
-		pCmdUI->Enable(!(pCmdUI->m_nID == IDC_RADIO2 && f->type == FilterOverride::EXTERNAL));
+void CPPageExternalFilters::OnUpdateFilter(CCmdUI* const pCmdUI) {
+	if (FilterOverride* f{ GetCurFilter() }) {
+		pCmdUI->Enable(!((pCmdUI->m_nID == IDC_RADIO2) && (f->type == FilterOverride::EXTERNAL)));
 	} else {
 		pCmdUI->Enable(FALSE);
 	}
 }
 
-void CPPageExternalFilters::OnUpdateFilterUp(CCmdUI* pCmdUI)
-{
+void CPPageExternalFilters::OnUpdateFilterUp(CCmdUI* const pCmdUI) {
 	pCmdUI->Enable(m_filters.GetCurSel() > 0);
 }
 
-void CPPageExternalFilters::OnUpdateFilterDown(CCmdUI* pCmdUI)
-{
-	pCmdUI->Enable(m_filters.GetCurSel() >= 0 && m_filters.GetCurSel() < m_filters.GetCount()-1);
+void CPPageExternalFilters::OnUpdateFilterDown(CCmdUI* const pCmdUI) {
+	pCmdUI->Enable((m_filters.GetCurSel() >= 0) && (m_filters.GetCurSel() < m_filters.GetCount()-1));
 }
 
-void CPPageExternalFilters::OnUpdateFilterMerit(CCmdUI* pCmdUI)
-{
+void CPPageExternalFilters::OnUpdateFilterMerit(CCmdUI* const pCmdUI) {
 	UpdateData();
 	pCmdUI->Enable(m_iLoadType == FilterOverride::MERIT);
 }
 
-void CPPageExternalFilters::OnUpdateSubType(CCmdUI* pCmdUI)
-{
-	HTREEITEM node = m_tree.GetSelectedItem();
-	pCmdUI->Enable(node != nullptr && m_tree.GetItemData(node) == NULL);
+void CPPageExternalFilters::OnUpdateSubType(CCmdUI* const pCmdUI) {
+	HTREEITEM node{ m_tree.GetSelectedItem() };
+	pCmdUI->Enable((node != nullptr) && (m_tree.GetItemData(node) == 0));
 }
 
-void CPPageExternalFilters::OnUpdateDeleteType(CCmdUI* pCmdUI)
-{
+void CPPageExternalFilters::OnUpdateDeleteType(CCmdUI* const pCmdUI) {
 	pCmdUI->Enable(!!m_tree.GetSelectedItem());
 }
 
-void CPPageExternalFilters::OnAddRegistered()
-{
+void CPPageExternalFilters::OnAddRegistered() {
 	CRegFilterChooserDlg dlg(this);
 	if (dlg.DoModal() == IDOK) {
 		for (auto& f : dlg.m_filters) {
-			if (f->name.IsEmpty() && !f->guids.size() && !f->dwMerit) {
+			if ((f->name.IsEmpty()) && (!f->guids.size()) && (!f->dwMerit)) {
 				// skip something strange
 				continue;
 			}
@@ -398,7 +385,7 @@ void CPPageExternalFilters::OnAddRegistered()
 				continue;
 			}
 
-			CString name = f->name;
+			CString name{ f->name };
 
 			if (f->type == FilterOverride::EXTERNAL) {
 				if (!::PathFileExistsW(MakeFullPath(f->path))) {
@@ -406,8 +393,8 @@ void CPPageExternalFilters::OnAddRegistered()
 				}
 			}
 
-			int i = m_filters.AddString(name);
-			auto& p = m_ExtFilters.emplace_back(std::move(f));
+			const int i{ static_cast<int>(m_filters.AddString(name)) };
+			auto& p{ m_ExtFilters.emplace_back(std::move(f)) };
 			m_filters.SetItemDataPtr(i, p.get());
 			m_filters.SetCheck(i, BST_CHECKED);
 
@@ -421,17 +408,16 @@ void CPPageExternalFilters::OnAddRegistered()
 	}
 }
 
-void CPPageExternalFilters::OnRemoveFilter()
-{
-	int i = m_filters.GetCurSel();
-	auto it = FindInListByPointer(m_ExtFilters, (FilterOverride*)m_filters.GetItemDataPtr(i));
+void CPPageExternalFilters::OnRemoveFilter() {
+	int i{ static_cast<int>(m_filters.GetCurSel()) };
+	const auto it{ FindInListByPointer(m_ExtFilters, reinterpret_cast<FilterOverride*>(const_cast<void*>(static_cast<const void*>(m_filters.GetItemDataPtr(i))))) };
 	if (it != m_ExtFilters.end()) {
 		m_ExtFilters.erase(it);
 	}
 	m_filters.DeleteString(i);
 
 	if (i >= m_filters.GetCount()) {
-		i--;
+		--i;
 	}
 	m_filters.SetCurSel(i);
 	OnLbnSelchangeList1();
@@ -439,19 +425,16 @@ void CPPageExternalFilters::OnRemoveFilter()
 	SetModified();
 }
 
-void CPPageExternalFilters::OnMoveFilterUp()
-{
+void CPPageExternalFilters::OnMoveFilterUp() {
 	StepUp(m_filters);
 }
 
-void CPPageExternalFilters::OnMoveFilterDown()
-{
+void CPPageExternalFilters::OnMoveFilterDown() {
 	StepDown(m_filters);
 }
 
-void CPPageExternalFilters::OnLbnDblclkFilter()
-{
-	if (FilterOverride* f = GetCurFilter()) {
+void CPPageExternalFilters::OnLbnDblclkFilter() {
+	if (FilterOverride* f{ GetCurFilter() }) {
 		CComPtr<IBaseFilter> pBF;
 		CString name;
 
@@ -466,7 +449,7 @@ void CPPageExternalFilters::OnLbnDblclkFilter()
 			}
 		}
 
-		if (CComQIPtr<ISpecifyPropertyPages> pSPP = pBF.p) {
+		if (CComQIPtr<ISpecifyPropertyPages> pSPP{ pBF.p }) {
 			CComPropertySheet ps(name, this);
 			if (ps.AddPages(pSPP) > 0) {
 				CComPtr<IFilterGraph> pFG;
@@ -480,8 +463,7 @@ void CPPageExternalFilters::OnLbnDblclkFilter()
 	}
 }
 
-int CPPageExternalFilters::OnVKeyToItem(UINT nKey, CListBox* pListBox, UINT nIndex)
-{
+[[nodiscard]] int CPPageExternalFilters::OnVKeyToItem(const UINT nKey, CListBox* const pListBox, const UINT nIndex){
 	if (nKey == VK_DELETE) {
 		OnRemoveFilter();
 		return -2;
@@ -490,17 +472,16 @@ int CPPageExternalFilters::OnVKeyToItem(UINT nKey, CListBox* pListBox, UINT nInd
 	return __super::OnVKeyToItem(nKey, pListBox, nIndex);
 }
 
-void CPPageExternalFilters::OnAddMajorType()
-{
-	FilterOverride* f = GetCurFilter();
+void CPPageExternalFilters::OnAddMajorType() {
+	FilterOverride* f{ GetCurFilter() };
 	if (!f) {
 		return;
 	}
 
 	CSelectMediaType dlg(s_MajorTypes, MEDIATYPE_NULL, this);
 	if (dlg.DoModal() == IDOK) {
-		auto it = f->guids.begin();
-		while (it != f->guids.end() && std::next(it) != f->guids.end()) {
+		auto it{ f->guids.begin() };
+		while ((it != f->guids.end()) && (std::next(it) != f->guids.end())) {
 			if (*it++ == dlg.m_guid) {
 				AfxMessageBox(ResStr(IDS_EXTERNAL_FILTERS_ERROR_MT), MB_ICONEXCLAMATION | MB_OK);
 				return;
@@ -512,48 +493,47 @@ void CPPageExternalFilters::OnAddMajorType()
 		it = --f->guids.end();
 		f->guids.emplace_back(GUID_NULL);
 
-		CString major = GetMediaTypeName(dlg.m_guid);
-		CString sub = GetMediaTypeName(GUID_NULL);
+		const CString major{ GetMediaTypeName(dlg.m_guid) };
+		const CString sub{ GetMediaTypeName(GUID_NULL) };
 
-		HTREEITEM node = m_tree.InsertItem(major);
-		m_tree.SetItemData(node, NULL);
+		HTREEITEM node{ m_tree.InsertItem(major) };
+		m_tree.SetItemData(node, 0);
 
 		node = m_tree.InsertItem(sub, node);
-		m_tree.SetItemData(node, (DWORD_PTR)&(*it));
+		m_tree.SetItemData(node, reinterpret_cast<DWORD_PTR>(&(*it)));
 
 		SetModified();
 	}
 }
 
-void CPPageExternalFilters::OnAddSubType()
-{
-	FilterOverride* f = GetCurFilter();
+void CPPageExternalFilters::OnAddSubType() {
+	FilterOverride* f{ GetCurFilter() };
 	if (!f) {
 		return;
 	}
 
-	HTREEITEM node = m_tree.GetSelectedItem();
+	HTREEITEM node{ m_tree.GetSelectedItem() };
 	if (!node) {
 		return;
 	}
 
-	HTREEITEM child = m_tree.GetChildItem(node);
+	HTREEITEM child{ m_tree.GetChildItem(node) };
 	if (!child) {
 		return;
 	}
 
-	auto it = FindInListByPointer(f->guids, (GUID*)m_tree.GetItemData(child));
+	auto it{ FindInListByPointer(f->guids, reinterpret_cast<GUID*>(m_tree.GetItemData(child))) };
 	if (it == f->guids.end()) {
 		ASSERT(0);
 		return;
 	}
 
-	GUID major = *it;
+	GUID major{ *it };
 
 	CSelectMediaType dlg(s_SubTypes, MEDIASUBTYPE_NULL, this);
 	if (dlg.DoModal() == IDOK) {
 		for (child = m_tree.GetChildItem(node); child; child = m_tree.GetNextSiblingItem(child)) {
-			it = FindInListByPointer(f->guids, (GUID*)m_tree.GetItemData(child));
+			it = FindInListByPointer(f->guids, reinterpret_cast<GUID*>(m_tree.GetItemData(child)));
 			++it;
 			if (*it == dlg.m_guid) {
 				AfxMessageBox(ResStr(IDS_EXTERNAL_FILTERS_ERROR_MT), MB_ICONEXCLAMATION | MB_OK);
@@ -565,28 +545,27 @@ void CPPageExternalFilters::OnAddSubType()
 		it = --f->guids.end(); // iterator for major
 		f->guids.emplace_back(dlg.m_guid);
 
-		CString sub = GetMediaTypeName(dlg.m_guid);
+		const CString sub{ GetMediaTypeName(dlg.m_guid) };
 
 		node = m_tree.InsertItem(sub, node);
-		m_tree.SetItemData(node, (DWORD_PTR)&(*it));
+		m_tree.SetItemData(node, reinterpret_cast<DWORD_PTR>(&(*it)));
 
 		SetModified();
 	}
 }
 
-void CPPageExternalFilters::OnDeleteType()
-{
-	if (FilterOverride* f = GetCurFilter()) {
-		HTREEITEM node = m_tree.GetSelectedItem();
+void CPPageExternalFilters::OnDeleteType() {
+	if (FilterOverride* f{ GetCurFilter() }) {
+		HTREEITEM node{ m_tree.GetSelectedItem() };
 		if (!node) {
 			return;
 		}
 
-		auto it = FindInListByPointer(f->guids, (GUID*)m_tree.GetItemData(node));
+		auto it{ FindInListByPointer(f->guids, reinterpret_cast<GUID*>(m_tree.GetItemData(node))) };
 
 		if (it == f->guids.end()) {
-			for (HTREEITEM child = m_tree.GetChildItem(node); child; child = m_tree.GetNextSiblingItem(child)) {
-				it = FindInListByPointer(f->guids, (GUID*)m_tree.GetItemData(child));
+			for (HTREEITEM child{ m_tree.GetChildItem(node) }; child; child = m_tree.GetNextSiblingItem(child)) {
+				it = FindInListByPointer(f->guids, reinterpret_cast<GUID*>(m_tree.GetItemData(child)));
 
 				f->guids.erase(it++);
 				f->guids.erase(it++);
@@ -594,15 +573,15 @@ void CPPageExternalFilters::OnDeleteType()
 
 			m_tree.DeleteItem(node);
 		} else {
-			HTREEITEM parent = m_tree.GetParentItem(node);
+			HTREEITEM parent{ m_tree.GetParentItem(node) };
 
 			m_tree.DeleteItem(node);
 
 			if (!m_tree.ItemHasChildren(parent)) {
-				auto it1 = it++;
+				const auto it1{ ++it };
 				*it = GUID_NULL;
 				node = m_tree.InsertItem(GetMediaTypeName(GUID_NULL), parent);
-				m_tree.SetItemData(node, (DWORD_PTR)&(*it1));
+				m_tree.SetItemData(node, reinterpret_cast<DWORD_PTR>(&(*it1)));
 			} else {
 				f->guids.erase(it++);
 				f->guids.erase(it++);
@@ -613,9 +592,8 @@ void CPPageExternalFilters::OnDeleteType()
 	}
 }
 
-void CPPageExternalFilters::OnResetTypes()
-{
-	if (FilterOverride* f = GetCurFilter()) {
+void CPPageExternalFilters::OnResetTypes() {
+	if (FilterOverride* f{ GetCurFilter() }) {
 		if (f->type == FilterOverride::REGISTERED) {
 			CFGFilterRegistry fgf(f->dispname);
 			if (!fgf.GetName().IsEmpty()) {
@@ -639,9 +617,8 @@ void CPPageExternalFilters::OnResetTypes()
 	}
 }
 
-void CPPageExternalFilters::OnLbnSelchangeList1()
-{
-	if (FilterOverride* f = GetCurFilter()) {
+void CPPageExternalFilters::OnLbnSelchangeList1() {
+	if (FilterOverride* f{ GetCurFilter() }) {
 		if (m_pLastSelFilter == f) {
 			return;
 		}
@@ -651,37 +628,37 @@ void CPPageExternalFilters::OnLbnSelchangeList1()
 		UpdateData(FALSE);
 		m_dwMerit = f->dwMerit;
 
-		HTREEITEM dummy_item = m_tree.InsertItem(L"", 0,0, nullptr, TVI_FIRST);
+		HTREEITEM dummy_item{ m_tree.InsertItem(L"", 0,0, nullptr, TVI_FIRST) };
 		if (dummy_item)
-			for (HTREEITEM item = m_tree.GetNextVisibleItem(dummy_item); item; item = m_tree.GetNextVisibleItem(dummy_item)) {
+			{ for (HTREEITEM item{ m_tree.GetNextVisibleItem(dummy_item) }; item; item = m_tree.GetNextVisibleItem(dummy_item)) {
 				m_tree.DeleteItem(item);
-			}
+			} }
 
 		CMapStringToPtr map;
 
-		auto it = f->guids.begin();
-		while (it != f->guids.end() && std::next(it) != f->guids.end()) {
-			GUID* tmp = &(*it);
-			CString major = GetMediaTypeName(*it++);
-			CString sub = GetMediaTypeName(*it++);
+		auto it{ f->guids.begin() };
+		while ((it != f->guids.end()) && (std::next(it) != f->guids.end())) {
+			GUID* const tmp{ &(*it) };
+			const CString major{ GetMediaTypeName(*it++) };
+			const CString sub{ GetMediaTypeName(*it++) };
 
-			HTREEITEM node = nullptr;
+			HTREEITEM node{ nullptr };
 
-			void* val = nullptr;
+			void* val{ nullptr };
 			if (map.Lookup(major, val)) {
-				node = (HTREEITEM)val;
+				node = static_cast<HTREEITEM>(val);
 			} else {
 				map[major] = node = m_tree.InsertItem(major);
 			}
-			m_tree.SetItemData(node, NULL);
+			m_tree.SetItemData(node, 0);
 
 			node = m_tree.InsertItem(sub, node);
-			m_tree.SetItemData(node, (DWORD_PTR)tmp);
+			m_tree.SetItemData(node, reinterpret_cast<DWORD_PTR>(tmp));
 		}
 
 		m_tree.DeleteItem(dummy_item);
 
-		for (HTREEITEM item = m_tree.GetFirstVisibleItem(); item; item = m_tree.GetNextVisibleItem(item)) {
+		for (HTREEITEM item{ m_tree.GetFirstVisibleItem() }; item; item = m_tree.GetNextVisibleItem(item)) {
 			m_tree.Expand(item, TVE_EXPAND);
 		}
 
@@ -697,29 +674,26 @@ void CPPageExternalFilters::OnLbnSelchangeList1()
 	}
 }
 
-void CPPageExternalFilters::OnCheckChangeList1()
-{
+void CPPageExternalFilters::OnCheckChangeList1() {
 	SetModified();
 }
 
-void CPPageExternalFilters::OnBnClickedRadio()
-{
+void CPPageExternalFilters::OnBnClickedRadio() {
 	UpdateData();
 
-	FilterOverride* f = GetCurFilter();
-	if (f && f->iLoadType != m_iLoadType) {
+	FilterOverride* const f{ GetCurFilter() };
+	if (f && (f->iLoadType != m_iLoadType)) {
 		f->iLoadType = m_iLoadType;
 
 		SetModified();
 	}
 }
 
-void CPPageExternalFilters::OnEnChangeEdit1()
-{
+void CPPageExternalFilters::OnEnChangeEdit1() {
 	UpdateData();
-	if (FilterOverride* f = GetCurFilter()) {
+	if (FilterOverride* f{ GetCurFilter() }) {
 		DWORD dw;
-		if (m_dwMerit.GetDWORD(dw) && f->dwMerit != dw) {
+		if (m_dwMerit.GetDWORD(dw) && (f->dwMerit != dw)) {
 			f->dwMerit = dw;
 
 			SetModified();
@@ -727,17 +701,16 @@ void CPPageExternalFilters::OnEnChangeEdit1()
 	}
 }
 
-void CPPageExternalFilters::OnNMDblclkTree2(NMHDR *pNMHDR, LRESULT *pResult)
-{
+void CPPageExternalFilters::OnNMDblclkTree2([[maybe_unused]] NMHDR * const pNMHDR, LRESULT * const pResult) {
 	*pResult = 0;
 
-	if (FilterOverride* f = GetCurFilter()) {
-		HTREEITEM node = m_tree.GetSelectedItem();
+	if (FilterOverride* f{ GetCurFilter() }) {
+		HTREEITEM node{ m_tree.GetSelectedItem() };
 		if (!node) {
 			return;
 		}
 
-		auto it = FindInListByPointer(f->guids, (GUID*)m_tree.GetItemData(node));
+		auto it{ FindInListByPointer(f->guids, reinterpret_cast<GUID*>(m_tree.GetItemData(node))) };
 		if (it == f->guids.end()) {
 			ASSERT(0);
 			return;
@@ -758,9 +731,8 @@ void CPPageExternalFilters::OnNMDblclkTree2(NMHDR *pNMHDR, LRESULT *pResult)
 	}
 }
 
-void CPPageExternalFilters::OnTVNKeyDownTree2(NMHDR *pNMHDR, LRESULT *pResult)
-{
-	LPNMTVKEYDOWN pTVKeyDown = reinterpret_cast<LPNMTVKEYDOWN>(pNMHDR);
+void CPPageExternalFilters::OnTVNKeyDownTree2(NMHDR * const pNMHDR, LRESULT * const pResult){
+	const LPNMTVKEYDOWN pTVKeyDown{ reinterpret_cast<LPNMTVKEYDOWN>(pNMHDR) };
 
 	if (pTVKeyDown->wVKey == VK_DELETE) {
 		OnDeleteType();
@@ -769,13 +741,12 @@ void CPPageExternalFilters::OnTVNKeyDownTree2(NMHDR *pNMHDR, LRESULT *pResult)
 	*pResult = 0;
 }
 
-void CPPageExternalFilters::OnDropFiles(HDROP hDropInfo)
-{
+void CPPageExternalFilters::OnDropFiles(const HDROP hDropInfo) {
 	SetActiveWindow();
 
-	UINT nFiles = ::DragQueryFileW(hDropInfo, (UINT)-1, nullptr, 0);
-	for (UINT iFile = 0; iFile < nFiles; iFile++) {
-		CString fn = GetDragQueryFileName(hDropInfo, iFile);
+	const UINT nFiles{ static_cast<UINT>(::DragQueryFileW(hDropInfo, static_cast<UINT>(-1), nullptr, 0)) };
+	for (UINT iFile{ 0U }; iFile < nFiles; ++iFile) {
+		const CString fn{ GetDragQueryFileName(hDropInfo, iFile) };
 
 		CFilterMapper2 fm2(false);
 		fm2.Register(fn);
@@ -789,8 +760,8 @@ void CPPageExternalFilters::OnDropFiles(HDROP hDropInfo)
 				continue;
 			}
 
-			int i = m_filters.AddString(f->name);
-			auto& p = m_ExtFilters.emplace_back(std::move(f));
+			const int i{ static_cast<int>(m_filters.AddString(f->name)) };
+			auto& p{ m_ExtFilters.emplace_back(std::move(f)) };
 			m_filters.SetItemDataPtr(i, p.get());
 			m_filters.SetCheck(i, BST_CHECKED);
 

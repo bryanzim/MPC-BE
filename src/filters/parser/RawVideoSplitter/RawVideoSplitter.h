@@ -44,40 +44,40 @@ class __declspec(uuid("486AA463-EE67-4F75-B941-F1FAB217B342"))
 		RAW_AV1_OBU,
 	} m_RAWType = RAW_NONE;
 
-	int y4m_interl = -1;
+	int y4m_interl{ -1 };
 
-	__int64			m_startpos			= 0;
-	REFERENCE_TIME	m_AvgTimePerFrame	= 0;
-	int				m_framesize			= 0; // for YUV4MPEG2 only
+	__int64		 m_startpos{ 0 };
+	REFERENCE_TIME m_AvgTimePerFrame{ 0 };
+	int			 m_framesize{ 0 }; // for YUV4MPEG2 only
 
 protected:
 	std::unique_ptr<CBaseSplitterFileEx> m_pFile;
-	HRESULT CreateOutputs(IAsyncReader* pAsyncReader);
+	[[nodiscard]] HRESULT CreateOutputs(IAsyncReader* const pAsyncReader);
 
-	bool DemuxInit();
-	void DemuxSeek(REFERENCE_TIME rt);
-	bool DemuxLoop();
+	[[nodiscard]] bool DemuxInit();
+	void DemuxSeek(const REFERENCE_TIME rt);
+	[[nodiscard]] bool DemuxLoop();
 
-	bool ReadGOP(REFERENCE_TIME& rt);
+	[[nodiscard]] bool ReadGOP(REFERENCE_TIME& rt);
 public:
-	CRawVideoSplitterFilter(LPUNKNOWN pUnk, HRESULT* phr);
+	CRawVideoSplitterFilter(const LPUNKNOWN pUnk, HRESULT* const phr);
 
 	DECLARE_IUNKNOWN
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
 	// CBaseFilter
-	STDMETHODIMP QueryFilterInfo(FILTER_INFO* pInfo);
+	[[nodiscard]] STDMETHODIMP QueryFilterInfo(FILTER_INFO* const pInfo);
 
 	// IExFilterInfo
-	STDMETHODIMP GetPropertyInt(LPCSTR field, int *value) override;
+	[[nodiscard]] STDMETHODIMP GetPropertyInt(const LPCSTR field, int * const value)override;
 
 	// IExFilterConfig
-	STDMETHODIMP Flt_SetInt(LPCSTR field, int value) override;
+	[[nodiscard]] STDMETHODIMP Flt_SetInt(const LPCSTR field, const int value)override;
 };
 
 class __declspec(uuid("E32A3501-04A9-486B-898B-F5A4C8A4AAAC"))
 	CRawVideoSourceFilter : public CRawVideoSplitterFilter
 {
 public:
-	CRawVideoSourceFilter(LPUNKNOWN pUnk, HRESULT* phr);
+	CRawVideoSourceFilter(const LPUNKNOWN pUnk, HRESULT* const phr);
 };

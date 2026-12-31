@@ -42,23 +42,21 @@ bool CVTSReaderSettingsWnd::OnConnect(const std::list<CComQIPtr<IUnknown, &IID_I
 	return false;
 }
 
-void CVTSReaderSettingsWnd::OnDisconnect()
-{
+void CVTSReaderSettingsWnd::OnDisconnect() {
 	m_pMSF.Release();
 }
 
-bool CVTSReaderSettingsWnd::OnActivate()
-{
-	DWORD dwStyle = WS_VISIBLE | WS_CHILD | WS_TABSTOP;
-	CPoint p(10, 10);
+[[nodiscard]] bool CVTSReaderSettingsWnd::OnActivate() {
+	const DWORD dwStyle{ static_cast<DWORD>(WS_VISIBLE | WS_CHILD | WS_TABSTOP) };
+	const CPoint p{10, 10};
 
-	m_cbEnableTitleSelection.Create(ResStr(IDS_VTSREADER_LOAD_PGC), dwStyle | BS_AUTOCHECKBOX | BS_LEFTTEXT | WS_DISABLED, CRect(p, CSize(ScaleX(300), m_fontheight)), this, IDC_STATIC);
+	m_cbEnableTitleSelection.Create(ResStr(IDS_VTSREADER_LOAD_PGC), dwStyle | BS_AUTOCHECKBOX | BS_LEFTTEXT | WS_DISABLED, CRect{p, CSize{ScaleX(300), m_fontheight}}, this, IDC_STATIC);
 
 	if (m_pMSF) {
 		m_cbEnableTitleSelection.SetCheck(m_pMSF->GetEnableTitleSelection());
 	}
 
-	for (CWnd* pWnd = GetWindow(GW_CHILD); pWnd; pWnd = pWnd->GetNextWindow()) {
+	for (CWnd* pWnd{ GetWindow(GW_CHILD) }; pWnd; pWnd = pWnd->GetNextWindow()) {
 		pWnd->SetFont(&m_font, FALSE);
 	}
 
@@ -70,12 +68,10 @@ bool CVTSReaderSettingsWnd::OnActivate()
 	return true;
 }
 
-void CVTSReaderSettingsWnd::OnDeactivate()
-{
+void CVTSReaderSettingsWnd::OnDeactivate() {
 }
 
-bool CVTSReaderSettingsWnd::OnApply()
-{
+[[nodiscard]] bool CVTSReaderSettingsWnd::OnApply() {
 	OnDeactivate();
 
 	if (m_pMSF) {

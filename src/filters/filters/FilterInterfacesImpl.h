@@ -24,24 +24,24 @@
 
 class CExFilterInfoImpl : public IExFilterInfo
 {
-	STDMETHODIMP GetPropertyInt   (LPCSTR field, int    *value)                  { return E_NOTIMPL; };
-	STDMETHODIMP GetPropertyString(LPCSTR field, LPWSTR *value, unsigned *chars) { return E_NOTIMPL; };
-	STDMETHODIMP GetPropertyBin   (LPCSTR field, LPVOID *value, unsigned *size ) { return E_NOTIMPL; };
+	[[nodiscard]] STDMETHODIMP GetPropertyInt([[maybe_unused]] const LPCSTR field, [[maybe_unused]] int    * const value) { return E_NOTIMPL; };
+	[[nodiscard]] STDMETHODIMP GetPropertyString([[maybe_unused]] const LPCSTR field, [[maybe_unused]] LPWSTR * const value, [[maybe_unused]] unsigned * const chars) { return E_NOTIMPL; };
+	[[nodiscard]] STDMETHODIMP GetPropertyBin([[maybe_unused]] const LPCSTR field, [[maybe_unused]] LPVOID * const value, [[maybe_unused]] unsigned * const size ) { return E_NOTIMPL; };
 };
 
 class CExFilterConfigImpl : public IExFilterConfig
 {
-	STDMETHODIMP Flt_GetBool  (LPCSTR field, bool    *value)                  { return E_NOTIMPL; };
-	STDMETHODIMP Flt_GetInt   (LPCSTR field, int     *value)                  { return E_NOTIMPL; };
-	STDMETHODIMP Flt_GetInt64 (LPCSTR field, __int64 *value)                  { return E_NOTIMPL; };
-	STDMETHODIMP Flt_GetDouble(LPCSTR field, double  *value)                  { return E_NOTIMPL; };
-	STDMETHODIMP Flt_GetString(LPCSTR field, LPWSTR  *value, unsigned *chars) { return E_NOTIMPL; };
-	STDMETHODIMP Flt_GetBin   (LPCSTR field, LPVOID  *value, unsigned *size ) { return E_NOTIMPL; };
+	[[nodiscard]] STDMETHODIMP Flt_GetBool([[maybe_unused]] const LPCSTR field, [[maybe_unused]] bool    * const value) { return E_NOTIMPL; };
+	[[nodiscard]] STDMETHODIMP Flt_GetInt([[maybe_unused]] const LPCSTR field, [[maybe_unused]] int     * const value) { return E_NOTIMPL; };
+	[[nodiscard]] STDMETHODIMP Flt_GetInt64([[maybe_unused]] const LPCSTR field, [[maybe_unused]] __int64 * const value) { return E_NOTIMPL; };
+	[[nodiscard]] STDMETHODIMP Flt_GetDouble([[maybe_unused]] const LPCSTR field, [[maybe_unused]] double  * const value) { return E_NOTIMPL; };
+	[[nodiscard]] STDMETHODIMP Flt_GetString([[maybe_unused]] const LPCSTR field, [[maybe_unused]] LPWSTR  * const value, [[maybe_unused]] unsigned * const chars) { return E_NOTIMPL; };
+	[[nodiscard]] STDMETHODIMP Flt_GetBin([[maybe_unused]] const LPCSTR field, [[maybe_unused]] LPVOID  * const value, [[maybe_unused]] unsigned * const size ) { return E_NOTIMPL; };
 
-	STDMETHODIMP Flt_SetBool  (LPCSTR field, bool    value)            { return E_NOTIMPL; };
-	STDMETHODIMP Flt_SetInt   (LPCSTR field, int     value)            { return E_NOTIMPL; };
-	STDMETHODIMP Flt_SetInt64 (LPCSTR field, __int64 value)            { return E_NOTIMPL; };
-	STDMETHODIMP Flt_SetDouble(LPCSTR field, double  value)            { return E_NOTIMPL; };
-	STDMETHODIMP Flt_SetString(LPCSTR field, LPWSTR  value, int chars) { return E_NOTIMPL; };
-	STDMETHODIMP Flt_SetBin   (LPCSTR field, LPVOID  value, int size ) { return E_NOTIMPL; };
+	[[nodiscard]] STDMETHODIMP Flt_SetBool([[maybe_unused]] const LPCSTR field, [[maybe_unused]] const bool value) { return E_NOTIMPL; };
+	[[nodiscard]] STDMETHODIMP Flt_SetInt([[maybe_unused]] const LPCSTR field, [[maybe_unused]] const int value) { return E_NOTIMPL; };
+	[[nodiscard]] STDMETHODIMP Flt_SetInt64([[maybe_unused]] const LPCSTR field, [[maybe_unused]] const __int64 value) { return E_NOTIMPL; };
+	[[nodiscard]] STDMETHODIMP Flt_SetDouble([[maybe_unused]] const LPCSTR field, [[maybe_unused]] const double value) { return E_NOTIMPL; };
+	[[nodiscard]] STDMETHODIMP Flt_SetString([[maybe_unused]] const LPCSTR field, [[maybe_unused]] const LPWSTR value, [[maybe_unused]] const int chars) { return E_NOTIMPL; };
+	[[nodiscard]] STDMETHODIMP Flt_SetBin([[maybe_unused]] const LPCSTR field, [[maybe_unused]] const LPVOID value, [[maybe_unused]] const int size ) { return E_NOTIMPL; };
 };

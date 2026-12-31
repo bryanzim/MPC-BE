@@ -21,6 +21,10 @@
 
 #pragma once
 
+#include <array>
+#include <cstddef>
+
+
 #include <atlcoll.h>
 
 struct COutline {
@@ -30,7 +34,7 @@ struct COutline {
 		pa.RemoveAll();
 		da.RemoveAll();
 	}
-	void Add(CPoint p, int d) {
+	void Add(const CPoint p, const int d) {
 		pa.Add(p);
 		da.Add(d);
 	}
@@ -45,22 +49,23 @@ private:
 	RGBQUAD* lpTemp1;
 	RGBQUAD* lpTemp2;
 
-	WORD nOffset[2], nPlane;
+	std::array<WORD, 2U> nOffset{};
+	WORD nPlane;
 	bool bCustomPal;
 	char bAligned; // we are also using this for calculations, that's why it is char instead of bool...
 	int tridx;
 	RGBQUAD* orgpal /*[16]*/,* cuspal /*[4]*/;
 
-	bool Alloc(int w, int h);
+	[[nodiscard]] bool Alloc(const int w, const int h);
 	void Free();
 
-	BYTE GetNibble(const BYTE* lpData);
-	void DrawPixels(CPoint p, int length, int colorId);
+	[[nodiscard]] BYTE GetNibble(const BYTE* const lpData);
+	void DrawPixels(const CPoint p, const int length, const int colorId);
 	void TrimSubImage();
 
 public:
 	int nLang;
-	size_t nIdx;
+	std::size_t nIdx;
 	bool bForced, bAnimated;
 	int tCurrent;
 	__int64 start, delay;
@@ -68,30 +73,30 @@ public:
 	struct SubPal {
 		BYTE pal: 4, tr: 4;
 	};
-	SubPal pal[4];
+	std::array<SubPal, 4U> pal{};
 	RGBQUAD* lpPixels;
 
-	CVobSubImage();
+	explicit CVobSubImage();
 	virtual ~CVobSubImage();
 
 	void Invalidate();
 
-	void GetPacketInfo(const BYTE* lpData, int packetSize, int dataSize, int t = INT_MAX);
-	bool Decode(BYTE* lpData, int packetSize, int dataSize, int t,
-				bool bCustomPal,
-				int tridx,
-				RGBQUAD* orgpal /*[16]*/, RGBQUAD* cuspal /*[4]*/,
-				bool bTrim);
+	void GetPacketInfo(const BYTE* const lpData, const int packetSize, const int dataSize, const int t = INT_MAX);
+	bool Decode(BYTE* const lpData, const int packetSize, const int dataSize, const int t,
+				const bool bCustomPal,
+				const int tridx,
+				RGBQUAD* const orgpal /*[16]*/, RGBQUAD* const cuspal /*[4]*/,
+				const bool bTrim);
 
 private:
-	CAutoPtrList<COutline>* GetOutlineList(CPoint& topleft);
-	int GrabSegment(int start, const COutline& o, COutline& ret);
+	[[nodiscard]] CAutoPtrList<COutline>* GetOutlineList(CPoint& topleft) const;
+	[[nodiscard]] int GrabSegment(const int start, const COutline& o, COutline& ret);
 	void SplitOutline(const COutline& o, COutline& o1, COutline& o2);
 	void AddSegment(COutline& o, CAtlArray<BYTE>& pathTypes, CAtlArray<CPoint>& pathPoints);
 
 public:
-	bool Polygonize(CAtlArray<BYTE>& pathTypes, CAtlArray<CPoint>& pathPoints, bool bSmooth, int scale);
-	bool Polygonize(CStringW& assstr, bool bSmooth = true, int scale = 3);
+	bool Polygonize(CAtlArray<BYTE>& pathTypes, CAtlArray<CPoint>& pathPoints, const bool bSmooth, const int scale);
+	[[nodiscard]] bool Polygonize(CStringW& assstr, const bool bSmooth = true, const int scale = 3);
 
 	void Scale2x();
 };

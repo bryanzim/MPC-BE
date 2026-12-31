@@ -20,6 +20,8 @@
  */
 
 #include "stdafx.h"
+#include <cstring>
+
 #include "MainFrm.h"
 #include "PPageBase.h"
 #include "controls/DarkTheme.h"
@@ -27,8 +29,8 @@
 // CPPageBase dialog
 
 IMPLEMENT_DYNAMIC(CPPageBase, CCmdUIPropertyPage)
-CPPageBase::CPPageBase(UINT nIDTemplate, UINT nIDCaption)
-	: CCmdUIPropertyPage(nIDTemplate, nIDCaption)
+CPPageBase::CPPageBase(const UINT nIDTemplate, const UINT nIDCaption)
+	: CCmdUIPropertyPage{nIDTemplate, nIDCaption}
 {
 }
 
@@ -36,19 +38,17 @@ CPPageBase::~CPPageBase()
 {
 }
 
-void CPPageBase::DoDataExchange(CDataExchange* pDX)
-{
+void CPPageBase::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 }
 
-void CPPageBase::CreateToolTip()
-{
+void CPPageBase::CreateToolTip() {
 	m_wndToolTip.Create(this);
 	m_wndToolTip.Activate(TRUE);
 	m_wndToolTip.SetMaxTipWidth(350);
 	m_wndToolTip.SetDelayTime(TTDT_AUTOPOP, 10000);
 
-	for (CWnd* pChild = GetWindow(GW_CHILD); pChild; pChild = pChild->GetWindow(GW_HWNDNEXT)) {
+	for (CWnd* pChild{ GetWindow(GW_CHILD) }; pChild; pChild = pChild->GetWindow(GW_HWNDNEXT)) {
 		CString strToolTip;
 
 		if (strToolTip.LoadString(pChild->GetDlgCtrlID())) {
@@ -57,15 +57,14 @@ void CPPageBase::CreateToolTip()
 	}
 }
 
-BOOL CPPageBase::PreTranslateMessage(MSG* pMsg)
-{
+[[nodiscard]] BOOL CPPageBase::PreTranslateMessage(MSG* const pMsg){
 	if (IsWindow(m_wndToolTip))
-		if (pMsg->message >= WM_MOUSEFIRST && pMsg->message <= WM_MOUSELAST) {
+		{ if ((pMsg->message >= WM_MOUSEFIRST) && (pMsg->message <= WM_MOUSELAST)) {
 			MSG msg;
-			memcpy(&msg, pMsg, sizeof(MSG));
+			std::memcpy(&msg, pMsg, sizeof(MSG));
 
-			for (HWND hWndParent = ::GetParent(msg.hwnd);
-					hWndParent && hWndParent != m_hWnd;
+			for (HWND hWndParent{ ::GetParent(msg.hwnd) };
+					hWndParent && (hWndParent != m_hWnd);
 					hWndParent = ::GetParent(hWndParent)) {
 				msg.hwnd = hWndParent;
 			}
@@ -73,7 +72,7 @@ BOOL CPPageBase::PreTranslateMessage(MSG* pMsg)
 			if (msg.hwnd) {
 				m_wndToolTip.RelayEvent(&msg);
 			}
-		}
+		} }
 
 	return __super::PreTranslateMessage(pMsg);
 }
@@ -86,9 +85,8 @@ END_MESSAGE_MAP()
 
 // CPPageBase message handlers
 
-BOOL CPPageBase::OnInitDialog()
-{
-	BOOL bRet = __super::OnInitDialog();
+[[nodiscard]] BOOL CPPageBase::OnInitDialog() {
+	const BOOL bRet{ static_cast<BOOL>(__super::OnInitDialog()) };
 
 	// Theme the controls here, before the page fills them in and measures them. A list view that has
 	// been given the dark style leaves more room around the text of a cell than the default style
@@ -105,11 +103,10 @@ BOOL CPPageBase::OnInitDialog()
 	return bRet;
 }
 
-BOOL CPPageBase::OnSetActive()
-{
-	AfxGetAppSettings().nLastUsedPage = (UINT)(ULONG_PTR)m_pPSP->pszTemplate;
+[[nodiscard]] BOOL CPPageBase::OnSetActive() {
+	AfxGetAppSettings().nLastUsedPage = static_cast<UINT>(reinterpret_cast<ULONG_PTR>(m_pPSP->pszTemplate));
 
-	BOOL bRet = __super::OnSetActive();
+	const BOOL bRet{ static_cast<BOOL>(__super::OnSetActive()) };
 
 	// Apply the dark visual style once, on first activation. Re-theming on every activation
 	// (SetWindowTheme per control + repaint) made switching pages sluggish; the controls stay
@@ -126,19 +123,17 @@ BOOL CPPageBase::OnSetActive()
 	return bRet;
 }
 
-HBRUSH CPPageBase::OnCtlColor(CDC* pDC, CWnd* pWnd, UINT nCtlColor)
-{
-	HBRUSH hbr = __super::OnCtlColor(pDC, pWnd, nCtlColor);
+[[nodiscard]] HBRUSH CPPageBase::OnCtlColor(CDC* const pDC, CWnd* const pWnd, const UINT nCtlColor){
+	const HBRUSH hbr{ __super::OnCtlColor(pDC, pWnd, nCtlColor) };
 
-	if (HBRUSH hbrDark = DarkTheme::OnCtlColor(pDC, nCtlColor)) {
+	if (HBRUSH hbrDark{ DarkTheme::OnCtlColor(pDC, nCtlColor) }) {
 		return hbrDark;
 	}
 
 	return hbr;
 }
 
-BOOL CPPageBase::OnEraseBkgnd(CDC* pDC)
-{
+[[nodiscard]] BOOL CPPageBase::OnEraseBkgnd(CDC* const pDC){
 	if (DarkTheme::IsActive()) {
 		CRect rc;
 		GetClientRect(rc);
@@ -152,16 +147,15 @@ BOOL CPPageBase::OnEraseBkgnd(CDC* pDC)
 	return __super::OnEraseBkgnd(pDC);
 }
 
-BOOL CPPageBase::OnNotify(WPARAM wParam, LPARAM lParam, LRESULT* pResult)
-{
+[[nodiscard]] BOOL CPPageBase::OnNotify(const WPARAM wParam, const LPARAM lParam, LRESULT* const pResult){
 	// For NM_CUSTOMDRAW, let any page-specific handler run first (e.g. colour-picker
 	// buttons that paint themselves with the selected colour, or list controls). Only
 	// when the page does not handle it do we apply the generic dark theming for the
 	// controls native dark mode leaves light: trackbar (slider) channels, checkbox/
 	// radio-button captions and push buttons. (Group boxes are handled by subclassing,
 	// since they emit no NM_CUSTOMDRAW.)
-	NMHDR* pNMHDR = reinterpret_cast<NMHDR*>(lParam);
-	if (pNMHDR && pNMHDR->code == NM_CUSTOMDRAW) {
+	NMHDR* const pNMHDR{ reinterpret_cast<NMHDR*>(lParam) };
+	if (pNMHDR && (pNMHDR->code == NM_CUSTOMDRAW)) {
 		if (__super::OnNotify(wParam, lParam, pResult)) {
 			return TRUE;
 		}
@@ -177,23 +171,20 @@ BOOL CPPageBase::OnNotify(WPARAM wParam, LPARAM lParam, LRESULT* pResult)
 	return __super::OnNotify(wParam, lParam, pResult);
 }
 
-void CPPageBase::OnDestroy()
-{
+void CPPageBase::OnDestroy() {
 	__super::OnDestroy();
 
 	m_wndToolTip.DestroyWindow();
 }
 
-BOOL CPPageBase::OnApply()
-{
-	if (auto pMainFrame = AfxFindMainFrame()) { // need dynamic_cast, because CPPageFormats can be run in a separate process without CMainFrame.
+[[nodiscard]] BOOL CPPageBase::OnApply() {
+	if (auto pMainFrame{ AfxFindMainFrame() }) { // need dynamic_cast, because CPPageFormats can be run in a separate process without CMainFrame.
 		pMainFrame->PostMessageW(WM_SAVESETTINGS);
 	}
 
 	return __super::OnApply();
 }
 
-int CPPageBase::ScaleY(int y)
-{
+[[nodiscard]] int CPPageBase::ScaleY(const int y) {
 	return AfxGetMainFrame()->ScaleY(y);
 }

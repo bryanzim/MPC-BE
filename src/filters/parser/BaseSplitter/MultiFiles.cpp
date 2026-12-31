@@ -19,6 +19,8 @@
  */
 
 #include "stdafx.h"
+#include <cstddef>
+
 #include "MultiFiles.h"
 
 CMultiFiles::CMultiFiles()
@@ -30,19 +32,17 @@ CMultiFiles::~CMultiFiles()
 	Close();
 }
 
-BOOL CMultiFiles::Open(LPCWSTR lpszFileName)
-{
+[[nodiscard]] BOOL CMultiFiles::Open(const LPCWSTR lpszFileName) {
 	Reset();
 	m_strFiles.emplace_back(lpszFileName);
 
 	return OpenPart(0);
 }
 
-BOOL CMultiFiles::OpenFiles(CHdmvClipInfo::CPlaylist& files)
-{
-	LARGE_INTEGER  llSize = {};
-	size_t         nPart  = 0;
-	REFERENCE_TIME rtDur  = 0;
+[[nodiscard]] BOOL CMultiFiles::OpenFiles(CHdmvClipInfo::CPlaylist& files) {
+	LARGE_INTEGER llSize{};
+	std::size_t         nPart{ 0U };
+	REFERENCE_TIME rtDur{ 0 };
 
 	Reset();
 
@@ -53,51 +53,50 @@ BOOL CMultiFiles::OpenFiles(CHdmvClipInfo::CPlaylist& files)
 		}
 
 		llSize.QuadPart = 0;
-		GetFileSizeEx(m_hFile, &llSize);
+		::GetFileSizeEx(m_hFile, &llSize);
 		m_llTotalLength += llSize.QuadPart;
 		m_FilesSize.emplace_back(llSize.QuadPart);
 
 		m_rtPtsOffsets.emplace_back((Item.m_rtStartTime - Item.m_rtIn) + files.begin()->m_rtIn);
 		rtDur += Item.Duration();
-		nPart++;
+		++nPart;
 	}
 
-	if (files.size() > 1) {
+	if (files.size() > 1U) {
 		ClosePart();
 	}
 
 	return TRUE;
 }
 
-ULONGLONG CMultiFiles::Seek(LONGLONG lOff, UINT nFrom)
-{
-	LARGE_INTEGER llNewPos = {};
-	LARGE_INTEGER llOff    = {};
+[[nodiscard]] ULONGLONG CMultiFiles::Seek(const LONGLONG lOff, const UINT nFrom) {
+	LARGE_INTEGER llNewPos{};
+	LARGE_INTEGER llOff{};
 
-	if (m_strFiles.size() == 1) {
+	if (m_strFiles.size() == 1U) {
 		llOff.QuadPart = lOff;
-		if (!SetFilePointerEx(m_hFile, llOff, &llNewPos, nFrom)) {
+		if (!::SetFilePointerEx(m_hFile, llOff, &llNewPos, nFrom)) {
 			if (Reopen()) {
-				SetFilePointerEx(m_hFile, llOff, &llNewPos, nFrom);
+				::SetFilePointerEx(m_hFile, llOff, &llNewPos, nFrom);
 			}
 		}
 
 		return llNewPos.QuadPart;
 	} else {
-		LONGLONG lAbsolutePos = GetAbsolutePosition(lOff, nFrom);
-		size_t   nNewPart     = 0;
-		LONGLONG llSum        = 0;
+		const LONGLONG lAbsolutePos{ static_cast<LONGLONG>(GetAbsolutePosition(lOff, nFrom)) };
+		std::size_t   nNewPart{ 0U };
+		LONGLONG llSum{ 0 };
 
 		while (m_FilesSize[nNewPart] + llSum <= lAbsolutePos) {
 			llSum += m_FilesSize[nNewPart];
-			nNewPart++;
+			++nNewPart;
 		}
 
 		OpenPart(nNewPart);
 		llOff.QuadPart = lAbsolutePos - llSum;
-		if (!SetFilePointerEx(m_hFile, llOff, &llNewPos, FILE_BEGIN)) {
+		if (!::SetFilePointerEx(m_hFile, llOff, &llNewPos, FILE_BEGIN)) {
 			if (Reopen()) {
-				SetFilePointerEx(m_hFile, llOff, &llNewPos, FILE_BEGIN);
+				::SetFilePointerEx(m_hFile, llOff, &llNewPos, FILE_BEGIN);
 			}
 		}
 
@@ -105,13 +104,12 @@ ULONGLONG CMultiFiles::Seek(LONGLONG lOff, UINT nFrom)
 	}
 }
 
-ULONGLONG CMultiFiles::GetLength()
-{
-	if (m_strFiles.size() == 1) {
-		LARGE_INTEGER llSize = {};
-		if (!GetFileSizeEx(m_hFile, &llSize)) {
+[[nodiscard]] ULONGLONG CMultiFiles::GetLength() {
+	if (m_strFiles.size() == 1U) {
+		LARGE_INTEGER llSize{};
+		if (!::GetFileSizeEx(m_hFile, &llSize)) {
 			if (Reopen()) {
-				GetFileSizeEx(m_hFile, &llSize);
+				::GetFileSizeEx(m_hFile, &llSize);
 			}
 		}
 		return llSize.QuadPart;
@@ -120,28 +118,28 @@ ULONGLONG CMultiFiles::GetLength()
 	}
 }
 
-UINT CMultiFiles::Read(BYTE* lpBuf, UINT nCount, DWORD& dwError)
-{
+[[nodiscard]] UINT CMultiFiles::Read(BYTE* const lpBuf, const UINT nCount, DWORD& dwError){
 	if (m_hFile == INVALID_HANDLE_VALUE) {
 		dwError = ERROR_INVALID_HANDLE;
 		return 0;
 	}
 
 	dwError         = ERROR_SUCCESS;
-	DWORD dwRead    = 0;
-	size_t nCurPart = 0;
+	DWORD dwRead{ 0U };
+	std::size_t nCurPart{ 0U };
+	BYTE* buf{ lpBuf };
 
 	do {
-		LARGE_INTEGER llNoMove = {};
-		LARGE_INTEGER llCurPos = {};
-		SetFilePointerEx(m_hFile, llNoMove, &llCurPos, FILE_CURRENT);
+		LARGE_INTEGER llNoMove{};
+		LARGE_INTEGER llCurPos{};
+		::SetFilePointerEx(m_hFile, llNoMove, &llCurPos, FILE_CURRENT);
 
 again:
-		DWORD nNumberOfBytesRead = 0;
-		if (!ReadFile(m_hFile, lpBuf, nCount - dwRead, &nNumberOfBytesRead, nullptr)) {
+		DWORD nNumberOfBytesRead{ 0U };
+		if (!::ReadFile(m_hFile, buf, nCount - dwRead, &nNumberOfBytesRead, nullptr)) {
 			if (Reopen(&dwError)) {
-				LARGE_INTEGER llNewPos = {};
-				if (SetFilePointerEx(m_hFile, llCurPos, &llNewPos, FILE_BEGIN) && llCurPos.QuadPart == llNewPos.QuadPart) {
+				LARGE_INTEGER llNewPos{};
+				if (::SetFilePointerEx(m_hFile, llCurPos, &llNewPos, FILE_BEGIN) && (llCurPos.QuadPart == llNewPos.QuadPart)) {
 					goto again;
 				}
 			}
@@ -152,30 +150,28 @@ again:
 		dwRead   += nNumberOfBytesRead;
 		nCurPart = m_nCurPart;
 
-		if (dwRead != nCount && (nCurPart == SIZE_T_MAX || nCurPart < m_strFiles.size() - 1)) {
+		if ((dwRead != nCount) && ((nCurPart == SIZE_T_MAX) || (nCurPart < m_strFiles.size() - 1))) {
 			OpenPart(nCurPart + 1);
-			lpBuf += dwRead;
+			buf += dwRead;
 		}
-	} while (nCount != dwRead && (nCurPart == SIZE_T_MAX || nCurPart < m_strFiles.size() - 1));
+	} while ((nCount != dwRead) && ((nCurPart == SIZE_T_MAX) || (nCurPart < m_strFiles.size() - 1)));
 
 	return dwRead;
 }
 
-void CMultiFiles::Close()
-{
+void CMultiFiles::Close() {
 	ClosePart();
 	Reset();
 }
 
-BOOL CMultiFiles::OpenPart(size_t nPart)
-{
+[[nodiscard]] BOOL CMultiFiles::OpenPart(const std::size_t nPart) {
 	if (m_nCurPart == nPart) {
 		return TRUE;
 	} else {
 		ClosePart();
 
-		const CString& lpFileName = m_strFiles[nPart];
-		m_hFile = CreateFileW(lpFileName, GENERIC_READ, FILE_SHARE_DELETE | FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
+		const CString& lpFileName{ m_strFiles[nPart] };
+		m_hFile = ::CreateFileW(lpFileName, GENERIC_READ, FILE_SHARE_DELETE | FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
 		if (m_hFile != INVALID_HANDLE_VALUE) {
 			m_nCurPart = nPart;
 			if (m_pCurrentPTSOffset) {
@@ -187,17 +183,15 @@ BOOL CMultiFiles::OpenPart(size_t nPart)
 	}
 }
 
-void CMultiFiles::ClosePart()
-{
+void CMultiFiles::ClosePart() {
 	if (m_hFile != INVALID_HANDLE_VALUE) {
-		CloseHandle(m_hFile);
+		::CloseHandle(m_hFile);
 		m_hFile    = INVALID_HANDLE_VALUE;
 		m_nCurPart = SIZE_T_MAX;
 	}
 }
 
-void CMultiFiles::Reset()
-{
+void CMultiFiles::Reset() {
 	m_strFiles.clear();
 	m_FilesSize.clear();
 	m_rtPtsOffsets.clear();
@@ -206,14 +200,14 @@ void CMultiFiles::Reset()
 	m_pCurrentPTSOffset = nullptr;
 }
 
-BOOL CMultiFiles::Reopen(DWORD* dwError/* = nullptr*/)
+BOOL CMultiFiles::Reopen(DWORD* const dwError/* = nullptr*/)
 {
-	const DWORD dwLastError = GetLastError();
+	const DWORD dwLastError{ static_cast<DWORD>(::GetLastError()) };
 	if (dwError) {
 		*dwError = dwLastError;
 	}
 	if (dwLastError != ERROR_SUCCESS) {
-		const size_t nCurPart = m_nCurPart;
+		const std::size_t nCurPart{ static_cast<std::size_t>(m_nCurPart) };
 		ClosePart();
 		if (OpenPart(nCurPart)) {
 			return TRUE;
@@ -223,18 +217,17 @@ BOOL CMultiFiles::Reopen(DWORD* dwError/* = nullptr*/)
 	return FALSE;
 }
 
-LONGLONG CMultiFiles::GetAbsolutePosition(LONGLONG lOff, UINT nFrom)
-{
-	LARGE_INTEGER llNoMove = {};
-	LARGE_INTEGER llCurPos = {};
+[[nodiscard]] LONGLONG CMultiFiles::GetAbsolutePosition(const LONGLONG lOff, const UINT nFrom) {
+	LARGE_INTEGER llNoMove{};
+	LARGE_INTEGER llCurPos{};
 
 	switch (nFrom) {
 		case FILE_BEGIN :
 			return lOff;
 		case FILE_CURRENT :
-			if (!SetFilePointerEx(m_hFile, llNoMove, &llCurPos, FILE_CURRENT)) {
+			if (!::SetFilePointerEx(m_hFile, llNoMove, &llCurPos, FILE_CURRENT)) {
 				if (Reopen()) {
-					SetFilePointerEx(m_hFile, llNoMove, &llCurPos, FILE_CURRENT);
+					::SetFilePointerEx(m_hFile, llNoMove, &llCurPos, FILE_CURRENT);
 				}
 			}
 			return llCurPos.QuadPart + lOff;

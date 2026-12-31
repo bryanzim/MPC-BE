@@ -20,6 +20,8 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
 #include "FontInstaller.h"
 
 CFontInstaller::CFontInstaller()
@@ -31,8 +33,7 @@ CFontInstaller::~CFontInstaller()
 	UninstallFonts();
 }
 
-void CFontInstaller::UninstallFonts()
-{
+void CFontInstaller::UninstallFonts() {
 	for (const auto& font : m_fonts) {
 		RemoveFontMemResourceEx(font);
 	}
@@ -45,7 +46,7 @@ void CFontInstaller::UninstallFonts()
 
 	for (const auto& fn : m_tempfiles) {
 		RemoveFontResourceExW(fn, FR_PRIVATE, 0);
-		if (!DeleteFileW(fn)) {
+		if (!::DeleteFileW(fn)) {
 			// Temp file can not be deleted now, it will be deleted after the reboot.
 			MoveFileExW(fn, nullptr, MOVEFILE_DELAY_UNTIL_REBOOT);
 		}
@@ -53,18 +54,16 @@ void CFontInstaller::UninstallFonts()
 	m_tempfiles.clear();
 }
 
-bool CFontInstaller::InstallFontMemory(const void* pData, UINT len)
-{
-	DWORD nFonts = 0;
-	HANDLE hFont = AddFontMemResourceEx((PVOID)pData, len, nullptr, &nFonts);
-	if (hFont && nFonts > 0) {
+[[nodiscard]] bool CFontInstaller::InstallFontMemory(const void* const pData, const UINT len){
+	DWORD nFonts{ 0U };
+	const HANDLE hFont{ AddFontMemResourceEx(reinterpret_cast<PVOID>(const_cast<void*>(static_cast<const void*>(pData))), len, nullptr, &nFonts) };
+	if (hFont && (nFonts > 0)) {
 		m_fonts.push_back(hFont);
 	}
-	return hFont && nFonts > 0;
+	return hFont && (nFonts > 0);
 }
 
-bool CFontInstaller::InstallFontFile(LPCWSTR filename)
-{
+[[nodiscard]] bool CFontInstaller::InstallFontFile(const LPCWSTR filename) {
 	if (AddFontResourceExW(filename, FR_PRIVATE, 0) > 0) {
 		m_files.push_back(filename);
 		return true;
@@ -73,24 +72,24 @@ bool CFontInstaller::InstallFontFile(LPCWSTR filename)
 	return false;
 }
 
-bool CFontInstaller::InstallFontTempFile(const void* pData, UINT len)
-{
+[[nodiscard]] bool CFontInstaller::InstallFontTempFile(const void* const pData, const UINT len){
 	CFile f;
-	WCHAR path[MAX_PATH], fn[MAX_PATH];
-	if (!GetTempPathW(MAX_PATH, path) || !GetTempFileNameW(path, L"g_font", 0, fn)) {
+	std::array<WCHAR, MAX_PATH> path{};
+	std::array<WCHAR, MAX_PATH> fn{};
+	if (!::GetTempPathW(MAX_PATH, path.data()) || !::GetTempFileNameW(path.data(), L"g_font", 0, fn.data())) {
 		return false;
 	}
 
-	if (f.Open(fn, CFile::modeWrite)) {
+	if (f.Open(fn.data(), CFile::modeWrite)) {
 		f.Write(pData, len);
 		f.Close();
 
-		if (AddFontResourceExW(fn, FR_PRIVATE, 0) > 0) {
-			m_tempfiles.push_back(fn);
+		if (AddFontResourceExW(fn.data(), FR_PRIVATE, 0) > 0) {
+			m_tempfiles.push_back(fn.data());
 			return true;
 		}
 	}
 
-	DeleteFileW(fn);
+	::DeleteFileW(fn.data());
 	return false;
 }

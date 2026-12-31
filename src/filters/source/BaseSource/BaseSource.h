@@ -21,6 +21,9 @@
 
 #pragma once
 
+#include <cstddef>
+
+
 #include "DSUtil/DSUtil.h"
 
 template<class TStream>
@@ -33,15 +36,15 @@ protected:
 	CStringW m_fn;
 
 public:
-	CBaseSource(LPCWSTR name, LPUNKNOWN lpunk, HRESULT* phr, const CLSID& clsid)
-		: CSource(name, lpunk, clsid) {
+	CBaseSource(LPCWSTR name, LPUNKNOWN lpunk, HRESULT* const phr, const CLSID& clsid)
+		: CSource{name, lpunk, clsid} {
 		if (phr) {
 			*phr = S_OK;
 		}
 	}
 
 	DECLARE_IUNKNOWN;
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv) {
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 		CheckPointer(ppv, E_POINTER);
 
 		return
@@ -52,13 +55,13 @@ public:
 
 	// IFileSourceFilter
 
-	STDMETHODIMP Load(LPCOLESTR pszFileName, const AM_MEDIA_TYPE* pmt) {
+	[[nodiscard]] STDMETHODIMP Load(const LPCOLESTR pszFileName, [[maybe_unused]] const AM_MEDIA_TYPE* const pmt) {
 		// TODO: destroy any already existing pins and create new, now we are just going die nicely instead of doing it :)
 		if (GetPinCount() > 0) {
 			return VFW_E_ALREADY_CONNECTED;
 		}
 
-		HRESULT hr = S_OK;
+		HRESULT hr{ static_cast<HRESULT>(S_OK) };
 		if (!(DNew TStream(pszFileName, this, &hr))) {
 			return E_OUTOFMEMORY;
 		}
@@ -72,14 +75,14 @@ public:
 		return S_OK;
 	}
 
-	STDMETHODIMP GetCurFile(LPOLESTR* ppszFileName, AM_MEDIA_TYPE* pmt) {
+	[[nodiscard]] STDMETHODIMP GetCurFile(LPOLESTR* const ppszFileName, [[maybe_unused]] AM_MEDIA_TYPE* const pmt){
 		CheckPointer(ppszFileName, E_POINTER);
 
-		size_t nCount = m_fn.GetLength() + 1;
-		*ppszFileName = (LPOLESTR)CoTaskMemAlloc(nCount * sizeof(WCHAR));
+		const std::size_t nCount{ static_cast<std::size_t>(m_fn.GetLength() + 1) };
+		*ppszFileName = reinterpret_cast<LPOLESTR>(const_cast<void*>(static_cast<const void*>(::CoTaskMemAlloc(nCount * sizeof(WCHAR)))));
 		CheckPointer(*ppszFileName, E_OUTOFMEMORY);
 
-		wcscpy_s(*ppszFileName, nCount, m_fn);
+		::wcscpy_s(*ppszFileName, nCount, m_fn);
 		return S_OK;
 	}
 
@@ -97,37 +100,37 @@ class CBaseStream
 protected:
 	CCritSec m_cSharedState;
 
-	REFERENCE_TIME m_AvgTimePerFrame = 0;
-	REFERENCE_TIME m_rtSampleTime = 0;
-	REFERENCE_TIME m_rtPosition = 0;
+	REFERENCE_TIME m_AvgTimePerFrame{ 0 };
+	REFERENCE_TIME m_rtSampleTime{ 0 };
+	REFERENCE_TIME m_rtPosition{ 0 };
 
-	BOOL m_bDiscontinuity = FALSE;
-	BOOL m_bFlushing = FALSE;
+	BOOL m_bDiscontinuity{ static_cast<BOOL>(FALSE) };
+	BOOL m_bFlushing{ static_cast<BOOL>(FALSE) };
 
-	HRESULT OnThreadStartPlay();
-	HRESULT OnThreadCreate();
+	[[nodiscard]] HRESULT OnThreadStartPlay();
+	[[nodiscard]] HRESULT OnThreadCreate();
 
 private:
 	void UpdateFromSeek();
-	STDMETHODIMP SetRate(double dRate);
+	[[nodiscard]] STDMETHODIMP SetRate(const double dRate);
 
-	HRESULT ChangeStart();
-	HRESULT ChangeStop();
-	HRESULT ChangeRate() {
+	[[nodiscard]] HRESULT ChangeStart();
+	[[nodiscard]] HRESULT ChangeStop();
+	[[nodiscard]] HRESULT ChangeRate() {
 		return S_OK;
 	}
 
 public:
-	CBaseStream(LPCWSTR name, CSource* pParent, HRESULT* phr);
+	CBaseStream(const LPCWSTR name, CSource* const pParent, HRESULT* const phr);
 	virtual ~CBaseStream();
 
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
-	HRESULT FillBuffer(IMediaSample* pSample);
+	[[nodiscard]] HRESULT FillBuffer(IMediaSample* const pSample);
 
-	virtual HRESULT FillBuffer(IMediaSample* pSample, int nFrame, BYTE* pOut, long& len /*in+out*/) PURE;
+	virtual HRESULT FillBuffer(IMediaSample* const pSample, const int nFrame, BYTE* const pOut, long& len /*in+out*/) PURE;
 
-	STDMETHODIMP Notify(IBaseFilter* pSender, Quality q);
+	[[nodiscard]] STDMETHODIMP Notify(IBaseFilter* const pSender, const Quality q);
 
-	HRESULT SetName(LPCWSTR pName);
+	[[nodiscard]] HRESULT SetName(const LPCWSTR pName);
 };

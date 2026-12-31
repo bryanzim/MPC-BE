@@ -20,12 +20,13 @@
  */
 
 #include "stdafx.h"
+#include <array>
 #include "MainFrm.h"
 #include "ShaderNewDlg.h"
 #include "ShaderEditorDlg.h"
 #include "controls/DarkTheme.h"
 
-static const CShaderAutoCompleteDlg::hlslfunc_t s_HLSLFuncs[] = {
+static const std::array<CShaderAutoCompleteDlg::hlslfunc_t, 92U> s_HLSLFuncs{{
 	// ps_3_0
 	{L"abs",         L"abs(x)",                    L"Absolute value (per component). "},
 	{L"acos",        L"acos(x)",                   L"Returns the arccosine of each component of x. Each component should be in the range [-1, 1]. "},
@@ -120,7 +121,7 @@ static const CShaderAutoCompleteDlg::hlslfunc_t s_HLSLFuncs[] = {
 	{L"asfloat", L"asfloat(x)",  L"Convert the input type to a float. "},
 	{L"asint",   L"asint(x)",    L"Convert the input type to an integer. "},
 	{L"asuint",  L"asuint(x)",   L"Convert the input type to an unsigned integer. "},
-};
+}};
 
 //
 // CShaderEdit
@@ -131,7 +132,7 @@ CShaderEdit::CShaderEdit()
 	m_acdlg.Create(CShaderAutoCompleteDlg::IDD, nullptr);
 
 	m_nEndChar = -1;
-	m_nIDEvent = (UINT_PTR)-1;
+	m_nIDEvent = static_cast<UINT_PTR>(-1);
 }
 
 CShaderEdit::~CShaderEdit()
@@ -139,16 +140,15 @@ CShaderEdit::~CShaderEdit()
 	m_acdlg.DestroyWindow();
 }
 
-BOOL CShaderEdit::PreTranslateMessage(MSG* pMsg)
-{
+[[nodiscard]] BOOL CShaderEdit::PreTranslateMessage(MSG* const pMsg){
 	if (m_acdlg.IsWindowVisible()
-			&& pMsg->message == WM_KEYDOWN
-			&& (pMsg->wParam == VK_UP || pMsg->wParam == VK_DOWN
-				|| pMsg->wParam == VK_PRIOR || pMsg->wParam == VK_NEXT
-				|| pMsg->wParam == VK_RETURN || pMsg->wParam == VK_ESCAPE)) {
-		int i = m_acdlg.m_list.GetCurSel();
+			&& (pMsg->message == WM_KEYDOWN)
+			&& ((pMsg->wParam == VK_UP) || (pMsg->wParam == VK_DOWN)
+				|| (pMsg->wParam == VK_PRIOR) || (pMsg->wParam == VK_NEXT)
+				|| (pMsg->wParam == VK_RETURN) || (pMsg->wParam == VK_ESCAPE))) {
+		int i{ static_cast<int>(m_acdlg.m_list.GetCurSel()) };
 
-		if (pMsg->wParam == VK_RETURN && i >= 0) {
+		if ((pMsg->wParam == VK_RETURN) && (i >= 0)) {
 			CString str;
 			m_acdlg.m_list.GetText(i, str);
 			i = str.Find('(')+1;
@@ -156,13 +156,13 @@ BOOL CShaderEdit::PreTranslateMessage(MSG* pMsg)
 				str = str.Left(i);
 			}
 
-			int nStartChar = 0, nEndChar = -1;
+			int nStartChar{ 0 }, nEndChar{ -1 };
 			GetSel(nStartChar, nEndChar);
 
 			CString text;
 			GetWindowTextW(text);
-			while (nStartChar > 0 && _istalnum(text.GetAt(nStartChar-1))) {
-				nStartChar--;
+			while ((nStartChar > 0) && _istalnum(text.GetAt(nStartChar-1))) {
+				--nStartChar;
 			}
 
 			SetSel(nStartChar, nEndChar);
@@ -179,7 +179,7 @@ BOOL CShaderEdit::PreTranslateMessage(MSG* pMsg)
 		return TRUE;
 	}
 
-	if (pMsg->message == WM_KEYDOWN && (pMsg->wParam == 'A' || pMsg->wParam == 'a') && GetKeyState(VK_CONTROL) < 0) {
+	if ((pMsg->message == WM_KEYDOWN) && ((pMsg->wParam == 'A') || (pMsg->wParam == 'a')) && (::GetKeyState(VK_CONTROL) < 0)) {
 		SetSel(0, -1, TRUE);
 		return TRUE;
 	}
@@ -193,20 +193,19 @@ BEGIN_MESSAGE_MAP(CShaderEdit, CLineNumberEdit)
 	ON_WM_TIMER()
 END_MESSAGE_MAP()
 
-void CShaderEdit::OnUpdate()
-{
-	if (m_nIDEvent == (UINT_PTR)-1) {
+void CShaderEdit::OnUpdate() {
+	if (m_nIDEvent == static_cast<UINT_PTR>(-1)) {
 		m_nIDEvent = SetTimer(1, 100, nullptr);
 	}
 
 	CString text;
-	int nStartChar = 0, nEndChar = -1;
+	int nStartChar{ 0 }, nEndChar{ -1 };
 	GetSel(nStartChar, nEndChar);
 
 	if (nStartChar == nEndChar) {
 		GetWindowTextW(text);
-		while (nStartChar > 0 && _istalnum(text.GetAt(nStartChar-1))) {
-			nStartChar--;
+		while ((nStartChar > 0) && _istalnum(text.GetAt(nStartChar-1))) {
+			--nStartChar;
 		}
 	}
 
@@ -218,19 +217,19 @@ void CShaderEdit::OnUpdate()
 		m_acdlg.m_list.ResetContent();
 
 		for (auto& hlslfunc : s_HLSLFuncs) {
-			if (wcsncmp(hlslfunc.str, text, text.GetLength()) == 0) {
-				int i = m_acdlg.m_list.AddString(hlslfunc.name);
-				m_acdlg.m_list.SetItemDataPtr(i, (void*)&hlslfunc);
+			if (std::wcsncmp(hlslfunc.str, text, text.GetLength()) == 0) {
+				const int i{ static_cast<int>(m_acdlg.m_list.AddString(hlslfunc.name)) };
+				m_acdlg.m_list.SetItemDataPtr(i, reinterpret_cast<void*>(const_cast<void*>(static_cast<const void*>(&hlslfunc))));
 			}
 		}
 
-		if (m_acdlg.m_list.GetCount() > 0) {
-			int lineheight = GetLineHeight();
+		if (m_acdlg.m_list.GetCount() > 0U) {
+			const int lineheight{ static_cast<int>(GetLineHeight()) };
 
-			CPoint p = PosFromChar(nStartChar);
+			CPoint p{ PosFromChar(nStartChar) };
 			p.y += lineheight;
 			ClientToScreen(&p);
-			CRect r(p, CSize(100, 100));
+			CRect r{p, CSize{100, 100}};
 
 			m_acdlg.MoveWindow(r);
 			m_acdlg.SetWindowPos(&wndTopMost, 0, 0, 0, 0, SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
@@ -245,8 +244,7 @@ void CShaderEdit::OnUpdate()
 	m_acdlg.ShowWindow(SW_HIDE);
 }
 
-void CShaderEdit::OnKillFocus(CWnd* pNewWnd)
-{
+void CShaderEdit::OnKillFocus(CWnd* const pNewWnd){
 	CString text;
 	GetWindowTextW(text);
 	__super::OnKillFocus(pNewWnd);
@@ -255,13 +253,12 @@ void CShaderEdit::OnKillFocus(CWnd* pNewWnd)
 	m_acdlg.ShowWindow(SW_HIDE);
 }
 
-void CShaderEdit::OnTimer(UINT_PTR nIDEvent)
-{
+void CShaderEdit::OnTimer(const UINT_PTR nIDEvent) {
 	if (m_nIDEvent == nIDEvent) {
-		int nStartChar = 0, nEndChar = -1;
+		int nStartChar{ 0 }, nEndChar{ -1 };
 		GetSel(nStartChar, nEndChar);
 
-		if (nStartChar != nEndChar || m_nEndChar != nEndChar) {
+		if ((nStartChar != nEndChar) || (m_nEndChar != nEndChar)) {
 			m_acdlg.ShowWindow(SW_HIDE);
 		}
 	}
@@ -272,7 +269,7 @@ void CShaderEdit::OnTimer(UINT_PTR nIDEvent)
 // CShaderEditorDlg dialog
 
 CShaderEditorDlg::CShaderEditorDlg()
-	: CResizableDialog(CShaderEditorDlg::IDD, nullptr)
+	: CResizableDialog{CShaderEditorDlg::IDD, nullptr}
 {
 }
 
@@ -282,18 +279,17 @@ CShaderEditorDlg::~CShaderEditorDlg()
 	delete m_pPSC;
 }
 
-BOOL CShaderEditorDlg::Create(CWnd* pParent)
-{
+[[nodiscard]] BOOL CShaderEditorDlg::Create(CWnd* const pParent){
 	if (!__super::Create(IDD, pParent)) {
 		return FALSE;
 	}
 
-	LOGFONTW lf = {};
+	LOGFONTW lf{};
 	lf.lfHeight = -AfxGetMainFrame()->ScaleY(12);
 	lf.lfPitchAndFamily = FIXED_PITCH | FF_MODERN;
 
 	for (const auto &fontname : MonospaceFonts) {
-		wcscpy_s(lf.lfFaceName, LF_FACESIZE, fontname);
+		::wcscpy_s(lf.lfFaceName, LF_FACESIZE, fontname);
 		if (IsFontInstalled(fontname) && m_Font.CreateFontIndirectW(&lf)) {
 			m_edSrcdata.SetFont(&m_Font);
 			break;
@@ -311,7 +307,7 @@ BOOL CShaderEditorDlg::Create(CWnd* pParent)
 
 	m_edSrcdata.SetTabStops(16);
 
-	SetMinTrackSize(CSize(250, 40));
+	SetMinTrackSize(CSize{250, 40});
 
 	m_cbDXNum.AddString(L"DX9");
 	m_cbDXNum.AddString(L"DX11");
@@ -319,15 +315,14 @@ BOOL CShaderEditorDlg::Create(CWnd* pParent)
 	m_cbProfile.AddString(L"ps_3_0");
 	m_cbProfile.AddString(L"ps_4_0");
 
-	m_bD3D11 = (AfxGetAppSettings().m_VRSettings.iVideoRenderer == VIDRNDT_MPCVR && IsWindows8OrGreater());
+	m_bD3D11 = ((AfxGetAppSettings().m_VRSettings.iVideoRenderer == VIDRNDT_MPCVR) && IsWindows8OrGreater());
 
 	RefreshDarkTheme();
 
 	return TRUE;
 }
 
-void CShaderEditorDlg::RefreshDarkTheme()
-{
+void CShaderEditorDlg::RefreshDarkTheme() {
 	DarkTheme::RefreshDialog(GetSafeHwnd());
 	// The source editor's line-number margin is a self-drawn CStatic that paints its own light
 	// background (RGB(200,200,200)); recolour it so the left gutter isn't a bright strip, and put
@@ -341,8 +336,7 @@ void CShaderEditorDlg::RefreshDarkTheme()
 	}
 }
 
-void CShaderEditorDlg::UpdateShaderList()
-{
+void CShaderEditorDlg::UpdateShaderList() {
 	m_cbProfile.EnableWindow(FALSE);
 	if (m_bD3D11) {
 		m_cbDXNum.SetCurSel(1);
@@ -365,22 +359,21 @@ void CShaderEditorDlg::UpdateShaderList()
 		}
 		if (::PathFileExistsW(path)) {
 			WIN32_FIND_DATAW wfd;
-			HANDLE hFile = FindFirstFileW(path + L"*.hlsl", &wfd);
+			const HANDLE hFile{ ::FindFirstFileW(path + L"*.hlsl", &wfd) };
 			if (hFile != INVALID_HANDLE_VALUE) {
 				do {
-					CString filename(wfd.cFileName);
+					CString filename{wfd.cFileName};
 					filename.Truncate(filename.GetLength() - 5);
 					m_cbLabels.AddString(filename);
-				} while (FindNextFileW(hFile, &wfd));
-				FindClose(hFile);
+				} while (::FindNextFileW(hFile, &wfd));
+				::FindClose(hFile);
 			}
 		}
 	}
 	CorrectComboListWidth(m_cbLabels);
 }
 
-void CShaderEditorDlg::DoDataExchange(CDataExchange* pDX)
-{
+void CShaderEditorDlg::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 
 	DDX_Control(pDX, IDC_COMBO3, m_cbDXNum);
@@ -390,8 +383,7 @@ void CShaderEditorDlg::DoDataExchange(CDataExchange* pDX)
 	DDX_Control(pDX, IDC_EDIT2, m_edOutput);
 }
 
-bool CShaderEditorDlg::HitTestSplitter(CPoint p)
-{
+[[nodiscard]] bool CShaderEditorDlg::HitTestSplitter(const CPoint p) {
 	CRect r, rs, ro;
 	m_edSrcdata.GetWindowRect(&rs);
 	m_edOutput.GetWindowRect(&ro);
@@ -406,15 +398,14 @@ bool CShaderEditorDlg::HitTestSplitter(CPoint p)
 }
 
 
-void CShaderEditorDlg::NewShader()
-{
+void CShaderEditorDlg::NewShader() {
 	CShaderNewDlg dlg;
 	if (IDOK != dlg.DoModal()) {
 		return;
 	}
 
 	// if shader already exists, then select it
-	int i = m_cbLabels.SelectString(0, dlg.m_Name);
+	const int i{ static_cast<int>(m_cbLabels.SelectString(0, dlg.m_Name)) };
 	if (i > 0) {
 		return;
 	}
@@ -444,9 +435,8 @@ void CShaderEditorDlg::NewShader()
 	}
 }
 
-void CShaderEditorDlg::DeleteShader()
-{
-	int i = m_cbLabels.GetCurSel();
+void CShaderEditorDlg::DeleteShader() {
+	const int i{ static_cast<int>(m_cbLabels.GetCurSel()) };
 	if (i >= 0) {
 		if (IDYES != AfxMessageBox(ResStr(IDS_SHADEREDITORDLG_0), MB_YESNO)) {
 			return;
@@ -455,7 +445,7 @@ void CShaderEditorDlg::DeleteShader()
 		CString label;
 		m_cbLabels.GetLBText(i, label);
 
-		auto pFrame = AfxGetMainFrame();
+		const auto pFrame{ AfxGetMainFrame() };
 
 		if (pFrame->DeleteShaderFile(label, m_bD3D11)) {
 			m_cbLabels.DeleteString(i);
@@ -484,26 +474,24 @@ END_MESSAGE_MAP()
 
 // CShaderEditorDlg message handlers
 
-BOOL CShaderEditorDlg::PreTranslateMessage(MSG* pMsg)
-{
-	if (pMsg->message == WM_KEYDOWN && pMsg->wParam == VK_TAB
-			   && pMsg->hwnd == m_edSrcdata.GetSafeHwnd()) {
+[[nodiscard]] BOOL CShaderEditorDlg::PreTranslateMessage(MSG* const pMsg){
+	if ((pMsg->message == WM_KEYDOWN) && (pMsg->wParam == VK_TAB)
+			   && (pMsg->hwnd == m_edSrcdata.GetSafeHwnd())) {
 		int nStartChar, nEndChar;
 		m_edSrcdata.GetSel(nStartChar, nEndChar);
 		if (nStartChar == nEndChar) {
 			m_edSrcdata.ReplaceSel(L"\t");
 		}
 		return TRUE;
-	} else if (pMsg->message == WM_KEYDOWN && pMsg->wParam == VK_ESCAPE) {
+	} else if ((pMsg->message == WM_KEYDOWN) && (pMsg->wParam == VK_ESCAPE)) {
 		return GetParent()->PreTranslateMessage(pMsg);
 	}
 
 	return __super::PreTranslateMessage(pMsg);
 }
 
-void CShaderEditorDlg::OnCbnSelchangeCombo3()
-{
-	bool bD3D11 = (m_cbDXNum.GetCurSel() == 1);
+void CShaderEditorDlg::OnCbnSelchangeCombo3() {
+	const bool bD3D11{ static_cast<bool>((m_cbDXNum.GetCurSel() == 1)) };
 
 	if (m_bD3D11 != bD3D11) {
 		m_bD3D11 = bD3D11;
@@ -511,21 +499,20 @@ void CShaderEditorDlg::OnCbnSelchangeCombo3()
 	}
 }
 
-void CShaderEditorDlg::OnCbnSelchangeCombo1()
-{
-	auto pFrame = AfxGetMainFrame();
+void CShaderEditorDlg::OnCbnSelchangeCombo1() {
+	const auto pFrame{ AfxGetMainFrame() };
 	pFrame->SetShaders(); // reset shaders
 
-	int i = m_cbLabels.GetCurSel();
+	const int i{ static_cast<int>(m_cbLabels.GetCurSel()) };
 	if (i >= 0) {
 		CString label;
 		m_cbLabels.GetLBText(i, label);
 
-		ShaderC* pShader = pFrame->GetShader(label, m_bD3D11);
+		ShaderC* const pShader{ pFrame->GetShader(label, m_bD3D11) };
 
 		m_cbProfile.SelectString(0, pShader->profile);
 
-		CString srcdata(pShader->srcdata);
+		CString srcdata{pShader->srcdata};
 		srcdata.Replace(L"\n", L"\r\n");
 		m_edSrcdata.SetWindowTextW(srcdata);
 
@@ -533,9 +520,8 @@ void CShaderEditorDlg::OnCbnSelchangeCombo1()
 	}
 }
 
-void CShaderEditorDlg::OnBnClickedSave()
-{
-	int i = m_cbLabels.GetCurSel();
+void CShaderEditorDlg::OnBnClickedSave() {
+	const int i{ static_cast<int>(m_cbLabels.GetCurSel()) };
 	if (i >= 0) {
 		ShaderC shader;
 
@@ -545,13 +531,12 @@ void CShaderEditorDlg::OnBnClickedSave()
 		m_edSrcdata.GetWindowTextW(shader.srcdata);
 		shader.srcdata.Remove('\r');
 
-		bool ret = AfxGetMainFrame()->SaveShaderFile(&shader, m_bD3D11);
+		[[maybe_unused]] const bool ret{ static_cast<bool>(AfxGetMainFrame()->SaveShaderFile(&shader, m_bD3D11)) };
 	}
 }
 
-void CShaderEditorDlg::OnBnClickedMenu()
-{
-	int i = m_cbLabels.GetCurSel();
+void CShaderEditorDlg::OnBnClickedMenu() {
+	const int i{ static_cast<int>(m_cbLabels.GetCurSel()) };
 
 	enum {
 		M_SAVE = 1,
@@ -572,7 +557,7 @@ void CShaderEditorDlg::OnBnClickedMenu()
 	CRect wrect;
 	GetDlgItem(IDC_BUTTON1)->GetWindowRect(&wrect);
 
-	int id = menu.TrackPopupMenu(TPM_LEFTBUTTON|TPM_RETURNCMD, wrect.left, wrect.bottom, this);
+	const int id{ static_cast<int>(menu.TrackPopupMenu(TPM_LEFTBUTTON|TPM_RETURNCMD, wrect.left, wrect.bottom, this)) };
 	switch (id) {
 	case M_SAVE:
 		OnBnClickedSave();
@@ -592,29 +577,28 @@ void CShaderEditorDlg::OnBnClickedMenu()
 				} else {
 					path.Append(L"Shaders");
 				}
-				ShellExecuteW(nullptr, L"open", path, nullptr, nullptr, SW_RESTORE);
+				::ShellExecuteW(nullptr, L"open", path, nullptr, nullptr, SW_RESTORE);
 			}
 		}
 		break;
 	}
 }
 
-void CShaderEditorDlg::OnBnClickedApply()
-{
-	auto pFrame = AfxGetMainFrame();
+void CShaderEditorDlg::OnBnClickedApply() {
+	const auto pFrame{ AfxGetMainFrame() };
 	pFrame->SetShaders(); // reset shaders
 
-	int i = m_cbLabels.GetCurSel();
+	const int i{ static_cast<int>(m_cbLabels.GetCurSel()) };
 	if (i >= 0) {
 		CString label;
 		m_cbLabels.GetLBText(i, label);
 		CString str;
 		m_cbProfile.GetLBText(m_cbProfile.GetCurSel(), str);
-		CStringA profile(str);
+		const CStringA profile{str};
 
 		m_edSrcdata.GetWindowTextW(str);
 		str.Remove('\r');
-		CStringA srcdata(str);
+		const CStringA srcdata{str};
 
 		if (srcdata.GetLength() && profile.GetLength()) {
 			if (!m_pPSC) {
@@ -622,7 +606,7 @@ void CShaderEditorDlg::OnBnClickedApply()
 			}
 
 			CString disasm, errmsg;
-			HRESULT hr = m_pPSC->CompileShader(srcdata, "main", profile, D3DCOMPILE_DEBUG, nullptr, nullptr, &errmsg, &disasm);
+			HRESULT hr{ static_cast<HRESULT>(m_pPSC->CompileShader(srcdata, "main", profile, D3DCOMPILE_DEBUG, nullptr, nullptr, &errmsg, &disasm)) };
 
 			if (SUCCEEDED(hr)) {
 				errmsg = L"D3DXCompileShader succeeded\n";
@@ -640,8 +624,7 @@ void CShaderEditorDlg::OnBnClickedApply()
 	}
 }
 
-void CShaderEditorDlg::OnLButtonDown(UINT nFlags, CPoint point)
-{
+void CShaderEditorDlg::OnLButtonDown(const UINT nFlags, const CPoint point) {
 	if (HitTestSplitter(point)) {
 		m_fSplitterGrabbed = true;
 		SetCapture();
@@ -650,8 +633,7 @@ void CShaderEditorDlg::OnLButtonDown(UINT nFlags, CPoint point)
 	__super::OnLButtonDown(nFlags, point);
 }
 
-void CShaderEditorDlg::OnLButtonUp(UINT nFlags, CPoint point)
-{
+void CShaderEditorDlg::OnLButtonUp(const UINT nFlags, const CPoint point) {
 	if (m_fSplitterGrabbed) {
 		ReleaseCapture();
 		m_fSplitterGrabbed = false;
@@ -660,8 +642,7 @@ void CShaderEditorDlg::OnLButtonUp(UINT nFlags, CPoint point)
 	__super::OnLButtonUp(nFlags, point);
 }
 
-void CShaderEditorDlg::OnMouseMove(UINT nFlags, CPoint point)
-{
+void CShaderEditorDlg::OnMouseMove(const UINT nFlags, const CPoint point) {
 	if (m_fSplitterGrabbed) {
 		CRect r, rs, ro;
 		GetClientRect(&r);
@@ -670,17 +651,17 @@ void CShaderEditorDlg::OnMouseMove(UINT nFlags, CPoint point)
 		ScreenToClient(&rs);
 		ScreenToClient(&ro);
 
-		int dist = ro.top - rs.bottom;
-		int avgdist = dist / 2;
+		const int dist{ static_cast<int>(ro.top - rs.bottom) };
+		const int avgdist{ static_cast<int>(dist / 2) };
 
-		auto pFrame = AfxGetMainFrame();
+		const auto pFrame{ AfxGetMainFrame() };
 
 		rs.bottom = std::min(std::max(point.y, rs.top + pFrame->ScaleY(40)), ro.bottom - pFrame->ScaleY(48)) - avgdist;
 		ro.top = rs.bottom + dist;
 		m_edSrcdata.MoveWindow(&rs);
 		m_edOutput.MoveWindow(&ro);
 
-		int div = 100 * ((rs.bottom + ro.top) / 2) / (ro.bottom - rs.top);
+		[[maybe_unused]] const int div{ static_cast<int>(100 * ((rs.bottom + ro.top) / 2) / (ro.bottom - rs.top)) };
 
 		RemoveAnchor(IDC_EDIT1);
 		RemoveAnchor(IDC_EDIT2);
@@ -691,10 +672,9 @@ void CShaderEditorDlg::OnMouseMove(UINT nFlags, CPoint point)
 	__super::OnMouseMove(nFlags, point);
 }
 
-BOOL CShaderEditorDlg::OnSetCursor(CWnd* pWnd, UINT nHitTest, UINT message)
-{
+[[nodiscard]] BOOL CShaderEditorDlg::OnSetCursor(CWnd* const pWnd, const UINT nHitTest, const UINT message){
 	CPoint p;
-	GetCursorPos(&p);
+	::GetCursorPos(&p);
 	ScreenToClient(&p);
 
 	if (HitTestSplitter(p)) {

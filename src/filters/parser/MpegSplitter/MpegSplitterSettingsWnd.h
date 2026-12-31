@@ -54,16 +54,16 @@ private :
 	};
 
 public:
-	CMpegSplitterSettingsWnd(void);
+	explicit CMpegSplitterSettingsWnd(void);
 
 	bool OnConnect(const std::list<CComQIPtr<IUnknown, &IID_IUnknown>>& pUnks) override;
 	void OnDisconnect();
-	bool OnActivate();
+	[[nodiscard]] bool OnActivate();
 	void OnDeactivate();
-	bool OnApply();
+	[[nodiscard]] bool OnApply();
 
-	static LPCWSTR GetWindowTitle() { return MAKEINTRESOURCEW(IDS_FILTER_SETTINGS_CAPTION); }
-	static CSize GetWindowSize() { return CSize(325, 125); }
+	[[nodiscard]] static LPCWSTR GetWindowTitle() { return MAKEINTRESOURCEW(IDS_FILTER_SETTINGS_CAPTION); }
+	[[nodiscard]] static CSize GetWindowSize() { return CSize{325, 125}; }
 
 	DECLARE_MESSAGE_MAP()
 };

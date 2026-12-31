@@ -25,10 +25,10 @@ IMatroskaSplitterFilter :
 public IUnknown {
 	STDMETHOD(Apply()) PURE;
 
-	STDMETHOD(SetLoadEmbeddedFonts(BOOL nValue)) PURE;
+	STDMETHOD(SetLoadEmbeddedFonts(const BOOL nValue)) PURE;
 	STDMETHOD_(BOOL, GetLoadEmbeddedFonts()) PURE;
-	STDMETHOD(SetCalcDuration(BOOL nValue)) PURE;
+	STDMETHOD(SetCalcDuration(const BOOL nValue)) PURE;
 	STDMETHOD_(BOOL, GetCalcDuration()) PURE;
-	STDMETHOD(SetReindex(BOOL nValue)) PURE;
+	STDMETHOD(SetReindex(const BOOL nValue)) PURE;
 	STDMETHOD_(BOOL, GetReindex()) PURE;
 };

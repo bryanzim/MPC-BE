@@ -19,6 +19,9 @@
  */
 
 #include "stdafx.h"
+#include <cstring>
+#include <cstdint>
+
 #include "DSUtil/AudioParser.h"
 #include "DFFFile.h"
 
@@ -28,7 +31,7 @@
 
 
 CDFFFile::CDFFFile()
-	: CAudioFile()
+	: CAudioFile{}
 {
 	m_subtype = MEDIASUBTYPE_DSDM;
 }
@@ -38,8 +41,7 @@ CDFFFile::~CDFFFile()
 	SAFE_DELETE(m_ID3Tag);
 }
 
-bool CDFFFile::ReadDFFChunk(dffchunk_t& chunk)
-{
+[[nodiscard]] bool CDFFFile::ReadDFFChunk(dffchunk_t& chunk) {
 	if (m_pFile->ByteRead(&chunk.id, 4) != S_OK) {
 		return false;
 	}
@@ -52,16 +54,15 @@ bool CDFFFile::ReadDFFChunk(dffchunk_t& chunk)
 	return true;
 }
 
-bool CDFFFile::parse_dsd_prop(__int64 eof)
-{
+[[nodiscard]] bool CDFFFile::parse_dsd_prop(const __int64 eof) {
 	dffchunk_t chunk;
 
-	uint16_t channels;
-	uint32_t sample_rate;
-	uint32_t tag;
+	std::uint16_t channels;
+	std::uint32_t sample_rate;
+	std::uint32_t tag;
 
-	while (m_pFile->GetPos() + 12 < eof && ReadDFFChunk(chunk)) {
-		__int64 pos = m_pFile->GetPos();
+	while ((m_pFile->GetPos() + 12 < eof) && ReadDFFChunk(chunk)) {
+		const __int64 pos{ static_cast<__int64>(m_pFile->GetPos()) };
 
 		switch (chunk.id) {
 		case FCC('ABSS'):
@@ -76,7 +77,7 @@ bool CDFFFile::parse_dsd_prop(__int64 eof)
 			break;
 
 		case FCC('CHNL'):
-			if (chunk.size < 2 || m_pFile->ByteRead(&channels, 2) != S_OK) {
+			if ((chunk.size < 2) || (m_pFile->ByteRead(&channels, 2) != S_OK)) {
 				return false;
 			}
 			channels = _byteswap_ushort(channels);
@@ -91,8 +92,8 @@ bool CDFFFile::parse_dsd_prop(__int64 eof)
 				break;
 			}
 
-			for (int i = 0; i < m_channels; i++) {
-				uint32_t dsd_layout;
+			for (int i{ 0 }; i < m_channels; ++i) {
+				std::uint32_t dsd_layout;
 				if (m_pFile->ByteRead(&dsd_layout, 4) != S_OK) {
 					return false;
 				}
@@ -126,7 +127,7 @@ bool CDFFFile::parse_dsd_prop(__int64 eof)
 			}
 			break;
 		case FCC('CMPR'):
-			if (chunk.size < 4 || m_pFile->ByteRead(&tag, 4) != S_OK) {
+			if ((chunk.size < 4) || (m_pFile->ByteRead(&tag, 4) != S_OK)) {
 				return false;
 			}
 			switch (tag) {
@@ -136,7 +137,7 @@ bool CDFFFile::parse_dsd_prop(__int64 eof)
 			}
 			break;
 		case FCC('FS  '):
-			if (chunk.size < 4 || m_pFile->ByteRead(&sample_rate, 4) != S_OK) {
+			if ((chunk.size < 4) || (m_pFile->ByteRead(&sample_rate, 4) != S_OK)) {
 				return false;
 			}
 			m_samplerate = sample_rate = _byteswap_ulong(sample_rate);
@@ -177,22 +178,21 @@ bool CDFFFile::parse_dsd_prop(__int64 eof)
 	return true;
 }
 
-bool CDFFFile::parse_dsd_diin(__int64 eof)
-{
+[[nodiscard]] bool CDFFFile::parse_dsd_diin(const __int64 eof) {
 	dffchunk_t chunk;
 
-	while (m_pFile->GetPos() + 12 < eof && ReadDFFChunk(chunk)) {
-		__int64 pos = m_pFile->GetPos();
+	while ((m_pFile->GetPos() + 12 < eof) && ReadDFFChunk(chunk)) {
+		const __int64 pos{ static_cast<__int64>(m_pFile->GetPos()) };
 
-		if (chunk.size > 4 && (chunk.id == FCC('DIAR') || chunk.id == FCC('DITI'))) {
-			uint32_t size;
+		if ((chunk.size > 4) && ((chunk.id == FCC('DIAR')) || (chunk.id == FCC('DITI')))) {
+			std::uint32_t size;
 			CStringA value;
 
 			if (S_OK != m_pFile->ByteRead(&size, 4)) {
 				break;
 			}
 			size = _byteswap_ulong(size);
-			if (size + 4 > chunk.size || S_OK != m_pFile->ByteRead(value.GetBufferSetLength(size), size)) {
+			if ((size + 4 > chunk.size) || (S_OK != m_pFile->ByteRead(value.GetBufferSetLength(size), size))) {
 				break;
 			}
 
@@ -205,20 +205,19 @@ bool CDFFFile::parse_dsd_diin(__int64 eof)
 	return true;
 }
 
-bool CDFFFile::parse_dsd_dst(__int64 eof)
-{
+[[nodiscard]] bool CDFFFile::parse_dsd_dst(const __int64 eof) {
 	dffchunk_t chunk;
 
-	while (m_pFile->GetPos() + 12 < eof && ReadDFFChunk(chunk)) {
-		__int64 pos = m_pFile->GetPos();
+	while ((m_pFile->GetPos() + 12 < eof) && ReadDFFChunk(chunk)) {
+		const __int64 pos{ static_cast<__int64>(m_pFile->GetPos()) };
 
-		if (chunk.size >= 4 && chunk.id == FCC('FRTE')) {
-			uint32_t count;
+		if ((chunk.size >= 4) && (chunk.id == FCC('FRTE'))) {
+			std::uint32_t count;
 			if (S_OK != m_pFile->ByteRead(&count, 4)) {
 				break;
 			}
 			count = _byteswap_ulong(count);
-			const int fixed_samplerate = m_samplerate / 8;
+			const int fixed_samplerate{ static_cast<int>(m_samplerate / 8) };
 			m_rtduration = SCALE64(count, 588LL * fixed_samplerate, 44100);
 			m_rtduration = SCALE64(m_rtduration, UNITS, fixed_samplerate);
 
@@ -235,49 +234,48 @@ bool CDFFFile::parse_dsd_dst(__int64 eof)
 	DLog(L"CDFFFile::Open() : broken file!");	\
 	return E_ABORT;								\
 
-HRESULT CDFFFile::Open(CBaseSplitterFile* pFile, const int headerpos)
-{
+[[nodiscard]] HRESULT CDFFFile::Open(CBaseSplitterFile* const pFile, const int headerpos) {
 	m_pFile = pFile;
 	m_pFile->Seek(headerpos);
 	m_startpos = -1;
 
 	dffchunk_t Chunk;
-	DWORD id = 0;
-	DWORD version = 0;
+	DWORD id{ 0U };
+	DWORD version{ 0U };
 
 	if (!ReadDFFChunk(Chunk)
-			|| Chunk.id != FCC('FRM8')
-			|| Chunk.size < 16
-			|| m_pFile->ByteRead(&id, sizeof(id)) != S_OK
-			|| id != FCC('DSD ')) {
+			|| (Chunk.id != FCC('FRM8'))
+			|| (Chunk.size < 16)
+			|| (m_pFile->ByteRead(&id, sizeof(id)) != S_OK)
+			|| (id != FCC('DSD '))) {
 		return E_FAIL;
 	}
 
-	__int64 end = std::min((__int64)Chunk.size + 12, m_pFile->GetLength());
+	const __int64 end{ static_cast<__int64>(std::min(static_cast<__int64>(Chunk.size) + 12, m_pFile->GetLength())) };
 
 	m_samplerate = 0;
 	m_channels = 1;
 	m_layout   = SPEAKER_FRONT_CENTER;
 	m_info.clear();
 
-	while (ReadDFFChunk(Chunk) && m_pFile->GetPos() < end) {
-		__int64 pos = m_pFile->GetPos();
+	while (ReadDFFChunk(Chunk) && (m_pFile->GetPos() < end)) {
+		const __int64 pos{ static_cast<__int64>(m_pFile->GetPos()) };
 
 		DLog(L"CDFFFile::Open() : found '%c%c%c%c' chunk.",
-				WCHAR((Chunk.id>>0)&0xff),
-				WCHAR((Chunk.id>>8)&0xff),
-				WCHAR((Chunk.id>>16)&0xff),
-				WCHAR((Chunk.id>>24)&0xff));
+				static_cast<WCHAR>((Chunk.id>>0)&0xff),
+				static_cast<WCHAR>((Chunk.id>>8)&0xff),
+				static_cast<WCHAR>((Chunk.id>>16)&0xff),
+				static_cast<WCHAR>((Chunk.id>>24)&0xff));
 
 		switch (Chunk.id) {
 		case FCC('FVER'):
-			if (Chunk.size < 4 || m_pFile->ByteRead(&version, 4) != S_OK) {
+			if ((Chunk.size < 4) || (m_pFile->ByteRead(&version, 4) != S_OK)) {
 				ABORT;
 			}
 			DLog(L"CDFFFile::Open() : DSIFF v%u.%u.%u.%u", version >> 24, (version >> 16) & 0xFF, (version >> 8) & 0xFF, version & 0xFF);
 			break;
 		case FCC('PROP'):
-			if (Chunk.size < 4 || m_pFile->ByteRead(&id, 4) != S_OK) {
+			if ((Chunk.size < 4) || (m_pFile->ByteRead(&id, 4) != S_OK)) {
 				ABORT;
 			}
 			if (id != FCC('SND ')) {
@@ -293,7 +291,7 @@ HRESULT CDFFFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 			m_startpos = pos;
 			m_length = Chunk.size;
 			m_endpos = m_startpos + m_length;
-			if (Chunk.id == FCC('DST ')
+			if ((Chunk.id == FCC('DST '))
 					&& !parse_dsd_dst(pos + Chunk.size)) {
 				return E_ABORT;
 			}
@@ -303,21 +301,21 @@ HRESULT CDFFFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 				ABORT;
 			}
 			{
-				__int64 endpos = m_pFile->GetPos() + Chunk.size;
-				uint16_t nb_comments;
+				const __int64 endpos{ static_cast<__int64>(m_pFile->GetPos() + Chunk.size) };
+				std::uint16_t nb_comments;
 				if (m_pFile->ByteRead(&nb_comments, 2) != S_OK) {
 					ABORT;
 				}
 				nb_comments = _byteswap_ushort(nb_comments);
-				for (int i = 0; i < nb_comments; i++) {
+				for (int i{ 0 }; i < nb_comments; ++i) {
 					m_pFile->Skip(6); // skip comment time
-					uint16_t type;
+					std::uint16_t type;
 					if (m_pFile->ByteRead(&type, 2) != S_OK) {
 						ABORT;
 					}
 					type = _byteswap_ushort(type);
 					m_pFile->Skip(2);
-					uint32_t metadata_size;
+					std::uint32_t metadata_size;
 					if (m_pFile->ByteRead(&metadata_size, 4) != S_OK) {
 						ABORT;
 					}
@@ -330,8 +328,8 @@ HRESULT CDFFFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 							break;
 						default:
 							CStringA value;
-							if ((m_pFile->GetPos() + metadata_size) > endpos ||
-									S_OK != m_pFile->ByteRead(value.GetBufferSetLength(metadata_size), metadata_size)) {
+							if (((m_pFile->GetPos() + metadata_size) > endpos) ||
+									(S_OK != m_pFile->ByteRead(value.GetBufferSetLength(metadata_size), metadata_size))) {
 								break;
 							}
 
@@ -347,9 +345,9 @@ HRESULT CDFFFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 			}
 			break;
 		default:
-			for (int i = 0; i < sizeof(Chunk.id); i++) {
-				BYTE ch = ((BYTE*)&Chunk.id)[i];
-				if (ch != 0x20 && (ch < '0' || ch > '9') && (ch < 'A' || ch > 'Z') && (ch < 'a' || ch > 'z')) {
+			for (int i{ 0 }; i < sizeof(Chunk.id); ++i) {
+				const BYTE ch{ static_cast<BYTE>((reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&Chunk.id))))[i]) };
+				if ((ch != 0x20) && ((ch < '0') || (ch > '9')) && ((ch < 'A') || (ch > 'Z')) && ((ch < 'a') || (ch > 'z'))) {
 					ABORT;
 				}
 			}
@@ -366,7 +364,7 @@ HRESULT CDFFFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 	m_bitdepth        = 8;  // hack for ffmpeg decoder
 	m_samplerate      /= 8; // hack for ffmpeg decoder
 	m_block_size      = m_channels;
-	int max_blocks    = m_samplerate / 20; // 50 ms
+	const int max_blocks{ static_cast<int>(m_samplerate / 20) }; // 50 ms
 	m_max_blocksize   = m_block_size * max_blocks;
 	m_nAvgBytesPerSec = m_samplerate * m_channels;
 
@@ -380,15 +378,14 @@ HRESULT CDFFFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 	return S_OK;
 }
 
-bool CDFFFile::SetMediaType(CMediaType& mt)
-{
+[[nodiscard]] bool CDFFFile::SetMediaType(CMediaType& mt) {
 	mt.majortype			= MEDIATYPE_Audio;
 	mt.formattype			= FORMAT_WaveFormatEx;
 	mt.subtype				= m_subtype;
 	mt.SetSampleSize(256000);
 
-	WAVEFORMATEX* wfe		= (WAVEFORMATEX*)mt.AllocFormatBuffer(sizeof(WAVEFORMATEX));
-	memset(wfe, 0, sizeof(WAVEFORMATEX));
+	WAVEFORMATEX* const wfe{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.AllocFormatBuffer(sizeof(WAVEFORMATEX))))) };
+	std::memset(wfe, 0, sizeof(WAVEFORMATEX));
 	//wfe->wFormatTag			= m_wFormatTag;
 	wfe->nChannels			= m_channels;
 	wfe->nSamplesPerSec		= m_samplerate;
@@ -399,10 +396,9 @@ bool CDFFFile::SetMediaType(CMediaType& mt)
 	return true;
 }
 
-void CDFFFile::SetProperties(IBaseFilter* pBF)
-{
-	if (m_info.size() > 0) {
-		if (CComQIPtr<IDSMPropertyBag> pPB = pBF) {
+void CDFFFile::SetProperties(IBaseFilter* const pBF){
+	if (m_info.size() > 0U) {
+		if (CComQIPtr<IDSMPropertyBag> pPB{ pBF }) {
 			for (const auto& [tag, value] : m_info) {
 				switch (tag) {
 				case FCC('DITI'):
@@ -424,48 +420,47 @@ void CDFFFile::SetProperties(IBaseFilter* pBF)
 }
 
 
-REFERENCE_TIME CDFFFile::Seek(REFERENCE_TIME rt)
-{
-	if (rt <= 0) {
+[[nodiscard]] REFERENCE_TIME CDFFFile::Seek(const REFERENCE_TIME rt) {
+	REFERENCE_TIME seekTime{ rt };
+	if (seekTime <= 0) {
 		m_pFile->Seek(m_startpos);
 		return 0;
 	}
 
 	if (m_subtype == MEDIASUBTYPE_DST) {
-		__int64 len = SCALE64(m_length, rt , m_rtduration);
+		const __int64 len{ static_cast<__int64>(SCALE64(m_length, seekTime , m_rtduration)) };
 		m_pFile->Seek(m_startpos + len);
-		return rt;
+		return seekTime;
 	}
 
-	__int64 len = SCALE64(m_length, rt , m_rtduration);
+	__int64 len{ static_cast<__int64>(SCALE64(m_length, seekTime , m_rtduration)) };
 	len -= len % m_block_size;
 	m_pFile->Seek(m_startpos + len);
 
-	rt = 10000000i64 * len / m_nAvgBytesPerSec;
+	seekTime = 10000000i64 * len / m_nAvgBytesPerSec;
 
-	return rt;
+	return seekTime;
 }
 
-int CDFFFile::GetAudioFrame(CPacket* packet, REFERENCE_TIME rtStart)
-{
-	const __int64 start = m_pFile->GetPos();
+[[nodiscard]] int CDFFFile::GetAudioFrame(CPacket* const packet, const REFERENCE_TIME rtStart) {
+	const __int64 start{ static_cast<__int64>(m_pFile->GetPos()) };
 
 	if (m_subtype == MEDIASUBTYPE_DST) {
 		DWORD dw;
-		for (__int64 i = 0, j = m_endpos - start - sizeof(dffchunk_t);
-				i <= 10 * MEGABYTE && i < j && S_OK == m_pFile->ByteRead(&dw, sizeof(dw));
-				i++, m_pFile->Seek(start + i)) {
+		for (__int64 i{ 0 }, j{ m_endpos - start - static_cast<__int64>(sizeof(dffchunk_t)) };
+				(i <= 10 * MEGABYTE) && (i < j) && (S_OK == m_pFile->ByteRead(&dw, sizeof(dw)));
+				++i, m_pFile->Seek(start + i)) {
 			if (dw == FCC('DSTF')) {
 				// sync
 				m_pFile->Seek(start + i);
 				dffchunk_t Chunk;
-				if (ReadDFFChunk(Chunk) && ((__int64)Chunk.size + m_pFile->GetPos()) <= m_endpos) {
-					const int size = Chunk.size;
-					if (!packet->SetCount(size) || m_pFile->ByteRead(packet->data(), size) != S_OK) {
+				if (ReadDFFChunk(Chunk) && ((static_cast<__int64>(Chunk.size) + m_pFile->GetPos()) <= m_endpos)) {
+					const int size{ static_cast<int>(Chunk.size) };
+					if ((!packet->SetCount(size)) || (m_pFile->ByteRead(packet->data(), size) != S_OK)) {
 						return 0;
 					}
 
-					REFERENCE_TIME duration = (588 * m_samplerate / 44100);
+					REFERENCE_TIME duration{ (588 * m_samplerate / 44100) };
 					duration = SCALE64(duration, UNITS, m_samplerate);
 					packet->rtStart	= rtStart;
 					packet->rtStop	= rtStart + duration;
@@ -482,12 +477,12 @@ int CDFFFile::GetAudioFrame(CPacket* packet, REFERENCE_TIME rtStart)
 		return 0;
 	}
 
-	int size = (int)std::min((__int64)m_max_blocksize, m_endpos - start);
-	if (!packet->SetCount(size) || m_pFile->ByteRead(packet->data(), size) != S_OK) {
+	const int size{ static_cast<int>(std::min(static_cast<__int64>(m_max_blocksize), m_endpos - start)) };
+	if ((!packet->SetCount(size)) || (m_pFile->ByteRead(packet->data(), size) != S_OK)) {
 		return 0;
 	}
 
-	__int64 len = start - m_startpos;
+	const __int64 len{ static_cast<__int64>(start - m_startpos) };
 	packet->rtStart = SCALE64(m_rtduration, len, m_length);
 	packet->rtStop  = SCALE64(m_rtduration, (len + size), m_length);
 

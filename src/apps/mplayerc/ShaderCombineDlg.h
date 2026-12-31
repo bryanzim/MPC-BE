@@ -22,7 +22,7 @@
 #pragma once
 
 #include <afxwin.h>
-#include <ExtLib/ui/ResizableLib/ResizableDialog.h>
+#include <ExtLib/compat/ResizableLib/ResizableDialog.h>
 
 // CShaderCombineDlg dialog
 
@@ -33,9 +33,9 @@ class CShaderCombineDlg : public CCmdUIDialog
 #define SHADER11_2   (1 << 3)
 
 	const bool m_bEnableD3D11;
-	bool m_bD3D11 = false;
+	bool m_bD3D11{ false };
 
-	int m_iLastSel = -1;
+	int m_iLastSel{ -1 };
 	CComboBox m_cbDXNum;
 	CComboBox m_cbShaders;
 
@@ -45,25 +45,25 @@ class CShaderCombineDlg : public CCmdUIDialog
 	CListBox  m_cbList1;
 	CListBox  m_cbList2;
 
-	bool m_oldcheck1 = false;
-	bool m_oldcheck2 = false;
+	bool m_oldcheck1{ false };
+	bool m_oldcheck2{ false };
 	std::list<CString> m_oldlabels1;
 	std::list<CString> m_oldlabels2;
 	std::list<CString> m_oldlabels11_2;
 
 	CString m_AppSavePath;
 
-	void UpdateShaders(unsigned type);
+	void UpdateShaders(const unsigned type);
 
 public:
-	CShaderCombineDlg(CWnd* pParent, const bool bD3D11);
+	CShaderCombineDlg(CWnd* const pParent, const bool bD3D11);
 	virtual ~CShaderCombineDlg();
 
 	enum { IDD = IDD_SHADERCOMBINE_DLG };
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL OnInitDialog();
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL OnInitDialog();
 
 	DECLARE_MESSAGE_MAP()
 

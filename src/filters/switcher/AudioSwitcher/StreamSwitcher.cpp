@@ -1,4 +1,4 @@
-/*
+﻿/*
  * (C) 2003-2006 Gabest
  * (C) 2006-2025 see Authors.txt
  *
@@ -20,6 +20,9 @@
  */
 
 #include "stdafx.h"
+#include <cstring>
+#include <cstddef>
+
 #include "AudioTools/AudioHelper.h"
 #include "DSUtil/DSUtil.h"
 #include "StreamSwitcher.h"
@@ -28,37 +31,36 @@
 #define BLOCKSTREAM
 
 #define PauseGraph \
-	CComQIPtr<IMediaControl> _pMC(m_pGraph); \
-	OAFilterState _fs = -1; \
-	if(_pMC) _pMC->GetState(1000, &_fs); \
-	if(_fs == State_Running) \
-		_pMC->Pause(); \
+	CComQIPtr<IMediaControl> _pMC{m_pGraph}; \
+	OAFilterState _fs { -1 }; \
+	if (_pMC) { _pMC->GetState(1000, &_fs); } \
+	if (_fs == State_Running) { \
+		_pMC->Pause(); } \
  \
-	HRESULT _hr = E_FAIL; \
-	CComQIPtr<IMediaSeeking> _pMS((IUnknown*)(INonDelegatingUnknown*)m_pGraph); \
-	LONGLONG _rtNow = 0; \
-	if(_pMS) _hr = _pMS->GetCurrentPosition(&_rtNow); \
+	HRESULT _hr { E_FAIL }; \
+	CComQIPtr<IMediaSeeking> _pMS{reinterpret_cast<IUnknown*>(const_cast<void*>(static_cast<const void*>(reinterpret_cast<INonDelegatingUnknown*>(m_pGraph))))}; \
+	LONGLONG _rtNow { 0 }; \
+	if (_pMS) { _hr = _pMS->GetCurrentPosition(&_rtNow); } \
 
 #define ResumeGraph \
-	if(SUCCEEDED(_hr) && _pMS && _fs != State_Stopped) \
-		_hr = _pMS->SetPositions(&_rtNow, AM_SEEKING_AbsolutePositioning, nullptr, AM_SEEKING_NoPositioning); \
+	if ((SUCCEEDED(_hr)) && (_pMS) && (_fs != State_Stopped)) { \
+		_hr = _pMS->SetPositions(&_rtNow, AM_SEEKING_AbsolutePositioning, nullptr, AM_SEEKING_NoPositioning); } \
  \
-	if(_fs == State_Running && _pMS) \
-		_pMC->Run(); \
+	if ((_fs == State_Running) && (_pMS)) { \
+		_pMC->Run(); } \
 
 
 //
 // CStreamSwitcherPassThru
 //
 
-CStreamSwitcherPassThru::CStreamSwitcherPassThru(LPUNKNOWN pUnk, HRESULT* phr, CStreamSwitcherFilter* pFilter)
-	: CMediaPosition(L"CStreamSwitcherPassThru", pUnk)
-	, m_pFilter(pFilter)
+CStreamSwitcherPassThru::CStreamSwitcherPassThru(const LPUNKNOWN pUnk, [[maybe_unused]] HRESULT* const phr, CStreamSwitcherFilter* const pFilter)
+	: CMediaPosition{L"CStreamSwitcherPassThru", pUnk}
+	, m_pFilter{pFilter}
 {
 }
 
-STDMETHODIMP CStreamSwitcherPassThru::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherPassThru::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	CheckPointer(ppv, E_POINTER);
 	*ppv = nullptr;
 
@@ -68,11 +70,10 @@ STDMETHODIMP CStreamSwitcherPassThru::NonDelegatingQueryInterface(REFIID riid, v
 }
 
 template<class T>
-HRESULT GetPeer(CStreamSwitcherFilter* pFilter, T** ppT)
-{
+[[nodiscard]] HRESULT GetPeer(CStreamSwitcherFilter* const pFilter, T** const ppT) {
 	*ppT = nullptr;
 
-	CBasePin* pPin = pFilter->GetInputPin();
+	CBasePin* const pPin{ pFilter->GetInputPin() };
 	if (!pPin) {
 		return E_NOTIMPL;
 	}
@@ -82,7 +83,7 @@ HRESULT GetPeer(CStreamSwitcherFilter* pFilter, T** ppT)
 		return E_NOTIMPL;
 	}
 
-	if (CComQIPtr<T> pT = pConnected.p) {
+	if (CComQIPtr<T> pT{ pConnected.p }) {
 		*ppT = pT.Detach();
 		return S_OK;
 	}
@@ -92,42 +93,42 @@ HRESULT GetPeer(CStreamSwitcherFilter* pFilter, T** ppT)
 
 #define CallPeerSeeking(call) \
 	CComPtr<IMediaSeeking> pMS; \
-	if(FAILED(GetPeer(m_pFilter, &pMS))) return E_NOTIMPL; \
-	return pMS->##call; \
+	if (FAILED(GetPeer(m_pFilter, &pMS))) { return E_NOTIMPL; } \
+	return pMS->call; \
 
 #define CallPeer(call) \
 	CComPtr<IMediaPosition> pMP; \
-	if(FAILED(GetPeer(m_pFilter, &pMP))) return E_NOTIMPL; \
-	return pMP->##call; \
+	if (FAILED(GetPeer(m_pFilter, &pMP))) { return E_NOTIMPL; } \
+	return pMP->call; \
 
 #define CallPeerSeekingAll(call) \
-	HRESULT hr = E_NOTIMPL; \
+	HRESULT hr { E_NOTIMPL }; \
 	for (const auto& pPin : m_pFilter->m_pInputs) \
 	{ \
 		CComPtr<IPin> pConnected; \
-		if(FAILED(pPin->ConnectedTo(&pConnected))) \
-			continue; \
-		if(CComQIPtr<IMediaSeeking> pMS = pConnected.p) \
+		if (FAILED(pPin->ConnectedTo(&pConnected))) { \
+			continue; } \
+		if (CComQIPtr<IMediaSeeking> pMS{ pConnected.p }) \
 		{ \
-			HRESULT hr2 = pMS->call; \
-			if(pPin == m_pFilter->GetInputPin()) \
-				hr = hr2; \
+			HRESULT hr2 { pMS->call }; \
+			if (pPin == m_pFilter->GetInputPin()) { \
+				hr = hr2; } \
 		} \
 	} \
 	return hr; \
 
 #define CallPeerAll(call) \
-	HRESULT hr = E_NOTIMPL; \
+	HRESULT hr { E_NOTIMPL }; \
 	for (const auto& pPin : m_pFilter->m_pInputs) \
 	{ \
 		CComPtr<IPin> pConnected; \
-		if(FAILED(pPin->ConnectedTo(&pConnected))) \
-			continue; \
-		if(CComQIPtr<IMediaPosition> pMP = pConnected.p) \
+		if (FAILED(pPin->ConnectedTo(&pConnected))) { \
+			continue; } \
+		if (CComQIPtr<IMediaPosition> pMP{ pConnected.p }) \
 		{ \
-			HRESULT hr2 = pMP->call; \
-			if(pPin == m_pFilter->GetInputPin()) \
-				hr = hr2; \
+			HRESULT hr2 { pMP->call }; \
+			if (pPin == m_pFilter->GetInputPin()) { \
+				hr = hr2; } \
 		} \
 	} \
 	return hr; \
@@ -135,88 +136,71 @@ HRESULT GetPeer(CStreamSwitcherFilter* pFilter, T** ppT)
 
 // IMediaSeeking
 
-STDMETHODIMP CStreamSwitcherPassThru::GetCapabilities(DWORD* pCaps)
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherPassThru::GetCapabilities(DWORD* const pCaps){
 	CallPeerSeeking(GetCapabilities(pCaps));
 }
 
-STDMETHODIMP CStreamSwitcherPassThru::CheckCapabilities(DWORD* pCaps)
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherPassThru::CheckCapabilities(DWORD* const pCaps){
 	CallPeerSeeking(CheckCapabilities(pCaps));
 }
 
-STDMETHODIMP CStreamSwitcherPassThru::IsFormatSupported(const GUID* pFormat)
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherPassThru::IsFormatSupported(const GUID* const pFormat){
 	CallPeerSeeking(IsFormatSupported(pFormat));
 }
 
-STDMETHODIMP CStreamSwitcherPassThru::QueryPreferredFormat(GUID* pFormat)
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherPassThru::QueryPreferredFormat(GUID* const pFormat){
 	CallPeerSeeking(QueryPreferredFormat(pFormat));
 }
 
-STDMETHODIMP CStreamSwitcherPassThru::SetTimeFormat(const GUID* pFormat)
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherPassThru::SetTimeFormat(const GUID* const pFormat){
 	CallPeerSeeking(SetTimeFormat(pFormat));
 }
 
-STDMETHODIMP CStreamSwitcherPassThru::GetTimeFormat(GUID* pFormat)
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherPassThru::GetTimeFormat(GUID* const pFormat){
 	CallPeerSeeking(GetTimeFormat(pFormat));
 }
 
-STDMETHODIMP CStreamSwitcherPassThru::IsUsingTimeFormat(const GUID* pFormat)
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherPassThru::IsUsingTimeFormat(const GUID* const pFormat){
 	CallPeerSeeking(IsUsingTimeFormat(pFormat));
 }
 
-STDMETHODIMP CStreamSwitcherPassThru::ConvertTimeFormat(LONGLONG* pTarget, const GUID* pTargetFormat, LONGLONG Source, const GUID* pSourceFormat)
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherPassThru::ConvertTimeFormat(LONGLONG* const pTarget, const GUID* const pTargetFormat, const LONGLONG Source, const GUID* const pSourceFormat){
 	CallPeerSeeking(ConvertTimeFormat(pTarget, pTargetFormat, Source, pSourceFormat));
 }
 
-STDMETHODIMP CStreamSwitcherPassThru::SetPositions(LONGLONG* pCurrent, DWORD CurrentFlags, LONGLONG* pStop, DWORD StopFlags)
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherPassThru::SetPositions(LONGLONG* const pCurrent, const DWORD CurrentFlags, LONGLONG* const pStop, const DWORD StopFlags){
 	CallPeerSeekingAll(SetPositions(pCurrent, CurrentFlags, pStop, StopFlags));
 }
 
-STDMETHODIMP CStreamSwitcherPassThru::GetPositions(LONGLONG* pCurrent, LONGLONG* pStop)
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherPassThru::GetPositions(LONGLONG* const pCurrent, LONGLONG* const pStop){
 	CallPeerSeeking(GetPositions(pCurrent, pStop));
 }
 
-STDMETHODIMP CStreamSwitcherPassThru::GetCurrentPosition(LONGLONG* pCurrent)
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherPassThru::GetCurrentPosition(LONGLONG* const pCurrent){
 	CallPeerSeeking(GetCurrentPosition(pCurrent));
 }
 
-STDMETHODIMP CStreamSwitcherPassThru::GetStopPosition(LONGLONG* pStop)
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherPassThru::GetStopPosition(LONGLONG* const pStop){
 	CallPeerSeeking(GetStopPosition(pStop));
 }
 
-STDMETHODIMP CStreamSwitcherPassThru::GetDuration(LONGLONG* pDuration)
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherPassThru::GetDuration(LONGLONG* const pDuration){
 	CallPeerSeeking(GetDuration(pDuration));
 }
 
-STDMETHODIMP CStreamSwitcherPassThru::GetPreroll(LONGLONG* pllPreroll)
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherPassThru::GetPreroll(LONGLONG* const pllPreroll){
 	CallPeerSeeking(GetPreroll(pllPreroll));
 }
 
-STDMETHODIMP CStreamSwitcherPassThru::GetAvailable(LONGLONG* pEarliest, LONGLONG* pLatest)
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherPassThru::GetAvailable(LONGLONG* const pEarliest, LONGLONG* const pLatest){
 	CallPeerSeeking(GetAvailable(pEarliest, pLatest));
 }
 
-STDMETHODIMP CStreamSwitcherPassThru::GetRate(double* pdRate)
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherPassThru::GetRate(double* const pdRate){
 	CallPeerSeeking(GetRate(pdRate));
 }
 
-STDMETHODIMP CStreamSwitcherPassThru::SetRate(double dRate)
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherPassThru::SetRate(const double dRate) {
 	if (0.0 == dRate) {
 		return E_INVALIDARG;
 	}
@@ -225,61 +209,50 @@ STDMETHODIMP CStreamSwitcherPassThru::SetRate(double dRate)
 
 // IMediaPosition
 
-STDMETHODIMP CStreamSwitcherPassThru::get_Duration(REFTIME* plength)
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherPassThru::get_Duration(REFTIME* const plength){
 	CallPeer(get_Duration(plength));
 }
 
-STDMETHODIMP CStreamSwitcherPassThru::get_CurrentPosition(REFTIME* pllTime)
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherPassThru::get_CurrentPosition(REFTIME* const pllTime){
 	CallPeer(get_CurrentPosition(pllTime));
 }
 
-STDMETHODIMP CStreamSwitcherPassThru::put_CurrentPosition(REFTIME llTime)
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherPassThru::put_CurrentPosition(const REFTIME llTime) {
 	CallPeerAll(put_CurrentPosition(llTime));
 }
 
-STDMETHODIMP CStreamSwitcherPassThru::get_StopTime(REFTIME* pllTime)
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherPassThru::get_StopTime(REFTIME* const pllTime){
 	CallPeer(get_StopTime(pllTime));
 }
 
-STDMETHODIMP CStreamSwitcherPassThru::put_StopTime(REFTIME llTime)
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherPassThru::put_StopTime(const REFTIME llTime) {
 	CallPeerAll(put_StopTime(llTime));
 }
 
-STDMETHODIMP CStreamSwitcherPassThru::get_PrerollTime(REFTIME * pllTime)
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherPassThru::get_PrerollTime(REFTIME * const pllTime){
 	CallPeer(get_PrerollTime(pllTime));
 }
 
-STDMETHODIMP CStreamSwitcherPassThru::put_PrerollTime(REFTIME llTime)
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherPassThru::put_PrerollTime(const REFTIME llTime) {
 	CallPeerAll(put_PrerollTime(llTime));
 }
 
-STDMETHODIMP CStreamSwitcherPassThru::get_Rate(double* pdRate)
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherPassThru::get_Rate(double* const pdRate){
 	CallPeer(get_Rate(pdRate));
 }
 
-STDMETHODIMP CStreamSwitcherPassThru::put_Rate(double dRate)
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherPassThru::put_Rate(const double dRate) {
 	if (0.0 == dRate) {
 		return E_INVALIDARG;
 	}
 	CallPeerAll(put_Rate(dRate));
 }
 
-STDMETHODIMP CStreamSwitcherPassThru::CanSeekForward(LONG* pCanSeekForward)
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherPassThru::CanSeekForward(LONG* const pCanSeekForward){
 	CallPeer(CanSeekForward(pCanSeekForward));
 }
 
-STDMETHODIMP CStreamSwitcherPassThru::CanSeekBackward(LONG* pCanSeekBackward)
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherPassThru::CanSeekBackward(LONG* const pCanSeekBackward){
 	CallPeer(CanSeekBackward(pCanSeekBackward));
 }
 
@@ -287,10 +260,10 @@ STDMETHODIMP CStreamSwitcherPassThru::CanSeekBackward(LONG* pCanSeekBackward)
 // CStreamSwitcherAllocator
 //
 
-CStreamSwitcherAllocator::CStreamSwitcherAllocator(CStreamSwitcherInputPin* pPin, HRESULT* phr)
-	: CMemAllocator(L"CStreamSwitcherAllocator", nullptr, phr)
-	, m_pPin(pPin)
-	, m_fMediaTypeChanged(false)
+CStreamSwitcherAllocator::CStreamSwitcherAllocator(CStreamSwitcherInputPin* const pPin, HRESULT* const phr)
+	: CMemAllocator{L"CStreamSwitcherAllocator", nullptr, phr}
+	, m_pPin{pPin}
+	, m_fMediaTypeChanged{false}
 {
 	ASSERT(phr);
 	ASSERT(pPin);
@@ -313,24 +286,23 @@ STDMETHODIMP_(ULONG) CStreamSwitcherAllocator::NonDelegatingRelease()
 	return m_pPin->m_pFilter->Release();
 }
 
-STDMETHODIMP CStreamSwitcherAllocator::GetBuffer(
-	IMediaSample** ppBuffer,
-	REFERENCE_TIME* pStartTime, REFERENCE_TIME* pEndTime,
-	DWORD dwFlags)
-{
-	HRESULT hr = VFW_E_NOT_COMMITTED;
+[[nodiscard]] STDMETHODIMP CStreamSwitcherAllocator::GetBuffer(
+	IMediaSample** const ppBuffer,
+	REFERENCE_TIME* const pStartTime, REFERENCE_TIME* const pEndTime,
+	const DWORD dwFlags){
+	HRESULT hr{ static_cast<HRESULT>(VFW_E_NOT_COMMITTED) };
 
 	if (!m_bCommitted) {
 		return hr;
 	}
 
 	if (m_fMediaTypeChanged) {
-		if (!m_pPin || !m_pPin->m_pFilter) {
+		if (!m_pPin || (!m_pPin->m_pFilter)) {
 			return hr;
 		}
 
-		CStreamSwitcherOutputPin* pOut = (static_cast<CStreamSwitcherFilter*>(m_pPin->m_pFilter))->GetOutputPin();
-		if (!pOut || !pOut->CurrentAllocator()) {
+		CStreamSwitcherOutputPin* const pOut{ (static_cast<CStreamSwitcherFilter*>(m_pPin->m_pFilter))->GetOutputPin() };
+		if (!pOut || (!pOut->CurrentAllocator())) {
 			return hr;
 		}
 
@@ -342,7 +314,7 @@ STDMETHODIMP CStreamSwitcherAllocator::GetBuffer(
 			return hr;
 		}
 
-		if (!m_bCommitted || Properties.cbBuffer < Actual.cbBuffer) {
+		if (!m_bCommitted || (Properties.cbBuffer < Actual.cbBuffer)) {
 			Properties.cbBuffer = Actual.cbBuffer;
 			if (FAILED(Decommit())) {
 				return hr;
@@ -370,8 +342,7 @@ STDMETHODIMP CStreamSwitcherAllocator::GetBuffer(
 	return hr;
 }
 
-void CStreamSwitcherAllocator::NotifyMediaType(const CMediaType& mt)
-{
+void CStreamSwitcherAllocator::NotifyMediaType(const CMediaType& mt) {
 	CopyMediaType(&m_mt, &mt);
 	m_fMediaTypeChanged = true;
 }
@@ -380,16 +351,16 @@ void CStreamSwitcherAllocator::NotifyMediaType(const CMediaType& mt)
 // CStreamSwitcherInputPin
 //
 
-CStreamSwitcherInputPin::CStreamSwitcherInputPin(CStreamSwitcherFilter* pFilter, HRESULT* phr, LPCWSTR pName)
-	: CBaseInputPin(L"CStreamSwitcherInputPin", pFilter, &pFilter->m_csState, phr, pName)
-	, m_Allocator(this, phr)
-	, m_bSampleSkipped(FALSE)
-	, m_bQualityChanged(FALSE)
-	, m_bUsingOwnAllocator(FALSE)
-	, m_evBlock(TRUE)
-	, m_bCanBlock(false)
-	, m_hNotifyEvent(nullptr)
-	, m_pSSF(static_cast<CStreamSwitcherFilter*>(m_pFilter))
+CStreamSwitcherInputPin::CStreamSwitcherInputPin(CStreamSwitcherFilter* const pFilter, HRESULT* const phr, const LPCWSTR pName)
+	: CBaseInputPin{L"CStreamSwitcherInputPin", pFilter, &pFilter->m_csState, phr, pName}
+	, m_Allocator{this, phr}
+	, m_bSampleSkipped{FALSE}
+	, m_bQualityChanged{FALSE}
+	, m_bUsingOwnAllocator{FALSE}
+	, m_evBlock{TRUE}
+	, m_bCanBlock{false}
+	, m_hNotifyEvent{nullptr}
+	, m_pSSF{static_cast<CStreamSwitcherFilter*>(m_pFilter)}
 {
 	m_bCanReconnectWhenActive = true;
 }
@@ -397,37 +368,32 @@ CStreamSwitcherInputPin::CStreamSwitcherInputPin(CStreamSwitcherFilter* pFilter,
 class __declspec(uuid("138130AF-A79B-45D5-B4AA-87697457BA87"))
 		NeroAudioDecoder {};
 
-STDMETHODIMP CStreamSwitcherInputPin::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherInputPin::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	return
 		QI(IStreamSwitcherInputPin)
-		IsConnected() && GetCLSID(GetFilterFromPin(GetConnected())) == __uuidof(NeroAudioDecoder) && QI(IPinConnection)
+		IsConnected() && (GetCLSID(GetFilterFromPin(GetConnected())) == __uuidof(NeroAudioDecoder)) && QI(IPinConnection)
 		__super::NonDelegatingQueryInterface(riid, ppv);
 }
 
 // IPinConnection
 
-STDMETHODIMP CStreamSwitcherInputPin::DynamicQueryAccept(const AM_MEDIA_TYPE* pmt)
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherInputPin::DynamicQueryAccept(const AM_MEDIA_TYPE* const pmt){
 	return QueryAccept(pmt);
 }
 
-STDMETHODIMP CStreamSwitcherInputPin::NotifyEndOfStream(HANDLE hNotifyEvent)
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherInputPin::NotifyEndOfStream(const HANDLE hNotifyEvent) {
 	if (m_hNotifyEvent) {
-		SetEvent(m_hNotifyEvent);
+		::SetEvent(m_hNotifyEvent);
 	}
 	m_hNotifyEvent = hNotifyEvent;
 	return S_OK;
 }
 
-STDMETHODIMP CStreamSwitcherInputPin::IsEndPin()
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherInputPin::IsEndPin() {
 	return S_OK;
 }
 
-STDMETHODIMP CStreamSwitcherInputPin::DynamicDisconnect()
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherInputPin::DynamicDisconnect() {
 	CAutoLock cAutoLock(&m_csReceive);
 	Disconnect();
 	return S_OK;
@@ -443,16 +409,15 @@ STDMETHODIMP_(bool) CStreamSwitcherInputPin::IsActive()
 
 //
 
-HRESULT CStreamSwitcherInputPin::QueryAcceptDownstream(const AM_MEDIA_TYPE* pmt)
-{
-	HRESULT hr = S_OK;
+[[nodiscard]] HRESULT CStreamSwitcherInputPin::QueryAcceptDownstream(const AM_MEDIA_TYPE* const pmt) {
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
-	CStreamSwitcherOutputPin* pOut = m_pSSF->GetOutputPin();
-	if (pOut && pOut->IsConnected()) {
+	CStreamSwitcherOutputPin* const pOut{ m_pSSF->GetOutputPin() };
+	if (pOut && (pOut->IsConnected())) {
 		CMediaType tmp(*pmt);
 		(static_cast<CStreamSwitcherFilter*>(m_pFilter))->TransformMediaType(tmp);
 
-		if (CComPtr<IPinConnection> pPC = pOut->CurrentPinConnection()) {
+		if (CComPtr<IPinConnection> pPC{ pOut->CurrentPinConnection() }) {
 			hr = pPC->DynamicQueryAccept(&tmp);
 			if (hr == S_OK) {
 				return S_OK;
@@ -465,8 +430,7 @@ HRESULT CStreamSwitcherInputPin::QueryAcceptDownstream(const AM_MEDIA_TYPE* pmt)
 	return hr;
 }
 
-void CStreamSwitcherInputPin::Block(const bool bBlock)
-{
+void CStreamSwitcherInputPin::Block(const bool bBlock) {
 	if (bBlock) {
 		m_evBlock.Reset();
 	}
@@ -475,25 +439,24 @@ void CStreamSwitcherInputPin::Block(const bool bBlock)
 	}
 }
 
-HRESULT CStreamSwitcherInputPin::InitializeOutputSample(IMediaSample* pInSample, IMediaSample** ppOutSample)
-{
+[[nodiscard]] HRESULT CStreamSwitcherInputPin::InitializeOutputSample(IMediaSample* const pInSample, IMediaSample** const ppOutSample){
 	CheckPointer(ppOutSample, E_POINTER);
 
-	CStreamSwitcherOutputPin* pOut = m_pSSF->GetOutputPin();
+	CStreamSwitcherOutputPin* const pOut{ m_pSSF->GetOutputPin() };
 	ASSERT(pOut->GetConnected());
 
 	CComPtr<IMediaSample> pOutSample;
 
-	DWORD dwFlags = m_bSampleSkipped ? AM_GBF_PREVFRAMESKIPPED : 0;
+	DWORD dwFlags{ static_cast<DWORD>(m_bSampleSkipped ? AM_GBF_PREVFRAMESKIPPED : 0) };
 
 	if (!(m_SampleProps.dwSampleFlags & AM_SAMPLE_SPLICEPOINT)) {
 		dwFlags |= AM_GBF_NOTASYNCPOINT;
 	}
 
-	HRESULT hr = pOut->GetDeliveryBuffer(&pOutSample
+	HRESULT hr { pOut->GetDeliveryBuffer(&pOutSample
 										 , m_SampleProps.dwSampleFlags & AM_SAMPLE_TIMEVALID ? &m_SampleProps.tStart : nullptr
 										 , m_SampleProps.dwSampleFlags & AM_SAMPLE_STOPVALID ? &m_SampleProps.tStop : nullptr
-										 , dwFlags);
+										 , dwFlags)};
 
 	if (FAILED(hr)) {
 		return hr;
@@ -503,9 +466,9 @@ HRESULT CStreamSwitcherInputPin::InitializeOutputSample(IMediaSample* pInSample,
 		return E_FAIL;
 	}
 
-	if (CComQIPtr<IMediaSample2> pOutSample2 = pOutSample.p) {
+	if (CComQIPtr<IMediaSample2> pOutSample2{ pOutSample.p }) {
 		AM_SAMPLE2_PROPERTIES OutProps;
-		EXECUTE_ASSERT(SUCCEEDED(pOutSample2->GetProperties(FIELD_OFFSET(AM_SAMPLE2_PROPERTIES, tStart), (PBYTE)&OutProps)));
+		EXECUTE_ASSERT(SUCCEEDED(pOutSample2->GetProperties(FIELD_OFFSET(AM_SAMPLE2_PROPERTIES, tStart), reinterpret_cast<PBYTE>(const_cast<void*>(static_cast<const void*>(&OutProps))))));
 		OutProps.dwTypeSpecificFlags = m_SampleProps.dwTypeSpecificFlags;
 		OutProps.dwSampleFlags =
 			(OutProps.dwSampleFlags & AM_SAMPLE_TYPECHANGED) |
@@ -515,7 +478,7 @@ HRESULT CStreamSwitcherInputPin::InitializeOutputSample(IMediaSample* pInSample,
 		OutProps.tStop  = m_SampleProps.tStop;
 		OutProps.cbData = FIELD_OFFSET(AM_SAMPLE2_PROPERTIES, dwStreamId);
 
-		hr = pOutSample2->SetProperties(FIELD_OFFSET(AM_SAMPLE2_PROPERTIES, dwStreamId), (PBYTE)&OutProps);
+		hr = pOutSample2->SetProperties(FIELD_OFFSET(AM_SAMPLE2_PROPERTIES, dwStreamId), reinterpret_cast<PBYTE>(const_cast<void*>(static_cast<const void*>(&OutProps))));
 		if (m_SampleProps.dwSampleFlags & AM_SAMPLE_DATADISCONTINUITY) {
 			m_bSampleSkipped = FALSE;
 		}
@@ -548,23 +511,20 @@ HRESULT CStreamSwitcherInputPin::InitializeOutputSample(IMediaSample* pInSample,
 
 // pure virtual
 
-HRESULT CStreamSwitcherInputPin::CheckMediaType(const CMediaType* pmt)
-{
+[[nodiscard]] HRESULT CStreamSwitcherInputPin::CheckMediaType(const CMediaType* const pmt){
 	return m_pSSF->CheckMediaType(pmt);
 }
 
 // virtual
 
-HRESULT CStreamSwitcherInputPin::CheckConnect(IPin* pPin)
-{
-	return (IPin*)m_pSSF->GetOutputPin() == pPin
+[[nodiscard]] HRESULT CStreamSwitcherInputPin::CheckConnect(IPin* const pPin){
+	return reinterpret_cast<IPin*>(const_cast<void*>(static_cast<const void*>(m_pSSF->GetOutputPin()))) == pPin
 		   ? E_FAIL
 		   : __super::CheckConnect(pPin);
 }
 
-HRESULT CStreamSwitcherInputPin::CompleteConnect(IPin* pReceivePin)
-{
-	HRESULT hr = __super::CompleteConnect(pReceivePin);
+[[nodiscard]] HRESULT CStreamSwitcherInputPin::CompleteConnect(IPin* const pReceivePin){
+	HRESULT hr{ static_cast<HRESULT>(__super::CompleteConnect(pReceivePin)) };
 	if (FAILED(hr)) {
 		return hr;
 	}
@@ -572,14 +532,14 @@ HRESULT CStreamSwitcherInputPin::CompleteConnect(IPin* pReceivePin)
 	m_pSSF->CompleteConnect(PINDIR_INPUT, this, pReceivePin);
 
 	m_bCanBlock = false;
-	bool bForkedSomewhere = false;
+	bool bForkedSomewhere{ false };
 
 	CStringW fileName;
 	CStringW pinName;
 	CStringW trackName;
 
-	IPin* pPin = (IPin*)this;
-	IBaseFilter* pBF = (IBaseFilter*)m_pFilter;
+	IPin* pPin{ reinterpret_cast<IPin*>(const_cast<void*>(static_cast<const void*>(this))) };
+	IBaseFilter* pBF{ reinterpret_cast<IBaseFilter*>(const_cast<void*>(static_cast<const void*>(m_pFilter))) };
 
 	pPin = GetUpStreamPin(pBF, pPin);
 	if (pPin) {
@@ -590,46 +550,46 @@ HRESULT CStreamSwitcherInputPin::CompleteConnect(IPin* pReceivePin)
 			pinName = GetPinName(pPin);
 		}
 
-		DWORD cStreams = 0;
-		if (CComQIPtr<IAMStreamSelect> pSSF = pBF) {
+		DWORD cStreams{ 0U };
+		if (CComQIPtr<IAMStreamSelect> pSSF{ pBF }) {
 			hr = pSSF->Count(&cStreams);
 			if (SUCCEEDED(hr)) {
-				for (long i = 0; i < (long)cStreams; i++) {
-					WCHAR* pszName = nullptr;
-					AM_MEDIA_TYPE* pmt = nullptr;
+				for (long i{ 0 }; i < static_cast<long>(cStreams); ++i) {
+					WCHAR* pszName{ nullptr };
+					AM_MEDIA_TYPE* pmt{ nullptr };
 					hr = pSSF->Info(i, &pmt, nullptr, nullptr, nullptr, &pszName, nullptr, nullptr);
-					if (SUCCEEDED(hr) && pmt && pmt->majortype == MEDIATYPE_Audio) {
+					if (SUCCEEDED(hr) && pmt && (pmt->majortype == MEDIATYPE_Audio)) {
 						trackName = pszName;
 						m_pISSF = pSSF;
 						DeleteMediaType(pmt);
 						if (pszName) {
-							CoTaskMemFree(pszName);
+							::CoTaskMemFree(pszName);
 						}
 						break;
 					}
 					DeleteMediaType(pmt);
 					if (pszName) {
-						CoTaskMemFree(pszName);
+						::CoTaskMemFree(pszName);
 					}
 				}
 			}
 		}
 
-		CLSID clsid = GetCLSID(pBF);
+		const CLSID clsid{ GetCLSID(pBF) };
 		if (clsid == CLSID_AviSplitter) {
 			m_bCanBlock = true;
 		}
 
 		int nIn, nOut, nInC, nOutC;
 		CountPins(pBF, nIn, nOut, nInC, nOutC);
-		bForkedSomewhere = bForkedSomewhere || nIn > 1 || nOut > 1;
+		bForkedSomewhere = bForkedSomewhere || (nIn > 1) || (nOut > 1);
 
-		if (CComQIPtr<IFileSourceFilter> pFSF = pBF) {
-			WCHAR* pszName = nullptr;
+		if (CComQIPtr<IFileSourceFilter> pFSF{ pBF }) {
+			WCHAR* pszName{ nullptr };
 			AM_MEDIA_TYPE mt;
-			if (SUCCEEDED(pFSF->GetCurFile(&pszName, &mt)) && pszName) {
+			if ((SUCCEEDED(pFSF->GetCurFile(&pszName, &mt))) && pszName) {
 				fileName = pszName;
-				CoTaskMemFree(pszName);
+				::CoTaskMemFree(pszName);
 
 				if (::PathIsURLW(fileName)) {
 					pinName = GetPinName(pPin);
@@ -657,9 +617,9 @@ HRESULT CStreamSwitcherInputPin::CompleteConnect(IPin* pReceivePin)
 				if (m_pName) {
 					delete[] m_pName;
 				}
-				const size_t len = fileName.GetLength() + 1;
+				const std::size_t len{ static_cast<std::size_t>(fileName.GetLength() + 1) };
 				m_pName = DNew WCHAR[len];
-				wcscpy_s(m_pName, len, fileName);
+				::wcscpy_s(m_pName, len, fileName);
 
 				if (cStreams == 1) { // Simple external track, no need to use the info from IAMStreamSelect
 					m_pISSF.Release();
@@ -686,15 +646,13 @@ HRESULT CStreamSwitcherInputPin::CompleteConnect(IPin* pReceivePin)
 	return S_OK;
 }
 
-HRESULT CStreamSwitcherInputPin::Active()
-{
+[[nodiscard]] HRESULT CStreamSwitcherInputPin::Active() {
 	Block(!IsActive());
 
 	return __super::Active();
 }
 
-HRESULT CStreamSwitcherInputPin::Inactive()
-{
+[[nodiscard]] HRESULT CStreamSwitcherInputPin::Inactive() {
 	Block(false);
 
 	return __super::Inactive();
@@ -702,9 +660,8 @@ HRESULT CStreamSwitcherInputPin::Inactive()
 
 // IPin
 
-STDMETHODIMP CStreamSwitcherInputPin::QueryAccept(const AM_MEDIA_TYPE* pmt)
-{
-	HRESULT hr = __super::QueryAccept(pmt);
+[[nodiscard]] STDMETHODIMP CStreamSwitcherInputPin::QueryAccept(const AM_MEDIA_TYPE* const pmt){
+	const HRESULT hr{ static_cast<HRESULT>(__super::QueryAccept(pmt)) };
 	if (S_OK != hr) {
 		return hr;
 	}
@@ -712,8 +669,7 @@ STDMETHODIMP CStreamSwitcherInputPin::QueryAccept(const AM_MEDIA_TYPE* pmt)
 	return QueryAcceptDownstream(pmt);
 }
 
-STDMETHODIMP CStreamSwitcherInputPin::ReceiveConnection(IPin* pConnector, const AM_MEDIA_TYPE* pmt)
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherInputPin::ReceiveConnection(IPin* const pConnector, const AM_MEDIA_TYPE* const pmt){
 	// FIXME: this locked up once
 	// CAutoLock cAutoLock(&((CStreamSwitcherFilter*)m_pFilter)->m_csReceive);
 
@@ -722,7 +678,7 @@ STDMETHODIMP CStreamSwitcherInputPin::ReceiveConnection(IPin* pConnector, const 
 		return VFW_E_TYPE_NOT_ACCEPTED;
 	}
 
-	if (m_Connected && m_Connected != pConnector) {
+	if (m_Connected && (m_Connected != pConnector)) {
 		return VFW_E_ALREADY_CONNECTED;
 	}
 
@@ -733,8 +689,7 @@ STDMETHODIMP CStreamSwitcherInputPin::ReceiveConnection(IPin* pConnector, const 
 	return SUCCEEDED(__super::ReceiveConnection(pConnector, pmt)) ? S_OK : E_FAIL;
 }
 
-STDMETHODIMP CStreamSwitcherInputPin::GetAllocator(IMemAllocator** ppAllocator)
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherInputPin::GetAllocator(IMemAllocator** const ppAllocator){
 	CheckPointer(ppAllocator, E_POINTER);
 
 	if (m_pAllocator == nullptr) {
@@ -746,24 +701,22 @@ STDMETHODIMP CStreamSwitcherInputPin::GetAllocator(IMemAllocator** ppAllocator)
 	return NOERROR;
 }
 
-STDMETHODIMP CStreamSwitcherInputPin::NotifyAllocator(IMemAllocator* pAllocator, BOOL bReadOnly)
-{
-	HRESULT hr = __super::NotifyAllocator(pAllocator, bReadOnly);
+[[nodiscard]] STDMETHODIMP CStreamSwitcherInputPin::NotifyAllocator(IMemAllocator* const pAllocator, const BOOL bReadOnly){
+	const HRESULT hr{ static_cast<HRESULT>(__super::NotifyAllocator(pAllocator, bReadOnly)) };
 	if (FAILED(hr)) {
 		return hr;
 	}
 
-	m_bUsingOwnAllocator = (pAllocator == (IMemAllocator*)&m_Allocator);
+	m_bUsingOwnAllocator = (pAllocator == reinterpret_cast<IMemAllocator*>(const_cast<void*>(static_cast<const void*>(&m_Allocator))));
 
 	return S_OK;
 }
 
-STDMETHODIMP CStreamSwitcherInputPin::BeginFlush()
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherInputPin::BeginFlush() {
 	CAutoLock cAutoLock(&m_pSSF->m_csState);
 
-	CStreamSwitcherOutputPin* pOut = m_pSSF->GetOutputPin();
-	if (!IsConnected() || !pOut || !pOut->IsConnected()) {
+	CStreamSwitcherOutputPin* const pOut{ m_pSSF->GetOutputPin() };
+	if (!IsConnected() || !pOut || (!pOut->IsConnected())) {
 		return VFW_E_NOT_CONNECTED;
 	}
 
@@ -780,12 +733,11 @@ STDMETHODIMP CStreamSwitcherInputPin::BeginFlush()
 	}
 }
 
-STDMETHODIMP CStreamSwitcherInputPin::EndFlush()
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherInputPin::EndFlush() {
 	CAutoLock cAutoLock(&m_pSSF->m_csState);
 
-	CStreamSwitcherOutputPin* pOut = m_pSSF->GetOutputPin();
-	if (!IsConnected() || !pOut || !pOut->IsConnected()) {
+	CStreamSwitcherOutputPin* const pOut{ m_pSSF->GetOutputPin() };
+	if (!IsConnected() || !pOut || (!pOut->IsConnected())) {
 		return VFW_E_NOT_CONNECTED;
 	}
 
@@ -802,17 +754,16 @@ STDMETHODIMP CStreamSwitcherInputPin::EndFlush()
 	}
 }
 
-STDMETHODIMP CStreamSwitcherInputPin::EndOfStream()
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherInputPin::EndOfStream() {
 	CAutoLock cAutoLock(&m_csReceive);
 
-	CStreamSwitcherOutputPin* pOut = m_pSSF->GetOutputPin();
-	if (!IsConnected() || !pOut || !pOut->IsConnected()) {
+	CStreamSwitcherOutputPin* const pOut{ m_pSSF->GetOutputPin() };
+	if (!IsConnected() || !pOut || (!pOut->IsConnected())) {
 		return VFW_E_NOT_CONNECTED;
 	}
 
 	if (m_hNotifyEvent) {
-		SetEvent(m_hNotifyEvent), m_hNotifyEvent = nullptr;
+		::SetEvent(m_hNotifyEvent), m_hNotifyEvent = nullptr;
 		return S_OK;
 	}
 
@@ -820,12 +771,11 @@ STDMETHODIMP CStreamSwitcherInputPin::EndOfStream()
 }
 
 // IMemInputPin
-STDMETHODIMP CStreamSwitcherInputPin::Receive(IMediaSample* pSample)
-{
-	bool bFormatChanged = m_pSSF->m_bInputPinChanged || m_pSSF->m_bOutputFormatChanged;
+[[nodiscard]] STDMETHODIMP CStreamSwitcherInputPin::Receive(IMediaSample* const pSample){
+	bool bFormatChanged{ static_cast<bool>(m_pSSF->m_bInputPinChanged || m_pSSF->m_bOutputFormatChanged) };
 
-	AM_MEDIA_TYPE* pmt = nullptr;
-	if (SUCCEEDED(pSample->GetMediaType(&pmt)) && pmt) {
+	AM_MEDIA_TYPE* pmt{ nullptr };
+	if ((SUCCEEDED(pSample->GetMediaType(&pmt))) && pmt) {
 		const CMediaType mt(*pmt);
 		DeleteMediaType(pmt), pmt = nullptr;
 		bFormatChanged |= !!(mt != m_mt);
@@ -855,10 +805,10 @@ STDMETHODIMP CStreamSwitcherInputPin::Receive(IMediaSample* pSample)
 
 	CAutoLock cAutoLock(&m_csReceive);
 
-	CStreamSwitcherOutputPin* pOut = m_pSSF->GetOutputPin();
+	CStreamSwitcherOutputPin* pOut{ m_pSSF->GetOutputPin() };
 	ASSERT(pOut->GetConnected());
 
-	HRESULT hr = __super::Receive(pSample);
+	HRESULT hr{ static_cast<HRESULT>(__super::Receive(pSample)) };
 	if (S_OK != hr) {
 		return hr;
 	}
@@ -871,15 +821,15 @@ STDMETHODIMP CStreamSwitcherInputPin::Receive(IMediaSample* pSample)
 	hr = m_pAllocator->GetProperties(&props);
 	hr = pOut->CurrentAllocator()->GetProperties(&actual);
 
-	long cbBuffer = pSample->GetActualDataLength();
+	long cbBuffer{ static_cast<long>(pSample->GetActualDataLength()) };
 
 	if (bFormatChanged) {
 		pOut->SetMediaType(&m_mt);
 
-		CMediaType& out_mt = pOut->CurrentMediaType();
+		CMediaType& out_mt{ pOut->CurrentMediaType() };
 		if (*out_mt.FormatType() == FORMAT_WaveFormatEx) {
-			WAVEFORMATEX* wfe = (WAVEFORMATEX*)m_mt.Format();
-			WAVEFORMATEX* out_wfe = (WAVEFORMATEX*)out_mt.Format();
+			WAVEFORMATEX* const wfe{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(m_mt.Format()))) };
+			WAVEFORMATEX* const out_wfe{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(out_mt.Format()))) };
 
 			cbBuffer *= out_wfe->nChannels * out_wfe->wBitsPerSample;
 			cbBuffer /= wfe->nChannels * wfe->wBitsPerSample;
@@ -889,7 +839,7 @@ STDMETHODIMP CStreamSwitcherInputPin::Receive(IMediaSample* pSample)
 		m_pSSF->m_bOutputFormatChanged = false;
 	}
 
-	if (bFormatChanged || cbBuffer > actual.cbBuffer) {
+	if (bFormatChanged || (cbBuffer > actual.cbBuffer)) {
 		DLog(L"CStreamSwitcherInputPin::Receive(): %s", bFormatChanged ? L"input or output media type changed" : L"cbBuffer > actual.cbBuffer");
 
 		m_SampleProps.dwSampleFlags |= AM_SAMPLE_TYPECHANGED/* | AM_SAMPLE_DATADISCONTINUITY | AM_SAMPLE_TIMEDISCONTINUITY*/;
@@ -906,17 +856,17 @@ STDMETHODIMP CStreamSwitcherInputPin::Receive(IMediaSample* pSample)
 		}
 		*/
 
-		if (props.cBuffers < 8 && m_mt.majortype == MEDIATYPE_Audio) {
+		if ((props.cBuffers < 8) && (m_mt.majortype == MEDIATYPE_Audio)) {
 			props.cBuffers = 8;
 		}
 
 		//props.cbBuffer = cbBuffer * 3 / 2;
 		props.cbBuffer = cbBuffer * 2;
 
-		if (actual.cbAlign != props.cbAlign
-				|| actual.cbPrefix != props.cbPrefix
-				|| actual.cBuffers < props.cBuffers
-				|| actual.cbBuffer < props.cbBuffer) {
+		if ((actual.cbAlign != props.cbAlign)
+				|| (actual.cbPrefix != props.cbPrefix)
+				|| (actual.cBuffers < props.cBuffers)
+				|| (actual.cbBuffer < props.cbBuffer)) {
 			hr = pOut->DeliverBeginFlush();
 			hr = pOut->DeliverEndFlush();
 			hr = pOut->CurrentAllocator()->Decommit();
@@ -931,7 +881,7 @@ STDMETHODIMP CStreamSwitcherInputPin::Receive(IMediaSample* pSample)
 	}
 
 	pmt = nullptr;
-	if (bFormatChanged || S_OK == pOutSample->GetMediaType(&pmt)) {
+	if (bFormatChanged || (S_OK == pOutSample->GetMediaType(&pmt))) {
 		pOutSample->SetMediaType(&pOut->CurrentMediaType());
 		DLog(L"CStreamSwitcherInputPin::Receive(): output media type changed");
 	}
@@ -940,7 +890,7 @@ STDMETHODIMP CStreamSwitcherInputPin::Receive(IMediaSample* pSample)
 	hr = m_pSSF->Transform(pSample, pOutSample);
 
 	if (S_OK == hr) {
-		if (pSample->GetActualDataLength() > 0 && pOutSample->GetActualDataLength() == 0) {
+		if ((pSample->GetActualDataLength() > 0) && (pOutSample->GetActualDataLength() == 0)) {
 			return S_OK;
 		}
 
@@ -962,20 +912,19 @@ STDMETHODIMP CStreamSwitcherInputPin::Receive(IMediaSample* pSample)
 	return hr;
 }
 
-STDMETHODIMP CStreamSwitcherInputPin::NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate)
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherInputPin::NewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate) {
 	if (!IsConnected()) {
 		return S_OK;
 	}
 
 	CAutoLock cAutoLock(&m_csReceive);
 
-	CStreamSwitcherOutputPin* pOut = m_pSSF->GetOutputPin();
-	if (!pOut || !pOut->IsConnected()) {
+	CStreamSwitcherOutputPin* const pOut{ m_pSSF->GetOutputPin() };
+	if (!pOut || (!pOut->IsConnected())) {
 		return VFW_E_NOT_CONNECTED;
 	}
 
-	HRESULT hr = m_pSSF->DeliverNewSegment(tStart, tStop, dRate);
+	const HRESULT hr{ static_cast<HRESULT>(m_pSSF->DeliverNewSegment(tStart, tStop, dRate)) };
 	/*
 	if (hr == S_OK) {
 		const CLSID clsid = GetCLSID(pOut->GetConnected());
@@ -987,7 +936,7 @@ STDMETHODIMP CStreamSwitcherInputPin::NewSegment(REFERENCE_TIME tStart, REFERENC
 				CComPtr<IMediaSample> pOutSample;
 				if (SUCCEEDED(InitializeOutputSample(nullptr, &pOutSample))
 						&& SUCCEEDED(pOutSample->SetActualDataLength(0))) {
-					REFERENCE_TIME rtStart = 0, rtStop = 0;
+					REFERENCE_TIME rtStart{ 0 }, rtStop{ 0 };
 					pOutSample->SetTime(&rtStart, &rtStop);
 
 					pOut->Deliver(pOutSample);
@@ -1004,24 +953,22 @@ STDMETHODIMP CStreamSwitcherInputPin::NewSegment(REFERENCE_TIME tStart, REFERENC
 // CStreamSwitcherOutputPin
 //
 
-CStreamSwitcherOutputPin::CStreamSwitcherOutputPin(CStreamSwitcherFilter* pFilter, HRESULT* phr)
-	: CBaseOutputPin(L"CStreamSwitcherOutputPin", pFilter, &pFilter->m_csState, phr, L"Out")
-	, m_pSSF(static_cast<CStreamSwitcherFilter*>(m_pFilter))
+CStreamSwitcherOutputPin::CStreamSwitcherOutputPin(CStreamSwitcherFilter* const pFilter, HRESULT* const phr)
+	: CBaseOutputPin{L"CStreamSwitcherOutputPin", pFilter, &pFilter->m_csState, phr, L"Out"}
+	, m_pSSF{static_cast<CStreamSwitcherFilter*>(m_pFilter)}
 {
 	//m_bCanReconnectWhenActive = true;
 }
 
-STDMETHODIMP CStreamSwitcherOutputPin::NonDelegatingQueryInterface(REFIID riid, void **ppv)
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherOutputPin::NonDelegatingQueryInterface(REFIID riid, void ** const ppv){
 	CheckPointer(ppv,E_POINTER);
 	ValidateReadWritePtr(ppv, sizeof(PVOID));
 	*ppv = nullptr;
 
-	if (riid == IID_IMediaPosition || riid == IID_IMediaSeeking) {
+	if ((riid == IID_IMediaPosition) || (riid == IID_IMediaSeeking)) {
 		if (m_pStreamSwitcherPassThru == nullptr) {
-			HRESULT hr = S_OK;
-			m_pStreamSwitcherPassThru = (IUnknown*)(INonDelegatingUnknown*)
-										DNew CStreamSwitcherPassThru(GetOwner(), &hr, static_cast<CStreamSwitcherFilter*>(m_pFilter));
+			HRESULT hr{ static_cast<HRESULT>(S_OK) };
+			m_pStreamSwitcherPassThru = reinterpret_cast<IUnknown*>(const_cast<void*>(static_cast<const void*>(reinterpret_cast<INonDelegatingUnknown*>(const_cast<void*>(static_cast<const void*>(DNew CStreamSwitcherPassThru(GetOwner(), &hr, static_cast<CStreamSwitcherFilter*>(m_pFilter))))))));
 
 			if (!m_pStreamSwitcherPassThru) {
 				return E_OUTOFMEMORY;
@@ -1042,14 +989,13 @@ STDMETHODIMP CStreamSwitcherOutputPin::NonDelegatingQueryInterface(REFIID riid, 
 	return CBaseOutputPin::NonDelegatingQueryInterface(riid, ppv);
 }
 
-HRESULT CStreamSwitcherOutputPin::QueryAcceptUpstream(const AM_MEDIA_TYPE* pmt)
-{
-	HRESULT hr = S_FALSE;
+[[nodiscard]] HRESULT CStreamSwitcherOutputPin::QueryAcceptUpstream(const AM_MEDIA_TYPE* const pmt){
+	HRESULT hr{ static_cast<HRESULT>(S_FALSE) };
 
-	CStreamSwitcherInputPin* pIn = m_pSSF->GetInputPin();
+	CStreamSwitcherInputPin* const pIn{ m_pSSF->GetInputPin() };
 
-	if (pIn && pIn->IsConnected() && (pIn->IsUsingOwnAllocator() || pIn->CurrentMediaType() == *pmt)) {
-		if (CComQIPtr<IPin> pPinTo = pIn->GetConnected()) {
+	if (pIn && (pIn->IsConnected()) && (pIn->IsUsingOwnAllocator() || (pIn->CurrentMediaType() == *pmt))) {
+		if (CComQIPtr<IPin> pPinTo{ pIn->GetConnected() }) {
 			if (S_OK != (hr = pPinTo->QueryAccept(pmt))) {
 				return VFW_E_TYPE_NOT_ACCEPTED;
 			}
@@ -1063,10 +1009,9 @@ HRESULT CStreamSwitcherOutputPin::QueryAcceptUpstream(const AM_MEDIA_TYPE* pmt)
 
 // pure virtual
 
-HRESULT CStreamSwitcherOutputPin::DecideBufferSize(IMemAllocator* pAllocator, ALLOCATOR_PROPERTIES* pProperties)
-{
-	CStreamSwitcherInputPin* pIn = m_pSSF->GetInputPin();
-	if (!pIn || !pIn->IsConnected()) {
+[[nodiscard]] HRESULT CStreamSwitcherOutputPin::DecideBufferSize(IMemAllocator* const pAllocator, ALLOCATOR_PROPERTIES* const pProperties){
+	CStreamSwitcherInputPin* const pIn{ m_pSSF->GetInputPin() };
+	if (!pIn || (!pIn->IsConnected())) {
 		return E_UNEXPECTED;
 	}
 
@@ -1081,14 +1026,14 @@ HRESULT CStreamSwitcherOutputPin::DecideBufferSize(IMemAllocator* pAllocator, AL
 		return hr;
 	}
 
-	if (pProperties->cBuffers < 8 && pIn->CurrentMediaType().majortype == MEDIATYPE_Audio) {
+	if ((pProperties->cBuffers < 8) && (pIn->CurrentMediaType().majortype == MEDIATYPE_Audio)) {
 		pProperties->cBuffers = 8;
 	}
 
 	if (*m_mt.FormatType() == FORMAT_WaveFormatEx) {
-		long cbBuffer = pProperties->cbBuffer;
-		WAVEFORMATEX* wfe = (WAVEFORMATEX*)m_mt.Format();
-		WAVEFORMATEX* in_wfe = (WAVEFORMATEX*)pIn->CurrentMediaType().Format();
+		long cbBuffer{ static_cast<long>(pProperties->cbBuffer) };
+		WAVEFORMATEX* const wfe{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(m_mt.Format()))) };
+		WAVEFORMATEX* const in_wfe{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(pIn->CurrentMediaType().Format()))) };
 
 		cbBuffer *= wfe->nChannels * wfe->wBitsPerSample;
 		cbBuffer /= in_wfe->nChannels * in_wfe->wBitsPerSample;
@@ -1103,28 +1048,27 @@ HRESULT CStreamSwitcherOutputPin::DecideBufferSize(IMemAllocator* pAllocator, AL
 		return hr;
 	}
 
-	return(pProperties->cBuffers > Actual.cBuffers || pProperties->cbBuffer > Actual.cbBuffer
+	return((pProperties->cBuffers > Actual.cBuffers) || (pProperties->cbBuffer > Actual.cbBuffer)
 		   ? E_FAIL
 		   : NOERROR);
 }
 
 // virtual
 
-HRESULT CStreamSwitcherOutputPin::CheckConnect(IPin* pPin)
-{
-	CComPtr<IBaseFilter> pBF = GetFilterFromPin(pPin);
-	CLSID clsid = GetCLSID(pBF);
+[[nodiscard]] HRESULT CStreamSwitcherOutputPin::CheckConnect(IPin* const pPin){
+	const CComPtr<IBaseFilter> pBF{ GetFilterFromPin(pPin) };
+	const CLSID clsid{ GetCLSID(pBF) };
 
 	return
 		IsAudioWaveRenderer(pBF)
-			|| clsid == CLSID_InfTee
-			|| clsid == CLSID_XySubFilter_AutoLoader
-			|| clsid == GUIDFromCString(L"{B86F6BEE-E7C0-4D03-8D52-5B4430CF6C88}") // ffdshow Audio Processor
-			|| clsid == GUIDFromCString(L"{A753A1EC-973E-4718-AF8E-A3F554D45C44}") // AC3Filter
-			|| clsid == GUIDFromCString(L"{B38C58A0-1809-11D6-A458-EDAE78F1DF12}") // DC-DSP Filter
-			|| clsid == GUIDFromCString(L"{36F74DF0-12FF-4881-8A55-E7CE4D12688E}") // CyberLink TimeStretch Filter (PDVD10)
-			|| clsid == GUIDFromCString(L"{32F1FE49-F8EB-4102-9B2E-E2C016BC049C}") // Acon Digital Media EffectChainer
-			|| clsid == GUIDFromCString(L"{94297043-BD82-4DFD-B0DE-8177739C6D20}") // Resampler DMO
+			|| (clsid == CLSID_InfTee)
+			|| (clsid == CLSID_XySubFilter_AutoLoader)
+			|| (clsid == GUIDFromCString(L"{B86F6BEE-E7C0-4D03-8D52-5B4430CF6C88}")) // ffdshow Audio Processor
+			|| (clsid == GUIDFromCString(L"{A753A1EC-973E-4718-AF8E-A3F554D45C44}")) // AC3Filter
+			|| (clsid == GUIDFromCString(L"{B38C58A0-1809-11D6-A458-EDAE78F1DF12}")) // DC-DSP Filter
+			|| (clsid == GUIDFromCString(L"{36F74DF0-12FF-4881-8A55-E7CE4D12688E}")) // CyberLink TimeStretch Filter (PDVD10)
+			|| (clsid == GUIDFromCString(L"{32F1FE49-F8EB-4102-9B2E-E2C016BC049C}")) // Acon Digital Media EffectChainer
+			|| (clsid == GUIDFromCString(L"{94297043-BD82-4DFD-B0DE-8177739C6D20}")) // Resampler DMO
 			//|| clsid == GUIDFromCString(L"{AEFA5024-215A-4FC7-97A4-1043C86FD0B8}") // MatrixMixer unstable when changing format
 		? __super::CheckConnect(pPin)
 		: E_FAIL;
@@ -1133,24 +1077,22 @@ HRESULT CStreamSwitcherOutputPin::CheckConnect(IPin* pPin)
 	//	return CBaseOutputPin::CheckConnect(pPin);
 }
 
-HRESULT CStreamSwitcherOutputPin::BreakConnect()
-{
+[[nodiscard]] HRESULT CStreamSwitcherOutputPin::BreakConnect() {
 	m_pPinConnection.Release();
 	return __super::BreakConnect();
 }
 
-HRESULT CStreamSwitcherOutputPin::CompleteConnect(IPin* pReceivePin)
-{
+[[nodiscard]] HRESULT CStreamSwitcherOutputPin::CompleteConnect(IPin* const pReceivePin){
 	m_pPinConnection = CComQIPtr<IPinConnection>(pReceivePin);
-	HRESULT hr = __super::CompleteConnect(pReceivePin);
+	HRESULT hr{ static_cast<HRESULT>(__super::CompleteConnect(pReceivePin)) };
 
-	CStreamSwitcherInputPin* pIn = m_pSSF->GetInputPin();
+	CStreamSwitcherInputPin* const pIn{ m_pSSF->GetInputPin() };
 	CMediaType mt;
-	if (SUCCEEDED(hr) && pIn && pIn->IsConnected()
-			&& SUCCEEDED(pIn->GetConnected()->ConnectionMediaType(&mt))) {
+	if (SUCCEEDED(hr) && pIn && (pIn->IsConnected())
+			&& (SUCCEEDED(pIn->GetConnected()->ConnectionMediaType(&mt)))) {
 		m_pSSF->TransformMediaType(mt, m_bForce16Bit);
 		if (m_mt != mt) {
-			if (auto clsid = GetCLSID(pReceivePin); clsid != CLSID_MpcAudioRenderer && clsid != CLSID_SanearAudioRenderer) {
+			if (auto clsid{ GetCLSID(pReceivePin) }; (clsid != CLSID_MpcAudioRenderer) && (clsid != CLSID_SanearAudioRenderer)) {
 				if (pIn->GetConnected()->QueryAccept(&m_mt) == S_OK) {
 					hr = m_pFilter->ReconnectPin(pIn->GetConnected(), &m_mt);
 				} else {
@@ -1168,9 +1110,8 @@ HRESULT CStreamSwitcherOutputPin::CompleteConnect(IPin* pReceivePin)
 	return hr;
 }
 
-HRESULT CStreamSwitcherOutputPin::SetMediaType(const CMediaType *pmt)
-{
-	HRESULT hr = m_mt.Set(*pmt);
+[[nodiscard]] HRESULT CStreamSwitcherOutputPin::SetMediaType(const CMediaType * const pmt) {
+	const HRESULT hr{ static_cast<HRESULT>(m_mt.Set(*pmt)) };
 	if (FAILED(hr)) {
 		return hr;
 	}
@@ -1180,15 +1121,13 @@ HRESULT CStreamSwitcherOutputPin::SetMediaType(const CMediaType *pmt)
 	return NOERROR;
 }
 
-HRESULT CStreamSwitcherOutputPin::CheckMediaType(const CMediaType* pmt)
-{
+[[nodiscard]] HRESULT CStreamSwitcherOutputPin::CheckMediaType(const CMediaType* const pmt){
 	return m_pSSF->CheckMediaType(pmt);
 }
 
-HRESULT CStreamSwitcherOutputPin::GetMediaType(int iPosition, CMediaType* pmt)
-{
-	CStreamSwitcherInputPin* pIn = m_pSSF->GetInputPin();
-	if (!pIn || !pIn->IsConnected()) {
+[[nodiscard]] HRESULT CStreamSwitcherOutputPin::GetMediaType(const int iPosition, CMediaType* const pmt){
+	CStreamSwitcherInputPin* const pIn{ m_pSSF->GetInputPin() };
+	if (!pIn || (!pIn->IsConnected())) {
 		return E_UNEXPECTED;
 	}
 
@@ -1197,12 +1136,12 @@ HRESULT CStreamSwitcherOutputPin::GetMediaType(int iPosition, CMediaType* pmt)
 		return VFW_S_NO_MORE_ITEMS;
 	}
 
-	if (iPosition > 0 && FAILED(pEM->Skip(iPosition))) {
+	if ((iPosition > 0) && (FAILED(pEM->Skip(iPosition)))) {
 		return VFW_S_NO_MORE_ITEMS;
 	}
 
-	AM_MEDIA_TYPE* tmp = nullptr;
-	if (S_OK != pEM->Next(1, &tmp, nullptr) || !tmp) {
+	AM_MEDIA_TYPE* tmp{ nullptr };
+	if ((S_OK != pEM->Next(1, &tmp, nullptr)) || !tmp) {
 		if (mtLastFormat.IsValid()) {
 			if (!IsConnected()) {
 				m_bForce16Bit = true;
@@ -1228,10 +1167,10 @@ HRESULT CStreamSwitcherOutputPin::GetMediaType(int iPosition, CMediaType* pmt)
 
 	m_pSSF->TransformMediaType(*pmt);
 
-	if (pmt && pmt->pbFormat && !IsConnected()) {
-		auto wfe = (const WAVEFORMATEX*)pmt->pbFormat;
-		const auto sampleformat = GetSampleFormat(wfe);
-		if (sampleformat != SAMPLE_FMT_NONE && sampleformat != SAMPLE_FMT_S16) {
+	if (pmt && (pmt->pbFormat) && !IsConnected()) {
+		const auto wfe{ reinterpret_cast<const WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(pmt->pbFormat))) };
+		const auto sampleformat{ GetSampleFormat(wfe) };
+		if ((sampleformat != SAMPLE_FMT_NONE) && (sampleformat != SAMPLE_FMT_S16)) {
 			mtLastFormat = *pmt;
 		}
 	}
@@ -1241,9 +1180,8 @@ HRESULT CStreamSwitcherOutputPin::GetMediaType(int iPosition, CMediaType* pmt)
 
 // IPin
 
-STDMETHODIMP CStreamSwitcherOutputPin::QueryAccept(const AM_MEDIA_TYPE* pmt)
-{
-	HRESULT hr = __super::QueryAccept(pmt);
+[[nodiscard]] STDMETHODIMP CStreamSwitcherOutputPin::QueryAccept(const AM_MEDIA_TYPE* const pmt){
+	const HRESULT hr{ static_cast<HRESULT>(__super::QueryAccept(pmt)) };
 	if (S_OK != hr) {
 		return hr;
 	}
@@ -1253,22 +1191,21 @@ STDMETHODIMP CStreamSwitcherOutputPin::QueryAccept(const AM_MEDIA_TYPE* pmt)
 
 // IQualityControl
 
-STDMETHODIMP CStreamSwitcherOutputPin::Notify(IBaseFilter* pSender, Quality q)
-{
-	CStreamSwitcherInputPin* pIn = m_pSSF->GetInputPin();
-	if (!pIn || !pIn->IsConnected()) {
+[[nodiscard]] STDMETHODIMP CStreamSwitcherOutputPin::Notify([[maybe_unused]] IBaseFilter* const pSender, const Quality q) {
+	CStreamSwitcherInputPin* const pIn{ m_pSSF->GetInputPin() };
+	if (!pIn || (!pIn->IsConnected())) {
 		return VFW_E_NOT_CONNECTED;
 	}
-	return pIn->PassNotify(q);
+	Quality quality{ q };
+	return pIn->PassNotify(quality);
 }
 
 // IStreamBuilder
 
-STDMETHODIMP CStreamSwitcherOutputPin::Render(IPin* ppinOut, IGraphBuilder* pGraph)
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherOutputPin::Render(IPin* const ppinOut, IGraphBuilder* const pGraph){
 	CComPtr<IBaseFilter> pBF;
 	pBF.CoCreateInstance(CLSID_DSoundRender);
-	if (!pBF || FAILED(pGraph->AddFilter(pBF, L"Default DirectSound Device"))) {
+	if (!pBF || (FAILED(pGraph->AddFilter(pBF, L"Default DirectSound Device")))) {
 		return E_FAIL;
 	}
 
@@ -1280,8 +1217,7 @@ STDMETHODIMP CStreamSwitcherOutputPin::Render(IPin* ppinOut, IGraphBuilder* pGra
 	return S_OK;
 }
 
-STDMETHODIMP CStreamSwitcherOutputPin::Backout(IPin* ppinOut, IGraphBuilder* pGraph)
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherOutputPin::Backout([[maybe_unused]] IPin* const ppinOut, [[maybe_unused]] IGraphBuilder* const pGraph) {
 	return S_OK;
 }
 
@@ -1289,24 +1225,24 @@ STDMETHODIMP CStreamSwitcherOutputPin::Backout(IPin* ppinOut, IGraphBuilder* pGr
 // CStreamSwitcherFilter
 //
 
-CStreamSwitcherFilter::CStreamSwitcherFilter(LPUNKNOWN lpunk, HRESULT* phr, const CLSID& clsid)
-	: CBaseFilter(L"CStreamSwitcherFilter", lpunk, &m_csState, clsid)
+CStreamSwitcherFilter::CStreamSwitcherFilter(const LPUNKNOWN lpunk, HRESULT* const phr, const CLSID& clsid)
+	: CBaseFilter{L"CStreamSwitcherFilter", lpunk, &m_csState, clsid}
 {
 	if (phr) {
 		*phr = S_OK;
 	}
 
-	HRESULT hr = S_OK;
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 	do {
 		hr = S_OK;
-		std::unique_ptr<CStreamSwitcherInputPin> pInput(DNew CStreamSwitcherInputPin(this, &hr, L"Channel 1"));
+		std::unique_ptr<CStreamSwitcherInputPin> pInput{DNew CStreamSwitcherInputPin(this, &hr, L"Channel 1")};
 		if (!pInput || FAILED(hr)) {
 			break;
 		}
 
 		hr = S_OK;
-		std::unique_ptr<CStreamSwitcherOutputPin> pOutput(DNew CStreamSwitcherOutputPin(this, &hr));
+		std::unique_ptr<CStreamSwitcherOutputPin> pOutput{DNew CStreamSwitcherOutputPin(this, &hr)};
 		if (!pOutput || FAILED(hr)) {
 			break;
 		}
@@ -1338,8 +1274,7 @@ CStreamSwitcherFilter::~CStreamSwitcherFilter()
 	m_pOutput = nullptr;
 }
 
-STDMETHODIMP CStreamSwitcherFilter::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherFilter::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	return
 		QI(IAMStreamSelect)
 		__super::NonDelegatingQueryInterface(riid, ppv);
@@ -1347,18 +1282,16 @@ STDMETHODIMP CStreamSwitcherFilter::NonDelegatingQueryInterface(REFIID riid, voi
 
 //
 
-int CStreamSwitcherFilter::GetPinCount()
-{
+[[nodiscard]] int CStreamSwitcherFilter::GetPinCount() {
 	CAutoLock cAutoLock(&m_csPins);
 
-	return(1 + (int)m_pInputs.size());
+	return(1 + static_cast<int>(m_pInputs.size()));
 }
 
-CBasePin* CStreamSwitcherFilter::GetPin(int n)
-{
+[[nodiscard]] CBasePin* CStreamSwitcherFilter::GetPin(const int n) {
 	CAutoLock cAutoLock(&m_csPins);
 
-	if (n < 0 || n >= GetPinCount()) {
+	if ((n < 0) || (n >= GetPinCount())) {
 		return nullptr;
 	}
 
@@ -1366,38 +1299,37 @@ CBasePin* CStreamSwitcherFilter::GetPin(int n)
 		return m_pOutput;
 	}
 
-	auto it = m_pInputs.begin();
-	for (int i = 1; i < n; ++i) {
+	auto it{ m_pInputs.begin() };
+	for (int i{ 1 }; i < n; ++i) {
 		++it;
 	}
 
 	return *it;
 }
 
-int CStreamSwitcherFilter::GetConnectedInputPinCount()
-{
+[[nodiscard]] int CStreamSwitcherFilter::GetConnectedInputPinCount() {
 	CAutoLock cAutoLock(&m_csPins);
 
-	int nConnected = 0;
+	int nConnected{ 0 };
 
 	for (const auto& pInput : m_pInputs) {
 		if (pInput->IsConnected()) {
-			nConnected++;
+			++nConnected;
 		}
 	}
 
 	return(nConnected);
 }
 
-CStreamSwitcherInputPin* CStreamSwitcherFilter::GetConnectedInputPin(int n)
-{
-	if (n >= 0) {
+[[nodiscard]] CStreamSwitcherInputPin* CStreamSwitcherFilter::GetConnectedInputPin(const int n) {
+	int connectedIndex{ n };
+	if (connectedIndex >= 0) {
 		for (const auto& pPin : m_pInputs) {
 			if (pPin->IsConnected()) {
-				if (n == 0) {
+				if (connectedIndex == 0) {
 					return pPin;
 				}
-				n--;
+				--connectedIndex;
 			}
 		}
 	}
@@ -1405,35 +1337,32 @@ CStreamSwitcherInputPin* CStreamSwitcherFilter::GetConnectedInputPin(int n)
 	return nullptr;
 }
 
-CStreamSwitcherInputPin* CStreamSwitcherFilter::GetInputPin()
-{
+[[nodiscard]] CStreamSwitcherInputPin* CStreamSwitcherFilter::GetInputPin() const {
 	return m_pInput;
 }
 
-CStreamSwitcherOutputPin* CStreamSwitcherFilter::GetOutputPin()
-{
+[[nodiscard]] CStreamSwitcherOutputPin* CStreamSwitcherFilter::GetOutputPin() const {
 	return m_pOutput;
 }
 
 //
 
-HRESULT CStreamSwitcherFilter::CompleteConnect(PIN_DIRECTION dir, CBasePin* pPin, IPin* pReceivePin)
-{
+[[nodiscard]] HRESULT CStreamSwitcherFilter::CompleteConnect(const PIN_DIRECTION dir, CBasePin* const pPin, [[maybe_unused]] IPin* const pReceivePin){
 	if (dir == PINDIR_INPUT) {
 		CAutoLock cAutoLock(&m_csPins);
 
-		int nConnected = GetConnectedInputPinCount();
+		const int nConnected{ static_cast<int>(GetConnectedInputPinCount()) };
 
 		if (nConnected == 1) {
 			m_pInput = static_cast<CStreamSwitcherInputPin*>(pPin);
 		}
 
-		if ((size_t)nConnected == m_pInputs.size()) {
+		if (static_cast<std::size_t>(nConnected) == m_pInputs.size()) {
 			CStringW name;
 			name.Format(L"Channel %d", ++m_PinVersion);
 
-			HRESULT hr = S_OK;
-			CStreamSwitcherInputPin* pInputPin = DNew CStreamSwitcherInputPin(this, &hr, name);
+			HRESULT hr{ static_cast<HRESULT>(S_OK) };
+			CStreamSwitcherInputPin* const pInputPin{ DNew CStreamSwitcherInputPin(this, &hr, name) };
 			if (!pInputPin || FAILED(hr)) {
 				delete pInputPin;
 				return E_FAIL;
@@ -1449,14 +1378,13 @@ HRESULT CStreamSwitcherFilter::CompleteConnect(PIN_DIRECTION dir, CBasePin* pPin
 
 // this should be very thread safe, I hope it is, it must be... :)
 
-void CStreamSwitcherFilter::SelectInput(CStreamSwitcherInputPin* pInput)
-{
+void CStreamSwitcherFilter::SelectInput(CStreamSwitcherInputPin* const pInput) {
 	// make sure no input thinks it is active
 	m_pInput = nullptr;
 
 	// release blocked GetBuffer in our own allocator & block all Receive
 	for (auto pInput: m_pInputs) {
-		CStreamSwitcherInputPin* pPin = pInput;
+		CStreamSwitcherInputPin* const pPin{ pInput };
 		pPin->Block(false);
 		// a few Receive calls can arrive here, but since m_pInput == NULL neighter of them gets delivered
 		pPin->Block(true);
@@ -1482,10 +1410,9 @@ void CStreamSwitcherFilter::SelectInput(CStreamSwitcherInputPin* pInput)
 
 //
 
-HRESULT CStreamSwitcherFilter::Transform(IMediaSample* pIn, IMediaSample* pOut)
-{
-	BYTE* pDataIn = nullptr;
-	BYTE* pDataOut = nullptr;
+[[nodiscard]] HRESULT CStreamSwitcherFilter::Transform(IMediaSample* const pIn, IMediaSample* const pOut){
+	BYTE* pDataIn{ nullptr };
+	BYTE* pDataOut{ nullptr };
 
 	HRESULT hr;
 	if (FAILED(hr = pIn->GetPointer(&pDataIn))) {
@@ -1495,44 +1422,39 @@ HRESULT CStreamSwitcherFilter::Transform(IMediaSample* pIn, IMediaSample* pOut)
 		return hr;
 	}
 
-	long len = pIn->GetActualDataLength();
-	long size = pOut->GetSize();
+	const long len{ static_cast<long>(pIn->GetActualDataLength()) };
+	const long size{ static_cast<long>(pOut->GetSize()) };
 
 	if (!pDataIn || !pDataOut /*|| len > size || len <= 0*/) {
 		return S_FALSE; // FIXME
 	}
 
-	memcpy(pDataOut, pDataIn, std::min(len, size));
+	std::memcpy(pDataOut, pDataIn, std::min(len, size));
 	pOut->SetActualDataLength(std::min(len, size));
 
 	return S_OK;
 }
 
-HRESULT CStreamSwitcherFilter::DeliverEndOfStream()
-{
+[[nodiscard]] HRESULT CStreamSwitcherFilter::DeliverEndOfStream() {
 	return m_pOutput ? m_pOutput->DeliverEndOfStream() : E_FAIL;
 }
 
-HRESULT CStreamSwitcherFilter::DeliverBeginFlush()
-{
+[[nodiscard]] HRESULT CStreamSwitcherFilter::DeliverBeginFlush() {
 	return m_pOutput ? m_pOutput->DeliverBeginFlush() : E_FAIL;
 }
 
-HRESULT CStreamSwitcherFilter::DeliverEndFlush()
-{
+[[nodiscard]] HRESULT CStreamSwitcherFilter::DeliverEndFlush() {
 	return m_pOutput ? m_pOutput->DeliverEndFlush() : E_FAIL;
 }
 
-HRESULT CStreamSwitcherFilter::DeliverNewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate)
-{
+[[nodiscard]] HRESULT CStreamSwitcherFilter::DeliverNewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate) {
 	m_dRate = dRate > 0.0 ? dRate : 1.0;
 	return m_pOutput ? m_pOutput->DeliverNewSegment(tStart, tStop, dRate) : E_FAIL;
 }
 
 // IAMStreamSelect
 
-STDMETHODIMP CStreamSwitcherFilter::Count(DWORD* pcStreams)
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherFilter::Count(DWORD* const pcStreams){
 	CheckPointer(pcStreams, E_POINTER);
 
 	CAutoLock cAutoLock(&m_csPins);
@@ -1541,14 +1463,14 @@ STDMETHODIMP CStreamSwitcherFilter::Count(DWORD* pcStreams)
 	for (const auto& pInputPin : m_pInputs) {
 
 		if (pInputPin->IsConnected()) {
-			if (CComPtr<IAMStreamSelect> pSSF = pInputPin->GetStreamSelectionFilter()) {
-				DWORD cStreams = 0;
-				HRESULT hr = pSSF->Count(&cStreams);
+			if (CComPtr<IAMStreamSelect> pSSF{ pInputPin->GetStreamSelectionFilter() }) {
+				DWORD cStreams{ 0U };
+				HRESULT hr{ static_cast<HRESULT>(pSSF->Count(&cStreams)) };
 				if (SUCCEEDED(hr)) {
-					for (long i = 0; i < (long)cStreams; i++) {
-						AM_MEDIA_TYPE* pmt = nullptr;
+					for (long i{ 0 }; i < static_cast<long>(cStreams); ++i) {
+						AM_MEDIA_TYPE* pmt{ nullptr };
 						hr = pSSF->Info(i, &pmt, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
-						if (SUCCEEDED(hr) && pmt && pmt->majortype == MEDIATYPE_Audio) {
+						if (SUCCEEDED(hr) && pmt && (pmt->majortype == MEDIATYPE_Audio)) {
 							(*pcStreams)++;
 						}
 						DeleteMediaType(pmt);
@@ -1563,25 +1485,24 @@ STDMETHODIMP CStreamSwitcherFilter::Count(DWORD* pcStreams)
 	return S_OK;
 }
 
-STDMETHODIMP CStreamSwitcherFilter::Info(long lIndex, AM_MEDIA_TYPE** ppmt, DWORD* pdwFlags, LCID* plcid, DWORD* pdwGroup, WCHAR** ppszName, IUnknown** ppObject, IUnknown** ppUnk)
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherFilter::Info(long lIndex, AM_MEDIA_TYPE** const ppmt, DWORD* const pdwFlags, LCID* const plcid, DWORD* const pdwGroup, WCHAR** const ppszName, [[maybe_unused]] IUnknown** const ppObject, IUnknown** const ppUnk){
 	CAutoLock cAutoLock(&m_csPins);
 
-	bool bFound = false;
+	bool bFound{ false };
 
 	for (const auto& pInputPin : m_pInputs) {
 
 		if (pInputPin->IsConnected()) {
-			if (CComPtr<IAMStreamSelect> pSSF = pInputPin->GetStreamSelectionFilter()) {
-				DWORD cStreams = 0;
-				HRESULT hr = pSSF->Count(&cStreams);
+			if (CComPtr<IAMStreamSelect> pSSF{ pInputPin->GetStreamSelectionFilter() }) {
+				DWORD cStreams{ 0U };
+				HRESULT hr{ static_cast<HRESULT>(pSSF->Count(&cStreams)) };
 				if (SUCCEEDED(hr)) {
-					for (long i = 0; i < (long)cStreams; i++) {
-						AM_MEDIA_TYPE* pmt = nullptr;
+					for (long i{ 0 }; i < static_cast<long>(cStreams); ++i) {
+						AM_MEDIA_TYPE* pmt{ nullptr };
 						DWORD dwFlags;
-						LPWSTR pszName = nullptr;
+						LPWSTR pszName{ nullptr };
 						hr = pSSF->Info(i, &pmt, &dwFlags, plcid, nullptr, &pszName, nullptr, nullptr);
-						if (SUCCEEDED(hr) && pmt && pmt->majortype == MEDIATYPE_Audio) {
+						if (SUCCEEDED(hr) && pmt && (pmt->majortype == MEDIATYPE_Audio)) {
 							if (lIndex == 0) {
 
 								if (ppmt) {
@@ -1601,17 +1522,17 @@ STDMETHODIMP CStreamSwitcherFilter::Info(long lIndex, AM_MEDIA_TYPE** ppmt, DWOR
 								if (ppszName) {
 									*ppszName = pszName;
 								} else {
-									CoTaskMemFree(pszName);
+									::CoTaskMemFree(pszName);
 								}
 
 								bFound = true;
 								break;
 							} else {
-								lIndex--;
+								--lIndex;
 							}
 						}
 						DeleteMediaType(pmt);
-						CoTaskMemFree(pszName);
+						::CoTaskMemFree(pszName);
 					}
 				}
 			} else if (lIndex == 0) {
@@ -1633,16 +1554,16 @@ STDMETHODIMP CStreamSwitcherFilter::Info(long lIndex, AM_MEDIA_TYPE** ppmt, DWOR
 				}
 
 				if (ppszName) {
-					*ppszName = (WCHAR*)CoTaskMemAlloc((wcslen(pInputPin->Name()) + 1) * sizeof(WCHAR));
+					*ppszName = reinterpret_cast<WCHAR*>(const_cast<void*>(static_cast<const void*>(::CoTaskMemAlloc((std::wcslen(pInputPin->Name()) + 1) * sizeof(WCHAR)))));
 					if (*ppszName) {
-						wcscpy_s(*ppszName, wcslen(pInputPin->Name()) + 1, pInputPin->Name());
+						::wcscpy_s(*ppszName, std::wcslen(pInputPin->Name()) + 1, pInputPin->Name());
 					}
 				}
 
 				bFound = true;
 				break;
 			} else {
-				lIndex--;
+				--lIndex;
 			}
 		}
 
@@ -1662,33 +1583,32 @@ STDMETHODIMP CStreamSwitcherFilter::Info(long lIndex, AM_MEDIA_TYPE** ppmt, DWOR
 	return S_OK;
 }
 
-STDMETHODIMP CStreamSwitcherFilter::Enable(long lIndex, DWORD dwFlags)
-{
+[[nodiscard]] STDMETHODIMP CStreamSwitcherFilter::Enable(long lIndex, const DWORD dwFlags) {
 	if (dwFlags != AMSTREAMSELECTENABLE_ENABLE) {
 		return E_NOTIMPL;
 	}
 
 	PauseGraph;
 
-	long i = 0;
-	CStreamSwitcherInputPin* pNewInputPin = nullptr;
+	long i{ 0 };
+	CStreamSwitcherInputPin* pNewInputPin{ nullptr };
 
 	for (const auto& pInputPin : m_pInputs) {
 		if (pInputPin->IsConnected()) {
-			if (CComPtr<IAMStreamSelect> pSSF = pInputPin->GetStreamSelectionFilter()) {
-				DWORD cStreams = 0;
-				HRESULT hr = pSSF->Count(&cStreams);
+			if (CComPtr<IAMStreamSelect> pSSF{ pInputPin->GetStreamSelectionFilter() }) {
+				DWORD cStreams{ 0U };
+				HRESULT hr{ static_cast<HRESULT>(pSSF->Count(&cStreams)) };
 				if (SUCCEEDED(hr)) {
-					for (i = 0; i < (long)cStreams; i++) {
-						AM_MEDIA_TYPE* pmt = nullptr;
+					for (i = 0; i < static_cast<long>(cStreams); ++i) {
+						AM_MEDIA_TYPE* pmt{ nullptr };
 						hr = pSSF->Info(i, &pmt, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
-						if (SUCCEEDED(hr) && pmt && pmt->majortype == MEDIATYPE_Audio) {
+						if (SUCCEEDED(hr) && pmt && (pmt->majortype == MEDIATYPE_Audio)) {
 							if (lIndex == 0) {
 								DeleteMediaType(pmt);
 								pNewInputPin = pInputPin;
 								break;
 							} else {
-								lIndex--;
+								--lIndex;
 							}
 						}
 						DeleteMediaType(pmt);
@@ -1698,7 +1618,7 @@ STDMETHODIMP CStreamSwitcherFilter::Enable(long lIndex, DWORD dwFlags)
 				pNewInputPin = pInputPin;
 				break;
 			} else {
-				lIndex--;
+				--lIndex;
 			}
 		}
 
@@ -1713,7 +1633,7 @@ STDMETHODIMP CStreamSwitcherFilter::Enable(long lIndex, DWORD dwFlags)
 
 	SelectInput(pNewInputPin);
 
-	if (CComPtr<IAMStreamSelect> pSSF = pNewInputPin->GetStreamSelectionFilter()) {
+	if (CComPtr<IAMStreamSelect> pSSF{ pNewInputPin->GetStreamSelectionFilter() }) {
 		pSSF->Enable(i, dwFlags);
 	}
 

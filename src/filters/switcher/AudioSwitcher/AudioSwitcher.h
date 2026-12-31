@@ -58,7 +58,7 @@ class __declspec(uuid("18C16B08-6497-420e-AD14-22D21C2CEAB7"))
 
 	CAudioFilter m_AudioFilter;
 	std::list<std::pair<CStringA, CStringA>> m_afilters;
-	bool	m_bAudioFiltersDisableForStereo = false;
+	bool m_bAudioFiltersDisableForStereo{ false };
 
 	CDitherInt16 m_DitherInt16;
 
@@ -67,41 +67,41 @@ class __declspec(uuid("18C16B08-6497-420e-AD14-22D21C2CEAB7"))
 	bool	m_bInt32;
 	bool	m_bFloat;
 
-	bool m_bInt24Support = true;
-	bool m_bInt32Support = true;
-	bool m_bFloatSupport = true;
+	bool m_bInt24Support{ true };
+	bool m_bInt32Support{ true };
+	bool m_bFloatSupport{ true };
 
 	REFERENCE_TIME m_rtAudioTimeShift;
 
 	REFERENCE_TIME m_rtNextStart;
 
-	void CheckSupportedOutputMediaType() override;
+	void CheckSupportedOutputMediaType()override;
 
 public:
-	CAudioSwitcherFilter(LPUNKNOWN lpunk, HRESULT* phr);
+	CAudioSwitcherFilter(const LPUNKNOWN lpunk, HRESULT* const phr);
 	~CAudioSwitcherFilter();
 
-	HRESULT CheckMediaType(const CMediaType* pmt) override;
-	HRESULT Transform(IMediaSample* pIn, IMediaSample* pOut) override;
-	void TransformMediaType(CMediaType& mt, const bool bForce16Bit = false) override;
-	HRESULT DeliverNewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate) override;
+	[[nodiscard]] HRESULT CheckMediaType(const CMediaType* const pmt)override;
+	[[nodiscard]] HRESULT Transform(IMediaSample* const pIn, IMediaSample* const pOut)override;
+	void TransformMediaType(CMediaType& mt, const bool bForce16Bit = false)override;
+	[[nodiscard]] HRESULT DeliverNewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate)override;
 
 	DECLARE_IUNKNOWN
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
 	// IAudioSwitcherFilter
-	STDMETHODIMP SetChannelMixer(bool bMixer, int nLayout) override;
-	STDMETHODIMP SetBassRedirect(bool bBassRedirect) override;
-	STDMETHODIMP SetLevels(double dCenterLevel_dB, double dSurroundLevel_dB) override;
-	STDMETHODIMP SetAudioGain(double dGain_dB) override;
-	STDMETHODIMP SetAutoVolumeControl(bool bAutoVolumeControl, bool bNormBoost, int iNormLevel, int iNormRealeaseTime) override;
-	STDMETHODIMP SetOutputFormats(int iSampleFormats) override;
+	[[nodiscard]] STDMETHODIMP SetChannelMixer(const bool bMixer, const int nLayout)override;
+	[[nodiscard]] STDMETHODIMP SetBassRedirect(const bool bBassRedirect)override;
+	[[nodiscard]] STDMETHODIMP SetLevels(const double dCenterLevel_dB, const double dSurroundLevel_dB)override;
+	[[nodiscard]] STDMETHODIMP SetAudioGain(const double dGain_dB)override;
+	[[nodiscard]] STDMETHODIMP SetAutoVolumeControl(const bool bAutoVolumeControl, const bool bNormBoost, const int iNormLevel, const int iNormRealeaseTime)override;
+	[[nodiscard]] STDMETHODIMP SetOutputFormats(const int iSampleFormats)override;
 	STDMETHODIMP_(REFERENCE_TIME) GetAudioTimeShift() override;
-	STDMETHODIMP SetAudioTimeShift(REFERENCE_TIME rtAudioTimeShift) override;
-	STDMETHODIMP SetAudioFilter1(const char* str_filter) override;
+	[[nodiscard]] STDMETHODIMP SetAudioTimeShift(const REFERENCE_TIME rtAudioTimeShift)override;
+	[[nodiscard]] STDMETHODIMP SetAudioFilter1(const char* const str_filter)override;
 	STDMETHODIMP_(int) GetAudioFilterState() override;
-	STDMETHODIMP SetAudioFiltersNotForStereo(bool bDisableForStereo) override;
+	[[nodiscard]] STDMETHODIMP SetAudioFiltersNotForStereo(const bool bDisableForStereo)override;
 
 	// IAMStreamSelect
-	STDMETHODIMP Enable(long lIndex, DWORD dwFlags) override;
+	[[nodiscard]] STDMETHODIMP Enable(const long lIndex, const DWORD dwFlags)override;
 };

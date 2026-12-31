@@ -19,6 +19,9 @@
  */
 
 #include "stdafx.h"
+#include <array>
+#include <cstddef>
+
 #include "PPageYoutube.h"
 #include "PlayerYtDlp.h"
 #include "DSUtil/Filehandle.h"
@@ -28,7 +31,7 @@
 
 IMPLEMENT_DYNAMIC(CPPageYoutube, CPPageBase)
 CPPageYoutube::CPPageYoutube()
-	: CPPageBase(CPPageYoutube::IDD, CPPageYoutube::IDD)
+	: CPPageBase{CPPageYoutube::IDD, CPPageYoutube::IDD}
 {
 }
 
@@ -36,11 +39,10 @@ CPPageYoutube::~CPPageYoutube()
 {
 }
 
-CStringW CPPageYoutube::GetDefaultLanguageCode()
-{
-	auto defaultUIlcid = MAKELCID(GetUserDefaultUILanguage(), SORT_DEFAULT);
+[[nodiscard]] CStringW CPPageYoutube::GetDefaultLanguageCode() {
+	const auto defaultUIlcid{ MAKELCID(::GetUserDefaultUILanguage(), SORT_DEFAULT) };
 	for (auto code : m_langcodes) {
-		auto lcid = LocaleNameToLCID(code, 0);
+		const auto lcid{ LocaleNameToLCID(code, 0) };
 		if (lcid == defaultUIlcid) {
 			return code;
 		}
@@ -50,8 +52,7 @@ CStringW CPPageYoutube::GetDefaultLanguageCode()
 	return L"en";
 }
 
-void CPPageYoutube::DoDataExchange(CDataExchange* pDX)
-{
+void CPPageYoutube::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 
 	DDX_Control(pDX, IDC_CHECK1, m_chkYDLEnable);
@@ -81,14 +82,13 @@ END_MESSAGE_MAP()
 
 // CPPageYoutube message handlers
 
-BOOL CPPageYoutube::OnInitDialog()
-{
+[[nodiscard]] BOOL CPPageYoutube::OnInitDialog() {
 	__super::OnInitDialog();
 
 	SetCursor(m_hWnd, IDC_COMBO1, IDC_HAND);
 	CorrectCWndWidth(&m_chkYDLEnable);
 
-	const CAppSettings& s = AfxGetAppSettings();
+	const CAppSettings& s{ AfxGetAppSettings() };
 
 	m_cbVideoCodec.AddString(L"H.264");
 	m_cbVideoCodec.AddString(L"VP9");
@@ -115,29 +115,29 @@ BOOL CPPageYoutube::OnInitDialog()
 
 	static std::vector<CStringW> langNames;
 	if (langNames.empty()) {
-		constexpr auto size = 256;
-		wchar_t buffer[size] = {};
+		constexpr std::size_t size{ 256U };
+		std::array<wchar_t, size> buffer{};
 
 		langNames.resize(std::size(m_langcodes));
-		for (size_t i = 0; i < std::size(m_langcodes); i++) {
-			if (GetLocaleInfoEx(m_langcodes[i], LOCALE_SLOCALIZEDDISPLAYNAME, buffer, size)) {
-				langNames[i] = buffer;
+		for (std::size_t i{ 0U }; i < std::size(m_langcodes); ++i) {
+			if (GetLocaleInfoEx(m_langcodes[i], LOCALE_SLOCALIZEDDISPLAYNAME, buffer.data(), static_cast<int>(size))) {
+				langNames[i] = buffer.data();
 			} else {
 				langNames[i] = m_langcodes[i];
 			}
 		}
 	}
 
-	bool was_added = false;
+	bool was_added{ false };
 	m_cbAudioLang.AddString(ResStr(IDS_YOUTUBE_DEFAULT_AUDIO_LANG));
 	if (s.strYdlAudioLang.CompareNoCase(L"default") == 0) {
 		was_added = true;
 		m_cbAudioLang.SetCurSel(0);
 	}
 
-	for (size_t i = 0; i < std::size(m_langcodes); i++) {
+	for (std::size_t i{ 0U }; i < std::size(m_langcodes); ++i) {
 		m_cbAudioLang.AddString(langNames[i].GetString());
-		if (!was_added && s.strYdlAudioLang.CompareNoCase(m_langcodes[i]) == 0) {
+		if (!was_added && (s.strYdlAudioLang.CompareNoCase(m_langcodes[i]) == 0)) {
 			was_added = true;
 			m_cbAudioLang.SetCurSel(i + 1);
 		}
@@ -156,7 +156,7 @@ BOOL CPPageYoutube::OnInitDialog()
 	m_chkYDLEnable.SetCheck(s.bYdlEnable ? BST_CHECKED : BST_UNCHECKED);
 
 	was_added = false;
-	LPCWSTR ydl_filenames[] = {
+	const std::array<LPCWSTR, 1U> ydl_filenames{
 		DEFAULT_YTDLP_EXE,
 	};
 	for (auto& ydl_filename : ydl_filenames) {
@@ -188,11 +188,10 @@ BOOL CPPageYoutube::OnInitDialog()
 	return TRUE;
 }
 
-BOOL CPPageYoutube::OnApply()
-{
+[[nodiscard]] BOOL CPPageYoutube::OnApply() {
 	UpdateData();
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	s.bYdlEnable = !!m_chkYDLEnable.GetCheck();
 	m_cbYDLExePath.GetWindowTextW(s.strYdlExePath);
@@ -231,8 +230,7 @@ BOOL CPPageYoutube::OnApply()
 	return __super::OnApply();
 }
 
-void CPPageYoutube::OnCheck60fps()
-{
+void CPPageYoutube::OnCheck60fps() {
 	if (m_chkHighFps.GetCheck()) {
 		m_chkHdr.EnableWindow(TRUE);
 	} else {
@@ -243,8 +241,7 @@ void CPPageYoutube::OnCheck60fps()
 	SetModified();
 }
 
-void CPPageYoutube::OnCheckLoadPlaylist()
-{
+void CPPageYoutube::OnCheckLoadPlaylist() {
 	if (m_chkLoadPlaylist.GetCheck()) {
 		m_chkIntYtPlaylistParser.EnableWindow(TRUE);
 	}  else {
@@ -254,9 +251,8 @@ void CPPageYoutube::OnCheckLoadPlaylist()
 	SetModified();
 }
 
-void CPPageYoutube::OnCheckYDLEnable()
-{
-	const BOOL bEnable = m_chkYDLEnable.GetCheck();
+void CPPageYoutube::OnCheckYDLEnable() {
+	const BOOL bEnable{ static_cast<BOOL>(m_chkYDLEnable.GetCheck()) };
 
 	GetDlgItem(IDC_STATIC2)->EnableWindow(bEnable);
 	m_cbVideoCodec.EnableWindow(bEnable);
@@ -279,8 +275,7 @@ void CPPageYoutube::OnCheckYDLEnable()
 	SetModified();
 }
 
-void CPPageYoutube::OnBnClickedDefault()
-{
+void CPPageYoutube::OnBnClickedDefault() {
 	m_chkYDLEnable.SetCheck(BST_UNCHECKED);
 
 	m_cbVideoCodec.SetCurSel(YT_DLP::vcodec_vp9);

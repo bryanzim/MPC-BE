@@ -21,6 +21,10 @@
  */
 
 #include "stdafx.h"
+#include <cstring>
+#include <cstdint>
+#include <cstddef>
+
 #include "FormatConverter.h"
 #include "pixconv_internal.h"
 #include "DSUtil/pixconv/yuv420_nv12_unscaled.h"
@@ -29,28 +33,27 @@
 // from LAVFilters/decoder/LAVVideo/pixconv/yuv2yuv_unscaled.cpp
 //
 
-HRESULT CFormatConverter::convert_yuv_yv_nv12_dither_le(CONV_FUNC_PARAMS)
-{
-    const auto& inputFormat = m_FProps.pftype;
-    const auto& bpp = m_FProps.lumabits;
+[[nodiscard]] HRESULT CFormatConverter::convert_yuv_yv_nv12_dither_le(const CONV_FUNC_PARAMS) {
+    const auto& inputFormat{ m_FProps.pftype };
+    const auto& bpp{ m_FProps.lumabits };
 
-    const ptrdiff_t inYStride = srcStride[0];
-    const ptrdiff_t inUVStride = srcStride[1];
+    const std::ptrdiff_t inYStride{ static_cast<std::ptrdiff_t>(srcStride[0]) };
+    const std::ptrdiff_t inUVStride{ static_cast<std::ptrdiff_t>(srcStride[1]) };
 
-    const ptrdiff_t outYStride = dstStride[0];
-    const ptrdiff_t outUVStride = dstStride[1];
+    const std::ptrdiff_t outYStride{ static_cast<std::ptrdiff_t>(dstStride[0]) };
+    const std::ptrdiff_t outUVStride{ static_cast<std::ptrdiff_t>(dstStride[1]) };
 
-    ptrdiff_t chromaWidth = width;
-    ptrdiff_t chromaHeight = height;
+    std::ptrdiff_t chromaWidth{ static_cast<std::ptrdiff_t>(width) };
+    std::ptrdiff_t chromaHeight{ static_cast<std::ptrdiff_t>(height) };
 
-    const uint16_t *dithers = nullptr;
+    [[maybe_unused]] const std::uint16_t *dithers = nullptr;
 
     if (inputFormat == PFType_YUV420Px)
-        chromaHeight = chromaHeight >> 1;
-    if (inputFormat == PFType_YUV420Px || inputFormat == PFType_YUV422Px)
-        chromaWidth = (chromaWidth + 1) >> 1;
+        { chromaHeight = chromaHeight >> 1; }
+    if ((inputFormat == PFType_YUV420Px) || (inputFormat == PFType_YUV422Px))
+        { chromaWidth = (chromaWidth + 1) >> 1; }
 
-    ptrdiff_t line, i;
+    std::ptrdiff_t line, i;
 
     __m128i xmm0, xmm1, xmm2, xmm3, xmm4, xmm5, xmm6, xmm7;
 
@@ -65,8 +68,8 @@ HRESULT CFormatConverter::convert_yuv_yv_nv12_dither_le(CONV_FUNC_PARAMS)
             xmm4 = xmm5 = xmm6 = xmm7;
         }
 
-        const uint16_t *const y = (const uint16_t *)(src[0] + line * inYStride);
-        uint16_t *const dy = (uint16_t *)(dst[0] + line * outYStride);
+        const std::uint16_t *const y = reinterpret_cast<const std::uint16_t *>(const_cast<void*>(static_cast<const void*>((src[0] + line * inYStride))));
+        std::uint16_t *const dy = reinterpret_cast<std::uint16_t *>(const_cast<void*>(static_cast<const void*>((dst[0] + line * outYStride))));
 
         for (i = 0; i < width; i += 32)
         {
@@ -86,12 +89,12 @@ HRESULT CFormatConverter::convert_yuv_yv_nv12_dither_le(CONV_FUNC_PARAMS)
         // Process U/V for chromaHeight lines
         if (line < chromaHeight)
         {
-            const uint16_t *const u = (const uint16_t *)(src[1] + line * inUVStride);
-            const uint16_t *const v = (const uint16_t *)(src[2] + line * inUVStride);
+            const std::uint16_t *const u = reinterpret_cast<const std::uint16_t *>(const_cast<void*>(static_cast<const void*>((src[1] + line * inUVStride))));
+            const std::uint16_t *const v = reinterpret_cast<const std::uint16_t *>(const_cast<void*>(static_cast<const void*>((src[2] + line * inUVStride))));
 
-            uint8_t *const duv = (uint8_t *)(dst[1] + line * outUVStride);
-            uint8_t *const du = (uint8_t *)(dst[2] + line * outUVStride);
-            uint8_t *const dv = (uint8_t *)(dst[1] + line * outUVStride);
+            std::uint8_t *const duv = reinterpret_cast<std::uint8_t *>(const_cast<void*>(static_cast<const void*>((dst[1] + line * outUVStride))));
+            std::uint8_t *const du = reinterpret_cast<std::uint8_t *>(const_cast<void*>(static_cast<const void*>((dst[2] + line * outUVStride))));
+            std::uint8_t *const dv = reinterpret_cast<std::uint8_t *>(const_cast<void*>(static_cast<const void*>((dst[1] + line * outUVStride))));
 
             for (i = 0; i < chromaWidth; i += 16)
             {
@@ -123,19 +126,18 @@ HRESULT CFormatConverter::convert_yuv_yv_nv12_dither_le(CONV_FUNC_PARAMS)
     return S_OK;
 }
 
-HRESULT CFormatConverter::convert_yuv420_px1x_le(CONV_FUNC_PARAMS)
-{
-    const auto& bpp = m_FProps.lumabits;
+[[nodiscard]] HRESULT CFormatConverter::convert_yuv420_px1x_le(const CONV_FUNC_PARAMS) {
+    const auto& bpp{ m_FProps.lumabits };
 
-    const ptrdiff_t inYStride = srcStride[0];
-    const ptrdiff_t inUVStride = srcStride[1];
-    const ptrdiff_t outYStride = dstStride[0];
-    const ptrdiff_t outUVStride = dstStride[1];
-    const ptrdiff_t uvHeight =
-        (m_out_pixfmt == PixFmt_P010 || m_out_pixfmt == PixFmt_P016) ? (height >> 1) : height;
-    const ptrdiff_t uvWidth = (width + 1) >> 1;
+    const std::ptrdiff_t inYStride{ static_cast<std::ptrdiff_t>(srcStride[0]) };
+    const std::ptrdiff_t inUVStride{ static_cast<std::ptrdiff_t>(srcStride[1]) };
+    const std::ptrdiff_t outYStride{ static_cast<std::ptrdiff_t>(dstStride[0]) };
+    const std::ptrdiff_t outUVStride{ static_cast<std::ptrdiff_t>(dstStride[1]) };
+    const std::ptrdiff_t uvHeight {
+        ((m_out_pixfmt == PixFmt_P010) || (m_out_pixfmt == PixFmt_P016)) ? (height >> 1) : height};
+    const std::ptrdiff_t uvWidth{ static_cast<std::ptrdiff_t>((width + 1) >> 1) };
 
-    ptrdiff_t line, i;
+    std::ptrdiff_t line, i;
     __m128i xmm0, xmm1, xmm2;
 
     _mm_sfence();
@@ -143,8 +145,8 @@ HRESULT CFormatConverter::convert_yuv420_px1x_le(CONV_FUNC_PARAMS)
     // Process Y
     for (line = 0; line < height; ++line)
     {
-        const uint16_t *const y = (const uint16_t *)(src[0] + line * inYStride);
-        uint16_t *const d = (uint16_t *)(dst[0] + line * outYStride);
+        const std::uint16_t *const y = reinterpret_cast<const std::uint16_t *>(const_cast<void*>(static_cast<const void*>((src[0] + line * inYStride))));
+        std::uint16_t *const d = reinterpret_cast<std::uint16_t *>(const_cast<void*>(static_cast<const void*>((dst[0] + line * outYStride))));
 
         for (i = 0; i < width; i += 16)
         {
@@ -159,9 +161,9 @@ HRESULT CFormatConverter::convert_yuv420_px1x_le(CONV_FUNC_PARAMS)
     // Process UV
     for (line = 0; line < uvHeight; ++line)
     {
-        const uint16_t *const u = (const uint16_t *)(src[1] + line * inUVStride);
-        const uint16_t *const v = (const uint16_t *)(src[2] + line * inUVStride);
-        uint16_t *const d = (uint16_t *)(dst[1] + line * outUVStride);
+        const std::uint16_t *const u = reinterpret_cast<const std::uint16_t *>(const_cast<void*>(static_cast<const void*>((src[1] + line * inUVStride))));
+        const std::uint16_t *const v = reinterpret_cast<const std::uint16_t *>(const_cast<void*>(static_cast<const void*>((src[2] + line * inUVStride))));
+        std::uint16_t *const d = reinterpret_cast<std::uint16_t *>(const_cast<void*>(static_cast<const void*>((dst[1] + line * outUVStride))));
 
         for (i = 0; i < uvWidth; i += 8)
         {
@@ -180,28 +182,27 @@ HRESULT CFormatConverter::convert_yuv420_px1x_le(CONV_FUNC_PARAMS)
     return S_OK;
 }
 
-HRESULT CFormatConverter::convert_yuv_yv(CONV_FUNC_PARAMS)
-{
-    const auto& inputFormat = m_FProps.pftype;
+[[nodiscard]] HRESULT CFormatConverter::convert_yuv_yv(const CONV_FUNC_PARAMS) {
+    const auto& inputFormat{ m_FProps.pftype };
 
-    const uint8_t *y = src[0];
-    const uint8_t *u = src[1];
-    const uint8_t *v = src[2];
+    const std::uint8_t *y = src[0];
+    const std::uint8_t *u = src[1];
+    const std::uint8_t *v = src[2];
 
-    const ptrdiff_t inLumaStride = srcStride[0];
-    const ptrdiff_t inChromaStride = srcStride[1];
+    const std::ptrdiff_t inLumaStride{ static_cast<std::ptrdiff_t>(srcStride[0]) };
+    const std::ptrdiff_t inChromaStride{ static_cast<std::ptrdiff_t>(srcStride[1]) };
 
-    const ptrdiff_t outLumaStride = dstStride[0];
-    const ptrdiff_t outChromaStride = dstStride[1];
+    const std::ptrdiff_t outLumaStride{ static_cast<std::ptrdiff_t>(dstStride[0]) };
+    const std::ptrdiff_t outChromaStride{ static_cast<std::ptrdiff_t>(dstStride[1]) };
 
-    ptrdiff_t line;
-    ptrdiff_t chromaWidth = width;
-    ptrdiff_t chromaHeight = height;
+    std::ptrdiff_t line;
+    std::ptrdiff_t chromaWidth{ static_cast<std::ptrdiff_t>(width) };
+    std::ptrdiff_t chromaHeight{ static_cast<std::ptrdiff_t>(height) };
 
     if (inputFormat == PFType_YUV420)
-        chromaHeight = chromaHeight >> 1;
-    if (inputFormat == PFType_YUV420 || inputFormat == PFType_YUV422)
-        chromaWidth = (chromaWidth + 1) >> 1;
+        { chromaHeight = chromaHeight >> 1; }
+    if ((inputFormat == PFType_YUV420) || (inputFormat == PFType_YUV422))
+        { chromaWidth = (chromaWidth + 1) >> 1; }
 
     // Copy planes
 
@@ -210,11 +211,11 @@ HRESULT CFormatConverter::convert_yuv_yv(CONV_FUNC_PARAMS)
     // Y
     if (outLumaStride == inLumaStride)
     {
-        memcpy(dst[0], y, outLumaStride * height);
+        std::memcpy(dst[0], y, outLumaStride * height);
     }
     else
     {
-        if ((outLumaStride % 16) == 0 && ((intptr_t)dst[0] % 16u) == 0)
+        if (((outLumaStride % 16) == 0) && ((reinterpret_cast<std::intptr_t>(dst[0]) % 16u) == 0))
         {
             for (line = 0; line < height; ++line)
             {
@@ -225,13 +226,13 @@ HRESULT CFormatConverter::convert_yuv_yv(CONV_FUNC_PARAMS)
         {
             for (line = 0; line < height; ++line)
             {
-                memcpy(dst[0] + outLumaStride * line, y + inLumaStride * line, width);
+                std::memcpy(dst[0] + outLumaStride * line, y + inLumaStride * line, width);
             }
         }
     }
 
     // U/V
-    if ((outChromaStride % 16) == 0 && ((intptr_t)dst[1] % 16u) == 0)
+    if (((outChromaStride % 16) == 0) && ((reinterpret_cast<std::intptr_t>(dst[1]) % 16u) == 0))
     {
         for (line = 0; line < chromaHeight; ++line)
         {
@@ -243,41 +244,39 @@ HRESULT CFormatConverter::convert_yuv_yv(CONV_FUNC_PARAMS)
     {
         for (line = 0; line < chromaHeight; ++line)
         {
-            memcpy(dst[2] + outChromaStride * line, u + inChromaStride * line, chromaWidth);
-            memcpy(dst[1] + outChromaStride * line, v + inChromaStride * line, chromaWidth);
+            std::memcpy(dst[2] + outChromaStride * line, u + inChromaStride * line, chromaWidth);
+            std::memcpy(dst[1] + outChromaStride * line, v + inChromaStride * line, chromaWidth);
         }
     }
 
     return S_OK;
 }
 
-HRESULT CFormatConverter::convert_yuv420_nv12(CONV_FUNC_PARAMS)
-{
+[[nodiscard]] HRESULT CFormatConverter::convert_yuv420_nv12(const CONV_FUNC_PARAMS) {
     ::convert_yuv420_nv12(src, srcStride, dst, width, height, dstStride);
     return S_OK;
 }
 
-HRESULT CFormatConverter::convert_yuv422_yuy2_uyvy_dither_le(CONV_FUNC_PARAMS)
-{
+[[nodiscard]] HRESULT CFormatConverter::convert_yuv422_yuy2_uyvy_dither_le(const CONV_FUNC_PARAMS) {
     // used yuy2 output and LAVDither_Ordered only
-    const auto& bpp = m_FProps.lumabits;
+    const auto& bpp{ m_FProps.lumabits };
 
-    const ptrdiff_t inLumaStride = srcStride[0];
-    const ptrdiff_t inChromaStride = srcStride[1];
-    const ptrdiff_t outStride = dstStride[0];
-    const ptrdiff_t chromaWidth = (width + 1) >> 1;
+    const std::ptrdiff_t inLumaStride{ static_cast<std::ptrdiff_t>(srcStride[0]) };
+    const std::ptrdiff_t inChromaStride{ static_cast<std::ptrdiff_t>(srcStride[1]) };
+    const std::ptrdiff_t outStride{ static_cast<std::ptrdiff_t>(dstStride[0]) };
+    const std::ptrdiff_t chromaWidth{ static_cast<std::ptrdiff_t>((width + 1) >> 1) };
 
-    ptrdiff_t line, i;
+    std::ptrdiff_t line, i;
     __m128i xmm0, xmm1, xmm2, xmm3, xmm4, xmm5, xmm6, xmm7;
 
     _mm_sfence();
 
     for (line = 0; line < height; ++line)
     {
-        const uint16_t *const y = (const uint16_t *)(src[0] + line * inLumaStride);
-        const uint16_t *const u = (const uint16_t *)(src[1] + line * inChromaStride);
-        const uint16_t *const v = (const uint16_t *)(src[2] + line * inChromaStride);
-        uint16_t *const d = (uint16_t *)(dst[0] + line * outStride);
+        const std::uint16_t *const y = reinterpret_cast<const std::uint16_t *>(const_cast<void*>(static_cast<const void*>((src[0] + line * inLumaStride))));
+        const std::uint16_t *const u = reinterpret_cast<const std::uint16_t *>(const_cast<void*>(static_cast<const void*>((src[1] + line * inChromaStride))));
+        const std::uint16_t *const v = reinterpret_cast<const std::uint16_t *>(const_cast<void*>(static_cast<const void*>((src[2] + line * inChromaStride))));
+        std::uint16_t *const d = reinterpret_cast<std::uint16_t *>(const_cast<void*>(static_cast<const void*>((dst[0] + line * outStride))));
 
         // Load dithering coefficients for this line
         {
@@ -316,15 +315,14 @@ HRESULT CFormatConverter::convert_yuv422_yuy2_uyvy_dither_le(CONV_FUNC_PARAMS)
     return S_OK;
 }
 
-HRESULT CFormatConverter::convert_nv12_yv12(CONV_FUNC_PARAMS)
-{
-    const ptrdiff_t inLumaStride = srcStride[0];
-    const ptrdiff_t inChromaStride = srcStride[1];
-    const ptrdiff_t outLumaStride = dstStride[0];
-    const ptrdiff_t outChromaStride = dstStride[1];
-    const ptrdiff_t chromaHeight = height >> 1;
+[[nodiscard]] HRESULT CFormatConverter::convert_nv12_yv12(const CONV_FUNC_PARAMS) {
+    const std::ptrdiff_t inLumaStride{ static_cast<std::ptrdiff_t>(srcStride[0]) };
+    const std::ptrdiff_t inChromaStride{ static_cast<std::ptrdiff_t>(srcStride[1]) };
+    const std::ptrdiff_t outLumaStride{ static_cast<std::ptrdiff_t>(dstStride[0]) };
+    const std::ptrdiff_t outChromaStride{ static_cast<std::ptrdiff_t>(dstStride[1]) };
+    const std::ptrdiff_t chromaHeight{ static_cast<std::ptrdiff_t>(height >> 1) };
 
-    ptrdiff_t line, i;
+    std::ptrdiff_t line, i;
     __m128i xmm0, xmm1, xmm2, xmm3, xmm7;
 
     xmm7 = _mm_set1_epi16(0x00FF);
@@ -334,21 +332,21 @@ HRESULT CFormatConverter::convert_nv12_yv12(CONV_FUNC_PARAMS)
     // Copy the y
     if (outLumaStride == inLumaStride)
     {
-        memcpy(dst[0], src[0], outLumaStride * height);
+        std::memcpy(dst[0], src[0], outLumaStride * height);
     }
     else
     {
-        for (line = 0; line < height; line++)
+        for (line = 0; line < height; ++line)
         {
             PIXCONV_MEMCPY_ALIGNED(dst[0] + outLumaStride * line, src[0] + inLumaStride * line, width);
         }
     }
 
-    for (line = 0; line < chromaHeight; line++)
+    for (line = 0; line < chromaHeight; ++line)
     {
-        const uint8_t *const uv = src[1] + line * inChromaStride;
-        uint8_t *const dv = dst[1] + outChromaStride * line;
-        uint8_t *const du = dst[2] + outChromaStride * line;
+        const std::uint8_t *const uv = src[1] + line * inChromaStride;
+        std::uint8_t *const dv = dst[1] + outChromaStride * line;
+        std::uint8_t *const du = dst[2] + outChromaStride * line;
 
         for (i = 0; i < width; i += 32)
         {
@@ -375,21 +373,20 @@ HRESULT CFormatConverter::convert_nv12_yv12(CONV_FUNC_PARAMS)
     return S_OK;
 }
 
-HRESULT CFormatConverter::convert_p010_nv12_sse2(CONV_FUNC_PARAMS)
-{
-    const ptrdiff_t inStride = srcStride[0];
-    const ptrdiff_t outStride = dstStride[0];
-    const ptrdiff_t chromaHeight = (height >> 1);
+[[nodiscard]] HRESULT CFormatConverter::convert_p010_nv12_sse2(const CONV_FUNC_PARAMS) {
+    const std::ptrdiff_t inStride{ static_cast<std::ptrdiff_t>(srcStride[0]) };
+    const std::ptrdiff_t outStride{ static_cast<std::ptrdiff_t>(dstStride[0]) };
+    const std::ptrdiff_t chromaHeight{ static_cast<std::ptrdiff_t>((height >> 1)) };
 
-    const ptrdiff_t byteWidth = width << 1;
+    const std::ptrdiff_t byteWidth{ static_cast<std::ptrdiff_t>(width << 1) };
 
     __m128i xmm0, xmm1, xmm2, xmm3;
 
     _mm_sfence();
 
-    ptrdiff_t line, i;
+    std::ptrdiff_t line, i;
 
-    for (line = 0; line < height; line++)
+    for (line = 0; line < height; ++line)
     {
         // Load dithering coefficients for this line
         {
@@ -397,8 +394,8 @@ HRESULT CFormatConverter::convert_p010_nv12_sse2(CONV_FUNC_PARAMS)
             xmm3 = xmm2;
         }
 
-        const uint8_t *y = (src[0] + line * inStride);
-        uint8_t *dy = (dst[0] + line * outStride);
+        const std::uint8_t *y = (src[0] + line * inStride);
+        std::uint8_t *dy = (dst[0] + line * outStride);
 
         for (i = 0; i < byteWidth; i += 32)
         {
@@ -416,7 +413,7 @@ HRESULT CFormatConverter::convert_p010_nv12_sse2(CONV_FUNC_PARAMS)
         }
     }
 
-    for (line = 0; line < chromaHeight; line++)
+    for (line = 0; line < chromaHeight; ++line)
     {
         // Load dithering coefficients for this line
         {
@@ -424,8 +421,8 @@ HRESULT CFormatConverter::convert_p010_nv12_sse2(CONV_FUNC_PARAMS)
             xmm3 = xmm2;
         }
 
-        const uint8_t *uv = (src[1] + line * inStride);
-        uint8_t *duv = (dst[1] + line * outStride);
+        const std::uint8_t *uv = (src[1] + line * inStride);
+        std::uint8_t *duv = (dst[1] + line * outStride);
 
         for (i = 0; i < byteWidth; i += 32)
         {
@@ -446,22 +443,21 @@ HRESULT CFormatConverter::convert_p010_nv12_sse2(CONV_FUNC_PARAMS)
     return S_OK;
 }
 
-HRESULT CFormatConverter::convert_y210_p210_sse4(CONV_FUNC_PARAMS)
-{
-    const ptrdiff_t inStride = srcStride[0];
-    const ptrdiff_t outStride = dstStride[0];
+[[nodiscard]] HRESULT CFormatConverter::convert_y210_p210_sse4(const CONV_FUNC_PARAMS) {
+    const std::ptrdiff_t inStride{ static_cast<std::ptrdiff_t>(srcStride[0]) };
+    [[maybe_unused]] const std::ptrdiff_t outStride{ static_cast<std::ptrdiff_t>(dstStride[0]) };
 
-    const ptrdiff_t byteWidth = width << 2;
+    const std::ptrdiff_t byteWidth{ static_cast<std::ptrdiff_t>(width << 2) };
 
-    ptrdiff_t line, i;
+    std::ptrdiff_t line, i;
     __m128i xmm0, xmm1, xmm2, xmm3, xmm4, xmm5, xmm6, xmm7;
     xmm7 = _mm_set1_epi32(0x0000FFFF);
 
-    for (line = 0; line < height; line++)
+    for (line = 0; line < height; ++line)
     {
-        const uint8_t *srcLine = src[0] + line * inStride;
-        uint8_t *dstY = dst[0] + line * dstStride[0];
-        uint8_t *dstUV = dst[1] + line * dstStride[1];
+        const std::uint8_t *srcLine = src[0] + line * inStride;
+        std::uint8_t *dstY = dst[0] + line * dstStride[0];
+        std::uint8_t *dstUV = dst[1] + line * dstStride[1];
         for (i = 0; i < (byteWidth - 63); i += 64)
         {
             PIXCONV_LOAD_ALIGNED(xmm0, srcLine + i + 0); // Y0 U Y1 V
@@ -497,9 +493,9 @@ HRESULT CFormatConverter::convert_y210_p210_sse4(CONV_FUNC_PARAMS)
         // process left-over pixel
         for (; i < (byteWidth - 7); i += 8)
         {
-            const uint16_t *pixel = (const uint16_t *)(srcLine + i);
-            uint16_t *out_y = (uint16_t *)(dstY + (i >> 1));
-            uint16_t *out_uv = (uint16_t *)(dstUV + (i >> 1));
+            const std::uint16_t *pixel = reinterpret_cast<const std::uint16_t *>(const_cast<void*>(static_cast<const void*>((srcLine + i))));
+            std::uint16_t *out_y = reinterpret_cast<std::uint16_t *>(const_cast<void*>(static_cast<const void*>((dstY + (i >> 1)))));
+            std::uint16_t *out_uv = reinterpret_cast<std::uint16_t *>(const_cast<void*>(static_cast<const void*>((dstUV + (i >> 1)))));
 
             out_y [0] = pixel[0];
             out_uv[0] = pixel[1];
@@ -511,23 +507,22 @@ HRESULT CFormatConverter::convert_y210_p210_sse4(CONV_FUNC_PARAMS)
     return S_OK;
 }
 
-HRESULT CFormatConverter::convert_yuy2_yv16_sse2(CONV_FUNC_PARAMS)
-{
-    const ptrdiff_t inStride = srcStride[0];
-    const ptrdiff_t outStride = dstStride[0];
+[[nodiscard]] HRESULT CFormatConverter::convert_yuy2_yv16_sse2(const CONV_FUNC_PARAMS) {
+    const std::ptrdiff_t inStride{ static_cast<std::ptrdiff_t>(srcStride[0]) };
+    [[maybe_unused]] const std::ptrdiff_t outStride{ static_cast<std::ptrdiff_t>(dstStride[0]) };
 
-    const ptrdiff_t byteWidth = width << 1;
+    const std::ptrdiff_t byteWidth{ static_cast<std::ptrdiff_t>(width << 1) };
 
-    ptrdiff_t line, i;
+    std::ptrdiff_t line, i;
     __m128i xmm0, xmm1, xmm2, xmm3, xmm4, xmm5, xmm6, xmm7;
     xmm7 = _mm_set1_epi16(0x00FF);
 
-    for (line = 0; line < height; line++)
+    for (line = 0; line < height; ++line)
     {
-        const uint8_t *srcLine = src[0] + line * inStride;
-        uint8_t *dstY = dst[0] + line * dstStride[0];
-        uint8_t *dstV = dst[1] + line * dstStride[1];
-        uint8_t *dstU = dst[2] + line * dstStride[2];
+        const std::uint8_t *srcLine = src[0] + line * inStride;
+        std::uint8_t *dstY = dst[0] + line * dstStride[0];
+        std::uint8_t *dstV = dst[1] + line * dstStride[1];
+        std::uint8_t *dstU = dst[2] + line * dstStride[2];
         for (i = 0; i < (byteWidth - 63); i += 64)
         {
             PIXCONV_LOAD_ALIGNED(xmm0, srcLine + i + 0); // Y0 U Y1 V
@@ -571,10 +566,10 @@ HRESULT CFormatConverter::convert_yuy2_yv16_sse2(CONV_FUNC_PARAMS)
         // process left-over pixel
         for (; i < (byteWidth - 3); i += 4)
         {
-            const uint8_t *pixel = (const uint8_t *)(srcLine + i);
-            uint8_t *out_y = (uint8_t *)(dstY + (i >> 1));
-            uint8_t *out_u = (uint8_t *)(dstU + (i >> 2));
-            uint8_t *out_v = (uint8_t *)(dstV + (i >> 2));
+            const std::uint8_t *pixel = reinterpret_cast<const std::uint8_t *>(const_cast<void*>(static_cast<const void*>((srcLine + i))));
+            std::uint8_t *out_y = reinterpret_cast<std::uint8_t *>(const_cast<void*>(static_cast<const void*>((dstY + (i >> 1)))));
+            std::uint8_t *out_u = reinterpret_cast<std::uint8_t *>(const_cast<void*>(static_cast<const void*>((dstU + (i >> 2)))));
+            std::uint8_t *out_v = reinterpret_cast<std::uint8_t *>(const_cast<void*>(static_cast<const void*>((dstV + (i >> 2)))));
 
             out_y[0] = pixel[0];
             out_u[0] = pixel[1];

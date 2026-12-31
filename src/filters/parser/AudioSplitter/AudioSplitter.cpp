@@ -35,8 +35,8 @@ const AMOVIESETUP_MEDIATYPE sudPinTypesOut[] = {
 };
 
 const AMOVIESETUP_PIN sudpPins[] = {
-	{(LPWSTR)L"Input", FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn), sudPinTypesIn},
-	{(LPWSTR)L"Output", FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesOut), sudPinTypesOut}
+	{const_cast<LPWSTR>(L"Input"), FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn), sudPinTypesIn},
+	{const_cast<LPWSTR>(L"Output"), FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesOut), sudPinTypesOut}
 };
 
 const AMOVIESETUP_FILTER sudFilter[] = {
@@ -49,11 +49,10 @@ CFactoryTemplate g_Templates[] = {
 	{sudFilter[1].strName, sudFilter[1].clsID, CreateInstance<CAudioSourceFilter>, nullptr, &sudFilter[1]},
 };
 
-int g_cTemplates = std::size(g_Templates);
+int g_cTemplates{ static_cast<int>(std::size(g_Templates)) };
 
-STDAPI DllRegisterServer()
-{
-	const std::vector<LPCWSTR> chkbytes = {
+STDAPI DllRegisterServer() {
+	const std::vector<LPCWSTR> chkbytes {
 		L"0,4,,4D414320",                  // 'MAC '
 		L"0,4,,7442614B",                  // 'tBaK'
 		L"0,4,,54544131",                  // 'TTA1'
@@ -79,8 +78,7 @@ STDAPI DllRegisterServer()
 	return AMovieDllRegisterServer2(TRUE);
 }
 
-STDAPI DllUnregisterServer()
-{
+STDAPI DllUnregisterServer() {
 	UnRegisterSourceFilter(MEDIASUBTYPE_WAVE);
 
 	return AMovieDllRegisterServer2(FALSE);
@@ -96,8 +94,8 @@ CFilterApp theApp;
 // CAudioSplitterFilter
 //
 
-CAudioSplitterFilter::CAudioSplitterFilter(LPUNKNOWN pUnk, HRESULT* phr)
-	: CBaseSplitterFilter(L"CAudioSplitterFilter", pUnk, phr, __uuidof(this))
+CAudioSplitterFilter::CAudioSplitterFilter(const LPUNKNOWN pUnk, HRESULT* const phr)
+	: CBaseSplitterFilter{L"CAudioSplitterFilter", pUnk, phr, __uuidof(this)}
 {
 	m_nFlag |= SOURCE_SUPPORT_URL;
 }
@@ -107,23 +105,21 @@ CAudioSplitterFilter::~CAudioSplitterFilter()
 	SAFE_DELETE(m_pAudioFile);
 }
 
-STDMETHODIMP CAudioSplitterFilter::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CAudioSplitterFilter::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	CheckPointer(ppv, E_POINTER);
 
 	return
 		__super::NonDelegatingQueryInterface(riid, ppv);
 }
 
-STDMETHODIMP CAudioSplitterFilter::QueryFilterInfo(FILTER_INFO* pInfo)
-{
+[[nodiscard]] STDMETHODIMP CAudioSplitterFilter::QueryFilterInfo(FILTER_INFO* const pInfo){
 	CheckPointer(pInfo, E_POINTER);
 	ValidateReadWritePtr(pInfo, sizeof(FILTER_INFO));
 
-	if (m_pName && m_pName[0]==L'M' && m_pName[1]==L'P' && m_pName[2]==L'C') {
-		(void)StringCchCopyW(pInfo->achName, NUMELMS(pInfo->achName), m_pName);
+	if (m_pName && (m_pName[0]==L'M') && (m_pName[1]==L'P') && (m_pName[2]==L'C')) {
+		static_cast<void>(StringCchCopyW(pInfo->achName, NUMELMS(pInfo->achName), m_pName));
 	} else {
-		wcscpy_s(pInfo->achName, AudioSourceName);
+		::wcscpy_s(pInfo->achName, AudioSourceName);
 	}
 	pInfo->pGraph = m_pGraph;
 	if (m_pGraph) {
@@ -133,11 +129,10 @@ STDMETHODIMP CAudioSplitterFilter::QueryFilterInfo(FILTER_INFO* pInfo)
 	return S_OK;
 }
 
-HRESULT CAudioSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
-{
+[[nodiscard]] HRESULT CAudioSplitterFilter::CreateOutputs(IAsyncReader* const pAsyncReader){
 	CheckPointer(pAsyncReader, E_POINTER);
 
-	HRESULT hr = E_FAIL;
+	HRESULT hr{ static_cast<HRESULT>(E_FAIL) };
 
 	m_pFile.reset(DNew CBaseSplitterFile(pAsyncReader, hr, FM_FILE | FM_FILE_DL | FM_STREAM));
 
@@ -168,9 +163,9 @@ HRESULT CAudioSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 			std::vector<CMediaType> mts;
 			mts.push_back(mt);
 
-			const CStringW name = m_pAudioFile->GetName();
+			const CStringW name{ m_pAudioFile->GetName() };
 
-			std::unique_ptr<CBaseSplitterOutputPin> pPinOut(DNew CBaseSplitterOutputPin(mts, name + L" Audio Output", this, this, &hr));
+			std::unique_ptr<CBaseSplitterOutputPin> pPinOut{DNew CBaseSplitterOutputPin(mts, name + L" Audio Output", this, this, &hr)};
 			EXECUTE_ASSERT(SUCCEEDED(AddOutputPin(0, pPinOut)));
 
 			if (name == L"Flac") {
@@ -179,27 +174,27 @@ HRESULT CAudioSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 		}
 	}
 
-	if (m_pOutputs.size() == 0) {
+	if (m_pOutputs.size() == 0U) {
 		return E_FAIL;
 	}
 
 #if(0)
 	// read cue file
-	CStringW path = GetRenameFileExt(GetPartFilename(pAsyncReader), L".cue");
+	const CStringW path{ GetRenameFileExt(GetPartFilename(pAsyncReader), L".cue") };
 	if (::PathFileExistsW(path)) {
 		CFile cuefile(path, CFile::modeRead|CFile::shareDenyNone);
 
 		if (cuefile.GetLength() <= 16384) {
-			int size = (int)cuefile.GetLength();
+			const int size{ static_cast<int>(cuefile.GetLength()) };
 			CStringA cuetextA;
 			cuefile.Read(cuetextA.GetBufferSetLength(size), size);
 
-			CStringW cuetextW = UTF8ToWStr(cuetextA);
+			const CStringW cuetextW{ UTF8ToWStr(cuetextA) };
 			std::list<Chapters> ChaptersList;
 			CStringW sTitle, sPerformer;
 
 			if (ParseCUESheet(cuetextW, ChaptersList, sTitle, sPerformer)) {
-				if (CComQIPtr<IDSMPropertyBag> pPB = this) {
+				if (CComQIPtr<IDSMPropertyBag> pPB{ this }) {
 					if (sTitle.GetLength() > 0) {
 						pPB->SetProperty(L"TITL", sTitle);
 					}
@@ -208,7 +203,7 @@ HRESULT CAudioSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					}
 				}
 
-				if (CComQIPtr<IDSMChapterBag> pCB = this) {
+				if (CComQIPtr<IDSMChapterBag> pCB{ this }) {
 					pCB->ChapRemoveAll();
 					for (const auto& chap : ChaptersList) {
 						pCB->ChapAppend(chap.rt, chap.name);
@@ -222,9 +217,8 @@ HRESULT CAudioSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 	return S_OK;
 }
 
-bool CAudioSplitterFilter::DemuxInit()
-{
-	SetThreadName((DWORD)-1, "CAudioSplitterFilter");
+[[nodiscard]] bool CAudioSplitterFilter::DemuxInit() {
+	SetThreadName(static_cast<DWORD>(-1), "CAudioSplitterFilter");
 	if (!m_pFile || !m_pAudioFile) {
 		return false;
 	}
@@ -232,17 +226,15 @@ bool CAudioSplitterFilter::DemuxInit()
 	return true;
 }
 
-void CAudioSplitterFilter::DemuxSeek(REFERENCE_TIME rt)
-{
+void CAudioSplitterFilter::DemuxSeek(const REFERENCE_TIME rt) {
 	m_rtime = m_pAudioFile ? m_pAudioFile->Seek(rt) : 0;
 }
 
-bool CAudioSplitterFilter::DemuxLoop()
-{
-	HRESULT hr = S_OK;
+[[nodiscard]] bool CAudioSplitterFilter::DemuxLoop() {
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 	while (m_pAudioFile && SUCCEEDED(hr) && !CheckRequest(nullptr)) {
-		std::unique_ptr<CPacket> p(DNew CPacket());
+		std::unique_ptr<CPacket> p{DNew CPacket()};
 		p->bSyncPoint = TRUE;
 
 		if (!m_pAudioFile->GetAudioFrame(p.get(), m_rtime)) {
@@ -261,8 +253,8 @@ bool CAudioSplitterFilter::DemuxLoop()
 // CAudioSourceFilter
 //
 
-CAudioSourceFilter::CAudioSourceFilter(LPUNKNOWN pUnk, HRESULT* phr)
-	: CAudioSplitterFilter(pUnk, phr)
+CAudioSourceFilter::CAudioSourceFilter(const LPUNKNOWN pUnk, HRESULT* const phr)
+	: CAudioSplitterFilter{pUnk, phr}
 {
 	m_clsid = __uuidof(this);
 	m_pInput.reset();

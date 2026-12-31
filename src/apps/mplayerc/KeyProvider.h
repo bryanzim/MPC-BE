@@ -29,10 +29,10 @@ class CKeyProvider
 	, public IServiceProvider
 {
 public:
-	CKeyProvider();
+	explicit CKeyProvider();
 
 	DECLARE_IUNKNOWN;
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
-	STDMETHODIMP QueryService(REFIID siid, REFIID riid, void **ppv);
+	[[nodiscard]] STDMETHODIMP QueryService(REFIID siid, REFIID riid, void ** const ppv);
 };

@@ -20,6 +20,9 @@
  */
 
 #include "stdafx.h"
+#include <array>
+#include <cstddef>
+
 #include "DSUtil/Utils.h"
 #include "DX9SubPic.h"
 
@@ -27,13 +30,13 @@
 // CDX9SubPic
 //
 
-CDX9SubPic::CDX9SubPic(IDirect3DSurface9* pSurface, CDX9SubPicAllocator *pAllocator, int iExternalRenderer)
-	: m_pSurface(pSurface)
-	, m_pAllocator(pAllocator)
-	, m_iExternalRenderer(iExternalRenderer)
+CDX9SubPic::CDX9SubPic(IDirect3DSurface9* const pSurface, CDX9SubPicAllocator * const pAllocator, const int iExternalRenderer)
+	: m_pSurface{pSurface}
+	, m_pAllocator{pAllocator}
+	, m_iExternalRenderer{iExternalRenderer}
 {
 	D3DSURFACE_DESC d3dsd;
-	ZeroMemory(&d3dsd, sizeof(d3dsd));
+	std::memset(&d3dsd, 0, sizeof(d3dsd));
 	if (SUCCEEDED(m_pSurface->GetDesc(&d3dsd))) {
 		m_maxsize.SetSize(d3dsd.Width, d3dsd.Height);
 		m_rcDirty.SetRect(0, 0, d3dsd.Width, d3dsd.Height);
@@ -46,7 +49,7 @@ CDX9SubPic::~CDX9SubPic()
 		CAutoLock Lock(&CDX9SubPicAllocator::ms_SurfaceQueueLock);
 		// Add surface to cache
 		if (m_pAllocator) {
-			for (auto it = m_pAllocator->m_AllocatedSurfaces.begin(), end = m_pAllocator->m_AllocatedSurfaces.end(); it != end; ++it) {
+			for (auto it{ m_pAllocator->m_AllocatedSurfaces.begin() }, end{ m_pAllocator->m_AllocatedSurfaces.end() }; it != end; ++it) {
 				if (*it == this) {
 					m_pAllocator->m_AllocatedSurfaces.erase(it);
 					break;
@@ -62,15 +65,14 @@ CDX9SubPic::~CDX9SubPic()
 STDMETHODIMP_(void*) CDX9SubPic::GetObject()
 {
 	CComPtr<IDirect3DTexture9> pTexture;
-	if (SUCCEEDED(m_pSurface->GetContainer(IID_IDirect3DTexture9, (void**)&pTexture))) {
-		return (void*)(IDirect3DTexture9*)pTexture;
+	if (SUCCEEDED(m_pSurface->GetContainer(IID_IDirect3DTexture9, reinterpret_cast<void**>(const_cast<void*>(static_cast<const void*>(&pTexture)))))) {
+		return reinterpret_cast<void*>(const_cast<void*>(static_cast<const void*>(reinterpret_cast<IDirect3DTexture9*>(static_cast<void*>(pTexture)))));
 	}
 
 	return nullptr;
 }
 
-STDMETHODIMP CDX9SubPic::GetDesc(SubPicDesc& spd)
-{
+[[nodiscard]] STDMETHODIMP CDX9SubPic::GetDesc(SubPicDesc& spd) {
 	spd.type    = 0;
 	spd.w       = m_size.cx;
 	spd.h       = m_size.cy;
@@ -82,8 +84,7 @@ STDMETHODIMP CDX9SubPic::GetDesc(SubPicDesc& spd)
 	return S_OK;
 }
 
-STDMETHODIMP CDX9SubPic::CopyTo(ISubPic* pSubPic)
-{
+[[nodiscard]] STDMETHODIMP CDX9SubPic::CopyTo(ISubPic* const pSubPic){
 	HRESULT hr;
 	if (FAILED(hr = __super::CopyTo(pSubPic))) {
 		return hr;
@@ -94,40 +95,39 @@ STDMETHODIMP CDX9SubPic::CopyTo(ISubPic* pSubPic)
 	}
 
 	CComPtr<IDirect3DDevice9> pDevice;
-	if (!m_pSurface || FAILED(m_pSurface->GetDevice(&pDevice)) || !pDevice) {
+	if (!m_pSurface || (FAILED(m_pSurface->GetDevice(&pDevice))) || !pDevice) {
 		return E_FAIL;
 	}
 
-	IDirect3DTexture9* pSrcTex = (IDirect3DTexture9*)GetObject();
+	IDirect3DTexture9* const pSrcTex{ reinterpret_cast<IDirect3DTexture9*>(const_cast<void*>(static_cast<const void*>(GetObject()))) };
 	CComPtr<IDirect3DSurface9> pSrcSurf;
 	pSrcTex->GetSurfaceLevel(0, &pSrcSurf);
 	D3DSURFACE_DESC srcDesc;
 	pSrcSurf->GetDesc(&srcDesc);
 
-	IDirect3DTexture9* pDstTex = (IDirect3DTexture9*)pSubPic->GetObject();
+	IDirect3DTexture9* const pDstTex{ reinterpret_cast<IDirect3DTexture9*>(const_cast<void*>(static_cast<const void*>(pSubPic->GetObject()))) };
 	CComPtr<IDirect3DSurface9> pDstSurf;
 	pDstTex->GetSurfaceLevel(0, &pDstSurf);
 	D3DSURFACE_DESC dstDesc;
 	pDstSurf->GetDesc(&dstDesc);
 
-	RECT r = { 0, 0, std::min(srcDesc.Width, dstDesc.Width), std::min(srcDesc.Height, dstDesc.Height) };
-	POINT p = { 0, 0 };
+	RECT r { 0, 0, std::min(srcDesc.Width, dstDesc.Width), std::min(srcDesc.Height, dstDesc.Height) };
+	POINT p { 0, 0 };
 	hr = pDevice->UpdateSurface(pSrcSurf, &r, pDstSurf, &p);
 
 	return SUCCEEDED(hr) ? S_OK : E_FAIL;
 }
 
-STDMETHODIMP CDX9SubPic::ClearDirtyRect()
-{
+[[nodiscard]] STDMETHODIMP CDX9SubPic::ClearDirtyRect() {
 	if (m_rcDirty.IsRectEmpty()) {
 		return S_FALSE;
 	}
 
 #if 0 // the code is disabled because never works
 	D3DSURFACE_DESC desc;
-	if (SUCCEEDED(m_pSurface->GetDesc(&desc)) && desc.Pool == D3DPOOL_DEFAULT) {
+	if ((SUCCEEDED(m_pSurface->GetDesc(&desc))) && (desc.Pool == D3DPOOL_DEFAULT)) {
 		CComPtr<IDirect3DDevice9> pDevice;
-		HRESULT hr = m_pSurface->GetDevice(&pDevice);
+		HRESULT hr{ static_cast<HRESULT>(m_pSurface->GetDevice(&pDevice)) };
 		if (SUCCEEDED(hr)) {
 			hr = pDevice->ColorFill(m_pSurface, m_rcDirty, m_bInvAlpha ? 0x00000000 : 0xFF000000);
 			if (SUCCEEDED(hr)) {
@@ -142,18 +142,17 @@ STDMETHODIMP CDX9SubPic::ClearDirtyRect()
 	return S_OK; // will be cleared in Lock
 }
 
-STDMETHODIMP CDX9SubPic::Lock(SubPicDesc& spd)
-{
+[[nodiscard]] STDMETHODIMP CDX9SubPic::Lock(SubPicDesc& spd) {
 	D3DLOCKED_RECT LockedRect;
-	ZeroMemory(&LockedRect, sizeof(LockedRect));
+	std::memset(&LockedRect, 0, sizeof(LockedRect));
 	if (FAILED(m_pSurface->LockRect(&LockedRect, nullptr, D3DLOCK_NO_DIRTY_UPDATE|D3DLOCK_NOSYSLOCK))) {
 		return E_FAIL;
 	}
 
 	if (!m_rcDirty.IsRectEmpty()) {
-		BYTE* ptr = (BYTE*)LockedRect.pBits + LockedRect.Pitch * m_rcDirty.top + (m_rcDirty.left * 4);
-		const UINT dirtyW = m_rcDirty.Width();
-		UINT dirtyH = m_rcDirty.Height();
+		BYTE* ptr{ reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(LockedRect.pBits))) + LockedRect.Pitch * m_rcDirty.top + (m_rcDirty.left * 4) };
+		const UINT dirtyW{ static_cast<UINT>(m_rcDirty.Width()) };
+		UINT dirtyH{ static_cast<UINT>(m_rcDirty.Height()) };
 
 		while (dirtyH-- > 0) {
 			fill_u32(ptr, m_bInvAlpha ? 0x00000000 : 0xFF000000, dirtyW);
@@ -168,14 +167,13 @@ STDMETHODIMP CDX9SubPic::Lock(SubPicDesc& spd)
 	spd.h       = m_size.cy;
 	spd.bpp     = 32;
 	spd.pitch   = LockedRect.Pitch;
-	spd.bits    = (BYTE*)LockedRect.pBits;
+	spd.bits    = reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(LockedRect.pBits)));
 	spd.vidrect = m_vidrect;
 
 	return S_OK;
 }
 
-STDMETHODIMP CDX9SubPic::Unlock(RECT* pDirtyRect)
-{
+[[nodiscard]] STDMETHODIMP CDX9SubPic::Unlock(RECT* const pDirtyRect){
 	m_pSurface->UnlockRect();
 
 	if (pDirtyRect) {
@@ -186,9 +184,9 @@ STDMETHODIMP CDX9SubPic::Unlock(RECT* pDirtyRect)
 			m_rcDirty.top &= ~63;
 			m_rcDirty.right = (m_rcDirty.right + 127) & ~127;
 			m_rcDirty.bottom = (m_rcDirty.bottom + 63) & ~63;
-			m_rcDirty &= CRect(CPoint(0, 0), m_size);
+			m_rcDirty &= CRect{CPoint{0, 0}, m_size};
 
-			CComPtr<IDirect3DTexture9> pTexture = (IDirect3DTexture9*)GetObject();
+			const CComPtr<IDirect3DTexture9> pTexture{ reinterpret_cast<IDirect3DTexture9*>(const_cast<void*>(static_cast<const void*>(GetObject()))) };
 			if (pTexture) {
 				pTexture->AddDirtyRect(&m_rcDirty);
 			}
@@ -200,18 +198,17 @@ STDMETHODIMP CDX9SubPic::Unlock(RECT* pDirtyRect)
 	return S_OK;
 }
 
-STDMETHODIMP CDX9SubPic::AlphaBlt(RECT* pSrc, RECT* pDst, SubPicDesc* pTarget)
-{
+[[nodiscard]] STDMETHODIMP CDX9SubPic::AlphaBlt(RECT* const pSrc, RECT* const pDst, SubPicDesc* const pTarget){
 	ASSERT(pTarget == nullptr);
 
 	if (!pSrc || !pDst) {
 		return E_POINTER;
 	}
-	CRect rSrc(*pSrc), rDst(*pDst);
+	CRect rSrc{*pSrc}, rDst{*pDst};
 
 	CComPtr<IDirect3DDevice9> pDevice;
-	CComPtr<IDirect3DTexture9> pTexture = (IDirect3DTexture9*)GetObject();
-	if (!pTexture || FAILED(pTexture->GetDevice(&pDevice)) || !pDevice) {
+	const CComPtr<IDirect3DTexture9> pTexture{ reinterpret_cast<IDirect3DTexture9*>(const_cast<void*>(static_cast<const void*>(GetObject()))) };
+	if (!pTexture || (FAILED(pTexture->GetDevice(&pDevice))) || !pDevice) {
 		return E_NOINTERFACE;
 	}
 
@@ -219,26 +216,27 @@ STDMETHODIMP CDX9SubPic::AlphaBlt(RECT* pSrc, RECT* pDst, SubPicDesc* pTarget)
 
 	do {
 		D3DSURFACE_DESC d3dsd;
-		ZeroMemory(&d3dsd, sizeof(d3dsd));
+		std::memset(&d3dsd, 0, sizeof(d3dsd));
 		if (FAILED(pTexture->GetLevelDesc(0, &d3dsd)) /*|| d3dsd.Type != D3DRTYPE_TEXTURE*/) {
 			break;
 		}
 
-		float w = (float)d3dsd.Width;
-		float h = (float)d3dsd.Height;
+		const float w{ static_cast<float>(d3dsd.Width) };
+		const float h{ static_cast<float>(d3dsd.Height) };
 
-		struct {
+		struct pVertices_t {
 			float x, y, z, rhw;
 			float tu, tv;
-		}
-		pVertices[] = {
-			{(float)rDst.left,  (float)rDst.top,    0.5f, 2.0f, (float)rSrc.left  / w, (float)rSrc.top    / h},
-			{(float)rDst.right, (float)rDst.top,    0.5f, 2.0f, (float)rSrc.right / w, (float)rSrc.top    / h},
-			{(float)rDst.left,  (float)rDst.bottom, 0.5f, 2.0f, (float)rSrc.left  / w, (float)rSrc.bottom / h},
-			{(float)rDst.right, (float)rDst.bottom, 0.5f, 2.0f, (float)rSrc.right / w, (float)rSrc.bottom / h},
 		};
 
-		for (size_t i = 0; i < std::size(pVertices); i++) {
+		std::array<pVertices_t, 4U> pVertices{{
+			{static_cast<float>(rDst.left),  static_cast<float>(rDst.top),    0.5f, 2.0f, static_cast<float>(rSrc.left)  / w, static_cast<float>(rSrc.top)    / h},
+			{static_cast<float>(rDst.right), static_cast<float>(rDst.top),    0.5f, 2.0f, static_cast<float>(rSrc.right) / w, static_cast<float>(rSrc.top)    / h},
+			{static_cast<float>(rDst.left),  static_cast<float>(rDst.bottom), 0.5f, 2.0f, static_cast<float>(rSrc.left)  / w, static_cast<float>(rSrc.bottom) / h},
+			{static_cast<float>(rDst.right), static_cast<float>(rDst.bottom), 0.5f, 2.0f, static_cast<float>(rSrc.right) / w, static_cast<float>(rSrc.bottom) / h},
+		}};
+
+		for (std::size_t i{ 0U }; i < std::size(pVertices); ++i) {
 			pVertices[i].x -= 0.5f;
 			pVertices[i].y -= 0.5f;
 		}
@@ -286,7 +284,7 @@ STDMETHODIMP CDX9SubPic::AlphaBlt(RECT* pSrc, RECT* pDst, SubPicDesc* pTarget)
 		D3DCAPS9 d3dcaps9;
 		hr = pDevice->GetDeviceCaps(&d3dcaps9);
 		if (d3dcaps9.AlphaCmpCaps & D3DPCMPCAPS_LESS) {
-			hr = pDevice->SetRenderState(D3DRS_ALPHAREF, (DWORD)0x000000FE);
+			hr = pDevice->SetRenderState(D3DRS_ALPHAREF, static_cast<DWORD>(0x000000FE));
 			hr = pDevice->SetRenderState(D3DRS_ALPHATESTENABLE, TRUE);
 			hr = pDevice->SetRenderState(D3DRS_ALPHAFUNC, D3DPCMPCAPS_LESS);
 		}
@@ -296,12 +294,12 @@ STDMETHODIMP CDX9SubPic::AlphaBlt(RECT* pSrc, RECT* pDst, SubPicDesc* pTarget)
 			hr = pDevice->SetPixelShader(nullptr);
 		}
 
-		if (m_iExternalRenderer && FAILED(hr = pDevice->BeginScene())) {
+		if (m_iExternalRenderer && (FAILED(hr = pDevice->BeginScene()))) {
 			break;
 		}
 
 		hr = pDevice->SetFVF(D3DFVF_XYZRHW | D3DFVF_TEX1);
-		hr = pDevice->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, pVertices, sizeof(pVertices[0]));
+		hr = pDevice->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, pVertices.data(), sizeof(pVertices[0]));
 
 		if (m_iExternalRenderer) {
 			hr = pDevice->EndScene();
@@ -325,11 +323,11 @@ STDMETHODIMP CDX9SubPic::AlphaBlt(RECT* pSrc, RECT* pDst, SubPicDesc* pTarget)
 // CDX9SubPicAllocator
 //
 
-CDX9SubPicAllocator::CDX9SubPicAllocator(IDirect3DDevice9* pDevice, SIZE maxsize, int iExternalRenderer)
-	: CSubPicAllocatorImpl(maxsize, true)
-	, m_pDevice(pDevice)
-	, m_maxsize(maxsize)
-	, m_iExternalRenderer(iExternalRenderer)
+CDX9SubPicAllocator::CDX9SubPicAllocator(IDirect3DDevice9* const pDevice, const SIZE maxsize, const int iExternalRenderer)
+	: CSubPicAllocatorImpl{maxsize, true}
+	, m_pDevice{pDevice}
+	, m_maxsize{maxsize}
+	, m_iExternalRenderer{iExternalRenderer}
 {
 }
 
@@ -338,15 +336,13 @@ CDX9SubPicAllocator::~CDX9SubPicAllocator()
 	ClearCache();
 }
 
-void CDX9SubPicAllocator::GetStats(int &_nFree, int &_nAlloc)
-{
+void CDX9SubPicAllocator::GetStats(int &_nFree, int &_nAlloc) {
 	CAutoLock Lock(&ms_SurfaceQueueLock);
-	_nFree = (int)m_FreeSurfaces.size();
-	_nAlloc = (int)m_AllocatedSurfaces.size();
+	_nFree = static_cast<int>(m_FreeSurfaces.size());
+	_nAlloc = static_cast<int>(m_AllocatedSurfaces.size());
 }
 
-void CDX9SubPicAllocator::ClearCache()
-{
+void CDX9SubPicAllocator::ClearCache() {
 	{
 		// Clear the allocator of any remaining subpics
 		CAutoLock Lock(&ms_SurfaceQueueLock);
@@ -360,16 +356,15 @@ void CDX9SubPicAllocator::ClearCache()
 
 // ISubPicAllocator
 
-STDMETHODIMP CDX9SubPicAllocator::ChangeDevice(IUnknown* pDev)
-{
+[[nodiscard]] STDMETHODIMP CDX9SubPicAllocator::ChangeDevice(IUnknown* const pDev){
 	ClearCache();
-	CComQIPtr<IDirect3DDevice9> pDevice = pDev;
+	const CComQIPtr<IDirect3DDevice9> pDevice{ pDev };
 	if (!pDevice) {
 		return E_NOINTERFACE;
 	}
 
 	CAutoLock cAutoLock(this);
-	HRESULT hr = S_FALSE;
+	HRESULT hr{ static_cast<HRESULT>(S_FALSE) };
 	if (m_pDevice != pDevice) {
 		ClearCache();
 		m_pDevice = pDevice;
@@ -379,26 +374,24 @@ STDMETHODIMP CDX9SubPicAllocator::ChangeDevice(IUnknown* pDev)
 	return hr;
 }
 
-STDMETHODIMP CDX9SubPicAllocator::SetMaxTextureSize(SIZE MaxTextureSize)
-{
+[[nodiscard]] STDMETHODIMP CDX9SubPicAllocator::SetMaxTextureSize(const SIZE MaxTextureSize) {
 	CAutoLock cAutoLock(this);
 	if (m_maxsize != MaxTextureSize) {
-		if (m_maxsize.cx < MaxTextureSize.cx || m_maxsize.cy < MaxTextureSize.cy) {
+		if ((m_maxsize.cx < MaxTextureSize.cx) || (m_maxsize.cy < MaxTextureSize.cy)) {
 			ClearCache();
 		}
 		m_maxsize = MaxTextureSize;
 	}
 
 	SetCurSize(MaxTextureSize);
-	SetCurVidRect(CRect(0,0, MaxTextureSize.cx, MaxTextureSize.cy));
+	SetCurVidRect(CRect{0,0, MaxTextureSize.cx, MaxTextureSize.cy});
 
 	return S_OK;
 }
 
 // ISubPicAllocatorImpl
 
-bool CDX9SubPicAllocator::Alloc(bool fStatic, ISubPic** ppSubPic)
-{
+[[nodiscard]] bool CDX9SubPicAllocator::Alloc(const bool fStatic, ISubPic** const ppSubPic) {
 	if (!ppSubPic) {
 		return false;
 	}
@@ -438,7 +431,7 @@ bool CDX9SubPicAllocator::Alloc(bool fStatic, ISubPic** ppSubPic)
 
 	if (!fStatic) {
 		CAutoLock cAutoLock(&ms_SurfaceQueueLock);
-		m_AllocatedSurfaces.push_front((CDX9SubPic*)*ppSubPic);
+		m_AllocatedSurfaces.push_front(reinterpret_cast<CDX9SubPic*>(const_cast<void*>(static_cast<const void*>(*ppSubPic))));
 	}
 
 	return true;

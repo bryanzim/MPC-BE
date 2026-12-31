@@ -163,6 +163,9 @@
     <ClInclude Include="stdafx.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="jsonHelper.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="text.h">
       <Filter>Header Files</Filter>
     </ClInclude>

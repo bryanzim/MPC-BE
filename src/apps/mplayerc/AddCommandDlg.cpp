@@ -25,8 +25,8 @@
 // CAddCommandDlg dialog
 
 IMPLEMENT_DYNAMIC(CAddCommandDlg, CDialog)
-CAddCommandDlg::CAddCommandDlg(CWnd* pParent)
-	: CDialog(CAddCommandDlg::IDD, pParent)
+CAddCommandDlg::CAddCommandDlg(CWnd* const pParent)
+	: CDialog{CAddCommandDlg::IDD, pParent}
 {
 }
 
@@ -34,12 +34,11 @@ CAddCommandDlg::~CAddCommandDlg()
 {
 }
 
-void CAddCommandDlg::FillList()
-{
-	CAppSettings& s = AfxGetAppSettings();
+void CAddCommandDlg::FillList() {
+	CAppSettings& s{ AfxGetAppSettings() };
 
-	for (int i = 0; i < (int)s.wmcmds.size(); i++) {
-		const wmcmd& wc = s.wmcmds[i];
+	for (int i{ 0 }; i < static_cast<int>(s.wmcmds.size()); ++i) {
+		const wmcmd& wc{ s.wmcmds[i] };
 
 		m_list.InsertItem(i, wc.GetName());
 		CString str_id;
@@ -49,8 +48,7 @@ void CAddCommandDlg::FillList()
 	}
 }
 
-void CAddCommandDlg::FilterList()
-{
+void CAddCommandDlg::FilterList() {
 	m_okButton.EnableWindow(FALSE);
 
 	CString filter;
@@ -59,29 +57,29 @@ void CAddCommandDlg::FilterList()
 	m_list.SetRedraw(false);
 	m_list.DeleteAllItems();
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	if (filter.IsEmpty()) {
 		FillList();
 	}
 	else {
-		auto LowerCase = [](CString& str) {
+		auto LowerCase { [](CString& str) {
 			if (!str.IsEmpty()) {
 				::CharLowerBuffW(str.GetBuffer(), str.GetLength());
 			}
-		};
+		}};
 		LowerCase(filter);
-		int n = 0;
+		const int n{ 0 };
 
-		for (int i = 0; i < (int)s.wmcmds.size(); i++) {
-			const wmcmd& wc = s.wmcmds[i];
+		for (int i{ 0 }; i < static_cast<int>(s.wmcmds.size()); ++i) {
+			const wmcmd& wc{ s.wmcmds[i] };
 
-			CString name = wc.GetName();
+			CString name{ wc.GetName() };
 			LowerCase(name);
 			CString str_id;
 			str_id.Format(L"%d", wc.cmd);
 
-			if (name.Find(filter) >= 0 || str_id.Find(filter) >= 0) {
+			if ((name.Find(filter) >= 0) || (str_id.Find(filter) >= 0)) {
 				m_list.InsertItem(n, wc.GetName());
 				m_list.SetItemText(n, COL_ID, str_id);
 				m_list.SetItemData(n, wc.cmd);
@@ -93,8 +91,7 @@ void CAddCommandDlg::FilterList()
 	m_list.RedrawWindow();
 }
 
-void CAddCommandDlg::DoDataExchange(CDataExchange* pDX)
-{
+void CAddCommandDlg::DoDataExchange(CDataExchange* const pDX){
 	CDialog::DoDataExchange(pDX);
 
 	DDX_Control(pDX, IDC_EDIT1, m_FilterEdit);
@@ -111,8 +108,7 @@ END_MESSAGE_MAP()
 
 // CAddCommandDlg message handlers
 
-BOOL CAddCommandDlg::OnInitDialog()
-{
+[[nodiscard]] BOOL CAddCommandDlg::OnInitDialog() {
 	CDialog::OnInitDialog();
 
 	m_list.SetExtendedStyle(m_list.GetExtendedStyle() | LVS_EX_COLUMNSNAPPOINTS | LVS_EX_GRIDLINES | LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER);
@@ -120,13 +116,13 @@ BOOL CAddCommandDlg::OnInitDialog()
 	m_list.InsertColumn(COL_CMD, ResStr(IDS_MOUSE_COMMAND));
 	m_list.InsertColumn(COL_ID, L"ID");
 
-	CAppSettings& s = AfxGetAppSettings();
+	[[maybe_unused]] CAppSettings& s{ AfxGetAppSettings() };
 
 	FillList();
 
-	for (int nCol = 0; nCol < COL_COUNT; nCol++) {
+	for (int nCol{ 0 }; nCol < COL_COUNT; ++nCol) {
 		m_list.SetColumnWidth(nCol, LVSCW_AUTOSIZE_USEHEADER);
-		const int headerSize = m_list.GetColumnWidth(nCol);
+		const int headerSize{ static_cast<int>(m_list.GetColumnWidth(nCol)) };
 
 		LVCOLUMNW col;
 		col.mask = LVCF_MINWIDTH;
@@ -143,8 +139,7 @@ BOOL CAddCommandDlg::OnInitDialog()
 	return TRUE;
 }
 
-void CAddCommandDlg::OnTimer(UINT_PTR nIDEvent)
-{
+void CAddCommandDlg::OnTimer(const UINT_PTR nIDEvent) {
 	if (nIDEvent == m_nFilterTimerID) {
 		KillTimer(m_nFilterTimerID);
 		FilterList();
@@ -153,15 +148,13 @@ void CAddCommandDlg::OnTimer(UINT_PTR nIDEvent)
 	}
 }
 
-void CAddCommandDlg::OnChangeFilterEdit()
-{
+void CAddCommandDlg::OnChangeFilterEdit() {
 	KillTimer(m_nFilterTimerID);
 	m_nFilterTimerID = SetTimer(2, 100, nullptr);
 }
 
-void CAddCommandDlg::OnItemchangedList(NMHDR* pNMHDR, LRESULT* pResult)
-{
-	LPNMLISTVIEW pNMLV = reinterpret_cast<LPNMLISTVIEW>(pNMHDR);
+void CAddCommandDlg::OnItemchangedList(NMHDR* const pNMHDR, LRESULT* const pResult){
+	const LPNMLISTVIEW pNMLV{ reinterpret_cast<LPNMLISTVIEW>(pNMHDR) };
 
 	if(pNMLV->uChanged & LVIF_STATE) {
 		if (pNMLV->uNewState & (LVIS_SELECTED | LVNI_FOCUSED)) {
@@ -176,11 +169,10 @@ void CAddCommandDlg::OnItemchangedList(NMHDR* pNMHDR, LRESULT* pResult)
 }
 
 
-void CAddCommandDlg::OnBnClickedOk()
-{
+void CAddCommandDlg::OnBnClickedOk() {
 	UpdateData();
 
-	int selected = m_list.GetSelectionMark();
+	const int selected{ static_cast<int>(m_list.GetSelectionMark()) };
 	if (selected != -1) {
 		m_selectedID = m_list.GetItemData(selected);
 	}

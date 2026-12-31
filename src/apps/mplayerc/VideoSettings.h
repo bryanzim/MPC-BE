@@ -39,15 +39,15 @@ enum : int {
 class CRenderersSettings
 {
 public:
-	int  iVideoRenderer = VIDRNDT_EVR_CP;
+	int iVideoRenderer{ static_cast<int>(VIDRNDT_EVR_CP) };
 
-	bool bExclusiveFullscreen = false;
+	bool bExclusiveFullscreen{ false };
 
 	// Color control
-	int  iBrightness = 0;
-	int  iContrast   = 0;
-	int  iHue        = 0;
-	int  iSaturation = 0;
+	int  iBrightness{ 0 };
+	int  iContrast{ 0 };
+	int  iHue{ 0 };
+	int  iSaturation{ 0 };
 
 	// subtitles
 	SubpicSettings SubpicSets;
@@ -59,4 +59,4 @@ public:
 	void Save();
 };
 
-extern CRenderersSettings& GetRenderersSettings();
+[[nodiscard]] extern CRenderersSettings& GetRenderersSettings();

@@ -34,7 +34,7 @@ class CPPageFileInfoRes : public CPPageBase
 	DECLARE_DYNAMIC(CPPageFileInfoRes)
 
 private:
-	HICON     m_hIcon = nullptr;
+	HICON     m_hIcon{ nullptr };
 	std::list<CDSMResource> m_resources;
 	CDPI* m_pSheetDpi;
 
@@ -44,26 +44,26 @@ private:
 	CListCtrl m_list;
 	CStatic   m_picPreview;
 
-	const CDSMResource* GetResource(int idx);
+	[[nodiscard]] const CDSMResource* GetResource(const int idx) const;
 
 public:
-	CPPageFileInfoRes(const CStringW& fn, IFilterGraph* pFG, CDPI* pSheetDpi);
+	CPPageFileInfoRes(const CStringW& fn, IFilterGraph* const pFG, CDPI* const pSheetDpi);
 	virtual ~CPPageFileInfoRes();
 
-	UINT GetResourceCount();
+	[[nodiscard]] UINT GetResourceCount() const;
 
 	enum { IDD = IDD_FILEPROPRES };
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL OnInitDialog();
-	afx_msg void OnSize(UINT nType, int cx, int cy);
-	virtual BOOL OnSetActive();
-	virtual LRESULT OnSetPageFocus(WPARAM wParam, LPARAM lParam);
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL OnInitDialog();
+	afx_msg void OnSize(const UINT nType, const int cx, const int cy);
+	[[nodiscard]] virtual BOOL OnSetActive();
+	[[nodiscard]] virtual LRESULT OnSetPageFocus(const WPARAM wParam, const LPARAM lParam);
 
 	DECLARE_MESSAGE_MAP()
 	CRect  m_rCrt;
 public:
-	afx_msg void OnItemchangedList(NMHDR* pNMHDR, LRESULT* pResult);
+	afx_msg void OnItemchangedList(NMHDR* const pNMHDR, LRESULT* const pResult);
 	afx_msg void OnSaveAs();
 };

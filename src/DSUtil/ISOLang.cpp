@@ -19,14 +19,20 @@
  */
 
 #include "stdafx.h"
+#include <array>
+#include <cstring>
+#include <cstddef>
+
 #include "ISOLang.h"
 #include "DSUtil.h"
 #include "text.h"
 
-static struct {
+static struct s_isolangs_t {
 	LPCSTR name, iso6392, iso6391;
 	LCID lcid;
-} s_isolangs[] = { // TODO : fill LCID !!!
+};
+
+static std::array<s_isolangs_t, 527U> s_isolangs{{ // TODO : fill LCID !!!
 	// http://www.loc.gov/standards/iso639-2/php/code_list.php
 	// http://www.loc.gov/standards/iso639-2/php/English_list.php
 	// http://www.opensubtitles.org/addons/export_languages.php
@@ -559,18 +565,17 @@ static struct {
 	{"Zulu",                        "zul", "zu", MAKELCID( MAKELANGID(LANG_ZULU, SUBLANG_DEFAULT), SORT_DEFAULT)},
 	{"Zuni",                        "zun", ""},
 	{"",                            "", ""},
-	{"No subtitles",                "---", "", (LCID)LCID_NOSUBTITLES},
-};
+	{"No subtitles",                "---", "", static_cast<LCID>(LCID_NOSUBTITLES)},
+}};
 
-CStringW ISO6391ToLanguage(LPCSTR code)
-{
-	CHAR tmp[2+1];
-	if (strncpy_s(tmp, code, 2) == 0 && tmp[0]) {
-		_strlwr_s(tmp);
+[[nodiscard]] CStringW ISO6391ToLanguage(const LPCSTR code) {
+	std::array<CHAR, 2+1> tmp;
+	if ((::strncpy_s(tmp.data(), tmp.size(), code, 2) == 0) && tmp[0]) {
+		::_strlwr_s(tmp.data(), tmp.size());
 		for (const auto& isolang : s_isolangs) {
-			if (!strcmp(isolang.iso6391, tmp)) {
-				CStringA ret(isolang.name);
-				int k = ret.Find(';');
+			if (!std::strcmp(isolang.iso6391, tmp.data())) {
+				CStringA ret{isolang.name};
+				const int k{ static_cast<int>(ret.Find(';')) };
 				if (k > 0) {
 					ret.Truncate(k);
 				}
@@ -581,15 +586,14 @@ CStringW ISO6391ToLanguage(LPCSTR code)
 	return L"";
 }
 
-CStringW ISO6392ToLanguage(LPCSTR code)
-{
-	CHAR tmp[3+1];
-	if (strncpy_s(tmp, code, 3) == 0 && tmp[0]) {
-		_strlwr_s(tmp);
+[[nodiscard]] CStringW ISO6392ToLanguage(const LPCSTR code) {
+	std::array<CHAR, 3+1> tmp;
+	if ((::strncpy_s(tmp.data(), tmp.size(), code, 3) == 0) && tmp[0]) {
+		::_strlwr_s(tmp.data(), tmp.size());
 		for (const auto& isolang : s_isolangs) {
-			if (!strcmp(isolang.iso6392, tmp)) {
-				CStringA ret(isolang.name);
-				int k = ret.Find(';');
+			if (!std::strcmp(isolang.iso6392, tmp.data())) {
+				CStringA ret{isolang.name};
+				const int k{ static_cast<int>(ret.Find(';')) };
 				if (k > 0) {
 					ret.Truncate(k);
 				}
@@ -600,22 +604,21 @@ CStringW ISO6392ToLanguage(LPCSTR code)
 	return CStringW(code);
 }
 
-bool IsISO639Language(LPCSTR code)
-{
-	size_t len = strlen(code);
+[[nodiscard]] bool IsISO639Language(const LPCSTR code) {
+	std::size_t len{ static_cast<std::size_t>(std::strlen(code)) };
 	if (!len) {
 		return false;
 	}
-	len++;
+	++len;
 
-	LPSTR tmp = DNew CHAR[len];
-	strncpy_s(tmp, len, code, len);
-	_strlwr_s(tmp, len);
-	tmp[0] = (CHAR)toupper(tmp[0]);
+	LPSTR tmp{ DNew CHAR[len] };
+	::strncpy_s(tmp, len, code, len);
+	::_strlwr_s(tmp, len);
+	tmp[0] = static_cast<CHAR>(std::toupper(tmp[0]));
 
-	bool bFound = false;
+	bool bFound{ false };
 	for (const auto& isolang : s_isolangs) {
-		if (!strcmp(isolang.name, tmp)) {
+		if (!std::strcmp(isolang.name, tmp)) {
 			bFound = true;
 			break;
 		}
@@ -626,11 +629,11 @@ bool IsISO639Language(LPCSTR code)
 	return bFound;
 }
 
-CStringW ISO639XToLanguage(LPCSTR code, bool bCheckForFullLangName /*= false*/)
+CStringW ISO639XToLanguage(const LPCSTR code, const bool bCheckForFullLangName /*= false*/)
 {
 	CStringW lang;
 
-	switch (size_t nLen = strlen(code)) {
+	switch (std::size_t nLen = std::strlen(code)) {
 		case 2:
 			lang = ISO6391ToLanguage(code);
 			break;
@@ -642,7 +645,7 @@ CStringW ISO639XToLanguage(LPCSTR code, bool bCheckForFullLangName /*= false*/)
 			break;
 		default:
 			if (bCheckForFullLangName
-					&& nLen > 3
+					&& (nLen > 3)
 					&& IsISO639Language(code)) {
 				lang = code;
 			}
@@ -651,13 +654,12 @@ CStringW ISO639XToLanguage(LPCSTR code, bool bCheckForFullLangName /*= false*/)
 	return lang;
 }
 
-LCID ISO6391ToLcid(LPCSTR code)
-{
-	CHAR tmp[3+1];
-	if (strncpy_s(tmp, code, 3) == 0 && tmp[0]) {
-		_strlwr_s(tmp);
+[[nodiscard]] LCID ISO6391ToLcid(const LPCSTR code) {
+	std::array<CHAR, 3+1> tmp;
+	if ((::strncpy_s(tmp.data(), tmp.size(), code, 3) == 0) && tmp[0]) {
+		::_strlwr_s(tmp.data(), tmp.size());
 		for (const auto& isolang : s_isolangs) {
-			if (!strcmp(isolang.iso6391, code)) {
+			if (!std::strcmp(isolang.iso6391, code)) {
 				return isolang.lcid;
 			}
 		}
@@ -665,13 +667,12 @@ LCID ISO6391ToLcid(LPCSTR code)
 	return 0;
 }
 
-LCID ISO6392ToLcid(LPCSTR code)
-{
-	CHAR tmp[3+1];
-	if (strncpy_s(tmp, code, 3) == 0 && tmp[0]) {
-		_strlwr_s(tmp);
+[[nodiscard]] LCID ISO6392ToLcid(const LPCSTR code) {
+	std::array<CHAR, 3+1> tmp;
+	if ((::strncpy_s(tmp.data(), tmp.size(), code, 3) == 0) && tmp[0]) {
+		::_strlwr_s(tmp.data(), tmp.size());
 		for (const auto& isolang : s_isolangs) {
-			if (!strcmp(isolang.iso6392, tmp)) {
+			if (!std::strcmp(isolang.iso6392, tmp.data())) {
 				return isolang.lcid;
 			}
 		}
@@ -679,13 +680,12 @@ LCID ISO6392ToLcid(LPCSTR code)
 	return 0;
 }
 
-LPCSTR ISO6391To6392(LPCSTR code)
-{
-	CHAR tmp[2+1];
-	if (strncpy_s(tmp, code, 2) == 0 && tmp[0]) {
-		_strlwr_s(tmp);
+[[nodiscard]] LPCSTR ISO6391To6392(const LPCSTR code) {
+	std::array<CHAR, 2+1> tmp;
+	if ((::strncpy_s(tmp.data(), tmp.size(), code, 2) == 0) && tmp[0]) {
+		::_strlwr_s(tmp.data(), tmp.size());
 		for (const auto& isolang : s_isolangs) {
-			if (!strcmp(isolang.iso6391, tmp)) {
+			if (!std::strcmp(isolang.iso6391, tmp.data())) {
 				return isolang.iso6392;
 			}
 		}
@@ -693,13 +693,12 @@ LPCSTR ISO6391To6392(LPCSTR code)
 	return "";
 }
 
-LPCSTR ISO6392To6391(LPCSTR code)
-{
-	CHAR tmp[3+1];
-	if (strncpy_s(tmp, code, 3) == 0 && tmp[0]) {
-		_strlwr_s(tmp);
+[[nodiscard]] LPCSTR ISO6392To6391(const LPCSTR code) {
+	std::array<CHAR, 3+1> tmp;
+	if ((::strncpy_s(tmp.data(), tmp.size(), code, 3) == 0) && tmp[0]) {
+		::_strlwr_s(tmp.data(), tmp.size());
 		for (const auto& isolang : s_isolangs) {
-			if (!strcmp(isolang.iso6392, tmp)) {
+			if (!std::strcmp(isolang.iso6392, tmp.data())) {
 				return isolang.iso6391;
 			}
 		}
@@ -707,9 +706,8 @@ LPCSTR ISO6392To6391(LPCSTR code)
 	return "";
 }
 
-CStringW LanguageToISO6392(LPCWSTR lang)
-{
-	CStringW str = lang;
+[[nodiscard]] CStringW LanguageToISO6392(const LPCWSTR lang) {
+	CStringW str{ lang };
 	str.MakeLower();
 	for (const auto& isolang : s_isolangs) {
 		std::list<CStringW> sl;

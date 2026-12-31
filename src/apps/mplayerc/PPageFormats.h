@@ -28,7 +28,7 @@
 #define ShellExt   GetProgramDir() + L"MPCBEShellExt.dll"
 #define ShellExt64 GetProgramDir() + L"MPCBEShellExt64.dll"
 
-inline constexpr auto shellExtKeyName = L"Software\\MPC-BE.ShellExt";
+inline constexpr auto shellExtKeyName { L"Software\\MPC-BE.ShellExt" };
 
 // CPPageFormats dialog
 
@@ -38,14 +38,14 @@ class CPPageFormats : public CPPageBase
 
 private:
 	CImageList m_onoff;
-	bool m_onoffDark = false; // the dark-theme state the m_onoff checkbox glyphs were built for
+	bool m_onoffDark{ false }; // the dark-theme state the m_onoff checkbox glyphs were built for
 	bool m_bInsufficientPrivileges;
 	bool m_bFileExtChanged;
 
 	void BuildCheckImageList(); // (re)builds the checkbox glyph image list for the current theme
 
-	int GetChecked(int iItem);
-	void SetChecked(int iItem, int fChecked);
+	[[nodiscard]] int GetChecked(const int iItem) const;
+	void SetChecked(const int iItem, const int fChecked);
 
 	enum autoplay_t {
 		AP_VIDEO = 0,
@@ -55,33 +55,33 @@ private:
 		AP_BDMOVIE
 	};
 
-	void AddAutoPlayToRegistry(autoplay_t ap, bool fRegister);
-	bool IsAutoPlayRegistered(autoplay_t ap);
+	void AddAutoPlayToRegistry(const autoplay_t ap, const bool fRegister);
+	[[nodiscard]] bool IsAutoPlayRegistered(const autoplay_t ap) const;
 
-	void SetListItemState(int nItem);
-	static BOOL SetFileAssociation(CString strExt, CString extfile, bool bRegister);
-	static CString GetOpenCommand();
-	static CString GetEnqueueCommand();
+	void SetListItemState(const int nItem);
+	[[nodiscard]] static BOOL SetFileAssociation(const CString strExt, const CString extfile, const bool bRegister);
+	[[nodiscard]] static CString GetOpenCommand();
+	[[nodiscard]] static CString GetEnqueueCommand();
 
 	static CComPtr<IApplicationAssociationRegistration> m_pAAR;
 
 	std::list<CString> m_lUnRegisterExts;
 
 public:
-	CPPageFormats();
+	explicit CPPageFormats();
 	~CPPageFormats() = default;
 
 	enum {COL_CATEGORY};
 
-	static bool		RegisterApp();
-	static bool		IsRegistered(CString ext, bool bCheckProgId = false);
-	static bool		RegisterExt(CString ext, CString strLabel, filetype_t filetype, bool SetContextFiles = false, bool setAssociatedWithIcon = true);
-	static bool		UnRegisterExt(CString ext);
-	static HRESULT	RegisterUI();
-	static bool		RegisterShellExt(LPCWSTR lpszLibrary);
-	static bool		UnRegisterShellExt(LPCWSTR lpszLibrary);
+	[[nodiscard]] static bool RegisterApp();
+	[[nodiscard]] static bool IsRegistered(const CString ext, const bool bCheckProgId = false);
+	[[nodiscard]] static bool RegisterExt(const CString ext, const CString strLabel, const filetype_t filetype, const bool SetContextFiles = false, const bool setAssociatedWithIcon = true);
+	[[nodiscard]] static bool UnRegisterExt(const CString ext);
+	[[nodiscard]] static HRESULT RegisterUI();
+	[[nodiscard]] static bool RegisterShellExt(const LPCWSTR lpszLibrary);
+	[[nodiscard]] static bool UnRegisterShellExt(const LPCWSTR lpszLibrary);
 
-	static BOOL		ShellExtExists();
+	[[nodiscard]] static BOOL ShellExtExists();
 
 	CPlayerListCtrl m_list;
 	CString m_exts;
@@ -97,19 +97,19 @@ public:
 	enum { IDD = IDD_PPAGEFORMATS };
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL OnInitDialog();
-	virtual BOOL OnSetActive();
-	virtual BOOL OnApply();
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL OnInitDialog();
+	[[nodiscard]] virtual BOOL OnSetActive();
+	[[nodiscard]] virtual BOOL OnApply();
 
 	DECLARE_MESSAGE_MAP()
 
 public:
-	afx_msg void OnNMClickList1(NMHDR* pNMHDR, LRESULT* pResult);
-	afx_msg void OnLvnItemchangedList1(NMHDR *pNMHDR, LRESULT *pResult);
-	afx_msg void OnBeginlabeleditList(NMHDR* pNMHDR, LRESULT* pResult);
-	afx_msg void OnDolabeleditList(NMHDR* pNMHDR, LRESULT* pResult);
-	afx_msg void OnEndlabeleditList(NMHDR* pNMHDR, LRESULT* pResult);
+	afx_msg void OnNMClickList1(NMHDR* const pNMHDR, LRESULT* const pResult);
+	afx_msg void OnLvnItemchangedList1(NMHDR * const pNMHDR, LRESULT * const pResult);
+	afx_msg void OnBeginlabeleditList(NMHDR* const pNMHDR, LRESULT* const pResult);
+	afx_msg void OnDolabeleditList(NMHDR* const pNMHDR, LRESULT* const pResult);
+	afx_msg void OnEndlabeleditList(NMHDR* const pNMHDR, LRESULT* const pResult);
 	afx_msg void OnBnClickedAll();
 	afx_msg void OnBnClickedVideo();
 	afx_msg void OnBnClickedAudio();
@@ -118,6 +118,6 @@ public:
 	afx_msg void OnBnClickedNone();
 	afx_msg void OnBnRunAdmin();
 	afx_msg void OnFilesAssocModified();
-	afx_msg void OnUpdateButtonDefault(CCmdUI* pCmdUI);
-	afx_msg void OnUpdateButtonSet(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateButtonDefault(CCmdUI* const pCmdUI);
+	afx_msg void OnUpdateButtonSet(CCmdUI* const pCmdUI);
 };

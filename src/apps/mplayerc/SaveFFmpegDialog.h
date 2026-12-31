@@ -31,13 +31,13 @@ class CSaveFFmpegDialog : public CSaveFileDialog
 public:
 	CSaveFFmpegDialog(
 		const bool bEnableFFmpeg, const bool bMuxFFmpeg,
-		LPCWSTR lpszDefExt, LPCWSTR lpszFileName,
-		LPCWSTR lpszFilter, CWnd* pParentWnd);
+		const LPCWSTR lpszDefExt, const LPCWSTR lpszFileName,
+		const LPCWSTR lpszFilter, CWnd* const pParentWnd);
 	~CSaveFFmpegDialog() = default;
 
 protected:
-	virtual BOOL OnInitDialog() override;
-	virtual BOOL OnFileNameOK() override;
+	[[nodiscard]] virtual BOOL OnInitDialog()override;
+	[[nodiscard]] virtual BOOL OnFileNameOK()override;
 
 public:
 	bool m_bMuxFFmpeg;

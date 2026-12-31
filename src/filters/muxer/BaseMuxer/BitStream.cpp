@@ -26,19 +26,19 @@
 // CBitStream
 //
 
-CBitStream::CBitStream(IStream* pStream, bool fThrowError)
-	: CUnknown(L"CBitStream", nullptr)
-	, m_pStream(pStream)
-	, m_fThrowError(fThrowError)
-	, m_bitlen(0)
-	, m_bitbuff(0)
+CBitStream::CBitStream(IStream* const pStream, const bool fThrowError)
+	: CUnknown{L"CBitStream", nullptr}
+	, m_pStream{pStream}
+	, m_fThrowError{fThrowError}
+	, m_bitlen{0}
+	, m_bitbuff{0}
 {
 	ASSERT(m_pStream);
 
-	LARGE_INTEGER li = {0};
+	LARGE_INTEGER li {0};
 	m_pStream->Seek(li, STREAM_SEEK_SET, nullptr);
 
-	ULARGE_INTEGER uli = {0};
+	ULARGE_INTEGER uli {0};
 	m_pStream->SetSize(uli); // not that it worked...
 
 	m_pStream->Commit(S_OK); // also seems to have no effect, but maybe in the future...
@@ -49,8 +49,7 @@ CBitStream::~CBitStream()
 	BitFlush();
 }
 
-STDMETHODIMP CBitStream::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CBitStream::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	CheckPointer(ppv, E_POINTER);
 
 	*ppv = nullptr;
@@ -64,32 +63,31 @@ STDMETHODIMP CBitStream::NonDelegatingQueryInterface(REFIID riid, void** ppv)
 
 STDMETHODIMP_(UINT64) CBitStream::GetPos()
 {
-	ULARGE_INTEGER pos = {0, 0};
-	m_pStream->Seek(*(LARGE_INTEGER*)&pos, STREAM_SEEK_CUR, &pos);
+	ULARGE_INTEGER pos {0, 0};
+	m_pStream->Seek(*reinterpret_cast<LARGE_INTEGER*>(const_cast<void*>(static_cast<const void*>(&pos))), STREAM_SEEK_CUR, &pos);
 	return pos.QuadPart;
 }
 
-STDMETHODIMP_(UINT64) CBitStream::Seek(UINT64 pos)
+STDMETHODIMP_(UINT64) CBitStream::Seek(const UINT64 pos)
 {
 	BitFlush();
 
 	LARGE_INTEGER li;
 	li.QuadPart = pos;
 	ULARGE_INTEGER linew;
-	linew.QuadPart = (ULONGLONG) - 1;
+	linew.QuadPart = static_cast<ULONGLONG>(- 1);
 	m_pStream->Seek(li, STREAM_SEEK_SET, &linew);
-	ASSERT(li.QuadPart == (LONGLONG)linew.QuadPart);
+	ASSERT(li.QuadPart == static_cast<LONGLONG>(linew.QuadPart));
 	return linew.QuadPart;
 }
 
-STDMETHODIMP CBitStream::ByteWrite(const void* pData, int len)
-{
-	HRESULT hr = S_OK;
+[[nodiscard]] STDMETHODIMP CBitStream::ByteWrite(const void* const pData, const int len){
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 	BitFlush();
 
 	if (len > 0) {
-		ULONG cbWritten = 0;
+		ULONG cbWritten{ 0U };
 		hr = m_pStream->Write(pData, len, &cbWritten);
 
 		ASSERT(SUCCEEDED(hr));
@@ -101,23 +99,23 @@ STDMETHODIMP CBitStream::ByteWrite(const void* pData, int len)
 	return hr;
 }
 
-STDMETHODIMP CBitStream::BitWrite(UINT64 data, int len)
-{
-	HRESULT hr = S_OK;
+[[nodiscard]] STDMETHODIMP CBitStream::BitWrite(const UINT64 data, const int len) {
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
-	ASSERT(len >= 0 && len <= 64);
+	ASSERT((len >= 0) && (len <= 64));
 
-	if (len > 56) {
-		BitWrite(data >> 56, len - 56);
-		len = 56;
+	int remaining{ len };
+	if (remaining > 56) {
+		BitWrite(data >> 56, remaining - 56);
+		remaining = 56;
 	}
 
-	m_bitbuff <<= len;
-	m_bitbuff |= data & ((1ui64 << len) - 1);
-	m_bitlen += len;
+	m_bitbuff <<= remaining;
+	m_bitbuff |= data & ((1ui64 << remaining) - 1);
+	m_bitlen += remaining;
 
 	while (m_bitlen >= 8) {
-		BYTE b = (BYTE)(m_bitbuff >> (m_bitlen - 8));
+		BYTE b{ static_cast<BYTE>((m_bitbuff >> (m_bitlen - 8))) };
 		hr = m_pStream->Write(&b, 1, nullptr);
 		m_bitlen -= 8;
 
@@ -130,13 +128,12 @@ STDMETHODIMP CBitStream::BitWrite(UINT64 data, int len)
 	return hr;
 }
 
-STDMETHODIMP CBitStream::BitFlush()
-{
-	HRESULT hr = S_OK;
+[[nodiscard]] STDMETHODIMP CBitStream::BitFlush() {
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 	if (m_bitlen > 0) {
 		ASSERT(m_bitlen < 8);
-		BYTE b = (BYTE)(m_bitbuff << (8 - m_bitlen));
+		BYTE b{ static_cast<BYTE>((m_bitbuff << (8 - m_bitlen))) };
 		hr = m_pStream->Write(&b, 1, nullptr);
 		m_bitlen = 0;
 
@@ -149,14 +146,13 @@ STDMETHODIMP CBitStream::BitFlush()
 	return hr;
 }
 
-STDMETHODIMP CBitStream::StrWrite(LPCSTR pData, BOOL bFixNewLine)
-{
-	CStringA str = pData;
+[[nodiscard]] STDMETHODIMP CBitStream::StrWrite(const LPCSTR pData, const BOOL bFixNewLine) {
+	CStringA str{ pData };
 
 	if (bFixNewLine) {
 		str.Replace("\r", "");
 		str.Replace("\n", "\r\n");
 	}
 
-	return ByteWrite((LPCSTR)str, str.GetLength());
+	return ByteWrite(static_cast<LPCSTR>(str), str.GetLength());
 }

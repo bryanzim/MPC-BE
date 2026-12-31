@@ -19,6 +19,12 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cstdint>
+#include <cstddef>
+
 #include <moreuuids.h>
 #include "RawVideoSplitter.h"
 #include "../BaseSplitter/BaseSplitterParserOutputPin.h"
@@ -33,8 +39,8 @@ const AMOVIESETUP_MEDIATYPE sudPinTypesIn[] = {
 };
 
 const AMOVIESETUP_PIN sudpPins[] = {
-	{(LPWSTR)L"Input", FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn), sudPinTypesIn},
-	{(LPWSTR)L"Output", FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, 0, nullptr}
+	{const_cast<LPWSTR>(L"Input"), FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn), sudPinTypesIn},
+	{const_cast<LPWSTR>(L"Output"), FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, 0, nullptr}
 };
 
 const AMOVIESETUP_FILTER sudFilter[] = {
@@ -47,11 +53,10 @@ CFactoryTemplate g_Templates[] = {
 	{sudFilter[1].strName, sudFilter[1].clsID, CreateInstance<CRawVideoSourceFilter>, nullptr, &sudFilter[1]},
 };
 
-int g_cTemplates = std::size(g_Templates);
+int g_cTemplates{ static_cast<int>(std::size(g_Templates)) };
 
-STDAPI DllRegisterServer()
-{
-	const std::vector<LPCWSTR> chkbytes = {
+STDAPI DllRegisterServer() {
+	const std::vector<LPCWSTR> chkbytes {
 		L"0,9,,595556344D50454732",      // YUV4MPEG2
 		L"0,6,,444B49460000",            // 'DKIF\0\0'
 		L"0,3,,000001",                  // MPEG1/2, VC-1
@@ -66,8 +71,7 @@ STDAPI DllRegisterServer()
 	return AMovieDllRegisterServer2(TRUE);
 }
 
-STDAPI DllUnregisterServer()
-{
+STDAPI DllUnregisterServer() {
 	UnRegisterSourceFilter(MEDIASUBTYPE_MPEG1Video);
 	UnRegisterSourceFilter(MEDIASUBTYPE_NULL);
 
@@ -80,23 +84,22 @@ CFilterApp theApp;
 
 #endif
 
-static const BYTE YUV4MPEG2_[10]	= {'Y', 'U', 'V', '4', 'M', 'P', 'E', 'G', '2', 0x20};
-static const BYTE FRAME_[6]			= {'F', 'R', 'A', 'M', 'E', 0x0A};
+static const std::array<BYTE, 10U> YUV4MPEG2_{'Y', 'U', 'V', '4', 'M', 'P', 'E', 'G', '2', 0x20};
+static const std::array<BYTE, 6U> FRAME_{'F', 'R', 'A', 'M', 'E', 0x0A};
 
-static const BYTE SHORT_START_CODE[3] = {0x00, 0x00, 0x01};
-static const BYTE LONG_START_CODE[4]  = {0x00, 0x00, 0x00, 0x01};
+static const std::array<BYTE, 3U> SHORT_START_CODE{0x00, 0x00, 0x01};
+static const std::array<BYTE, 4U> LONG_START_CODE{0x00, 0x00, 0x00, 0x01};
 
 //
 // CRawVideoSplitterFilter
 //
 
-CRawVideoSplitterFilter::CRawVideoSplitterFilter(LPUNKNOWN pUnk, HRESULT* phr)
-	: CBaseSplitterFilter(L"CRawVideoSplitterFilter", pUnk, phr, __uuidof(this))
+CRawVideoSplitterFilter::CRawVideoSplitterFilter(const LPUNKNOWN pUnk, HRESULT* const phr)
+	: CBaseSplitterFilter{L"CRawVideoSplitterFilter", pUnk, phr, __uuidof(this)}
 {
 }
 
-STDMETHODIMP CRawVideoSplitterFilter::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CRawVideoSplitterFilter::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	CheckPointer(ppv, E_POINTER);
 
 	return
@@ -104,15 +107,14 @@ STDMETHODIMP CRawVideoSplitterFilter::NonDelegatingQueryInterface(REFIID riid, v
 		__super::NonDelegatingQueryInterface(riid, ppv);
 }
 
-STDMETHODIMP CRawVideoSplitterFilter::QueryFilterInfo(FILTER_INFO* pInfo)
-{
+[[nodiscard]] STDMETHODIMP CRawVideoSplitterFilter::QueryFilterInfo(FILTER_INFO* const pInfo){
 	CheckPointer(pInfo, E_POINTER);
 	ValidateReadWritePtr(pInfo, sizeof(FILTER_INFO));
 
-	if (m_pName && m_pName[0]==L'M' && m_pName[1]==L'P' && m_pName[2]==L'C') {
-		(void)StringCchCopyW(pInfo->achName, NUMELMS(pInfo->achName), m_pName);
+	if (m_pName && (m_pName[0]==L'M') && (m_pName[1]==L'P') && (m_pName[2]==L'C')) {
+		static_cast<void>(StringCchCopyW(pInfo->achName, NUMELMS(pInfo->achName), m_pName));
 	} else {
-		wcscpy_s(pInfo->achName, RawVideoSourceName);
+		::wcscpy_s(pInfo->achName, RawVideoSourceName);
 	}
 	pInfo->pGraph = m_pGraph;
 	if (m_pGraph) {
@@ -124,11 +126,10 @@ STDMETHODIMP CRawVideoSplitterFilter::QueryFilterInfo(FILTER_INFO* pInfo)
 
 // IExFilterInfo
 
-STDMETHODIMP CRawVideoSplitterFilter::GetPropertyInt(LPCSTR field, int *value)
-{
+[[nodiscard]] STDMETHODIMP CRawVideoSplitterFilter::GetPropertyInt(const LPCSTR field, int * const value){
 	CheckPointer(value, E_POINTER);
 
-	if (!strcmp(field, "VIDEO_INTERLACED")) {
+	if (!std::strcmp(field, "VIDEO_INTERLACED")) {
 		switch (y4m_interl) {
 		case 'p': *value = 0; break;
 		case 't': *value = 1; break;
@@ -143,13 +144,12 @@ STDMETHODIMP CRawVideoSplitterFilter::GetPropertyInt(LPCSTR field, int *value)
 
 // IExFilterConfig
 
-STDMETHODIMP CRawVideoSplitterFilter::Flt_SetInt(LPCSTR field, int value)
-{
-	if (strcmp(field, "queueDuration") == 0) {
-		if (m_RAWType == RAW_MPEG1 || m_RAWType == RAW_MPEG2 || m_RAWType == RAW_H264 || m_RAWType == RAW_VC1 || m_RAWType == RAW_HEVC) {
+[[nodiscard]] STDMETHODIMP CRawVideoSplitterFilter::Flt_SetInt(const LPCSTR field, const int value) {
+	if (std::strcmp(field, "queueDuration") == 0) {
+		if ((m_RAWType == RAW_MPEG1) || (m_RAWType == RAW_MPEG2) || (m_RAWType == RAW_H264) || (m_RAWType == RAW_VC1) || (m_RAWType == RAW_HEVC)) {
 			return E_ABORT; // hack. hard-coded in CreateOutputs()
 		}
-		if (value < QUEUE_DURATION_MIN || value > QUEUE_DURATION_MAX) {
+		if ((value < QUEUE_DURATION_MIN) || (value > QUEUE_DURATION_MAX)) {
 			return E_INVALIDARG;
 		}
 		if (value > 5000) {
@@ -165,16 +165,15 @@ STDMETHODIMP CRawVideoSplitterFilter::Flt_SetInt(LPCSTR field, int value)
 	return E_INVALIDARG;
 }
 
-bool CRawVideoSplitterFilter::ReadGOP(REFERENCE_TIME& rt)
-{
+[[nodiscard]] bool CRawVideoSplitterFilter::ReadGOP(REFERENCE_TIME& rt) {
 	m_pFile->BitRead(1);
-	BYTE hour		= m_pFile->BitRead(5);
-	BYTE minute		= m_pFile->BitRead(6);
+	const BYTE hour{ static_cast<BYTE>(m_pFile->BitRead(5)) };
+	const BYTE minute{ static_cast<BYTE>(m_pFile->BitRead(6)) };
 	m_pFile->BitRead(1);
-	BYTE second		= m_pFile->BitRead(6);
-	BYTE frame		= m_pFile->BitRead(6);
-	BYTE closedGOP	= m_pFile->BitRead(1);
-	BYTE brokenGOP	= m_pFile->BitRead(1);
+	const BYTE second{ static_cast<BYTE>(m_pFile->BitRead(6)) };
+	const BYTE frame{ static_cast<BYTE>(m_pFile->BitRead(6)) };
+	[[maybe_unused]] const BYTE closedGOP{ static_cast<BYTE>(m_pFile->BitRead(1)) };
+	const BYTE brokenGOP{ static_cast<BYTE>(m_pFile->BitRead(1)) };
 	if (brokenGOP || !frame) {
 		return false;
 	}
@@ -184,12 +183,11 @@ bool CRawVideoSplitterFilter::ReadGOP(REFERENCE_TIME& rt)
 	return true;
 }
 
-#define COMPARE(V) (memcmp(buf, V, sizeof(V)) == 0)
-HRESULT CRawVideoSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
-{
+#define COMPARE(V) (std::memcmp(buf.data(), (V).data(), sizeof(V)) == 0)
+[[nodiscard]] HRESULT CRawVideoSplitterFilter::CreateOutputs(IAsyncReader* const pAsyncReader){
 	CheckPointer(pAsyncReader, E_POINTER);
 
-	HRESULT hr = E_FAIL;
+	HRESULT hr{ static_cast<HRESULT>(E_FAIL) };
 
 	m_pFile.reset(DNew CBaseSplitterFileEx(pAsyncReader, hr, FM_FILE | FM_FILE_DL | FM_STREAM));
 	if (!m_pFile) {
@@ -201,8 +199,8 @@ HRESULT CRawVideoSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 	}
 	m_pFile->SetBreakHandle(GetRequestHandle());
 
-	alignas(4) BYTE buf[256] = {0};
-	if (FAILED(m_pFile->ByteRead(buf, 255))) {
+	alignas(4) std::array<BYTE, 256U> buf{};
+	if (FAILED(m_pFile->ByteRead(buf.data(), 255))) {
 		return E_FAIL;
 	}
 
@@ -214,25 +212,25 @@ HRESULT CRawVideoSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 	CString pName;
 
 	if (COMPARE(YUV4MPEG2_)) {
-		CStringA params = CStringA(buf + sizeof(YUV4MPEG2_));
+		CStringA params{ CStringA(buf.data() + sizeof(YUV4MPEG2_)) };
 		params.Truncate(params.Find(0x0A));
 
-		int firstframepos = sizeof(YUV4MPEG2_) + params.GetLength() + 1;
-		if (firstframepos + sizeof(FRAME_) > 255 || memcmp(buf + firstframepos, FRAME_, sizeof(FRAME_)) != 0) {
+		const int firstframepos{ static_cast<int>(sizeof(YUV4MPEG2_) + params.GetLength() + 1) };
+		if ((firstframepos + sizeof(FRAME_) > 255) || (std::memcmp(buf.data() + firstframepos, FRAME_.data(), sizeof(FRAME_)) != 0)) {
 			return E_FAIL; // incorrect or unsuppurted YUV4MPEG2 file
 		}
 
-		int    width       = 0;
-		int    height      = 0;
-		int    fpsnum      = 24;
-		int    fpsden      = 1;
-		LONG   sar_x       = 1;
-		LONG   sar_y       = 1;
-		FOURCC fourcc      = FCC('I420'); // 4:2:0 - I420 by default
-		FOURCC fourcc_2    = 0;
-		WORD   bpp         = 12;
-		DWORD  interlFlags = 0;
-		DXVA2_ExtendedFormat exfmt = {};
+		int    width{ 0 };
+		int    height{ 0 };
+		int    fpsnum{ 24 };
+		int    fpsden{ 1 };
+		LONG   sar_x{ 1 };
+		LONG   sar_y{ 1 };
+		FOURCC fourcc{ FCC('I420') }; // 4:2:0 - I420 by default
+		FOURCC fourcc_2{ 0 };
+		WORD   bpp{ 12U };
+		DWORD  interlFlags{ 0U };
+		DXVA2_ExtendedFormat exfmt{};
 
 		int k;
 		std::list<CStringA> sl;
@@ -244,15 +242,15 @@ HRESULT CRawVideoSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 			switch (str[0]) {
 			case 'W':
-				width = atoi(str.Mid(1));
+				width = std::atoi(str.Mid(1));
 				break;
 			case 'H':
-				height = atoi(str.Mid(1));
+				height = std::atoi(str.Mid(1));
 				break;
 			case 'F':
 				k = str.Find(':');
-				fpsnum = atoi(str.Mid(1, k - 1));
-				fpsden = atoi(str.Mid(k + 1));
+				fpsnum = std::atoi(str.Mid(1, k - 1));
+				fpsden = std::atoi(str.Mid(k + 1));
 				break;
 			case 'I':
 				if (str.GetLength() == 2) {
@@ -280,15 +278,15 @@ HRESULT CRawVideoSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 				break;
 			case 'A':
 				k = str.Find(':');
-				sar_x = atoi(str.Mid(1, k - 1));
-				sar_y = atoi(str.Mid(k + 1));
-				if (sar_x <= 0 || sar_y <= 0) { // if 'A0:0' = unknown or bad value
+				sar_x = std::atoi(str.Mid(1, k - 1));
+				sar_y = std::atoi(str.Mid(k + 1));
+				if ((sar_x <= 0) || (sar_y <= 0)) { // if 'A0:0' = unknown or bad value
 					sar_x = sar_y = 1; // then force 'A1:1' = square pixels
 				}
 				break;
 			case 'C':
 			{
-				const CStringA cs = str.Mid(1);
+				const CStringA cs{ str.Mid(1) };
 				// 8-bit
 				if (cs == "mono") {
 					fourcc = FCC('Y800');
@@ -334,7 +332,7 @@ HRESULT CRawVideoSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 			}
 			case 'X':
 				if (StartsWith(str, "XCOLORRANGE=")) {
-					const CStringA range = str.Mid(12);
+					const CStringA range{ str.Mid(12) };
 					if (range == "LIMITED") {
 						exfmt.NominalRange = DXVA2_NominalRange_16_235;
 					}
@@ -346,7 +344,7 @@ HRESULT CRawVideoSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 			}
 		}
 
-		if (width <= 0 || height <= 0 || fpsnum <= 0 || fpsden <= 0 || fourcc == 0) {
+		if ((width <= 0) || (height <= 0) || (fpsnum <= 0) || (fpsden <= 0) || (fourcc == 0)) {
 			return E_FAIL; // incorrect or unsuppurted YUV4MPEG2 file
 		}
 
@@ -357,9 +355,9 @@ HRESULT CRawVideoSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 		mt.majortype  = MEDIATYPE_Video;
 		mt.formattype = FORMAT_VIDEOINFO2;
 
-		VIDEOINFOHEADER2* vih2 = (VIDEOINFOHEADER2*)mt.AllocFormatBuffer(sizeof(VIDEOINFOHEADER2));
+		VIDEOINFOHEADER2* const vih2{ reinterpret_cast<VIDEOINFOHEADER2*>(const_cast<void*>(static_cast<const void*>(mt.AllocFormatBuffer(sizeof(VIDEOINFOHEADER2))))) };
 
-		memset(vih2, 0, sizeof(VIDEOINFOHEADER2));
+		std::memset(vih2, 0, sizeof(VIDEOINFOHEADER2));
 
 		vih2->bmiHeader.biSize      = sizeof(vih2->bmiHeader);
 		vih2->bmiHeader.biWidth     = width;
@@ -383,7 +381,7 @@ HRESULT CRawVideoSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 		vih2->dwPictAspectRatioY = sar_y;
 
 		if (!m_pFile->IsStreaming()) {
-			__int64 num_frames = (m_pFile->GetLength() - m_startpos) / (sizeof(FRAME_) + m_framesize);
+			const __int64 num_frames{ static_cast<__int64>((m_pFile->GetLength() - m_startpos) / (sizeof(FRAME_) + m_framesize)) };
 			m_rtDuration = RescaleI64x32(UNITS * num_frames, fpsden, fpsnum);
 			m_rtNewStop = m_rtStop = m_rtDuration;
 		}
@@ -407,20 +405,20 @@ HRESULT CRawVideoSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 	if (m_RAWType == RAW_NONE) {
 		// https://wiki.multimedia.cx/index.php/IVF
-		if (GETU32(buf) == FCC('DKIF')) {
-			if (GETU16(buf + 4) != 0 || GETU16(buf + 6) < 32) {
+		if (GETU32(buf.data()) == FCC('DKIF')) {
+			if ((GETU16(buf.data() + 4) != 0) || (GETU16(buf.data() + 6) < 32)) {
 				return E_FAIL; // incorrect or unsuppurted IVF file
 			}
 
-			m_startpos = GETU16(buf + 6);
-			DWORD fourcc = GETU32(buf + 8);
-			int width  = GETU16(buf + 12);
-			int height = GETU16(buf + 14);
-			unsigned fpsnum = GETU32(buf + 16);
-			unsigned fpsden = GETU32(buf + 20);
-			unsigned num_frames = GETU32(buf + 24);
+			m_startpos = GETU16(buf.data() + 6);
+			const DWORD fourcc{ static_cast<DWORD>(GETU32(buf.data() + 8)) };
+			const int width{ static_cast<int>(GETU16(buf.data() + 12)) };
+			const int height{ static_cast<int>(GETU16(buf.data() + 14)) };
+			const unsigned fpsnum{ static_cast<unsigned>(GETU32(buf.data() + 16)) };
+			const unsigned fpsden{ static_cast<unsigned>(GETU32(buf.data() + 20)) };
+			const unsigned num_frames{ static_cast<unsigned>(GETU32(buf.data() + 24)) };
 
-			if (width <= 0 || height <= 0 || !fpsnum || !fpsden) {
+			if ((width <= 0) || (height <= 0) || !fpsnum || !fpsden) {
 				return E_FAIL; // incorrect IVF file
 			}
 			DLogIf(!num_frames, L"IVF: unknown number of frames");
@@ -432,8 +430,8 @@ HRESULT CRawVideoSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 			mt.formattype = FORMAT_VIDEOINFO2;
 			mt.subtype = FOURCCMap(fourcc);
 
-			VIDEOINFOHEADER2* vih2 = (VIDEOINFOHEADER2*)mt.AllocFormatBuffer(sizeof(VIDEOINFOHEADER2));
-			memset(vih2, 0, sizeof(VIDEOINFOHEADER2));
+			VIDEOINFOHEADER2* const vih2{ reinterpret_cast<VIDEOINFOHEADER2*>(const_cast<void*>(static_cast<const void*>(mt.AllocFormatBuffer(sizeof(VIDEOINFOHEADER2))))) };
+			std::memset(vih2, 0, sizeof(VIDEOINFOHEADER2));
 
 			vih2->bmiHeader.biSize = sizeof(vih2->bmiHeader);
 			vih2->bmiHeader.biWidth = width;
@@ -451,11 +449,11 @@ HRESULT CRawVideoSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 	if (m_RAWType == RAW_NONE) {
 		// chinese DVRs with H.264 RAW
-		int maxpos = 0;
+		int maxpos{ 0 };
 		DWORD value;
 
 		// Polyvision PVDR ?
-		if (GETU32(buf) == FCC('CMS1') && GETU32(buf + 20) == FCC('PDVR')) {
+		if ((GETU32(buf.data()) == FCC('CMS1')) && (GETU32(buf.data() + 20) == FCC('PDVR'))) {
 			m_pFile->Seek(24);
 			if (S_OK != m_pFile->ByteRead(&value, 4)) {
 				return E_FAIL;
@@ -464,12 +462,12 @@ HRESULT CRawVideoSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 			maxpos = 1536;
 		}
 		// LTV-DVR ?
-		else if (GETU32(buf) == 0x88FFFFFF && GETU32(buf + 12) == GETU32(buf + 20)) {
+		else if ((GETU32(buf.data()) == 0x88FFFFFF) && (GETU32(buf.data() + 12) == GETU32(buf.data() + 20))) {
 			m_pFile->Seek(28);
 			maxpos = 512;
 		}
 		// ?
-		else if (GETU32(buf) == FCC('264D') && buf[4] == 'V') {
+		else if ((GETU32(buf.data()) == FCC('264D')) && (buf[4] == 'V')) {
 			m_pFile->Seek(0x400);
 			maxpos = 2 * KILOBYTE;
 		}
@@ -477,11 +475,11 @@ HRESULT CRawVideoSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 		if (maxpos) {
 			// simple search first AnnexB Nal
 			// TODO: to alter in accordance with the specification
-			__int64 pos = m_pFile->GetPos();
-			while (pos < maxpos && S_OK == m_pFile->ByteRead(&value, 4)) {
+			__int64 pos{ static_cast<__int64>(m_pFile->GetPos()) };
+			while ((pos < maxpos) && (S_OK == m_pFile->ByteRead(&value, 4))) {
 				if ((value & 0x00FFFFFF) == 0x00010000) {
 					m_pFile->Seek(pos);
-					if (S_OK != m_pFile->ByteRead(buf, 255)) {
+					if (S_OK != m_pFile->ByteRead(buf.data(), 255)) {
 						return E_FAIL;
 					}
 					m_startpos = pos;
@@ -492,53 +490,53 @@ HRESULT CRawVideoSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 		}
 	}
 
-	if (m_RAWType == RAW_NONE && COMPARE(SHORT_START_CODE)) {
+	if ((m_RAWType == RAW_NONE) && COMPARE(SHORT_START_CODE)) {
 		// MPEG-PS probe
 		m_pFile->Seek(0);
-		int cnt = 0, limit = 5;
-		int ps = 0;
+		int cnt{ 0 }, limit{ 5 };
+		int ps{ 0 };
 
 		m_pFile->Seek(0);
-		BYTE id = 0x00;
-		while (cnt < limit && m_pFile->GetPos() < std::min(64I64 * KILOBYTE, m_pFile->GetLength())) {
+		BYTE id{ 0x00U };
+		while ((cnt < limit) && (m_pFile->GetPos() < std::min(64I64 * KILOBYTE, m_pFile->GetLength()))) {
 			if (!m_pFile->NextMpegStartCode(id)) {
 				continue;
 			}
 			if (id == 0xba) { // program stream header
-				const BYTE b = (BYTE)m_pFile->BitRead(8, true);
+				const BYTE b{ static_cast<BYTE>(m_pFile->BitRead(8, true)) };
 				if (((b & 0xf1) == 0x21) || ((b & 0xc4) == 0x44)) {
-					ps++;
+					++ps;
 				}
 			} else if (id == 0xbb) { // program stream system header
-				const WORD len = (WORD)m_pFile->BitRead(16);
+				const WORD len{ static_cast<WORD>(m_pFile->BitRead(16)) };
 				m_pFile->Seek(m_pFile->GetPos() + len);
 				if (m_pFile->BitRead(24, true) == 0x000001) {
-					cnt++;
+					++cnt;
 				}
-			} else if ((id >= 0xbd && id < 0xf0) || (id == 0xfd)) { // pes packet
-				const WORD len = (WORD)m_pFile->BitRead(16);
+			} else if (((id >= 0xbd) && (id < 0xf0)) || (id == 0xfd)) { // pes packet
+				const WORD len{ static_cast<WORD>(m_pFile->BitRead(16)) };
 				m_pFile->Seek(m_pFile->GetPos() + len);
 				if (m_pFile->BitRead(24, true) == 0x000001) {
-					cnt++;
+					++cnt;
 				}
 			}
 		}
 
-		if (ps > 0 && cnt == limit) {
+		if ((ps > 0) && (cnt == limit)) {
 			return E_FAIL;
 		}
 	}
 
-	if (m_RAWType == RAW_NONE && COMPARE(SHORT_START_CODE)) {
+	if ((m_RAWType == RAW_NONE) && COMPARE(SHORT_START_CODE)) {
 		// MPEG-TS probe
 		m_pFile->Seek(0);
-		int count = 0;
-		int mpegts_packet_len = 0;
+		int count{ 0 };
+		int mpegts_packet_len{ 0 };
 
-		for (int i = 0; i < 192; i++) {
+		for (int i{ 0 }; i < 192; ++i) {
 			if (m_pFile->BitRead(8, true) == 0x47) {
-				auto bFound = false;
-				const auto pos = m_pFile->GetPos();
+				auto bFound{ false };
+				const auto pos{ m_pFile->GetPos() };
 				m_pFile->Seek(pos + 188);
 				if (m_pFile->BitRead(8, true) == 0x47) {
 					bFound = true;
@@ -549,7 +547,7 @@ HRESULT CRawVideoSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					if (count > 1) {
 						break;
 					}
-					count++;
+					++count;
 				} else {
 					m_pFile->Seek(pos + 192);
 					if (m_pFile->BitRead(8, true) == 0x47) {
@@ -561,7 +559,7 @@ HRESULT CRawVideoSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 						if (count > 1) {
 							break;
 						}
-						count++;
+						++count;
 					}
 				}
 
@@ -579,10 +577,10 @@ HRESULT CRawVideoSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 		}
 	}
 
-	if (m_RAWType == RAW_NONE && COMPARE(SHORT_START_CODE)) {
+	if ((m_RAWType == RAW_NONE) && COMPARE(SHORT_START_CODE)) {
 		m_pFile->Seek(0);
 		CBaseSplitterFileEx::seqhdr h;
-		if (m_pFile->Read(h, (int)std::min((__int64)KILOBYTE, m_pFile->GetLength()), &mt, false)) {
+		if (m_pFile->Read(h, static_cast<int>(std::min(static_cast<__int64>(KILOBYTE), m_pFile->GetLength())), &mt, false)) {
 			mts.push_back(mt);
 
 			if (mt.subtype == MEDIASUBTYPE_MPEG1Payload) {
@@ -595,23 +593,23 @@ HRESULT CRawVideoSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 			m_AvgTimePerFrame = h.hdr.ifps;
 			if (m_pFile->IsRandomAccess()) {
-				REFERENCE_TIME rtStart = INVALID_TIME;
-				REFERENCE_TIME rtStop  = INVALID_TIME;
+				REFERENCE_TIME rtStart{ INVALID_TIME };
+				REFERENCE_TIME rtStop{ INVALID_TIME };
 
-				__int64 posMin = 0;
-				__int64 posMax = 0;
+				__int64 posMin{ 0 };
+				__int64 posMax{ 0 };
 				// find start PTS
 				{
-					BYTE id = 0x00;
+					BYTE id{ 0x00U };
 					m_pFile->Seek(0);
-					while (m_pFile->GetPos() < std::min((__int64)MEGABYTE, m_pFile->GetLength()) && rtStart == INVALID_TIME) {
+					while ((m_pFile->GetPos() < std::min(static_cast<__int64>(MEGABYTE), m_pFile->GetLength())) && (rtStart == INVALID_TIME)) {
 						if (!m_pFile->NextMpegStartCode(id)) {
 							continue;
 						}
 
 						if (id == 0xb8) {	// GOP
-							REFERENCE_TIME rt = 0;
-							__int64 pos = m_pFile->GetPos();
+							REFERENCE_TIME rt{ 0 };
+							const __int64 pos{ static_cast<__int64>(m_pFile->GetPos()) };
 							if (!ReadGOP(rt)) {
 								continue;
 							}
@@ -624,15 +622,15 @@ HRESULT CRawVideoSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 				// find end PTS
 				{
-					BYTE id = 0x00;
-					m_pFile->Seek(m_pFile->GetLength() - std::min((__int64)MEGABYTE, m_pFile->GetLength()));
+					BYTE id{ 0x00U };
+					m_pFile->Seek(m_pFile->GetLength() - std::min(static_cast<__int64>(MEGABYTE), m_pFile->GetLength()));
 					while (m_pFile->GetPos() < m_pFile->GetLength()) {
 						if (!m_pFile->NextMpegStartCode(id)) {
 							continue;
 						}
 
 						if (id == 0xb8) {	// GOP
-							__int64 pos = m_pFile->GetPos();
+							const __int64 pos{ static_cast<__int64>(m_pFile->GetPos()) };
 							if (ReadGOP(rtStop)) {
 								posMax = pos;
 							}
@@ -640,18 +638,18 @@ HRESULT CRawVideoSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					}
 				}
 
-				if (rtStart != INVALID_TIME && rtStop != INVALID_TIME && rtStop > rtStart) {
-					const double rate = (double)(posMax - posMin) / (rtStop - rtStart);
-					m_rtNewStop = m_rtStop = m_rtDuration = (REFERENCE_TIME)((double)m_pFile->GetLength() / rate);
+				if ((rtStart != INVALID_TIME) && (rtStop != INVALID_TIME) && (rtStop > rtStart)) {
+					const double rate{ static_cast<double>(static_cast<double>((posMax - posMin))/ (rtStop - rtStart)) };
+					m_rtNewStop = m_rtStop = m_rtDuration = static_cast<REFERENCE_TIME>((static_cast<double>(m_pFile->GetLength()) / rate));
 				}
 			}
 		}
 	}
 
-	if (m_RAWType == RAW_NONE && COMPARE(SHORT_START_CODE)) {
-		BYTE id = 0x00;
+	if ((m_RAWType == RAW_NONE) && COMPARE(SHORT_START_CODE)) {
+		BYTE id{ 0x00U };
 		m_pFile->Seek(0);
-		while (m_pFile->GetPos() < std::min((__int64)MEGABYTE, m_pFile->GetLength()) && m_RAWType == RAW_NONE) {
+		while ((m_pFile->GetPos() < std::min(static_cast<__int64>(MEGABYTE), m_pFile->GetLength())) && (m_RAWType == RAW_NONE)) {
 			if (!m_pFile->NextMpegStartCode(id)) {
 				continue;
 			}
@@ -660,7 +658,7 @@ HRESULT CRawVideoSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 				m_pFile->Seek(m_pFile->GetPos() - 4);
 
 				CBaseSplitterFileEx::vc1hdr h;
-				if (m_pFile->Read(h, (int)std::min((__int64)KILOBYTE, m_pFile->GetRemaining()), &mt)) {
+				if (m_pFile->Read(h, static_cast<int>(std::min(static_cast<__int64>(KILOBYTE), m_pFile->GetRemaining())), &mt)) {
 					mts.push_back(mt);
 					mt.subtype = MEDIASUBTYPE_WVC1_CYBERLINK;
 					mts.push_back(mt);
@@ -674,14 +672,14 @@ HRESULT CRawVideoSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 		}
 	}
 
-	if (m_RAWType == RAW_NONE && COMPARE(SHORT_START_CODE)) {
+	if ((m_RAWType == RAW_NONE) && COMPARE(SHORT_START_CODE)) {
 		m_pFile->Seek(0);
 
-		DWORD width = 0;
-		DWORD height = 0;
-		BYTE parx = 1;
-		BYTE pary = 1;
-		__int64 extrasize = 0;
+		DWORD width{ 0U };
+		DWORD height{ 0U };
+		BYTE parx{ 1U };
+		BYTE pary{ 1U };
+		__int64 extrasize{ 0 };
 
 		BYTE id;
 		while (m_pFile->NextMpegStartCode(id, 1024 - m_pFile->GetPos())) {
@@ -690,28 +688,28 @@ HRESULT CRawVideoSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					break;
 				}
 
-				BYTE video_object_layer_start_code = (DWORD)m_pFile->BitRead(8);
-				if (video_object_layer_start_code < 0x20 || video_object_layer_start_code > 0x2f) {
+				const BYTE video_object_layer_start_code{ static_cast<BYTE>(static_cast<DWORD>(m_pFile->BitRead(8))) };
+				if ((video_object_layer_start_code < 0x20) || (video_object_layer_start_code > 0x2f)) {
 					break;
 				}
 
-				BYTE random_accessible_vol = (BYTE)m_pFile->BitRead(1);
-				BYTE video_object_type_indication = (BYTE)m_pFile->BitRead(8);
+				[[maybe_unused]] const BYTE random_accessible_vol{ static_cast<BYTE>(m_pFile->BitRead(1)) };
+				const BYTE video_object_type_indication{ static_cast<BYTE>(m_pFile->BitRead(8)) };
 
 				if (video_object_type_indication == 0x12) { // Fine Granularity Scalable
 					break;    // huh
 				}
 
-				BYTE is_object_layer_identifier = (BYTE)m_pFile->BitRead(1);
+				const BYTE is_object_layer_identifier{ static_cast<BYTE>(m_pFile->BitRead(1)) };
 
-				BYTE video_object_layer_verid = 0;
+				BYTE video_object_layer_verid{ 0U };
 
 				if (is_object_layer_identifier) {
-					video_object_layer_verid = (BYTE)m_pFile->BitRead(4);
-					BYTE video_object_layer_priority = (BYTE)m_pFile->BitRead(3);
+					video_object_layer_verid = static_cast<BYTE>(m_pFile->BitRead(4));
+					[[maybe_unused]] const BYTE video_object_layer_priority{ static_cast<BYTE>(m_pFile->BitRead(3)) };
 				}
 
-				BYTE aspect_ratio_info = (BYTE)m_pFile->BitRead(4);
+				const BYTE aspect_ratio_info{ static_cast<BYTE>(m_pFile->BitRead(4)) };
 
 				switch (aspect_ratio_info) {
 					default:
@@ -738,66 +736,66 @@ HRESULT CRawVideoSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 						pary = 33;
 						break;
 					case 15:
-						parx = (BYTE)m_pFile->BitRead(8);
-						pary = (BYTE)m_pFile->BitRead(8);
+						parx = static_cast<BYTE>(m_pFile->BitRead(8));
+						pary = static_cast<BYTE>(m_pFile->BitRead(8));
 						break;
 				}
 
-				BYTE vol_control_parameters = (BYTE)m_pFile->BitRead(1);
+				const BYTE vol_control_parameters{ static_cast<BYTE>(m_pFile->BitRead(1)) };
 
 				if (vol_control_parameters) {
-					BYTE chroma_format = (BYTE)m_pFile->BitRead(2);
-					BYTE low_delay = (BYTE)m_pFile->BitRead(1);
-					BYTE vbv_parameters = (BYTE)m_pFile->BitRead(1);
+					[[maybe_unused]] const BYTE chroma_format{ static_cast<BYTE>(m_pFile->BitRead(2)) };
+					[[maybe_unused]] const BYTE low_delay{ static_cast<BYTE>(m_pFile->BitRead(1)) };
+					const BYTE vbv_parameters{ static_cast<BYTE>(m_pFile->BitRead(1)) };
 
 					if (vbv_parameters) {
-						WORD first_half_bit_rate = (WORD)m_pFile->BitRead(15);
+						[[maybe_unused]] const WORD first_half_bit_rate{ static_cast<WORD>(m_pFile->BitRead(15)) };
 						if (!m_pFile->BitRead(1)) {
 							break;
 						}
-						WORD latter_half_bit_rate = (WORD)m_pFile->BitRead(15);
+						[[maybe_unused]] const WORD latter_half_bit_rate{ static_cast<WORD>(m_pFile->BitRead(15)) };
 						if (!m_pFile->BitRead(1)) {
 							break;
 						}
-						WORD first_half_vbv_buffer_size = (WORD)m_pFile->BitRead(15);
+						[[maybe_unused]] const WORD first_half_vbv_buffer_size{ static_cast<WORD>(m_pFile->BitRead(15)) };
 						if (!m_pFile->BitRead(1)) {
 							break;
 						}
 
-						BYTE latter_half_vbv_buffer_size = (BYTE)m_pFile->BitRead(3);
-						WORD first_half_vbv_occupancy = (WORD)m_pFile->BitRead(11);
+						[[maybe_unused]] const BYTE latter_half_vbv_buffer_size{ static_cast<BYTE>(m_pFile->BitRead(3)) };
+						[[maybe_unused]] const WORD first_half_vbv_occupancy{ static_cast<WORD>(m_pFile->BitRead(11)) };
 						if (!m_pFile->BitRead(1)) {
 							break;
 						}
-						WORD latter_half_vbv_occupancy = (WORD)m_pFile->BitRead(15);
+						[[maybe_unused]] const WORD latter_half_vbv_occupancy{ static_cast<WORD>(m_pFile->BitRead(15)) };
 						if (!m_pFile->BitRead(1)) {
 							break;
 						}
 					}
 				}
 
-				BYTE video_object_layer_shape = (BYTE)m_pFile->BitRead(2);
+				const BYTE video_object_layer_shape{ static_cast<BYTE>(m_pFile->BitRead(2)) };
 
-				if (video_object_layer_shape == 3 && video_object_layer_verid != 1) {
-					BYTE video_object_layer_shape_extension = (BYTE)m_pFile->BitRead(4);
+				if ((video_object_layer_shape == 3) && (video_object_layer_verid != 1)) {
+					[[maybe_unused]] const BYTE video_object_layer_shape_extension{ static_cast<BYTE>(m_pFile->BitRead(4)) };
 				}
 
 				if (!m_pFile->BitRead(1)) {
 					break;
 				}
-				WORD vop_time_increment_resolution = (WORD)m_pFile->BitRead(16);
+				const WORD vop_time_increment_resolution{ static_cast<WORD>(m_pFile->BitRead(16)) };
 				if (!m_pFile->BitRead(1)) {
 					break;
 				}
-				BYTE fixed_vop_rate = (BYTE)m_pFile->BitRead(1);
+				const BYTE fixed_vop_rate{ static_cast<BYTE>(m_pFile->BitRead(1)) };
 
 				if (fixed_vop_rate) {
-					int bits = 0;
-					for (WORD i = vop_time_increment_resolution; i; i /= 2) {
+					int bits{ 0 };
+					for (WORD i{ static_cast<WORD>(vop_time_increment_resolution) }; i; i /= 2) {
 						++bits;
 					}
 
-					WORD fixed_vop_time_increment = m_pFile->BitRead(bits);
+					const WORD fixed_vop_time_increment{ static_cast<WORD>(m_pFile->BitRead(bits)) };
 
 					if (fixed_vop_time_increment) {
 						m_AvgTimePerFrame = UNITS * fixed_vop_time_increment / vop_time_increment_resolution;
@@ -809,18 +807,18 @@ HRESULT CRawVideoSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 						if (!m_pFile->BitRead(1)) {
 							break;
 						}
-						width = (WORD)m_pFile->BitRead(13);
+						width = static_cast<WORD>(m_pFile->BitRead(13));
 						if (!m_pFile->BitRead(1)) {
 							break;
 						}
-						height = (WORD)m_pFile->BitRead(13);
+						height = static_cast<WORD>(m_pFile->BitRead(13));
 						if (!m_pFile->BitRead(1)) {
 							break;
 						}
 					}
 
-					BYTE interlaced = (BYTE)m_pFile->BitRead(1);
-					BYTE obmc_disable = (BYTE)m_pFile->BitRead(1);
+					[[maybe_unused]] const BYTE interlaced{ static_cast<BYTE>(m_pFile->BitRead(1)) };
+					[[maybe_unused]] const BYTE obmc_disable{ static_cast<BYTE>(m_pFile->BitRead(1)) };
 
 					// ...
 				}
@@ -840,8 +838,8 @@ HRESULT CRawVideoSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 			mt.subtype = MEDIASUBTYPE_FMP4;
 			mt.formattype = FORMAT_VIDEOINFO2;
 
-			VIDEOINFOHEADER2* vih2 = (VIDEOINFOHEADER2*)mt.AllocFormatBuffer(sizeof(VIDEOINFOHEADER2) + extrasize);
-			memset(vih2, 0, mt.FormatLength());
+			VIDEOINFOHEADER2* const vih2{ reinterpret_cast<VIDEOINFOHEADER2*>(mt.AllocFormatBuffer(sizeof(VIDEOINFOHEADER2) + extrasize)) };
+			std::memset(vih2, 0, mt.FormatLength());
 			vih2->bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
 			vih2->bmiHeader.biWidth = width;
 			vih2->bmiHeader.biHeight = height;
@@ -851,9 +849,9 @@ HRESULT CRawVideoSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 			vih2->bmiHeader.biSizeImage = width * height * 12 / 8;
 			vih2->AvgTimePerFrame = m_AvgTimePerFrame;
 			vih2->dwInterlaceFlags = 0;
-			vih2->rcSource = vih2->rcTarget = CRect(0, 0, width, height);
-			long par_x = width * parx;
-			long par_y = height * pary;
+			vih2->rcSource = vih2->rcTarget = CRect{0, 0, static_cast<int>(width), static_cast<int>(height)};
+			long par_x{ static_cast<long>(width * parx) };
+			long par_y{ static_cast<long>(height * pary) };
 			ReduceDim(par_x, par_y);
 			vih2->dwPictAspectRatioX = par_x;
 			vih2->dwPictAspectRatioY = par_y;
@@ -869,14 +867,14 @@ HRESULT CRawVideoSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 		}
 	}
 
-	if (m_RAWType == RAW_NONE
+	if ((m_RAWType == RAW_NONE)
 			&& (COMPARE(SHORT_START_CODE) || COMPARE(LONG_START_CODE))) {
 		m_pFile->Seek(m_startpos);
 
 		CBaseSplitterFileEx::avchdr h;
-		if (m_pFile->Read(h, (int)std::min((__int64)MEGABYTE, m_pFile->GetLength() - m_startpos), &mt)) {
+		if (m_pFile->Read(h, static_cast<int>(std::min(static_cast<__int64>(MEGABYTE), m_pFile->GetLength() - m_startpos)), &mt)) {
 			mts.push_back(mt);
-			if (mt.subtype == MEDIASUBTYPE_H264 && SUCCEEDED(CreateAVCfromH264(&mt))) {
+			if ((mt.subtype == MEDIASUBTYPE_H264) && SUCCEEDED(CreateAVCfromH264(&mt))) {
 				mts.push_back(mt);
 			}
 
@@ -885,24 +883,24 @@ HRESULT CRawVideoSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 		}
 	}
 
-	if (m_RAWType == RAW_NONE
+	if ((m_RAWType == RAW_NONE)
 			&& (COMPARE(SHORT_START_CODE) || COMPARE(LONG_START_CODE))) {
 		m_pFile->Seek(0);
 
 		CBaseSplitterFileEx::hevchdr h;
-		if (m_pFile->Read(h, (int)std::min((__int64)MEGABYTE, m_pFile->GetLength()), &mt)) {
+		if (m_pFile->Read(h, static_cast<int>(std::min(static_cast<__int64>(MEGABYTE), m_pFile->GetLength())), &mt)) {
 			mts.push_back(mt);
 			m_RAWType = RAW_HEVC;
 			pName = L"H.265/HEVC Video Output";
 		}
 	}
 
-	if (m_RAWType == RAW_NONE
+	if ((m_RAWType == RAW_NONE)
 			&& (COMPARE(SHORT_START_CODE) || COMPARE(LONG_START_CODE))) {
 		m_pFile->Seek(0);
 
 		CBaseSplitterFileEx::vvchdr h;
-		if (m_pFile->Read(h, (int)std::min((__int64)MEGABYTE, m_pFile->GetLength()), &mt)) {
+		if (m_pFile->Read(h, static_cast<int>(std::min(static_cast<__int64>(MEGABYTE), m_pFile->GetLength())), &mt)) {
 			mts.push_back(mt);
 			m_RAWType = RAW_HEVC;
 			pName = L"H.266/VVC Video Output";
@@ -912,30 +910,30 @@ HRESULT CRawVideoSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 	if (m_RAWType == RAW_NONE) {
 		m_pFile->Seek(0);
 
-		auto size = std::min<__int64>(64 * KILOBYTE, m_pFile->GetLength());
-		std::unique_ptr<BYTE[]> ptr(new(std::nothrow) BYTE[size]);
-		if (ptr && m_pFile->ByteRead(ptr.get(), size) == S_OK) {
+		auto size{ std::min<__int64>(64 * KILOBYTE, m_pFile->GetLength()) };
+		const std::unique_ptr<BYTE[]> ptr{new(std::nothrow) BYTE[size]};
+		if (ptr && (m_pFile->ByteRead(ptr.get(), size) == S_OK)) {
 			AV1Parser::AV1SequenceParameters seq_params;
-			std::vector<uint8_t> obu_sequence_header;
+			std::vector<std::uint8_t> obu_sequence_header;
 			if (AV1Parser::ParseOBU(ptr.get(), size, seq_params, obu_sequence_header)) {
-				auto ParseObuHeader = [](CBaseSplitterFileEx* pFile, uint8_t& obu_type) -> int64_t {
-					const auto pos = pFile->GetPos();
+				auto ParseObuHeader { [](CBaseSplitterFileEx* pFile, std::uint8_t& obu_type) -> std::int64_t {
+					const auto pos{ pFile->GetPos() };
 
-					static BYTE buf[AV1Parser::MAX_OBU_HEADER_SIZE] = {};
-					if (pFile->ByteRead(buf, AV1Parser::MAX_OBU_HEADER_SIZE) != S_OK) {
+					static std::array<BYTE, AV1Parser::MAX_OBU_HEADER_SIZE> buf{};
+					if (pFile->ByteRead(buf.data(), AV1Parser::MAX_OBU_HEADER_SIZE) != S_OK) {
 						return -1;
 					}
 					pFile->Seek(pos);
 
-					return AV1Parser::ParseOBUHeaderSize(buf, AV1Parser::MAX_OBU_HEADER_SIZE, obu_type);
-				};
+					return AV1Parser::ParseOBUHeaderSize(buf.data(), AV1Parser::MAX_OBU_HEADER_SIZE, obu_type);
+				}};
 
 				m_pFile->Seek(0);
 				size = std::min<__int64>(MEGABYTE, m_pFile->GetLength());
-				auto bFrameFound = false;
+				auto bFrameFound{ false };
 				while (m_pFile->GetPos() <= size) {
-					uint8_t obu_type = 0;
-					const auto obuSize = ParseObuHeader(m_pFile.get(), obu_type);
+					std::uint8_t obu_type{ 0U };
+					const auto obuSize{ ParseObuHeader(m_pFile.get(), obu_type) };
 					if (obuSize == -1) {
 						break;
 					}
@@ -955,8 +953,8 @@ HRESULT CRawVideoSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					mt.subtype = MEDIASUBTYPE_AV01;
 					mt.formattype = FORMAT_VIDEOINFO2;
 
-					VIDEOINFOHEADER2* vih2 = (VIDEOINFOHEADER2*)mt.AllocFormatBuffer(sizeof(VIDEOINFOHEADER2) + 4 + obu_sequence_header.size());
-					memset(vih2, 0, mt.FormatLength());
+					VIDEOINFOHEADER2* const vih2{ reinterpret_cast<VIDEOINFOHEADER2*>(mt.AllocFormatBuffer(sizeof(VIDEOINFOHEADER2) + 4 + obu_sequence_header.size())) };
+					std::memset(vih2, 0, mt.FormatLength());
 					vih2->bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
 					vih2->bmiHeader.biWidth = seq_params.width;
 					vih2->bmiHeader.biHeight = seq_params.height;
@@ -965,9 +963,9 @@ HRESULT CRawVideoSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					vih2->bmiHeader.biCompression = FCC('AV01');
 					vih2->bmiHeader.biSizeImage = DIBSIZE(vih2->bmiHeader);
 					vih2->dwInterlaceFlags = 0;
-					vih2->rcSource = vih2->rcTarget = { 0, 0, (LONG)seq_params.width, (LONG)seq_params.height };
+					vih2->rcSource = vih2->rcTarget = { 0, 0, static_cast<LONG>(seq_params.width), static_cast<LONG>(seq_params.height) };
 
-					BYTE* extra = (BYTE*)(vih2 + 1);
+					BYTE* const extra{ reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>((vih2 + 1)))) };
 
 					CBitsWriter bw(extra, 4);
 					bw.writeBits(1, 1); // marker
@@ -983,7 +981,7 @@ HRESULT CRawVideoSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					bw.writeBits(2, seq_params.chroma_sample_position);
 					bw.writeBits(8, 0); // padding
 
-					memcpy(extra + 4, obu_sequence_header.data(), obu_sequence_header.size());
+					std::memcpy(extra + 4, obu_sequence_header.data(), obu_sequence_header.size());
 
 					mts.push_back(mt);
 					m_RAWType = RAW_AV1_OBU;
@@ -994,27 +992,26 @@ HRESULT CRawVideoSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 	}
 
 	if (m_RAWType != RAW_NONE) {
-		for (size_t i = 0; i < mts.size(); i++) {
-			VIDEOINFOHEADER2 *vih2 = (VIDEOINFOHEADER2*)mts[i].Format();
+		for (std::size_t i{ 0U }; i < mts.size(); ++i) {
+			VIDEOINFOHEADER2 *vih2 = reinterpret_cast<VIDEOINFOHEADER2*>(const_cast<void*>(static_cast<const void*>(mts[i].Format())));
 			if (!vih2->AvgTimePerFrame) {
 				// set 25 fps as default value.
 				vih2->AvgTimePerFrame = 400000;
 			}
 		}
-		std::unique_ptr<CBaseSplitterOutputPin> pPinOut(DNew CBaseSplitterParserOutputPin(mts, pName, this, this, &hr));
+		std::unique_ptr<CBaseSplitterOutputPin> pPinOut{DNew CBaseSplitterParserOutputPin(mts, pName, this, this, &hr)};
 		EXECUTE_ASSERT(SUCCEEDED(AddOutputPin(0, pPinOut)));
 	}
 
-	if (m_RAWType == RAW_MPEG1 || m_RAWType == RAW_MPEG2 || m_RAWType == RAW_H264 || m_RAWType == RAW_VC1 || m_RAWType == RAW_HEVC || m_RAWType == RAW_AV1_OBU) {
+	if ((m_RAWType == RAW_MPEG1) || (m_RAWType == RAW_MPEG2) || (m_RAWType == RAW_H264) || (m_RAWType == RAW_VC1) || (m_RAWType == RAW_HEVC) || (m_RAWType == RAW_AV1_OBU)) {
 		m_iQueueDuration = 200; // hack. equivalent to 240 packets
 	}
 
-	return m_pOutputs.size() > 0 ? S_OK : E_FAIL;
+	return m_pOutputs.size() > 0U ? S_OK : E_FAIL;
 }
 
-bool CRawVideoSplitterFilter::DemuxInit()
-{
-	SetThreadName((DWORD)-1, "CRawVideoSplitterFilter");
+[[nodiscard]] bool CRawVideoSplitterFilter::DemuxInit() {
+	SetThreadName(static_cast<DWORD>(-1), "CRawVideoSplitterFilter");
 	if (!m_pFile) {
 		return false;
 	}
@@ -1024,15 +1021,14 @@ bool CRawVideoSplitterFilter::DemuxInit()
 	return true;
 }
 
-void CRawVideoSplitterFilter::DemuxSeek(REFERENCE_TIME rt)
-{
-	if (rt <= 0 || m_rtDuration <= 0) {
+void CRawVideoSplitterFilter::DemuxSeek(const REFERENCE_TIME rt) {
+	if ((rt <= 0) || (m_rtDuration <= 0)) {
 		m_pFile->Seek(m_startpos);
 		return;
 	}
 
 	if (m_RAWType == RAW_Y4M) {
-		const __int64 framenum = rt / m_AvgTimePerFrame;;
+		const __int64 framenum{ static_cast<__int64>(rt / m_AvgTimePerFrame) };;
 		m_pFile->Seek(m_startpos + framenum * (sizeof(FRAME_) + m_framesize));
 		return;
 	}
@@ -1042,26 +1038,25 @@ void CRawVideoSplitterFilter::DemuxSeek(REFERENCE_TIME rt)
 		return;
 	}
 
-	m_pFile->Seek((__int64)((double)rt / m_rtDuration * m_pFile->GetLength()));
+	m_pFile->Seek(static_cast<__int64>((static_cast<double>(rt) / m_rtDuration * m_pFile->GetLength())));
 }
 
-bool CRawVideoSplitterFilter::DemuxLoop()
-{
-	HRESULT hr = S_OK;
+[[nodiscard]] bool CRawVideoSplitterFilter::DemuxLoop() {
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
-	REFERENCE_TIME rt = 0;
+	REFERENCE_TIME rt{ 0 };
 	std::unique_ptr<CPacket> mpeg4packet;
 
-	while (SUCCEEDED(hr) && !CheckRequest(nullptr) && m_pFile->GetRemaining()) {
+	while (SUCCEEDED(hr) && !CheckRequest(nullptr) && (m_pFile->GetRemaining())) {
 
 		if (m_RAWType == RAW_Y4M) {
-			static BYTE buf[sizeof(FRAME_)];
-			if ((hr = m_pFile->ByteRead(buf, sizeof(FRAME_))) != S_OK || !COMPARE(FRAME_)) {
+			static std::array<BYTE, sizeof(FRAME_)> buf{};
+			if (((hr = m_pFile->ByteRead(buf.data(), sizeof(FRAME_))) != S_OK) || (std::memcmp(buf.data(), FRAME_.data(), sizeof(FRAME_)) != 0)) {
 				break;
 			}
-			const __int64 framenum = (m_pFile->GetPos() - m_startpos) / (sizeof(FRAME_) + m_framesize);
+			const __int64 framenum{ static_cast<__int64>((m_pFile->GetPos() - m_startpos) / (sizeof(FRAME_) + m_framesize)) };
 
-			std::unique_ptr<CPacket> p(DNew CPacket());
+			std::unique_ptr<CPacket> p{DNew CPacket()};
 			p->rtStart = framenum * m_AvgTimePerFrame;
 			p->rtStop  = p->rtStart + m_AvgTimePerFrame;
 
@@ -1075,15 +1070,15 @@ bool CRawVideoSplitterFilter::DemuxLoop()
 		}
 
 		if (m_RAWType == RAW_IVF) {
-			BYTE header[12];
-			if ((hr = m_pFile->ByteRead(header, sizeof(header))) != S_OK) {
+			std::array<BYTE, 12U> header{};
+			if ((hr = m_pFile->ByteRead(header.data(), (sizeof(header[0]) * header.size()))) != S_OK) {
 				break;
 			}
 
-			const int framesize = GETU32(header);
-			const __int64 framenum = GETU64(header + 4);
+			const int framesize{ static_cast<int>(GETU32(header.data())) };
+			const __int64 framenum{ static_cast<__int64>(GETU64(header.data() + 4)) };
 
-			std::unique_ptr<CPacket> p(DNew CPacket());
+			std::unique_ptr<CPacket> p{DNew CPacket()};
 			p->rtStart = framenum * m_AvgTimePerFrame;
 			p->rtStop = p->rtStart + m_AvgTimePerFrame;
 
@@ -1097,10 +1092,10 @@ bool CRawVideoSplitterFilter::DemuxLoop()
 		}
 
 		if (m_RAWType == RAW_MPEG4) {
-			for (int i = 0; i < 65536; ++i) { // don't call CheckRequest so often
-				const bool eof = !m_pFile->GetRemaining();
+			for (int i{ 0 }; i < 65536; ++i) { // don't call CheckRequest so often
+				const bool eof{ static_cast<bool>(!m_pFile->GetRemaining()) };
 
-				if (mpeg4packet && !mpeg4packet->empty() && (m_pFile->BitRead(32, true) == 0x000001b6 || eof)) {
+				if (mpeg4packet && (!mpeg4packet->empty()) && ((m_pFile->BitRead(32, true) == 0x000001b6) || eof)) {
 					hr = DeliverPacket(std::move(mpeg4packet));
 				}
 
@@ -1125,23 +1120,23 @@ bool CRawVideoSplitterFilter::DemuxLoop()
 		}
 
 		if (m_RAWType == RAW_AV1_OBU) {
-			auto ParseObuHeader = [](CBaseSplitterFileEx* pFile, uint8_t& obu_type) -> int64_t {
-				const auto pos = pFile->GetPos();
+			auto ParseObuHeader { [](CBaseSplitterFileEx* pFile, std::uint8_t& obu_type) -> std::int64_t {
+				const auto pos{ pFile->GetPos() };
 
-				static BYTE buf[AV1Parser::MAX_OBU_HEADER_SIZE] = {};
-				if (pFile->ByteRead(buf, AV1Parser::MAX_OBU_HEADER_SIZE) != S_OK) {
+				static std::array<BYTE, AV1Parser::MAX_OBU_HEADER_SIZE> buf{};
+				if (pFile->ByteRead(buf.data(), AV1Parser::MAX_OBU_HEADER_SIZE) != S_OK) {
 					return -1;
 				}
 				pFile->Seek(pos);
 
-				return AV1Parser::ParseOBUHeaderSize(buf, AV1Parser::MAX_OBU_HEADER_SIZE, obu_type);
-			};
+				return AV1Parser::ParseOBUHeaderSize(buf.data(), AV1Parser::MAX_OBU_HEADER_SIZE, obu_type);
+			}};
 
-			const auto pos = m_pFile->GetPos();
-			int64_t len = 0;
+			const auto pos{ m_pFile->GetPos() };
+			std::int64_t len{ 0 };
 			for (;;) {
-				uint8_t obu_type = 0;
-				const auto size = ParseObuHeader(m_pFile.get(), obu_type);
+				std::uint8_t obu_type{ 0U };
+				const auto size{ ParseObuHeader(m_pFile.get(), obu_type) };
 				if (size == -1) {
 					len = 0;
 					break;
@@ -1159,7 +1154,7 @@ bool CRawVideoSplitterFilter::DemuxLoop()
 			if (len) {
 				m_pFile->Seek(pos);
 
-				std::unique_ptr<CPacket> p(DNew CPacket());
+				std::unique_ptr<CPacket> p{DNew CPacket()};
 				p->resize(len);
 				if ((hr = m_pFile->ByteRead(p->data(), len)) != S_OK) {
 					break;
@@ -1173,8 +1168,8 @@ bool CRawVideoSplitterFilter::DemuxLoop()
 			continue;
 		}
 
-		if (const size_t size = std::min(64LL * KILOBYTE, m_pFile->GetRemaining())) {
-			std::unique_ptr<CPacket> p(DNew CPacket());
+		if (const std::size_t size{ static_cast<std::size_t>(std::min(64LL * KILOBYTE, m_pFile->GetRemaining())) }) {
+			std::unique_ptr<CPacket> p{DNew CPacket()};
 			p->resize(size);
 			if ((hr = m_pFile->ByteRead(p->data(), size)) != S_OK) {
 				break;
@@ -1191,8 +1186,8 @@ bool CRawVideoSplitterFilter::DemuxLoop()
 // CRawVideoSourceFilter
 //
 
-CRawVideoSourceFilter::CRawVideoSourceFilter(LPUNKNOWN pUnk, HRESULT* phr)
-	: CRawVideoSplitterFilter(pUnk, phr)
+CRawVideoSourceFilter::CRawVideoSourceFilter(const LPUNKNOWN pUnk, HRESULT* const phr)
+	: CRawVideoSplitterFilter{pUnk, phr}
 {
 	m_clsid = __uuidof(this);
 	m_pInput.reset();

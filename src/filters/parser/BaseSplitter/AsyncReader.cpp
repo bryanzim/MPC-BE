@@ -27,21 +27,20 @@
 // CAsyncFileReader
 //
 
-CAsyncFileReader::CAsyncFileReader(CString fn, HRESULT& hr, BOOL bSupportURL)
-	: CUnknown(L"CAsyncFileReader", nullptr, &hr)
-	, m_bSupportURL(bSupportURL)
+CAsyncFileReader::CAsyncFileReader(const CString fn, HRESULT& hr, const BOOL bSupportURL)
+	: CUnknown{L"CAsyncFileReader", nullptr, &hr}
+	, m_bSupportURL{bSupportURL}
 {
 	hr = Open(fn) ? S_OK : E_FAIL;
 }
 
 CAsyncFileReader::CAsyncFileReader(CHdmvClipInfo::CPlaylist& Items, HRESULT& hr)
-	: CUnknown(L"CAsyncFileReader", nullptr, &hr)
+	: CUnknown{L"CAsyncFileReader", nullptr, &hr}
 {
 	hr = OpenFiles(Items) ? S_OK : E_FAIL;
 }
 
-STDMETHODIMP CAsyncFileReader::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CAsyncFileReader::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	CheckPointer(ppv, E_POINTER);
 
 	return
@@ -51,14 +50,13 @@ STDMETHODIMP CAsyncFileReader::NonDelegatingQueryInterface(REFIID riid, void** p
 		__super::NonDelegatingQueryInterface(riid, ppv);
 }
 
-BOOL CAsyncFileReader::Open(LPCWSTR lpszFileName)
-{
+[[nodiscard]] BOOL CAsyncFileReader::Open(const LPCWSTR lpszFileName) {
 	if (::PathIsURLW(lpszFileName)) {
 		CUrlParser urlParser;
 		if (m_bSupportURL
 				&& urlParser.Parse(lpszFileName)
-				&& m_HTTPAsync.Connect(lpszFileName, http::connectTimeout) == S_OK) {
-			const UINT64 ContentLength = m_HTTPAsync.GetLenght();
+				&& (m_HTTPAsync.Connect(lpszFileName, http::connectTimeout) == S_OK)) {
+			const UINT64 ContentLength{ static_cast<UINT64>(m_HTTPAsync.GetLenght()) };
 			if (ContentLength == 0) {
 				return FALSE;
 			}
@@ -76,47 +74,45 @@ BOOL CAsyncFileReader::Open(LPCWSTR lpszFileName)
 	return __super::Open(lpszFileName);
 }
 
-ULONGLONG CAsyncFileReader::GetLength()
-{
+[[nodiscard]] ULONGLONG CAsyncFileReader::GetLength() {
 	return m_total ? m_total : __super::GetLength();
 }
 
 // IAsyncReader
 
-STDMETHODIMP CAsyncFileReader::SyncRead(LONGLONG llPosition, LONG lLength, BYTE* pBuffer)
-{
-	if ((ULONGLONG)llPosition + lLength > GetLength()) {
+[[nodiscard]] STDMETHODIMP CAsyncFileReader::SyncRead(const LONGLONG llPosition, const LONG lLength, BYTE* const pBuffer){
+	if (static_cast<ULONGLONG>(llPosition) + lLength > GetLength()) {
 		return E_FAIL;
 	}
 
 	if (m_url.GetLength()) {
-		auto RetryOnError = [&] {
-			const DWORD dwError = GetLastError();
-			if (dwError == ERROR_INTERNET_CONNECTION_RESET
-					|| dwError == ERROR_HTTP_INVALID_SERVER_RESPONSE) {
+		auto RetryOnError { [&] {
+			const DWORD dwError{ static_cast<DWORD>(::GetLastError()) };
+			if ((dwError == ERROR_INTERNET_CONNECTION_RESET)
+					|| (dwError == ERROR_HTTP_INVALID_SERVER_RESPONSE)) {
 				if (S_OK == m_HTTPAsync.Seek(llPosition)) {
 					return true;
 				}
 			}
 			return false;
-		};
+		}};
 
 		for (;;) {
 			if (m_pos != llPosition) {
-				if (llPosition > m_pos && (llPosition - m_pos) <= 64 * KILOBYTE) {
+				if ((llPosition > m_pos) && ((llPosition - m_pos) <= 64 * KILOBYTE)) {
 					static std::vector<BYTE> pBufferTmp(64 * KILOBYTE);
-					const DWORD lenght = llPosition - m_pos;
+					const DWORD lenght{ static_cast<DWORD>(llPosition - m_pos) };
 
-					DWORD dwSizeRead = 0;
-					HRESULT hr = m_HTTPAsync.Read(pBufferTmp.data(), lenght, dwSizeRead, http::readTimeout);
-					if (hr != S_OK || dwSizeRead != lenght) {
+					DWORD dwSizeRead{ 0U };
+					const HRESULT hr{ static_cast<HRESULT>(m_HTTPAsync.Read(pBufferTmp.data(), lenght, dwSizeRead, http::readTimeout)) };
+					if ((hr != S_OK) || (dwSizeRead != lenght)) {
 						if (RetryOnError()) {
 							continue;
 						}
 						return E_FAIL;
 					}
 				} else {
-					HRESULT hr = m_HTTPAsync.Seek(llPosition);
+					const HRESULT hr{ static_cast<HRESULT>(m_HTTPAsync.Seek(llPosition)) };
 #ifdef DEBUG_OR_LOG
 					DLog(L"CAsyncFileReader::SyncRead() : do HTTP seeking from %I64d to %I64d, hr = 0x%08x", m_pos, llPosition, hr);
 #endif
@@ -128,9 +124,9 @@ STDMETHODIMP CAsyncFileReader::SyncRead(LONGLONG llPosition, LONG lLength, BYTE*
 				m_pos = llPosition;
 			}
 
-			DWORD dwSizeRead = 0;
-			HRESULT hr = m_HTTPAsync.Read(pBuffer, lLength, dwSizeRead, http::readTimeout);
-			if (hr != S_OK || dwSizeRead != lLength) {
+			DWORD dwSizeRead{ 0U };
+			const HRESULT hr{ static_cast<HRESULT>(m_HTTPAsync.Read(pBuffer, lLength, dwSizeRead, http::readTimeout)) };
+			if ((hr != S_OK) || (dwSizeRead != lLength)) {
 				if (RetryOnError()) {
 					continue;
 				}
@@ -145,12 +141,12 @@ STDMETHODIMP CAsyncFileReader::SyncRead(LONGLONG llPosition, LONG lLength, BYTE*
 	}
 
 	try {
-		if ((ULONGLONG)llPosition != Seek(llPosition, FILE_BEGIN)) {
+		if (static_cast<ULONGLONG>(llPosition) != Seek(llPosition, FILE_BEGIN)) {
 			return E_FAIL;
 		}
 		DWORD dwError;
-		UINT readed = Read(pBuffer, lLength, dwError);
-		if (readed < (UINT)lLength || dwError != ERROR_SUCCESS) {
+		const UINT readed{ static_cast<UINT>(Read(pBuffer, lLength, dwError)) };
+		if ((readed < static_cast<UINT>(lLength)) || (dwError != ERROR_SUCCESS)) {
 			return E_FAIL;
 		}
 
@@ -164,9 +160,8 @@ STDMETHODIMP CAsyncFileReader::SyncRead(LONGLONG llPosition, LONG lLength, BYTE*
 	}
 }
 
-STDMETHODIMP CAsyncFileReader::Length(LONGLONG* pTotal, LONGLONG* pAvailable)
-{
-	const LONGLONG len = GetLength();
+[[nodiscard]] STDMETHODIMP CAsyncFileReader::Length(LONGLONG* const pTotal, LONGLONG* const pAvailable){
+	const LONGLONG len{ static_cast<LONGLONG>(GetLength()) };
 
 	if (pTotal) {
 		*pTotal = len;

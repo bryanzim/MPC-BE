@@ -34,15 +34,15 @@ class CDarkTabCtrl : public CTabCtrl
 	DECLARE_DYNAMIC(CDarkTabCtrl)
 
 public:
-	CDarkTabCtrl();
+	explicit CDarkTabCtrl();
 	virtual ~CDarkTabCtrl();
 
 protected:
-	void DrawTabItem(int nItem, CRect rItem, bool selected, CDC* pDC);
+	void DrawTabItem(const int nItem, const CRect rItem, const bool selected, CDC* const pDC);
 
 	DECLARE_MESSAGE_MAP()
 	afx_msg void OnPaint();
-	afx_msg BOOL OnEraseBkgnd(CDC* pDC);
+	afx_msg BOOL OnEraseBkgnd(CDC* const pDC);
 };
 
 // A CPropertySheet that dark-themes its own frame: the owner-drawn dark tab strip (the stock
@@ -56,13 +56,13 @@ class CDarkPropertySheet : public CPropertySheet
 	DECLARE_DYNAMIC(CDarkPropertySheet)
 
 public:
-	CDarkPropertySheet(LPCWSTR pszCaption, CWnd* pParentWnd = nullptr, UINT iSelectPage = 0);
+	explicit CDarkPropertySheet(const LPCWSTR pszCaption, CWnd* const pParentWnd = nullptr, const UINT iSelectPage = 0U);
 	virtual ~CDarkPropertySheet();
 
 protected:
 	CDarkTabCtrl m_darkTab; // owner-drawn dark tab, attached in OnInitDialog when the dark theme is on
 
-	virtual BOOL OnInitDialog();
+	[[nodiscard]] virtual BOOL OnInitDialog();
 
 	DECLARE_MESSAGE_MAP()
 };

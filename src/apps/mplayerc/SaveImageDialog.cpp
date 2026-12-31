@@ -28,16 +28,16 @@ IMPLEMENT_DYNAMIC(CSaveImageDialog, CSaveFileDialog)
 CSaveImageDialog::CSaveImageDialog(
 	const int quality, const int levelPNG,
 	const bool bSnapShotSubtitles, const bool bSubtitlesEnabled,
-	LPCWSTR lpszDefExt, LPCWSTR lpszFileName,
-	LPCWSTR lpszFilter, CWnd* pParentWnd)
-	: CSaveFileDialog(lpszDefExt, lpszFileName,
+	const LPCWSTR lpszDefExt, const LPCWSTR lpszFileName,
+	const LPCWSTR lpszFilter, CWnd* const pParentWnd)
+	: CSaveFileDialog{lpszDefExt, lpszFileName,
 				  OFN_EXPLORER | OFN_ENABLESIZING | OFN_HIDEREADONLY | OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR,
-				  lpszFilter, pParentWnd)
-	, m_JpegQuality(std::clamp(quality, 70, 100))
-	, m_PngCompression(std::clamp(levelPNG, 1, 9))
-	, m_bDrawSubtitles(bSnapShotSubtitles)
+				  lpszFilter, pParentWnd}
+	, m_JpegQuality{std::clamp(quality, 70, 100)}
+	, m_PngCompression{std::clamp(levelPNG, 1, 9)}
+	, m_bDrawSubtitles{bSnapShotSubtitles}
 {
-	IFileDialogCustomize* pfdc = GetIFileDialogCustomize();
+	IFileDialogCustomize* pfdc{ GetIFileDialogCustomize() };
 	if (pfdc) {
 		CStringW str;
 
@@ -59,8 +59,7 @@ CSaveImageDialog::CSaveImageDialog(
 	}
 }
 
-BOOL CSaveImageDialog::OnInitDialog()
-{
+[[nodiscard]] BOOL CSaveImageDialog::OnInitDialog() {
 	__super::OnInitDialog();
 
 	OnTypeChange();
@@ -68,19 +67,18 @@ BOOL CSaveImageDialog::OnInitDialog()
 	return TRUE;
 }
 
-BOOL CSaveImageDialog::OnFileNameOK()
-{
-	IFileDialogCustomize* pfdc = GetIFileDialogCustomize();
+[[nodiscard]] BOOL CSaveImageDialog::OnFileNameOK() {
+	IFileDialogCustomize* const pfdc{ GetIFileDialogCustomize() };
 	if (pfdc) {
 		WCHAR* result;
 
 		pfdc->GetEditBoxText(IDC_EDIT1, &result);
 		m_JpegQuality = _wtoi(result);
-		CoTaskMemFree(result);
+		::CoTaskMemFree(result);
 
 		pfdc->GetEditBoxText(IDC_EDIT5, &result);
 		m_PngCompression = _wtoi(result);
-		CoTaskMemFree(result);
+		::CoTaskMemFree(result);
 
 		BOOL bChecked;
 		if (SUCCEEDED(pfdc->GetCheckButtonState(IDS_SNAPSHOT_SUBTITLES, &bChecked))) {
@@ -96,11 +94,10 @@ BOOL CSaveImageDialog::OnFileNameOK()
 	return __super::OnFileNameOK();
 }
 
-void CSaveImageDialog::OnTypeChange()
-{
+void CSaveImageDialog::OnTypeChange() {
 	__super::OnTypeChange();
 
-	IFileDialogCustomize* pfdc = GetIFileDialogCustomize();
+	IFileDialogCustomize* const pfdc{ GetIFileDialogCustomize() };
 	if (pfdc) {
 		switch (m_pOFN->nFilterIndex) {
 			case 1:
@@ -142,16 +139,16 @@ CSaveThumbnailsDialog::CSaveThumbnailsDialog(
 	const int rows, const int cols, const int width,
 	const int quality, const int levelPNG,
 	const bool bSnapShotSubtitles, const bool bSubtitlesEnabled,
-	LPCWSTR lpszDefExt, LPCWSTR lpszFileName,
-	LPCWSTR lpszFilter, CWnd* pParentWnd)
-	: CSaveImageDialog(quality, levelPNG, bSnapShotSubtitles, bSubtitlesEnabled,
+	const LPCWSTR lpszDefExt, const LPCWSTR lpszFileName,
+	const LPCWSTR lpszFilter, CWnd* const pParentWnd)
+	: CSaveImageDialog{quality, levelPNG, bSnapShotSubtitles, bSubtitlesEnabled,
 					   lpszDefExt, lpszFileName,
-					   lpszFilter, pParentWnd)
-	, m_rows(rows)
-	, m_cols(cols)
-	, m_width(width)
+					   lpszFilter, pParentWnd}
+	, m_rows{rows}
+	, m_cols{cols}
+	, m_width{width}
 {
-	IFileDialogCustomize* pfdc = GetIFileDialogCustomize();
+	IFileDialogCustomize* pfdc{ GetIFileDialogCustomize() };
 	if (pfdc) {
 		CStringW str;
 
@@ -175,23 +172,22 @@ CSaveThumbnailsDialog::CSaveThumbnailsDialog(
 	}
 }
 
-BOOL CSaveThumbnailsDialog::OnFileNameOK()
-{
-	IFileDialogCustomize* pfdc = GetIFileDialogCustomize();
+[[nodiscard]] BOOL CSaveThumbnailsDialog::OnFileNameOK() {
+	IFileDialogCustomize* const pfdc{ GetIFileDialogCustomize() };
 	if (pfdc) {
 		WCHAR* result;
 
 		pfdc->GetEditBoxText(IDC_EDIT4, &result);
 		m_rows = _wtoi(result);
-		CoTaskMemFree(result);
+		::CoTaskMemFree(result);
 
 		pfdc->GetEditBoxText(IDC_EDIT2, &result);
 		m_cols = _wtoi(result);
-		CoTaskMemFree(result);
+		::CoTaskMemFree(result);
 
 		pfdc->GetEditBoxText(IDC_EDIT3, &result);
 		m_width = _wtoi(result);
-		CoTaskMemFree(result);
+		::CoTaskMemFree(result);
 
 		pfdc->Release();
 	}

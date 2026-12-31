@@ -136,42 +136,42 @@ interface __declspec(uuid("CDC3B5B3-A8B0-4c70-A805-9FC80CDEF262"))
 IMPCVideoDecFilter :
 public IUnknown {
 
-	STDMETHOD(SetThreadNumber(int nValue)) PURE;
+	STDMETHOD(SetThreadNumber(const int nValue)) PURE;
 	STDMETHOD_(int, GetThreadNumber()) PURE;
-	STDMETHOD(SetDiscardMode(int nValue)) PURE;
+	STDMETHOD(SetDiscardMode(const int nValue)) PURE;
 	STDMETHOD_(int, GetDiscardMode()) PURE;
-	STDMETHOD(SetScanType(MPC_SCAN_TYPE nValue)) PURE;
+	STDMETHOD(SetScanType(const MPC_SCAN_TYPE nValue)) PURE;
 	STDMETHOD_(MPC_SCAN_TYPE, GetScanType()) PURE;
-	STDMETHOD(SetARMode(int nValue)) PURE;
+	STDMETHOD(SetARMode(const int nValue)) PURE;
 	STDMETHOD_(int, GetARMode()) PURE;
 
-	STDMETHOD(SetHwCodec(MPCHwCodec hwcodec, bool enable)) PURE;
-	STDMETHOD_(bool, GetHwCodec(MPCHwCodec hwcodec)) PURE;
-	STDMETHOD(SetHwDecoder(int value)) PURE;
+	STDMETHOD(SetHwCodec(const MPCHwCodec hwcodec, const bool enable)) PURE;
+	STDMETHOD_(bool, GetHwCodec(const MPCHwCodec hwcodec)) PURE;
+	STDMETHOD(SetHwDecoder(const int value)) PURE;
 	STDMETHOD_(int, GetHwDecoder()) PURE;
-	STDMETHOD(SetDXVACheckCompatibility(int nValue)) PURE;
+	STDMETHOD(SetDXVACheckCompatibility(const int nValue)) PURE;
 	STDMETHOD_(int, GetDXVACheckCompatibility()) PURE;
-	STDMETHOD(SetDXVA_SD(int nValue)) PURE;
+	STDMETHOD(SetDXVA_SD(const int nValue)) PURE;
 	STDMETHOD_(int, GetDXVA_SD()) PURE;
 
-	STDMETHOD(SetSwRefresh(int nValue)) PURE;
-	STDMETHOD(SetSwPixelFormat(MPCPixelFormat pf, bool enable)) PURE;
-	STDMETHOD_(bool, GetSwPixelFormat(MPCPixelFormat pf)) PURE;
-	STDMETHOD(SetSwConvertToRGB(bool enable)) PURE;
+	STDMETHOD(SetSwRefresh(const int nValue)) PURE;
+	STDMETHOD(SetSwPixelFormat(const MPCPixelFormat pf, const bool enable)) PURE;
+	STDMETHOD_(bool, GetSwPixelFormat(const MPCPixelFormat pf)) PURE;
+	STDMETHOD(SetSwConvertToRGB(const bool enable)) PURE;
 	STDMETHOD_(bool, GetSwConvertToRGB()) PURE;
-	STDMETHOD(SetSwRGBLevels(int nValue)) PURE;
+	STDMETHOD(SetSwRGBLevels(const int nValue)) PURE;
 	STDMETHOD_(int, GetSwRGBLevels()) PURE;
 
-	STDMETHOD(SetActiveCodecs(ULONGLONG nValue)) PURE;
+	STDMETHOD(SetActiveCodecs(const ULONGLONG nValue)) PURE;
 	STDMETHOD_(ULONGLONG, GetActiveCodecs()) PURE;
 
 	STDMETHOD(SaveSettings()) PURE;
 
-	STDMETHOD_(CString, GetInformation(MPCInfo index)) PURE;
+	STDMETHOD_(CString, GetInformation(const MPCInfo index)) PURE;
 
 	STDMETHOD_(GUID*, GetDXVADecoderGuid()) PURE;
 	STDMETHOD_(int, GetColorSpaceConversion()) PURE;
 
-	STDMETHOD(GetD3D11Adapter(MPC_ADAPTER_ID* pAdapterId)) PURE;
-	STDMETHOD(SetD3D11Adapter(UINT VendorId, UINT DeviceId)) PURE;
+	STDMETHOD(GetD3D11Adapter(MPC_ADAPTER_ID* const pAdapterId)) PURE;
+	STDMETHOD(SetD3D11Adapter(const UINT VendorId, const UINT DeviceId)) PURE;
 };

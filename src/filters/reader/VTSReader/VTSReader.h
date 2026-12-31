@@ -45,25 +45,25 @@ private:
 	int m_off;
 
 public:
-	CVTSStream();
+	explicit CVTSStream();
 	virtual ~CVTSStream();
 
-	bool Load(const WCHAR* fnw, bool bEnableTitleSelection);
+	[[nodiscard]] bool Load(const WCHAR* const fnw, const bool bEnableTitleSelection);
 
-	HRESULT SetPointer(LONGLONG llPos);
-	HRESULT Read(PBYTE pbBuffer, DWORD dwBytesToRead, BOOL bAlign, LPDWORD pdwBytesRead);
-	LONGLONG Size(LONGLONG* pSizeAvailable);
-	DWORD Alignment();
+	[[nodiscard]] HRESULT SetPointer(const LONGLONG llPos);
+	[[nodiscard]] HRESULT Read(const PBYTE pbBuffer, const DWORD dwBytesToRead, const BOOL bAlign, LPDWORD const pdwBytesRead);
+	[[nodiscard]] LONGLONG Size(LONGLONG* const pSizeAvailable);
+	[[nodiscard]] DWORD Alignment();
 	void Lock();
 	void Unlock();
 
-	BSTR			GetTrackName(UINT aTrackIdx);
-	UINT			GetChaptersCount();
-	REFERENCE_TIME	GetChapterTime(UINT ChapterNumber);
+	[[nodiscard]] BSTR GetTrackName(const UINT aTrackIdx) const;
+	[[nodiscard]] UINT GetChaptersCount() const;
+	[[nodiscard]] REFERENCE_TIME GetChapterTime(const UINT ChapterNumber) const;
 
-	REFERENCE_TIME	GetDuration();
+	[[nodiscard]] REFERENCE_TIME GetDuration() const;
 
-	fraction_t		GetAspectRatio();
+	[[nodiscard]] fraction_t GetAspectRatio() const;
 };
 
 class __declspec(uuid("773EAEDE-D5EE-4fce-9C8F-C4F53D0A2F73"))
@@ -83,30 +83,30 @@ private:
 	bool m_bEnableTitleSelection;
 
 public:
-	CVTSReader(IUnknown* pUnk, HRESULT* phr);
+	CVTSReader(IUnknown* const pUnk, HRESULT* const phr);
 	~CVTSReader();
 
 	DECLARE_IUNKNOWN
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
 	// CBaseFilter
-	STDMETHODIMP QueryFilterInfo(FILTER_INFO* pInfo);
+	[[nodiscard]] STDMETHODIMP QueryFilterInfo(FILTER_INFO* const pInfo);
 
 	// IFileSourceFilter
-	STDMETHODIMP Load(LPCOLESTR pszFileName, const AM_MEDIA_TYPE* pmt);
-	STDMETHODIMP GetCurFile(LPOLESTR* ppszFileName, AM_MEDIA_TYPE* pmt);
+	[[nodiscard]] STDMETHODIMP Load(const LPCOLESTR pszFileName, const AM_MEDIA_TYPE* const pmt);
+	[[nodiscard]] STDMETHODIMP GetCurFile(LPOLESTR* const ppszFileName, AM_MEDIA_TYPE* const pmt);
 
 	// ITrackInfo
-	STDMETHODIMP_(BSTR) GetTrackName(UINT aTrackIdx);
+	STDMETHODIMP_(BSTR) GetTrackName(const UINT aTrackIdx);
 
 	// ISpecifyPropertyPages2
-	STDMETHODIMP GetPages(CAUUID* pPages);
-	STDMETHODIMP CreatePage(const GUID& guid, IPropertyPage** ppPage);
+	[[nodiscard]] STDMETHODIMP GetPages(CAUUID* const pPages);
+	[[nodiscard]] STDMETHODIMP CreatePage(const GUID& guid, IPropertyPage** const ppPage);
 
 	// IVTSReader
-	STDMETHODIMP Apply();
+	[[nodiscard]] STDMETHODIMP Apply();
 
-	STDMETHODIMP SetEnableTitleSelection(BOOL nValue);
+	[[nodiscard]] STDMETHODIMP SetEnableTitleSelection(const BOOL nValue);
 	STDMETHODIMP_(BOOL) GetEnableTitleSelection();
 
 	STDMETHODIMP_(REFERENCE_TIME) GetDuration();

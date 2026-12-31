@@ -30,7 +30,7 @@ class CPPageSync: public CPPageBase
 	DECLARE_DYNAMIC(CPPageSync)
 
 public:
-	CPPageSync();
+	explicit CPPageSync();
 	virtual ~CPPageSync();
 
 	enum {IDD = IDD_PPAGESYNC};
@@ -42,22 +42,22 @@ public:
 	CButton m_chkFlushGPUAfterPresent;
 	CButton m_chkFlushGPUWait;
 
-	int m_iSyncMode = 0;
+	int m_iSyncMode{ 0 };
 	CFloatEdit m_edtCycleDelta;
 
 	CIntEdit m_edtTargetSyncOffset;
 	CIntEdit m_edtControlLimit;
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL OnInitDialog();
-	virtual BOOL OnSetActive();
-	virtual BOOL OnApply();
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL OnInitDialog();
+	[[nodiscard]] virtual BOOL OnSetActive();
+	[[nodiscard]] virtual BOOL OnApply();
 
 	DECLARE_MESSAGE_MAP()
 
 public:
-	afx_msg void OnSyncModeClicked(UINT nID);
+	afx_msg void OnSyncModeClicked(const UINT nID);
 
 private:
 	void InitDialogPrivate();

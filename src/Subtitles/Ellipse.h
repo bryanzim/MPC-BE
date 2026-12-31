@@ -20,6 +20,9 @@
 
 #pragma once
 
+#include <cstddef>
+
+
 #include <atlcoll.h>
 
 class CEllipse
@@ -31,39 +34,35 @@ public:
 	};
 
 private:
-	static int const NOT_CACHED = NO_INTERSECT_OUTER + 1;
+	static const int NOT_CACHED { NO_INTERSECT_OUTER + 1 };
 
-	int m_rx = -1, m_ry = -1;
+	int m_rx{ -1 }, m_ry{ -1 };
 	int m_2rx, m_2ry;
 
 	std::vector<int> m_arc;
 
 	std::vector<int> m_intersectCache;
-	size_t nIntersectCacheLineSize;
+	std::size_t nIntersectCacheLineSize;
 
 public:
-	CEllipse(int rx, int ry);
+	CEllipse(const int rx, const int ry);
 
-	int GetXRadius() const {
-		return m_rx;
-	}
+	[[nodiscard]] constexpr int GetXRadius() const noexcept { return m_rx; }
 
-	int GetYRadius() const {
-		return m_ry;
-	}
+	[[nodiscard]] constexpr int GetYRadius() const noexcept { return m_ry; }
 
-	int GetArc(int dy) const {
+	[[nodiscard]] int GetArc(const int dy) const   {
 		return m_arc[m_ry + dy];
 	}
 
-	int GetLeftIntersect(int dx, int dy);
+	[[nodiscard]] int GetLeftIntersect(const int dx, const int dy);
 
-	int GetRightIntersect(int dx, int dy) {
+	[[nodiscard]] int GetRightIntersect(const int dx, const int dy) {
 		return GetLeftIntersect(-dx, dy);
 	}
 };
 
-typedef std::shared_ptr<CEllipse> CEllipseSharedPtr;
+using CEllipseSharedPtr = std::shared_ptr<CEllipse>;
 
 struct EllipseCenter {
 	int x, y;
@@ -74,9 +73,9 @@ struct SpanEndPoint {
 	int x;
 	bool bEnd;
 
-	SpanEndPoint(int x, bool bEnd)
-		: x(x)
-		, bEnd(bEnd) {}
+	SpanEndPoint(const int x, const bool bEnd)
+		: x{x}
+		, bEnd{bEnd} {}
 
 	bool operator<(const SpanEndPoint& right) const {
 		if (x == right.x) {
@@ -93,7 +92,7 @@ class CEllipseCenterGroup
 	CAtlList<EllipseCenter> m_leftCenters, m_rightCenters;
 
 	template<typename IntersectFunction>
-	void AddPoint(CAtlList<EllipseCenter>& centers, IntersectFunction intersect, int x, int y);
+	void AddPoint(CAtlList<EllipseCenter>& centers, const IntersectFunction intersect, const int x, const int y);
 
 public:
 	enum Position {
@@ -102,23 +101,23 @@ public:
 		AFTER
 	};
 
-	CEllipseCenterGroup(const CEllipseSharedPtr& pEllipse)
-		: m_pEllipse(pEllipse) {}
+	explicit CEllipseCenterGroup(const CEllipseSharedPtr& pEllipse)
+		: m_pEllipse{pEllipse} {}
 
 	CEllipseCenterGroup(const CEllipseCenterGroup& ellipseGroup)
-		: m_pEllipse(ellipseGroup.m_pEllipse) {
+		: m_pEllipse{ellipseGroup.m_pEllipse} {
 		m_leftCenters.AddHeadList(&ellipseGroup.m_leftCenters);
 		m_rightCenters.AddHeadList(&ellipseGroup.m_rightCenters);
 	}
 
-	bool IsEmpty() const {
+	[[nodiscard]] bool IsEmpty() const   {
 		ASSERT(m_leftCenters.IsEmpty() == m_rightCenters.IsEmpty());
 		return m_leftCenters.IsEmpty();
 	}
 
-	Position GetRelativePosition(int xLeft, int y);
+	[[nodiscard]] Position GetRelativePosition(const int xLeft, const int y) const;
 
-	void AddSpan(int y, int xLeft, int xRight);
+	void AddSpan(const int y, const int xLeft, const int xRight);
 
-	void FlushLine(int y, std::vector<SpanEndPoint>& wideSpanEndPoints);
+	void FlushLine(const int y, std::vector<SpanEndPoint>& wideSpanEndPoints);
 };

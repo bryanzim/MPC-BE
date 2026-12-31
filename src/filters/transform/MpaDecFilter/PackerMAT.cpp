@@ -7,6 +7,10 @@
  */
 
 #include "stdafx.h"
+#include <cstring>
+#include <cstdint>
+#include <cstddef>
+
 
 #include "PackerMAT.h"
 
@@ -22,20 +26,20 @@ extern "C"
 
 namespace
 {
-constexpr auto BURST_HEADER_SIZE = 8;
-constexpr auto MAT_BUFFER_SIZE = 61440;
-constexpr auto MAT_BUFFER_LIMIT = MAT_BUFFER_SIZE - 24; // MAT end code size
-constexpr auto MAT_POS_MIDDLE = 30708 + BURST_HEADER_SIZE; // middle point + IEC header in front
+constexpr auto BURST_HEADER_SIZE{ 8 };
+constexpr auto MAT_BUFFER_SIZE{ 61440 };
+constexpr auto MAT_BUFFER_LIMIT{ MAT_BUFFER_SIZE - 24 }; // MAT end code size
+constexpr auto MAT_POS_MIDDLE{ 30708 + BURST_HEADER_SIZE }; // middle point + IEC header in front
 
 // magic MAT format values, meaning is unknown at this point
-constexpr std::array<uint8_t, 20> mat_start_code = {0x07, 0x9E, 0x00, 0x03, 0x84, 0x01, 0x01,
+constexpr std::array<std::uint8_t, 20> mat_start_code {0x07, 0x9E, 0x00, 0x03, 0x84, 0x01, 0x01,
                                                     0x01, 0x80, 0x00, 0x56, 0xA5, 0x3B, 0xF4,
                                                     0x81, 0x83, 0x49, 0x80, 0x77, 0xE0};
 
-constexpr std::array<uint8_t, 12> mat_middle_code = {0xC3, 0xC1, 0x42, 0x49, 0x3B, 0xFA,
+constexpr std::array<std::uint8_t, 12> mat_middle_code {0xC3, 0xC1, 0x42, 0x49, 0x3B, 0xFA,
                                                      0x82, 0x83, 0x49, 0x80, 0x77, 0xE0};
 
-constexpr std::array<uint8_t, 24> mat_end_code = {0xC3, 0xC2, 0xC0, 0xC4, 0x00, 0x00, 0x00, 0x00,
+constexpr std::array<std::uint8_t, 24> mat_end_code {0xC3, 0xC2, 0xC0, 0xC4, 0x00, 0x00, 0x00, 0x00,
                                                   0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x97, 0x11,
                                                   0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
 } // namespace
@@ -45,8 +49,7 @@ CPackerMAT::CPackerMAT()
   m_buffer.reserve(MAT_BUFFER_SIZE);
 }
 
-void CPackerMAT::SetCallback(Callback_t&& callback)
-{
+void CPackerMAT::SetCallback(Callback_t&& callback) {
   m_callback = std::move(callback);
 }
 
@@ -58,11 +61,10 @@ void CPackerMAT::SetCallback(Callback_t&& callback)
 // case they'll be preceded by smaller frames to keep the average bitrate constant.
 // A constant padding to 2560 bytes can work (this is how the ffmpeg spdifenc module works), however
 // high-bitrate streams can overshoot this size and therefor require proper handling of dynamic padding.
-void CPackerMAT::PackTrueHD(const uint8_t* data, int size, bool syncFrame)
-{
+void CPackerMAT::PackTrueHD(const std::uint8_t* const data, const int size, const bool syncFrame){
   // discard too small packets (cannot be valid)
   if (size < 10)
-    return;
+    { return; }
 
   // get the ratebits from the major sync frame
   if (syncFrame)
@@ -76,19 +78,19 @@ void CPackerMAT::PackTrueHD(const uint8_t* data, int size, bool syncFrame)
     return;
   }
 
-  const uint16_t frameTime = AV_RB16(data + 2);
-  uint32_t spaceSize = 0;
+  const std::uint16_t frameTime{ static_cast<std::uint16_t>(AV_RB16(data + 2)) };
+  std::uint32_t spaceSize{ 0U };
 
   // compute final padded size for the previous frame, if any
   if (m_state.prevFrametimeValid)
-    spaceSize = uint16_t(frameTime - m_state.prevFrametime) * (64 >> (m_state.ratebits & 7));
+    { spaceSize = static_cast<std::uint16_t>(frameTime - m_state.prevFrametime) * (64 >> (m_state.ratebits & 7)); }
 
   // compute padding (ie. difference to the size of the previous frame)
-  assert(!m_state.prevFrametimeValid || spaceSize >= m_state.prevMatFramesize);
+  assert(!m_state.prevFrametimeValid || (spaceSize >= m_state.prevMatFramesize));
 
   // if for some reason the spaceSize fails, align the actual frame size
   if (spaceSize < m_state.prevMatFramesize)
-    spaceSize = FFALIGN(m_state.prevMatFramesize, (64 >> (m_state.ratebits & 7)));
+    { spaceSize = FFALIGN(m_state.prevMatFramesize, (64 >> (m_state.ratebits & 7))); }
 
   m_state.padding += (spaceSize - m_state.prevMatFramesize);
 
@@ -97,7 +99,7 @@ void CPackerMAT::PackTrueHD(const uint8_t* data, int size, bool syncFrame)
   if (m_state.padding > MAT_BUFFER_SIZE * 5)
   {
     DLog(L"CPackerMAT::PackTrueHD: seek detected, re-initializing MAT packer state");
-    m_state = {};
+    m_state = std::remove_reference_t<decltype(m_state)>{};
     m_state.init = true;
     m_buffer.clear();
     m_bufferCount = 0;
@@ -126,7 +128,7 @@ void CPackerMAT::PackTrueHD(const uint8_t* data, int size, bool syncFrame)
   {
     WritePadding();
 
-    assert(m_state.padding == 0 || GetCount() == MAT_BUFFER_SIZE);
+    assert((m_state.padding == 0) || (GetCount() == MAT_BUFFER_SIZE));
 
     // Buffer is full, submit it
     if (GetCount() == MAT_BUFFER_SIZE)
@@ -139,10 +141,10 @@ void CPackerMAT::PackTrueHD(const uint8_t* data, int size, bool syncFrame)
   }
 
   // write actual audio data to the buffer
-  int remaining = FillDataBuffer(data, size, Type::DATA);
+  int remaining{ static_cast<int>(FillDataBuffer(data, size, Type::DATA)) };
 
   // not all data could be written, or the buffer is full
-  if (remaining || GetCount() == MAT_BUFFER_SIZE)
+  if (remaining || (GetCount() == MAT_BUFFER_SIZE))
   {
     // flush out old data
     FlushPacket();
@@ -164,23 +166,21 @@ void CPackerMAT::PackTrueHD(const uint8_t* data, int size, bool syncFrame)
   m_state.matFramesize = 0;
 }
 
-void CPackerMAT::Clear()
-{
-  m_state = {};
+void CPackerMAT::Clear() {
+  m_state = std::remove_reference_t<decltype(m_state)>{};
   m_state.init = true;
   m_buffer.clear();
   m_bufferCount = 0;
 }
 
-void CPackerMAT::WriteHeader()
-{
+void CPackerMAT::WriteHeader() {
   m_buffer.resize(MAT_BUFFER_SIZE);
 
   // reserve size for the IEC header and the MAT start code
-  static constexpr size_t reserveSize = BURST_HEADER_SIZE + mat_start_code.size();
+  static constexpr std::size_t reserveSize{ static_cast<std::size_t>(BURST_HEADER_SIZE + mat_start_code.size()) };
 
   // write MAT start code. IEC header written later, skip space only
-  memcpy(m_buffer.data() + BURST_HEADER_SIZE, mat_start_code.data(), mat_start_code.size());
+  std::memcpy(m_buffer.data() + BURST_HEADER_SIZE, mat_start_code.data(), mat_start_code.size());
   m_bufferCount = reserveSize;
 
   // unless the start code falls into the padding, it's considered part of the current MAT frame
@@ -207,14 +207,13 @@ void CPackerMAT::WriteHeader()
   }
 }
 
-void CPackerMAT::WritePadding()
-{
+void CPackerMAT::WritePadding() {
   if (m_state.padding == 0)
-    return;
+    { return; }
 
   // for padding not writes any data (nullptr) as buffer is already zeroed
   // only counts/skip bytes
-  const int remaining = FillDataBuffer(nullptr, m_state.padding, Type::PADDING);
+  const int remaining{ static_cast<int>(FillDataBuffer(nullptr, m_state.padding, Type::PADDING)) };
 
   // not all padding could be written to the buffer, write it later
   if (remaining >= 0)
@@ -231,31 +230,29 @@ void CPackerMAT::WritePadding()
   }
 }
 
-void CPackerMAT::AppendData(const uint8_t* data, int size, Type type)
-{
+void CPackerMAT::AppendData(const std::uint8_t* const data, const int size, const Type type){
   // for padding not write anything, only skip bytes
   if (type == Type::DATA)
-    memcpy(m_buffer.data() + m_bufferCount, data, size);
+    { std::memcpy(m_buffer.data() + m_bufferCount, data, size); }
 
   m_state.matFramesize += size;
   m_bufferCount += size;
 }
 
-int CPackerMAT::FillDataBuffer(const uint8_t* data, int size, Type type)
-{
+[[nodiscard]] int CPackerMAT::FillDataBuffer(const std::uint8_t* const data, const int size, const Type type){
   if (GetCount() >= MAT_BUFFER_LIMIT)
-    return size;
+    { return size; }
 
-  int remaining = size;
+  int remaining{ static_cast<int>(size) };
 
   // Write MAT middle marker, if needed
   // The MAT middle marker always needs to be in the exact same spot, any audio data will be split.
   // If we're currently writing padding, then the marker will be considered as padding data and
   // reduce the amount of padding still required.
-  if (GetCount() <= MAT_POS_MIDDLE && GetCount() + size > MAT_POS_MIDDLE)
+  if ((GetCount() <= MAT_POS_MIDDLE) && (GetCount() + size > MAT_POS_MIDDLE))
   {
     // write as much data before the middle code as we can
-    int nBytesBefore = MAT_POS_MIDDLE - GetCount();
+    const int nBytesBefore{ static_cast<int>(MAT_POS_MIDDLE - GetCount()) };
     AppendData(data, nBytesBefore, type);
     remaining -= nBytesBefore;
 
@@ -264,11 +261,11 @@ int CPackerMAT::FillDataBuffer(const uint8_t* data, int size, Type type)
 
     // if we're writing padding, deduct the size of the code from it
     if (type == Type::PADDING)
-      remaining -= mat_middle_code.size();
+      { remaining -= mat_middle_code.size(); }
 
     // write remaining data after the MAT marker
     if (remaining > 0)
-      remaining = FillDataBuffer(data + nBytesBefore, remaining, type);
+      { remaining = FillDataBuffer(data + nBytesBefore, remaining, type); }
 
     return remaining;
   }
@@ -278,7 +275,7 @@ int CPackerMAT::FillDataBuffer(const uint8_t* data, int size, Type type)
   if (GetCount() + size >= MAT_BUFFER_LIMIT)
   {
     // write as much data before the middle code as we can
-    int nBytesBefore = MAT_BUFFER_LIMIT - GetCount();
+    const int nBytesBefore{ static_cast<int>(MAT_BUFFER_LIMIT - GetCount()) };
     AppendData(data, nBytesBefore, type);
     remaining -= nBytesBefore;
 
@@ -289,7 +286,7 @@ int CPackerMAT::FillDataBuffer(const uint8_t* data, int size, Type type)
 
     // MAT markers don't displace padding, so reduce the amount of padding
     if (type == Type::PADDING)
-      remaining -= mat_end_code.size();
+      { remaining -= mat_end_code.size(); }
 
     // any remaining data will be written in future calls
     return remaining;
@@ -300,10 +297,9 @@ int CPackerMAT::FillDataBuffer(const uint8_t* data, int size, Type type)
   return 0;
 }
 
-void CPackerMAT::FlushPacket()
-{
+void CPackerMAT::FlushPacket() {
   if (GetCount() == 0)
-    return;
+    { return; }
 
   assert(GetCount() == MAT_BUFFER_SIZE);
 

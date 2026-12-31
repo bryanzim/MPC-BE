@@ -19,6 +19,11 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cmath>
+
 
 #include <afxwin.h>
 #include "MainFrm.h"
@@ -39,13 +44,12 @@ enum {
 
 // CThumbsTaskDlg dialog
 
-void CThumbsTaskDlg::SaveThumbnails(LPCWSTR thumbpath)
-{
+void CThumbsTaskDlg::SaveThumbnails(const LPCWSTR thumbpath) {
 	m_iProgress = 0;
 
 	if (!thumbpath
-			|| !(m_pMainFrm->m_pMS)
-			|| !(m_pMainFrm->m_pFS)) {
+			|| (!(m_pMainFrm->m_pMS))
+			|| (!(m_pMainFrm->m_pFS))) {
 		m_iProgress = PROGRESS_E_FAIL;
 		return;
 	}
@@ -59,20 +63,20 @@ void CThumbsTaskDlg::SaveThumbnails(LPCWSTR thumbpath)
 	else if (m_pMainFrm->m_pMFVDC) {
 		m_pMainFrm->m_pMFVDC->GetNativeVideoSize(&framesize, &dar);
 		aspectframesize = framesize;
-		if (dar.cx > 0 && dar.cy > 0) {
-			aspectframesize.cx = MulDiv(aspectframesize.cy, dar.cx, dar.cy);
+		if ((dar.cx > 0) && (dar.cy > 0)) {
+			aspectframesize.cx = ::MulDiv(aspectframesize.cy, dar.cx, dar.cy);
 		}
 	}
 	else if (m_pMainFrm->m_pBV) {
 		m_pMainFrm->m_pBV->GetVideoSize(&framesize.cx, &framesize.cy);
-		long arx = 0, ary = 0;
-		CComQIPtr<IBasicVideo2> pBV2 = m_pMainFrm->m_pBV.p;
-		if (pBV2 && SUCCEEDED(pBV2->GetPreferredAspectRatio(&arx, &ary)) && arx > 0 && ary > 0) {
+		long arx{ 0 }, ary{ 0 };
+		const CComQIPtr<IBasicVideo2> pBV2{ m_pMainFrm->m_pBV.p };
+		if (pBV2 && (SUCCEEDED(pBV2->GetPreferredAspectRatio(&arx, &ary))) && (arx > 0) && (ary > 0)) {
 			dar.SetSize(arx, ary);
 		}
 		aspectframesize = framesize;
-		if (dar.cx > 0 && dar.cy > 0) {
-			aspectframesize.cx = MulDiv(aspectframesize.cy, dar.cx, dar.cy);
+		if ((dar.cx > 0) && (dar.cy > 0)) {
+			aspectframesize.cx = ::MulDiv(aspectframesize.cy, dar.cx, dar.cy);
 		}
 	}
 	else {
@@ -82,42 +86,42 @@ void CThumbsTaskDlg::SaveThumbnails(LPCWSTR thumbpath)
 
 	// with the overlay mixer IBasicVideo2 won't tell the new AR when changed dynamically
 	DVD_VideoAttributes VATR;
-	if (m_pMainFrm->GetPlaybackMode() == PM_DVD && SUCCEEDED(m_pMainFrm->m_pDVDI->GetCurrentVideoAttributes(&VATR))) {
+	if ((m_pMainFrm->GetPlaybackMode() == PM_DVD) && (SUCCEEDED(m_pMainFrm->m_pDVDI->GetCurrentVideoAttributes(&VATR)))) {
 		dar.SetSize(VATR.ulAspectX, VATR.ulAspectY);
 	}
 
 	// get duration
-	REFERENCE_TIME duration = 0;
+	REFERENCE_TIME duration{ 0 };
 	m_pMainFrm->m_pMS->GetDuration(&duration);
 	if (duration <= 0) {
 		m_iProgress = PROGRESS_E_FAIL;
 		return;
 	}
 
-	const CAppSettings& s = AfxGetAppSettings();
+	const CAppSettings& s{ AfxGetAppSettings() };
 
-	const int infoheight = 70;
-	const int margin = 10;
+	const int infoheight{ 70 };
+	const int margin{ 10 };
 
-	const int width = s.iThumbWidth;
-	const int cols  = s.iThumbCols;
-	const int rows  = s.iThumbRows;
+	const int width{ static_cast<int>(s.iThumbWidth) };
+	const int cols{ static_cast<int>(s.iThumbCols) };
+	const int rows{ static_cast<int>(s.iThumbRows) };
 
 	CSize thumbsize;
 	thumbsize.cx = (width - margin) / cols - margin;
-	thumbsize.cy = MulDiv(thumbsize.cx, aspectframesize.cy, aspectframesize.cx);
+	thumbsize.cy = ::MulDiv(thumbsize.cx, aspectframesize.cy, aspectframesize.cx);
 
-	const int height = infoheight + margin + (thumbsize.cy + margin) * rows;
-	const int dibsize = sizeof(BITMAPINFOHEADER) + width * height * 4;
+	const int height{ static_cast<int>(infoheight + margin + (thumbsize.cy + margin) * rows) };
+	const int dibsize{ static_cast<int>(sizeof(BITMAPINFOHEADER) + width * height * 4) };
 
-	std::unique_ptr<BYTE[]> dib(new(std::nothrow) BYTE[dibsize]);
+	const std::unique_ptr<BYTE[]> dib{new(std::nothrow) BYTE[dibsize]};
 	if (!dib) {
 		m_iProgress = PROGRESS_E_MEMORY;
 		return;
 	}
 
-	BITMAPINFOHEADER* bih = (BITMAPINFOHEADER*)dib.get();
-	memset(bih, 0, sizeof(BITMAPINFOHEADER));
+	BITMAPINFOHEADER* const bih{ reinterpret_cast<BITMAPINFOHEADER*>(const_cast<void*>(static_cast<const void*>(dib.get()))) };
+	std::memset(bih, 0, sizeof(BITMAPINFOHEADER));
 	bih->biSize           = sizeof(BITMAPINFOHEADER);
 	bih->biWidth          = width;
 	bih->biHeight         = height;
@@ -132,19 +136,19 @@ void CThumbsTaskDlg::SaveThumbnails(LPCWSTR thumbpath)
 	spd.h       = height;
 	spd.bpp     = 32;
 	spd.pitch   = -width * 4;
-	spd.vidrect = CRect(0, 0, width, height);
-	spd.bits    = (BYTE*)(bih + 1) + (width * 4) * (height - 1);
+	spd.vidrect = CRect{0, 0, width, height};
+	spd.bits    = reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>((bih + 1))))+ (width * 4) * (height - 1);
 
 	{
-		BYTE* p = spd.bits;
-		for (int y = 0; y < spd.h; y++, p += spd.pitch) {
-			for (int x = 0; x < spd.w; x++) {
-				((DWORD*)p)[x] = 0x010101 * (0xe0 + 0x08 * y / spd.h + 0x18 * (spd.w - x) / spd.w);
+		BYTE* p{ spd.bits };
+		for (int y{ 0 }; y < spd.h; ++y, p += spd.pitch) {
+			for (int x{ 0 }; x < spd.w; ++x) {
+				(reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>(p))))[x] = 0x010101 * (0xe0 + 0x08 * y / spd.h + 0x18 * (spd.w - x) / spd.w);
 			}
 		}
 	}
 
-	std::unique_ptr<BYTE[]> thumb(new(std::nothrow) BYTE[thumbsize.cx * thumbsize.cy * 4]);
+	const std::unique_ptr<BYTE[]> thumb{new(std::nothrow) BYTE[thumbsize.cx * thumbsize.cy * 4]};
 	if (!thumb) {
 		m_iProgress = PROGRESS_E_MEMORY;
 		return;
@@ -159,33 +163,33 @@ void CThumbsTaskDlg::SaveThumbnails(LPCWSTR thumbpath)
 	RECT bbox;
 	CResampleRGB32 Resample;
 
-	for (int i = 1, pics = cols * rows; i <= pics; i++) {
-		const REFERENCE_TIME rt = duration * i / (pics + 1);
-		const CStringW strTime = ReftimeToString2(rt);
+	for (int i{ 1 }, pics{ cols * rows }; i <= pics; ++i) {
+		const REFERENCE_TIME rt{ duration * i / (pics + 1) };
+		const CStringW strTime{ ReftimeToString2(rt) };
 
 		m_pMainFrm->SeekTo(rt, false);
 
 		m_pMainFrm->m_bFrameSteppingActive = true;
 		// Number of steps you need to do more than one for some decoders.
 		// TODO - maybe need to find another way to get correct frame ???
-		HRESULT hr = m_pMainFrm->m_pFS->Step(2, nullptr);
+		HRESULT hr{ static_cast<HRESULT>(m_pMainFrm->m_pFS->Step(2, nullptr)) };
 		while (m_pMainFrm->m_bFrameSteppingActive) {
 			if (m_bAbort) {
 				return;
 			}
-			Sleep(50);
+			::Sleep(50);
 		}
 
-		const int col = (i - 1) % cols;
-		const int row = (i - 1) / cols;
+		const int col{ static_cast<int>((i - 1) % cols) };
+		const int row{ static_cast<int>((i - 1) / cols) };
 
-		const CPoint p(margin + col * (thumbsize.cx + margin), infoheight + margin + row * (thumbsize.cy + margin));
-		const CRect r(p, thumbsize);
+		const CPoint p{margin + col * (thumbsize.cx + margin), infoheight + margin + row * (thumbsize.cy + margin)};
+		const CRect r{p, thumbsize};
 
 		CRenderedTextSubtitle rts(&csSubLock);
 		rts.CreateDefaultStyle(0);
 		rts.m_dstScreenSize.SetSize(width, height);
-		STSStyle* style = DNew STSStyle();
+		STSStyle* const style{ DNew STSStyle() };
 		style->marginRect.SetRectEmpty();
 		rts.AddStyle(L"thumbs", style);
 
@@ -206,7 +210,7 @@ void CThumbsTaskDlg::SaveThumbnails(LPCWSTR thumbpath)
 			return;
 		}
 
-		const BITMAPINFO* bi = (BITMAPINFO*)dib_frame.Data();
+		const BITMAPINFO* bi{ reinterpret_cast<BITMAPINFO*>(const_cast<void*>(static_cast<const void*>(dib_frame.Data()))) };
 		if (bi->bmiHeader.biBitCount != 32) {
 			m_ErrorMsg.Format(ResStr(IDS_MAINFRM_57), bi->bmiHeader.biBitCount);
 			m_iProgress = PROGRESS_E_VIDFMT;
@@ -217,28 +221,28 @@ void CThumbsTaskDlg::SaveThumbnails(LPCWSTR thumbpath)
 
 		hr = Resample.SetParameters(
 			thumbsize.cx, thumbsize.cy,
-			bi->bmiHeader.biWidth, abs(bi->bmiHeader.biHeight),
+			bi->bmiHeader.biWidth, std::abs(bi->bmiHeader.biHeight),
 			CResampleRGB32::FILTER_HAMMING, false);
 		if (S_OK == hr) {
-			hr = Resample.Process(thumb.get(), (const BYTE*)(&bi->bmiHeader + 1));
+			hr = Resample.Process(thumb.get(), reinterpret_cast<const BYTE*>(const_cast<void*>(static_cast<const void*>((&bi->bmiHeader + 1)))));
 		}
 		ASSERT(hr == S_OK);
 
-		const BYTE* src = thumb.get();
-		int srcPitch = thumbsize.cx * 4;
+		const BYTE* src{ thumb.get() };
+		int srcPitch{ static_cast<int>(thumbsize.cx * 4) };
 		if (bi->bmiHeader.biHeight >= 0) {
 			src += srcPitch * (thumbsize.cy - 1);
 			srcPitch = -srcPitch;
 		}
 
-		BYTE* dst = spd.bits + spd.pitch * r.top + r.left * 4;
-		for (int y = 0; y < thumbsize.cy; y++, dst += spd.pitch, src += srcPitch) {
-			memcpy(dst, src, abs(srcPitch));
+		BYTE* dst{ spd.bits + spd.pitch * r.top + r.left * 4 };
+		for (int y{ 0 }; y < thumbsize.cy; ++y, dst += spd.pitch, src += srcPitch) {
+			std::memcpy(dst, src, std::abs(srcPitch));
 		}
 
 		rts.Render(spd, 10000, 25, bbox);
 
-		m_iProgress++; // make one more thumbnail
+		++m_iProgress; // make one more thumbnail
 		if (m_bAbort) {
 			return;
 		}
@@ -248,42 +252,42 @@ void CThumbsTaskDlg::SaveThumbnails(LPCWSTR thumbpath)
 		CRenderedTextSubtitle rts(&csSubLock);
 		rts.CreateDefaultStyle(0);
 		rts.m_dstScreenSize.SetSize(width, height);
-		STSStyle* style = DNew STSStyle();
+		STSStyle* const style{ DNew STSStyle() };
 		style->marginRect.SetRect(margin, margin, margin, height - infoheight - margin);
 		rts.AddStyle(L"thumbs", style);
 
 		CStringW str;
 		str.Format(L"{\\an9\\fs%d\\b1\\bord0\\shad0\\1c&Hffffff&}%s", infoheight - 10, width >= 550 ? L"MPC-BE" : L"MPC");
 
-		rts.Add(str, 0, 1, L"thumbs", L"", L"", CRect(0, 0, 0, 0), -1);
+		rts.Add(str, 0, 1, L"thumbs", L"", L"", CRect{0, 0, 0, 0}, -1);
 
 		CStringW ar;
-		if (dar.cx > 0 && dar.cy > 0 && dar != framesize) {
+		if ((dar.cx > 0) && (dar.cy > 0) && (dar != framesize)) {
 			ar.Format(L"(%d:%d)", dar.cx, dar.cy);
 		}
 
-		CStringW filename = m_pMainFrm->m_YtDlp.GetFilename();
+		CStringW filename{ m_pMainFrm->m_YtDlp.GetFilename() };
 		CStringW filesize;
 
 		if (filename.IsEmpty()) {
-			const CStringW filepath = m_pMainFrm->GetCurFileName();
+			const CStringW filepath{ m_pMainFrm->GetCurFileName() };
 			filename = GetFileName(filepath);
 
 			WIN32_FIND_DATAW wfd;
-			HANDLE hFind = FindFirstFileW(filepath, &wfd);
+			const HANDLE hFind{ ::FindFirstFileW(filepath, &wfd) };
 			if (hFind != INVALID_HANDLE_VALUE) {
-				FindClose(hFind);
+				::FindClose(hFind);
 
-				const __int64 size = (__int64(wfd.nFileSizeHigh) << 32) | wfd.nFileSizeLow;
-				WCHAR szFileSize[65] = { 0 };
-				StrFormatByteSize(size, szFileSize, std::size(szFileSize));
+				const __int64 size{ static_cast<__int64>((static_cast<__int64>(wfd.nFileSizeHigh) << 32) | wfd.nFileSizeLow) };
+				std::array<WCHAR, 65U> szFileSize{};
+				StrFormatByteSize(size, szFileSize.data(), std::size(szFileSize));
 				CStringW szByteSize;
 				szByteSize.Format(L"%I64d", size);
-				filesize.Format(ResStr(IDS_MAINFRM_58), szFileSize, FormatNumber(szByteSize));
+				filesize.Format(ResStr(IDS_MAINFRM_58), szFileSize.data(), FormatNumber(szByteSize));
 			}
 		}
 
-		const TimeCode_t tc = ReftimeToHMS(duration);
+		const TimeCode_t tc{ ReftimeToHMS(duration) };
 
 		str.Format(ResStr(IDS_MAINFRM_59),
 				   CompactPath(filename, 90),
@@ -295,7 +299,7 @@ void CThumbsTaskDlg::SaveThumbnails(LPCWSTR thumbpath)
 		rts.Render(spd, 0, 25, bbox);
 	}
 
-	bool ok = m_pMainFrm->SaveDIB(thumbpath, dib.get(), dibsize);
+	const bool ok{ static_cast<bool>(m_pMainFrm->SaveDIB(thumbpath, dib.get(), dibsize)) };
 	if (ok) {
 		m_iProgress = PROGRESS_COMPLETED;
 	} else {
@@ -305,38 +309,35 @@ void CThumbsTaskDlg::SaveThumbnails(LPCWSTR thumbpath)
 
 IMPLEMENT_DYNAMIC(CThumbsTaskDlg, CTaskDialog)
 
-CThumbsTaskDlg::CThumbsTaskDlg(LPCWSTR filename)
-	: CTaskDialog(L"", L"", ResStr(IDS_SAVING_THUMBNAIL),
+CThumbsTaskDlg::CThumbsTaskDlg(const LPCWSTR filename)
+	: CTaskDialog{L"", L"", ResStr(IDS_SAVING_THUMBNAIL),
 		TDCBF_CANCEL_BUTTON,
-		TDF_CALLBACK_TIMER | TDF_SHOW_PROGRESS_BAR | TDF_POSITION_RELATIVE_TO_WINDOW)
-	, m_filename(filename)
+		TDF_CALLBACK_TIMER | TDF_SHOW_PROGRESS_BAR | TDF_POSITION_RELATIVE_TO_WINDOW}
+	, m_filename{filename}
 {
 	SetDialogWidth(150);
 }
 
-bool CThumbsTaskDlg::IsCompleteOk()
-{
+[[nodiscard]] bool CThumbsTaskDlg::IsCompleteOk() const {
 	return m_iProgress == PROGRESS_COMPLETED;
 }
 
-void CThumbsTaskDlg::StopThread()
-{
+void CThumbsTaskDlg::StopThread() {
 	if (m_Thread.joinable()) {
 		m_bAbort = true;
 		m_Thread.join();
 	}
 }
 
-HRESULT CThumbsTaskDlg::OnInit()
-{
+[[nodiscard]] HRESULT CThumbsTaskDlg::OnInit() {
 	if (m_filename.IsEmpty()) {
 		return E_INVALIDARG;
 	}
 
 	m_pMainFrm = AfxGetMainFrame();
 
-	const CAppSettings& s = AfxGetAppSettings();
-	const int n = 1 + s.iThumbCols * s.iThumbRows + 1;
+	const CAppSettings& s{ AfxGetAppSettings() };
+	const int n{ static_cast<int>(1 + s.iThumbCols * s.iThumbRows + 1) };
 
 	SetProgressBarRange(0, n);
 	SetProgressBarPosition(0);
@@ -346,15 +347,13 @@ HRESULT CThumbsTaskDlg::OnInit()
 	return S_OK;
 }
 
-HRESULT CThumbsTaskDlg::OnDestroy()
-{
+[[nodiscard]] HRESULT CThumbsTaskDlg::OnDestroy() {
 	StopThread();
 
 	return S_OK;
 }
 
-HRESULT CThumbsTaskDlg::OnTimer(_In_ long lTime)
-{
+[[nodiscard]] HRESULT CThumbsTaskDlg::OnTimer([[maybe_unused]] const _In_ long lTime) {
 	switch (m_iProgress) {
 	case PROGRESS_E_WAIT: // waiting after error
 		return S_FALSE;

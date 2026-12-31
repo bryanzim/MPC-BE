@@ -24,19 +24,17 @@
 
 
 CKeyProvider::CKeyProvider()
-	: CUnknown(L"CKeyProvider", nullptr)
+	: CUnknown{L"CKeyProvider", nullptr}
 {
 }
 
-STDMETHODIMP CKeyProvider::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CKeyProvider::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	return
 		QI(IServiceProvider)
 		__super::NonDelegatingQueryInterface(riid, ppv);
 }
 
-STDMETHODIMP CKeyProvider::QueryService(REFIID siid, REFIID riid, void **ppv)
-{
+[[nodiscard]] STDMETHODIMP CKeyProvider::QueryService([[maybe_unused]] REFIID siid, [[maybe_unused]] REFIID riid, [[maybe_unused]] void ** const ppv) {
 	/*
 	if (siid == __uuidof(IWMReader) && riid == IID_IUnknown)
 	{

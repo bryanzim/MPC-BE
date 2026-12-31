@@ -20,6 +20,8 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
 #include "StreamDriveThru.h"
 #include "DSUtil/DSUtil.h"
 
@@ -34,8 +36,8 @@ const AMOVIESETUP_MEDIATYPE sudPinTypesOut[] = {
 };
 
 const AMOVIESETUP_PIN sudpPins[] = {
-	{(LPWSTR)L"Input", FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn), sudPinTypesIn},
-	{(LPWSTR)L"Output", FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesOut), sudPinTypesOut}
+	{const_cast<LPWSTR>(L"Input"), FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn), sudPinTypesIn},
+	{const_cast<LPWSTR>(L"Output"), FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesOut), sudPinTypesOut}
 };
 
 const AMOVIESETUP_FILTER sudFilter[] = {
@@ -46,15 +48,13 @@ CFactoryTemplate g_Templates[] = {
 	{sudFilter[0].strName, sudFilter[0].clsID, CreateInstance<CStreamDriveThruFilter>, nullptr, &sudFilter[0]}
 };
 
-int g_cTemplates = std::size(g_Templates);
+int g_cTemplates{ static_cast<int>(std::size(g_Templates)) };
 
-STDAPI DllRegisterServer()
-{
+STDAPI DllRegisterServer() {
 	return AMovieDllRegisterServer2(TRUE);
 }
 
-STDAPI DllUnregisterServer()
-{
+STDAPI DllUnregisterServer() {
 	return AMovieDllRegisterServer2(FALSE);
 }
 
@@ -68,9 +68,9 @@ CFilterApp theApp;
 // CStreamDriveThruFilter
 //
 
-CStreamDriveThruFilter::CStreamDriveThruFilter(LPUNKNOWN pUnk, HRESULT* phr)
-	: CBaseFilter(L"CStreamDriveThruFilter", pUnk, &m_csLock, __uuidof(this))
-	, m_position(0)
+CStreamDriveThruFilter::CStreamDriveThruFilter(const LPUNKNOWN pUnk, HRESULT* const phr)
+	: CBaseFilter{L"CStreamDriveThruFilter", pUnk, &m_csLock, __uuidof(this)}
+	, m_position{0}
 {
 	if (phr) {
 		*phr = S_OK;
@@ -93,8 +93,7 @@ CStreamDriveThruFilter::~CStreamDriveThruFilter()
 	delete m_pOutput;
 }
 
-STDMETHODIMP CStreamDriveThruFilter::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CStreamDriveThruFilter::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	CheckPointer(ppv, E_POINTER);
 
 	return
@@ -104,10 +103,9 @@ STDMETHODIMP CStreamDriveThruFilter::NonDelegatingQueryInterface(REFIID riid, vo
 
 #define PACKETSIZE 65536
 
-DWORD CStreamDriveThruFilter::ThreadProc()
-{
+[[nodiscard]] DWORD CStreamDriveThruFilter::ThreadProc() {
 	for (;;) {
-		DWORD cmd = GetRequest();
+		DWORD cmd{ static_cast<DWORD>(GetRequest()) };
 
 		switch (cmd) {
 			default:
@@ -127,50 +125,50 @@ DWORD CStreamDriveThruFilter::ThreadProc()
 					CComPtr<IAsyncReader> pAsyncReader;
 					CComPtr<IStream> pStream;
 
-					if (!m_pInput || !m_pInput->IsConnected() || FAILED(m_pInput->GetAsyncReader(&pAsyncReader))
-							|| !m_pOutput || !m_pOutput->IsConnected() || FAILED(m_pOutput->GetStream(&pStream))) {
+					if (!m_pInput || (!m_pInput->IsConnected()) || (FAILED(m_pInput->GetAsyncReader(&pAsyncReader)))
+							|| !m_pOutput || (!m_pOutput->IsConnected()) || (FAILED(m_pOutput->GetStream(&pStream)))) {
 						break;
 					}
 
-					LARGE_INTEGER li = {0};
-					ULARGE_INTEGER uli = {0};
+					LARGE_INTEGER li {0};
+					ULARGE_INTEGER uli {0};
 
-					if (FAILED(pStream->Seek(li, STREAM_SEEK_SET, nullptr))
-							|| FAILED(pStream->SetSize(uli))) {
+					if ((FAILED(pStream->Seek(li, STREAM_SEEK_SET, nullptr)))
+							|| (FAILED(pStream->SetSize(uli)))) {
 						break;
 					}
 
-					if (CComQIPtr<IFileSinkFilter2> pFSF = GetFilterFromPin(m_pOutput->GetConnected())) {
+					if (CComQIPtr<IFileSinkFilter2> pFSF{ GetFilterFromPin(m_pOutput->GetConnected()) }) {
 						pFSF->SetMode(AM_FILE_OVERWRITE);
 
 						LPOLESTR pfn;
 						if (SUCCEEDED(pFSF->GetCurFile(&pfn, nullptr))) {
 							pFSF->SetFileName(pfn, nullptr);
-							CoTaskMemFree(pfn);
+							::CoTaskMemFree(pfn);
 						}
 					}
 
 					m_position = 0;
-					BYTE buff[PACKETSIZE];
+					std::array<BYTE, PACKETSIZE> buff{};
 
 					do {
 						while (!CheckRequest(&cmd)) {
 							CAutoLock csAutoLock(&m_csLock);
 
-							LONGLONG total = 0, available = 0;
-							if (FAILED(pAsyncReader->Length(&total, &available)) || m_position >= total) {
+							LONGLONG total{ 0 }, available{ 0 };
+							if ((FAILED(pAsyncReader->Length(&total, &available))) || (m_position >= total)) {
 								cmd = CMD_STOP;
 								break;
 							}
 
-							LONG size = (LONG)std::min((LONGLONG)PACKETSIZE, total - m_position);
-							if (FAILED(pAsyncReader->SyncRead(m_position, size, buff))) {
+							const LONG size{ static_cast<LONG>(std::min(static_cast<LONGLONG>(PACKETSIZE), total - m_position)) };
+							if (FAILED(pAsyncReader->SyncRead(m_position, size, buff.data()))) {
 								cmd = CMD_STOP;
 								break;
 							}
 
-							ULONG written = 0;
-							if (FAILED(pStream->Write(buff, (ULONG)size, &written)) || (ULONG)size != written) {
+							ULONG written{ 0U };
+							if ((FAILED(pStream->Write(buff.data(), static_cast<ULONG>(size), &written))) || (static_cast<ULONG>(size) != written)) {
 								cmd = CMD_STOP;
 								break;
 							}
@@ -182,7 +180,7 @@ DWORD CStreamDriveThruFilter::ThreadProc()
 							Reply(S_OK); // reply to CMD_PAUSE
 
 							while (!CheckRequest(&cmd)) {
-								Sleep(50);
+								::Sleep(50);
 							}
 
 							Reply(S_OK); // reply to something
@@ -192,7 +190,7 @@ DWORD CStreamDriveThruFilter::ThreadProc()
 					uli.QuadPart = m_position;
 					pStream->SetSize(uli);
 
-					if (CComPtr<IPin> pPin = m_pOutput->GetConnected()) {
+					if (CComPtr<IPin> pPin{ m_pOutput->GetConnected() }) {
 						pPin->EndOfStream();
 					}
 				}
@@ -204,13 +202,11 @@ DWORD CStreamDriveThruFilter::ThreadProc()
 	return 0;
 }
 
-int CStreamDriveThruFilter::GetPinCount()
-{
+[[nodiscard]] int CStreamDriveThruFilter::GetPinCount() {
 	return 2;
 }
 
-CBasePin* CStreamDriveThruFilter::GetPin(int n)
-{
+[[nodiscard]] CBasePin* CStreamDriveThruFilter::GetPin(const int n) {
 	CAutoLock csAutoLock(&m_csLock);
 
 	if (n == 0) {
@@ -222,8 +218,7 @@ CBasePin* CStreamDriveThruFilter::GetPin(int n)
 	return nullptr;
 }
 
-STDMETHODIMP CStreamDriveThruFilter::Stop()
-{
+[[nodiscard]] STDMETHODIMP CStreamDriveThruFilter::Stop() {
 	HRESULT hr;
 
 	if (FAILED(hr = __super::Stop())) {
@@ -235,8 +230,7 @@ STDMETHODIMP CStreamDriveThruFilter::Stop()
 	return S_OK;
 }
 
-STDMETHODIMP CStreamDriveThruFilter::Pause()
-{
+[[nodiscard]] STDMETHODIMP CStreamDriveThruFilter::Pause() {
 	HRESULT hr;
 
 	if (FAILED(hr = __super::Pause())) {
@@ -248,8 +242,7 @@ STDMETHODIMP CStreamDriveThruFilter::Pause()
 	return S_OK;
 }
 
-STDMETHODIMP CStreamDriveThruFilter::Run(REFERENCE_TIME tStart)
-{
+[[nodiscard]] STDMETHODIMP CStreamDriveThruFilter::Run(const REFERENCE_TIME tStart) {
 	HRESULT hr;
 
 	if (FAILED(hr = __super::Run(tStart))) {
@@ -263,13 +256,11 @@ STDMETHODIMP CStreamDriveThruFilter::Run(REFERENCE_TIME tStart)
 
 // IMediaSeeking
 
-STDMETHODIMP CStreamDriveThruFilter::GetCapabilities(DWORD* pCapabilities)
-{
+[[nodiscard]] STDMETHODIMP CStreamDriveThruFilter::GetCapabilities(DWORD* const pCapabilities) {
 	return pCapabilities ? *pCapabilities = AM_SEEKING_CanGetCurrentPos|AM_SEEKING_CanGetStopPos|AM_SEEKING_CanGetDuration, S_OK : E_POINTER;
 }
 
-STDMETHODIMP CStreamDriveThruFilter::CheckCapabilities(DWORD* pCapabilities)
-{
+[[nodiscard]] STDMETHODIMP CStreamDriveThruFilter::CheckCapabilities(DWORD* const pCapabilities){
 	CheckPointer(pCapabilities, E_POINTER);
 
 	if (*pCapabilities == 0) {
@@ -279,42 +270,36 @@ STDMETHODIMP CStreamDriveThruFilter::CheckCapabilities(DWORD* pCapabilities)
 	DWORD caps;
 	GetCapabilities(&caps);
 
-	DWORD caps2 = caps & *pCapabilities;
+	const DWORD caps2{ static_cast<DWORD>(caps & *pCapabilities) };
 
 	return caps2 == 0 ? E_FAIL : caps2 == *pCapabilities ? S_OK : S_FALSE;
 }
 
-STDMETHODIMP CStreamDriveThruFilter::IsFormatSupported(const GUID* pFormat)
-{
+[[nodiscard]] STDMETHODIMP CStreamDriveThruFilter::IsFormatSupported(const GUID* const pFormat) {
 	return !pFormat ? E_POINTER : *pFormat == TIME_FORMAT_MEDIA_TIME ? S_OK : S_FALSE;
 }
 
-STDMETHODIMP CStreamDriveThruFilter::QueryPreferredFormat(GUID* pFormat)
-{
+[[nodiscard]] STDMETHODIMP CStreamDriveThruFilter::QueryPreferredFormat(GUID* const pFormat){
 	return GetTimeFormat(pFormat);
 }
 
-STDMETHODIMP CStreamDriveThruFilter::GetTimeFormat(GUID* pFormat)
-{
+[[nodiscard]] STDMETHODIMP CStreamDriveThruFilter::GetTimeFormat(GUID* const pFormat) {
 	return pFormat ? *pFormat = TIME_FORMAT_MEDIA_TIME, S_OK : E_POINTER;
 }
 
-STDMETHODIMP CStreamDriveThruFilter::IsUsingTimeFormat(const GUID* pFormat)
-{
+[[nodiscard]] STDMETHODIMP CStreamDriveThruFilter::IsUsingTimeFormat(const GUID* const pFormat){
 	return IsFormatSupported(pFormat);
 }
 
-STDMETHODIMP CStreamDriveThruFilter::SetTimeFormat(const GUID* pFormat)
-{
+[[nodiscard]] STDMETHODIMP CStreamDriveThruFilter::SetTimeFormat(const GUID* const pFormat){
 	return S_OK == IsFormatSupported(pFormat) ? S_OK : E_INVALIDARG;
 }
 
-STDMETHODIMP CStreamDriveThruFilter::GetDuration(LONGLONG* pDuration)
-{
+[[nodiscard]] STDMETHODIMP CStreamDriveThruFilter::GetDuration(LONGLONG* const pDuration){
 	CheckPointer(pDuration, E_POINTER);
 	CheckPointer(m_pInput, VFW_E_NOT_CONNECTED);
 
-	if (CComQIPtr<IAsyncReader> pAsyncReader = m_pInput->GetConnected()) {
+	if (CComQIPtr<IAsyncReader> pAsyncReader{ m_pInput->GetConnected() }) {
 		LONGLONG total, available;
 		if (SUCCEEDED(pAsyncReader->Length(&total, &available))) {
 			*pDuration = total;
@@ -325,48 +310,39 @@ STDMETHODIMP CStreamDriveThruFilter::GetDuration(LONGLONG* pDuration)
 	return E_NOINTERFACE;
 }
 
-STDMETHODIMP CStreamDriveThruFilter::GetStopPosition(LONGLONG* pStop)
-{
+[[nodiscard]] STDMETHODIMP CStreamDriveThruFilter::GetStopPosition(LONGLONG* const pStop){
 	return GetDuration(pStop);
 }
 
-STDMETHODIMP CStreamDriveThruFilter::GetCurrentPosition(LONGLONG* pCurrent)
-{
+[[nodiscard]] STDMETHODIMP CStreamDriveThruFilter::GetCurrentPosition(LONGLONG* const pCurrent) {
 	return pCurrent ? *pCurrent = m_position, S_OK : E_POINTER;
 }
 
-STDMETHODIMP CStreamDriveThruFilter::ConvertTimeFormat(LONGLONG* pTarget, const GUID* pTargetFormat, LONGLONG Source, const GUID* pSourceFormat)
-{
+[[nodiscard]] STDMETHODIMP CStreamDriveThruFilter::ConvertTimeFormat([[maybe_unused]] LONGLONG* const pTarget, [[maybe_unused]] const GUID* const pTargetFormat, [[maybe_unused]] const LONGLONG Source, [[maybe_unused]] const GUID* const pSourceFormat) {
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CStreamDriveThruFilter::SetPositions(LONGLONG* pCurrent, DWORD dwCurrentFlags, LONGLONG* pStop, DWORD dwStopFlags)
-{
+[[nodiscard]] STDMETHODIMP CStreamDriveThruFilter::SetPositions([[maybe_unused]] LONGLONG* const pCurrent, [[maybe_unused]] const DWORD dwCurrentFlags, [[maybe_unused]] LONGLONG* const pStop, [[maybe_unused]] const DWORD dwStopFlags) {
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CStreamDriveThruFilter::GetPositions(LONGLONG* pCurrent, LONGLONG* pStop)
-{
+[[nodiscard]] STDMETHODIMP CStreamDriveThruFilter::GetPositions([[maybe_unused]] LONGLONG* const pCurrent, [[maybe_unused]] LONGLONG* const pStop) {
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CStreamDriveThruFilter::GetAvailable(LONGLONG* pEarliest, LONGLONG* pLatest)
-{
+[[nodiscard]] STDMETHODIMP CStreamDriveThruFilter::GetAvailable([[maybe_unused]] LONGLONG* const pEarliest, [[maybe_unused]] LONGLONG* const pLatest) {
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CStreamDriveThruFilter::SetRate(double dRate)
-{
+[[nodiscard]] STDMETHODIMP CStreamDriveThruFilter::SetRate([[maybe_unused]] const double dRate) {
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CStreamDriveThruFilter::GetRate(double* pdRate)
-{
+[[nodiscard]] STDMETHODIMP CStreamDriveThruFilter::GetRate([[maybe_unused]] double* const pdRate) {
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CStreamDriveThruFilter::GetPreroll(LONGLONG* pllPreroll)
-{
+[[nodiscard]] STDMETHODIMP CStreamDriveThruFilter::GetPreroll(LONGLONG* const pllPreroll) {
 	return pllPreroll ? *pllPreroll = 0, S_OK : E_POINTER;
 }
 
@@ -374,8 +350,8 @@ STDMETHODIMP CStreamDriveThruFilter::GetPreroll(LONGLONG* pllPreroll)
 // CStreamDriveThruInputPin
 //
 
-CStreamDriveThruInputPin::CStreamDriveThruInputPin(LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr)
-	: CBasePin(pName, pFilter, pLock, phr, L"Input", PINDIR_INPUT)
+CStreamDriveThruInputPin::CStreamDriveThruInputPin(const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr)
+	: CBasePin{pName, pFilter, pLock, phr, L"Input", PINDIR_INPUT}
 {
 }
 
@@ -383,8 +359,7 @@ CStreamDriveThruInputPin::~CStreamDriveThruInputPin()
 {
 }
 
-HRESULT CStreamDriveThruInputPin::GetAsyncReader(IAsyncReader** ppAsyncReader)
-{
+[[nodiscard]] HRESULT CStreamDriveThruInputPin::GetAsyncReader(IAsyncReader** const ppAsyncReader) const {
 	CheckPointer(ppAsyncReader, E_POINTER);
 
 	*ppAsyncReader = nullptr;
@@ -396,23 +371,20 @@ HRESULT CStreamDriveThruInputPin::GetAsyncReader(IAsyncReader** ppAsyncReader)
 	return S_OK;
 }
 
-STDMETHODIMP CStreamDriveThruInputPin::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CStreamDriveThruInputPin::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	CheckPointer(ppv, E_POINTER);
 
 	return
 		__super::NonDelegatingQueryInterface(riid, ppv);
 }
 
-HRESULT CStreamDriveThruInputPin::CheckMediaType(const CMediaType* pmt)
-{
+[[nodiscard]] HRESULT CStreamDriveThruInputPin::CheckMediaType(const CMediaType* const pmt) {
 	return pmt->majortype == MEDIATYPE_Stream
 		   ? S_OK
 		   : E_INVALIDARG;
 }
 
-HRESULT CStreamDriveThruInputPin::CheckConnect(IPin* pPin)
-{
+[[nodiscard]] HRESULT CStreamDriveThruInputPin::CheckConnect(IPin* const pPin){
 	HRESULT hr;
 
 	if (FAILED(hr = __super::CheckConnect(pPin))) {
@@ -426,8 +398,7 @@ HRESULT CStreamDriveThruInputPin::CheckConnect(IPin* pPin)
 	return S_OK;
 }
 
-HRESULT CStreamDriveThruInputPin::BreakConnect()
-{
+[[nodiscard]] HRESULT CStreamDriveThruInputPin::BreakConnect() {
 	HRESULT hr;
 
 	if (FAILED(hr = __super::BreakConnect())) {
@@ -439,8 +410,7 @@ HRESULT CStreamDriveThruInputPin::BreakConnect()
 	return S_OK;
 }
 
-HRESULT CStreamDriveThruInputPin::CompleteConnect(IPin* pPin)
-{
+[[nodiscard]] HRESULT CStreamDriveThruInputPin::CompleteConnect(IPin* const pPin){
 	HRESULT hr;
 
 	if (FAILED(hr = __super::CompleteConnect(pPin))) {
@@ -454,13 +424,11 @@ HRESULT CStreamDriveThruInputPin::CompleteConnect(IPin* pPin)
 	return S_OK;
 }
 
-STDMETHODIMP CStreamDriveThruInputPin::BeginFlush()
-{
+[[nodiscard]] STDMETHODIMP CStreamDriveThruInputPin::BeginFlush() {
 	return E_UNEXPECTED;
 }
 
-STDMETHODIMP CStreamDriveThruInputPin::EndFlush()
-{
+[[nodiscard]] STDMETHODIMP CStreamDriveThruInputPin::EndFlush() {
 	return E_UNEXPECTED;
 }
 
@@ -468,8 +436,8 @@ STDMETHODIMP CStreamDriveThruInputPin::EndFlush()
 // CStreamDriveThruOutputPin
 //
 
-CStreamDriveThruOutputPin::CStreamDriveThruOutputPin(LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr)
-	: CBaseOutputPin(pName, pFilter, pLock, phr, L"Output")
+CStreamDriveThruOutputPin::CStreamDriveThruOutputPin(const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr)
+	: CBaseOutputPin{pName, pFilter, pLock, phr, L"Output"}
 {
 }
 
@@ -477,8 +445,7 @@ CStreamDriveThruOutputPin::~CStreamDriveThruOutputPin()
 {
 }
 
-HRESULT CStreamDriveThruOutputPin::GetStream(IStream** ppStream)
-{
+[[nodiscard]] HRESULT CStreamDriveThruOutputPin::GetStream(IStream** const ppStream) const {
 	CheckPointer(ppStream, E_POINTER);
 
 	*ppStream = nullptr;
@@ -490,20 +457,18 @@ HRESULT CStreamDriveThruOutputPin::GetStream(IStream** ppStream)
 	return S_OK;
 }
 
-STDMETHODIMP CStreamDriveThruOutputPin::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CStreamDriveThruOutputPin::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	CheckPointer(ppv, E_POINTER);
 
 	return
 		__super::NonDelegatingQueryInterface(riid, ppv);
 }
 
-HRESULT CStreamDriveThruOutputPin::DecideBufferSize(IMemAllocator* pAlloc, ALLOCATOR_PROPERTIES* pProperties)
-{
+[[nodiscard]] HRESULT CStreamDriveThruOutputPin::DecideBufferSize(IMemAllocator* const pAlloc, ALLOCATOR_PROPERTIES* const pProperties){
 	ASSERT(pAlloc);
 	ASSERT(pProperties);
 
-	HRESULT hr = NOERROR;
+	HRESULT hr{ static_cast<HRESULT>(NOERROR) };
 
 	pProperties->cBuffers = 1;
 	pProperties->cbBuffer = PACKETSIZE;
@@ -521,15 +486,13 @@ HRESULT CStreamDriveThruOutputPin::DecideBufferSize(IMemAllocator* pAlloc, ALLOC
 	return NOERROR;
 }
 
-HRESULT CStreamDriveThruOutputPin::CheckMediaType(const CMediaType* pmt)
-{
+[[nodiscard]] HRESULT CStreamDriveThruOutputPin::CheckMediaType(const CMediaType* const pmt) {
 	return pmt->majortype == MEDIATYPE_Stream
 		   ? S_OK
 		   : E_INVALIDARG;
 }
 
-HRESULT CStreamDriveThruOutputPin::GetMediaType(int iPosition, CMediaType* pmt)
-{
+[[nodiscard]] HRESULT CStreamDriveThruOutputPin::GetMediaType(const int iPosition, CMediaType* const pmt) {
 	CAutoLock cAutoLock(m_pLock);
 
 	if (iPosition < 0) {
@@ -547,8 +510,7 @@ HRESULT CStreamDriveThruOutputPin::GetMediaType(int iPosition, CMediaType* pmt)
 	return S_OK;
 }
 
-HRESULT CStreamDriveThruOutputPin::CheckConnect(IPin* pPin)
-{
+[[nodiscard]] HRESULT CStreamDriveThruOutputPin::CheckConnect(IPin* const pPin){
 	HRESULT hr;
 
 	if (FAILED(hr = __super::CheckConnect(pPin))) {
@@ -562,8 +524,7 @@ HRESULT CStreamDriveThruOutputPin::CheckConnect(IPin* pPin)
 	return S_OK;
 }
 
-HRESULT CStreamDriveThruOutputPin::BreakConnect()
-{
+[[nodiscard]] HRESULT CStreamDriveThruOutputPin::BreakConnect() {
 	HRESULT hr;
 
 	if (FAILED(hr = __super::BreakConnect())) {
@@ -575,8 +536,7 @@ HRESULT CStreamDriveThruOutputPin::BreakConnect()
 	return S_OK;
 }
 
-HRESULT CStreamDriveThruOutputPin::CompleteConnect(IPin* pPin)
-{
+[[nodiscard]] HRESULT CStreamDriveThruOutputPin::CompleteConnect(IPin* const pPin){
 	HRESULT hr;
 
 	if (FAILED(hr = __super::CompleteConnect(pPin))) {
@@ -590,17 +550,14 @@ HRESULT CStreamDriveThruOutputPin::CompleteConnect(IPin* pPin)
 	return S_OK;
 }
 
-STDMETHODIMP CStreamDriveThruOutputPin::BeginFlush()
-{
+[[nodiscard]] STDMETHODIMP CStreamDriveThruOutputPin::BeginFlush() {
 	return E_UNEXPECTED;
 }
 
-STDMETHODIMP CStreamDriveThruOutputPin::EndFlush()
-{
+[[nodiscard]] STDMETHODIMP CStreamDriveThruOutputPin::EndFlush() {
 	return E_UNEXPECTED;
 }
 
-STDMETHODIMP CStreamDriveThruOutputPin::Notify(IBaseFilter* pSender, Quality q)
-{
+[[nodiscard]] STDMETHODIMP CStreamDriveThruOutputPin::Notify([[maybe_unused]] IBaseFilter* const pSender, [[maybe_unused]] const Quality q) {
 	return E_NOTIMPL;
 }

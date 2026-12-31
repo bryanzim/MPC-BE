@@ -19,6 +19,10 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstddef>
+
 #include "Log.h"
 #include "FileHandle.h"
 #include "text.h"
@@ -41,101 +45,88 @@
 // PathStripToRootW
 
 
-CStringW GetFileName(LPCWSTR Path)
-{
-	CStringW fileName = Path;
+[[nodiscard]] CStringW GetFileName(const LPCWSTR Path) {
+	CStringW fileName{ Path };
 	::PathStripPathW(fileName.GetBuffer());
 	fileName.ReleaseBuffer();
 	return fileName;
 }
 
-void RemoveFileSpec(CStringW& Path)
-{
+void RemoveFileSpec(CStringW& Path) {
 	::PathRemoveFileSpecW(Path.GetBuffer());
 	Path.ReleaseBuffer();
 }
 
-CStringW GetFolderPath(LPCWSTR path)
-{
-	CStringW newPath(path);
+[[nodiscard]] CStringW GetFolderPath(const LPCWSTR path) {
+	CStringW newPath{path};
 	RemoveFileSpec(newPath);
 	return newPath;
 }
 
-void AddSlash(CStringW& path)
-{
-	if (path.GetLength() == 0 || path.GetString()[path.GetLength() - 1] != L'\\') {
+void AddSlash(CStringW& path) {
+	if ((path.GetLength() == 0) || (path.GetString()[path.GetLength() - 1] != L'\\')) {
 		path.AppendChar(L'\\');
 	}
 }
 
-CStringW GetAddSlash(LPCWSTR path)
-{
-	CStringW newPath = path;
+[[nodiscard]] CStringW GetAddSlash(const LPCWSTR path) {
+	CStringW newPath{ path };
 	AddSlash(newPath);
 	return newPath;
 }
 
-void RemoveSlash(CStringW& path)
-{
+void RemoveSlash(CStringW& path) {
 	::PathRemoveBackslashW(path.GetBuffer());
 	path.ReleaseBuffer();
 }
 
-CStringW GetRemoveSlash(LPCWSTR path)
-{
-	CStringW newPath = path;
+[[nodiscard]] CStringW GetRemoveSlash(const LPCWSTR path) {
+	CStringW newPath{ path };
 	RemoveSlash(newPath);
 	return newPath;
 }
 
-CStringW GetFileExt(LPCWSTR Path)
-{
+[[nodiscard]] CStringW GetFileExt(const LPCWSTR Path) {
 	if (::PathIsURLW(Path)) {
-		auto q = wcschr(Path, '?');
+		const auto q{ std::wcschr(Path, '?') };
 		if (q) {
-			CStringW ext = ::PathFindExtensionW(CStringW(Path, q - Path));
+			const CStringW ext{ ::PathFindExtensionW(CStringW(Path, q - Path)) };
 			return ext;
 		}
 	}
-	CStringW ext = ::PathFindExtensionW(Path);
+	const CStringW ext{ ::PathFindExtensionW(Path) };
 	return ext;
 }
 
-void RemoveFileExt(CStringW& Path)
-{
-	LPCWSTR ext = ::PathFindExtensionW(Path.GetString());
-	const int len = (int)(ext - Path.GetString());
+void RemoveFileExt(CStringW& Path) {
+	const LPCWSTR ext{ ::PathFindExtensionW(Path.GetString()) };
+	const int len{ static_cast<int>((ext - Path.GetString())) };
 	Path.Truncate(len);
 }
 
-CStringW GetRemoveFileExt(LPCWSTR Path)
-{
-	LPCWSTR ext = ::PathFindExtensionW(Path);
-	const int len = (int)(ext - Path);
-	CStringW newPath(Path, len);
+[[nodiscard]] CStringW GetRemoveFileExt(const LPCWSTR Path) {
+	const LPCWSTR ext{ ::PathFindExtensionW(Path) };
+	const int len{ static_cast<int>((ext - Path)) };
+	const CStringW newPath{Path, len};
 	return newPath;
 }
 
 
-void RenameFileExt(CStringW& Path, LPCWSTR newExt)
-{
+void RenameFileExt(CStringW& Path, const LPCWSTR newExt) {
 	RemoveFileExt(Path);
 	Path.Append(newExt);
 }
 
-CStringW GetRenameFileExt(LPCWSTR Path, LPCWSTR newExt)
-{
-	CStringW newPath = GetRemoveFileExt(Path);
+[[nodiscard]] CStringW GetRenameFileExt(const LPCWSTR Path, const LPCWSTR newExt) {
+	CStringW newPath{ GetRemoveFileExt(Path) };
 	newPath.Append(newExt);
 	return newPath;
 }
 
-void CombineFilePath(CStringW& path, LPCWSTR file)
-{
+void CombineFilePath(CStringW& path, const LPCWSTR file) {
 	if (file) {
-		if (PathIsRelativeW(file)) {
-			if (file[0] != L'\\' && path.GetLength() && path.GetString()[path.GetLength() - 1] != L'\\') {
+		if (::PathIsRelativeW(file)) {
+			if ((file[0] != L'\\') && path.GetLength() && (path.GetString()[path.GetLength() - 1] != L'\\')) {
 				path.AppendChar(L'\\');
 			}
 			path.Append(file);
@@ -147,19 +138,17 @@ void CombineFilePath(CStringW& path, LPCWSTR file)
 	path = GetFullCannonFilePath(path);
 }
 
-CStringW GetCombineFilePath(LPCWSTR dir, LPCWSTR file)
-{
-	CStringW path(dir);
+[[nodiscard]] CStringW GetCombineFilePath(const LPCWSTR dir, const LPCWSTR file) {
+	CStringW path{dir};
 	CombineFilePath(path, file);
 	return path;
 }
 
-CStringW GetFullCannonFilePath(LPCWSTR path)
-{
+[[nodiscard]] CStringW GetFullCannonFilePath(const LPCWSTR path) {
 	CStringW newPath;
-	const DWORD buflen = ::GetFullPathNameW(path, 0, nullptr, nullptr);
+	const DWORD buflen{ static_cast<DWORD>(::GetFullPathNameW(path, 0, nullptr, nullptr)) };
 	if (buflen > 0) {
-		DWORD len = ::GetFullPathNameW(path, buflen, newPath.GetBuffer(buflen - 1), nullptr);
+		DWORD len{ static_cast<DWORD>(::GetFullPathNameW(path, buflen, newPath.GetBuffer(buflen - 1), nullptr)) };
 		if (len >= buflen) {
 			len = 0;
 		}
@@ -168,10 +157,9 @@ CStringW GetFullCannonFilePath(LPCWSTR path)
 	return newPath;
 }
 
-bool ConvertFileUriToPath(CStringW& uri)
-{
+[[nodiscard]] bool ConvertFileUriToPath(CStringW& uri) {
 	if (StartsWith(uri, L"file://")) {
-		DWORD size = uri.GetLength();
+		DWORD size{ static_cast<DWORD>(uri.GetLength()) };
 		CStringW path;
 		if (S_OK == UrlUnescapeW(uri.GetBuffer(), path.GetBuffer(size), &size, URL_ESCAPE_URI_COMPONENT)) {
 			path.ReleaseBuffer(size);
@@ -186,27 +174,24 @@ bool ConvertFileUriToPath(CStringW& uri)
 	return false;
 }
 
-void StripToRoot(CStringW& path)
-{
-	BOOL ret = ::PathStripToRootW(path.GetBuffer());
+void StripToRoot(CStringW& path) {
+	const BOOL ret{ static_cast<BOOL>(::PathStripToRootW(path.GetBuffer())) };
 	if (ret) {
 		path.ReleaseBuffer();
 	}
 }
 
-CStringW GetStripToRoot(LPCWSTR path)
-{
-	CStringW newPath(path);
+[[nodiscard]] CStringW GetStripToRoot(const LPCWSTR path) {
+	CStringW newPath{path};
 	StripToRoot(newPath);
 	return newPath;
 }
 
-CStringW GetCurrentDir()
-{
+[[nodiscard]] CStringW GetCurrentDir() {
 	CStringW curDir;
-	const DWORD buflen = ::GetCurrentDirectoryW(0, nullptr);
+	const DWORD buflen{ static_cast<DWORD>(::GetCurrentDirectoryW(0, nullptr)) };
 	if (buflen > 0) {
-		DWORD len = ::GetCurrentDirectoryW(buflen, curDir.GetBuffer(buflen - 1));
+		DWORD len{ static_cast<DWORD>(::GetCurrentDirectoryW(buflen, curDir.GetBuffer(buflen - 1))) };
 		if (len >= buflen) {
 			len = 0;
 		}
@@ -218,22 +203,21 @@ CStringW GetCurrentDir()
 //
 // Generate temporary files with any extension
 //
-BOOL GetTemporaryFilePath(CStringW strExtension, CStringW& strFileName)
-{
-	WCHAR lpszTempPath[MAX_PATH] = { 0 };
-	if (!GetTempPathW(MAX_PATH, lpszTempPath)) {
+[[nodiscard]] BOOL GetTemporaryFilePath(const CStringW strExtension, CStringW& strFileName) {
+	std::array<WCHAR, MAX_PATH> lpszTempPath{};
+	if (!::GetTempPathW(MAX_PATH, lpszTempPath.data())) {
 		return FALSE;
 	}
 
-	WCHAR lpszFilePath[MAX_PATH] = { 0 };
+	std::array<WCHAR, MAX_PATH> lpszFilePath{};
 	do {
-		if (!GetTempFileNameW(lpszTempPath, L"mpc", 0, lpszFilePath)) {
+		if (!::GetTempFileNameW(lpszTempPath.data(), L"mpc", 0, lpszFilePath.data())) {
 			return FALSE;
 		}
 
-		DeleteFile(lpszFilePath);
+		DeleteFile(lpszFilePath.data());
 
-		strFileName = lpszFilePath;
+		strFileName = lpszFilePath.data();
 		strFileName.Replace(L".tmp", strExtension);
 
 		DeleteFile(strFileName);
@@ -245,12 +229,11 @@ BOOL GetTemporaryFilePath(CStringW strExtension, CStringW& strFileName)
 //
 // Compact Path
 //
-CStringW CompactPath(LPCWSTR Path, UINT cchMax)
-{
-	CStringW cs = Path;
-	WCHAR pathbuf[MAX_PATH] = { 0 };
-	if (::PathCompactPathExW(pathbuf, cs, cchMax, 0)) {
-		cs = pathbuf;
+[[nodiscard]] CStringW CompactPath(const LPCWSTR Path, const UINT cchMax) {
+	CStringW cs{ Path };
+	std::array<WCHAR, MAX_PATH> pathbuf{};
+	if (::PathCompactPathExW(pathbuf.data(), cs, cchMax, 0)) {
+		cs = pathbuf.data();
 	}
 
 	return cs;
@@ -259,13 +242,12 @@ CStringW CompactPath(LPCWSTR Path, UINT cchMax)
 //
 // Get path of specified module
 //
-CStringW GetModulePath(HMODULE hModule)
-{
+[[nodiscard]] CStringW GetModulePath(const HMODULE hModule) {
 	CStringW path;
-	DWORD bufsize = MAX_PATH;
-	DWORD len = 0;
+	DWORD bufsize{ static_cast<DWORD>(MAX_PATH) };
+	DWORD len{ 0U };
 	while (1) {
-		len = GetModuleFileNameW(hModule, path.GetBuffer(bufsize), bufsize);
+		len = ::GetModuleFileNameW(hModule, path.GetBuffer(bufsize), bufsize);
 		if (len < bufsize) {
 			break;
 		}
@@ -280,22 +262,20 @@ CStringW GetModulePath(HMODULE hModule)
 //
 // Get path of the executable file of the current process.
 //
-CStringW GetProgramPath()
-{
+[[nodiscard]] CStringW GetProgramPath() {
 	return GetModulePath(nullptr);
 }
 
 //
 // Get program directory with backslash
 //
-CStringW GetProgramDir()
-{
-	auto get_prog_dir = []() {
-		CStringW path = GetModulePath(nullptr);
+[[nodiscard]] CStringW GetProgramDir() {
+	auto get_prog_dir { []() {
+		CStringW path{ GetModulePath(nullptr) };
 		path.Truncate(path.ReverseFind('\\') + 1); // do not use this method for random paths
 		return path;
-	};
-	static const CStringW progDir = get_prog_dir();
+	}};
+	static const CStringW progDir { get_prog_dir() };
 
 	return progDir;
 }
@@ -303,17 +283,16 @@ CStringW GetProgramDir()
 //
 // Get application path from "App Paths" subkey
 //
-CStringW GetRegAppPath(LPCWSTR appFileName, const bool bCurrentUser)
-{
-	CStringW keyName(L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\");
+[[nodiscard]] CStringW GetRegAppPath(const LPCWSTR appFileName, const bool bCurrentUser) {
+	CStringW keyName{L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\"};
 	keyName.Append(appFileName);
 
-	const HKEY hKeyParent = bCurrentUser ? HKEY_CURRENT_USER : HKEY_LOCAL_MACHINE;
+	const HKEY hKeyParent{ bCurrentUser ? HKEY_CURRENT_USER : HKEY_LOCAL_MACHINE };
 	CStringW appPath;
 	CRegKey key;
 
 	if (ERROR_SUCCESS == key.Open(hKeyParent, keyName, KEY_READ)) {
-		ULONG nChars = 0;
+		ULONG nChars{ 0U };
 		if (ERROR_SUCCESS == key.QueryStringValue(nullptr, nullptr, &nChars)) {
 			if (ERROR_SUCCESS == key.QueryStringValue(nullptr, appPath.GetBuffer(nChars), &nChars)) {
 				appPath.ReleaseBuffer(nChars);
@@ -325,8 +304,7 @@ CStringW GetRegAppPath(LPCWSTR appFileName, const bool bCurrentUser)
 	return appPath;
 }
 
-CStringW GetFullExePath(const CStringW exePath, const bool bLookAppPaths)
-{
+[[nodiscard]] CStringW GetFullExePath(const CStringW exePath, const bool bLookAppPaths) {
 	if (exePath.IsEmpty()) {
 		return L"";
 	}
@@ -343,13 +321,13 @@ CStringW GetFullExePath(const CStringW exePath, const bool bLookAppPaths)
 
 	CStringW apppath;
 	// look for in the application folder and in the folders described in the PATH environment variable
-	int length = SearchPathW(nullptr, exePath.GetString(), nullptr, MAX_PATH, apppath.GetBuffer(MAX_PATH), nullptr);
-	if (length > 0 && length <= MAX_PATH) {
+	const int length{ static_cast<int>(SearchPathW(nullptr, exePath.GetString(), nullptr, MAX_PATH, apppath.GetBuffer(MAX_PATH), nullptr)) };
+	if ((length > 0) && (length <= MAX_PATH)) {
 		apppath.ReleaseBufferSetLength(length);
 		return apppath;
 	}
 
-	if (bLookAppPaths && exePath.Find('\\') < 0) {
+	if (bLookAppPaths && (exePath.Find('\\') < 0)) {
 		// CreateProcessW and other functions (unlike ShellExecuteExW) does not look for
 		// an executable file in the "App Paths", so we will do it manually.
 		// see "App Paths" in HKEY_CURRENT_USER
@@ -367,17 +345,15 @@ CStringW GetFullExePath(const CStringW exePath, const bool bLookAppPaths)
 	return L"";
 }
 
-void CleanPath(CStringW& path)
-{
+void CleanPath(CStringW& path) {
 	// remove double quotes enclosing path
 	path.Trim();
-	if (path.GetLength() >= 2 && path[0] == '\"' && path[path.GetLength() - 1] == '\"') {
+	if ((path.GetLength() >= 2) && (path[0] == '\"') && (path[path.GetLength() - 1] == '\"')) {
 		path = path.Mid(1, path.GetLength() - 2);
 	}
 };
 
-bool CFileGetStatus(LPCWSTR lpszFileName, CFileStatus& status)
-{
+[[nodiscard]] bool CFileGetStatus(const LPCWSTR lpszFileName, CFileStatus& status) {
 	try {
 		return !!CFile::GetStatus(lpszFileName, status);
 	}
@@ -390,15 +366,14 @@ bool CFileGetStatus(LPCWSTR lpszFileName, CFileStatus& status)
 	}
 }
 
-CStringW GetDriveLabel(WCHAR drive)
-{
+[[nodiscard]] CStringW GetDriveLabel(const WCHAR drive) {
 	CStringW label;
 
-	WCHAR path[] = { drive , L':', L'\\', 0 };
-	WCHAR VolumeNameBuffer[MAX_PATH + 1];
+	const std::array<WCHAR, 4U> path{ drive , L':', L'\\', 0 };
+	std::array<WCHAR, MAX_PATH + 1> VolumeNameBuffer{};
 
-	if (GetVolumeInformationW(path, VolumeNameBuffer, std::size(VolumeNameBuffer), nullptr, nullptr, nullptr, nullptr, 0)) {
-		label = VolumeNameBuffer;
+	if (::GetVolumeInformationW(path.data(), VolumeNameBuffer.data(), std::size(VolumeNameBuffer), nullptr, nullptr, nullptr, nullptr, 0)) {
+		label = VolumeNameBuffer.data();
 	}
 
 	return label;
@@ -408,35 +383,35 @@ CStringW GetDriveLabel(WCHAR drive)
 // The '*' wildcard character is allowed in the last folder.
 void AddExistDirPaths(const CStringW& curentdir, const CStringW& str, std::vector<CStringW>& existDirs)
 {
-	int bs = str.ReverseFind('\\');
-	int a = str.Find('*');
-	if (a >= 0 && a < bs) {
+	const int bs{ static_cast<int>(str.ReverseFind('\\')) };
+	const int a{ static_cast<int>(str.Find('*')) };
+	if ((a >= 0) && (a < bs)) {
 		return; // the asterisk can only be in the last folder
 	}
 
-	CStringW path = GetCombineFilePath(curentdir, str);
+	const CStringW path{ GetCombineFilePath(curentdir, str) };
 
 	if (::PathIsRootW(path) && ::PathFileExistsW(path)) {
 		existDirs.emplace_back(path);
 		return;
 	}
 
-	WIN32_FIND_DATAW fd = { 0 };
-	HANDLE hFind = FindFirstFileW(path, &fd);
+	WIN32_FIND_DATAW fd { 0 };
+	const HANDLE hFind{ ::FindFirstFileW(path, &fd) };
 	if (hFind == INVALID_HANDLE_VALUE) {
 		return;
 	}
 	else {
-		CStringW parentdir = GetFullCannonFilePath(path + L"\\..");
+		CStringW parentdir{ GetFullCannonFilePath(path + L"\\..") };
 		AddSlash(parentdir);
 
 		do {
-			if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && wcscmp(fd.cFileName, L".") && wcscmp(fd.cFileName, L"..")) {
-				CStringW folder = parentdir + fd.cFileName + '\\';
+			if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && std::wcscmp(fd.cFileName, L".") && std::wcscmp(fd.cFileName, L"..")) {
+				const CStringW folder{ parentdir + fd.cFileName + '\\' };
 
-				size_t index = 0;
-				size_t count = existDirs.size();
-				for (; index < count; index++) {
+				std::size_t index{ 0U };
+				const std::size_t count{ static_cast<std::size_t>(existDirs.size()) };
+				for (; index < count; ++index) {
 					if (folder.CompareNoCase(existDirs[index]) == 0) {
 						break;
 					}
@@ -445,22 +420,21 @@ void AddExistDirPaths(const CStringW& curentdir, const CStringW& str, std::vecto
 					existDirs.emplace_back(folder);
 				}
 			}
-		} while (FindNextFileW(hFind, &fd));
-		FindClose(hFind);
+		} while (::FindNextFileW(hFind, &fd));
+		::FindClose(hFind);
 	}
 }
 
 /////
 
-HRESULT FileOperationDelete(const CStringW& path)
-{
+[[nodiscard]] HRESULT FileOperationDelete(const CStringW& path) {
 	CComPtr<IFileOperation> pFileOperation;
 	CComPtr<IShellItem> psiItem;
 
-	HRESULT hr = CoCreateInstance(CLSID_FileOperation,
+	HRESULT hr { ::CoCreateInstance(CLSID_FileOperation,
 		nullptr,
 		CLSCTX_INPROC_SERVER,
-		IID_PPV_ARGS(&pFileOperation));
+		IID_PPV_ARGS(&pFileOperation))};
 
 	if (SUCCEEDED(hr)) {
 		hr = SHCreateItemFromParsingName(path, nullptr, IID_PPV_ARGS(&psiItem));
@@ -475,7 +449,7 @@ HRESULT FileOperationDelete(const CStringW& path)
 		hr = pFileOperation->PerformOperations();
 	}
 	if (SUCCEEDED(hr)) {
-		BOOL opAborted = FALSE;
+		BOOL opAborted{ static_cast<BOOL>(FALSE) };
 		pFileOperation->GetAnyOperationsAborted(&opAborted);
 		if (opAborted) {
 			hr = E_ABORT;
@@ -485,24 +459,22 @@ HRESULT FileOperationDelete(const CStringW& path)
 	return hr;
 }
 
-HRESULT FileOperation(LPCWSTR source, LPCWSTR target, const UINT func, const DWORD flags)
-{
-	LPCWSTR pszNewName = PathFindFileNameW(target);
-	const CStringW destinationFolder = GetFolderPath(target);
+[[nodiscard]] HRESULT ShellFileOperation(const LPCWSTR source, const LPCWSTR target, const UINT func, const DWORD flags) {
+	const LPCWSTR pszNewName{ PathFindFileNameW(target) };
+	const CStringW destinationFolder{ GetFolderPath(target) };
 
-	return FileOperation(source, destinationFolder, pszNewName, func, flags);
+	return ShellFileOperation(source, destinationFolder, pszNewName, func, flags);
 }
 
-HRESULT FileOperation(LPCWSTR source, LPCWSTR destFolder, LPCWSTR newName, const UINT func, const DWORD flags)
-{
+[[nodiscard]] HRESULT ShellFileOperation(const LPCWSTR source, const LPCWSTR destFolder, const LPCWSTR newName, const UINT func, const DWORD flags) {
 	CComPtr<IFileOperation> pFileOperation;
 	CComPtr<IShellItem> psiItem;
 	CComPtr<IShellItem> psiDestinationFolder;
 
-	HRESULT hr = CoCreateInstance(CLSID_FileOperation,
+	HRESULT hr { ::CoCreateInstance(CLSID_FileOperation,
 		nullptr,
 		CLSCTX_INPROC_SERVER,
-		IID_PPV_ARGS(&pFileOperation));
+		IID_PPV_ARGS(&pFileOperation))};
 
 	if (SUCCEEDED(hr)) {
 		hr = SHCreateItemFromParsingName(source, nullptr, IID_PPV_ARGS(&psiItem));
@@ -525,7 +497,7 @@ HRESULT FileOperation(LPCWSTR source, LPCWSTR destFolder, LPCWSTR newName, const
 		hr = pFileOperation->PerformOperations();
 	}
 	if (SUCCEEDED(hr)) {
-		BOOL opAborted = FALSE;
+		BOOL opAborted{ static_cast<BOOL>(FALSE) };
 		pFileOperation->GetAnyOperationsAborted(&opAborted);
 		if (opAborted) {
 			hr = E_ABORT;

@@ -20,6 +20,9 @@
 
 #pragma once
 
+#include <cstddef>
+
+
 #include <map>
 #include <memory>
 #include "CUE.h"
@@ -39,23 +42,23 @@ class CID3TagItem
 public:
 
 	CID3TagItem(const DWORD tag, const CString& value)
-		: m_type(ID3_TYPE_STRING)
-		, m_tag(tag)
-		, m_value(value) {}
+		: m_type{ID3_TYPE_STRING}
+		, m_tag{tag}
+		, m_value{value} {}
 
 	CID3TagItem(const DWORD tag, std::vector<BYTE>&& data, const CString& mime, const CString& value)
-		: m_type(ID3_TYPE_BINARY)
-		, m_tag(tag)
-		, m_Mime(mime)
-		, m_Data(std::move(data))
-		, m_value(value) {}
+		: m_type{ID3_TYPE_BINARY}
+		, m_tag{tag}
+		, m_Mime{mime}
+		, m_Data{std::move(data)}
+		, m_value{value} {}
 
-	DWORD GetTag()        const { return m_tag; }
-	CString GetValue()    const { return m_value; }
-	CString GetMime()     const { return m_Mime; }
-	const BYTE* GetData() const { return m_Data.data(); }
-	size_t GetDataLen()   const { return m_Data.size(); }
-	ID3Type GetType()     const { return m_type; }
+	[[nodiscard]] constexpr DWORD GetTag() const noexcept { return m_tag; }
+	[[nodiscard]] CString GetValue() const noexcept { return m_value; }
+	[[nodiscard]] CString GetMime() const noexcept { return m_Mime; }
+	[[nodiscard]] const BYTE* GetData() const noexcept { return m_Data.data(); }
+	[[nodiscard]] std::size_t GetDataLen() const noexcept { return m_Data.size(); }
+	[[nodiscard]] constexpr ID3Type GetType() const noexcept { return m_type; }
 
 protected:
 	DWORD             m_tag;
@@ -82,10 +85,10 @@ protected:
 	BYTE m_major;
 	BYTE m_flags;
 
-	CString ReadText(CGolombBuffer& gb, DWORD size, const BYTE encoding);
-	CString ReadField(CGolombBuffer& gb, DWORD &size, const BYTE encoding);
+	[[nodiscard]] CString ReadText(CGolombBuffer& gb, const DWORD size, const BYTE encoding);
+	[[nodiscard]] CString ReadField(CGolombBuffer& gb, DWORD &size, const BYTE encoding);
 
-	pID3TagItem ReadTag(const DWORD tag, CGolombBuffer& gbData, DWORD &size);
+	[[nodiscard]] pID3TagItem ReadTag(const DWORD tag, CGolombBuffer& gbData, DWORD &size);
 	void ReadChapter(CGolombBuffer& gbData, DWORD &size);
 
 public:
@@ -93,19 +96,19 @@ public:
 	std::list<pID3TagItem>   TagItems;
 	std::list<Chapters>      ChaptersList;
 
-	CID3Tag(BYTE major = 0, BYTE flags = 0);
+	explicit CID3Tag(const BYTE major = 0U, const BYTE flags = 0U);
 	~CID3Tag() = default;
 
 	// tag reading
-	BOOL ReadTagsV2(BYTE *buf, size_t len);
-	BOOL ReadTagsV1(BYTE *buf, size_t len);
+	[[nodiscard]] BOOL ReadTagsV2(BYTE * const buf, const std::size_t len);
+	[[nodiscard]] BOOL ReadTagsV1(BYTE * const buf, const std::size_t len);
 };
 
 // additional functions
-void SetID3TagProperties(IBaseFilter* pBF, const CID3Tag* pID3tag);
+void SetID3TagProperties(IBaseFilter* const pBF, const CID3Tag* const pID3tag);
 
 // ID3v2
-static unsigned int hexdec2uint(unsigned int size)
+static unsigned int hexdec2uint(const unsigned int size)
 {
 	return (((size & 0x7F000000) >> 3) |
 			((size & 0x007F0000) >> 2) |
@@ -114,18 +117,17 @@ static unsigned int hexdec2uint(unsigned int size)
 }
 
 #define ID3v2_HEADER_SIZE 10
-static int id3v2_match_len(const unsigned char *buf)
-{
-	if (buf[0] == 'I' && buf[1] == 'D' && buf[2] == '3'
-			&& buf[3] != 0xff && buf[4] != 0xff
-			&& (buf[6] & 0x80) == 0
-			&& (buf[7] & 0x80) == 0
-			&& (buf[8] & 0x80) == 0
-			&& (buf[9] & 0x80) == 0) {
-		int len = ((buf[6] & 0x7f) << 21) +
+[[nodiscard]] static int id3v2_match_len(const unsigned char * const buf) {
+	if ((buf[0] == 'I') && (buf[1] == 'D') && (buf[2] == '3')
+			&& (buf[3] != 0xff) && (buf[4] != 0xff)
+			&& ((buf[6] & 0x80) == 0)
+			&& ((buf[7] & 0x80) == 0)
+			&& ((buf[8] & 0x80) == 0)
+			&& ((buf[9] & 0x80) == 0)) {
+		int len { ((buf[6] & 0x7f) << 21) +
 			((buf[7] & 0x7f) << 14) +
 			((buf[8] & 0x7f) << 7) +
-			(buf[9] & 0x7f) + ID3v2_HEADER_SIZE;
+			(buf[9] & 0x7f) + ID3v2_HEADER_SIZE};
 
 		if (buf[5] & 0x10) {
 			len += ID3v2_HEADER_SIZE;

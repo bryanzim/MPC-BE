@@ -19,18 +19,22 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+
 #include "Misc.h"
 #include <winddk/ntddcdrm.h>
 #include "DSUtil/FileHandle.h"
 #include "DSUtil/SysVersion.h"
 
-bool SetPrivilege(LPCWSTR privilege, bool bEnable/* = true*/)
+bool SetPrivilege(const LPCWSTR privilege, const bool bEnable/* = true*/)
 {
 	SetThreadExecutionState(ES_CONTINUOUS);
 
 	HANDLE hToken;
 	// Get a token for this process.
-	if (!OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &hToken)) {
+	if (!OpenProcessToken(::GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &hToken)) {
 		return false;
 	}
 
@@ -42,25 +46,24 @@ bool SetPrivilege(LPCWSTR privilege, bool bEnable/* = true*/)
 	tkp.Privileges[0].Attributes = bEnable ? SE_PRIVILEGE_ENABLED : 0;
 
 	// Set the privilege for this process.
-	AdjustTokenPrivileges(hToken, FALSE, &tkp, 0, (PTOKEN_PRIVILEGES)nullptr, 0);
+	AdjustTokenPrivileges(hToken, FALSE, &tkp, 0, static_cast<PTOKEN_PRIVILEGES>(nullptr), 0);
 
-	return (GetLastError() == ERROR_SUCCESS);
+	return (::GetLastError() == ERROR_SUCCESS);
 }
 
-bool ExploreToFile(CString path)
-{
-	bool success = false;
-	HRESULT res = CoInitialize(nullptr);
+[[nodiscard]] bool ExploreToFile(const CString path) {
+	bool success{ false };
+	const HRESULT res{ static_cast<HRESULT>(::CoInitialize(nullptr)) };
 
-	if (res == S_OK || res == S_FALSE) {
+	if ((res == S_OK) || (res == S_FALSE)) {
 		PIDLIST_ABSOLUTE pidl;
 
 		if (SHParseDisplayName(path, nullptr, &pidl, 0, nullptr) == S_OK) {
 			success = SUCCEEDED(SHOpenFolderAndSelectItems(pidl, 0, nullptr, 0));
-			CoTaskMemFree(pidl);
+			::CoTaskMemFree(pidl);
 		}
 
-		CoUninitialize();
+		::CoUninitialize();
 	}
 
 	return success;
@@ -81,7 +84,7 @@ from http://msdn.microsoft.com/en-us/library/windows/desktop/aa376389(v=vs.85).a
 */
 {
 	BOOL ret;
-	SID_IDENTIFIER_AUTHORITY NtAuthority = SECURITY_NT_AUTHORITY;
+	SID_IDENTIFIER_AUTHORITY NtAuthority{ SECURITY_NT_AUTHORITY };
 	PSID AdministratorsGroup;
 	ret = AllocateAndInitializeSid(
 		  &NtAuthority,
@@ -101,12 +104,12 @@ from http://msdn.microsoft.com/en-us/library/windows/desktop/aa376389(v=vs.85).a
 }
 
 // from http://msdn.microsoft.com/ru-RU/library/windows/desktop/ms680582(v=vs.85).aspx
-CString GetLastErrorMsg(LPWSTR lpszFunction, DWORD dw/* = GetLastError()*/)
+CString GetLastErrorMsg(const LPWSTR lpszFunction, const DWORD dw/* = GetLastError()*/)
 {
 	LPVOID lpMsgBuf;
 	LPVOID lpDisplayBuf;
 
-	FormatMessageW(
+	::FormatMessageW(
 		FORMAT_MESSAGE_ALLOCATE_BUFFER |
 		FORMAT_MESSAGE_FROM_SYSTEM |
 		FORMAT_MESSAGE_IGNORE_INSERTS,
@@ -114,58 +117,57 @@ CString GetLastErrorMsg(LPWSTR lpszFunction, DWORD dw/* = GetLastError()*/)
 		dw,
 		MAKELANGID(LANG_ENGLISH, SUBLANG_ENGLISH_US),
 		//MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT), // default system language
-		(LPWSTR)&lpMsgBuf,
+		reinterpret_cast<LPWSTR>(const_cast<void*>(static_cast<const void*>(&lpMsgBuf))),
 		0, nullptr);
 
 	// Format the error message
 
-	lpDisplayBuf = (LPVOID)LocalAlloc(LMEM_ZEROINIT,
-		(wcslen((LPCWSTR)lpMsgBuf) + wcslen((LPCWSTR)lpszFunction) + 40) * sizeof(WCHAR));
-	StringCchPrintfW((LPWSTR)lpDisplayBuf,
+	lpDisplayBuf = reinterpret_cast<LPVOID>(const_cast<void*>(static_cast<const void*>(::LocalAlloc(LMEM_ZEROINIT,
+		(std::wcslen(reinterpret_cast<LPCWSTR>(const_cast<void*>(static_cast<const void*>(lpMsgBuf)))) + std::wcslen(reinterpret_cast<LPCWSTR>(const_cast<void*>(static_cast<const void*>(lpszFunction)))) + 40) * sizeof(WCHAR)))));
+	StringCchPrintfW(reinterpret_cast<LPWSTR>(const_cast<void*>(static_cast<const void*>(lpDisplayBuf))),
 		LocalSize(lpDisplayBuf) / sizeof(WCHAR),
 		L"Function '%s' failed with error %u: %s",
 		lpszFunction, dw, lpMsgBuf);
 
-	CString ret = (LPCWSTR)lpDisplayBuf;
+	const CString ret{ reinterpret_cast<LPCWSTR>(const_cast<void*>(static_cast<const void*>(lpDisplayBuf))) };
 
-	LocalFree(lpMsgBuf);
-	LocalFree(lpDisplayBuf);
+	::LocalFree(lpMsgBuf);
+	::LocalFree(lpDisplayBuf);
 
 	return ret;
 }
 
-HICON LoadFileIcon(const CStringW& fn, bool fSmall)
-{
+[[nodiscard]] HICON LoadFileIcon(const CStringW& fn, const bool fSmall) {
 	if (fn.IsEmpty()) {
 		return nullptr;
 	}
 
-	auto ext = GetFileExt(fn).MakeLower();
+	auto ext{ GetFileExt(fn).MakeLower() };
 
-	CSize size(fSmall ? 16 : 32, fSmall ? 16 : 32);
+	const CSize size{fSmall ? 16 : 32, fSmall ? 16 : 32};
 
 	if (!ext.CompareNoCase(L".ifo")) {
-		if (HICON hIcon = (HICON)LoadImageW(AfxGetInstanceHandle(), MAKEINTRESOURCEW(IDI_DVD), IMAGE_ICON, size.cx, size.cy, 0)) {
+		if (HICON hIcon{ reinterpret_cast<HICON>(const_cast<void*>(static_cast<const void*>(LoadImageW(AfxGetInstanceHandle(), MAKEINTRESOURCEW(IDI_DVD), IMAGE_ICON, size.cx, size.cy, 0)))) }) {
 			return hIcon;
 		}
 	}
 
 	if (!ext.CompareNoCase(L".cda")) {
-		if (HICON hIcon = (HICON)LoadImageW(AfxGetInstanceHandle(), MAKEINTRESOURCEW(IDI_AUDIOCD), IMAGE_ICON, size.cx, size.cy, 0)) {
+		if (HICON hIcon{ reinterpret_cast<HICON>(const_cast<void*>(static_cast<const void*>(LoadImageW(AfxGetInstanceHandle(), MAKEINTRESOURCEW(IDI_AUDIOCD), IMAGE_ICON, size.cx, size.cy, 0)))) }) {
 			return hIcon;
 		}
 	}
 
 	if (::PathFileExistsW(fn)) {
-		SHFILEINFO sfi = {};
+		SHFILEINFO sfi{};
 		// SHGetFileInfoW supports long paths
-		if (SUCCEEDED(SHGetFileInfoW(fn, 0, &sfi, sizeof(sfi), (fSmall ? SHGFI_SMALLICON : SHGFI_LARGEICON) | SHGFI_ICON)) && sfi.hIcon) {
+		if ((SUCCEEDED(SHGetFileInfoW(fn, 0, &sfi, sizeof(sfi), (fSmall ? SHGFI_SMALLICON : SHGFI_LARGEICON) | SHGFI_ICON))) && sfi.hIcon) {
 			return sfi.hIcon;
 		}
 	}
 
 	do {
-		WCHAR buff[MAX_PATH] = {};
+		std::array<WCHAR, MAX_PATH> buff{};
 		CRegKey key;
 		ULONG len;
 
@@ -174,10 +176,10 @@ HICON LoadFileIcon(const CStringW& fn, bool fSmall)
 
 		if (ERROR_SUCCESS == key.Open(HKEY_CURRENT_USER, RegPathAssociated, KEY_READ)) {
 			len = std::size(buff);
-			memset(buff, 0, sizeof(buff));
+			std::memset(buff.data(), 0, (sizeof(buff[0]) * buff.size()));
 
-			CString ext_Associated = ext;
-			if (ERROR_SUCCESS == key.QueryStringValue(L"Progid", buff, &len) && !(ext_Associated = buff).Trim().IsEmpty()) {
+			CString ext_Associated{ ext };
+			if ((ERROR_SUCCESS == key.QueryStringValue(L"Progid", buff.data(), &len)) && !(ext_Associated = buff.data()).Trim().IsEmpty()) {
 				ext = ext_Associated;
 			}
 		}
@@ -188,8 +190,8 @@ HICON LoadFileIcon(const CStringW& fn, bool fSmall)
 			}
 
 			len = std::size(buff);
-			memset(buff, 0, sizeof(buff));
-			if (ERROR_SUCCESS != key.QueryStringValue(nullptr, buff, &len) || (ext = buff).Trim().IsEmpty()) {
+			std::memset(buff.data(), 0, (sizeof(buff[0]) * buff.size()));
+			if ((ERROR_SUCCESS != key.QueryStringValue(nullptr, buff.data(), &len)) || (ext = buff.data()).Trim().IsEmpty()) {
 				break;
 			}
 
@@ -201,55 +203,53 @@ HICON LoadFileIcon(const CStringW& fn, bool fSmall)
 		CString icon;
 
 		len = std::size(buff);
-		memset(buff, 0, sizeof(buff));
-		if (ERROR_SUCCESS != key.QueryStringValue(nullptr, buff, &len) || (icon = buff).Trim().IsEmpty()) {
+		std::memset(buff.data(), 0, (sizeof(buff[0]) * buff.size()));
+		if ((ERROR_SUCCESS != key.QueryStringValue(nullptr, buff.data(), &len)) || (icon = buff.data()).Trim().IsEmpty()) {
 			break;
 		}
 
-		int i = icon.ReverseFind(',');
+		const int i{ static_cast<int>(icon.ReverseFind(',')) };
 		if (i < 0) {
 			break;
 		}
 
-		int id = 0;
-		if (swscanf_s(icon.Mid(i+1), L"%d", &id) != 1) {
+		int id{ 0 };
+		if (::swscanf_s(icon.Mid(i+1), L"%d", &id) != 1) {
 			break;
 		}
 
 		icon = icon.Left(i);
 		icon.Replace(L"\"", L"");
 
-		HICON hIcon = nullptr;
-		UINT cnt = fSmall
-				   ? ExtractIconExW(icon, id, nullptr, &hIcon, 1)
-				   : ExtractIconExW(icon, id, &hIcon, nullptr, 1);
-		UNREFERENCED_PARAMETER(cnt);
+		HICON hIcon{ nullptr };
+		[[maybe_unused]] const UINT cnt { fSmall
+				   ? ::ExtractIconExW(icon, id, nullptr, &hIcon, 1)
+				   : ::ExtractIconExW(icon, id, &hIcon, nullptr, 1)};
 		if (hIcon) {
 			return hIcon;
 		}
 	} while (0);
 
 	if (fn.Find(L"://") >= 0) {
-		if (HICON hIcon = (HICON)LoadImageW(AfxGetInstanceHandle(), MAKEINTRESOURCEW(IDR_MAINFRAME), IMAGE_ICON, size.cx, size.cy, 0)) {
+		if (HICON hIcon{ reinterpret_cast<HICON>(const_cast<void*>(static_cast<const void*>(LoadImageW(AfxGetInstanceHandle(), MAKEINTRESOURCEW(IDR_MAINFRAME), IMAGE_ICON, size.cx, size.cy, 0)))) }) {
 			return hIcon;
 		}
 	}
 
-	return (HICON)LoadImageW(AfxGetInstanceHandle(), MAKEINTRESOURCEW(IDI_UNKNOWN), IMAGE_ICON, size.cx, size.cy, 0);
+	return reinterpret_cast<HICON>(const_cast<void*>(static_cast<const void*>(LoadImageW(AfxGetInstanceHandle(), MAKEINTRESOURCEW(IDI_UNKNOWN), IMAGE_ICON, size.cx, size.cy, 0))));
 }
 
-bool LoadType(const CString& fn, CString& type)
-{
-	bool found = false;
+[[nodiscard]] bool LoadType(const CString& fn, CString& type) {
+	bool found{ false };
 
 	if (!fn.IsEmpty()) {
-		CString ext = fn.Left(fn.Find(L"://")+1).TrimRight(':');
+		CString ext{ fn.Left(fn.Find(L"://")+1).TrimRight(':') };
 		if (ext.IsEmpty() || !ext.CompareNoCase(L"file")) {
 			ext = L"." + fn.Mid(fn.ReverseFind('.')+1);
 		}
 
 		// Try MPC-BE's internal formats list
-		CMediaFormatCategory* mfc = AfxGetAppSettings().m_Formats.FindMediaByExt(ext);
+		const CMediaFormatCategory* const mfc{ AfxGetAppSettings().m_Formats.FindMediaByExt(ext) };
 
 		if (mfc != nullptr) {
 			found = true;
@@ -258,34 +258,34 @@ bool LoadType(const CString& fn, CString& type)
 			CRegKey key;
 
 			CString tmp;
-			CString mplayerc_ext = L"mplayerc" + ext;
+			const CString mplayerc_ext{ L"mplayerc" + ext };
 
 			if (ERROR_SUCCESS == key.Open(HKEY_CLASSES_ROOT, mplayerc_ext)) {
 				tmp = mplayerc_ext;
 			}
 
-			if (!tmp.IsEmpty() || ERROR_SUCCESS == key.Open(HKEY_CLASSES_ROOT, ext)) {
+			if (!tmp.IsEmpty() || (ERROR_SUCCESS == key.Open(HKEY_CLASSES_ROOT, ext))) {
 				found = true;
 
 				if (tmp.IsEmpty()) {
 					tmp = ext;
 				}
 
-				WCHAR buff[256] = { 0 };
+				std::array<WCHAR, 256U> buff{};
 				ULONG len;
 
 				while (ERROR_SUCCESS == key.Open(HKEY_CLASSES_ROOT, tmp)) {
 					len = std::size(buff);
-					memset(buff, 0, sizeof(buff));
+					std::memset(buff.data(), 0, (sizeof(buff[0]) * buff.size()));
 
-					if (ERROR_SUCCESS != key.QueryStringValue(nullptr, buff, &len)) {
+					if (ERROR_SUCCESS != key.QueryStringValue(nullptr, buff.data(), &len)) {
 						break;
 					}
 
-					CString str(buff);
+					CString str{buff.data()};
 					str.Trim();
 
-					if (str.IsEmpty() || str == tmp) {
+					if (str.IsEmpty() || (str == tmp)) {
 						break;
 					}
 
@@ -300,32 +300,30 @@ bool LoadType(const CString& fn, CString& type)
 	return found;
 }
 
-bool LoadResource(UINT resid, CStringA& str, LPCWSTR restype)
-{
+[[nodiscard]] bool LoadResource(const UINT resid, CStringA& str, const LPCWSTR restype) {
 	str.Empty();
-	HRSRC hrsrc = FindResourceW(AfxGetApp()->m_hInstance, MAKEINTRESOURCEW(resid), restype);
+	HRSRC hrsrc{ FindResourceW(AfxGetApp()->m_hInstance, MAKEINTRESOURCEW(resid), restype) };
 	if (!hrsrc) {
 		return false;
 	}
-	HGLOBAL hGlobal = LoadResource(AfxGetApp()->m_hInstance, hrsrc);
+	const HGLOBAL hGlobal{ LoadResource(AfxGetApp()->m_hInstance, hrsrc) };
 	if (!hGlobal) {
 		return false;
 	}
-	DWORD size = SizeofResource(AfxGetApp()->m_hInstance, hrsrc);
+	const DWORD size{ static_cast<DWORD>(SizeofResource(AfxGetApp()->m_hInstance, hrsrc)) };
 	if (!size) {
 		return false;
 	}
-	memcpy(str.GetBufferSetLength(size), LockResource(hGlobal), size);
+	std::memcpy(str.GetBufferSetLength(size), LockResource(hGlobal), size);
 	return true;
 }
 
-HRESULT LoadResourceFile(UINT resid, BYTE** ppData, UINT& size)
-{
-	HRSRC hrsrc = FindResourceW(AfxGetApp()->m_hInstance, MAKEINTRESOURCEW(resid), L"FILE");
+[[nodiscard]] HRESULT LoadResourceFile(const UINT resid, BYTE** const ppData, UINT& size) {
+	HRSRC hrsrc{ FindResourceW(AfxGetApp()->m_hInstance, MAKEINTRESOURCEW(resid), L"FILE") };
 	if (!hrsrc) {
 		return E_INVALIDARG;
 	}
-	HGLOBAL hGlobal = LoadResource(AfxGetApp()->m_hInstance, hrsrc);
+	const HGLOBAL hGlobal{ LoadResource(AfxGetApp()->m_hInstance, hrsrc) };
 	if (!hGlobal) {
 		return E_FAIL;
 	}
@@ -333,7 +331,7 @@ HRESULT LoadResourceFile(UINT resid, BYTE** ppData, UINT& size)
 	if (!size) {
 		return E_FAIL;
 	}
-	*ppData = (BYTE*)LockResource(hGlobal);
+	*ppData = reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(LockResource(hGlobal))));
 	if (!*ppData) {
 		return E_FAIL;
 	}
@@ -341,12 +339,11 @@ HRESULT LoadResourceFile(UINT resid, BYTE** ppData, UINT& size)
 	return S_OK;
 }
 
-CStringW GetDragQueryFileName(HDROP hDrop, UINT iFile)
-{
+[[nodiscard]] CStringW GetDragQueryFileName(const HDROP hDrop, const UINT iFile) {
 	CStringW fname;
 
 	if (iFile < UINT_MAX) {
-		UINT len = ::DragQueryFileW(hDrop, iFile, nullptr, 0);
+		UINT len{ static_cast<UINT>(::DragQueryFileW(hDrop, iFile, nullptr, 0)) };
 		if (len > 0) {
 			len = ::DragQueryFileW(hDrop, iFile, fname.GetBuffer(len), len+1);
 			fname.ReleaseBufferSetLength(len);
@@ -356,9 +353,8 @@ CStringW GetDragQueryFileName(HDROP hDrop, UINT iFile)
 	return fname;
 }
 
-static bool LongPathsEnabled()
-{
-	bool bLongPathsEnabled = false;
+[[nodiscard]] static bool LongPathsEnabled() {
+	bool bLongPathsEnabled{ false };
 
 	if (SysVersion::IsWin10v1607orLater()) {
 		CRegKey regkey;
@@ -374,17 +370,15 @@ static bool LongPathsEnabled()
 	return bLongPathsEnabled;
 }
 
-void ConvertLongPath(CStringW& path)
-{
-	static const bool bLongPathsEnabled = LongPathsEnabled();
+void ConvertLongPath(CStringW& path) {
+	static const bool bLongPathsEnabled { LongPathsEnabled() };
 	if (bLongPathsEnabled && StartsWith(path, L"\\\\?\\") && !StartsWith(path, L"UNC\\", 4)) {
 		path = path.Mid(4);
 	}
 }
 
-WORD AssignedKeyToCmd(UINT keyValue)
-{
-	CAppSettings& s = AfxGetAppSettings();
+[[nodiscard]] WORD AssignedKeyToCmd(const UINT keyValue) {
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	for (const auto& wc : s.wmcmds) {
 		if (wc.key == keyValue) {
@@ -399,7 +393,7 @@ HACCEL HandlerForCreateAcceleratorTable(std::vector<ACCEL>& Accel)
 {
 	for (const auto& accel : Accel) {
 		if (accel.key == VK_SPACE) {
-			auto accelCopy = accel;
+			auto accelCopy{ accel };
 			accelCopy.key = VK_PROCESSKEY;
 			Accel.emplace_back(accelCopy);
 			break;
@@ -409,11 +403,10 @@ HACCEL HandlerForCreateAcceleratorTable(std::vector<ACCEL>& Accel)
 	return CreateAcceleratorTableW(Accel.data(), Accel.size());
 }
 
-WORD AssignedMouseToCmd(UINT mouseValue, UINT nFlags)
-{
-	CAppSettings& s = AfxGetAppSettings();
+[[nodiscard]] WORD AssignedMouseToCmd(const UINT mouseValue, const UINT nFlags) {
+	CAppSettings& s{ AfxGetAppSettings() };
 
-	CAppSettings::MOUSE_ASSIGNMENT mcmds = {};
+	CAppSettings::MOUSE_ASSIGNMENT mcmds{};
 
 	switch (mouseValue) {
 	case MOUSE_CLICK_MIDLE:    mcmds = s.MouseMiddleClick;  break;
@@ -423,29 +416,28 @@ WORD AssignedMouseToCmd(UINT mouseValue, UINT nFlags)
 	case MOUSE_WHEEL_DOWN:     mcmds = s.MouseWheelDown;    break;
 	case MOUSE_WHEEL_LEFT:     mcmds = s.MouseWheelLeft;    break;
 	case MOUSE_WHEEL_RIGHT:    mcmds = s.MouseWheelRight;   break;
-	case MOUSE_CLICK_LEFT:     return (WORD)s.nMouseLeftClick;
-	case MOUSE_CLICK_LEFT_DBL: return (WORD)s.nMouseLeftDblClick;
+	case MOUSE_CLICK_LEFT:     return static_cast<WORD>(s.nMouseLeftClick);
+	case MOUSE_CLICK_LEFT_DBL: return static_cast<WORD>(s.nMouseLeftDblClick);
 	}
 
 	if (mcmds.ctrl && (nFlags & MK_CONTROL)) {
-		return (WORD)mcmds.ctrl;
+		return static_cast<WORD>(mcmds.ctrl);
 	}
 	if (mcmds.shift && (nFlags & MK_SHIFT)) {
-		return (WORD)mcmds.shift;
+		return static_cast<WORD>(mcmds.shift);
 	}
 	if (mcmds.rbtn && (nFlags & MK_RBUTTON)) {
-		return (WORD)mcmds.rbtn;
+		return static_cast<WORD>(mcmds.rbtn);
 	}
 
-	return (WORD)mcmds.normal;
+	return static_cast<WORD>(mcmds.normal);
 }
 
-void SetAudioRenderer(const CStringW& str)
-{
-	auto pApp = AfxGetMyApp();
+void SetAudioRenderer(const CStringW& str) {
+	const auto pApp{ AfxGetMyApp() };
 	pApp->m_AudioRendererDisplayName_CL.Empty();
 
-	if (str == AUDRNDT_MPC || str == "" || str == AUDRNDT_NULL_COMP || str == AUDRNDT_NULL_UNCOMP) {
+	if ((str == AUDRNDT_MPC) || (str == "") || (str == AUDRNDT_NULL_COMP) || (str == AUDRNDT_NULL_UNCOMP)) {
 		pApp->m_AudioRendererDisplayName_CL = str;
 		return;
 	}
@@ -456,8 +448,8 @@ void SetAudioRenderer(const CStringW& str)
 		isCLSID,
 	};
 
-	int type = isFriendlyName;
-	if (str.GetLength() == 38 && str[0] == '{' && str[37] == '}') {
+	int type{ static_cast<int>(isFriendlyName) };
+	if ((str.GetLength() == 38) && (str[0] == '{') && (str[37] == '}')) {
 		type = isCLSID;
 	}
 	else if (StartsWith(str, L"@device:")) {
@@ -466,26 +458,26 @@ void SetAudioRenderer(const CStringW& str)
 
 	BeginEnumSysDev(CLSID_AudioRendererCategory, pMoniker) {
 		CComPtr<IPropertyBag> pPB;
-		if (SUCCEEDED(pMoniker->BindToStorage(0, 0, IID_IPropertyBag, (void**)&pPB))) {
+		if (SUCCEEDED(pMoniker->BindToStorage(0, 0, IID_IPropertyBag, reinterpret_cast<void**>(const_cast<void*>(static_cast<const void*>(&pPB)))))) {
 			CComVariant var;
 			// skip WaveOut
 			if (pPB->Read(CComBSTR(L"WaveOutId"), &var, nullptr) == S_OK) {
 				continue;
 			}
 
-			LPOLESTR olestr = nullptr;
+			LPOLESTR olestr{ nullptr };
 			if (FAILED(pMoniker->GetDisplayName(0, 0, &olestr))) {
 				continue;
 			}
-			CStringW displayName = olestr;
-			CoTaskMemFree(olestr);
+			const CStringW displayName{ olestr };
+			::CoTaskMemFree(olestr);
 
 			var.Clear();
 
 			switch (type) {
 			default:
 			case isFriendlyName:
-				if (pPB->Read(CComBSTR(L"FriendlyName"), &var, nullptr) == S_OK && var.vt == VT_BSTR) {
+				if ((pPB->Read(CComBSTR(L"FriendlyName"), &var, nullptr) == S_OK) && (var.vt == VT_BSTR)) {
 					if (str == var.bstrVal) {
 						pApp->m_AudioRendererDisplayName_CL = displayName;
 						return;
@@ -499,7 +491,7 @@ void SetAudioRenderer(const CStringW& str)
 				}
 				break;
 			case isCLSID:
-				if (pPB->Read(CComBSTR(L"CLSID"), &var, nullptr) == S_OK && var.vt == VT_BSTR) {
+				if ((pPB->Read(CComBSTR(L"CLSID"), &var, nullptr) == S_OK) && (var.vt == VT_BSTR)) {
 					if (str.CompareNoCase(var.bstrVal) == 0) {
 						pApp->m_AudioRendererDisplayName_CL = displayName;
 						return;
@@ -512,9 +504,8 @@ void SetAudioRenderer(const CStringW& str)
 	EndEnumSysDev
 }
 
-void ThemeRGB(int iR, int iG, int iB, int& iRed, int& iGreen, int& iBlue)
-{
-	const CAppSettings& s = AfxGetAppSettings();
+void ThemeRGB(const int iR, const int iG, const int iB, int& iRed, int& iGreen, int& iBlue) {
+	const CAppSettings& s{ AfxGetAppSettings() };
 
 	iRed   = (s.nThemeBrightness + iR) * s.nThemeRed   / 256;
 	iGreen = (s.nThemeBrightness + iG) * s.nThemeGreen / 256;
@@ -525,55 +516,53 @@ void ThemeRGB(int iR, int iG, int iB, int& iRed, int& iGreen, int& iBlue)
 	iBlue  = std::clamp(iBlue,  0, 255);
 }
 
-COLORREF ThemeRGB(const int iR, const int iG, const int iB)
-{
+[[nodiscard]] COLORREF ThemeRGB(const int iR, const int iG, const int iB) {
 	int iRed, iGreen, iBlue;
 	ThemeRGB(iR, iG,iB, iRed, iGreen, iBlue);
 
 	return RGB(iRed, iGreen, iBlue);
 }
 
-static int CALLBACK EnumFontFamExProc(ENUMLOGFONTEX* /*lpelfe*/, NEWTEXTMETRICEX* /*lpntme*/, int /*FontType*/, LPARAM lParam)
+static int CALLBACK EnumFontFamExProc([[maybe_unused]] ENUMLOGFONTEX* const lpelfe, [[maybe_unused]] NEWTEXTMETRICEX* const lpntme, [[maybe_unused]] const int FontType, const LPARAM lParam)
 {
-	LPARAM* l = (LPARAM*)lParam;
+	LPARAM* l{ reinterpret_cast<LPARAM*>(lParam) };
 	*l = TRUE;
 	return TRUE;
 }
 
-bool IsFontInstalled(LPCWSTR lpszFont)
-{
+[[nodiscard]] bool IsFontInstalled(const LPCWSTR lpszFont) {
 	// Get the screen DC
 	CDC dc;
 	if (!dc.CreateCompatibleDC(nullptr)) {
 		return false;
 	}
 
-	LOGFONTW lf = {0};
+	LOGFONTW lf {0};
 	// Any character set will do
 	lf.lfCharSet = DEFAULT_CHARSET;
 	// Set the facename to check for
-	wcscpy_s(lf.lfFaceName, lpszFont);
-	LPARAM lParam = 0;
+	::wcscpy_s(lf.lfFaceName, lpszFont);
+	LPARAM lParam{ 0 };
 	// Enumerate fonts
-	EnumFontFamiliesExW(dc.GetSafeHdc(), &lf, (FONTENUMPROCW)EnumFontFamExProc, (LPARAM)&lParam, 0);
+	EnumFontFamiliesExW(dc.GetSafeHdc(), &lf, reinterpret_cast<FONTENUMPROCW>(EnumFontFamExProc), reinterpret_cast<LPARAM>(&lParam), 0);
 
 	return lParam ? true : false;
 }
 
-static void FindFiles(CStringW fn, std::list<CStringW>& files)
+static void FindFiles(const CStringW fn, std::list<CStringW>& files)
 {
-	CStringW path = fn;
+	CStringW path{ fn };
 	path.Replace('/', '\\');
 	path.Truncate(path.ReverseFind('\\') + 1);
 
 	WIN32_FIND_DATA findData;
-	HANDLE h = FindFirstFileW(fn, &findData);
+	const HANDLE h{ ::FindFirstFileW(fn, &findData) };
 	if (h != INVALID_HANDLE_VALUE) {
 		do {
 			files.push_back(path + findData.cFileName);
-		} while (FindNextFileW(h, &findData));
+		} while (::FindNextFileW(h, &findData));
 
-		FindClose(h);
+		::FindClose(h);
 	}
 }
 
@@ -584,30 +573,30 @@ cdrom_t GetCDROMType(const WCHAR drive, std::list<CStringW>& files)
 	CStringW path;
 	path.Format(L"%c:", drive);
 
-	if (GetDriveTypeW(path + L"\\") == DRIVE_CDROM) {
+	if (::GetDriveTypeW(path + L"\\") == DRIVE_CDROM) {
 		// Check if it contains a disc
-		HANDLE hDevice = CreateFileW(LR"(\\.\)" + path, FILE_READ_ATTRIBUTES,
-			FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
+		const HANDLE hDevice { ::CreateFileW(LR"(\\.\)" + path, FILE_READ_ATTRIBUTES,
+			FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr)};
 		if (hDevice == INVALID_HANDLE_VALUE) {
 			return CDROM_Unknown;
 		}
-		DWORD cbBytesReturned = {};
-		BOOL bSuccess = DeviceIoControl(hDevice, IOCTL_STORAGE_CHECK_VERIFY2,
-			nullptr, 0, nullptr, 0, &cbBytesReturned, nullptr);
-		CloseHandle(hDevice);
+		DWORD cbBytesReturned{};
+		const BOOL bSuccess { ::DeviceIoControl(hDevice, IOCTL_STORAGE_CHECK_VERIFY2,
+			nullptr, 0, nullptr, 0, &cbBytesReturned, nullptr)};
+		::CloseHandle(hDevice);
 		if (!bSuccess) {
 			return CDROM_Unknown;
 		}
 
 		// CDROM_DVDVideo
 		FindFiles(path + L"\\VIDEO_TS\\VIDEO_TS.IFO", files);
-		if (files.size() > 0) {
+		if (files.size() > 0U) {
 			return CDROM_DVDVideo;
 		}
 
 		// CDROM_DVDAudio
 		FindFiles(path + L"\\AUDIO_TS\\ATS_0?_0.IFO", files);
-		if (files.size() > 0) {
+		if (files.size() > 0U) {
 			return CDROM_DVDAudio;
 		}
 
@@ -626,21 +615,21 @@ cdrom_t GetCDROMType(const WCHAR drive, std::list<CStringW>& files)
 		FindFiles(path + L"\\mpeg2\\avseq??.mpg", files);
 		FindFiles(path + L"\\mpeg2\\music??.dat", files);
 		FindFiles(path + L"\\mpeg2\\music??.mpg", files);
-		if (files.size() > 0) {
+		if (files.size() > 0U) {
 			return CDROM_VideoCD;
 		}
 
 		// CDROM_Audio
-		HANDLE hDrive = CreateFileW(CString(L"\\\\.\\") + path, GENERIC_READ, FILE_SHARE_READ, nullptr,
-			OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, (HANDLE)nullptr);
+		const HANDLE hDrive { ::CreateFileW(CString(L"\\\\.\\") + path, GENERIC_READ, FILE_SHARE_READ, nullptr,
+			OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr)};
 		if (hDrive != INVALID_HANDLE_VALUE) {
 			DWORD BytesReturned;
 			CDROM_TOC TOC;
-			if (DeviceIoControl(hDrive, IOCTL_CDROM_READ_TOC, nullptr, 0, &TOC, sizeof(TOC), &BytesReturned, 0)) {
-				for (int i = TOC.FirstTrack; i <= TOC.LastTrack; i++) {
+			if (::DeviceIoControl(hDrive, IOCTL_CDROM_READ_TOC, nullptr, 0, &TOC, sizeof(TOC), &BytesReturned, 0)) {
+				for (int i{ static_cast<int>(TOC.FirstTrack) }; i <= TOC.LastTrack; ++i) {
 					// MMC-3 Draft Revision 10g: Table 222 - Q Sub-channel control field
 					TOC.TrackData[i - 1].Control &= 5;
-					if (TOC.TrackData[i - 1].Control == 0 || TOC.TrackData[i - 1].Control == 1) {
+					if ((TOC.TrackData[i - 1].Control == 0) || (TOC.TrackData[i - 1].Control == 1)) {
 						CStringW fn;
 						fn.Format(L"%s\\track%02d.cda", path.GetString(), i);
 						files.push_back(fn);
@@ -648,9 +637,9 @@ cdrom_t GetCDROMType(const WCHAR drive, std::list<CStringW>& files)
 				}
 			}
 
-			CloseHandle(hDrive);
+			::CloseHandle(hDrive);
 		}
-		if (files.size() > 0) {
+		if (files.size() > 0U) {
 			return CDROM_Audio;
 		}
 
@@ -665,31 +654,24 @@ cdrom_t GetCDROMType(const WCHAR drive, std::list<CStringW>& files)
 // CMPCGradient
 //
 
-UINT CMPCGradient::Size()
-{
-	return m_size;
-}
-
-void CMPCGradient::Clear()
-{
+void CMPCGradient::Clear() {
 	m_pData.reset();
 	m_size = 0;
 	m_width = 0;
 	m_height = 0;
 }
 
-HRESULT CMPCGradient::Create(IWICBitmapSource* pBitmapSource)
-{
+[[nodiscard]] HRESULT CMPCGradient::Create(IWICBitmapSource* const pBitmapSource) {
 	if (!pBitmapSource) {
 		return E_POINTER;
 	}
 
 	WICPixelFormatGUID pixelFormat;
 
-	HRESULT hr = pBitmapSource->GetPixelFormat(&pixelFormat);
+	HRESULT hr{ static_cast<HRESULT>(pBitmapSource->GetPixelFormat(&pixelFormat)) };
 
 	if (SUCCEEDED(hr)) {
-		if (pixelFormat != GUID_WICPixelFormat32bppBGRA && pixelFormat != GUID_WICPixelFormat32bppPBGRA) {
+		if ((pixelFormat != GUID_WICPixelFormat32bppBGRA) && (pixelFormat != GUID_WICPixelFormat32bppPBGRA)) {
 			return E_INVALIDARG;
 		}
 		hr = pBitmapSource->GetSize(&m_width, &m_height);
@@ -713,32 +695,32 @@ HRESULT CMPCGradient::Create(IWICBitmapSource* pBitmapSource)
 	return hr;
 }
 
-bool CMPCGradient::Paint(CDC* dc, CRect r, int ptop, int br/* = -1*/, int rc/* = -1*/, int gc/* = -1*/, int bc/* = -1*/)
+bool CMPCGradient::Paint(CDC* const dc, const CRect r, const int ptop, [[maybe_unused]] const int br/* = -1*/, [[maybe_unused]] const int rc/* = -1*/, [[maybe_unused]] const int gc/* = -1*/, [[maybe_unused]] const int bc/* = -1*/)
 {
 	if (m_size) {
-		BYTE* pData = m_pData.get();
+		BYTE* const pData{ m_pData.get() };
 
 		// code from removed CMPCPngImage::PaintExternalGradient
-		GRADIENT_RECT gr = {0, 1};
+		GRADIENT_RECT gr {0, 1};
 
-		int bt = 4, st = 2, pa = 255 * 256;
-		int sp = bt * ptop, hs = bt * st;
+		const int bt{ 4 }, st{ 2 }, pa{ 255 * 256 };
+		const int sp{ bt * ptop }, hs{ bt * st };
 
 		if (m_width > m_height) {
-			for (int k = sp, t = 0; t < r.right; k += hs, t += st) {
-				TRIVERTEX tv[2] = {
+			for (int k{ sp }, t{ 0 }; t < r.right; k += hs, t += st) {
+				std::array<TRIVERTEX, 2U> tv{{
 					{t, 0, pData[k + 2] * 256, pData[k + 1] * 256, pData[k] * 256, pa},
 					{t + st, 1, pData[k + hs + 2] * 256, pData[k + hs + 1] * 256, pData[k + hs] * 256, pa},
-				};
-				dc->GradientFill(tv, 2, &gr, 1, GRADIENT_FILL_RECT_H);
+				}};
+				dc->GradientFill(tv.data(), 2, &gr, 1, GRADIENT_FILL_RECT_H);
 			}
 		} else {
-			for (int k = sp, t = 0; t < r.bottom; k += hs, t += st) {
-				TRIVERTEX tv[2] = {
+			for (int k{ sp }, t{ 0 }; t < r.bottom; k += hs, t += st) {
+				std::array<TRIVERTEX, 2U> tv{{
 					{r.left, t, pData[k + 2] * 256, pData[k + 1] * 256, pData[k] * 256, pa},
 					{r.right, t + st, pData[k + hs + 2] * 256, pData[k + hs + 1] * 256, pData[k + hs] * 256, pa},
-				};
-				dc->GradientFill(tv, 2, &gr, 1, GRADIENT_FILL_RECT_V);
+				}};
+				dc->GradientFill(tv.data(), 2, &gr, 1, GRADIENT_FILL_RECT_V);
 			}
 		}
 

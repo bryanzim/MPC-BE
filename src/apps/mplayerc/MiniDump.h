@@ -23,14 +23,14 @@
 class CMiniDump
 {
 public:
-	CMiniDump();
+	explicit CMiniDump();
 
-	static void SetState(bool bState) {
+	static void SetState(const bool bState) {
 		m_bMiniDumpEnabled = bState;
 	}
 
 private :
-	static inline bool m_bMiniDumpEnabled = true;
+	static inline bool m_bMiniDumpEnabled{ true };
 
-	static LONG WINAPI UnhandledExceptionFilter(_EXCEPTION_POINTERS *lpTopLevelExceptionFilter);
+	static LONG WINAPI UnhandledExceptionFilter(_EXCEPTION_POINTERS * const lpTopLevelExceptionFilter);
 };

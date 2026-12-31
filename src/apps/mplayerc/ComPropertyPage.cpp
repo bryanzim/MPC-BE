@@ -27,8 +27,8 @@
 // CComPropertyPage dialog
 
 IMPLEMENT_DYNAMIC(CComPropertyPage, CPropertyPage)
-CComPropertyPage::CComPropertyPage(IPropertyPage* pPage)
-	: CPropertyPage(CComPropertyPage::IDD), m_pPage(pPage)
+CComPropertyPage::CComPropertyPage(IPropertyPage* const pPage)
+	: CPropertyPage{CComPropertyPage::IDD}, m_pPage{pPage}
 {
 	PROPPAGEINFO ppi;
 	m_pPage->GetPageInfo(&ppi);
@@ -40,19 +40,17 @@ CComPropertyPage::~CComPropertyPage()
 {
 }
 
-void CComPropertyPage::DoDataExchange(CDataExchange* pDX)
-{
+void CComPropertyPage::DoDataExchange(CDataExchange* const pDX){
 	CPropertyPage::DoDataExchange(pDX);
 }
 
-BOOL CComPropertyPage::OnInitDialog()
-{
+[[nodiscard]] BOOL CComPropertyPage::OnInitDialog() {
 	CPropertyPage::OnInitDialog();
 
 	CRect r;
 	PROPPAGEINFO ppi;
 	m_pPage->GetPageInfo(&ppi);
-	r = CRect(POINT{0,0}, ppi.size);
+	r = CRect{POINT{0,0}, ppi.size};
 	m_pPage->Activate(m_hWnd, r, FALSE);
 	m_pPage->Show(SW_SHOW);
 
@@ -60,28 +58,26 @@ BOOL CComPropertyPage::OnInitDialog()
 	// EXCEPTION: OCX Property Pages should return FALSE
 }
 
-void CComPropertyPage::OnDestroy()
-{
+
+void CComPropertyPage::OnDestroy() {
 	CPropertyPage::OnDestroy();
 	m_pPage->Deactivate();
 }
 
-BOOL CComPropertyPage::OnSetActive()
-{
+[[nodiscard]] BOOL CComPropertyPage::OnSetActive() {
 	SetModified(S_OK == m_pPage->IsPageDirty());
 
-	CWnd* pParent = GetParent();
+	CWnd* const pParent{ GetParent() };
 
 	if (pParent->IsKindOf(RUNTIME_CLASS(CComPropertySheet))) {
-		CComPropertySheet* pSheet = static_cast<CComPropertySheet*>(pParent);
+		CComPropertySheet* const pSheet{ static_cast<CComPropertySheet*>(pParent) };
 		pSheet->OnActivated(this);
 	}
 
 	return CPropertyPage::OnSetActive();
 }
 
-BOOL CComPropertyPage::OnKillActive()
-{
+[[nodiscard]] BOOL CComPropertyPage::OnKillActive() {
 	SetModified(FALSE);
 	return CPropertyPage::OnKillActive();
 }
@@ -92,8 +88,7 @@ END_MESSAGE_MAP()
 
 // CComPropertyPage message handlers
 
-void CComPropertyPage::OnOK()
-{
+void CComPropertyPage::OnOK() {
 	if (S_OK == m_pPage->IsPageDirty()) {
 		m_pPage->Apply();
 	}

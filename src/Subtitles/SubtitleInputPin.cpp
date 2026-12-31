@@ -20,6 +20,9 @@
  */
 
 #include "stdafx.h"
+#include <cstring>
+#include <cstddef>
+
 #include "SubtitleInputPin.h"
 #include "VobSubFile.h"
 #include "RTS.h"
@@ -48,20 +51,19 @@
 // (BYTE*)
 #define __GAB1_RAWTEXTSUBTITLE__ 4
 
-static const bool IsHdmvSub(const CMediaType* pmt)
-{
-	return (pmt->subtype == MEDIASUBTYPE_DVB_SUBTITLES
-			|| (pmt->majortype == MEDIATYPE_Subtitle && pmt->subtype == MEDIASUBTYPE_HDMVSUB)
-			|| (pmt->subtype == MEDIASUBTYPE_NULL && pmt->formattype == FORMAT_SubtitleInfo)) // Workaround : support for Haali PGS
+[[nodiscard]] static const bool IsHdmvSub(const CMediaType* const pmt) {
+	return ((pmt->subtype == MEDIASUBTYPE_DVB_SUBTITLES)
+			|| ((pmt->majortype == MEDIATYPE_Subtitle) && (pmt->subtype == MEDIASUBTYPE_HDMVSUB))
+			|| ((pmt->subtype == MEDIASUBTYPE_NULL) && (pmt->formattype == FORMAT_SubtitleInfo))) // Workaround : support for Haali PGS
 			? true
 			: false;
 }
 
-CSubtitleInputPin::CSubtitleInputPin(CBaseFilter* pFilter, CCritSec* pLock, CCritSec* pSubLock, HRESULT* phr)
-	: CBaseInputPin(L"CSubtitleInputPin", pFilter, pLock, phr, L"Input")
-	, m_pSubLock(pSubLock)
-	, m_bExitDecodingThread(false)
-	, m_bStopDecoding(false)
+CSubtitleInputPin::CSubtitleInputPin(CBaseFilter* const pFilter, CCritSec* const pLock, CCritSec* const pSubLock, HRESULT* const phr)
+	: CBaseInputPin{L"CSubtitleInputPin", pFilter, pLock, phr, L"Input"}
+	, m_pSubLock{pSubLock}
+	, m_bExitDecodingThread{false}
+	, m_bStopDecoding{false}
 {
 	m_bCanReconnectWhenActive = true;
 	m_decodeThread = std::thread([this]() {
@@ -78,61 +80,59 @@ CSubtitleInputPin::~CSubtitleInputPin()
 	}
 }
 
-HRESULT CSubtitleInputPin::CheckMediaType(const CMediaType* pmt)
-{
-	return pmt->majortype == MEDIATYPE_Text && (pmt->subtype == MEDIASUBTYPE_NULL || pmt->subtype == FOURCCMap((DWORD)0))
-			|| pmt->majortype == MEDIATYPE_Subtitle &&
-				(pmt->subtype == MEDIASUBTYPE_UTF8
-				|| pmt->subtype == MEDIASUBTYPE_SSA
-				|| pmt->subtype == MEDIASUBTYPE_ASS
-				|| pmt->subtype == MEDIASUBTYPE_ASS2
-				|| pmt->subtype == MEDIASUBTYPE_WEBVTT
-				|| pmt->subtype == MEDIASUBTYPE_VOBSUB)
-			|| pmt->majortype == MEDIATYPE_Video && (pmt->subtype == MEDIASUBTYPE_DVD_SUBPICTURE || pmt->subtype == MEDIASUBTYPE_XSUB)
+[[nodiscard]] HRESULT CSubtitleInputPin::CheckMediaType(const CMediaType* const pmt){
+	return ((pmt->majortype == MEDIATYPE_Text) && ((pmt->subtype == MEDIASUBTYPE_NULL) || (pmt->subtype == FOURCCMap(static_cast<DWORD>(0)))))
+			|| ((pmt->majortype == MEDIATYPE_Subtitle) &&
+				((pmt->subtype == MEDIASUBTYPE_UTF8)
+				|| (pmt->subtype == MEDIASUBTYPE_SSA)
+				|| (pmt->subtype == MEDIASUBTYPE_ASS)
+				|| (pmt->subtype == MEDIASUBTYPE_ASS2)
+				|| (pmt->subtype == MEDIASUBTYPE_WEBVTT)
+				|| (pmt->subtype == MEDIASUBTYPE_VOBSUB)))
+			|| ((pmt->majortype == MEDIATYPE_Video) && ((pmt->subtype == MEDIASUBTYPE_DVD_SUBPICTURE) || (pmt->subtype == MEDIASUBTYPE_XSUB)))
 			|| IsHdmvSub(pmt)
 			? S_OK
 			: E_FAIL;
 }
 
-HRESULT CSubtitleInputPin::CompleteConnect(IPin* pReceivePin)
-{
+[[nodiscard]] HRESULT CSubtitleInputPin::CompleteConnect(IPin* const pReceivePin){
 	InvalidateSamples();
 
 	if (m_mt.majortype == MEDIATYPE_Text) {
 		if (!(m_pSubStream = DNew CRenderedTextSubtitle(m_pSubLock))) {
 			return E_FAIL;
 		}
-		CRenderedTextSubtitle* pRTS = (CRenderedTextSubtitle*)m_pSubStream.p;
+		CRenderedTextSubtitle* const pRTS{ reinterpret_cast<CRenderedTextSubtitle*>(const_cast<void*>(static_cast<const void*>(m_pSubStream.p))) };
 		pRTS->SetName(CString(GetPinName(pReceivePin)) + L" (embeded)");
 		pRTS->m_dstScreenSize = DEFSCREENSIZE;
 		pRTS->CreateDefaultStyle(DEFAULT_CHARSET);
 	} else if (IsHdmvSub(&m_mt)
-			|| m_mt.majortype == MEDIATYPE_Subtitle
-			|| (m_mt.majortype == MEDIATYPE_Video && (m_mt.subtype == MEDIASUBTYPE_DVD_SUBPICTURE || m_mt.subtype == MEDIASUBTYPE_XSUB))) {
+			|| (m_mt.majortype == MEDIATYPE_Subtitle)
+			|| ((m_mt.majortype == MEDIATYPE_Video) && ((m_mt.subtype == MEDIASUBTYPE_DVD_SUBPICTURE) || (m_mt.subtype == MEDIASUBTYPE_XSUB)))) {
 
-		SUBTITLEINFO* psi = (SUBTITLEINFO*)m_mt.pbFormat;
-		DWORD         dwOffset = 0;
+		SUBTITLEINFO* const psi{ reinterpret_cast<SUBTITLEINFO*>(const_cast<void*>(static_cast<const void*>(m_mt.pbFormat))) };
+		DWORD         dwOffset{ 0U };
 		CString       name;
-		LCID          lcid = 0;
+		LCID          lcid{ 0 };
 
 		if (m_mt.subtype == MEDIASUBTYPE_XSUB) {
 			name = CString(GetPinName(pReceivePin));
 		} else {
-			if (psi != NULL) {
+			if (psi != nullptr) {
 				dwOffset = psi->dwOffset;
 
 				name = ISO6392ToLanguage(psi->IsoLang);
-				CStringW lng(psi->IsoLang);
+				const CStringW lng{psi->IsoLang};
 				if (lng.CompareNoCase(name.Left(lng.GetLength())) != 0) {
 					name.AppendFormat(L" (%s)", lng);
 				}
 				lcid = ISO6392ToLcid(psi->IsoLang);
 
-				CString trackName(psi->TrackName);
+				CString trackName{psi->TrackName};
 				trackName.Trim();
 				if (!trackName.IsEmpty()) {
 					if (!name.IsEmpty()) {
-						if (trackName[0] != L'(' && trackName[0] != L'[') {
+						if ((trackName[0] != L'(') && (trackName[0] != L'[')) {
 							name += L",";
 						}
 						name += L" ";
@@ -145,27 +145,27 @@ HRESULT CSubtitleInputPin::CompleteConnect(IPin* pReceivePin)
 			}
 		}
 
-		if (m_mt.subtype == MEDIASUBTYPE_UTF8
+		if (((m_mt.subtype == MEDIASUBTYPE_UTF8))
 				/*|| m_mt.subtype == MEDIASUBTYPE_USF*/
-				|| m_mt.subtype == MEDIASUBTYPE_SSA
-				|| m_mt.subtype == MEDIASUBTYPE_ASS
-				|| m_mt.subtype == MEDIASUBTYPE_ASS2
-				|| m_mt.subtype == MEDIASUBTYPE_WEBVTT) {
+				|| (m_mt.subtype == MEDIASUBTYPE_SSA)
+				|| (m_mt.subtype == MEDIASUBTYPE_ASS)
+				|| (m_mt.subtype == MEDIASUBTYPE_ASS2)
+				|| (m_mt.subtype == MEDIASUBTYPE_WEBVTT)) {
 			if (!(m_pSubStream = DNew CRenderedTextSubtitle(m_pSubLock))) {
 				return E_FAIL;
 			}
-			CRenderedTextSubtitle* pRTS = (CRenderedTextSubtitle*)m_pSubStream.p;
+			CRenderedTextSubtitle* const pRTS{ reinterpret_cast<CRenderedTextSubtitle*>(const_cast<void*>(static_cast<const void*>(m_pSubStream.p))) };
 			pRTS->SetSubtitleTypeFromGUID(m_mt.subtype);
 			pRTS->SetName(name);
 			pRTS->m_lcid = lcid;
 			pRTS->m_dstScreenSize = DEFSCREENSIZE;
 			pRTS->CreateDefaultStyle(DEFAULT_CHARSET);
 
-			if (dwOffset > 0 && m_mt.cbFormat != dwOffset) {
-				CMediaType mt = m_mt;
-				if (mt.pbFormat[dwOffset+0] != 0xef
-						&& mt.pbFormat[dwOffset+1] != 0xbb
-						&& mt.pbFormat[dwOffset+2] != 0xfb) {
+			if ((dwOffset > 0) && (m_mt.cbFormat != dwOffset)) {
+				CMediaType mt{ m_mt };
+				if ((mt.pbFormat[dwOffset+0] != 0xef)
+						&& (mt.pbFormat[dwOffset+1] != 0xbb)
+						&& (mt.pbFormat[dwOffset+2] != 0xfb)) {
 					dwOffset -= 3;
 					mt.pbFormat[dwOffset+0] = 0xef;
 					mt.pbFormat[dwOffset+1] = 0xbb;
@@ -178,7 +178,7 @@ HRESULT CSubtitleInputPin::CompleteConnect(IPin* pReceivePin)
 			if (!(m_pSubStream = DNew CVobSubStream(m_pSubLock))) {
 				return E_FAIL;
 			}
-			CVobSubStream* pVSS = (CVobSubStream*)m_pSubStream.p;
+			CVobSubStream* const pVSS{ reinterpret_cast<CVobSubStream*>(const_cast<void*>(static_cast<const void*>(m_pSubStream.p))) };
 			pVSS->Open(name, m_mt.pbFormat + dwOffset, m_mt.cbFormat - dwOffset);
 		} else if (IsHdmvSub(&m_mt)) {
 			if (!(m_pSubStream = DNew CRenderedHdmvSubtitle(m_pSubLock, (m_mt.subtype == MEDIASUBTYPE_DVB_SUBTITLES) ? ST_DVB : ST_HDMV, name, lcid))) {
@@ -188,22 +188,22 @@ HRESULT CSubtitleInputPin::CompleteConnect(IPin* pReceivePin)
 			if (!(m_pSubStream = DNew CVobSubStream(m_pSubLock))) {
 				return E_FAIL;
 			}
-			CVobSubStream* pVSS = (CVobSubStream*)m_pSubStream.p;
+			CVobSubStream* const pVSS{ reinterpret_cast<CVobSubStream*>(const_cast<void*>(static_cast<const void*>(m_pSubStream.p))) };
 
-			int x, y, arx, ary;
+			int x, y;
+			[[maybe_unused]] int arx{ 0 };
+			[[maybe_unused]] int ary{ 0 };
 			ExtractDim(&m_mt, x, y, arx, ary);
-			UNREFERENCED_PARAMETER(arx);
-			UNREFERENCED_PARAMETER(ary);
 
-			CStringA hdr = VobSubDefHeader(x ? x : 720, y ? y : 576);
-			pVSS->Open(name, (BYTE*)(LPCSTR)hdr, hdr.GetLength());
+			const CStringA hdr{ VobSubDefHeader(x ? x : 720, y ? y : 576) };
+			pVSS->Open(name, reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(static_cast<LPCSTR>(hdr)))), hdr.GetLength());
 		} else if (m_mt.subtype == MEDIASUBTYPE_XSUB) {
 			int x, y, arx, ary;
 			ExtractDim(&m_mt, x, y, arx, ary);
 			if (!x || !y) {
 				return E_FAIL;
 			}
-			SIZE size = {x, y};
+			SIZE size {x, y};
 
 			if (!(m_pSubStream = DNew CXSUBSubtitle(m_pSubLock, name, lcid, size))) {
 				return E_FAIL;
@@ -216,67 +216,64 @@ HRESULT CSubtitleInputPin::CompleteConnect(IPin* pReceivePin)
 	return __super::CompleteConnect(pReceivePin);
 }
 
-HRESULT CSubtitleInputPin::BreakConnect()
-{
+[[nodiscard]] HRESULT CSubtitleInputPin::BreakConnect() {
 	InvalidateSamples();
 
 	RemoveSubStream(m_pSubStream);
-	m_pSubStream = NULL;
+	m_pSubStream = nullptr;
 
 	ASSERT(IsStopped());
 
 	return __super::BreakConnect();
 }
 
-STDMETHODIMP CSubtitleInputPin::ReceiveConnection(IPin* pConnector, const AM_MEDIA_TYPE* pmt)
-{
+[[nodiscard]] STDMETHODIMP CSubtitleInputPin::ReceiveConnection(IPin* const pConnector, const AM_MEDIA_TYPE* const pmt){
 	if (m_Connected) {
 		InvalidateSamples();
 
 		RemoveSubStream(m_pSubStream);
-		m_pSubStream = NULL;
+		m_pSubStream = nullptr;
 
 		m_Connected->Release();
-		m_Connected = NULL;
+		m_Connected = nullptr;
 	}
 
 	return __super::ReceiveConnection(pConnector, pmt);
 }
 
-STDMETHODIMP CSubtitleInputPin::NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate)
-{
+[[nodiscard]] STDMETHODIMP CSubtitleInputPin::NewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate) {
 	CAutoLock cAutoLock(&m_csReceive);
 
 	InvalidateSamples();
 
-	if (m_mt.majortype == MEDIATYPE_Text
-			|| (m_mt.majortype == MEDIATYPE_Subtitle
-			&& (m_mt.subtype == MEDIASUBTYPE_UTF8
+	if ((m_mt.majortype == MEDIATYPE_Text)
+			|| ((m_mt.majortype == MEDIATYPE_Subtitle)
+			&& ((m_mt.subtype == MEDIASUBTYPE_UTF8)
 				/*|| m_mt.subtype == MEDIASUBTYPE_USF*/
-				|| m_mt.subtype == MEDIASUBTYPE_SSA
-				|| m_mt.subtype == MEDIASUBTYPE_ASS
-				|| m_mt.subtype == MEDIASUBTYPE_ASS2
-				|| m_mt.subtype == MEDIASUBTYPE_WEBVTT))) {
+				|| (m_mt.subtype == MEDIASUBTYPE_SSA)
+				|| (m_mt.subtype == MEDIASUBTYPE_ASS)
+				|| (m_mt.subtype == MEDIASUBTYPE_ASS2)
+				|| (m_mt.subtype == MEDIASUBTYPE_WEBVTT)))) {
 		CAutoLock cAutoLock2(m_pSubLock);
-		CRenderedTextSubtitle* pRTS = (CRenderedTextSubtitle*)m_pSubStream.p;
-		if (pRTS->m_webvtt_allow_clear || pRTS->m_subtitleType != Subtitle::VTT) {
+		CRenderedTextSubtitle* const pRTS{ reinterpret_cast<CRenderedTextSubtitle*>(const_cast<void*>(static_cast<const void*>(m_pSubStream.p))) };
+		if ((pRTS->m_webvtt_allow_clear) || (pRTS->m_subtitleType != Subtitle::VTT)) {
 			pRTS->RemoveAll();
 			pRTS->CreateSegments();
 		}
 		// WebVTT can be read as one big blob of data during pin connection, instead of as samples during playback.
 		// This depends on how it is being demuxed. So clear only if we previously got data through samples.
-	} else if ((m_mt.majortype == MEDIATYPE_Subtitle && m_mt.subtype == MEDIASUBTYPE_VOBSUB)
-				|| (m_mt.majortype == MEDIATYPE_Video && m_mt.subtype == MEDIASUBTYPE_DVD_SUBPICTURE)) {
+	} else if (((m_mt.majortype == MEDIATYPE_Subtitle) && (m_mt.subtype == MEDIASUBTYPE_VOBSUB))
+				|| ((m_mt.majortype == MEDIATYPE_Video) && (m_mt.subtype == MEDIASUBTYPE_DVD_SUBPICTURE))) {
 		CAutoLock cAutoLock2(m_pSubLock);
-		CVobSubStream* pVSS = (CVobSubStream*)m_pSubStream.p;
+		CVobSubStream* const pVSS{ reinterpret_cast<CVobSubStream*>(const_cast<void*>(static_cast<const void*>(m_pSubStream.p))) };
 		pVSS->RemoveAll();
 	} else if (IsHdmvSub(&m_mt)) {
 		CAutoLock cAutoLock2(m_pSubLock);
-		CRenderedHdmvSubtitle* pHdmvSubtitle = (CRenderedHdmvSubtitle*)m_pSubStream.p;
+		CRenderedHdmvSubtitle* const pHdmvSubtitle{ reinterpret_cast<CRenderedHdmvSubtitle*>(const_cast<void*>(static_cast<const void*>(m_pSubStream.p))) };
 		pHdmvSubtitle->NewSegment(tStart, tStop, dRate);
 	} else if (m_mt.subtype == MEDIASUBTYPE_XSUB) {
 		CAutoLock cAutoLock2(m_pSubLock);
-		CXSUBSubtitle* pXSUBSubtitle = (CXSUBSubtitle*)m_pSubStream.p;
+		CXSUBSubtitle* const pXSUBSubtitle{ reinterpret_cast<CXSUBSubtitle*>(const_cast<void*>(static_cast<const void*>(m_pSubStream.p))) };
 		pXSUBSubtitle->NewSegment(tStart, tStop, dRate);
 	}
 
@@ -285,9 +282,8 @@ STDMETHODIMP CSubtitleInputPin::NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME
 	return __super::NewSegment(tStart, tStop, dRate);
 }
 
-STDMETHODIMP CSubtitleInputPin::EndOfStream()
-{
-	HRESULT hr = __super::EndOfStream();
+[[nodiscard]] STDMETHODIMP CSubtitleInputPin::EndOfStream() {
+	const HRESULT hr{ static_cast<HRESULT>(__super::EndOfStream()) };
 
 	if (SUCCEEDED(hr)) {
 		std::unique_lock<std::mutex> lock(m_mutexQueue);
@@ -299,9 +295,8 @@ STDMETHODIMP CSubtitleInputPin::EndOfStream()
 	return hr;
 }
 
-STDMETHODIMP CSubtitleInputPin::Receive(IMediaSample* pSample)
-{
-	HRESULT hr = __super::Receive(pSample);
+[[nodiscard]] STDMETHODIMP CSubtitleInputPin::Receive(IMediaSample* const pSample){
+	HRESULT hr{ static_cast<HRESULT>(__super::Receive(pSample)) };
 	if (FAILED(hr)) {
 		return hr;
 	}
@@ -328,19 +323,19 @@ STDMETHODIMP CSubtitleInputPin::Receive(IMediaSample* pSample)
 			return hr;
 	}
 
-	if ((tStart == INVALID_TIME || tStop == INVALID_TIME) && !IsHdmvSub(&m_mt)) {
+	if (((tStart == INVALID_TIME) || (tStop == INVALID_TIME)) && !IsHdmvSub(&m_mt)) {
 		ASSERT(FALSE);
 	} else {
-		BYTE* pData = NULL;
+		BYTE* pData{ nullptr };
 		hr = pSample->GetPointer(&pData);
-		long len = pSample->GetActualDataLength();
-		if (FAILED(hr) || pData == NULL || len <= 0) {
+		const long len{ static_cast<long>(pSample->GetActualDataLength()) };
+		if (FAILED(hr) || (pData == nullptr) || (len <= 0)) {
 			return hr;
 		}
 
 		{
 			std::unique_lock<std::mutex> lock(m_mutexQueue);
-			m_sampleQueue.emplace_back(DNew SubtitleSample(tStart, tStop, pData, (size_t)len));
+			m_sampleQueue.emplace_back(DNew SubtitleSample(tStart, tStop, pData, static_cast<std::size_t>(len)));
 			lock.unlock();
 			m_condQueueReady.notify_one();
 		}
@@ -349,41 +344,40 @@ STDMETHODIMP CSubtitleInputPin::Receive(IMediaSample* pSample)
 	return S_OK;
 }
 
-void  CSubtitleInputPin::DecodeSamples()
-{
-	SetThreadName((DWORD)-1, "Subtitle Input Pin Thread");
+void CSubtitleInputPin::DecodeSamples() {
+	SetThreadName(static_cast<DWORD>(-1), "Subtitle Input Pin Thread");
 
 	while(!m_bExitDecodingThread) {
 		std::unique_lock<std::mutex> lock(m_mutexQueue);
 
-		auto needStopProcessing = [this]() {
+		auto needStopProcessing { [this]() {
 			return m_bStopDecoding || m_bExitDecodingThread;
-		};
+		}};
 
-		auto isQueueReady = [&]() {
+		auto isQueueReady { [&]() {
 			return !m_sampleQueue.empty() || needStopProcessing();
-		};
+		}};
 
 		m_condQueueReady.wait(lock, isQueueReady);
 		lock.unlock(); // Release this lock until we can acquire the other one
 
-		REFERENCE_TIME rtInvalidate = -1;
+		REFERENCE_TIME rtInvalidate{ -1 };
 
 		if (!needStopProcessing()) {
 			CAutoLock cAutoLock(m_pSubLock);
 			lock.lock(); // Reacquire the lock
 
 			while (!m_sampleQueue.empty() && !needStopProcessing()) {
-				const auto& pSample = m_sampleQueue.front();
+				const auto& pSample{ m_sampleQueue.front() };
 
 				if (pSample) {
-					const REFERENCE_TIME rtSampleInvalidate = DecodeSample(pSample);
-					if (rtSampleInvalidate >= 0 && (rtSampleInvalidate < rtInvalidate || rtInvalidate < 0)) {
+					const REFERENCE_TIME rtSampleInvalidate{ DecodeSample(pSample) };
+					if ((rtSampleInvalidate >= 0) && ((rtSampleInvalidate < rtInvalidate) || (rtInvalidate < 0))) {
 						rtInvalidate = rtSampleInvalidate;
 					}
 				} else { // marker for end of stream
 					if (IsHdmvSub(&m_mt)) {
-						CRenderedHdmvSubtitle* pHdmvSubtitle = (CRenderedHdmvSubtitle*)m_pSubStream.p;
+						CRenderedHdmvSubtitle* const pHdmvSubtitle{ reinterpret_cast<CRenderedHdmvSubtitle*>(const_cast<void*>(static_cast<const void*>(m_pSubStream.p))) };
 						pHdmvSubtitle->EndOfStream();
 					}
 				}
@@ -404,134 +398,134 @@ void  CSubtitleInputPin::DecodeSamples()
 
 REFERENCE_TIME CSubtitleInputPin::DecodeSample(const std::unique_ptr<SubtitleSample>& pSample)
 {
-	bool bInvalidate = false;
+	bool bInvalidate{ false };
 
-	BYTE* pData = pSample->data.data();
-	const size_t nLen = pSample->data.size();
-	const REFERENCE_TIME tStart = pSample->rtStart;
-	const REFERENCE_TIME tStop = pSample->rtStop;
+	BYTE* pData{ pSample->data.data() };
+	const std::size_t nLen{ static_cast<std::size_t>(pSample->data.size()) };
+	const REFERENCE_TIME tStart{ pSample->rtStart };
+	const REFERENCE_TIME tStop{ pSample->rtStop };
 
 	if (m_mt.majortype == MEDIATYPE_Text) {
 		CAutoLock cAutoLock(m_pSubLock);
-		CRenderedTextSubtitle* pRTS = (CRenderedTextSubtitle*)m_pSubStream.p;
+		CRenderedTextSubtitle* const pRTS{ reinterpret_cast<CRenderedTextSubtitle*>(const_cast<void*>(static_cast<const void*>(m_pSubStream.p))) };
 
-		if (!strncmp((char*)pData, __GAB1__, strlen(__GAB1__))) {
-			char* ptr = (char*)&pData[strlen(__GAB1__)+1];
-			char* end = (char*)&pData[nLen];
+		if (!std::strncmp(reinterpret_cast<char*>(const_cast<void*>(static_cast<const void*>(pData))), __GAB1__, std::strlen(__GAB1__))) {
+			char* ptr{ reinterpret_cast<char*>(const_cast<void*>(static_cast<const void*>(&pData[std::strlen(__GAB1__)+1]))) };
+			char* const end{ reinterpret_cast<char*>(const_cast<void*>(static_cast<const void*>(&pData[nLen]))) };
 
 			while (ptr < end) {
-				WORD tag = *((WORD*)(ptr));
+				const WORD tag{ static_cast<WORD>(*(reinterpret_cast<WORD*>(const_cast<void*>(static_cast<const void*>((ptr)))))) };
 				ptr += 2;
-				WORD size = *((WORD*)(ptr));
+				const WORD size{ static_cast<WORD>(*(reinterpret_cast<WORD*>(const_cast<void*>(static_cast<const void*>((ptr)))))) };
 				ptr += 2;
 
 				if (tag == __GAB1_LANGUAGE__) {
 					pRTS->m_name = ptr;
 				} else if (tag == __GAB1_ENTRY__) {
-					CStringW wstr = ConvertToWStr(ptr+8, CP_ACP); // TODO: code page?
-					pRTS->Add(wstr, *(int*)ptr, *(int*)(ptr+4));
+					const CStringW wstr{ ConvertToWStr(ptr+8, CP_ACP) }; // TODO: code page?
+					pRTS->Add(wstr, *reinterpret_cast<int*>(const_cast<void*>(static_cast<const void*>(ptr))), *reinterpret_cast<int*>(const_cast<void*>(static_cast<const void*>((ptr+4)))));
 					bInvalidate = true;
 				} else if (tag == __GAB1_LANGUAGE_UNICODE__) {
-					pRTS->m_name = (WCHAR*)ptr;
+					pRTS->m_name = reinterpret_cast<WCHAR*>(const_cast<void*>(static_cast<const void*>(ptr)));
 				} else if (tag == __GAB1_ENTRY_UNICODE__) {
-					pRTS->Add((WCHAR*)(ptr+8), *(int*)ptr, *(int*)(ptr+4));
+					pRTS->Add(reinterpret_cast<WCHAR*>(const_cast<void*>(static_cast<const void*>((ptr+8)))), *reinterpret_cast<int*>(const_cast<void*>(static_cast<const void*>(ptr))), *reinterpret_cast<int*>(const_cast<void*>(static_cast<const void*>((ptr+4)))));
 					bInvalidate = true;
 				}
 
 				ptr += size;
 			}
-		} else if (!strncmp((char*)pData, __GAB2__, strlen(__GAB2__))) {
-			char* ptr = (char*)&pData[strlen(__GAB2__)+1];
-			char* end = (char*)&pData[nLen];
+		} else if (!std::strncmp(reinterpret_cast<char*>(const_cast<void*>(static_cast<const void*>(pData))), __GAB2__, std::strlen(__GAB2__))) {
+			char* ptr{ reinterpret_cast<char*>(const_cast<void*>(static_cast<const void*>(&pData[std::strlen(__GAB2__)+1]))) };
+			char* const end{ reinterpret_cast<char*>(const_cast<void*>(static_cast<const void*>(&pData[nLen]))) };
 
 			while (ptr < end) {
-				WORD tag = *((WORD*)(ptr));
+				const WORD tag{ static_cast<WORD>(*(reinterpret_cast<WORD*>(const_cast<void*>(static_cast<const void*>((ptr)))))) };
 				ptr += 2;
-				DWORD size = *((DWORD*)(ptr));
+				const DWORD size{ static_cast<DWORD>(*(reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>((ptr)))))) };
 				ptr += 4;
 
 				if (tag == __GAB1_LANGUAGE_UNICODE__) {
-					pRTS->m_name = (WCHAR*)ptr;
+					pRTS->m_name = reinterpret_cast<WCHAR*>(const_cast<void*>(static_cast<const void*>(ptr)));
 				} else if (tag == __GAB1_RAWTEXTSUBTITLE__) {
-					pRTS->Open((BYTE*)ptr, size, CP_ACP, pRTS->m_name);
+					pRTS->Open(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(ptr))), size, CP_ACP, pRTS->m_name);
 					bInvalidate = true;
 				}
 
 				ptr += size;
 			}
-		} else if (pData != 0 && nLen > 1 && *pData != 0) {
-			CStringA str((char*)pData, nLen);
+		} else if ((pData != 0) && (nLen > 1) && (*pData != 0)) {
+			CStringA str(reinterpret_cast<char*>(const_cast<void*>(static_cast<const void*>(pData))), nLen);
 
 			str.Replace("\r\n", "\n");
 			str.Trim();
 
 			if (!str.IsEmpty()) {
-				CStringW wstr = ConvertToWStr(str, CP_ACP); // TODO: code page?
-				pRTS->Add(wstr, (int)(tStart / 10000), (int)(tStop / 10000));
+				const CStringW wstr{ ConvertToWStr(str, CP_ACP) }; // TODO: code page?
+				pRTS->Add(wstr, static_cast<int>((tStart / 10000)), static_cast<int>((tStop / 10000)));
 				bInvalidate = true;
 			}
 		}
 	} else if (IsHdmvSub(&m_mt)
-			|| m_mt.majortype == MEDIATYPE_Subtitle
-			|| (m_mt.majortype == MEDIATYPE_Video && (m_mt.subtype == MEDIASUBTYPE_DVD_SUBPICTURE || m_mt.subtype == MEDIASUBTYPE_XSUB))) {
+			|| (m_mt.majortype == MEDIATYPE_Subtitle)
+			|| ((m_mt.majortype == MEDIATYPE_Video) && ((m_mt.subtype == MEDIASUBTYPE_DVD_SUBPICTURE) || (m_mt.subtype == MEDIASUBTYPE_XSUB)))) {
 
 		CAutoLock cAutoLock(m_pSubLock);
 
-		if (m_mt.subtype == MEDIASUBTYPE_UTF8 || m_mt.subtype == MEDIASUBTYPE_WEBVTT) {
-			CRenderedTextSubtitle* pRTS = (CRenderedTextSubtitle*)m_pSubStream.p;
+		if ((m_mt.subtype == MEDIASUBTYPE_UTF8) || (m_mt.subtype == MEDIASUBTYPE_WEBVTT)) {
+			CRenderedTextSubtitle* const pRTS{ reinterpret_cast<CRenderedTextSubtitle*>(const_cast<void*>(static_cast<const void*>(m_pSubStream.p))) };
 
-			CStringW str = UTF8ToWStr(CStringA((LPCSTR)pData, nLen));
+			CStringW str{ UTF8ToWStr(CStringA(reinterpret_cast<LPCSTR>(const_cast<void*>(static_cast<const void*>(pData))), nLen)) };
 			FastTrim(str);
 			if (!str.IsEmpty()) {
-				pRTS->Add(str, (int)(tStart / 10000), (int)(tStop / 10000));
+				pRTS->Add(str, static_cast<int>((tStart / 10000)), static_cast<int>((tStop / 10000)));
 				bInvalidate = true;
 				if (pRTS->m_subtitleType == Subtitle::VTT) {
 					pRTS->m_webvtt_allow_clear = true;
 				}
 			}
-		} else if (m_mt.subtype == MEDIASUBTYPE_SSA || m_mt.subtype == MEDIASUBTYPE_ASS || m_mt.subtype == MEDIASUBTYPE_ASS2) {
-			CRenderedTextSubtitle* pRTS = (CRenderedTextSubtitle*)m_pSubStream.p;
+		} else if ((m_mt.subtype == MEDIASUBTYPE_SSA) || (m_mt.subtype == MEDIASUBTYPE_ASS) || (m_mt.subtype == MEDIASUBTYPE_ASS2)) {
+			CRenderedTextSubtitle* const pRTS{ reinterpret_cast<CRenderedTextSubtitle*>(const_cast<void*>(static_cast<const void*>(m_pSubStream.p))) };
 
-			CStringW str = UTF8ToWStr(CStringA((LPCSTR)pData, nLen)).Trim();
+			const CStringW str{ UTF8ToWStr(CStringA(reinterpret_cast<LPCSTR>(const_cast<void*>(static_cast<const void*>(pData))), nLen)).Trim() };
 			if (!str.IsEmpty()) {
 				STSEntry stse;
 
-				int fields = m_mt.subtype == MEDIASUBTYPE_ASS2 ? 10 : 9;
+				const int fields{ static_cast<int>(m_mt.subtype == MEDIASUBTYPE_ASS2 ? 10 : 9) };
 
 				std::list<CStringW> sl;
 				Explode(str, sl, L',', fields);
-				if (sl.size() == (size_t)fields) {
-					auto it = sl.cbegin();
+				if (sl.size() == static_cast<std::size_t>(fields)) {
+					auto it{ sl.cbegin() };
 
-					stse.readorder = wcstol(*it++, NULL, 10);
-					stse.layer = wcstol(*it++, NULL, 10);
+					stse.readorder = std::wcstol(*it++, nullptr, 10);
+					stse.layer = std::wcstol(*it++, nullptr, 10);
 					stse.style = *it++;
 					stse.actor = *it++;
-					stse.marginRect.left = wcstol(*it++, NULL, 10);
-					stse.marginRect.right = wcstol(*it++, NULL, 10);
-					stse.marginRect.top = stse.marginRect.bottom = wcstol(*it++, NULL, 10);
+					stse.marginRect.left = std::wcstol(*it++, nullptr, 10);
+					stse.marginRect.right = std::wcstol(*it++, nullptr, 10);
+					stse.marginRect.top = stse.marginRect.bottom = std::wcstol(*it++, nullptr, 10);
 					if (fields == 10) {
-						stse.marginRect.bottom = wcstol(*it++, NULL, 10);
+						stse.marginRect.bottom = std::wcstol(*it++, nullptr, 10);
 					}
 					stse.effect = *it++;
 					stse.str = *it++;
 				}
 
 				if (!stse.str.IsEmpty()) {
-					pRTS->Add(stse.str, (int)(tStart / 10000), (int)(tStop / 10000),
+					pRTS->Add(stse.str, static_cast<int>((tStart / 10000)), static_cast<int>((tStop / 10000)),
 							  stse.style, stse.actor, stse.effect, stse.marginRect, stse.layer, stse.readorder);
 					bInvalidate = true;
 				}
 			}
-		} else if (m_mt.subtype == MEDIASUBTYPE_VOBSUB
-				   || (m_mt.majortype == MEDIATYPE_Video && m_mt.subtype == MEDIASUBTYPE_DVD_SUBPICTURE)) {
-			CVobSubStream* pVSS = (CVobSubStream*)m_pSubStream.p;
+		} else if ((m_mt.subtype == MEDIASUBTYPE_VOBSUB)
+				   || ((m_mt.majortype == MEDIATYPE_Video) && (m_mt.subtype == MEDIASUBTYPE_DVD_SUBPICTURE))) {
+			CVobSubStream* const pVSS{ reinterpret_cast<CVobSubStream*>(const_cast<void*>(static_cast<const void*>(m_pSubStream.p))) };
 			pVSS->Add(tStart, tStop, pData, nLen);
 		} else if (IsHdmvSub(&m_mt)) {
-			CRenderedHdmvSubtitle* pHdmvSubtitle = (CRenderedHdmvSubtitle*)m_pSubStream.p;
+			CRenderedHdmvSubtitle* const pHdmvSubtitle{ reinterpret_cast<CRenderedHdmvSubtitle*>(const_cast<void*>(static_cast<const void*>(m_pSubStream.p))) };
 			pHdmvSubtitle->ParseSample(pData, nLen, tStart, tStop);
 		} else if (m_mt.subtype == MEDIASUBTYPE_XSUB) {
-			CXSUBSubtitle* pXSUBSubtitle = (CXSUBSubtitle*)m_pSubStream.p;
+			CXSUBSubtitle* const pXSUBSubtitle{ reinterpret_cast<CXSUBSubtitle*>(const_cast<void*>(static_cast<const void*>(m_pSubStream.p))) };
 			pXSUBSubtitle->ParseSample(pData, nLen);
 		}
 	}
@@ -539,8 +533,7 @@ REFERENCE_TIME CSubtitleInputPin::DecodeSample(const std::unique_ptr<SubtitleSam
 	return bInvalidate ? tStart : -1;
 }
 
-void CSubtitleInputPin::InvalidateSamples()
-{
+void CSubtitleInputPin::InvalidateSamples() {
 	m_bStopDecoding = true;
 	{
 		std::lock_guard<std::mutex> lock(m_mutexQueue);

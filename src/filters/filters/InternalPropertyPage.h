@@ -41,14 +41,14 @@ protected:
 	int m_fontheight;
 
 	// border: 0 - static or edit text without edges, 2 - radio bottom, 6 - edit text with edges
-	void CalcTextRect(CRect& rect, long x, long y, long w, long border = 0);
-	void CalcRect(CRect& rect, long x, long y, long w, long h);
-	virtual BOOL OnWndMsg(UINT message, WPARAM wParam, LPARAM lParam, LRESULT* pResult);
+	void CalcTextRect(CRect& rect, const long x, const long y, const long w, const long border = 0);
+	void CalcRect(CRect& rect, const long x, const long y, const long w, const long h);
+	[[nodiscard]] virtual BOOL OnWndMsg(const UINT message, const WPARAM wParam, const LPARAM lParam, LRESULT* const pResult);
 
 public:
-	CInternalPropertyPageWnd();
+	explicit CInternalPropertyPageWnd();
 
-	void SetDirty(bool fDirty = true) {
+	void SetDirty(const bool fDirty = true) {
 		m_fDirty = fDirty;
 		if (m_pPageSite) {
 			if (fDirty) {
@@ -58,15 +58,15 @@ public:
 			}
 		}
 	}
-	bool GetDirty() { return m_fDirty; }
+	[[nodiscard]] constexpr bool GetDirty() const noexcept { return m_fDirty; }
 
-	virtual BOOL Create(IPropertyPageSite* pPageSite, LPCRECT pRect, CWnd* pParentWnd);
+	[[nodiscard]] virtual BOOL Create(IPropertyPageSite* const pPageSite, const LPCRECT pRect, CWnd* const pParentWnd);
 
-	virtual bool OnConnect(const std::list<CComQIPtr<IUnknown, &IID_IUnknown>>& pUnks) { return true; }
+	virtual bool OnConnect([[maybe_unused]] const std::list<CComQIPtr<IUnknown, &IID_IUnknown>>& pUnks) { return true; }
 	virtual void OnDisconnect() {}
-	virtual bool OnActivate() { return true; }
+	[[nodiscard]] virtual bool OnActivate() { return true; }
 	virtual void OnDeactivate() {}
-	virtual bool OnApply() { return true; }
+	[[nodiscard]] virtual bool OnApply() { return true; }
 
 	DECLARE_MESSAGE_MAP()
 };
@@ -81,42 +81,42 @@ class CInternalPropertyPage
 	CInternalPropertyPageWnd* m_pWnd;
 
 protected:
-	virtual CInternalPropertyPageWnd* GetWindow() PURE;
-	virtual LPCWSTR GetWindowTitle() PURE;
-	virtual CSize GetWindowSize() PURE;
+	virtual CInternalPropertyPageWnd* GetWindow() const PURE;
+	virtual LPCWSTR GetWindowTitle() const PURE;
+	virtual CSize GetWindowSize() const PURE;
 
 public:
-	CInternalPropertyPage(LPUNKNOWN lpunk, HRESULT* phr);
+	CInternalPropertyPage(const LPUNKNOWN lpunk, HRESULT* const phr);
 	virtual ~CInternalPropertyPage();
 
 	DECLARE_IUNKNOWN;
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
 	// IPropertyPage
 
-	STDMETHODIMP SetPageSite(IPropertyPageSite* pPageSite);
-	STDMETHODIMP Activate(HWND hwndParent, LPCRECT pRect, BOOL fModal);
-	STDMETHODIMP Deactivate();
-	STDMETHODIMP GetPageInfo(PROPPAGEINFO* pPageInfo);
-	STDMETHODIMP SetObjects(ULONG cObjects, LPUNKNOWN* ppUnk);
-	STDMETHODIMP Show(UINT nCmdShow);
-	STDMETHODIMP Move(LPCRECT prect);
-	STDMETHODIMP IsPageDirty();
-	STDMETHODIMP Apply();
-	STDMETHODIMP Help(LPCWSTR lpszHelpDir);
-	STDMETHODIMP TranslateAccelerator(LPMSG lpMsg);
+	[[nodiscard]] STDMETHODIMP SetPageSite(IPropertyPageSite* const pPageSite);
+	[[nodiscard]] STDMETHODIMP Activate(const HWND hwndParent, const LPCRECT pRect, const BOOL fModal);
+	[[nodiscard]] STDMETHODIMP Deactivate();
+	[[nodiscard]] STDMETHODIMP GetPageInfo(PROPPAGEINFO* const pPageInfo);
+	[[nodiscard]] STDMETHODIMP SetObjects(const ULONG cObjects, LPUNKNOWN* const ppUnk);
+	[[nodiscard]] STDMETHODIMP Show(const UINT nCmdShow);
+	[[nodiscard]] STDMETHODIMP Move(const LPCRECT prect);
+	[[nodiscard]] STDMETHODIMP IsPageDirty();
+	[[nodiscard]] STDMETHODIMP Apply();
+	[[nodiscard]] STDMETHODIMP Help(const LPCWSTR lpszHelpDir);
+	[[nodiscard]] STDMETHODIMP TranslateAccelerator(const LPMSG lpMsg);
 };
 
 template<class WndClass>
 class CInternalPropertyPageTempl : public CInternalPropertyPage
 {
-	virtual CInternalPropertyPageWnd* GetWindow() { return DNew WndClass(); }
-	virtual LPCWSTR GetWindowTitle() { return WndClass::GetWindowTitle(); }
-	virtual CSize GetWindowSize() { return WndClass::GetWindowSize(); }
+	[[nodiscard]] virtual CInternalPropertyPageWnd* GetWindow() const { return DNew WndClass(); }
+	[[nodiscard]] virtual LPCWSTR GetWindowTitle() const { return WndClass::GetWindowTitle(); }
+	[[nodiscard]] virtual CSize GetWindowSize() const { return WndClass::GetWindowSize(); }
 
 public:
-	CInternalPropertyPageTempl(LPUNKNOWN lpunk, HRESULT* phr)
-		: CInternalPropertyPage(lpunk, phr) {
+	CInternalPropertyPageTempl(const LPUNKNOWN lpunk, HRESULT* const phr)
+		: CInternalPropertyPage{lpunk, phr} {
 	}
 };
 
@@ -137,21 +137,21 @@ class __declspec(uuid("A1EB391C-6089-4A87-9988-BE50872317D4"))
 	std::map<CLSID, CString> m_CachedExternalFilters;
 	static std::map<CLSID, CString> m_CachedRegistryFilters;
 public:
-	CPinInfoWnd();
+	explicit CPinInfoWnd();
 
 	bool OnConnect(const std::list<CComQIPtr<IUnknown, &IID_IUnknown>>& pUnks);
 	void OnDisconnect();
-	bool OnActivate();
+	[[nodiscard]] bool OnActivate();
 	void OnDeactivate();
-	bool OnApply();
+	[[nodiscard]] bool OnApply();
 
-	static LPCWSTR GetWindowTitle() { return L"Pin Info"; }
-	static CSize GetWindowSize() { return CSize(0, 0); }
+	[[nodiscard]] constexpr static LPCWSTR GetWindowTitle() noexcept { return L"Pin Info"; }
+	[[nodiscard]] static CSize GetWindowSize() { return CSize{0, 0}; }
 
 	DECLARE_MESSAGE_MAP()
 
 	void OnCbnSelchangeCombo1();
 
 protected:
-	virtual BOOL OnWndMsg(UINT message, WPARAM wParam, LPARAM lParam, LRESULT* pResult);
+	[[nodiscard]] virtual BOOL OnWndMsg(const UINT message, const WPARAM wParam, const LPARAM lParam, LRESULT* const pResult);
 };

@@ -20,6 +20,12 @@
 
 #pragma once
 
+#include <array>
+
+
+#include <cstddef>
+
+
 #ifdef DEBUG_OR_LOG
 
 extern "C" {
@@ -27,20 +33,19 @@ extern "C" {
 }
 
 #define LOG_BUF_LEN 2048
-inline void ff_log(void* ptr, int level, const char *fmt, va_list valist)
-{
+inline void ff_log(void* const ptr, const int level, const char * const fmt, va_list valist){
 	if (level <= AV_LOG_VERBOSE) {
-		static int print_prefix = 1;
-		static char line[LOG_BUF_LEN] = {};
+		static int print_prefix{ 1 };
+		static std::array<char, LOG_BUF_LEN> line{};
 
-		av_log_format_line(ptr, level, fmt, valist, line, sizeof(line), &print_prefix);
+		av_log_format_line(ptr, level, fmt, valist, line.data(), (sizeof(line[0]) * line.size()), &print_prefix);
 
-		const size_t len = strnlen_s(line, LOG_BUF_LEN);
-		if (len > 0 && line[len - 1] == '\n') {
+		const std::size_t len{ static_cast<std::size_t>(strnlen_s(line.data(), LOG_BUF_LEN)) };
+		if ((len > 0) && (line[len - 1] == '\n')) {
 			line[len - 1] = 0;
 		}
 
-		DLog(L"FF_LOG : %hs", line);
+		DLog(L"FF_LOG : %hs", line.data());
 	}
 }
 

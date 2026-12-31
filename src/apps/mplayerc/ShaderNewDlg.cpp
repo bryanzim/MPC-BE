@@ -25,8 +25,8 @@
 // CShaderNewDlg dialog
 
 IMPLEMENT_DYNAMIC(CShaderNewDlg, CCmdUIDialog)
-CShaderNewDlg::CShaderNewDlg(CWnd* pParent)
-	: CCmdUIDialog(CShaderNewDlg::IDD, pParent)
+CShaderNewDlg::CShaderNewDlg(CWnd* const pParent)
+	: CCmdUIDialog{CShaderNewDlg::IDD, pParent}
 {
 }
 
@@ -34,15 +34,13 @@ CShaderNewDlg::~CShaderNewDlg()
 {
 }
 
-void CShaderNewDlg::DoDataExchange(CDataExchange* pDX)
-{
+void CShaderNewDlg::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 
 	DDX_Text(pDX, IDC_EDIT1, m_Name);
 }
 
-BOOL CShaderNewDlg::OnInitDialog()
-{
+[[nodiscard]] BOOL CShaderNewDlg::OnInitDialog() {
 	__super::OnInitDialog();
 
 	UpdateData(FALSE);
@@ -58,23 +56,21 @@ END_MESSAGE_MAP()
 
 // CShaderNewDlg message handlers
 
-void CShaderNewDlg::OnUpdateOk(CCmdUI *pCmdUI)
-{
+void CShaderNewDlg::OnUpdateOk(CCmdUI * const pCmdUI) {
 	UpdateData();
 
 	pCmdUI->Enable(!m_Name.IsEmpty());
 }
 
-void CShaderNewDlg::OnOK()
-{
+void CShaderNewDlg::OnOK() {
 	UpdateData();
 
 	m_Name.Trim();
 
-	CString str = m_Name;
+	CString str{ m_Name };
 	FixFilename(str);
 
-	if (m_Name.IsEmpty() && m_Name != str) {
+	if (m_Name.IsEmpty() && (m_Name != str)) {
 		AfxMessageBox(L"Incorrect file name.", MB_ICONEXCLAMATION | MB_OK);
 		return;
 	}

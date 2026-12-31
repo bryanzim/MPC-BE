@@ -20,15 +20,18 @@
 
 #pragma once
 
+#include <cstdint>
+
+
 #include "AudioFile.h"
 
 class CFLACFile : public CAudioFile
 {
-	void* m_pDecoder = nullptr;
+	void* m_pDecoder{ nullptr };
 
-	uint64_t m_offset = 0;
-	uint64_t m_curPos = 0;
-	uint64_t m_totalsamples = 0;
+	std::uint64_t m_offset{ 0U };
+	std::uint64_t m_curPos{ 0U };
+	std::uint64_t m_totalsamples{ 0U };
 
 	struct {
 		CStringW title;
@@ -36,7 +39,7 @@ class CFLACFile : public CAudioFile
 		CStringW comment;
 		CStringW year;
 		CStringW album;
-		bool got_vorbis_comments = false;
+		bool got_vorbis_comments{ false };
 	} m_info;
 
 	std::list<Chapters> m_chapters;
@@ -50,17 +53,17 @@ class CFLACFile : public CAudioFile
 	std::vector<CoverInfo_t> m_covers;
 
 public:
-	CFLACFile();
+	explicit CFLACFile();
 	~CFLACFile();
 
-	void SetProperties(IBaseFilter* pBF) override;
+	void SetProperties(IBaseFilter* const pBF)override;
 
-	HRESULT Open(CBaseSplitterFile* pFile, const int headerpos) override;
-	REFERENCE_TIME Seek(REFERENCE_TIME rt) override;
-	int GetAudioFrame(CPacket* packet, REFERENCE_TIME rtStart) override;
-	LPCWSTR GetName() const override { return L"Flac"; }
+	[[nodiscard]] HRESULT Open(CBaseSplitterFile* const pFile, const int headerpos)override;
+	[[nodiscard]] REFERENCE_TIME Seek(const REFERENCE_TIME rt)override;
+	[[nodiscard]] int GetAudioFrame(CPacket* const packet, const REFERENCE_TIME rtStart)override;
+	[[nodiscard]] LPCWSTR GetName() const override   { return L"Flac"; }
 
-	void UpdateFromMetadata(void* pBuffer);
-	auto* GetFile() { return m_pFile; }
-	bool m_bIsEOF = false;
+	void UpdateFromMetadata(void* const pBuffer);
+	[[nodiscard]] constexpr auto* GetFile() const noexcept { return m_pFile; }
+	bool m_bIsEOF{ false };
 };

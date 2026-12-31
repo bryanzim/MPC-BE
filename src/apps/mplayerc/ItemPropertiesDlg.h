@@ -22,23 +22,23 @@
 
 #include <afxwin.h>
 //#include "afxdialogex.h"
-#include <ExtLib/ui/ResizableLib/ResizableDialog.h>
+#include <ExtLib/compat/ResizableLib/ResizableDialog.h>
 
 class CItemPropertiesDlg : public CResizableDialog
 {
 	//DECLARE_DYNAMIC(CItemPropertiesDlg)
 
 public:
-	CItemPropertiesDlg(LPCWSTR propName, LPCWSTR propPath, CWnd* pParent = nullptr);
+	CItemPropertiesDlg(const LPCWSTR propName, const LPCWSTR propPath, CWnd* const pParent = nullptr);
 	virtual ~CItemPropertiesDlg();
 
-	LPCWSTR GetPropertyName() { return m_PropertyName; };
-	LPCWSTR GetPropertyPath() { return m_PropertyPath; };
+	[[nodiscard]] LPCWSTR GetPropertyName() const noexcept { return m_PropertyName; };
+	[[nodiscard]] LPCWSTR GetPropertyPath() const noexcept { return m_PropertyPath; };
 
 	enum { IDD = IDD_ITEMPROPERTIES_DIALOG };
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
+	virtual void DoDataExchange(CDataExchange* const pDX);
 	afx_msg virtual BOOL OnInitDialog();
 	afx_msg virtual void OnOK();
 

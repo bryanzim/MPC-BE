@@ -19,6 +19,12 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cmath>
+#include <cstdint>
+
 #include "AudioParser.h"
 #include "GolombBuffer.h"
 #include <mpc_defines.h>
@@ -44,8 +50,7 @@
 
 // Channel masks
 
-DWORD GetDefChannelMask(WORD nChannels)
-{
+[[nodiscard]] DWORD GetDefChannelMask(const WORD nChannels) {
 	switch (nChannels) {
 		case 1: // 1.0 Mono (KSAUDIO_SPEAKER_MONO)
 			return SPEAKER_FRONT_CENTER;
@@ -86,8 +91,7 @@ DWORD GetDefChannelMask(WORD nChannels)
 	}
 }
 
-DWORD GetVorbisChannelMask(WORD nChannels)
-{
+[[nodiscard]] DWORD GetVorbisChannelMask(const WORD nChannels) {
 	// for Vorbis and FLAC
 	// http://xiph.org/vorbis/doc/Vorbis_I_spec.html#x1-800004.3.9
 	// http://flac.sourceforge.net/format.html#frame_header
@@ -123,21 +127,19 @@ DWORD GetVorbisChannelMask(WORD nChannels)
 	}
 }
 
-int CalcBitrate(const audioframe_t& audioframe)
-{
-	return audioframe.samples ? (int)(8i64 * audioframe.size * audioframe.samplerate / audioframe.samples) : 0;
+[[nodiscard]] int CalcBitrate(const audioframe_t& audioframe) {
+	return audioframe.samples ? static_cast<int>((8i64 * audioframe.size * audioframe.samplerate / audioframe.samples)): 0;
 }
 
 // S/PDIF AC3
 
-int ParseAC3IEC61937Header(const BYTE* buf)
-{
-	WORD* wbuf = (WORD*)buf;
-	if (GETU32(buf) != IEC61937_SYNCWORD
-			|| wbuf[2] !=  0x0001
-			|| wbuf[3] == 0
-			|| wbuf[3] >= (6144-8)*8
-			|| wbuf[4] != 0x0B77 ) {
+[[nodiscard]] int ParseAC3IEC61937Header(const BYTE* const buf){
+	WORD* const wbuf{ reinterpret_cast<WORD*>(const_cast<void*>(static_cast<const void*>(buf))) };
+	if ((GETU32(buf) != IEC61937_SYNCWORD)
+			|| (wbuf[2] !=  0x0001)
+			|| (wbuf[3] == 0)
+			|| (wbuf[3] >= (6144-8)*8)
+			|| (wbuf[4] != 0x0B77) ) {
 		return 0;
 	}
 
@@ -149,16 +151,16 @@ int ParseAC3IEC61937Header(const BYTE* buf)
 // http://mpgedit.org/mpgedit/mpeg_format/mpeghdr.htm
 // http://www.codeproject.com/Articles/8295/MPEG-Audio-Frame-Header
 
-static const short mpeg1_rates[3][16] = {
-	{ 0, 32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448, 0 }, // MPEG 1 Layer 1
-	{ 0, 32, 48, 56,  64,  80,  96, 112, 128, 160, 192, 224, 256, 320, 384, 0 }, // MPEG 1 Layer 2
-	{ 0, 32, 40, 48,  56,  64,  80,  96, 112, 128, 160, 192, 224, 256, 320, 0 }, // MPEG 1 Layer 3
-};
-static const short mpeg2_rates[2][16] = {
-	{ 0, 32, 48, 56,  64,  80,  96, 112, 128, 144, 160, 176, 192, 224, 256, 0 }, // MPEG 2/2.5 Layer 1
-	{ 0,  8, 16, 24,  32,  40,  48,  56,  64,  80,  96, 112, 128, 144, 160, 0 }, // MPEG 2/2.5 Layer 2/3
-};
-static const int mpeg1_samplerates[] = { 44100, 48000, 32000, 0 };
+static const std::array<std::array<short, 16U>, 3U> mpeg1_rates{{
+	{{ 0, 32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448, 0 }}, // MPEG 1 Layer 1
+	{{ 0, 32, 48, 56,  64,  80,  96, 112, 128, 160, 192, 224, 256, 320, 384, 0 }}, // MPEG 1 Layer 2
+	{{ 0, 32, 40, 48,  56,  64,  80,  96, 112, 128, 160, 192, 224, 256, 320, 0 }}, // MPEG 1 Layer 3
+}};
+static const std::array<std::array<short, 16U>, 2U> mpeg2_rates{{
+	{{ 0, 32, 48, 56,  64,  80,  96, 112, 128, 144, 160, 176, 192, 224, 256, 0 }}, // MPEG 2/2.5 Layer 1
+	{{ 0,  8, 16, 24,  32,  40,  48,  56,  64,  80,  96, 112, 128, 144, 160, 0 }}, // MPEG 2/2.5 Layer 2/3
+}};
+static const std::array<int, 4U> mpeg1_samplerates{ 44100, 48000, 32000, 0 };
 
 #define MPEG_V1			0x3
 #define MPEG_V2			0x2
@@ -170,20 +172,19 @@ static const int mpeg1_samplerates[] = { 44100, 48000, 32000, 0 };
 #define LAYER3			0x1
 #define LAYER_INVALID	0x0
 
-int ParseMPAHeader(const BYTE* buf, audioframe_t* audioframe)
-{
+[[nodiscard]] int ParseMPAHeader(const BYTE* const buf, audioframe_t* const audioframe){
 	if ((GETU16(buf) & MPA_SYNCWORD) != MPA_SYNCWORD) { // sync
 		return 0;
 	}
 
-	BYTE mpaver_id        = (buf[1] & 0x18) >> 3;
-	BYTE layer_desc       = (buf[1] & 0x06) >> 1;
-	BYTE bitrate_index    = buf[2] >> 4;
-	BYTE samplerate_index = (buf[2] & 0x0c) >> 2;
-	if (mpaver_id == MPEG_INVALID || layer_desc == LAYER_INVALID || bitrate_index == 0 || bitrate_index == 15 || samplerate_index == 3) {
+	const BYTE mpaver_id{ static_cast<BYTE>((buf[1] & 0x18) >> 3) };
+	const BYTE layer_desc{ static_cast<BYTE>((buf[1] & 0x06) >> 1) };
+	const BYTE bitrate_index{ static_cast<BYTE>(buf[2] >> 4) };
+	const BYTE samplerate_index{ static_cast<BYTE>((buf[2] & 0x0c) >> 2) };
+	if ((mpaver_id == MPEG_INVALID) || (layer_desc == LAYER_INVALID) || (bitrate_index == 0) || (bitrate_index == 15) || (samplerate_index == 3)) {
 		return 0;
 	}
-	BYTE pading           = (buf[2] & 0x02) >> 1;
+	const BYTE pading{ static_cast<BYTE>((buf[2] & 0x02) >> 1) };
 
 	int bitrate;
 	if (mpaver_id == MPEG_V1) { // MPEG Version 1
@@ -197,7 +198,7 @@ int ParseMPAHeader(const BYTE* buf, audioframe_t* audioframe)
 	}
 	bitrate *= 1000;
 
-	int samplerate = mpeg1_samplerates[samplerate_index];
+	int samplerate{ static_cast<int>(mpeg1_samplerates[samplerate_index]) };
 	if (mpaver_id == MPEG_V2) { // MPEG Version 2
 		samplerate /= 2;
 	} else if (mpaver_id == MPEG_V25) { // MPEG Version 2.5
@@ -208,7 +209,7 @@ int ParseMPAHeader(const BYTE* buf, audioframe_t* audioframe)
 	if (layer_desc == LAYER1) { // Layer 1
 		frame_size = (12 * bitrate / samplerate + pading) * 4;
 	}
-	else if (mpaver_id != MPEG_V1 && layer_desc == LAYER3) { // MPEG Version 2/2.5 Layer 3
+	else if ((mpaver_id != MPEG_V1) && (layer_desc == LAYER3)) { // MPEG Version 2/2.5 Layer 3
 		frame_size = 72 * bitrate / samplerate + pading;
 	}
 	else {
@@ -228,7 +229,7 @@ int ParseMPAHeader(const BYTE* buf, audioframe_t* audioframe)
 		if (layer_desc == LAYER1) { // Layer 1
 			audioframe->samples = 384;
 		}
-		else if (mpaver_id != MPEG_V1 && layer_desc == LAYER3) { // MPEG Version 2/2.5 Layer 3
+		else if ((mpaver_id != MPEG_V1) && (layer_desc == LAYER3)) { // MPEG Version 2/2.5 Layer 3
 			audioframe->samples = 576;
 		}
 		else {
@@ -236,37 +237,36 @@ int ParseMPAHeader(const BYTE* buf, audioframe_t* audioframe)
 		}
 
 		audioframe->param1 = bitrate;
-		audioframe->param2 = (mpaver_id == MPEG_V1 && layer_desc == LAYER3) ? 1 : 0;
+		audioframe->param2 = ((mpaver_id == MPEG_V1) && (layer_desc == LAYER3)) ? 1 : 0;
 	}
 
 	return frame_size;
 }
 
-int ParseMPEG1Header(const BYTE* buf, MPEG1WAVEFORMAT* mpeg1wf)
-{
+[[nodiscard]] int ParseMPEG1Header(const BYTE* const buf, MPEG1WAVEFORMAT* const mpeg1wf){
 	// http://msdn.microsoft.com/en-us/library/windows/desktop/dd390701%28v=vs.85%29.aspx
 
 	if ((GETU16(buf) & 0xf8ff) != 0xf8ff) { // sync + (mpaver_id = MPEG Version 1)
 		return 0;
 	}
 
-	BYTE layer_desc       = (buf[1] & 0x06) >> 1;
-	BYTE protection_bit   = buf[1] & 0x01;
-	BYTE bitrate_index    = buf[2] >> 4;
-	BYTE samplerate_index = (buf[2] & 0x0c) >> 2;
-	if (layer_desc == 0x0 || bitrate_index == 0 || bitrate_index == 15 || samplerate_index == 3) {
+	const BYTE layer_desc{ static_cast<BYTE>((buf[1] & 0x06) >> 1) };
+	const BYTE protection_bit{ static_cast<BYTE>(buf[1] & 0x01) };
+	const BYTE bitrate_index{ static_cast<BYTE>(buf[2] >> 4) };
+	const BYTE samplerate_index{ static_cast<BYTE>((buf[2] & 0x0c) >> 2) };
+	if ((layer_desc == 0x0) || (bitrate_index == 0) || (bitrate_index == 15) || (samplerate_index == 3)) {
 		return 0;
 	}
-	BYTE pading_bit       = (buf[2] & 0x02) >> 1;
-	BYTE private_bit      = buf[2] & 0x01;
-	BYTE channel_mode     = (buf[3] & 0xc0) >> 6;
-	BYTE mode_extension   = (buf[3] & 0x30) >> 4;
-	BYTE copyright_bit    = (buf[3] & 0x08) >> 3;
-	BYTE original_bit     = (buf[3] & 0x04) >> 2;
-	BYTE emphasis         = buf[3] & 0x03;
+	const BYTE pading_bit{ static_cast<BYTE>((buf[2] & 0x02) >> 1) };
+	const BYTE private_bit{ static_cast<BYTE>(buf[2] & 0x01) };
+	const BYTE channel_mode{ static_cast<BYTE>((buf[3] & 0xc0) >> 6) };
+	const BYTE mode_extension{ static_cast<BYTE>((buf[3] & 0x30) >> 4) };
+	const BYTE copyright_bit{ static_cast<BYTE>((buf[3] & 0x08) >> 3) };
+	const BYTE original_bit{ static_cast<BYTE>((buf[3] & 0x04) >> 2) };
+	const BYTE emphasis{ static_cast<BYTE>(buf[3] & 0x03) };
 
 	mpeg1wf->fwHeadLayer   = 8 >> layer_desc;
-	mpeg1wf->dwHeadBitrate = (DWORD)mpeg1_rates[3 - layer_desc][bitrate_index] * 1000;
+	mpeg1wf->dwHeadBitrate = static_cast<DWORD>(mpeg1_rates[3 - layer_desc][bitrate_index]) * 1000;
 	mpeg1wf->fwHeadMode    = 1 << channel_mode;
 	mpeg1wf->fwHeadModeExt = 1 << mode_extension;
 	mpeg1wf->wHeadEmphasis = emphasis + 1;
@@ -293,23 +293,22 @@ int ParseMPEG1Header(const BYTE* buf, MPEG1WAVEFORMAT* mpeg1wf)
 	return (mpeg1wf->wfx.nBlockAlign + pading_bit);
 }
 
-int ParseMP3Header(const BYTE* buf, MPEGLAYER3WAVEFORMAT* mp3wf)
-{
+[[nodiscard]] int ParseMP3Header(const BYTE* const buf, MPEGLAYER3WAVEFORMAT* const mp3wf){
 	// http://msdn.microsoft.com/en-us/library/windows/desktop/dd390710%28v=vs.85%29.aspx
 
 	if ((GETU16(buf) & 0xfeff) != 0xfaff) { // sync + (mpaver_id = MPEG Version 1 = 11b) + (layer_desc = Layer 3 = 01b)
 		return 0;
 	}
 
-	BYTE bitrate_index    = buf[2] >> 4;
-	BYTE samplerate_index = (buf[2] & 0x0c) >> 2;
-	if (bitrate_index == 0 || bitrate_index == 15 || samplerate_index == 3) {
+	const BYTE bitrate_index{ static_cast<BYTE>(buf[2] >> 4) };
+	const BYTE samplerate_index{ static_cast<BYTE>((buf[2] & 0x0c) >> 2) };
+	if ((bitrate_index == 0) || (bitrate_index == 15) || (samplerate_index == 3)) {
 		return 0;
 	}
-	BYTE pading_bit       = (buf[2] & 0x02) >> 1;
-	BYTE channel_mode     = (buf[3] & 0xc0) >> 6;
+	const BYTE pading_bit{ static_cast<BYTE>((buf[2] & 0x02) >> 1) };
+	const BYTE channel_mode{ static_cast<BYTE>((buf[3] & 0xc0) >> 6) };
 
-	DWORD bitrate = (DWORD)mpeg1_rates[2][bitrate_index] * 1000;
+	const DWORD bitrate{ static_cast<DWORD>(static_cast<DWORD>(mpeg1_rates[2][bitrate_index]) * 1000) };
 
 	mp3wf->wfx.wFormatTag      = WAVE_FORMAT_MPEGLAYER3;
 	mp3wf->wfx.nChannels       = channel_mode == 0x3 ? 1 : 2;
@@ -330,31 +329,30 @@ int ParseMP3Header(const BYTE* buf, MPEGLAYER3WAVEFORMAT* mp3wf)
 
 // AC-3
 
-int ParseAC3Header(const BYTE* buf, audioframe_t* audioframe)
-{
-	static const short ac3_rates[19]    = { 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384, 448, 512, 576, 640 };
-	static const BYTE  ac3_halfrate[12] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3 };
-	static const BYTE  ac3_lfeon[8]     = { 0x10, 0x10, 0x04, 0x04, 0x04, 0x01, 0x04, 0x01 };
+[[nodiscard]] int ParseAC3Header(const BYTE* const buf, audioframe_t* const audioframe){
+	static const std::array<short, 19U> ac3_rates{ 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384, 448, 512, 576, 640 };
+	static const std::array<BYTE, 12U> ac3_halfrate{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3 };
+	static const std::array<BYTE, 8U> ac3_lfeon{ 0x10, 0x10, 0x04, 0x04, 0x04, 0x01, 0x04, 0x01 };
 
-	const auto sync = GETU16(buf);
-	if (sync != AC3_SYNCWORD && sync != AC3_SYNCWORD_LE) { // syncword
+	const auto sync{ GETU16(buf) };
+	if ((sync != AC3_SYNCWORD) && (sync != AC3_SYNCWORD_LE)) { // syncword
 		return 0;
 	}
 
-	BYTE bsid = buf[sync == AC3_SYNCWORD ? 5 : 4] >> 3; // bsid
+	const BYTE bsid{ static_cast<BYTE>(buf[sync == AC3_SYNCWORD ? 5 : 4] >> 3) }; // bsid
 	if (bsid > 10) {
 		return 0;
 	}
 
-	int frmsizecod = buf[sync == AC3_SYNCWORD ? 4 : 5] & 0x3F;
+	const int frmsizecod{ static_cast<int>(buf[sync == AC3_SYNCWORD ? 4 : 5] & 0x3F) };
 	if (frmsizecod >= 38) {
 		return 0;
 	}
 
 	int frame_size;
 	int samplerate;
-	int half = ac3_halfrate[bsid];
-	int rate = ac3_rates[frmsizecod >> 1];
+	const int half{ static_cast<int>(ac3_halfrate[bsid]) };
+	const int rate{ static_cast<int>(ac3_rates[frmsizecod >> 1]) };
 	switch (buf[sync == AC3_SYNCWORD ? 4 : 5] & 0xc0) {
 		case 0:
 			samplerate = 48000 >> half;
@@ -376,9 +374,9 @@ int ParseAC3Header(const BYTE* buf, audioframe_t* audioframe)
 		audioframe->size       = frame_size;
 		audioframe->samplerate = samplerate;
 
-		const auto buf6 = buf[sync == AC3_SYNCWORD ? 6 : 7];
-		BYTE acmod = buf6 >> 5;
-		BYTE flags = ((((buf6 & 0xf8) == 0x50) ? AC3_DOLBY : acmod) | ((buf6 & ac3_lfeon[acmod]) ? AC3_LFE : 0));
+		const auto buf6{ buf[sync == AC3_SYNCWORD ? 6 : 7] };
+		const BYTE acmod{ static_cast<BYTE>(buf6 >> 5) };
+		const BYTE flags{ static_cast<BYTE>(((((buf6 & 0xf8) == 0x50) ? AC3_DOLBY : acmod) | ((buf6 & ac3_lfeon[acmod]) ? AC3_LFE : 0))) };
 		switch (flags & AC3_CHANNEL_MASK) {
 			case AC3_MONO:
 				audioframe->channels = 1;
@@ -416,35 +414,34 @@ int ParseAC3Header(const BYTE* buf, audioframe_t* audioframe)
 
 // E-AC3
 
-int ParseEAC3Header(const BYTE* buf, audioframe_t* audioframe, const int buffsize)
-{
-	static const int   eac3_samplerates[6] = { 48000, 44100, 32000, 24000, 22050, 16000 };
-	static const BYTE  eac3_channels[8]    = { 2, 1, 2, 3, 3, 4, 4, 5 };
-	static const short eac3_samples_tbl[4] = { 256, 512, 768, 1536 };
+[[nodiscard]] int ParseEAC3Header(const BYTE* const buf, audioframe_t* const audioframe, const int buffsize){
+	static const std::array<int, 6U> eac3_samplerates{ 48000, 44100, 32000, 24000, 22050, 16000 };
+	static const std::array<BYTE, 8U> eac3_channels{ 2, 1, 2, 3, 3, 4, 4, 5 };
+	static const std::array<short, 4U> eac3_samples_tbl{ 256, 512, 768, 1536 };
 
 	if (GETU16(buf) != AC3_SYNCWORD) { // syncword
 		return 0;
 	}
 
-	const int bsid = buf[5] >> 3; // bsid
-	if (bsid < 11 || bsid > 16) {
+	const int bsid{ static_cast<int>(buf[5] >> 3) }; // bsid
+	if ((bsid < 11) || (bsid > 16)) {
 		return 0;
 	}
 
-	const int frame_size = (((buf[2] & 0x07) << 8) + buf[3] + 1) * 2;
+	const int frame_size{ static_cast<int>((((buf[2] & 0x07) << 8) + buf[3] + 1) * 2) };
 
-	const int fscod      =  buf[4] >> 6;
-	const int fscod2     = (buf[4] >> 4) & 0x03;
-	const int frame_type = (buf[2] >> 6) & 0x03;
+	const int fscod{ static_cast<int>(buf[4] >> 6) };
+	const int fscod2{ static_cast<int>((buf[4] >> 4) & 0x03) };
+	const int frame_type{ static_cast<int>((buf[2] >> 6) & 0x03) };
 
-	if ((fscod == 0x03 && fscod2 == 0x03) || frame_type == EAC3_FRAME_TYPE_RESERVED) {
+	if (((fscod == 0x03) && (fscod2 == 0x03)) || (frame_type == EAC3_FRAME_TYPE_RESERVED)) {
 		return 0;
 	}
 
 	if (audioframe) {
-		const int sub_stream_id = (buf[2] >> 3) & 0x07;
-		const int acmod         = (buf[4] >> 1) & 0x07;
-		const int lfeon         =  buf[4] & 0x01;
+		const int sub_stream_id{ static_cast<int>((buf[2] >> 3) & 0x07) };
+		const int acmod{ static_cast<int>((buf[4] >> 1) & 0x07) };
+		const int lfeon{ static_cast<int>(buf[4] & 0x01) };
 
 		audioframe->size       = frame_size;
 		audioframe->samplerate = eac3_samplerates[fscod == 0x03 ? 3 + fscod2 : fscod];
@@ -453,15 +450,15 @@ int ParseEAC3Header(const BYTE* buf, audioframe_t* audioframe, const int buffsiz
 		audioframe->param1     = frame_type;
 		audioframe->param2     = 0;
 
-		if (buffsize >= 16 && !sub_stream_id) {
-			int num_blocks = 6;
+		if ((buffsize >= 16) && !sub_stream_id) {
+			int num_blocks{ 6 };
 			if (fscod != 0x03) {
-				static int eac3_blocks[] = { 1, 2, 3, 6 };
+				static const std::array<int, 4U> eac3_blocks{ 1, 2, 3, 6 };
 				num_blocks = eac3_blocks[fscod2];
 			}
 
 			// skip AC3 header - 5 bytes
-			bool atmos_flag = {};
+			bool atmos_flag{};
 			ParseEAC3HeaderForAtmosDetect(buf + 5, buffsize - 5,
 										  frame_type, fscod, num_blocks, acmod, lfeon,
 										  atmos_flag);
@@ -474,16 +471,15 @@ int ParseEAC3Header(const BYTE* buf, audioframe_t* audioframe, const int buffsiz
 	return frame_size;
 }
 
-void ParseEAC3HeaderForAtmosDetect(const BYTE* buf, const int buffsize,
-								   int frame_type, int fscod, int num_blocks, int acmod, int lfeon,
-								   bool& atmos_flag)
-{
+void ParseEAC3HeaderForAtmosDetect(const BYTE* const buf, const int buffsize,
+								   const int frame_type, const int fscod, const int num_blocks, const int acmod, const int lfeon,
+								   bool& atmos_flag){
 	atmos_flag = false;
 
 	CGolombBuffer gb(buf, buffsize);
 
 	gb.BitRead(5); // bitstream id
-	for (int i = 0; i < (acmod ? 1 : 2); i++) {
+	for (int i{ 0 }; i < (acmod ? 1 : 2); ++i) {
 		gb.BitRead(5); // dialog normalization
 
 		if (gb.BitRead(1)) {
@@ -519,7 +515,7 @@ void ParseEAC3HeaderForAtmosDetect(const BYTE* buf, const int buffsize,
 
 		/* info for mixing with other streams and substreams */
 		if (frame_type == EAC3_FRAME_TYPE_INDEPENDENT) {
-			for (int i = 0; i < (acmod ? 1 : 2); i++) {
+			for (int i{ 0 }; i < (acmod ? 1 : 2); ++i) {
 				if (gb.BitRead(1)) {
 					gb.BitRead(6); // program scale factor
 				}
@@ -533,7 +529,7 @@ void ParseEAC3HeaderForAtmosDetect(const BYTE* buf, const int buffsize,
 				case 1: gb.BitRead(5);  break;
 				case 2: gb.BitRead(12); break;
 				case 3: {
-					int mix_data_size = (gb.BitRead(5) + 2) << 3;
+					const int mix_data_size{ static_cast<int>((gb.BitRead(5) + 2) << 3) };
 					gb.BitRead(mix_data_size);
 					break;
 				}
@@ -541,7 +537,7 @@ void ParseEAC3HeaderForAtmosDetect(const BYTE* buf, const int buffsize,
 
 			/* pan information for mono or dual mono source */
 			if (acmod < AC3_STEREO) {
-				for (int i = 0; i < (acmod ? 1 : 2); i++) {
+				for (int i{ 0 }; i < (acmod ? 1 : 2); ++i) {
 					if (gb.BitRead(1)) {
 						gb.BitRead(8);  // pan mean direction index
 						gb.BitRead(6);  // reserved paninfo bits
@@ -551,8 +547,8 @@ void ParseEAC3HeaderForAtmosDetect(const BYTE* buf, const int buffsize,
 
 			/* mixing configuration information */
 			if (gb.BitRead(1)) {
-				for (int blk = 0; blk < num_blocks; blk++) {
-					if (num_blocks == 1 || gb.BitRead(1)) {
+				for (int blk{ 0 }; blk < num_blocks; ++blk) {
+					if ((num_blocks == 1) || gb.BitRead(1)) {
 						gb.BitRead(5);
 					}
 				}
@@ -571,7 +567,7 @@ void ParseEAC3HeaderForAtmosDetect(const BYTE* buf, const int buffsize,
 		if (acmod >= AC3_2F2R) {
 			gb.BitRead(2); // dolby surround ex mode
 		}
-		for (int i = 0; i < (acmod ? 1 : 2); i++) {
+		for (int i{ 0 }; i < (acmod ? 1 : 2); ++i) {
 			if (gb.BitRead(1)) {
 				gb.BitRead(8); // mix level, room type, and A/D converter type
 			}
@@ -582,13 +578,13 @@ void ParseEAC3HeaderForAtmosDetect(const BYTE* buf, const int buffsize,
 	}
 
 	/* converter synchronization flag */
-	if (frame_type == EAC3_FRAME_TYPE_INDEPENDENT && num_blocks != 6) {
+	if ((frame_type == EAC3_FRAME_TYPE_INDEPENDENT) && (num_blocks != 6)) {
 		gb.BitRead(1); // converter synchronization flag
 	}
 
 	/* original frame size code if this stream was converted from AC-3 */
-	if (frame_type == EAC3_FRAME_TYPE_AC3_CONVERT &&
-			(num_blocks == 6 || gb.BitRead(1))) {
+	if ((frame_type == EAC3_FRAME_TYPE_AC3_CONVERT) &&
+			((num_blocks == 6) || gb.BitRead(1))) {
 		gb.BitRead(6); // frame size code
 	}
 
@@ -607,28 +603,27 @@ void ParseEAC3HeaderForAtmosDetect(const BYTE* buf, const int buffsize,
 
 // MLP and TrueHD
 
-int ParseMLPHeader(const BYTE* buf, audioframe_t* audioframe)
-{
-	static const int  mlp_samplerates[16] = { 48000, 96000, 192000, 0, 0, 0, 0, 0, 44100, 88200, 176400, 0, 0, 0, 0, 0 };
-	static const BYTE mlp_bitdepth[16]    = { 16, 20, 24, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-	static const BYTE mlp_channels[32] = {
+[[nodiscard]] int ParseMLPHeader(const BYTE* const buf, audioframe_t* const audioframe){
+	static const std::array<int, 16U> mlp_samplerates{ 48000, 96000, 192000, 0, 0, 0, 0, 0, 44100, 88200, 176400, 0, 0, 0, 0, 0 };
+	static const std::array<BYTE, 16U> mlp_bitdepth{ 16, 20, 24, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+	static const std::array<BYTE, 32U> mlp_channels{
 		1, 2, 3, 4, 3, 4, 5, 3, 4, 5, 4, 5, 6, 4, 5, 4,
 		5, 6, 5, 5, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 	};
-	static const BYTE thd_channel_count[13] = {
+	static const std::array<BYTE, 13U> thd_channel_count{
 		//LR    C  LFE  LRs LRvh  LRc LRrs   Cs   Ts LRsd  LRw  Cvh LFE2
 		   2,   1,   1,   2,   2,   2,   2,   1,   1,   2,   2,   1,   1
 	};
 
-	DWORD sync = GETU32(buf+4);
-	bool isTrueHD = false;;
+	const DWORD sync{ static_cast<DWORD>(GETU32(buf+4)) };
+	bool isTrueHD{ false };;
 	if (sync == TRUEHD_SYNCWORD) {
 		isTrueHD = true;
 	} else if (sync != MLP_SYNCWORD) {
 		return 0;
 	}
 
-	int frame_size  = (((buf[0] << 8) | buf[1]) & 0xfff) * 2;
+	const int frame_size{ static_cast<int>((((buf[0] << 8) | buf[1]) & 0xfff) * 2) };
 
 	if (audioframe) {
 		audioframe->size = frame_size;
@@ -638,18 +633,18 @@ int ParseMLPHeader(const BYTE* buf, audioframe_t* audioframe)
 			audioframe->samplerate = mlp_samplerates[buf[8] >> 4];
 			audioframe->samples    =  40 << ((buf[8] >> 4) & 0x07);
 
-			int chanmap_substream_1 = ((buf[ 9] & 0x0f) << 1) | (buf[10] >> 7);
-			int chanmap_substream_2 = ((buf[10] & 0x1f) << 8) |  buf[11];
-			int channel_map         = chanmap_substream_2 ? chanmap_substream_2 : chanmap_substream_1;
+			const int chanmap_substream_1{ static_cast<int>(((buf[ 9] & 0x0f) << 1) | (buf[10] >> 7)) };
+			const int chanmap_substream_2{ static_cast<int>(((buf[10] & 0x1f) << 8) |  buf[11]) };
+			const int channel_map{ static_cast<int>(chanmap_substream_2 ? chanmap_substream_2 : chanmap_substream_1) };
 			audioframe->channels = 0;
-			for (int i = 0; i < 13; ++i) {
+			for (int i{ 0 }; i < 13; ++i) {
 				audioframe->channels += thd_channel_count[i] * ((channel_map >> i) & 1);
 			}
 			audioframe->param2 = 1; // TrueHD flag
 
-			BYTE num_substreams = buf[20] >> 4;
-			BYTE substream_info = buf[21];
-			if (num_substreams == 4 && substream_info >> 7 == 1) {
+			const BYTE num_substreams{ static_cast<BYTE>(buf[20] >> 4) };
+			const BYTE substream_info{ static_cast<BYTE>(buf[21]) };
+			if ((num_substreams == 4) && (substream_info >> 7 == 1)) {
 				audioframe->param3 = 1; // TrueHD Atmos flag
 			}
 		} else {
@@ -666,20 +661,19 @@ int ParseMLPHeader(const BYTE* buf, audioframe_t* audioframe)
 
 // DTS
 
-void dts14be_to_dts16be(const BYTE* source, BYTE* destination, int size)
-{
-	unsigned short* src = (unsigned short*)source;
-	unsigned short* dst = (unsigned short*)destination;
+void dts14be_to_dts16be(const BYTE* const source, BYTE* const destination, const int size){
+	unsigned short* src{ reinterpret_cast<unsigned short*>(const_cast<void*>(static_cast<const void*>(source))) };
+	unsigned short* dst{ reinterpret_cast<unsigned short*>(const_cast<void*>(static_cast<const void*>(destination))) };
 
-	for (int i = 0, n = size / 16; i < n; i++) {
-		unsigned short src_0 = (src[0] >> 8) | (src[0] << 8);
-		unsigned short src_1 = (src[1] >> 8) | (src[1] << 8);
-		unsigned short src_2 = (src[2] >> 8) | (src[2] << 8);
-		unsigned short src_3 = (src[3] >> 8) | (src[3] << 8);
-		unsigned short src_4 = (src[4] >> 8) | (src[4] << 8);
-		unsigned short src_5 = (src[5] >> 8) | (src[5] << 8);
-		unsigned short src_6 = (src[6] >> 8) | (src[6] << 8);
-		unsigned short src_7 = (src[7] >> 8) | (src[7] << 8);
+	for (int i{ 0 }, n{ size / 16 }; i < n; ++i) {
+		const unsigned short src_0{ static_cast<unsigned short>((src[0] >> 8) | (src[0] << 8)) };
+		const unsigned short src_1{ static_cast<unsigned short>((src[1] >> 8) | (src[1] << 8)) };
+		const unsigned short src_2{ static_cast<unsigned short>((src[2] >> 8) | (src[2] << 8)) };
+		const unsigned short src_3{ static_cast<unsigned short>((src[3] >> 8) | (src[3] << 8)) };
+		const unsigned short src_4{ static_cast<unsigned short>((src[4] >> 8) | (src[4] << 8)) };
+		const unsigned short src_5{ static_cast<unsigned short>((src[5] >> 8) | (src[5] << 8)) };
+		const unsigned short src_6{ static_cast<unsigned short>((src[6] >> 8) | (src[6] << 8)) };
+		const unsigned short src_7{ static_cast<unsigned short>((src[7] >> 8) | (src[7] << 8)) };
 
 		dst[0] = (src_0 << 2)  | ((src_1 & 0x3fff) >> 12); // 14 + 2
 		dst[1] = (src_1 << 4)  | ((src_2 & 0x3fff) >> 10); // 12 + 4
@@ -702,12 +696,11 @@ void dts14be_to_dts16be(const BYTE* source, BYTE* destination, int size)
 	}
 }
 
-void dts14le_to_dts16be(const BYTE* source, BYTE* destination, int size)
-{
-	unsigned short* src = (unsigned short*)source;
-	unsigned short* dst = (unsigned short*)destination;
+void dts14le_to_dts16be(const BYTE* const source, BYTE* const destination, const int size){
+	unsigned short* src{ reinterpret_cast<unsigned short*>(const_cast<void*>(static_cast<const void*>(source))) };
+	unsigned short* dst{ reinterpret_cast<unsigned short*>(const_cast<void*>(static_cast<const void*>(destination))) };
 
-	for (int i = 0, n = size / 16; i < n; i++) {
+	for (int i{ 0 }, n{ size / 16 }; i < n; ++i) {
 		dst[0] = (src[0] << 2)  | ((src[1] & 0x3fff) >> 12); // 14 + 2
 		dst[1] = (src[1] << 4)  | ((src[2] & 0x3fff) >> 10); // 12 + 4
 		dst[2] = (src[2] << 6)  | ((src[3] & 0x3fff) >> 8);  // 10 + 6
@@ -729,12 +722,11 @@ void dts14le_to_dts16be(const BYTE* source, BYTE* destination, int size)
 	}
 }
 
-int ParseDTSHeader(const BYTE* buf, audioframe_t* audioframe)
-{
+[[nodiscard]] int ParseDTSHeader(const BYTE* const buf, audioframe_t* const audioframe){
 	// ETSI TS 102 114 V1.3.1 (2011-08)
-	static const int  dts_samplerates[16] = { 0, 8000, 16000, 32000, 0, 0, 11025, 22050, 44100, 0, 0, 12000, 24000, 48000, 96000, 192000 };
-	static const BYTE dts_channels[16]    = { 1, 2, 2, 2, 2, 3, 3, 4, 4, 5, 6, 6, 6, 7, 8, 8 };
-	static const int  dts_transmission_bitrates[32] = {
+	static const std::array<int, 16U> dts_samplerates{ 0, 8000, 16000, 32000, 0, 0, 11025, 22050, 44100, 0, 0, 12000, 24000, 48000, 96000, 192000 };
+	static const std::array<BYTE, 16U> dts_channels{ 1, 2, 2, 2, 2, 3, 3, 4, 4, 5, 6, 6, 6, 7, 8, 8 };
+	[[maybe_unused]] static const std::array<int, 32U> dts_transmission_bitrates{
 		  32000,   56000,   64000,   96000,
 		 112000,  128000,  192000,  224000,
 		 256000,  320000,  384000,  448000,
@@ -749,8 +741,8 @@ int ParseDTSHeader(const BYTE* buf, audioframe_t* audioframe)
 		// [22] 1411200 is actually 1234800 for 14-bit DTS-CD audio
 	};
 
-	int frame_size = 0;
-	DWORD sync = GETU32(buf);
+	int frame_size{ 0 };
+	const DWORD sync{ static_cast<DWORD>(GETU32(buf)) };
 	switch (sync) {
 		case DTS_SYNCWORD_CORE_BE:    // '7FFE8001' 16 bits and big endian bitstream
 			frame_size = ((buf[5] & 3) << 12 | buf[6] << 4 | (buf[7] & 0xf0) >> 4) + 1;
@@ -759,13 +751,13 @@ int ParseDTSHeader(const BYTE* buf, audioframe_t* audioframe)
 			frame_size = ((buf[4] & 3) << 12 | buf[7] << 4 | (buf[6] & 0xf0) >> 4) + 1;
 			break;
 		case DTS_SYNCWORD_CORE_14B_BE:    // '1FFFE800 07Fx' 14 bits and big endian bitstream
-			if (buf[4] == 0x07 && (buf[5] & 0xf0) == 0xf0) {
+			if ((buf[4] == 0x07) && ((buf[5] & 0xf0) == 0xf0)) {
 				frame_size = ((buf[6] & 3) << 12 | buf[7] << 4 | (buf[8] & 0x3C) >> 2) + 1;
 				frame_size = frame_size * 16 / 14;
 			}
 			break;
 		case DTS_SYNCWORD_CORE_14B_LE:    // 'FF1F00E8 Fx07' 14 bits and little endian bitstream
-			if ((buf[4] & 0xf0) == 0xf0 && buf[5] == 0x07) { //
+			if (((buf[4] & 0xf0) == 0xf0) && (buf[5] == 0x07)) { //
 				frame_size = ((buf[7] & 3) << 12 | buf[6] << 4 | (buf[9] & 0x3C) >> 2) + 1;
 				frame_size = frame_size * 16 / 14;
 			}
@@ -778,28 +770,28 @@ int ParseDTSHeader(const BYTE* buf, audioframe_t* audioframe)
 
 	if (audioframe) {
 		// minimum buffer size is 16
-		BYTE hdr[14]; //minimum header size is 14
+		std::array<BYTE, 14U> hdr{}; //minimum header size is 14
 		switch (sync) {
 			case 0x0180fe7f: // '7FFE8001' 16 bits and big endian bitstream
-				memcpy(hdr, buf, 14);
+				std::memcpy(hdr.data(), buf, 14);
 				break;
 			case 0x80017ffe: // 'FE7F0180' 16 bits and little endian bitstream
-				_swab((char*)buf, (char*)hdr, 14);
+				_swab(reinterpret_cast<char*>(const_cast<void*>(static_cast<const void*>(buf))), reinterpret_cast<char*>(const_cast<void*>(static_cast<const void*>(hdr.data()))), 14);
 				break;
 			case 0x00e8ff1f: // '1FFFE800' 14 bits and big endian bitstream
 				// not tested, need samples.
-				dts14be_to_dts16be(buf, (BYTE*)hdr, 16);
+				dts14be_to_dts16be(buf, reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(hdr.data()))), 16);
 				break;
 			case 0xe8001fff: // 'FF1F00E8' 14 bits and little endian bitstream
-				dts14le_to_dts16be(buf, (BYTE*)hdr, 16);
+				dts14le_to_dts16be(buf, reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(hdr.data()))), 16);
 				break;
 		}
-		ASSERT(GETU32(hdr) == 0x0180fe7f);
+		ASSERT(GETU32(hdr.data()) == 0x0180fe7f);
 
 		audioframe->size = frame_size;
 
 		audioframe->samples = (((hdr[4] & 1) << 6 | (hdr[5] & 0xfc) >> 2) + 1) * 32;
-		BYTE channel_index = (hdr[7] & 0x0f) << 2 | (hdr[8] & 0xc0) >> 6;
+		const BYTE channel_index{ static_cast<BYTE>((hdr[7] & 0x0f) << 2 | (hdr[8] & 0xc0) >> 6) };
 		if (channel_index >= 16) {
 			return 0;
 		}
@@ -811,13 +803,13 @@ int ParseDTSHeader(const BYTE* buf, audioframe_t* audioframe)
 		}
 		audioframe->param2 = 0;
 
-		if (audioframe->samples < 6 * 32 || audioframe->samplerate == 0) {
+		if ((audioframe->samples < 6 * 32) || (audioframe->samplerate == 0)) {
 			return 0;
 		}
 
-		BYTE ext_audio_id = (hdr[10] & 0xE0) >> 5;
-		BYTE ext_audio_coding = (hdr[10] & 0x10) >> 4;
-		if (ext_audio_id == 2 && ext_audio_coding == 1) {
+		const BYTE ext_audio_id{ static_cast<BYTE>((hdr[10] & 0xE0) >> 5) };
+		const BYTE ext_audio_coding{ static_cast<BYTE>((hdr[10] & 0x10) >> 4) };
+		if ((ext_audio_id == 2) && (ext_audio_coding == 1)) {
 			audioframe->param2 = 1;
 			audioframe->samplerate <<= 1;
 		}
@@ -827,8 +819,7 @@ int ParseDTSHeader(const BYTE* buf, audioframe_t* audioframe)
 }
 
 #define SPEAKER_PAIR_ALL_2 0xae66
-static inline int count_chs_for_mask(int mask)
-{
+[[nodiscard]] static inline int count_chs_for_mask(const int mask) {
 	return CountBits(mask) + CountBits(mask & SPEAKER_PAIR_ALL_2);
 }
 
@@ -841,17 +832,17 @@ enum ExtensionMask {
 	EXSS_XLL  = 0x200,
 };
 
-int ParseDTSHDHeader(const BYTE* buf, const int buffsize /* = 0*/, audioframe_t* audioframe /* = nullptr*/)
+int ParseDTSHDHeader(const BYTE* const buf, const int buffsize /* = 0*/, audioframe_t* const audioframe /* = nullptr*/)
 {
 	if (GETU32(buf) != DTS_SYNCWORD_SUBSTREAM) { // syncword
 		return 0;
 	}
 
-	static const DWORD exss_sample_rates[16] = { 8000, 16000, 32000, 64000, 128000, 22050, 44100, 88200, 176400, 352800, 12000, 24000, 48000, 96000, 192000, 384000 };
+	static const std::array<DWORD, 16U> exss_sample_rates{ 8000, 16000, 32000, 64000, 128000, 22050, 44100, 88200, 176400, 352800, 12000, 24000, 48000, 96000, 192000, 384000 };
 
-	int hd_frame_size = 0;
+	int hd_frame_size{ 0 };
 
-	const BYTE isBlownUpHeader = (buf[5] >> 5) & 1;
+	const BYTE isBlownUpHeader{ static_cast<BYTE>((buf[5] >> 5) & 1) };
 	if (isBlownUpHeader) {
 		hd_frame_size = ((buf[6] & 1) << 19 | buf[7] << 11 | buf[8] << 3 | buf[9] >> 5) + 1;
 	} else {
@@ -865,31 +856,31 @@ int ParseDTSHDHeader(const BYTE* buf, const int buffsize /* = 0*/, audioframe_t*
 	audioframe->Empty();
 	audioframe->size = hd_frame_size;
 
-	CGolombBuffer gb((BYTE*)buf + 4, buffsize - 4); // skip DTSHD_SYNC_WORD
+	CGolombBuffer gb(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(buf))) + 4, buffsize - 4); // skip DTSHD_SYNC_WORD
 
-	UINT num_audiop = 1;
-	UINT num_assets = 1;
+	UINT num_audiop{ 1U };
+	UINT num_assets{ 1U };
 
-	BYTE mix_metadata_enabled = 0;
+	BYTE mix_metadata_enabled{ 0U };
 
-	BYTE embedded_stereo = 0;
-	BYTE embedded_6ch = 0;
-	BYTE spkr_mask_enabled = 0;
-	UINT spkr_mask = 0;
+	BYTE embedded_stereo{ 0U };
+	BYTE embedded_6ch{ 0U };
+	BYTE spkr_mask_enabled{ 0U };
+	UINT spkr_mask{ 0U };
 
-	UINT nmixoutconfigs = 0;
-	UINT nmixoutchs[4] = { 0 };
+	UINT nmixoutconfigs{ 0U };
+	std::array<UINT, 4U> nmixoutchs{};
 
-	BYTE exss_frame_duration_code = 0;
-	UINT exss_sample_rates_index = 0;
+	BYTE exss_frame_duration_code{ 0U };
+	UINT exss_sample_rates_index{ 0U };
 
 	gb.BitRead(8);
-	UINT ss_index = gb.BitRead(2);
+	const UINT ss_index{ static_cast<UINT>(gb.BitRead(2)) };
 	gb.BitRead(1);
 	gb.BitRead(8 + 4 * isBlownUpHeader);
 	gb.BitRead(16 + 4 * isBlownUpHeader);
 
-	const BYTE static_fields = gb.BitRead(1);
+	const BYTE static_fields{ static_cast<BYTE>(gb.BitRead(1)) };
 	if (static_fields) {
 		gb.BitRead(2);
 		exss_frame_duration_code = gb.BitRead(3) + 1;
@@ -899,13 +890,13 @@ int ParseDTSHDHeader(const BYTE* buf, const int buffsize /* = 0*/, audioframe_t*
 		num_audiop = gb.BitRead(3) + 1;
 		num_assets = gb.BitRead(3) + 1;
 
-		int active_ss_mask[8] = { 0 };
-		for (UINT i = 0; i < num_audiop; i++) {
+		std::array<int, 8U> active_ss_mask{};
+		for (UINT i{ 0U }; i < num_audiop; ++i) {
 			active_ss_mask[i] = gb.BitRead(ss_index + 1);
 		}
 
-		for (UINT i = 0; i < num_audiop; i++) {
-			for (UINT j = 0; j <= ss_index; j++) {
+		for (UINT i{ 0U }; i < num_audiop; ++i) {
+			for (UINT j{ 0U }; j <= ss_index; ++j) {
 				if (active_ss_mask[i] & (1 << j)) {
 					gb.BitRead(8); // active asset mask
 				}
@@ -915,19 +906,19 @@ int ParseDTSHDHeader(const BYTE* buf, const int buffsize /* = 0*/, audioframe_t*
 		mix_metadata_enabled = gb.BitRead(1);
 		if (mix_metadata_enabled) {
 			gb.BitRead(2);
-			const UINT bits = (gb.BitRead(2) + 1) << 2;
+			const UINT bits{ static_cast<UINT>((gb.BitRead(2) + 1) << 2) };
 			nmixoutconfigs = gb.BitRead(2) + 1;
-			for (UINT i = 0; i < nmixoutconfigs; i++) {
+			for (UINT i{ 0U }; i < nmixoutconfigs; ++i) {
 				nmixoutchs[i] = count_chs_for_mask(gb.BitRead(bits));
 			}
 		}
 	}
 
-	for (UINT a = 0; a < num_assets; a++) {
+	for (UINT a{ 0U }; a < num_assets; ++a) {
 		gb.BitRead(16 + 4 * isBlownUpHeader);
 	}
 
-	for (UINT a = 0; a < num_assets; a++) {
+	for (UINT a{ 0U }; a < num_assets; ++a) {
 		gb.BitRead(9);
 		gb.BitRead(3);
 		if (static_fields) {
@@ -938,8 +929,8 @@ int ParseDTSHDHeader(const BYTE* buf, const int buffsize /* = 0*/, audioframe_t*
 				gb.BitRead(24);
 			}
 			if (gb.BitRead(1)) {
-				const UINT bytes = gb.BitRead(10) + 1;
-				for (UINT i = 0; i < bytes; i++) {
+				const UINT bytes{ static_cast<UINT>(gb.BitRead(10) + 1) };
+				for (UINT i{ 0U }; i < bytes; ++i) {
 					gb.BitRead(8);
 				}
 			}
@@ -951,7 +942,7 @@ int ParseDTSHDHeader(const BYTE* buf, const int buffsize /* = 0*/, audioframe_t*
 			}
 			audioframe->channels = gb.BitRead(8) + 1;
 
-			BYTE one_to_one_map_ch_to_spkr = gb.BitRead(1);
+			const BYTE one_to_one_map_ch_to_spkr{ static_cast<BYTE>(gb.BitRead(1)) };
 			if (one_to_one_map_ch_to_spkr) {
 				if (audioframe->channels > 2) {
 					embedded_stereo = gb.BitRead(1);
@@ -961,23 +952,23 @@ int ParseDTSHDHeader(const BYTE* buf, const int buffsize /* = 0*/, audioframe_t*
 				}
 
 				spkr_mask_enabled = gb.BitRead(1);
-				int spkr_mask_nbits = 0;
+				int spkr_mask_nbits{ 0 };
 				if (spkr_mask_enabled) {
 					spkr_mask_nbits = (gb.BitRead(2) + 1) << 2;
 					spkr_mask = gb.BitRead(spkr_mask_nbits);
 				}
 
-				int nspeakers[8] = { 0 };
-				const UINT spkr_remap_nsets = gb.BitRead(3);
-				for (UINT i = 0; i < spkr_remap_nsets; i++) {
+				std::array<int, 8U> nspeakers{};
+				const UINT spkr_remap_nsets{ static_cast<UINT>(gb.BitRead(3)) };
+				for (UINT i{ 0U }; i < spkr_remap_nsets; ++i) {
 					nspeakers[i] = gb.BitRead(spkr_mask_nbits);
 				}
-				for (UINT i = 0; i < spkr_remap_nsets; i++) {
-					const UINT nch_for_remaps = gb.BitRead(5) + 1;
-					for (int j = 0; j < nspeakers[i]; j++) {
-						int remap_ch_mask = gb.BitRead(nch_for_remaps);
-						int ncodes = CountBits(remap_ch_mask);
-						for (int k = 0; k < ncodes * 5; k++) {
+				for (UINT i{ 0U }; i < spkr_remap_nsets; ++i) {
+					const UINT nch_for_remaps{ static_cast<UINT>(gb.BitRead(5) + 1) };
+					for (int j{ 0 }; j < nspeakers[i]; ++j) {
+						const int remap_ch_mask{ static_cast<int>(gb.BitRead(nch_for_remaps)) };
+						const int ncodes{ static_cast<int>(CountBits(remap_ch_mask)) };
+						for (int k{ 0 }; k < ncodes * 5; ++k) {
 							gb.BitRead(1);
 						}
 					}
@@ -987,7 +978,7 @@ int ParseDTSHDHeader(const BYTE* buf, const int buffsize /* = 0*/, audioframe_t*
 			}
 		}
 
-		const BYTE drc_present = gb.BitRead(1);
+		const BYTE drc_present{ static_cast<BYTE>(gb.BitRead(1)) };
 		if (drc_present) {
 			gb.BitRead(8);
 		}
@@ -1011,27 +1002,27 @@ int ParseDTSHDHeader(const BYTE* buf, const int buffsize /* = 0*/, audioframe_t*
 			}
 
 			if (gb.BitRead(1)) {
-				for (UINT i = 0; i < nmixoutconfigs; i++) {
+				for (UINT i{ 0U }; i < nmixoutconfigs; ++i) {
 					gb.BitRead(6 * nmixoutchs[i]);
 				}
 			} else {
 				gb.BitRead(6 * nmixoutconfigs);
 			}
 
-			UINT nchannels_dmix = audioframe->channels;
+			UINT nchannels_dmix{ static_cast<UINT>(audioframe->channels) };
 			if (embedded_6ch) {
 				nchannels_dmix += 6;
 			}
 			if (embedded_stereo) {
 				nchannels_dmix += 2;
 			}
-			for (UINT i = 0; i < nmixoutconfigs; i++) {
-				for (UINT j = 0; j < nchannels_dmix; j++) {
+			for (UINT i{ 0U }; i < nmixoutconfigs; ++i) {
+				for (UINT j{ 0U }; j < nchannels_dmix; ++j) {
 					if (!nmixoutchs[i]) {
 						return 0;
 					}
-					const UINT mix_map_mask = gb.BitRead(nmixoutchs[i]);
-					int nmixcoefs = CountBits(mix_map_mask);
+					const UINT mix_map_mask{ static_cast<UINT>(gb.BitRead(nmixoutchs[i])) };
+					const int nmixcoefs{ static_cast<int>(CountBits(mix_map_mask)) };
 					gb.BitRead(6 * nmixcoefs);
 				}
 			}
@@ -1041,8 +1032,8 @@ int ParseDTSHDHeader(const BYTE* buf, const int buffsize /* = 0*/, audioframe_t*
 			break;
 		}
 
-		UINT extension_mask = 0;
-		const BYTE coding_mode = gb.BitRead(2);
+		UINT extension_mask{ 0U };
+		const BYTE coding_mode{ static_cast<BYTE>(gb.BitRead(2)) };
 		switch (coding_mode) {
 			case 0:
 				extension_mask = gb.BitRead(12);
@@ -1063,8 +1054,8 @@ int ParseDTSHDHeader(const BYTE* buf, const int buffsize /* = 0*/, audioframe_t*
 			audioframe->param2 = DCA_PROFILE_EXPRESS;
 		}
 
-		if (audioframe->param2 == DCA_PROFILE_HD_HRA || audioframe->param2 == DCA_PROFILE_EXPRESS) {
-			UINT factor = 0;
+		if ((audioframe->param2 == DCA_PROFILE_HD_HRA) || (audioframe->param2 == DCA_PROFILE_EXPRESS)) {
+			UINT factor{ 0U };
 			switch (exss_sample_rates_index) {
 				case  0 : //  8000
 				case 10 : // 12000
@@ -1101,13 +1092,13 @@ int ParseDTSHDHeader(const BYTE* buf, const int buffsize /* = 0*/, audioframe_t*
 		break;
 	}
 
-	if (audioframe->samplerate && audioframe->channels) {
-		if ((audioframe->param2 == DCA_PROFILE_HD_MA || audioframe->param2 == DCA_PROFILE_HD_HRA) && gb.RemainingSize() > 4) {
-			auto start = gb.GetBufferPos();
-			auto end = start + gb.RemainingSize();
+	if ((audioframe->samplerate) && (audioframe->channels)) {
+		if (((audioframe->param2 == DCA_PROFILE_HD_MA) || (audioframe->param2 == DCA_PROFILE_HD_HRA)) && (gb.RemainingSize() > 4)) {
+			auto start{ gb.GetBufferPos() };
+			const auto end{ start + gb.RemainingSize() };
 			while (end - start >= 4) {
-				auto sync = GETU32(start++);
-				if (sync == 0x50080002 || sync == 0xD10040F1 || sync == 0xD40040F1) {
+				const auto sync{ GETU32(start++) };
+				if ((sync == 0x50080002) || (sync == 0xD10040F1) || (sync == 0xD40040F1)) {
 					audioframe->param2 = audioframe->param2 == DCA_PROFILE_HD_MA ? DCA_PROFILE_HD_MA_X : DCA_PROFILE_HD_HRA_X;
 					break;
 				} else if (sync == 0xD00040F1) {
@@ -1123,8 +1114,7 @@ int ParseDTSHDHeader(const BYTE* buf, const int buffsize /* = 0*/, audioframe_t*
 	return 0;
 }
 
-LPCWSTR GetDTSHDDescription(const BYTE profile)
-{
+[[nodiscard]] LPCWSTR GetDTSHDDescription(const BYTE profile) {
 	switch (profile) {
 	case DCA_PROFILE_HD_HRA:
 		return L"DTS-HD HRA";
@@ -1146,22 +1136,21 @@ LPCWSTR GetDTSHDDescription(const BYTE profile)
 
 // HDMV LPCM
 
-int ParseHdmvLPCMHeader(const BYTE* buf, audioframe_t* audioframe)
-{
-	static const int  hdmvlpcm_samplerates[6] = { 0, 48000, 0, 0, 96000, 192000 };
-	static const BYTE hdmvlpcm_channels[16]   = { 0, 1, 0, 2, 3, 3, 4, 4, 5, 6, 7, 8, 0, 0, 0, 0 };
-	static const BYTE hdmvlpcm_bitdepth[4]    = { 0, 16, 20, 24 };
+[[nodiscard]] int ParseHdmvLPCMHeader(const BYTE* const buf, audioframe_t* const audioframe){
+	static const std::array<int, 6U> hdmvlpcm_samplerates{ 0, 48000, 0, 0, 96000, 192000 };
+	static const std::array<BYTE, 16U> hdmvlpcm_channels{ 0, 1, 0, 2, 3, 3, 4, 4, 5, 6, 7, 8, 0, 0, 0, 0 };
+	static const std::array<BYTE, 4U> hdmvlpcm_bitdepth{ 0, 16, 20, 24 };
 
-	int frame_size = buf[0] << 8 | buf[1];
+	int frame_size{ static_cast<int>(buf[0] << 8 | buf[1]) };
 	frame_size += 4; // add header size;
 
 	if (audioframe) {
 		audioframe->size       = frame_size;
-		BYTE samplerate_index  = buf[2] & 0x0f;
+		const BYTE samplerate_index{ static_cast<BYTE>(buf[2] & 0x0f) };
 		audioframe->samplerate = samplerate_index < 6 ? hdmvlpcm_samplerates[samplerate_index] : 0;
 		audioframe->channels   = hdmvlpcm_channels[buf[2] >> 4];
 		audioframe->param1     = hdmvlpcm_bitdepth[buf[3] >> 6]; // bitdepth
-		if (audioframe->channels == 0 || audioframe->samplerate == 0 || audioframe->param1 == 0) {
+		if ((audioframe->channels == 0) || (audioframe->samplerate == 0) || (audioframe->param1 == 0)) {
 			return 0;
 		}
 		audioframe->param2  = ((audioframe->channels + 1) & ~1) * ((audioframe->param1 + 7) / 8); // bytes per frame
@@ -1173,10 +1162,9 @@ int ParseHdmvLPCMHeader(const BYTE* buf, audioframe_t* audioframe)
 
 // ADTS AAC
 
-int ParseADTSAACHeader(const BYTE* buf, audioframe_t* audioframe)
-{
-	static const int  mp4a_samplerates[16] = { 96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350, 0, 0, 0 };
-	static const BYTE mp4a_channels[8]     = { 0, 1, 2, 3, 4, 5, 6, 8 };
+[[nodiscard]] int ParseADTSAACHeader(const BYTE* const buf, audioframe_t* const audioframe){
+	static const std::array<int, 16U> mp4a_samplerates{ 96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350, 0, 0, 0 };
+	static const std::array<BYTE, 8U> mp4a_channels{ 0, 1, 2, 3, 4, 5, 6, 8 };
 
 	if ((GETU16(buf) & AAC_ADTS_SYNCWORD) != AAC_ADTS_SYNCWORD) { // syncword
 		return 0;
@@ -1186,8 +1174,8 @@ int ParseADTSAACHeader(const BYTE* buf, audioframe_t* audioframe)
 		return 0;
 	}
 
-	int headersize = (buf[1] & 0x01) == 1 ? 7 : 9;
-	int frame_size = ((buf[3] & 0x03) << 11) | (buf[4] << 3) | ((buf[5] & 0xe0) >> 5);
+	const int headersize{ static_cast<int>((buf[1] & 0x01) == 1 ? 7 : 9) };
+	const int frame_size{ static_cast<int>(((buf[3] & 0x03) << 11) | (buf[4] << 3) | ((buf[5] & 0xe0) >> 5)) };
 	if (frame_size < headersize) {
 		return 0;
 	}
@@ -1197,8 +1185,8 @@ int ParseADTSAACHeader(const BYTE* buf, audioframe_t* audioframe)
 		audioframe->param1     = headersize; // header size
 		audioframe->param2     = ((buf[2] & 0xc0) >> 6) + 1;
 		audioframe->samplerate = mp4a_samplerates[(buf[2] & 0x3c) >> 2];
-		BYTE channel_index = ((buf[2] & 0x01) << 2) | ((buf[3] & 0xc0) >> 6);
-		if (audioframe->samplerate == 0/* || channel_index == 0*/ || channel_index >= 8) {
+		const BYTE channel_index{ static_cast<BYTE>(((buf[2] & 0x01) << 2) | ((buf[3] & 0xc0) >> 6)) };
+		if (((audioframe->samplerate == 0))/* || channel_index == 0*/ || (channel_index >= 8)) {
 			// Channel Configurations - 0: Defined in AOT Specific Config, so do not ignore it;
 			return 0;
 		}
@@ -1210,11 +1198,11 @@ int ParseADTSAACHeader(const BYTE* buf, audioframe_t* audioframe)
 }
 
 // LATM AAC
-static inline UINT64 LatmGetValue(CGolombBuffer& gb) {
-	int length = gb.BitRead(2);
-	UINT64 value = 0;
+[[nodiscard]] static inline UINT64 LatmGetValue(CGolombBuffer& gb) {
+	const int length{ static_cast<int>(gb.BitRead(2)) };
+	UINT64 value{ 0U };
 
-	for (int i = 0; i <= length; i++) {
+	for (int i{ 0 }; i <= length; ++i) {
 		value <<= 8;
 		value |= gb.BitRead(8);
 	}
@@ -1222,12 +1210,11 @@ static inline UINT64 LatmGetValue(CGolombBuffer& gb) {
 	return value;
 }
 
-static bool StreamMuxConfig(CGolombBuffer& gb, int& samplingFrequency, int& channels, int& nExtraPos)
-{
+[[nodiscard]] static bool StreamMuxConfig(CGolombBuffer& gb, int& samplingFrequency, int& channels, int& nExtraPos) {
 	nExtraPos = 0;
 
-	BYTE audio_mux_version_A = 0;
-	BYTE audio_mux_version = gb.BitRead(1);
+	BYTE audio_mux_version_A{ 0U };
+	const BYTE audio_mux_version{ static_cast<BYTE>(gb.BitRead(1)) };
 	if (audio_mux_version == 1) {
 		audio_mux_version_A = gb.BitRead(1);
 	}
@@ -1249,7 +1236,7 @@ static bool StreamMuxConfig(CGolombBuffer& gb, int& samplingFrequency, int& chan
 			nExtraPos = gb.GetPos();
 
 			CMP4AudioDecoderConfig MP4AudioDecoderConfig;
-			bool bRet = MP4AudioDecoderConfig.Parse(gb);
+			const bool bRet{ static_cast<bool>(MP4AudioDecoderConfig.Parse(gb)) };
 			if (bRet) {
 				samplingFrequency = MP4AudioDecoderConfig.m_SamplingFrequency;
 				channels = MP4AudioDecoderConfig.m_ChannelCount;
@@ -1261,21 +1248,21 @@ static bool StreamMuxConfig(CGolombBuffer& gb, int& samplingFrequency, int& chan
 	return false;
 }
 
-int ParseAACLatmHeader(const BYTE* buf, int len, audioframe_t* audioframe/* = nullptr*/, std::vector<BYTE>* extra/* = nullptr*/)
+int ParseAACLatmHeader(const BYTE* const buf, const int len, audioframe_t* const audioframe/* = nullptr*/, std::vector<BYTE>* const extra/* = nullptr*/)
 {
 	if ((GETU16(buf) & 0xE0FF) != 0xE056) {
 		return 0;
 	}
 
-	int samplerate = 0, channels = 0;
-	int nExtraPos = 0;
+	int samplerate{ 0 }, channels{ 0 };
+	int nExtraPos{ 0 };
 
 	CGolombBuffer gb(buf, len);
 	gb.BitRead(11); // sync
-	int muxlength = gb.BitRead(13) + 3;
-	BYTE use_same_mux = gb.BitRead(1);
+	const int muxlength{ static_cast<int>(gb.BitRead(13) + 3) };
+	const BYTE use_same_mux{ static_cast<BYTE>(gb.BitRead(1)) };
 	if (!use_same_mux) {
-		bool ret = StreamMuxConfig(gb, samplerate, channels, nExtraPos);
+		const bool ret{ static_cast<bool>(StreamMuxConfig(gb, samplerate, channels, nExtraPos)) };
 		if (!ret) {
 			return ret;
 		}
@@ -1283,7 +1270,7 @@ int ParseAACLatmHeader(const BYTE* buf, int len, audioframe_t* audioframe/* = nu
 		return 0;
 	}
 
-	if (samplerate < 8000 || samplerate > 96000 || channels < 1 || (channels > 8 && channels != 24)) {
+	if ((samplerate < 8000) || (samplerate > 96000) || (channels < 1) || ((channels > 8) && (channels != 24))) {
 		return 0;
 	}
 
@@ -1294,7 +1281,7 @@ int ParseAACLatmHeader(const BYTE* buf, int len, audioframe_t* audioframe/* = nu
 	}
 
 	if (extra && nExtraPos) {
-		const int extralen = gb.GetPos() - nExtraPos;
+		const int extralen{ static_cast<int>(gb.GetPos() - nExtraPos) };
 		gb.Reset();
 		gb.SkipBytes(nExtraPos);
 
@@ -1308,53 +1295,53 @@ int ParseAACLatmHeader(const BYTE* buf, int len, audioframe_t* audioframe/* = nu
 
 namespace AC4 {
 	using Result = int;
-	const int SUCCESS = 0;
-	const int FAILURE = -1;
+	const int SUCCESS{ 0 };
+	const int FAILURE{ -1 };
 
-	const unsigned int CH_MODE_LENGTH          = 16;   /* AC-4 ch_mode length  */
-	const unsigned int AC4_FRAME_RATE_NUM      = 14;   /* AC-4 frame rate number  */
-	const unsigned int AC4_SUBSTREAM_GROUP_NUM = 3;    /* AC-4 Maximum substream group if presentation_config < 5 */
+	const unsigned int CH_MODE_LENGTH{ 16U };   /* AC-4 ch_mode length  */
+	[[maybe_unused]] const unsigned int AC4_FRAME_RATE_NUM{ 14U };   /* AC-4 frame rate number  */
+	[[maybe_unused]] const unsigned int AC4_SUBSTREAM_GROUP_NUM{ 3U };    /* AC-4 Maximum substream group if presentation_config < 5 */
 
-	const unsigned char SUPER_SET_CH_MODE[CH_MODE_LENGTH][CH_MODE_LENGTH] = {
-		{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10,11,12,13,14,15},
-		{1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10,11,12,13,14,15},
-		{2, 2, 2, 3, 4, 5, 6, 7, 8, 9, 10,11,12,13,14,15},
-		{3, 3, 3, 3, 4, 5, 6, 7, 8, 9, 10,11,12,13,14,15},
-		{4, 4, 4, 4, 4, 6, 6, 8, 8, 10,10,12,12,14,14,15},
-		{5, 5, 5, 5, 6, 5, 6, 7, 8, 9, 10,11,12,13,14,15},
-		{6, 6, 6, 6, 6, 6, 6, 6, 8, 6, 10,12,12,14,14,15},
-		{7, 7, 7, 7, 8, 7, 6, 7, 8, 9, 10,12,12,13,14,15},
-		{8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 10,11,12,14,14,15},
-		{9, 9, 9, 9, 10,9, 10,9, 9, 9, 10,11,12,13,14,15},
-		{10,10,10,10,10,10,10,10,10,10,10,10,12,13,14,15},
-		{11,11,11,11,12,11,12,11,12,11,12,11,13,13,14,15},
-		{12,12,12,12,12,12,12,12,12,12,12,12,12,13,14,15},
-		{13,13,13,13,14,13,14,13,14,13,14,13,14,13,14,15},
-		{14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,15},
-		{15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15}
-	};
+	const std::array<std::array<unsigned char, CH_MODE_LENGTH>, CH_MODE_LENGTH> SUPER_SET_CH_MODE{{
+		{{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10,11,12,13,14,15}},
+		{{1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10,11,12,13,14,15}},
+		{{2, 2, 2, 3, 4, 5, 6, 7, 8, 9, 10,11,12,13,14,15}},
+		{{3, 3, 3, 3, 4, 5, 6, 7, 8, 9, 10,11,12,13,14,15}},
+		{{4, 4, 4, 4, 4, 6, 6, 8, 8, 10,10,12,12,14,14,15}},
+		{{5, 5, 5, 5, 6, 5, 6, 7, 8, 9, 10,11,12,13,14,15}},
+		{{6, 6, 6, 6, 6, 6, 6, 6, 8, 6, 10,12,12,14,14,15}},
+		{{7, 7, 7, 7, 8, 7, 6, 7, 8, 9, 10,12,12,13,14,15}},
+		{{8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 10,11,12,14,14,15}},
+		{{9, 9, 9, 9, 10,9, 10,9, 9, 9, 10,11,12,13,14,15}},
+		{{10,10,10,10,10,10,10,10,10,10,10,10,12,13,14,15}},
+		{{11,11,11,11,12,11,12,11,12,11,12,11,13,13,14,15}},
+		{{12,12,12,12,12,12,12,12,12,12,12,12,12,13,14,15}},
+		{{13,13,13,13,14,13,14,13,14,13,14,13,14,13,14,15}},
+		{{14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,15}},
+		{{15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15}}
+	}};
 
 	// ch_mode - TS 103 190-2 table 78
-	const int CH_MODE_MONO     = 0;
-	const int CH_MODE_STEREO   = 1;
-	const int CH_MODE_3_0      = 2;
-	const int CH_MODE_5_0      = 3;
-	const int CH_MODE_5_1      = 4;
-	const int CH_MODE_70_34    = 5;
-	const int CH_MODE_71_34    = 6;
-	const int CH_MODE_70_52    = 7;
-	const int CH_MODE_71_52    = 8;
-	const int CH_MODE_70_322   = 9;
-	const int CH_MODE_71_322   = 10;
-	const int CH_MODE_7_0_4    = 11;
-	const int CH_MODE_7_1_4    = 12;
-	const int CH_MODE_9_0_4    = 13;
-	const int CH_MODE_9_1_4    = 14;
-	const int CH_MODE_22_2     = 15;
-	const int CH_MODE_RESERVED = 16;
+	const int CH_MODE_MONO{ 0 };
+	const int CH_MODE_STEREO{ 1 };
+	const int CH_MODE_3_0{ 2 };
+	const int CH_MODE_5_0{ 3 };
+	const int CH_MODE_5_1{ 4 };
+	const int CH_MODE_70_34{ 5 };
+	const int CH_MODE_71_34{ 6 };
+	const int CH_MODE_70_52{ 7 };
+	const int CH_MODE_71_52{ 8 };
+	const int CH_MODE_70_322{ 9 };
+	const int CH_MODE_71_322{ 10 };
+	const int CH_MODE_7_0_4{ 11 };
+	const int CH_MODE_7_1_4{ 12 };
+	const int CH_MODE_9_0_4{ 13 };
+	const int CH_MODE_9_1_4{ 14 };
+	const int CH_MODE_22_2{ 15 };
+	const int CH_MODE_RESERVED{ 16 };
 
 	// speaker group index mask, indexed by ch_mode - TS 103 190-2 A.27
-	const int AC4_SPEAKER_GROUP_INDEX_MASK_BY_CH_MODE[] = {
+	const std::array<int, 17U> AC4_SPEAKER_GROUP_INDEX_MASK_BY_CH_MODE{
 		2,        // 0b10 - 1.0
 		1,        // 0b01 - 2.0
 		3,        // 0b11 - 3.0
@@ -1374,10 +1361,9 @@ namespace AC4 {
 		0         // reserved
 	};
 
-	static uint32_t Ac4VariableBits(CGolombBuffer& data, int nBits)
-	{
-		uint32_t value = 0;
-		uint32_t b_moreBits;
+	[[nodiscard]] static std::uint32_t Ac4VariableBits(CGolombBuffer& data, const int nBits) {
+		std::uint32_t value{ 0U };
+		std::uint32_t b_moreBits;
 		do {
 			value += data.BitRead(nBits);
 			b_moreBits = data.BitRead(1);
@@ -1389,10 +1375,9 @@ namespace AC4 {
 		return value;
 	}
 
-	static Result Ac4ChannelCountFromSpeakerGroupIndexMask(unsigned int speakerGroupIndexMask)
-	{
+	[[nodiscard]] static Result Ac4ChannelCountFromSpeakerGroupIndexMask(const unsigned int speakerGroupIndexMask) {
 
-		unsigned int channelCount = 0;
+		unsigned int channelCount{ 0U };
 		if ((speakerGroupIndexMask & 1) != 0) { // 0: L,R 0b1
 			channelCount += 2;
 		}
@@ -1453,206 +1438,205 @@ namespace AC4 {
 		return channelCount;
 	}
 
-	static uint32_t SetMaxGroupIndex(unsigned int groupIndex, unsigned int maxGroupIndex)
-	{
-		if (groupIndex > maxGroupIndex) { maxGroupIndex = groupIndex; }
-		return maxGroupIndex;
+	[[nodiscard]] static std::uint32_t SetMaxGroupIndex(const unsigned int groupIndex, const unsigned int maxGroupIndex) {
+	unsigned int maxIndex{ maxGroupIndex };
+		if (groupIndex > maxIndex) { maxIndex = groupIndex; }
+		return maxIndex;
 	}
 
-	static Result Ac4SuperSet(int lvalue, int rvalue)
-	{
-		if ((lvalue == -1) || (lvalue > 15)) return rvalue;
-		if ((rvalue == -1) || (rvalue > 15)) return lvalue;
+	[[nodiscard]] static Result Ac4SuperSet(const int lvalue, const int rvalue) {
+		if ((lvalue == -1) || (lvalue > 15)) { return rvalue; }
+		if ((rvalue == -1) || (rvalue > 15)) { return lvalue; }
 		return SUPER_SET_CH_MODE[lvalue][rvalue];
 	}
 
 	struct Ac4EmdfInfo {
-		uint8_t emdf_version;
-		uint16_t key_id;
-		uint8_t b_emdf_payloads_substream_info;
-		uint16_t substream_index;
-		uint8_t protectionLengthPrimary;
-		uint8_t protectionLengthSecondary;
-		uint8_t protection_bits_primary[16];
-		uint8_t protection_bits_Secondary[16];
+		std::uint8_t emdf_version;
+		std::uint16_t key_id;
+		std::uint8_t b_emdf_payloads_substream_info;
+		std::uint16_t substream_index;
+		std::uint8_t protectionLengthPrimary;
+		std::uint8_t protectionLengthSecondary;
+		std::array<std::uint8_t, 16U> protection_bits_primary;
+		std::array<std::uint8_t, 16U> protection_bits_Secondary;
 	};
 
 	struct Ac4Dsi {
 		struct SubStream {
-			uint8_t b_4_back_channels_present;
-			uint8_t b_centre_present;
-			uint8_t top_channels_present;
-			uint8_t b_lfe;
-			uint8_t dsi_sf_multiplier;
-			uint8_t b_substream_bitrate_indicator;
-			uint8_t substream_bitrate_indicator;
-			uint8_t ch_mode; // auxiliary information, used to calcuate pres_ch_mode
-			uint32_t dsi_substream_channel_mask;
-			uint8_t b_ajoc;
-			uint8_t b_static_dmx;
-			uint8_t n_dmx_objects_minus1;
-			uint8_t n_umx_objects_minus1;
-			uint8_t b_substream_contains_bed_objects;
-			uint8_t b_substream_contains_dynamic_objects;
-			uint8_t b_substream_contains_ISF_objects;
+			std::uint8_t b_4_back_channels_present;
+			std::uint8_t b_centre_present;
+			std::uint8_t top_channels_present;
+			std::uint8_t b_lfe;
+			std::uint8_t dsi_sf_multiplier;
+			std::uint8_t b_substream_bitrate_indicator;
+			std::uint8_t substream_bitrate_indicator;
+			std::uint8_t ch_mode; // auxiliary information, used to calcuate pres_ch_mode
+			std::uint32_t dsi_substream_channel_mask;
+			std::uint8_t b_ajoc;
+			std::uint8_t b_static_dmx;
+			std::uint8_t n_dmx_objects_minus1;
+			std::uint8_t n_umx_objects_minus1;
+			std::uint8_t b_substream_contains_bed_objects;
+			std::uint8_t b_substream_contains_dynamic_objects;
+			std::uint8_t b_substream_contains_ISF_objects;
 
 			// methods
-			Result ParseSubstreamInfoChan(CGolombBuffer& bits,
-				unsigned int  presentation_version,
-				unsigned char defalut_presentation_flag,
-				unsigned int  fs_idx,
+			[[nodiscard]] Result ParseSubstreamInfoChan(CGolombBuffer& bits,
+				const unsigned int presentation_version,
+				const unsigned char defalut_presentation_flag,
+				const unsigned int fs_idx,
 				unsigned int& speaker_index_mask,
-				unsigned int  frame_rate_factor,
-				unsigned int  b_substreams_present,
+				const unsigned int frame_rate_factor,
+				const unsigned int b_substreams_present,
 				unsigned char& dolby_atmos_indicator);
 
-			Result ParseSubStreamInfoAjoc(CGolombBuffer& bits,
+			[[nodiscard]] Result ParseSubStreamInfoAjoc(CGolombBuffer& bits,
 				unsigned int& channel_count,
-				unsigned char defalut_presentation_flag,
-				unsigned int  fs_idx,
-				unsigned int  frame_rate_factor,
-				unsigned int  b_substreams_present);
+				const unsigned char defalut_presentation_flag,
+				const unsigned int fs_idx,
+				const unsigned int frame_rate_factor,
+				const unsigned int b_substreams_present);
 
-			Result ParseSubstreamInfoObj(CGolombBuffer& bits,
+			[[nodiscard]] Result ParseSubstreamInfoObj(CGolombBuffer& bits,
 				unsigned int& channel_count,
-				unsigned char defalut_presentation_flag,
-				unsigned int  fs_idx,
-				unsigned int  frame_rate_factor,
-				unsigned int  b_substreams_present);
-			Result GetChModeCore(unsigned char b_channel_coded);
+				const unsigned char defalut_presentation_flag,
+				const unsigned int fs_idx,
+				const unsigned int frame_rate_factor,
+				const unsigned int b_substreams_present);
+			[[nodiscard]] Result GetChModeCore(const unsigned char b_channel_coded) const;
 		private:
-			Result ParseChMode(CGolombBuffer& bits, int presentationVersion, unsigned char& dolby_atmos_indicator);
-			Result ParseDsiSfMutiplier(CGolombBuffer& bits, unsigned int fs_idx);
-			Result BedDynObjAssignment(CGolombBuffer& bits, unsigned int nSignals, bool is_upmix);
-			Result ParseSubstreamIdxInfo(CGolombBuffer& bits, unsigned int b_substreams_present);
+			[[nodiscard]] Result ParseChMode(CGolombBuffer& bits, const int presentationVersion, unsigned char& dolby_atmos_indicator);
+			[[nodiscard]] Result ParseDsiSfMutiplier(CGolombBuffer& bits, const unsigned int fs_idx);
+			[[nodiscard]] Result BedDynObjAssignment(CGolombBuffer& bits, const unsigned int nSignals, const bool is_upmix);
+			[[nodiscard]] Result ParseSubstreamIdxInfo(CGolombBuffer& bits, const unsigned int b_substreams_present);
 
-			Result ParseBitrateIndicator(CGolombBuffer& bits);
-			Result ParseOamdCommonData(CGolombBuffer& bits);
-			Result Trim(CGolombBuffer& bits);
-			Result BedRendeInfo(CGolombBuffer& bits);
-			uint32_t ObjNumFromIsfConfig(unsigned char isf_config);
-			uint32_t BedNumFromAssignCode(unsigned char assign_code);
-			uint32_t BedNumFromNonStdMask(unsigned int  non_std_mask);
-			uint32_t BedNumFromStdMask(unsigned int  std_mask);
+			[[nodiscard]] Result ParseBitrateIndicator(CGolombBuffer& bits);
+			[[nodiscard]] Result ParseOamdCommonData(CGolombBuffer& bits);
+			[[nodiscard]] Result Trim(CGolombBuffer& bits);
+			[[nodiscard]] Result BedRendeInfo(CGolombBuffer& bits);
+			[[nodiscard]] std::uint32_t ObjNumFromIsfConfig(const unsigned char isf_config);
+			[[nodiscard]] std::uint32_t BedNumFromAssignCode(const unsigned char assign_code);
+			[[nodiscard]] std::uint32_t BedNumFromNonStdMask(const unsigned int non_std_mask);
+			[[nodiscard]] std::uint32_t BedNumFromStdMask(const unsigned int std_mask);
 		};
 		struct SubStreamGroupV1 {
 			struct v1 {
-				uint8_t b_substreams_present;
-				uint8_t b_hsf_ext;
-				uint8_t b_channel_coded;
-				uint8_t n_substreams;
+				std::uint8_t b_substreams_present;
+				std::uint8_t b_hsf_ext;
+				std::uint8_t b_channel_coded;
+				std::uint8_t n_substreams;
 				std::vector<SubStream> substreams;
-				uint8_t b_content_type;
-				uint8_t content_classifier;
-				uint8_t b_language_indicator;
-				uint8_t n_language_tag_bytes;
-				uint8_t language_tag_bytes[64]; // n_language_tag_bytes is 6 bits
-				uint8_t dolby_atmos_indicator;
+				std::uint8_t b_content_type;
+				std::uint8_t content_classifier;
+				std::uint8_t b_language_indicator;
+				std::uint8_t n_language_tag_bytes;
+				std::array<std::uint8_t, 64U> language_tag_bytes; // n_language_tag_bytes is 6 bits
+				std::uint8_t dolby_atmos_indicator;
 			}v1;
-			Result ParseSubstreamGroupInfo(CGolombBuffer& bits,
-				unsigned int  bitstream_version,
-				unsigned int  presentation_version,
-				unsigned char defalut_presentation_flag,
-				unsigned int  frame_rate_factor,
-				unsigned int  fs_idx,
+			[[nodiscard]] Result ParseSubstreamGroupInfo(CGolombBuffer& bits,
+				const unsigned int bitstream_version,
+				const unsigned int presentation_version,
+				const unsigned char defalut_presentation_flag,
+				const unsigned int frame_rate_factor,
+				const unsigned int fs_idx,
 				unsigned int& channel_count,
 				unsigned int& speaker_index_mask,
 				unsigned int& b_obj_or_Ajoc);
 		private:
-			Result ParseOamdSubstreamInfo(CGolombBuffer& bits);
-			Result ParseHsfExtSubstreamInfo(CGolombBuffer& bits);
-			Result ParseContentType(CGolombBuffer& bits);
+			[[nodiscard]] Result ParseOamdSubstreamInfo(CGolombBuffer& bits);
+			[[nodiscard]] Result ParseHsfExtSubstreamInfo(CGolombBuffer& bits);
+			[[nodiscard]] Result ParseContentType(CGolombBuffer& bits);
 		};
 		struct PresentationV1 {
-			uint8_t presentation_version;
+			std::uint8_t presentation_version;
 			struct v1 {
-				uint8_t presentation_config_v1;
-				uint8_t mdcompat;
-				uint8_t b_presentation_id;
-				uint8_t presentation_id;
-				uint8_t dsi_frame_rate_multiply_info;
-				uint8_t dsi_frame_rate_fraction_info;
-				uint8_t presentation_emdf_version;
-				uint16_t presentation_key_id;
-				uint8_t b_presentation_channel_coded;
-				uint8_t dsi_presentation_ch_mode;
-				uint8_t pres_b_4_back_channels_present;
-				uint8_t pres_top_channel_pairs;
-				uint32_t presentation_channel_mask_v1;
-				uint8_t b_presentation_core_differs;
-				uint8_t b_presentation_core_channel_coded;
-				uint8_t dsi_presentation_channel_mode_core;
-				uint8_t b_presentation_filter;
-				uint8_t b_enable_presentation;
-				uint8_t n_filter_bytes;
+				std::uint8_t presentation_config_v1;
+				std::uint8_t mdcompat;
+				std::uint8_t b_presentation_id;
+				std::uint8_t presentation_id;
+				std::uint8_t dsi_frame_rate_multiply_info;
+				std::uint8_t dsi_frame_rate_fraction_info;
+				std::uint8_t presentation_emdf_version;
+				std::uint16_t presentation_key_id;
+				std::uint8_t b_presentation_channel_coded;
+				std::uint8_t dsi_presentation_ch_mode;
+				std::uint8_t pres_b_4_back_channels_present;
+				std::uint8_t pres_top_channel_pairs;
+				std::uint32_t presentation_channel_mask_v1;
+				std::uint8_t b_presentation_core_differs;
+				std::uint8_t b_presentation_core_channel_coded;
+				std::uint8_t dsi_presentation_channel_mode_core;
+				std::uint8_t b_presentation_filter;
+				std::uint8_t b_enable_presentation;
+				std::uint8_t n_filter_bytes;
 
-				uint8_t b_multi_pid;
-				uint8_t n_substream_groups;
+				std::uint8_t b_multi_pid;
+				std::uint8_t n_substream_groups;
 				std::vector<SubStreamGroupV1> substream_groups;
-				std::vector<uint32_t> substream_group_indexs; // auxiliary information, not exist in DSI
-				uint8_t n_skip_bytes;
+				std::vector<std::uint32_t> substream_group_indexs; // auxiliary information, not exist in DSI
+				std::uint8_t n_skip_bytes;
 
-				uint8_t b_pre_virtualized;
-				uint8_t b_add_emdf_substreams;
-				uint8_t n_add_emdf_substreams;
-				uint8_t substream_emdf_version[128]; // n_add_emdf_substreams - 7 bits
-				uint16_t substream_key_id[128];
+				std::uint8_t b_pre_virtualized;
+				std::uint8_t b_add_emdf_substreams;
+				std::uint8_t n_add_emdf_substreams;
+				std::array<std::uint8_t, 128U> substream_emdf_version; // n_add_emdf_substreams - 7 bits
+				std::array<std::uint16_t, 128U> substream_key_id;
 
-				uint8_t b_presentation_bitrate_info;
-				uint8_t b_alternative;
-				uint8_t de_indicator;
-				uint8_t dolby_atmos_indicator;
-				uint8_t b_extended_presentation_id;
-				uint16_t extended_presentation_id;
+				std::uint8_t b_presentation_bitrate_info;
+				std::uint8_t b_alternative;
+				std::uint8_t de_indicator;
+				std::uint8_t dolby_atmos_indicator;
+				std::uint8_t b_extended_presentation_id;
+				std::uint16_t extended_presentation_id;
 			} v1;
-			Result ParsePresentationV1Info(CGolombBuffer& bits,
-				unsigned int  bitstream_version,
-				unsigned int  frame_rate_idx,
-				unsigned int  pres_idx,
+			[[nodiscard]] Result ParsePresentationV1Info(CGolombBuffer& bits,
+				const unsigned int bitstream_version,
+				const unsigned int frame_rate_idx,
+				const unsigned int pres_idx,
 				unsigned int& max_group_index,
-				unsigned int** first_pres_sg_index,
+				unsigned int** const first_pres_sg_index,
 				unsigned int& first_pres_sg_num);
 		private:
-			Result ParsePresentationVersion(CGolombBuffer& bits, unsigned int bitstream_version);
-			Result ParsePresentationConfigExtInfo(CGolombBuffer& bits, unsigned int bitstream_version);
-			uint32_t   ParseAc4SgiSpecifier(CGolombBuffer& bits, unsigned int bitstream_version);
-			Result ParseDSIFrameRateMultiplyInfo(CGolombBuffer& bits, unsigned int frame_rate_idx);
-			Result ParseDSIFrameRateFractionsInfo(CGolombBuffer& bits, unsigned int frame_rate_idx);
-			Result ParseEmdInfo(CGolombBuffer& bits, Ac4EmdfInfo& emdf_info);
-			Result ParsePresentationSubstreamInfo(CGolombBuffer& bits);
-			Result GetPresentationChMode();
-			Result GetPresentationChannelMask();
-			Result GetPresB4BackChannelsPresent();
-			Result GetPresTopChannelPairs();
-			Result GetBPresentationCoreDiffers();
+			[[nodiscard]] Result ParsePresentationVersion(CGolombBuffer& bits, const unsigned int bitstream_version);
+			[[nodiscard]] Result ParsePresentationConfigExtInfo(CGolombBuffer& bits, const unsigned int bitstream_version);
+			[[nodiscard]] std::uint32_t ParseAc4SgiSpecifier(CGolombBuffer& bits, const unsigned int bitstream_version);
+			[[nodiscard]] Result ParseDSIFrameRateMultiplyInfo(CGolombBuffer& bits, const unsigned int frame_rate_idx);
+			[[nodiscard]] Result ParseDSIFrameRateFractionsInfo(CGolombBuffer& bits, const unsigned int frame_rate_idx);
+			[[nodiscard]] Result ParseEmdInfo(CGolombBuffer& bits, Ac4EmdfInfo& emdf_info);
+			[[nodiscard]] Result ParsePresentationSubstreamInfo(CGolombBuffer& bits);
+			[[nodiscard]] Result GetPresentationChMode() const;
+			[[nodiscard]] Result GetPresentationChannelMask() const;
+			[[nodiscard]] Result GetPresB4BackChannelsPresent();
+			[[nodiscard]] Result GetPresTopChannelPairs();
+			[[nodiscard]] Result GetBPresentationCoreDiffers() const;
 		};
 
-		uint8_t ac4_dsi_version;
+		std::uint8_t ac4_dsi_version;
 		struct v1 {
-			uint8_t bitstream_version;
-			uint8_t fs_index;
-			uint32_t fs;
-			uint8_t frame_rate_index;
-			uint8_t b_program_id;
-			uint16_t short_program_id;
-			uint8_t b_uuid;
-			uint8_t program_uuid[16];
-			uint16_t n_presentations;
+			std::uint8_t bitstream_version;
+			std::uint8_t fs_index;
+			std::uint32_t fs;
+			std::uint8_t frame_rate_index;
+			std::uint8_t b_program_id;
+			std::uint16_t short_program_id;
+			std::uint8_t b_uuid;
+			std::array<std::uint8_t, 16U> program_uuid;
+			std::uint16_t n_presentations;
 			PresentationV1* presentations;
 		} v1;
 	};
 
 	Result Ac4Dsi::SubStream::ParseSubstreamInfoChan(CGolombBuffer& bits,
-		unsigned int  presentation_version,
-		unsigned char defalut_presentation_flag,
-		unsigned int  fs_idx,
+		const unsigned int presentation_version,
+		const unsigned char defalut_presentation_flag,
+		const unsigned int fs_idx,
 		unsigned int& speaker_index_mask,
-		unsigned int  frame_rate_factor,
-		unsigned int  b_substreams_present,
+		const unsigned int frame_rate_factor,
+		const unsigned int b_substreams_present,
 		unsigned char& dolby_atmos_indicator)
 	{
 		ch_mode = ParseChMode(bits, presentation_version, dolby_atmos_indicator);
-		int substreamSpeakerGroupIndexMask = AC4_SPEAKER_GROUP_INDEX_MASK_BY_CH_MODE[ch_mode];
+		int substreamSpeakerGroupIndexMask{ static_cast<int>(AC4_SPEAKER_GROUP_INDEX_MASK_BY_CH_MODE[ch_mode]) };
 		if ((ch_mode >= CH_MODE_7_0_4) && (ch_mode <= CH_MODE_9_1_4)) {
 			if (!(b_4_back_channels_present = bits.BitRead(1))) {    // b_4_back_channels_present false
 				substreamSpeakerGroupIndexMask &= ~0x8;             // Remove back channels (Lb,Rb) from mask
@@ -1685,10 +1669,10 @@ namespace AC4 {
 			ParseBitrateIndicator(bits);
 		}
 
-		if (ch_mode >= CH_MODE_70_52 && ch_mode <= CH_MODE_71_322) {
+		if ((ch_mode >= CH_MODE_70_52) && (ch_mode <= CH_MODE_71_322)) {
 			bits.BitRead(1);                     // add_ch_base
 		}
-		for (unsigned int i = 0; i < frame_rate_factor; i++) {
+		for (unsigned int i{ 0U }; i < frame_rate_factor; ++i) {
 			bits.BitRead(1);                     // b_audio_ndot
 		}
 
@@ -1699,10 +1683,10 @@ namespace AC4 {
 
 	Result Ac4Dsi::SubStream::ParseSubStreamInfoAjoc(CGolombBuffer& bits,
 		unsigned int& channel_count,
-		unsigned char defalut_presentation_flag,
-		unsigned int  fs_idx,
-		unsigned int  frame_rate_factor,
-		unsigned int  b_substreams_present)
+		const unsigned char defalut_presentation_flag,
+		const unsigned int fs_idx,
+		const unsigned int frame_rate_factor,
+		const unsigned int b_substreams_present)
 	{
 		b_lfe = bits.BitRead(1);     // b_lfe
 		b_static_dmx = bits.BitRead(1);
@@ -1713,7 +1697,7 @@ namespace AC4 {
 		}
 		else {
 			n_dmx_objects_minus1 = bits.BitRead(4);
-			unsigned int nFullbandDmxSignals = n_dmx_objects_minus1 + 1;
+			const unsigned int nFullbandDmxSignals{ static_cast<unsigned int>(n_dmx_objects_minus1 + 1) };
 			BedDynObjAssignment(bits, nFullbandDmxSignals, false);
 			if (defalut_presentation_flag) {
 				channel_count += nFullbandDmxSignals;
@@ -1723,8 +1707,8 @@ namespace AC4 {
 			// oamd_common_data()
 			ParseOamdCommonData(bits);
 		}
-		int nFullbandUpmixSignalsMinus = bits.BitRead(4);
-		int nFullbandUpmixSignals = nFullbandUpmixSignalsMinus + 1;
+		const int nFullbandUpmixSignalsMinus{ static_cast<int>(bits.BitRead(4)) };
+		int nFullbandUpmixSignals{ static_cast<int>(nFullbandUpmixSignalsMinus + 1) };
 		if (nFullbandUpmixSignals == 16) {
 			nFullbandUpmixSignals += Ac4VariableBits(bits, 3);
 		}
@@ -1737,7 +1721,7 @@ namespace AC4 {
 		if (b_substream_bitrate_indicator) {    // b_bitrate_info
 			ParseBitrateIndicator(bits);
 		}
-		for (unsigned int i = 0; i < frame_rate_factor; i++) {
+		for (unsigned int i{ 0U }; i < frame_rate_factor; ++i) {
 			bits.BitRead(1);                     // b_audio_ndot
 		}
 		ParseSubstreamIdxInfo(bits, b_substreams_present);
@@ -1746,12 +1730,12 @@ namespace AC4 {
 
 	Result Ac4Dsi::SubStream::ParseSubstreamInfoObj(CGolombBuffer& bits,
 		unsigned int& channel_count,
-		unsigned char defalut_presentation_flag,
-		unsigned int  fs_idx,
-		unsigned int  frame_rate_factor,
-		unsigned int  b_substreams_present)
+		const unsigned char defalut_presentation_flag,
+		const unsigned int fs_idx,
+		const unsigned int frame_rate_factor,
+		const unsigned int b_substreams_present)
 	{
-		int nObjectsCode = bits.BitRead(3);
+		const int nObjectsCode{ static_cast<int>(bits.BitRead(3)) };
 		if (defalut_presentation_flag) {
 			switch (nObjectsCode) {
 			case 0:
@@ -1770,7 +1754,7 @@ namespace AC4 {
 		}
 		if (bits.BitRead(1)) {                       // b_dynamic_objects
 			b_substream_contains_dynamic_objects = 1;
-			unsigned int b_lfe = bits.BitRead(1);    // b_lfe
+			const unsigned int b_lfe{ static_cast<unsigned int>(bits.BitRead(1)) };    // b_lfe
 			if (defalut_presentation_flag && b_lfe) { channel_count += 1; }
 		}
 		else {
@@ -1798,7 +1782,7 @@ namespace AC4 {
 					}
 				}
 				else {
-					int resBytes = bits.BitRead(4);
+					const int resBytes{ static_cast<int>(bits.BitRead(4)) };
 					bits.BitRead(resBytes * 8);
 				}
 			}
@@ -1810,26 +1794,26 @@ namespace AC4 {
 		if (b_substream_bitrate_indicator) {        // b_bitrate_info
 			ParseBitrateIndicator(bits);
 		}
-		for (unsigned int i = 0; i < frame_rate_factor; i++) {
+		for (unsigned int i{ 0U }; i < frame_rate_factor; ++i) {
 			bits.BitRead(1);                         // b_audio_ndot
 		}
 		ParseSubstreamIdxInfo(bits, b_substreams_present);
 		return SUCCESS;
 	}
 
-	Result Ac4Dsi::SubStream::ParseChMode(CGolombBuffer& bits, int presentationVersion, unsigned char& dolby_atmos_indicator)
+	Result Ac4Dsi::SubStream::ParseChMode(CGolombBuffer& bits, const int presentationVersion, unsigned char& dolby_atmos_indicator)
 	{
-		int channel_mode_code = 0;
+		int channel_mode_code{ 0 };
 
 		channel_mode_code = bits.BitRead(1);
 		if (channel_mode_code == 0) {   // Mono 0b0
 			return CH_MODE_MONO;
 		}
-		channel_mode_code = (channel_mode_code << 1) | (int)bits.BitRead(1);
+		channel_mode_code = (channel_mode_code << 1) | static_cast<int>(bits.BitRead(1));
 		if (channel_mode_code == 2) {   // Stereo  0b10
 			return CH_MODE_STEREO;
 		}
-		channel_mode_code = (channel_mode_code << 2) | (int)bits.BitRead(2);
+		channel_mode_code = (channel_mode_code << 2) | static_cast<int>(bits.BitRead(2));
 		switch (channel_mode_code) {
 		case 12:                    // 3.0 0b1100
 			return CH_MODE_3_0;
@@ -1838,7 +1822,7 @@ namespace AC4 {
 		case 14:                    // 5.1 0b1110
 			return CH_MODE_5_1;
 		}
-		channel_mode_code = (channel_mode_code << 3) | (int)bits.BitRead(3);
+		channel_mode_code = (channel_mode_code << 3) | static_cast<int>(bits.BitRead(3));
 		switch (channel_mode_code) {
 		case 120:                   // 0b1111000
 			if (presentationVersion == 2) { // IMS (all content)
@@ -1864,14 +1848,14 @@ namespace AC4 {
 		case 125:                   // 7.1: 3/2/2.1 0b1111101
 			return CH_MODE_71_322;
 		}
-		channel_mode_code = (channel_mode_code << 1) | (int)bits.BitRead(1);
+		channel_mode_code = (channel_mode_code << 1) | static_cast<int>(bits.BitRead(1));
 		switch (channel_mode_code) {
 		case 252:                   // 7.0.4 0b11111100
 			return CH_MODE_7_0_4;
 		case 253:                   // 7.1.4 0b11111101
 			return CH_MODE_7_1_4;
 		}
-		channel_mode_code = (channel_mode_code << 1) | (int)bits.BitRead(1);
+		channel_mode_code = (channel_mode_code << 1) | static_cast<int>(bits.BitRead(1));
 		switch (channel_mode_code) {
 		case 508:                   // 9.0.4 0b111111100
 			return CH_MODE_9_0_4;
@@ -1887,7 +1871,7 @@ namespace AC4 {
 	}
 
 	Result Ac4Dsi::SubStream::ParseDsiSfMutiplier(CGolombBuffer& bits,
-		unsigned int  fs_idx)
+		const unsigned int fs_idx)
 	{
 		if (fs_idx == 1) {
 			if (bits.BitRead(1)) {                       // b_sf_miultiplier
@@ -1903,12 +1887,12 @@ namespace AC4 {
 	}
 
 	Result Ac4Dsi::SubStream::BedDynObjAssignment(CGolombBuffer& bits,
-		unsigned int  nSignals,
-		bool          is_upmix)
+		const unsigned int nSignals,
+		const bool is_upmix)
 	{
 		if (!bits.BitRead(1)) {      // b_dyn_objects_only
 			if (bits.BitRead(1)) {   // b_isf
-				unsigned char isf_config = bits.BitRead(3);
+				const unsigned char isf_config{ static_cast<unsigned char>(bits.BitRead(3)) };
 				if (is_upmix) {
 					b_substream_contains_ISF_objects |= 1;
 					if (nSignals > ObjNumFromIsfConfig(isf_config)) {
@@ -1918,7 +1902,7 @@ namespace AC4 {
 			}
 			else {
 				if (bits.BitRead(1)) {           // b_ch_assign_code
-					unsigned char bed_chan_assign_code = bits.BitRead(3);
+					const unsigned char bed_chan_assign_code{ static_cast<unsigned char>(bits.BitRead(3)) };
 					if (is_upmix) {
 						b_substream_contains_bed_objects |= 1;
 						if (nSignals > BedNumFromAssignCode(bed_chan_assign_code)) {
@@ -1929,9 +1913,9 @@ namespace AC4 {
 				else {
 					if (bits.BitRead(1)) {       // b_chan_assign_mask
 						if (bits.BitRead(1)) {   // b_nonstd_bed_channel_assignment
-							unsigned int nonstd_bed_channel_assignment_mask = bits.BitRead(17);
+							const unsigned int nonstd_bed_channel_assignment_mask{ static_cast<unsigned int>(bits.BitRead(17)) };
 							if (is_upmix) {
-								unsigned int bed_num = BedNumFromNonStdMask(nonstd_bed_channel_assignment_mask);
+								const unsigned int bed_num{ static_cast<unsigned int>(BedNumFromNonStdMask(nonstd_bed_channel_assignment_mask)) };
 								if (bed_num > 0) { b_substream_contains_bed_objects |= 1; }
 								if (nSignals > bed_num) {
 									b_substream_contains_dynamic_objects |= 1;
@@ -1939,9 +1923,9 @@ namespace AC4 {
 							}
 						}
 						else {
-							unsigned int std_bed_channel_assignment_mask = bits.BitRead(10);
+							const unsigned int std_bed_channel_assignment_mask{ static_cast<unsigned int>(bits.BitRead(10)) };
 							if (is_upmix) {
-								unsigned int bed_num = BedNumFromStdMask(std_bed_channel_assignment_mask);
+								const unsigned int bed_num{ static_cast<unsigned int>(BedNumFromStdMask(std_bed_channel_assignment_mask)) };
 								if (bed_num > 0) { b_substream_contains_bed_objects |= 1; }
 								if (nSignals > bed_num) {
 									b_substream_contains_dynamic_objects |= 1;
@@ -1950,15 +1934,15 @@ namespace AC4 {
 						}
 					}
 					else {
-						unsigned int nBedSignals = 0;
+						unsigned int nBedSignals{ 0U };
 						if (nSignals > 1) {
-							int bedChBits = (int)ceil(log((float)nSignals) / log((float)2));
+							const int bedChBits{ static_cast<int>(std::ceil(std::log(static_cast<float>(nSignals)) / std::log(static_cast<float>(2)))) };
 							nBedSignals = bits.BitRead(bedChBits) + 1;
 						}
 						else {
 							nBedSignals = 1;
 						}
-						for (unsigned int b = 0; b < nBedSignals; b++) {
+						for (unsigned int b{ 0U }; b < nBedSignals; ++b) {
 							bits.BitRead(4);   // nonstd_bed_channel_assignment
 						}
 						if (is_upmix) {
@@ -1979,7 +1963,7 @@ namespace AC4 {
 		return SUCCESS;
 	}
 
-	Result Ac4Dsi::SubStream::ParseSubstreamIdxInfo(CGolombBuffer& bits, unsigned int b_substreams_present)
+	Result Ac4Dsi::SubStream::ParseSubstreamIdxInfo(CGolombBuffer& bits, const unsigned int b_substreams_present)
 	{
 		if (b_substreams_present == 1) {
 			if (bits.BitRead(2) == 3) {    // substream_index
@@ -1993,7 +1977,7 @@ namespace AC4 {
 	{
 		substream_bitrate_indicator = bits.BitRead(3);
 		if ((substream_bitrate_indicator & 0x1) == 1) { // bitrate_indicator
-			substream_bitrate_indicator = (substream_bitrate_indicator << 2) + (int)bits.BitRead(2);
+			substream_bitrate_indicator = (substream_bitrate_indicator << 2) + static_cast<int>(bits.BitRead(2));
 		}
 		return SUCCESS;
 	}
@@ -2005,30 +1989,30 @@ namespace AC4 {
 		}
 		bits.BitRead(1);             // b_bed_object_chan_distribute
 		if (bits.BitRead(1)) {       // b_additional_data
-			int addDataBytes = bits.BitRead(1) + 1;
+			int addDataBytes{ static_cast<int>(bits.BitRead(1) + 1) };
 			if (addDataBytes == 2) {
 				addDataBytes += Ac4VariableBits(bits, 2);
 			}
-			unsigned int bits_used = Trim(bits);
+			unsigned int bits_used{ static_cast<unsigned int>(Trim(bits)) };
 			bits_used += BedRendeInfo(bits);
 			bits.BitRead(addDataBytes * 8 - bits_used);
 		}
 		return SUCCESS;
 	}
 
-	Result Ac4Dsi::SubStream::Trim(CGolombBuffer& bits)
+	Result Ac4Dsi::SubStream::Trim([[maybe_unused]] CGolombBuffer& bits)
 	{
 		return SUCCESS;
 	}
 
-	Result Ac4Dsi::SubStream::BedRendeInfo(CGolombBuffer& bits)
+	Result Ac4Dsi::SubStream::BedRendeInfo([[maybe_unused]] CGolombBuffer& bits)
 	{
 		return SUCCESS;
 	}
 
-	uint32_t Ac4Dsi::SubStream::ObjNumFromIsfConfig(unsigned char isf_config)
+	std::uint32_t Ac4Dsi::SubStream::ObjNumFromIsfConfig(const unsigned char isf_config)
 	{
-		unsigned int obj_num = 0;
+		unsigned int obj_num{ 0U };
 		switch (isf_config) {
 		case 0: obj_num = 4; break;
 		case 1: obj_num = 8; break;
@@ -2041,9 +2025,9 @@ namespace AC4 {
 		return obj_num;
 	}
 
-	uint32_t Ac4Dsi::SubStream::BedNumFromAssignCode(unsigned char assign_code)
+	std::uint32_t Ac4Dsi::SubStream::BedNumFromAssignCode(const unsigned char assign_code)
 	{
-		unsigned int bed_num = 0;
+		unsigned int bed_num{ 0U };
 		switch (assign_code) {
 		case 0: bed_num = 2; break;
 		case 1: bed_num = 3; break;
@@ -2058,63 +2042,63 @@ namespace AC4 {
 		return bed_num;
 	}
 
-	uint32_t Ac4Dsi::SubStream::BedNumFromNonStdMask(unsigned int non_std_mask)
+	std::uint32_t Ac4Dsi::SubStream::BedNumFromNonStdMask(const unsigned int non_std_mask)
 	{
-		unsigned int bed_num = 0;
+		unsigned int bed_num{ 0U };
 		// Table 85: nonstd_bed_channel_assignment AC-4 part-2 v1.2.1
-		for (unsigned int idx = 0; idx < 17; idx++) {
+		for (unsigned int idx{ 0U }; idx < 17; ++idx) {
 			if ((non_std_mask >> idx) & 0x1) {
-				bed_num++;
+				++bed_num;
 			}
 		}
 		return bed_num;
 	}
 
-	uint32_t Ac4Dsi::SubStream::BedNumFromStdMask(unsigned int std_mask)
+	std::uint32_t Ac4Dsi::SubStream::BedNumFromStdMask(const unsigned int std_mask)
 	{
-		unsigned int bed_num = 0;
+		unsigned int bed_num{ 0U };
 		// Table 86 std_bed_channel_assignment_flag[] AC-4 part-2 v1.2.1
-		for (unsigned int idx = 0; idx < 10; idx++) {
+		for (unsigned int idx{ 0U }; idx < 10; ++idx) {
 			if ((std_mask >> idx) & 0x1) {
-				if ((idx == 1) || (idx == 2) || (idx == 9)) { bed_num++; }
+				if ((idx == 1) || (idx == 2) || (idx == 9)) { ++bed_num; }
 				else { bed_num += 2; }
 			}
 		}
 		return bed_num;
 	}
 
-	Result Ac4Dsi::SubStream::GetChModeCore(unsigned char b_channel_coded)
+	Result Ac4Dsi::SubStream::GetChModeCore(const unsigned char b_channel_coded) const
 	{
-		int ch_mode_core = -1;
-		if (b_channel_coded == 0 &&
-			b_ajoc == 1 &&
-			b_static_dmx == 1 &&
-			b_lfe == 0) {
+		int ch_mode_core{ -1 };
+		if ((b_channel_coded == 0) &&
+			(b_ajoc == 1) &&
+			(b_static_dmx == 1) &&
+			(b_lfe == 0)) {
 			ch_mode_core = 3;
 		}
-		else if (b_channel_coded == 0 &&
-			b_ajoc == 1 &&
-			b_static_dmx == 1 &&
-			b_lfe == 1) {
+		else if ((b_channel_coded == 0) &&
+			(b_ajoc == 1) &&
+			(b_static_dmx == 1) &&
+			(b_lfe == 1)) {
 			ch_mode_core = 4;
 		}
 		else if ((b_channel_coded == 1) &&
-			(ch_mode == 11 || ch_mode == 13)) {
+			((ch_mode == 11) || (ch_mode == 13))) {
 			ch_mode_core = 5;
 		}
 		else if ((b_channel_coded == 1) &&
-			(ch_mode == 12 || ch_mode == 14)) {
+			((ch_mode == 12) || (ch_mode == 14))) {
 			ch_mode_core = 6;
 		}
 		return ch_mode_core;
 	}
 
 	Result Ac4Dsi::SubStreamGroupV1::ParseSubstreamGroupInfo(CGolombBuffer& bits,
-		unsigned int   bitstream_version,
-		unsigned int   presentation_version,
-		unsigned char  defalut_presentation_flag,
-		unsigned int   frame_rate_factor,
-		unsigned int   fs_idx,
+		const unsigned int bitstream_version,
+		const unsigned int presentation_version,
+		const unsigned char defalut_presentation_flag,
+		const unsigned int frame_rate_factor,
+		const unsigned int fs_idx,
 		unsigned int& channel_count,
 		unsigned int& speaker_index_mask,
 		unsigned int& b_obj_or_Ajoc)
@@ -2133,8 +2117,8 @@ namespace AC4 {
 		v1.substreams.resize(v1.n_substreams);
 		v1.b_channel_coded = bits.BitRead(1);
 		if (v1.b_channel_coded) {
-			for (unsigned int sus = 0; sus < v1.n_substreams; sus++) {
-				Ac4Dsi::SubStream& substream = v1.substreams[sus];
+			for (unsigned int sus{ 0U }; sus < v1.n_substreams; ++sus) {
+				Ac4Dsi::SubStream& substream{ v1.substreams[sus] };
 				if (bitstream_version == 1) {
 					bits.BitRead(1); // sus_ver
 				}
@@ -2161,10 +2145,10 @@ namespace AC4 {
 				//oamd_substream_info()
 				ParseOamdSubstreamInfo(bits);
 			}
-			for (int sus = 0; sus < v1.n_substreams; sus++) {
-				Ac4Dsi::SubStream& substream = v1.substreams[sus];
+			for (int sus{ 0 }; sus < v1.n_substreams; ++sus) {
+				Ac4Dsi::SubStream& substream{ v1.substreams[sus] };
 				substream.b_ajoc = bits.BitRead(1);
-				unsigned int local_channel_count = 0;
+				unsigned int local_channel_count{ 0U };
 				if (substream.b_ajoc) { // b_ajoc
 					// ac4_substream_info_ajoc()
 					substream.ParseSubStreamInfoAjoc(bits,
@@ -2236,7 +2220,7 @@ namespace AC4 {
 			}
 			else {
 				v1.n_language_tag_bytes = bits.BitRead(6);
-				for (unsigned int l = 0; l < v1.n_language_tag_bytes; l++) {
+				for (unsigned int l{ 0U }; l < v1.n_language_tag_bytes; ++l) {
 					v1.language_tag_bytes[l] = bits.BitRead(8);
 				}
 			}
@@ -2245,14 +2229,14 @@ namespace AC4 {
 	}
 
 	Result Ac4Dsi::PresentationV1::ParsePresentationV1Info(CGolombBuffer& bits,
-		unsigned int  bitstream_version,
-		unsigned int  frame_rate_idx,
-		unsigned int  pres_idx,
+		const unsigned int bitstream_version,
+		const unsigned int frame_rate_idx,
+		const unsigned int pres_idx,
 		unsigned int& max_group_index,
-		unsigned int** first_pres_sg_index,
+		unsigned int** const first_pres_sg_index,
 		unsigned int& first_pres_sg_num)
 	{
-		unsigned int b_single_substream_group = bits.BitRead(1);
+		const unsigned int b_single_substream_group{ static_cast<unsigned int>(bits.BitRead(1)) };
 		if (b_single_substream_group != 1) {
 			v1.presentation_config_v1 = bits.BitRead(3);
 			if (v1.presentation_config_v1 == 7) {
@@ -2267,7 +2251,7 @@ namespace AC4 {
 		ParsePresentationVersion(bits, bitstream_version);
 
 		Ac4EmdfInfo tmp_emdf_info;
-		if (b_single_substream_group != 1 && v1.presentation_config_v1 == 6) {
+		if ((b_single_substream_group != 1) && (v1.presentation_config_v1 == 6)) {
 			v1.b_add_emdf_substreams = 1;
 		}
 		else {
@@ -2348,7 +2332,7 @@ namespace AC4 {
 						v1.n_substream_groups += Ac4VariableBits(bits, 2);
 					}
 					v1.substream_group_indexs.resize(v1.n_substream_groups);
-					for (unsigned int sg = 0; sg < v1.n_substream_groups; sg++) {
+					for (unsigned int sg{ 0U }; sg < v1.n_substream_groups; ++sg) {
 						v1.substream_group_indexs[sg] = ParseAc4SgiSpecifier(bits, bitstream_version);
 						max_group_index = SetMaxGroupIndex(v1.substream_group_indexs[sg], max_group_index);
 					}
@@ -2371,7 +2355,7 @@ namespace AC4 {
 			if (v1.n_add_emdf_substreams == 0) {
 				v1.n_add_emdf_substreams = Ac4VariableBits(bits, 2) + 4;
 			}
-			for (unsigned int cnt = 0; cnt < v1.n_add_emdf_substreams; cnt++) {
+			for (unsigned int cnt{ 0U }; cnt < v1.n_add_emdf_substreams; ++cnt) {
 				ParseEmdInfo(bits, tmp_emdf_info);
 				v1.substream_emdf_version[cnt] = tmp_emdf_info.emdf_version;
 				v1.substream_key_id[cnt] = tmp_emdf_info.key_id;
@@ -2384,38 +2368,38 @@ namespace AC4 {
 		return SUCCESS;
 	}
 
-	Result Ac4Dsi::PresentationV1::ParsePresentationVersion(CGolombBuffer& bits, unsigned int bitstream_version)
+	Result Ac4Dsi::PresentationV1::ParsePresentationVersion(CGolombBuffer& bits, const unsigned int bitstream_version)
 	{
 		presentation_version = 0;
 		if (bitstream_version != 1) {
 			while (bits.BitRead(1) == 1) {
-				presentation_version++;
+				++presentation_version;
 			}
 		}
 		return SUCCESS;
 	}
 
-	Result Ac4Dsi::PresentationV1::ParsePresentationConfigExtInfo(CGolombBuffer& bits, unsigned int bitstream_version)
+	Result Ac4Dsi::PresentationV1::ParsePresentationConfigExtInfo(CGolombBuffer& bits, const unsigned int bitstream_version)
 	{
-		unsigned int nSkipBytes = bits.BitRead(5);
+		unsigned int nSkipBytes{ static_cast<unsigned int>(bits.BitRead(5)) };
 		if (bits.BitRead(1)) {  // b_more_skip_bytes
 			nSkipBytes += (Ac4VariableBits(bits, 2) << 5);
 		}
-		if (bitstream_version == 1 && v1.presentation_config_v1 == 7) {
+		if ((bitstream_version == 1) && (v1.presentation_config_v1 == 7)) {
 			// TODO: refer to chapte 6.2.1.5 - TS 103 190-2
 		}
 		bits.BitRead(nSkipBytes * 8);
 		return SUCCESS;
 	}
 
-	uint32_t Ac4Dsi::PresentationV1::ParseAc4SgiSpecifier(CGolombBuffer& bits, unsigned int bitstream_version)
+	std::uint32_t Ac4Dsi::PresentationV1::ParseAc4SgiSpecifier(CGolombBuffer& bits, const unsigned int bitstream_version)
 	{
 		if (bitstream_version == 1) {
 			// Error
 			return 0;
 		}
 		else {
-			unsigned int groupIndex = bits.BitRead(3);
+			unsigned int groupIndex{ static_cast<unsigned int>(bits.BitRead(3)) };
 			if (groupIndex == 7) {
 				groupIndex += Ac4VariableBits(bits, 2);
 			}
@@ -2423,14 +2407,14 @@ namespace AC4 {
 		}
 	}
 
-	Result Ac4Dsi::PresentationV1::ParseDSIFrameRateMultiplyInfo(CGolombBuffer& bits, unsigned int frame_rate_idx)
+	Result Ac4Dsi::PresentationV1::ParseDSIFrameRateMultiplyInfo(CGolombBuffer& bits, const unsigned int frame_rate_idx)
 	{
 		switch (frame_rate_idx) {
 		case 2:
 		case 3:
 		case 4:
 			if (bits.BitRead(1)) {                               // b_multiplier
-				unsigned int multiplier_bit = bits.BitRead(1);   //multiplier_bit
+				const unsigned int multiplier_bit{ static_cast<unsigned int>(bits.BitRead(1)) };   //multiplier_bit
 				v1.dsi_frame_rate_multiply_info = (multiplier_bit == 0) ? 1 : 2;
 			}
 			else {
@@ -2456,9 +2440,9 @@ namespace AC4 {
 		return SUCCESS;
 	}
 
-	Result Ac4Dsi::PresentationV1::ParseDSIFrameRateFractionsInfo(CGolombBuffer& bits, unsigned int frame_rate_idx)
+	Result Ac4Dsi::PresentationV1::ParseDSIFrameRateFractionsInfo(CGolombBuffer& bits, const unsigned int frame_rate_idx)
 	{
-		if (frame_rate_idx >= 5 && frame_rate_idx <= 9) {
+		if ((frame_rate_idx >= 5) && (frame_rate_idx <= 9)) {
 			if (bits.BitRead(1) == 1) {      // b_frame_rate_fraction
 				v1.dsi_frame_rate_fraction_info = 1;
 			}
@@ -2466,7 +2450,7 @@ namespace AC4 {
 				v1.dsi_frame_rate_fraction_info = 0;
 			}
 		}
-		else if (frame_rate_idx >= 10 && frame_rate_idx <= 12) {
+		else if ((frame_rate_idx >= 10) && (frame_rate_idx <= 12)) {
 			if (bits.BitRead(1) == 1) {      // b_frame_rate_fraction
 				if (bits.BitRead(1) == 1) {  // b_frame_rate_fraction_is_4
 					v1.dsi_frame_rate_fraction_info = 2;
@@ -2508,10 +2492,10 @@ namespace AC4 {
 			emdf_info.protection_bits_primary[0] = bits.BitRead(8);
 			break;
 		case 2:
-			for (unsigned idx = 0; idx < 4; idx++) { emdf_info.protection_bits_primary[idx] = bits.BitRead(8); }
+			for (unsigned idx{ 0U }; idx < 4; ++idx) { emdf_info.protection_bits_primary[idx] = bits.BitRead(8); }
 			break;
 		case 3:
-			for (unsigned idx = 0; idx < 16; idx++) { emdf_info.protection_bits_primary[idx] = bits.BitRead(8); }
+			for (unsigned idx{ 0U }; idx < 16; ++idx) { emdf_info.protection_bits_primary[idx] = bits.BitRead(8); }
 			break;
 		default:
 			// Error
@@ -2525,10 +2509,10 @@ namespace AC4 {
 			emdf_info.protection_bits_Secondary[0] = bits.BitRead(8);
 			break;
 		case 2:
-			for (unsigned idx = 0; idx < 4; idx++) { emdf_info.protection_bits_Secondary[idx] = bits.BitRead(8); }
+			for (unsigned idx{ 0U }; idx < 4; ++idx) { emdf_info.protection_bits_Secondary[idx] = bits.BitRead(8); }
 			break;
 		case 3:
-			for (unsigned idx = 0; idx < 16; idx++) { emdf_info.protection_bits_Secondary[idx] = bits.BitRead(8); }
+			for (unsigned idx{ 0U }; idx < 16; ++idx) { emdf_info.protection_bits_Secondary[idx] = bits.BitRead(8); }
 			break;
 		default:
 			// TODO: Error
@@ -2541,23 +2525,23 @@ namespace AC4 {
 	{
 		v1.b_alternative = bits.BitRead(1);
 		/* unsigned int b_pres_ndot = */ bits.BitRead(1);          // b_pres_ndot;
-		unsigned int substream_index = bits.BitRead(2);    //substream_index
+		const unsigned int substream_index{ static_cast<unsigned int>(bits.BitRead(2)) };    //substream_index
 		if (substream_index == 3) {
 			Ac4VariableBits(bits, 2);
 		}
 		return SUCCESS;
 	}
 
-	Result Ac4Dsi::PresentationV1::GetPresentationChMode()
+	Result Ac4Dsi::PresentationV1::GetPresentationChMode() const
 	{
-		int pres_ch_mode = -1;
-		char b_obj_or_ajoc = 0;
+		int pres_ch_mode{ -1 };
+		char b_obj_or_ajoc{ 0 };
 		// TODO: n_substream_groups
-		for (unsigned int sg = 0; sg < v1.n_substream_groups; sg++) {
-			Ac4Dsi::SubStreamGroupV1& substream_group = v1.substream_groups[sg];
-			unsigned int n_substreams = v1.substream_groups[sg].v1.n_substreams;
-			for (unsigned int sus = 0; sus < n_substreams; sus++) {
-				Ac4Dsi::SubStream& substream = substream_group.v1.substreams[sus];
+		for (unsigned int sg{ 0U }; sg < v1.n_substream_groups; ++sg) {
+			const Ac4Dsi::SubStreamGroupV1& substream_group{ v1.substream_groups[sg] };
+			const unsigned int n_substreams{ static_cast<unsigned int>(v1.substream_groups[sg].v1.n_substreams) };
+			for (unsigned int sus{ 0U }; sus < n_substreams; ++sus) {
+				const Ac4Dsi::SubStream& substream{ substream_group.v1.substreams[sus] };
 				if (substream_group.v1.b_channel_coded) {
 					pres_ch_mode = Ac4SuperSet(pres_ch_mode, substream.ch_mode);
 				}
@@ -2570,16 +2554,16 @@ namespace AC4 {
 		return pres_ch_mode;
 	}
 
-	Result Ac4Dsi::PresentationV1::GetPresentationChannelMask()
+	Result Ac4Dsi::PresentationV1::GetPresentationChannelMask() const
 	{
-		unsigned int channel_mask = 0;
-		char b_obj_or_ajoc = 0;
+		unsigned int channel_mask{ 0U };
+		char b_obj_or_ajoc{ 0 };
 		// TODO: n_substream_groups
-		for (unsigned int sg = 0; sg < v1.n_substream_groups; sg++) {
-			Ac4Dsi::SubStreamGroupV1& substream_group = v1.substream_groups[sg];
-			unsigned int n_substreams = v1.substream_groups[sg].v1.n_substreams;
-			for (unsigned int sus = 0; sus < n_substreams; sus++) {
-				Ac4Dsi::SubStream& substream = substream_group.v1.substreams[sus];
+		for (unsigned int sg{ 0U }; sg < v1.n_substream_groups; ++sg) {
+			const Ac4Dsi::SubStreamGroupV1& substream_group{ v1.substream_groups[sg] };
+			const unsigned int n_substreams{ static_cast<unsigned int>(v1.substream_groups[sg].v1.n_substreams) };
+			for (unsigned int sus{ 0U }; sus < n_substreams; ++sus) {
+				const Ac4Dsi::SubStream& substream{ substream_group.v1.substreams[sus] };
 				if (substream_group.v1.b_channel_coded) {
 					channel_mask |= substream.dsi_substream_channel_mask;
 				}
@@ -2607,9 +2591,9 @@ namespace AC4 {
 
 	Result Ac4Dsi::PresentationV1::GetPresB4BackChannelsPresent()
 	{
-		for (unsigned int sg = 0; sg < v1.n_substream_groups; sg++) {
-			Ac4Dsi::SubStreamGroupV1& substream_group = v1.substream_groups[sg];
-			for (unsigned int sus = 0; sus < substream_group.v1.n_substreams; sus++) {
+		for (unsigned int sg{ 0U }; sg < v1.n_substream_groups; ++sg) {
+			Ac4Dsi::SubStreamGroupV1& substream_group{ v1.substream_groups[sg] };
+			for (unsigned int sus{ 0U }; sus < substream_group.v1.n_substreams; ++sus) {
 				v1.pres_b_4_back_channels_present |= substream_group.v1.substreams[sus].b_4_back_channels_present;
 			}
 		}
@@ -2618,10 +2602,10 @@ namespace AC4 {
 
 	Result Ac4Dsi::PresentationV1::GetPresTopChannelPairs()
 	{
-		unsigned char tmp_pres_top_channel_pairs = 0;
-		for (unsigned int sg = 0; sg < v1.n_substream_groups; sg++) {
-			Ac4Dsi::SubStreamGroupV1& substream_group = v1.substream_groups[sg];
-			for (unsigned int sus = 0; sus < substream_group.v1.n_substreams; sus++) {
+		unsigned char tmp_pres_top_channel_pairs{ 0U };
+		for (unsigned int sg{ 0U }; sg < v1.n_substream_groups; ++sg) {
+			Ac4Dsi::SubStreamGroupV1& substream_group{ v1.substream_groups[sg] };
+			for (unsigned int sus{ 0U }; sus < substream_group.v1.n_substreams; ++sus) {
 				if (tmp_pres_top_channel_pairs < substream_group.v1.substreams[sus].top_channels_present) {
 					tmp_pres_top_channel_pairs = substream_group.v1.substreams[sus].top_channels_present;
 				}
@@ -2641,15 +2625,15 @@ namespace AC4 {
 		return SUCCESS;
 	}
 
-	Result Ac4Dsi::PresentationV1::GetBPresentationCoreDiffers()
+	Result Ac4Dsi::PresentationV1::GetBPresentationCoreDiffers() const
 	{
-		int pres_ch_mode_core = -1;
-		char b_obj_or_ajoc_adaptive = 0;
-		for (unsigned int sg = 0; sg < v1.n_substream_groups; sg++) {
-			Ac4Dsi::SubStreamGroupV1& substream_group = v1.substream_groups[sg];
-			unsigned int n_substreams = v1.substream_groups[sg].v1.n_substreams;
-			for (unsigned int sus = 0; sus < n_substreams; sus++) {
-				Ac4Dsi::SubStream& substream = substream_group.v1.substreams[sus];
+		int pres_ch_mode_core{ -1 };
+		char b_obj_or_ajoc_adaptive{ 0 };
+		for (unsigned int sg{ 0U }; sg < v1.n_substream_groups; ++sg) {
+			const Ac4Dsi::SubStreamGroupV1& substream_group{ v1.substream_groups[sg] };
+			const unsigned int n_substreams{ static_cast<unsigned int>(v1.substream_groups[sg].v1.n_substreams) };
+			for (unsigned int sus{ 0U }; sus < n_substreams; ++sus) {
+				const Ac4Dsi::SubStream& substream{ substream_group.v1.substreams[sus] };
 				if (substream_group.v1.b_channel_coded) {
 					pres_ch_mode_core = Ac4SuperSet(pres_ch_mode_core, substream.GetChModeCore(substream_group.v1.b_channel_coded));
 				}
@@ -2681,19 +2665,18 @@ namespace AC4 {
 #define READ_B16(buf) (((buf)[0] << 8) | (buf)[1])
 #define READ_B24(buf) (((buf)[0] << 16) | ((buf)[1] << 8) | (buf)[2])
 
-uint32_t ParseAC4Header(const BYTE* buf, int len, audioframe_t* audioframe)
-{
+[[nodiscard]] std::uint32_t ParseAC4Header(const BYTE* const buf, const int len, audioframe_t* const audioframe){
 	if (len < 8) {
 		return 0;
 	}
 
-	uint16_t syncWord = READ_B16(buf);
-	if (syncWord != AC4_SYNC_WORD && syncWord != AC4_SYNC_WORD_CRC) {
+	const std::uint16_t syncWord{ static_cast<std::uint16_t>(READ_B16(buf)) };
+	if ((syncWord != AC4_SYNC_WORD) && (syncWord != AC4_SYNC_WORD_CRC)) {
 		return 0;
 	}
 
-	uint32_t frameSize = READ_B16(buf + 2);
-	uint16_t headerSize = 4;
+	std::uint32_t frameSize{ static_cast<std::uint32_t>(READ_B16(buf + 2)) };
+	std::uint16_t headerSize{ 4U };
 	if (frameSize == 0xFFFF) {
 		frameSize = READ_B24(buf + 4);
 		headerSize += 3;
@@ -2704,11 +2687,11 @@ uint32_t ParseAC4Header(const BYTE* buf, int len, audioframe_t* audioframe)
 	}
 
 	if (audioframe) {
-		*audioframe = {};
+		*audioframe = std::remove_reference_t<decltype(*audioframe)>{};
 
 		CGolombBuffer bits(buf + headerSize, len - headerSize);
 
-		uint32_t bitstreamVersion = bits.BitRead(2);
+		std::uint32_t bitstreamVersion{ static_cast<std::uint32_t>(bits.BitRead(2)) };
 		if (bitstreamVersion == 3) {
 			bitstreamVersion = AC4::Ac4VariableBits(bits, 2);
 		}
@@ -2721,14 +2704,14 @@ uint32_t ParseAC4Header(const BYTE* buf, int len, audioframe_t* audioframe)
 			}
 		}
 
-		uint8_t fsIndex = bits.BitRead(1);
-		uint8_t frameRateIndex = bits.BitRead(4);
+		const std::uint8_t fsIndex{ static_cast<std::uint8_t>(bits.BitRead(1)) };
+		const std::uint8_t frameRateIndex{ static_cast<std::uint8_t>(bits.BitRead(4)) };
 
 		audioframe->size = frameSize;
 		audioframe->samplerate = (fsIndex == 0) ? 44100 : 48000;
 		audioframe->channels = 2;
 
-		static const int FrameSamples[] {
+		static const std::array<int, 14U> FrameSamples{
 			2002,
 			2000,
 			1920,
@@ -2760,7 +2743,7 @@ uint32_t ParseAC4Header(const BYTE* buf, int len, audioframe_t* audioframe)
 
 		bits.BitRead(1);
 
-		uint32_t nPresentations = 0;
+		std::uint32_t nPresentations{ 0U };
 		if (bits.BitRead(1)) {
 			nPresentations = 1;
 		}
@@ -2778,7 +2761,7 @@ uint32_t ParseAC4Header(const BYTE* buf, int len, audioframe_t* audioframe)
 		}
 
 		if (bits.BitRead(1)) {
-			uint32_t payloadBase = bits.BitRead(5) + 1;
+			std::uint32_t payloadBase{ static_cast<std::uint32_t>(bits.BitRead(5) + 1) };
 			if (payloadBase == 0x20) {
 				payloadBase = AC4::Ac4VariableBits(bits, 3);
 			}
@@ -2787,19 +2770,19 @@ uint32_t ParseAC4Header(const BYTE* buf, int len, audioframe_t* audioframe)
 		if (bits.BitRead(1)) {
 			bits.BitRead(16);
 			if (bits.BitRead(1)) {
-				for (int cnt = 0; cnt < 16; cnt++) {
+				for (int cnt{ 0 }; cnt < 16; ++cnt) {
 					bits.BitRead(8);
 				}
 			}
 		}
 
-		unsigned int maxGroupIndex = 0;
-		unsigned int* firstPresentationSubstreamGroupIndexes = NULL;
-		unsigned int firstPresentationNSubstreamGroups = 0;
+		unsigned int maxGroupIndex{ 0U };
+		unsigned int* firstPresentationSubstreamGroupIndexes{ nullptr };
+		unsigned int firstPresentationNSubstreamGroups{ 0U };
 
 		std::vector<AC4::Ac4Dsi::PresentationV1> PresentationV1(nPresentations);
-		for (unsigned int pres_idx = 0; pres_idx < nPresentations; pres_idx++) {
-			AC4::Ac4Dsi::PresentationV1& presentation = PresentationV1[pres_idx];
+		for (unsigned int pres_idx{ 0U }; pres_idx < nPresentations; ++pres_idx) {
+			AC4::Ac4Dsi::PresentationV1& presentation{ PresentationV1[pres_idx] };
 			presentation.ParsePresentationV1Info(bits,
 				bitstreamVersion,
 				frameRateIndex,
@@ -2809,46 +2792,46 @@ uint32_t ParseAC4Header(const BYTE* buf, int len, audioframe_t* audioframe)
 				firstPresentationNSubstreamGroups);
 		}
 
-		auto GetPresentationIndexBySGIndex = [&](unsigned int substream_group_index) -> AC4::Result {
-			for (unsigned int idx = 0; idx < nPresentations; idx++) {
-				for (unsigned int sg = 0; sg < PresentationV1[idx].v1.n_substream_groups; sg++) {
+		auto GetPresentationIndexBySGIndex { [&](unsigned int substream_group_index) -> AC4::Result {
+			for (unsigned int idx{ 0U }; idx < nPresentations; ++idx) {
+				for (unsigned int sg{ 0U }; sg < PresentationV1[idx].v1.n_substream_groups; ++sg) {
 					if (substream_group_index == PresentationV1[idx].v1.substream_group_indexs[sg]) {
 						return idx;
 					}
 				}
 			}
 			return AC4::FAILURE;
-			};
-		auto GetPresentationVersionBySGIndex = [&](unsigned int substream_group_index) -> AC4::Result {
-			for (unsigned int idx = 0; idx < nPresentations; idx++) {
-				for (unsigned int sg = 0; sg < PresentationV1[idx].v1.n_substream_groups; sg++) {
+			}};
+		auto GetPresentationVersionBySGIndex { [&](unsigned int substream_group_index) -> AC4::Result {
+			for (unsigned int idx{ 0U }; idx < nPresentations; ++idx) {
+				for (unsigned int sg{ 0U }; sg < PresentationV1[idx].v1.n_substream_groups; ++sg) {
 					if (substream_group_index == PresentationV1[idx].v1.substream_group_indexs[sg]) {
 						return PresentationV1[idx].presentation_version;
 					}
 				}
 			}
 			return AC4::FAILURE;
-			};
-		auto Ac4SubstreamGroupPartOfDefaultPresentation = [](unsigned int substreamGroupIndex, unsigned int presSubstreamGroupIndexes[], unsigned int presNSubstreamGroups) -> AC4::Result {
-			int partOf = false;
-			for (unsigned int idx = 0; idx < presNSubstreamGroups; idx++) {
+			}};
+		auto Ac4SubstreamGroupPartOfDefaultPresentation { [](unsigned int substreamGroupIndex, unsigned int presSubstreamGroupIndexes[], unsigned int presNSubstreamGroups) -> AC4::Result {
+			int partOf{ false };
+			for (unsigned int idx{ 0U }; idx < presNSubstreamGroups; ++idx) {
 				if (presSubstreamGroupIndexes[idx] == substreamGroupIndex) { partOf = true; }
 			}
 			return partOf;
-			};
+			}};
 
-		unsigned int bObjorAjoc = 0;
-		unsigned int channelCount = 0;
-		unsigned int speakerGroupIndexMask = 0;
+		unsigned int bObjorAjoc{ 0U };
+		unsigned int channelCount{ 0U };
+		unsigned int speakerGroupIndexMask{ 0U };
 		std::vector<AC4::Ac4Dsi::SubStreamGroupV1> substream_groups(maxGroupIndex + 1);
-		for (unsigned int sg = 0; (sg < (maxGroupIndex + 1)) && (nPresentations > 0); sg++) {
-			AC4::Ac4Dsi::SubStreamGroupV1& substream_group = substream_groups[sg];
-			AC4::Result pres_index = GetPresentationIndexBySGIndex(sg);
+		for (unsigned int sg{ 0U }; (sg < (maxGroupIndex + 1)) && (nPresentations > 0); ++sg) {
+			AC4::Ac4Dsi::SubStreamGroupV1& substream_group{ substream_groups[sg] };
+			const AC4::Result pres_index{ GetPresentationIndexBySGIndex(sg) };
 			if (pres_index == AC4::FAILURE) {
 				break;
 			}
-			unsigned int localChannelCount = 0;
-			unsigned int frame_rate_factor = (PresentationV1[pres_index].v1.dsi_frame_rate_multiply_info == 0) ? 1 : (PresentationV1[pres_index].v1.dsi_frame_rate_multiply_info * 2);
+			unsigned int localChannelCount{ 0U };
+			const unsigned int frame_rate_factor{ static_cast<unsigned int>((PresentationV1[pres_index].v1.dsi_frame_rate_multiply_info == 0) ? 1 : (PresentationV1[pres_index].v1.dsi_frame_rate_multiply_info * 2)) };
 			substream_group.ParseSubstreamGroupInfo(bits,
 				bitstreamVersion,
 				GetPresentationVersionBySGIndex(sg),
@@ -2869,7 +2852,7 @@ uint32_t ParseAC4Header(const BYTE* buf, int len, audioframe_t* audioframe)
 			audioframe->channels = channelCount;
 		}
 
-		static const fraction_t resampling_ratios[] = {
+		static const std::array<fraction_t, 16U> resampling_ratios{{
 			{25025, 24000},
 			{25, 24},
 			{15, 16},
@@ -2886,7 +2869,7 @@ uint32_t ParseAC4Header(const BYTE* buf, int len, audioframe_t* audioframe)
 			{1, 1},
 			{1, 1},
 			{1, 1},
-		};
+		}};
 		if (fsIndex) {
 			audioframe->samplerate = RescaleU64x32(audioframe->samplerate, resampling_ratios[frameRateIndex].den, resampling_ratios[frameRateIndex].num);
 		}

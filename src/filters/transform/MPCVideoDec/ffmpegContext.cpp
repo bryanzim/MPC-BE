@@ -1,3 +1,5 @@
+#include <array>
+#include <cstddef>
 /*
  * (C) 2006-2026 see Authors.txt
  *
@@ -23,9 +25,11 @@
 #include <Windows.h>
 #include <time.h> // for the _time64 workaround
 #include <algorithm>
+#include <array>
 #include <mpc_defines.h>
 #include "DSUtil/FileVersion.h"
 #include "ffmpegContext.h"
+#include <cwchar>
 
 #pragma warning(push)
 #pragma warning(disable: 4005)
@@ -41,7 +45,7 @@ extern "C" {
 }
 #pragma warning(pop)
 
-static const UINT16 PCID_ATI_UVD [] = {
+static const std::array<UINT16, 24U> PCID_ATI_UVD{
 	0x94C7, // ATI Radeon HD 2350
 	0x94C1, // ATI Radeon HD 2400 XT
 	0x94CC, // ATI Radeon HD 2400 Series
@@ -67,10 +71,9 @@ static const UINT16 PCID_ATI_UVD [] = {
 	0x950F, // ATI Radeon HD 3850 X2
 };
 
-static bool CheckPCID(UINT pcid, const UINT16* pPCIDs, size_t count)
-{
-	UINT16 wPCID = (UINT16)pcid;
-	for (size_t i = 0; i < count; i++) {
+[[nodiscard]] static bool CheckPCID(const UINT pcid, const UINT16* const pPCIDs, const std::size_t count) {
+	const UINT16 wPCID{ static_cast<UINT16>(pcid) };
+	for (std::size_t i{ 0U }; i < count; ++i) {
 		if (wPCID == pPCIDs[i]) {
 			return true;
 		}
@@ -81,19 +84,18 @@ static bool CheckPCID(UINT pcid, const UINT16* pPCIDs, size_t count)
 
 // === H264 functions
 
-int FFH264CheckCompatibility(int nWidth, int nHeight, struct AVCodecContext* pAVCtx,
-							 UINT nPCIVendor, UINT nPCIDevice, UINT64 VideoDriverVersion)
-{
-	const SPS* sps = h264_getSPS(pAVCtx->priv_data);
-	int flags = 0;
+[[nodiscard]] int FFH264CheckCompatibility(const int nWidth, const int nHeight, struct AVCodecContext* const pAVCtx,
+							 const UINT nPCIVendor, const UINT nPCIDevice, const UINT64 VideoDriverVersion) {
+	const SPS* const sps{ h264_getSPS(pAVCtx->priv_data) };
+	int flags{ 0 };
 
 	if (sps) {
-		int video_is_level51 = 0;
-		int no_level51_support = 1;
-		int too_much_ref_frames = 0;
-		const int max_ref_frames_dpb41 = std::min(11, 8388608 / (nWidth * nHeight));
+		int video_is_level51{ 0 };
+		int no_level51_support{ 1 };
+		int too_much_ref_frames{ 0 };
+		const int max_ref_frames_dpb41{ static_cast<int>(std::min(11, 8388608 / (nWidth * nHeight))) };
 
-		if (sps->bit_depth_luma > 8 || sps->chroma_format_idc > 1) {
+		if ((sps->bit_depth_luma > 8) || (sps->chroma_format_idc > 1)) {
 			return DXVA_HIGH_BIT;
 		}
 
@@ -102,7 +104,7 @@ int FFH264CheckCompatibility(int nWidth, int nHeight, struct AVCodecContext* pAV
 		}
 
 		video_is_level51   = sps->level_idc >= 51 ? 1 : 0;
-		int max_ref_frames = max_ref_frames_dpb41; // default value is calculate
+		int max_ref_frames{ static_cast<int>(max_ref_frames_dpb41) }; // default value is calculate
 
 		if (nPCIVendor == PCIV_nVidia) {
 			// nVidia cards support level 5.1 since drivers v7.15.11.7800 for Vista/7
@@ -110,11 +112,11 @@ int FFH264CheckCompatibility(int nWidth, int nHeight, struct AVCodecContext* pAV
 				no_level51_support = 0;
 				max_ref_frames = 16;
 			}
-		} else if (nPCIVendor == PCIV_ATI && !CheckPCID(nPCIDevice, PCID_ATI_UVD, std::size(PCID_ATI_UVD))) {
-			WCHAR path[MAX_PATH] = { 0 };
-			GetSystemDirectoryW(path, MAX_PATH);
-			wcscat(path, L"\\drivers\\atikmdag.sys\0");
-			UINT64 atikmdag_ver = FileVersion::GetVer(path).value;
+		} else if ((nPCIVendor == PCIV_ATI) && !CheckPCID(nPCIDevice, PCID_ATI_UVD.data(), std::size(PCID_ATI_UVD))) {
+			std::array<WCHAR, MAX_PATH> path{};
+			GetSystemDirectoryW(path.data(), MAX_PATH);
+			std::wcscat(path.data(), L"\\drivers\\atikmdag.sys\0");
+			const UINT64 atikmdag_ver{ static_cast<UINT64>(FileVersion::GetVer(path.data()).value) };
 
 			if (atikmdag_ver) {
 				// file version 8.1.1.1016 - Catalyst 10.4, WinVista & Win7
@@ -129,7 +131,7 @@ int FFH264CheckCompatibility(int nWidth, int nHeight, struct AVCodecContext* pAV
 					max_ref_frames = 16;
 				}
 			}
-		} else if (nPCIVendor == PCIV_S3_Graphics || nPCIVendor == PCIV_Intel || nPCIVendor == PCIV_Qualcomm) {
+		} else if ((nPCIVendor == PCIV_S3_Graphics) || (nPCIVendor == PCIV_Intel) || (nPCIVendor == PCIV_Qualcomm)) {
 			no_level51_support = 0;
 			max_ref_frames = 16;
 		}
@@ -150,8 +152,7 @@ int FFH264CheckCompatibility(int nWidth, int nHeight, struct AVCodecContext* pAV
 	return flags;
 }
 
-void FillAVCodecProps(struct AVCodecContext* pAVCtx, BITMAPINFOHEADER* pBMI)
-{
+void FillAVCodecProps(struct AVCodecContext* const pAVCtx, BITMAPINFOHEADER* const pBMI){
 	// fill "Pixel format" properties
 	if (pAVCtx->pix_fmt == AV_PIX_FMT_NONE) {
 		switch (pAVCtx->codec_id) {
@@ -228,9 +229,9 @@ void FillAVCodecProps(struct AVCodecContext* pAVCtx, BITMAPINFOHEADER* pBMI)
 			pAVCtx->pix_fmt = AV_PIX_FMT_YUV422P; // most common format
 			break;
 		case AV_CODEC_ID_MAGICYUV:
-			if (pAVCtx->extradata_size >= 32 && *(DWORD*)pAVCtx->extradata == FCC('MAGY')) {
-				int hsize = GETU32(pAVCtx->extradata + 4);
-				if (hsize >= 32 && pAVCtx->extradata[8] == 7) {
+			if ((pAVCtx->extradata_size >= 32) && (*reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>(pAVCtx->extradata))) == FCC('MAGY'))) {
+				const int hsize{ static_cast<int>(GETU32(pAVCtx->extradata + 4)) };
+				if ((hsize >= 32) && (pAVCtx->extradata[8] == 7)) {
 					switch (pAVCtx->extradata[9]) {
 					case 0x65: pAVCtx->pix_fmt = AV_PIX_FMT_GBRP;      break;
 					case 0x66: pAVCtx->pix_fmt = AV_PIX_FMT_GBRAP;     break;
@@ -268,7 +269,7 @@ void FillAVCodecProps(struct AVCodecContext* pAVCtx, BITMAPINFOHEADER* pBMI)
 			break;
 		case AV_CODEC_ID_FFV1:
 			if (pAVCtx->priv_data) {
-				auto f = static_cast<FFV1Context*>(pAVCtx->priv_data);
+				const auto f{ static_cast<FFV1Context*>(pAVCtx->priv_data) };
 				if (!f->version) {
 					if (ff_ffv1_parse_extra_data(pAVCtx) < 0) {
 						break;
@@ -276,7 +277,7 @@ void FillAVCodecProps(struct AVCodecContext* pAVCtx, BITMAPINFOHEADER* pBMI)
 				}
 				if (f->version > 0) { // extra data has been parse
 					if (f->colorspace == 0) {
-						auto chorma_shift = 16 * f->chroma_h_shift + f->chroma_v_shift;
+						const auto chorma_shift{ 16 * f->chroma_h_shift + f->chroma_v_shift };
 
 						if (pAVCtx->bits_per_raw_sample <= 8) { // <=8 bit and transparency
 							switch (chorma_shift) {
@@ -340,15 +341,15 @@ void FillAVCodecProps(struct AVCodecContext* pAVCtx, BITMAPINFOHEADER* pBMI)
 						auto sps = h266->sps[pps->pps_seq_parameter_set_id];
 						if (sps) {
 							auto get_format = [](const H266RawSPS* sps) {
-								static const AVPixelFormat pix_fmts_8bit[] = {
+								static const std::array<AVPixelFormat, 4U> pix_fmts_8bit{{
 									AV_PIX_FMT_GRAY8, AV_PIX_FMT_YUV420P,
 									AV_PIX_FMT_YUV422P, AV_PIX_FMT_YUV444P
-								};
+								}};
 
-								static const AVPixelFormat pix_fmts_10bit[] = {
+								static const std::array<AVPixelFormat, 4U> pix_fmts_10bit{{
 									AV_PIX_FMT_GRAY10, AV_PIX_FMT_YUV420P10,
 									AV_PIX_FMT_YUV422P10, AV_PIX_FMT_YUV444P10
-								};
+								}};
 
 								switch (sps->sps_bitdepth_minus8) {
 									case 0:
@@ -391,22 +392,20 @@ void FillAVCodecProps(struct AVCodecContext* pAVCtx, BITMAPINFOHEADER* pBMI)
 	}
 }
 
-bool IsATIUVD(UINT nPCIVendor, UINT nPCIDevice)
-{
-	return (nPCIVendor == PCIV_ATI && CheckPCID(nPCIDevice, PCID_ATI_UVD, std::size(PCID_ATI_UVD)));
+[[nodiscard]] bool IsATIUVD(const UINT nPCIVendor, const UINT nPCIDevice) {
+	return ((nPCIVendor == PCIV_ATI) && CheckPCID(nPCIDevice, PCID_ATI_UVD.data(), std::size(PCID_ATI_UVD)));
 }
 
-BOOL DXVACheckFramesize(int width, int height, UINT nPCIVendor, UINT nPCIDevice, UINT64 VideoDriverVersion)
-{
-	width = (width + 15) & ~15; // (width + 15) / 16 * 16;
-	height = (height + 15) & ~15; // (height + 15) / 16 * 16;
+[[nodiscard]] BOOL DXVACheckFramesize(const int width, const int height, const UINT nPCIVendor, [[maybe_unused]] const UINT nPCIDevice, const UINT64 VideoDriverVersion) {
+	const int alignedWidth{ (width + 15) & ~15 }; // (alignedWidth + 15) / 16 * 16
+	const int alignedHeight{ (height + 15) & ~15 }; // (alignedHeight + 15) / 16 * 16
 
 	if (nPCIVendor == PCIV_nVidia) {
 		if (VideoDriverVersion >= FileVersion::Ver(9, 18, 13, 2018).value) {
 			// For Nvidia graphics cards with support for 4k, you must install the driver v320.18 or newer.
 			return TRUE;
 		}
-		if (width <= 2032 && height <= 2032 && width * height <= 8190 * 16 * 16) {
+		if ((alignedWidth <= 2032) && (alignedHeight <= 2032) && (alignedWidth * alignedHeight <= 8190 * 16 * 16)) {
 			// tested H.264, VC-1 and MPEG-2 on VP4 (feature set C) (G210M, GT220)
 			return TRUE;
 		}
@@ -416,21 +415,21 @@ BOOL DXVACheckFramesize(int width, int height, UINT nPCIVendor, UINT nPCIDevice,
 			// For AMD graphics cards with support for 4k, you must install the Catalyst v15.7.1 or newer
 			return TRUE;
 		}
-		if (width <= 2048 && height <= 2304 && width * height <= 2048 * 2048) {
+		if ((alignedWidth <= 2048) && (alignedHeight <= 2304) && (alignedWidth * alignedHeight <= 2048 * 2048)) {
 			// tested H.264 on UVD 2.2 (HD5670, HD5770, HD5850)
-			// it may also work if width = 2064, but unstable
+			// it may also work if alignedWidth = 2064, but unstable
 			return TRUE;
 		}
 	}
-	else if (nPCIVendor == PCIV_Intel && VideoDriverVersion >= FileVersion::Ver(10, 18, 10, 4061).value) {
+	else if ((nPCIVendor == PCIV_Intel) && (VideoDriverVersion >= FileVersion::Ver(10, 18, 10, 4061).value)) {
 		// For Intel graphics cards with support for 4k, you must install the driver v15.33.32.4061 or newer.
 		return TRUE;
 	}
 	else if (nPCIVendor == PCIV_Qualcomm) {
 		return TRUE;
 	}
-	else if ((width <= 1920 && height <= 1088)
-			|| (width <= 720 && height <= 1280)) {
+	else if (((alignedWidth <= 1920) && (alignedHeight <= 1088))
+			|| ((alignedWidth <= 720) && (alignedHeight <= 1280))) {
 		return TRUE;
 	}
 

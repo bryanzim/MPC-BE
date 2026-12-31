@@ -26,11 +26,11 @@
 // CFavoriteAddDlg dialog
 
 IMPLEMENT_DYNAMIC(CFavoriteAddDlg, CCmdUIDialog)
-CFavoriteAddDlg::CFavoriteAddDlg(std::list<CStringW>& shortnames, CStringW fullname, BOOL bShowRelativeDrive/* = TRUE*/, CWnd* pParent/* = nullptr*/)
-	: CCmdUIDialog(CFavoriteAddDlg::IDD, pParent)
-	, m_fullname(fullname)
-	, m_bShowRelativeDrive(bShowRelativeDrive)
-	, m_shortnames(shortnames)
+CFavoriteAddDlg::CFavoriteAddDlg(const std::list<CStringW>& shortnames, const CStringW fullname, const BOOL bShowRelativeDrive/* = TRUE*/, CWnd* const pParent/* = nullptr*/)
+	: CCmdUIDialog{CFavoriteAddDlg::IDD, pParent}
+	, m_fullname{fullname}
+	, m_bShowRelativeDrive{bShowRelativeDrive}
+	, m_shortnames{shortnames}
 {
 }
 
@@ -38,8 +38,7 @@ CFavoriteAddDlg::~CFavoriteAddDlg()
 {
 }
 
-void CFavoriteAddDlg::DoDataExchange(CDataExchange* pDX)
-{
+void CFavoriteAddDlg::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 
 	DDX_Control(pDX, IDC_COMBO1, m_namectrl);
@@ -48,11 +47,10 @@ void CFavoriteAddDlg::DoDataExchange(CDataExchange* pDX)
 	DDX_Check(pDX, IDC_CHECK2, m_bRelativeDrive);
 }
 
-BOOL CFavoriteAddDlg::OnInitDialog()
-{
+[[nodiscard]] BOOL CFavoriteAddDlg::OnInitDialog() {
 	__super::OnInitDialog();
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	for (const auto& shortname : m_shortnames) {
 		m_namectrl.AddString(shortname);
@@ -86,18 +84,16 @@ END_MESSAGE_MAP()
 
 // CFavoriteAddDlg message handlers
 
-void CFavoriteAddDlg::OnUpdateOk(CCmdUI *pCmdUI)
-{
+void CFavoriteAddDlg::OnUpdateOk(CCmdUI * const pCmdUI) {
 	UpdateData();
 
 	pCmdUI->Enable(!m_name.IsEmpty());
 }
 
-void CFavoriteAddDlg::OnOK()
-{
+void CFavoriteAddDlg::OnOK() {
 	UpdateData();
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	s.bFavRememberPos = !!m_bRememberPos;
 	s.bFavRelativeDrive = !!m_bRelativeDrive;

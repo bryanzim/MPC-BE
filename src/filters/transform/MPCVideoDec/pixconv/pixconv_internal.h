@@ -19,4 +19,8 @@
 
 #pragma once
 
-extern __declspec(align(16)) const uint16_t dither_8x8_256[8][8];
+#include <array>
+#include <cstdint>
+
+
+alignas(16) extern const std::array<std::array<std::uint16_t, 8U>, 8U> dither_8x8_256;

@@ -20,6 +20,11 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cstddef>
+
 #include <ks.h>
 #include <ksmedia.h>
 #include <dmodshow.h>
@@ -53,8 +58,8 @@ const AMOVIESETUP_MEDIATYPE sudPinTypesIn[] = {
 };
 
 const AMOVIESETUP_PIN sudpPins[] = {
-	{(LPWSTR)L"Input", FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn), sudPinTypesIn},
-	{(LPWSTR)L"Output", FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, 0, nullptr},
+	{const_cast<LPWSTR>(L"Input"), FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn), sudPinTypesIn},
+	{const_cast<LPWSTR>(L"Output"), FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, 0, nullptr},
 };
 
 const AMOVIESETUP_FILTER sudFilter[] = {
@@ -68,17 +73,16 @@ CFactoryTemplate g_Templates[] = {
 	{L"CMpegSplitterPropertyPage", &__uuidof(CMpegSplitterSettingsWnd), CreateInstance<CInternalPropertyPageTempl<CMpegSplitterSettingsWnd> >},
 };
 
-int g_cTemplates = std::size(g_Templates);
+int g_cTemplates{ static_cast<int>(std::size(g_Templates)) };
 
-STDAPI DllRegisterServer()
-{
+STDAPI DllRegisterServer() {
 	DeleteRegKey(L"Media Type\\Extensions\\", L".ts");
 
 	RegisterSourceFilter(CLSID_AsyncReader, MEDIASUBTYPE_MPEG1System, L"0,16,FFFFFFFFF100010001800001FFFFFFFF,000001BA2100010001800001000001BB", nullptr);
 	RegisterSourceFilter(CLSID_AsyncReader, MEDIASUBTYPE_MPEG2_PROGRAM, L"0,5,FFFFFFFFC0,000001BA40", nullptr);
 	RegisterSourceFilter(CLSID_AsyncReader, MEDIASUBTYPE_MPEG2_PVA, L"0,8,fffffc00ffe00000,4156000055000000", nullptr);
 
-	const std::vector<LPCWSTR> chkbytes = {
+	const std::vector<LPCWSTR> chkbytes {
 		L"0,1,,47,188,1,,47,376,1,,47",
 		L"4,1,,47,196,1,,47,388,1,,47",
 		L"0,4,,54467263,1660,1,,47",    // TFrc
@@ -92,8 +96,7 @@ STDAPI DllRegisterServer()
 	return AMovieDllRegisterServer2(TRUE);
 }
 
-STDAPI DllUnregisterServer()
-{
+STDAPI DllUnregisterServer() {
 	return AMovieDllRegisterServer2(FALSE);
 }
 
@@ -107,8 +110,7 @@ CFilterApp theApp;
 
 #endif
 
-static CString GetMediaTypeDesc(const CMediaType *pMediaType, const CHdmvClipInfo::Stream *pClipInfo, const PES_STREAM_TYPE pesStreamType, LPCSTR ISO_639_codes)
-{
+[[nodiscard]] static CString GetMediaTypeDesc(const CMediaType * const pMediaType, const CHdmvClipInfo::Stream * const pClipInfo, const PES_STREAM_TYPE pesStreamType, const LPCSTR ISO_639_codes){
 	const WCHAR *pPresentationDesc = nullptr;
 
 	if (pClipInfo) {
@@ -120,14 +122,14 @@ static CString GetMediaTypeDesc(const CMediaType *pMediaType, const CHdmvClipInf
 	CString MajorType;
 	std::list<CString> Infos;
 
-	const auto ISO_639_codes_to_language = [](LPCSTR ISO_639_codes) {
+	const auto ISO_639_codes_to_language { [](LPCSTR ISO_639_codes) {
 		if (ISO_639_codes[0]) {
-			if (strchr(ISO_639_codes, ',')) {
+			if (std::strchr(ISO_639_codes, ',')) {
 				std::list<CStringA> codes;
 				Explode(CStringA(ISO_639_codes), codes, ',');
 
 				CString languages;
-				bool bFirst = true;
+				bool bFirst{ true };
 
 				for (const auto& code : codes) {
 					if (code.GetLength() == 3) {
@@ -146,18 +148,18 @@ static CString GetMediaTypeDesc(const CMediaType *pMediaType, const CHdmvClipInf
 		}
 
 		return CString(L"");
-	};
+	}};
 
 
 	if (pMediaType->majortype == MEDIATYPE_Video) {
 		MajorType = L"Video";
-		if (pMediaType->subtype == MEDIASUBTYPE_DVD_SUBPICTURE
-			|| pMediaType->subtype == MEDIASUBTYPE_SVCD_SUBPICTURE
-			|| pMediaType->subtype == MEDIASUBTYPE_CVD_SUBPICTURE) {
+		if ((pMediaType->subtype == MEDIASUBTYPE_DVD_SUBPICTURE)
+			|| (pMediaType->subtype == MEDIASUBTYPE_SVCD_SUBPICTURE)
+			|| (pMediaType->subtype == MEDIASUBTYPE_CVD_SUBPICTURE)) {
 			MajorType = L"Subtitle";
 		}
 
-		const CString language = ISO_639_codes_to_language(pClipInfo ? pClipInfo->m_LanguageCode : ISO_639_codes);
+		const CString language{ ISO_639_codes_to_language(pClipInfo ? pClipInfo->m_LanguageCode.data() : ISO_639_codes) };
 		if (!language.IsEmpty()) {
 			Infos.emplace_back(language);
 		}
@@ -184,12 +186,12 @@ static CString GetMediaTypeDesc(const CMediaType *pMediaType, const CHdmvClipInf
 
 			pVideoInfo2 = &pInfo->hdr;
 
-			bool bIsAVC		= false;
-			bool bIsHEVC	= false;
-			bool bIsVVC		= false;
-			bool bIsMPEG2	= false;
+			bool bIsAVC{ false };
+			bool bIsHEVC{ false };
+			bool bIsVVC{ false };
+			bool bIsMPEG2{ false };
 
-			if (pInfo->hdr.bmiHeader.biCompression == FCC('AVC1') || pInfo->hdr.bmiHeader.biCompression == FCC('H264')) {
+			if ((pInfo->hdr.bmiHeader.biCompression == FCC('AVC1')) || (pInfo->hdr.bmiHeader.biCompression == FCC('H264'))) {
 				bIsAVC = true;
 				Infos.emplace_back(L"H.264/AVC");
 			} else if (pInfo->hdr.bmiHeader.biCompression == FCC('AMVC')) {
@@ -201,20 +203,20 @@ static CString GetMediaTypeDesc(const CMediaType *pMediaType, const CHdmvClipInf
 			} else if (pInfo->hdr.bmiHeader.biCompression == 0) {
 				Infos.emplace_back(L"MPEG2");
 				bIsMPEG2 = true;
-			} else if (pInfo->hdr.bmiHeader.biCompression == FCC('HEVC') || pInfo->hdr.bmiHeader.biCompression == FCC('HVC1')) {
+			} else if ((pInfo->hdr.bmiHeader.biCompression == FCC('HEVC')) || (pInfo->hdr.bmiHeader.biCompression == FCC('HVC1'))) {
 				Infos.emplace_back(L"H.265/HEVC");
 				bIsHEVC = true;
 			} else if (pInfo->hdr.bmiHeader.biCompression == FCC('VVC1')) {
 				Infos.emplace_back(L"H.266/VVC");
 				bIsVVC = true;
 			} else {
-				WCHAR Temp[5];
-				memset(Temp, 0, sizeof(Temp));
+				std::array<WCHAR, 5U> Temp{};
+				std::memset(Temp.data(), 0, (sizeof(Temp[0]) * Temp.size()));
 				Temp[0] = (pInfo->hdr.bmiHeader.biCompression >> 0) & 0xFF;
 				Temp[1] = (pInfo->hdr.bmiHeader.biCompression >> 8) & 0xFF;
 				Temp[2] = (pInfo->hdr.bmiHeader.biCompression >> 16) & 0xFF;
 				Temp[3] = (pInfo->hdr.bmiHeader.biCompression >> 24) & 0xFF;
-				Infos.emplace_back(Temp);
+				Infos.emplace_back(Temp.data());
 			}
 
 			if (bIsMPEG2) {
@@ -289,7 +291,7 @@ static CString GetMediaTypeDesc(const CMediaType *pMediaType, const CHdmvClipInf
 				Infos.emplace_back(MPEG2_Level[pInfo->dwLevel]);
 			} else if (pInfo->dwLevel) {
 				if (bIsAVC) {
-					Infos.emplace_back(FormatString(L"Level %1.1f", double(pInfo->dwLevel) / 10.0));
+					Infos.emplace_back(FormatString(L"Level %1.1f", static_cast<double>(pInfo->dwLevel) / 10.0));
 				} else if (bIsHEVC) {
 					Infos.emplace_back(FormatString(L"Level %u.%u", pInfo->dwLevel / 30, (pInfo->dwLevel % 30) / 3));
 				} else {
@@ -299,19 +301,19 @@ static CString GetMediaTypeDesc(const CMediaType *pMediaType, const CHdmvClipInf
 		} else if (pMediaType->formattype == FORMAT_VIDEOINFO2) {
 			pVideoInfo2 = GetFormatHelper<VIDEOINFOHEADER2>(pMediaType);
 
-			DWORD CodecType = pVideoInfo2->bmiHeader.biCompression;
+			const DWORD CodecType{ static_cast<DWORD>(pVideoInfo2->bmiHeader.biCompression) };
 			if (CodecType == FCC('WVC1')) {
 				Infos.emplace_back(L"VC-1");
 			} else if (CodecType == FCC('AV01')) {
 				Infos.emplace_back(L"AV1");
 			} else if (CodecType) {
-				WCHAR Temp[5];
-				memset(Temp, 0, sizeof(Temp));
+				std::array<WCHAR, 5U> Temp{};
+				std::memset(Temp.data(), 0, (sizeof(Temp[0]) * Temp.size()));
 				Temp[0] = (CodecType >> 0) & 0xFF;
 				Temp[1] = (CodecType >> 8) & 0xFF;
 				Temp[2] = (CodecType >> 16) & 0xFF;
 				Temp[3] = (CodecType >> 24) & 0xFF;
-				Infos.emplace_back(Temp);
+				Infos.emplace_back(Temp.data());
 			}
 		} else if (pMediaType->subtype == MEDIASUBTYPE_DVD_SUBPICTURE) {
 			Infos.emplace_back(L"DVD Sub Picture");
@@ -322,7 +324,7 @@ static CString GetMediaTypeDesc(const CMediaType *pMediaType, const CHdmvClipInf
 		}
 
 		if (pVideoInfo2) {
-			if (pVideoInfo2->bmiHeader.biWidth && pVideoInfo2->bmiHeader.biHeight) {
+			if ((pVideoInfo2->bmiHeader.biWidth) && (pVideoInfo2->bmiHeader.biHeight)) {
 				Infos.emplace_back(FormatString(L"%dx%d", pVideoInfo2->bmiHeader.biWidth, pVideoInfo2->bmiHeader.biHeight));
 			}
 			if (pVideoInfo2->AvgTimePerFrame) {
@@ -332,7 +334,7 @@ static CString GetMediaTypeDesc(const CMediaType *pMediaType, const CHdmvClipInf
 				Infos.emplace_back(FormatBitrate(pVideoInfo2->dwBitRate));
 			}
 		} else if (pVideoInfo) {
-			if (pVideoInfo->bmiHeader.biWidth && pVideoInfo->bmiHeader.biHeight) {
+			if ((pVideoInfo->bmiHeader.biWidth) && (pVideoInfo->bmiHeader.biHeight)) {
 				Infos.emplace_back(FormatString(L"%dx%d", pVideoInfo->bmiHeader.biWidth, pVideoInfo->bmiHeader.biHeight));
 			}
 			if (pVideoInfo->AvgTimePerFrame) {
@@ -346,7 +348,7 @@ static CString GetMediaTypeDesc(const CMediaType *pMediaType, const CHdmvClipInf
 	} else if (pMediaType->majortype == MEDIATYPE_Audio) {
 		MajorType = L"Audio";
 
-		const CString language = ISO_639_codes_to_language(pClipInfo ? pClipInfo->m_LanguageCode : ISO_639_codes);
+		const CString language{ ISO_639_codes_to_language(pClipInfo ? pClipInfo->m_LanguageCode.data() : ISO_639_codes) };
 		if (!language.IsEmpty()) {
 			Infos.emplace_back(language);
 		}
@@ -357,14 +359,13 @@ static CString GetMediaTypeDesc(const CMediaType *pMediaType, const CHdmvClipInf
 			if (pMediaType->subtype == MEDIASUBTYPE_DVD_LPCM_AUDIO) {
 				Infos.emplace_back(L"DVD LPCM");
 			} else if (pMediaType->subtype == MEDIASUBTYPE_HDMV_LPCM_AUDIO) {
-				const WAVEFORMATEX_HDMV_LPCM *pInfoHDMV = GetFormatHelper<WAVEFORMATEX_HDMV_LPCM>(pMediaType);
-				UNREFERENCED_PARAMETER(pInfoHDMV);
+				[[maybe_unused]] const WAVEFORMATEX_HDMV_LPCM *pInfoHDMV = GetFormatHelper<WAVEFORMATEX_HDMV_LPCM>(pMediaType);
 				Infos.emplace_back(L"HDMV LPCM");
 			}
 			if (pMediaType->subtype == MEDIASUBTYPE_DOLBY_DDPLUS) {
-				CString codecName(L"Dolby Digital Plus");
+				CString codecName{L"Dolby Digital Plus"};
 				if (pInfo->cbSize == 1) {
-					const auto flag = (reinterpret_cast<const BYTE*>(pInfo + 1))[0];
+					const auto flag{ (reinterpret_cast<const BYTE*>(pInfo + 1))[0] };
 					if (flag == 1) {
 						codecName.Append(L" + Atmos");
 					}
@@ -372,9 +373,9 @@ static CString GetMediaTypeDesc(const CMediaType *pMediaType, const CHdmvClipInf
 
 				Infos.emplace_back(codecName);
 			} else if (pMediaType->subtype == MEDIASUBTYPE_DOLBY_TRUEHD) {
-				CString codecName(L"Dolby TrueHD");
+				CString codecName{L"Dolby TrueHD"};
 				if (pInfo->cbSize == 1) {
-					const auto flag = (reinterpret_cast<const BYTE*>(pInfo + 1))[0];
+					const auto flag{ (reinterpret_cast<const BYTE*>(pInfo + 1))[0] };
 					if (flag == 1) {
 						codecName.Append(L" + Atmos");
 					}
@@ -403,7 +404,7 @@ static CString GetMediaTypeDesc(const CMediaType *pMediaType, const CHdmvClipInf
 					break;
 					case WAVE_FORMAT_DTS2:
 						if (pInfo->cbSize == 1) {
-							LPCWSTR desc = GetDTSHDDescription((reinterpret_cast<const BYTE*>(pInfo + 1))[0]);
+							const LPCWSTR desc{ GetDTSHDDescription((reinterpret_cast<const BYTE*>(pInfo + 1))[0]) };
 							if (desc) {
 								Infos.emplace_back(desc);
 								break;
@@ -432,9 +433,9 @@ static CString GetMediaTypeDesc(const CMediaType *pMediaType, const CHdmvClipInf
 					}
 					break;
 					case WAVE_FORMAT_MPEG: {
-						const MPEG1WAVEFORMAT* pInfoMPEG1 = GetFormatHelper<MPEG1WAVEFORMAT>(pMediaType);
+						const MPEG1WAVEFORMAT* const pInfoMPEG1{ GetFormatHelper<MPEG1WAVEFORMAT>(pMediaType) };
 
-						int layer = GetHighestBitSet32(pInfoMPEG1->fwHeadLayer) + 1;
+						const int layer{ static_cast<int>(GetHighestBitSet32(pInfoMPEG1->fwHeadLayer) + 1) };
 						Infos.emplace_back(FormatString(L"MPEG1 - Layer %d", layer));
 					}
 					break;
@@ -450,7 +451,7 @@ static CString GetMediaTypeDesc(const CMediaType *pMediaType, const CHdmvClipInf
 				}
 			}
 
-			if (pClipInfo && (pClipInfo->m_SampleRate == BDVM_SampleRate_48_192 || pClipInfo->m_SampleRate == BDVM_SampleRate_48_96)) {
+			if (pClipInfo && ((pClipInfo->m_SampleRate == BDVM_SampleRate_48_192) || (pClipInfo->m_SampleRate == BDVM_SampleRate_48_96))) {
 				switch (pClipInfo->m_SampleRate) {
 					case BDVM_SampleRate_48_192:
 						Infos.emplace_back(FormatString(L"192(48) kHz"));
@@ -460,21 +461,21 @@ static CString GetMediaTypeDesc(const CMediaType *pMediaType, const CHdmvClipInf
 						break;
 				}
 			} else if (pInfo->nSamplesPerSec) {
-				Infos.emplace_back(FormatString(L"%.1f kHz", double(pInfo->nSamplesPerSec) / 1000.0));
+				Infos.emplace_back(FormatString(L"%.1f kHz", static_cast<double>(pInfo->nSamplesPerSec) / 1000.0));
 			}
 			if (pInfo->nChannels) {
-				DWORD layout = 0;
+				DWORD layout{ 0U };
 				if (IsWaveFormatExtensible(pInfo)) {
-					const WAVEFORMATEXTENSIBLE* wfex = (WAVEFORMATEXTENSIBLE*)pInfo;
+					const WAVEFORMATEXTENSIBLE* const wfex{ reinterpret_cast<WAVEFORMATEXTENSIBLE*>(const_cast<void*>(static_cast<const void*>(pInfo))) };
 					layout = wfex->dwChannelMask;
 				} else {
 					layout = GetDefChannelMask(pInfo->nChannels);
 				}
 
-				BYTE lfe = 0;
-				WORD nChannels = pInfo->nChannels;
+				BYTE lfe{ 0U };
+				WORD nChannels{ static_cast<WORD>(pInfo->nChannels) };
 				if (layout & SPEAKER_LOW_FREQUENCY) {
-					nChannels--;
+					--nChannels;
 					lfe = 1;
 				}
 				Infos.emplace_back(FormatString(L"%u.%u chn", nChannels, lfe));
@@ -504,12 +505,12 @@ static CString GetMediaTypeDesc(const CMediaType *pMediaType, const CHdmvClipInf
 			Infos.emplace_back(pPresentationDesc);
 		}
 
-		const CString language = ISO_639_codes_to_language(pClipInfo ? pClipInfo->m_LanguageCode : ISO_639_codes);
+		const CString language{ ISO_639_codes_to_language(pClipInfo ? pClipInfo->m_LanguageCode.data() : ISO_639_codes) };
 		if (!language.IsEmpty()) {
 			Infos.emplace_front(language);
 		} else if (pMediaType->cbFormat == sizeof(SUBTITLEINFO)) {
 			const SUBTITLEINFO *pInfo = GetFormatHelper<SUBTITLEINFO>(pMediaType);
-			const CString language = ISO_639_codes_to_language(pInfo->IsoLang);
+			const CString language{ ISO_639_codes_to_language(pInfo->IsoLang) };
 			if (!language.IsEmpty()) {
 				Infos.emplace_front(language);
 			}
@@ -525,7 +526,7 @@ static CString GetMediaTypeDesc(const CMediaType *pMediaType, const CHdmvClipInf
 		Ret += MajorType;
 		Ret += L" - ";
 
-		bool bFirst = true;
+		bool bFirst{ true };
 
 		for (const auto& String : Infos) {
 			if (bFirst) {
@@ -545,22 +546,22 @@ static CString GetMediaTypeDesc(const CMediaType *pMediaType, const CHdmvClipInf
 // CMpegSplitterFilter
 //
 
-CMpegSplitterFilter::CMpegSplitterFilter(LPUNKNOWN pUnk, HRESULT* phr, const CLSID& clsid)
-	: CBaseSplitterFilter(L"CMpegSplitterFilter", pUnk, phr, clsid)
-	, m_pPipoBimbo(false)
-	, m_rtPlaylistDuration(0)
-	, m_rtStartOffset(0)
-	, m_rtSeekOffset(INVALID_TIME)
-	, m_rtMin(0)
-	, m_rtMax(0)
-	, m_rtGlobalPCRTimeStamp(INVALID_TIME)
-	, m_length(0)
-	, m_ForcedSub(false)
-	, m_AC3CoreOnly(0)
-	, m_SubEmptyPin(false)
-	, m_bSupportMVCExtension(true)
-	, m_hasHdmvDvbSubPin(false)
-	, m_bIsBD(false)
+CMpegSplitterFilter::CMpegSplitterFilter(const LPUNKNOWN pUnk, HRESULT* const phr, const CLSID& clsid)
+	: CBaseSplitterFilter{L"CMpegSplitterFilter", pUnk, phr, clsid}
+	, m_pPipoBimbo{false}
+	, m_rtPlaylistDuration{0}
+	, m_rtStartOffset{0}
+	, m_rtSeekOffset{INVALID_TIME}
+	, m_rtMin{0}
+	, m_rtMax{0}
+	, m_rtGlobalPCRTimeStamp{INVALID_TIME}
+	, m_length{0}
+	, m_ForcedSub{false}
+	, m_AC3CoreOnly{0}
+	, m_SubEmptyPin{false}
+	, m_bSupportMVCExtension{true}
+	, m_hasHdmvDvbSubPin{false}
+	, m_bIsBD{false}
 {
 	m_nFlag |= SOURCE_SUPPORT_URL;
 	m_nFlag |= PACKET_PTS_DISCONTINUITY;
@@ -568,16 +569,16 @@ CMpegSplitterFilter::CMpegSplitterFilter(LPUNKNOWN pUnk, HRESULT* phr, const CLS
 #ifdef REGISTER_FILTER
 	CRegKey key;
 	if (ERROR_SUCCESS == key.Open(HKEY_CURRENT_USER, OPT_REGKEY_MPEGSplit, KEY_READ)) {
-		WCHAR buff[256] = { 0 };
-		ULONG len = std::size(buff);
-		if (ERROR_SUCCESS == key.QueryStringValue(OPT_AudioLangOrder, buff, &len)) {
-			m_AudioLanguageOrder = CString(buff);
+		std::array<WCHAR, 256U> buff{};
+		ULONG len{ static_cast<ULONG>(std::size(buff)) };
+		if (ERROR_SUCCESS == key.QueryStringValue(OPT_AudioLangOrder, buff.data(), &len)) {
+			m_AudioLanguageOrder = CString(buff.data());
 		}
 
 		len = std::size(buff);
-		memset(buff, 0, sizeof(buff));
-		if (ERROR_SUCCESS == key.QueryStringValue(OPT_SubLangOrder, buff, &len)) {
-			m_SubtitlesLanguageOrder = CString(buff);
+		std::memset(buff.data(), 0, (sizeof(buff[0]) * buff.size()));
+		if (ERROR_SUCCESS == key.QueryStringValue(OPT_SubLangOrder, buff.data(), &len)) {
+			m_SubtitlesLanguageOrder = CString(buff.data());
 		}
 
 		DWORD dw;
@@ -598,7 +599,7 @@ CMpegSplitterFilter::CMpegSplitterFilter(LPUNKNOWN pUnk, HRESULT* phr, const CLS
 		}
 	}
 #else
-	CProfile& profile = AfxGetProfile();
+	CProfile& profile{ AfxGetProfile() };
 	profile.ReadBool(OPT_SECTION_MPEGSplit, OPT_ForcedSub, m_ForcedSub);
 	profile.ReadInt(OPT_SECTION_MPEGSplit, OPT_AC3CoreOnly, m_AC3CoreOnly);
 	profile.ReadBool(OPT_SECTION_MPEGSplit, OPT_SubEmptyOutput, m_SubEmptyPin);
@@ -606,20 +607,19 @@ CMpegSplitterFilter::CMpegSplitterFilter(LPUNKNOWN pUnk, HRESULT* phr, const CLS
 #endif
 }
 
-void CMpegSplitterFilter::GetMediaTypes(CMpegSplitterFile::stream_type sType, std::vector<CMediaType>& mts)
+void CMpegSplitterFilter::GetMediaTypes(const CMpegSplitterFile::stream_type sType, std::vector<CMediaType>& mts) const
 {
-	if (sType >= CMpegSplitterFile::stream_type::video && sType <= CMpegSplitterFile::stream_type::subpic) {
+	if ((sType >= CMpegSplitterFile::stream_type::video) && (sType <= CMpegSplitterFile::stream_type::subpic)) {
 		for (const auto& s : m_pFile->m_streams[sType]) {
 			mts.insert(mts.end(), s.mts.begin(), s.mts.end());
 		}
 	}
 }
 
-bool CMpegSplitterFilter::IsHdmvDvbSubPinDrying()
-{
+[[nodiscard]] bool CMpegSplitterFilter::IsHdmvDvbSubPinDrying() const {
 	if (m_hasHdmvDvbSubPin) {
 		for (const auto pPin : m_pActivePins) {
-			if (((CMpegSplitterOutputPin*)pPin)->NeedNextSubtitle()) {
+			if ((reinterpret_cast<CMpegSplitterOutputPin*>(const_cast<void*>(static_cast<const void*>(pPin))))->NeedNextSubtitle()) {
 				return true;
 			}
 		}
@@ -628,8 +628,7 @@ bool CMpegSplitterFilter::IsHdmvDvbSubPinDrying()
 	return false;
 }
 
-STDMETHODIMP CMpegSplitterFilter::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CMpegSplitterFilter::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	CheckPointer(ppv, E_POINTER);
 
 	return
@@ -641,27 +640,25 @@ STDMETHODIMP CMpegSplitterFilter::NonDelegatingQueryInterface(REFIID riid, void*
 		__super::NonDelegatingQueryInterface(riid, ppv);
 }
 
-STDMETHODIMP CMpegSplitterFilter::GetClassID(CLSID* pClsID)
-{
+[[nodiscard]] STDMETHODIMP CMpegSplitterFilter::GetClassID(CLSID* const pClsID){
 	CheckPointer (pClsID, E_POINTER);
 
 	if (m_pPipoBimbo) {
-		memcpy(pClsID, &CLSID_WMAsfReader, sizeof(GUID));
+		std::memcpy(pClsID, &CLSID_WMAsfReader, sizeof(GUID));
 		return S_OK;
 	} else {
 		return __super::GetClassID(pClsID);
 	}
 }
 
-STDMETHODIMP CMpegSplitterFilter::QueryFilterInfo(FILTER_INFO* pInfo)
-{
+[[nodiscard]] STDMETHODIMP CMpegSplitterFilter::QueryFilterInfo(FILTER_INFO* const pInfo){
 	CheckPointer(pInfo, E_POINTER);
 	ValidateReadWritePtr(pInfo, sizeof(FILTER_INFO));
 
-	if (m_pName && m_pName[0]==L'M' && m_pName[1]==L'P' && m_pName[2]==L'C') {
-		(void)StringCchCopyW(pInfo->achName, NUMELMS(pInfo->achName), m_pName);
+	if (m_pName && (m_pName[0]==L'M') && (m_pName[1]==L'P') && (m_pName[2]==L'C')) {
+		static_cast<void>(StringCchCopyW(pInfo->achName, NUMELMS(pInfo->achName), m_pName));
 	} else {
-		wcscpy_s(pInfo->achName, MpegSourceName);
+		::wcscpy_s(pInfo->achName, MpegSourceName);
 	}
 	pInfo->pGraph = m_pGraph;
 	if (m_pGraph) {
@@ -671,30 +668,29 @@ STDMETHODIMP CMpegSplitterFilter::QueryFilterInfo(FILTER_INFO* pInfo)
 	return S_OK;
 }
 
-void CMpegSplitterFilter::ReadClipInfo(LPCOLESTR pszFileName)
-{
-	if (wcslen(pszFileName) > 0) {
-		WCHAR Drive[_MAX_DRIVE] = { 0 };
-		WCHAR Dir[_MAX_DIR] = { 0 };
-		WCHAR Filename[_MAX_FNAME] = { 0 };
-		WCHAR Ext[_MAX_EXT] = { 0 };
+void CMpegSplitterFilter::ReadClipInfo(const LPCOLESTR pszFileName) {
+	if (std::wcslen(pszFileName) > 0) {
+		std::array<WCHAR, _MAX_DRIVE> Drive{};
+		std::array<WCHAR, _MAX_DIR> Dir{};
+		std::array<WCHAR, _MAX_FNAME> Filename{};
+		std::array<WCHAR, _MAX_EXT> Ext{};
 
-		if (_wsplitpath_s(pszFileName, Drive, std::size(Drive), Dir, std::size(Dir), Filename, std::size(Filename), Ext, std::size(Ext)) == 0) {
+		if (::_wsplitpath_s(pszFileName, Drive.data(), std::size(Drive), Dir.data(), std::size(Dir), Filename.data(), std::size(Filename), Ext.data(), std::size(Ext)) == 0) {
 			CString strClipInfo;
 
-			_wcslwr_s(Ext, std::size(Ext));
+			::_wcslwr_s(Ext.data(), std::size(Ext));
 
-			if (wcscmp(Ext, L".ssif") == 0) {
+			if (std::wcscmp(Ext.data(), L".ssif") == 0) {
 				if (Drive[0]) {
-					strClipInfo.Format(L"%s\\%s\\..\\..\\CLIPINF\\%s.clpi", Drive, Dir, Filename);
+					strClipInfo.Format(L"%s\\%s\\..\\..\\CLIPINF\\%s.clpi", Drive.data(), Dir.data(), Filename.data());
 				} else {
-					strClipInfo.Format(L"%s\\..\\..\\CLIPINF\\%s.clpi", Dir, Filename);
+					strClipInfo.Format(L"%s\\..\\..\\CLIPINF\\%s.clpi", Dir.data(), Filename.data());
 				}
 			} else {
 				if (Drive[0]) {
-					strClipInfo.Format(L"%s\\%s\\..\\CLIPINF\\%s.clpi", Drive, Dir, Filename);
+					strClipInfo.Format(L"%s\\%s\\..\\CLIPINF\\%s.clpi", Drive.data(), Dir.data(), Filename.data());
 				} else {
-					strClipInfo.Format(L"%s\\..\\CLIPINF\\%s.clpi", Dir, Filename);
+					strClipInfo.Format(L"%s\\..\\CLIPINF\\%s.clpi", Dir.data(), Filename.data());
 				}
 			}
 
@@ -703,11 +699,10 @@ void CMpegSplitterFilter::ReadClipInfo(LPCOLESTR pszFileName)
 	}
 }
 
-STDMETHODIMP CMpegSplitterFilter::Load(LPCOLESTR pszFileName, const AM_MEDIA_TYPE* pmt)
-{
-	const CStringW ext = GetFileExt(pszFileName).MakeLower();
+[[nodiscard]] STDMETHODIMP CMpegSplitterFilter::Load(const LPCOLESTR pszFileName, const AM_MEDIA_TYPE* const pmt){
+	const CStringW ext{ GetFileExt(pszFileName).MakeLower() };
 
-	if (ext == L".iso" || ext == L".mdf") { // ignore the disk images without signature
+	if ((ext == L".iso") || (ext == L".mdf")) { // ignore the disk images without signature
 		return E_ABORT;
 	}
 
@@ -716,7 +711,7 @@ STDMETHODIMP CMpegSplitterFilter::Load(LPCOLESTR pszFileName, const AM_MEDIA_TYP
 
 HRESULT CMpegSplitterFilter::DeliverPacket(std::unique_ptr<CPacket> p)
 {
-	const DWORD TrackNumber = p->TrackNumber;
+	const DWORD TrackNumber{ static_cast<DWORD>(p->TrackNumber) };
 
 	if (m_bUseMVCExtension) {
 		if (TrackNumber == m_dwMVCExtensionTrackNumber) {
@@ -758,11 +753,11 @@ HRESULT CMpegSplitterFilter::DeliverPacket(std::unique_ptr<CPacket> p)
 			}
 			m_MasterDVStreamPacket = std::move(p);
 		} else if (TrackNumber == m_dwSecondaryDVTrackNumber) {
-			if (m_MasterDVStreamPacket && p->rtStart == m_MasterDVStreamPacket->rtStart) {
+			if (m_MasterDVStreamPacket && (p->rtStart == m_MasterDVStreamPacket->rtStart)) {
 				CH265Nalu Nalu;
 				Nalu.SetBuffer(p->data(), p->size());
 				while (Nalu.ReadNext()) {
-					auto nalu_type = Nalu.GetType();
+					const auto nalu_type{ Nalu.GetType() };
 					if (nalu_type == NALU_TYPE_HEVC_UNSPEC62) {
 						// Dolby Vision RPU
 						// TODO - check for NALU_TYPE_HEVC_EOSEQ
@@ -784,16 +779,16 @@ HRESULT CMpegSplitterFilter::DeliverPacket(std::unique_ptr<CPacket> p)
 template<typename T>
 inline HRESULT CMpegSplitterFilter::HandleMPEGPacket(const DWORD TrackNumber, const __int64 nBytes, const T& h, const REFERENCE_TIME rtStartOffset, const BOOL bStreamUsePTS, const UINT32 Flag/* = 0*/)
 {
-	HRESULT hr = S_OK;
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 	if (nBytes > 0) {
 		if (bStreamUsePTS) {
-			const BOOL bPacketStart = h.fpts;
+			const BOOL bPacketStart{ static_cast<BOOL>(h.fpts) };
 
-			std::unique_ptr<CPacket>& p = pPackets[TrackNumber];
+			std::unique_ptr<CPacket>& p{ pPackets[TrackNumber] };
 			if (bPacketStart && p) {
 				if (p->bSyncPoint) {
-					if (m_rtSeekOffset != INVALID_TIME && p->rtStart < m_rtSeekOffset) {
+					if ((m_rtSeekOffset != INVALID_TIME) && (p->rtStart < m_rtSeekOffset)) {
 						DLog(L"CMpegSplitterFilter::HandleMPEGPacket() : [%u] Dropping packet %I64d, seek offset is %I64d", p->TrackNumber, p->rtStart, m_rtSeekOffset);
 					} else {
 						hr = DeliverPacket(std::move(p));
@@ -816,19 +811,19 @@ inline HRESULT CMpegSplitterFilter::HandleMPEGPacket(const DWORD TrackNumber, co
 				p->Flag        = Flag;
 			}
 
-			size_t oldSize = p->size();
-			size_t newSize = p->size() + nBytes;
+			const std::size_t oldSize{ static_cast<std::size_t>(p->size()) };
+			const std::size_t newSize{ static_cast<std::size_t>(p->size() + nBytes) };
 			p->resize(newSize);
 			hr = m_pFile->ByteRead(p->data() + oldSize, nBytes);
 		} else {
-			REFERENCE_TIME rtStart = INVALID_TIME;
+			REFERENCE_TIME rtStart{ INVALID_TIME };
 			if (h.fpts) {
 				rtStart = h.pts - rtStartOffset;
 			} else if (m_rtGlobalPCRTimeStamp != INVALID_TIME) {
 				rtStart = m_rtGlobalPCRTimeStamp - rtStartOffset;
 			}
 
-			std::unique_ptr<CPacket> p(DNew CPacket());
+			std::unique_ptr<CPacket> p{DNew CPacket()};
 			p->TrackNumber = TrackNumber;
 			p->rtStart     = rtStart;
 			p->rtStop      = (p->rtStart == INVALID_TIME) ? INVALID_TIME : p->rtStart + 1;
@@ -843,13 +838,12 @@ inline HRESULT CMpegSplitterFilter::HandleMPEGPacket(const DWORD TrackNumber, co
 	return hr;
 }
 
-HRESULT CMpegSplitterFilter::DemuxNextPacket(const REFERENCE_TIME rtStartOffset)
-{
-	if (!m_pFile->IsStreaming() && !m_pFile->GetRemaining()) {
+[[nodiscard]] HRESULT CMpegSplitterFilter::DemuxNextPacket(const REFERENCE_TIME rtStartOffset) {
+	if ((!m_pFile->IsStreaming()) && (!m_pFile->GetRemaining())) {
 		return E_FAIL;
 	}
 
-	HRESULT hr = S_OK;
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 	BYTE b;
 
 	if (m_pFile->m_type == MPEG_TYPES::mpeg_ps) {
@@ -867,17 +861,17 @@ HRESULT CMpegSplitterFilter::DemuxNextPacket(const REFERENCE_TIME rtStartOffset)
 			if (!m_pFile->ReadPSS(h)) {
 				return S_FALSE;
 			}
-		} else if ((b >= 0xbd && b < 0xf0) || (b == 0xfd)) { // pes packet
+		} else if (((b >= 0xbd) && (b < 0xf0)) || (b == 0xfd)) { // pes packet
 			CMpegSplitterFile::peshdr peshdr;
-			if (!m_pFile->ReadPES(peshdr, b) || !peshdr.len) {
+			if ((!m_pFile->ReadPES(peshdr, b)) || !peshdr.len) {
 				return S_FALSE;
 			}
 
-			const __int64 pos = m_pFile->GetPos();
+			const __int64 pos{ static_cast<__int64>(m_pFile->GetPos()) };
 
-			const DWORD TrackNumber = m_pFile->AddStream(0, b, peshdr.id_ext, peshdr.len);
+			const DWORD TrackNumber{ static_cast<DWORD>(m_pFile->AddStream(0, b, peshdr.id_ext, peshdr.len)) };
 			if (GetOutputPin(TrackNumber)) {
-				const __int64 nBytes = peshdr.len - (m_pFile->GetPos() - pos);
+				const __int64 nBytes{ static_cast<__int64>(peshdr.len - (m_pFile->GetPos() - pos)) };
 				hr = HandleMPEGPacket(TrackNumber, nBytes, peshdr, rtStartOffset, m_pFile->m_streamData[TrackNumber].usePTS);
 			}
 			m_pFile->Seek(pos + peshdr.len);
@@ -893,9 +887,9 @@ HRESULT CMpegSplitterFilter::DemuxNextPacket(const REFERENCE_TIME rtStartOffset)
 		}
 
 		if (h.payload && ISVALIDPID(h.pid)) {
-			const DWORD TrackNumber = h.pid;
-			if (GetOutputPin(TrackNumber) || TrackNumber == m_dwMVCExtensionTrackNumber || TrackNumber == m_dwSecondaryDVTrackNumber) {
-				const __int64 pos = m_pFile->GetPos();
+			const DWORD TrackNumber{ static_cast<DWORD>(h.pid) };
+			if (GetOutputPin(TrackNumber) || (TrackNumber == m_dwMVCExtensionTrackNumber) || (TrackNumber == m_dwSecondaryDVTrackNumber)) {
+				const __int64 pos{ static_cast<__int64>(m_pFile->GetPos()) };
 				CMpegSplitterFile::peshdr peshdr;
 				if (h.payloadstart
 						&& (!m_pFile->NextMpegStartCode(b, 4) || !m_pFile->ReadPES(peshdr, b, h.pid))) {
@@ -904,18 +898,18 @@ HRESULT CMpegSplitterFilter::DemuxNextPacket(const REFERENCE_TIME rtStartOffset)
 				}
 
 				if (h.bytes > (m_pFile->GetPos() - pos)) {
-					DWORD Flag = 0;
-					if (auto s = m_pFile->m_streams[CMpegSplitterFile::stream_type::audio].GetStream(TrackNumber)) {
+					DWORD Flag{ 0U };
+					if (auto s{ m_pFile->m_streams[CMpegSplitterFile::stream_type::audio].GetStream(TrackNumber) }) {
 						if (s->codec == CMpegSplitterFile::stream_codec::AAC_RAW) {
 							Flag = PACKET_AAC_RAW;
 						}
-					} else if (auto s = m_pFile->m_streams[CMpegSplitterFile::stream_type::subpic].GetStream(TrackNumber)) {
+					} else if (auto s{ m_pFile->m_streams[CMpegSplitterFile::stream_type::subpic].GetStream(TrackNumber) }) {
 						if (s->codec == CMpegSplitterFile::stream_codec::TELETEXT) {
 							Flag = m_tlxCurrentPage;
 						}
 					}
 
-					const __int64 nBytes = h.bytes - (m_pFile->GetPos() - pos);
+					const __int64 nBytes{ static_cast<__int64>(h.bytes - (m_pFile->GetPos() - pos)) };
 					hr = HandleMPEGPacket(TrackNumber, nBytes, peshdr, rtStartOffset, m_pFile->m_streamData[TrackNumber].usePTS, Flag);
 				}
 			}
@@ -928,9 +922,9 @@ HRESULT CMpegSplitterFilter::DemuxNextPacket(const REFERENCE_TIME rtStartOffset)
 			return S_FALSE;
 		}
 
-		const __int64 pos = m_pFile->GetPos();
+		const __int64 pos{ static_cast<__int64>(m_pFile->GetPos()) };
 
-		const DWORD TrackNumber = pvahdr.streamid;
+		const DWORD TrackNumber{ static_cast<DWORD>(pvahdr.streamid) };
 		if (GetOutputPin(TrackNumber)) {
 			hr = HandleMPEGPacket(TrackNumber, pvahdr.length, pvahdr, rtStartOffset, m_pFile->m_streamData[TrackNumber].usePTS);
 		}
@@ -942,18 +936,18 @@ HRESULT CMpegSplitterFilter::DemuxNextPacket(const REFERENCE_TIME rtStartOffset)
 }
 
 #define ReadBEdw(var) \
-	f.Read(&((BYTE*)&var)[3], 1); \
-	f.Read(&((BYTE*)&var)[2], 1); \
-	f.Read(&((BYTE*)&var)[1], 1); \
-	f.Read(&((BYTE*)&var)[0], 1); \
+	f.Read(&(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&var))))[3], 1); \
+	f.Read(&(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&var))))[2], 1); \
+	f.Read(&(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&var))))[1], 1); \
+	f.Read(&(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&var))))[0], 1); \
 
-void CMpegSplitterFilter::HandleStream(CMpegSplitterFile::stream& s, CString fName, DWORD dwPictAspectRatioX, DWORD dwPictAspectRatioY, CStringA& palette)
-{
-	CMediaType mt = s.mt;
+void CMpegSplitterFilter::HandleStream(CMpegSplitterFile::stream& s, const CString fName, const DWORD dwPictAspectRatioX, const DWORD dwPictAspectRatioY, CStringA& palette) {
+	CString fNameValue{ fName };
+	CMediaType mt{ s.mt };
 
 	// correct Aspect Ratio for DVD structure.
-	if (s.mt.subtype == MEDIASUBTYPE_MPEG2_VIDEO && dwPictAspectRatioX && dwPictAspectRatioY) {
-		VIDEOINFOHEADER2& vih2 = *(VIDEOINFOHEADER2*)s.mt.pbFormat;
+	if ((s.mt.subtype == MEDIASUBTYPE_MPEG2_VIDEO) && dwPictAspectRatioX && dwPictAspectRatioY) {
+		VIDEOINFOHEADER2& vih2{ *reinterpret_cast<VIDEOINFOHEADER2*>(s.mt.pbFormat) };
 		vih2.dwPictAspectRatioX = dwPictAspectRatioX;
 		vih2.dwPictAspectRatioY = dwPictAspectRatioY;
 	}
@@ -970,16 +964,16 @@ void CMpegSplitterFilter::HandleStream(CMpegSplitterFile::stream& s, CString fNa
 	if (mt.subtype == MEDIASUBTYPE_DVD_SUBPICTURE) {
 		if (palette.IsEmpty()) {
 			for (;;) {
-				if (::PathFileExistsW(fName)) {
-					CStringW fname = GetFileName(fName);
+				if (::PathFileExistsW(fNameValue)) {
+					const CStringW fname{ GetFileName(fNameValue) };
 					if (!fname.Find(L"VTS_")) {
-						fName = fName.Left(fName.ReverseFind('.') + 1);
-						fName.TrimRight(L".0123456789") += L"0.ifo";
+						fNameValue = fNameValue.Left(fNameValue.ReverseFind('.') + 1);
+						fNameValue.TrimRight(L".0123456789") += L"0.ifo";
 
-						if (::PathFileExistsW(fName)) {
+						if (::PathFileExistsW(fNameValue)) {
 							// read palette from .ifo file, code from CVobSubFile::ReadIfo()
 							CFile f;
-							if (!f.Open(fName, CFile::modeRead | CFile::typeBinary | CFile::shareDenyNone)) {
+							if (!f.Open(fNameValue, CFile::modeRead | CFile::typeBinary | CFile::shareDenyNone)) {
 								break;
 							}
 
@@ -998,7 +992,7 @@ void CMpegSplitterFilter::HandleStream(CMpegSplitterFile::stream& s, CString fNa
 							f.Seek(pos * 0x800 + offset + 0xa4, CFile::begin);
 
 							std::list<CStringA> sl;
-							for (size_t i = 0; i < 16; i++) {
+							for (std::size_t i{ 0U }; i < 16; ++i) {
 								BYTE y, u, v, tmp;
 
 								f.Read(&tmp, 1);
@@ -1008,9 +1002,9 @@ void CMpegSplitterFilter::HandleStream(CMpegSplitterFile::stream& s, CString fNa
 
 								y = (y - 16) * 255 / 219;
 
-								BYTE r = (BYTE)std::clamp(1.0 * y + 1.4022 * (v - 128), 0.0, 255.0);
-								BYTE g = (BYTE)std::clamp(1.0 * y - 0.3456 * (u - 128) - 0.7145 * (v - 128), 0.0, 255.0);
-								BYTE b = (BYTE)std::clamp(1.0 * y + 1.7710 * (u - 128), 0.0, 255.0);
+								const BYTE r{ static_cast<BYTE>(std::clamp(1.0 * y + 1.4022 * (v - 128), 0.0, 255.0)) };
+								const BYTE g{ static_cast<BYTE>(std::clamp(1.0 * y - 0.3456 * (u - 128) - 0.7145 * (v - 128), 0.0, 255.0)) };
+								const BYTE b{ static_cast<BYTE>(std::clamp(1.0 * y + 1.7710 * (u - 128), 0.0, 255.0)) };
 
 								CStringA str;
 								str.Format("%02x%02x%02x", r, g, b);
@@ -1028,35 +1022,34 @@ void CMpegSplitterFilter::HandleStream(CMpegSplitterFile::stream& s, CString fNa
 		}
 
 		// Get resolution for first video track
-		int vid_width = 0;
-		int vid_height = 0;
+		int vid_width{ 0 };
+		int vid_height{ 0 };
 		if (!m_pFile->m_streams[CMpegSplitterFile::stream_type::video].empty()) {
-			const auto& sVideo = m_pFile->m_streams[CMpegSplitterFile::stream_type::video].front();
-			int arx, ary;
+			const auto& sVideo{ m_pFile->m_streams[CMpegSplitterFile::stream_type::video].front() };
+			[[maybe_unused]] int arx{ 0 };
+			[[maybe_unused]] int ary{ 0 };
 			ExtractDim(&sVideo.mt, vid_width, vid_height, arx, ary);
-			UNREFERENCED_PARAMETER(arx);
-			UNREFERENCED_PARAMETER(ary);
 		}
 
-		CStringA hdr = VobSubDefHeader(vid_width ? vid_width : 720, vid_height ? vid_height : 576, palette);
+		const CStringA hdr{ VobSubDefHeader(vid_width ? vid_width : 720, vid_height ? vid_height : 576, palette) };
 
 		mt.majortype     = MEDIATYPE_Subtitle;
 		mt.subtype       = MEDIASUBTYPE_VOBSUB;
 		mt.formattype    = FORMAT_SubtitleInfo;
-		SUBTITLEINFO* si = (SUBTITLEINFO*)mt.AllocFormatBuffer(sizeof(SUBTITLEINFO) + hdr.GetLength());
-		memset(si, 0, mt.FormatLength());
+		SUBTITLEINFO* const si{ reinterpret_cast<SUBTITLEINFO*>(mt.AllocFormatBuffer(sizeof(SUBTITLEINFO) + hdr.GetLength())) };
+		std::memset(si, 0, mt.FormatLength());
 		si->dwOffset     = sizeof(SUBTITLEINFO);
-		CStringA lang = m_pTI ? CStringA(m_pTI->GetTrackName(s.ps1id)) : CStringA("eng");
-		strncpy_s(si->IsoLang, lang, std::size(si->IsoLang) - 1);
-		memcpy(si + 1, (LPCSTR)hdr, hdr.GetLength());
+		const CStringA lang{ m_pTI ? CStringA(m_pTI->GetTrackName(s.ps1id)) : CStringA("eng") };
+		::strncpy_s(si->IsoLang, lang, std::size(si->IsoLang) - 1);
+		std::memcpy(si + 1, static_cast<LPCSTR>(hdr), hdr.GetLength());
 
 		s.mts.push_back(mt);
 	}
 
 	if (mt.subtype == MEDIASUBTYPE_H264) {
-		if (m_pFile->m_streams[CMpegSplitterFile::stream_type::video].size() == 1
-				&& m_pFile->m_streams[CMpegSplitterFile::stream_type::stereo].size() == 1) {
-			const auto& stereo = m_pFile->m_streams[CMpegSplitterFile::stream_type::stereo].front();
+		if ((m_pFile->m_streams[CMpegSplitterFile::stream_type::video].size() == 1U)
+				&& (m_pFile->m_streams[CMpegSplitterFile::stream_type::stereo].size() == 1U)) {
+			const auto& stereo{ m_pFile->m_streams[CMpegSplitterFile::stream_type::stereo].front() };
 			s.mts.push_back(stereo.mt);
 
 			m_bUseMVCExtension          = TRUE;
@@ -1082,15 +1075,14 @@ void CMpegSplitterFilter::HandleStream(CMpegSplitterFile::stream& s, CString fNa
 	s.mts.push_back(s.mt);
 }
 
-CString CMpegSplitterFilter::FormatStreamName(const CMpegSplitterFile::stream& s, const CMpegSplitterFile::stream_type type)
-{
+[[nodiscard]] CString CMpegSplitterFilter::FormatStreamName(const CMpegSplitterFile::stream& s, const CMpegSplitterFile::stream_type type) {
 	int nStream;
 	const CHdmvClipInfo::Stream *pClipInfo;
 	const CMpegSplitterFile::program *pProgram = m_pFile->FindProgram(s.pid, &nStream, &pClipInfo);
-	const PES_STREAM_TYPE StreamType = pClipInfo ? pClipInfo->m_Type : pProgram ? pProgram->streams[nStream].type : INVALID;
+	const PES_STREAM_TYPE StreamType{ pClipInfo ? pClipInfo->m_Type : pProgram ? pProgram->streams[nStream].type : INVALID };
 	const wchar_t *pStreamName = StreamTypeToName(StreamType);
 
-	CStringA iso_639_codes(s.iso_639_codes);
+	CStringA iso_639_codes{s.iso_639_codes.data()};
 	if (m_pTI) {
 		iso_639_codes = m_pTI->GetTrackName(s.ps1id);
 	}
@@ -1106,8 +1098,8 @@ CString CMpegSplitterFilter::FormatStreamName(const CMpegSplitterFile::stream& s
 		}
 	}
 
-	const CString name = CMpegSplitterFile::CStreamList::ToString(type);
-	const CString FormatDesc = GetMediaTypeDesc(s.mts.empty() ? &s.mt : &s.mts[0], pClipInfo, StreamType, iso_639_codes);
+	const CString name{ CMpegSplitterFile::CStreamList::ToString(type) };
+	const CString FormatDesc{ GetMediaTypeDesc(s.mts.empty() ? &s.mt : &s.mts[0], pClipInfo, StreamType, iso_639_codes) };
 	CString streamName;
 	if (!FormatDesc.IsEmpty()) {
 		streamName.Format(L"%s (%s)", FormatDesc, FormatId);
@@ -1125,10 +1117,9 @@ CString CMpegSplitterFilter::FormatStreamName(const CMpegSplitterFile::stream& s
 	return streamName;
 }
 
-__int64 CMpegSplitterFilter::SeekBD(const REFERENCE_TIME rt)
-{
+[[nodiscard]] __int64 CMpegSplitterFilter::SeekBD(const REFERENCE_TIME rt) {
 	if (!m_sps.empty()) {
-		const int i = range_bsearch(m_sps, rt);
+		const int i{ static_cast<int>(range_bsearch(m_sps, rt)) };
 		if (i >= 0) {
 			return m_sps[i].fp;
 		}
@@ -1137,11 +1128,10 @@ __int64 CMpegSplitterFilter::SeekBD(const REFERENCE_TIME rt)
 	return -1;
 }
 
-HRESULT CMpegSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
-{
+[[nodiscard]] HRESULT CMpegSplitterFilter::CreateOutputs(IAsyncReader* const pAsyncReader){
 	CheckPointer(pAsyncReader, E_POINTER);
 
-	HRESULT hr = E_FAIL;
+	HRESULT hr{ static_cast<HRESULT>(E_FAIL) };
 
 	m_bIsBD = m_ClipInfo.IsHdmv();
 
@@ -1159,23 +1149,23 @@ HRESULT CMpegSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 	}
 	m_pFile->SetBreakHandle(GetRequestHandle());
 
-	if (m_rtMin && m_rtMax && m_rtMax > m_rtMin) {
+	if (m_rtMin && m_rtMax && (m_rtMax > m_rtMin)) {
 		m_pFile->m_rtMin = m_rtMin;
 		m_pFile->m_rtMax = m_rtMax;
 	}
 
-	REFERENCE_TIME rt_IfoDuration = 0;
-	fraction_t     IfoASpect      = {};
-	if (m_pFile->m_type == MPEG_TYPES::mpeg_ps && m_pInput) {
-		if (CComQIPtr<IVTSReader> VTSReader = GetFilterFromPin(m_pInput->GetConnected())) {
+	REFERENCE_TIME rt_IfoDuration{ 0 };
+	fraction_t IfoASpect{};
+	if ((m_pFile->m_type == MPEG_TYPES::mpeg_ps) && m_pInput) {
+		if (CComQIPtr<IVTSReader> VTSReader{ GetFilterFromPin(m_pInput->GetConnected()) }) {
 			m_pTI = VTSReader;
 			rt_IfoDuration = VTSReader->GetDuration();
 			IfoASpect      = VTSReader->GetAspectRatio();
 		}
 	}
 
-	int audio_sel	= 0;
-	int subpic_sel	= 0;
+	int audio_sel{ 0 };
+	int subpic_sel{ 0 };
 
 #ifdef REGISTER_FILTER
 	CString lang;
@@ -1183,7 +1173,7 @@ HRESULT CMpegSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 	std::list<CString> subpicLangList;
 
 	if (!m_AudioLanguageOrder.IsEmpty()) {
-		int tPos = 0;
+		int tPos{ 0 };
 		lang = m_AudioLanguageOrder.Tokenize(L",; ", tPos).MakeLower();
 		while (tPos != -1) {
 			if (!lang.IsEmpty()) {
@@ -1197,7 +1187,7 @@ HRESULT CMpegSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 	}
 
 	if (!m_SubtitlesLanguageOrder.IsEmpty()) {
-		int tPos = 0;
+		int tPos{ 0 };
 		lang = m_SubtitlesLanguageOrder.Tokenize(L",; ", tPos).MakeLower();
 		while (tPos != -1) {
 			if (!lang.IsEmpty()) {
@@ -1210,23 +1200,23 @@ HRESULT CMpegSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 		}
 	}
 
-	for (int type = CMpegSplitterFile::stream_type::video; type <= CMpegSplitterFile::stream_type::subpic; type++) {
-		int stream_idx	= 0;
-		int Idx_audio	= 99;
-		int Idx_subpic	= 99;
+	for (int type{ static_cast<int>(CMpegSplitterFile::stream_type::video) }; type <= CMpegSplitterFile::stream_type::subpic; ++type) {
+		int stream_idx{ 0 };
+		int Idx_audio{ 99 };
+		int Idx_subpic{ 99 };
 
 		for (const auto& s : m_pFile->m_streams[type]) {
-			if (type == CMpegSplitterFile::stream_type::subpic && s.pid == NO_SUBTITLE_PID) {
+			if ((type == CMpegSplitterFile::stream_type::subpic) && (s.pid == NO_SUBTITLE_PID)) {
 				continue;
 			};
 
-			CString str = FormatStreamName(s, (CMpegSplitterFile::stream_type)type);
-			CString str_tmp(str);
+			const CString str{ FormatStreamName(s, static_cast<CMpegSplitterFile::stream_type>(type)) };
+			CString str_tmp{str};
 			str_tmp.MakeLower();
 			if (type == CMpegSplitterFile::stream_type::audio) {
 				CString audioStreamSelected;
 				if (!audioLangList.empty()) {
-					int idx = 0;
+					int idx{ 0 };
 					for (const auto& audioLang : audioLangList) {
 						if (-1 != str_tmp.Find(audioLang)) {
 							if (idx < Idx_audio) {
@@ -1235,7 +1225,7 @@ HRESULT CMpegSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 								break;
 							}
 						}
-						idx++;
+						++idx;
 					}
 				}
 				if (!Idx_audio && !audioStreamSelected.IsEmpty()) {
@@ -1245,7 +1235,7 @@ HRESULT CMpegSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 			} else if (type == CMpegSplitterFile::stream_type::subpic) {
 				CString subpicStreamSelected;
 				if (!subpicLangList.empty()) {
-					int idx = 0;
+					int idx{ 0 };
 					for (const auto& subpicLang : subpicLangList) {
 						if (-1 != str_tmp.Find(subpicLang)) {
 							if (idx < Idx_subpic) {
@@ -1254,7 +1244,7 @@ HRESULT CMpegSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 								break;
 							}
 						}
-						idx++;
+						++idx;
 					}
 				}
 				if (!Idx_subpic && !subpicStreamSelected.IsEmpty()) {
@@ -1263,21 +1253,21 @@ HRESULT CMpegSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 				}
 			}
 
-			stream_idx++;
+			++stream_idx;
 		}
 	}
 #endif
 
-	CString fullName = GetPartFilename(pAsyncReader);
+	CString fullName{ GetPartFilename(pAsyncReader) };
 	if (fullName.IsEmpty()) {
 		// trying to get file name from FileSource
 		BeginEnumFilters(m_pGraph, pEF, pBF) {
-			if (CComQIPtr<IFileSourceFilter> pFSF = pBF.p) {
-				LPOLESTR pFN = nullptr;
+			if (CComQIPtr<IFileSourceFilter> pFSF{ pBF.p }) {
+				LPOLESTR pFN{ nullptr };
 				AM_MEDIA_TYPE mt;
-				if (SUCCEEDED(pFSF->GetCurFile(&pFN, &mt)) && pFN && *pFN) {
+				if ((SUCCEEDED(pFSF->GetCurFile(&pFN, &mt))) && pFN && *pFN) {
 					fullName = CString(pFN);
-					CoTaskMemFree(pFN);
+					::CoTaskMemFree(pFN);
 				}
 				break;
 			}
@@ -1286,44 +1276,44 @@ HRESULT CMpegSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 	}
 
 	CStringA palette;
-	for (int type = CMpegSplitterFile::stream_type::video; type <= CMpegSplitterFile::stream_type::subpic; type++) {
+	for (int type{ static_cast<int>(CMpegSplitterFile::stream_type::video) }; type <= CMpegSplitterFile::stream_type::subpic; ++type) {
 		for (auto& s : m_pFile->m_streams[type]) {
 			HandleStream(s, fullName, IfoASpect.num, IfoASpect.den, palette);
 		}
 	}
 
-	auto& streams = m_pFile->m_streams[CMpegSplitterFile::stream_type::video];
-	if (streams.size() == 2 && streams.back().codec == CMpegSplitterFile::stream_codec::HEVC_DV_SECONDARY) {
+	auto& streams{ m_pFile->m_streams[CMpegSplitterFile::stream_type::video] };
+	if ((streams.size() == 2U) && (streams.back().codec == CMpegSplitterFile::stream_codec::HEVC_DV_SECONDARY)) {
 		// Remove Dolby Vision stream from streams list
-		auto it = streams.begin(); ++it;
+		auto it{ streams.begin() }; ++it;
 		streams.erase(it);
 	}
 
-	for (int type = CMpegSplitterFile::stream_type::video; type <= CMpegSplitterFile::stream_type::subpic; type++) {
-		int stream_idx = 0;
+	for (int type{ static_cast<int>(CMpegSplitterFile::stream_type::video) }; type <= CMpegSplitterFile::stream_type::subpic; ++type) {
+		int stream_idx{ 0 };
 
 		for (const auto& s : m_pFile->m_streams[type]) {
 			CString str;
 
-			if (type == CMpegSplitterFile::stream_type::subpic && s.pid == NO_SUBTITLE_PID) {
+			if ((type == CMpegSplitterFile::stream_type::subpic) && (s.pid == NO_SUBTITLE_PID)) {
 				str	= NO_SUBTITLE_NAME;
 			} else {
-				str = FormatStreamName(s, (CMpegSplitterFile::stream_type)type);
+				str = FormatStreamName(s, static_cast<CMpegSplitterFile::stream_type>(type));
 			}
 
 			std::vector<CMediaType> mts;
-			for(size_t i = 0; i < s.mts.size(); i++) {
+			for (std::size_t i{ 0U }; i < s.mts.size(); ++i) {
 				mts.push_back(s.mts[i]);
 			}
 
-			std::unique_ptr<CBaseSplitterOutputPin> pPinOut(DNew CMpegSplitterOutputPin(mts, (CMpegSplitterFile::stream_type)type, str, this, this, &hr));
+			std::unique_ptr<CBaseSplitterOutputPin> pPinOut{DNew CMpegSplitterOutputPin(mts, static_cast<CMpegSplitterFile::stream_type>(type), str, this, this, &hr)};
 
 			if (type == CMpegSplitterFile::stream_type::audio) {
-				if (audio_sel == stream_idx && (S_OK == AddOutputPin(s, pPinOut))) {
+				if ((audio_sel == stream_idx) && (S_OK == AddOutputPin(s, pPinOut))) {
 					break;
 				}
 			} else if (type == CMpegSplitterFile::stream_type::subpic) {
-				if (subpic_sel == stream_idx && (S_OK == AddOutputPin(s, pPinOut))) {
+				if ((subpic_sel == stream_idx) && (S_OK == AddOutputPin(s, pPinOut))) {
 					m_tlxCurrentPage = s.tlxPage;
 					break;
 				}
@@ -1331,7 +1321,7 @@ HRESULT CMpegSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 				break;
 			}
 
-			stream_idx++;
+			++stream_idx;
 		}
 	}
 
@@ -1345,7 +1335,7 @@ HRESULT CMpegSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 		m_nFlag &= ~PACKET_PTS_DISCONTINUITY;
 	} else if (rt_IfoDuration) {
 		m_rtDuration = rt_IfoDuration;
-	} else if (!m_pFile->IsStreaming() && m_pFile->m_rate) {
+	} else if ((!m_pFile->IsStreaming()) && (m_pFile->m_rate)) {
 		m_rtDuration = llMulDiv(m_length, UNITS, m_pFile->m_rate, 0);
 	}
 
@@ -1356,7 +1346,7 @@ HRESULT CMpegSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 			SetProperty(L"STEREOSCOPIC3DMODE", m_MVC_Base_View_R_flag ? L"mvc_rl" : L"mvc_lr");
 
 			// PG offsets
-			const auto& Item = m_Items.begin();
+			const auto& Item{ m_Items.begin() };
 			if (Item->m_pg_offset_sequence_id.size()) {
 				std::list<BYTE> pg_offsets;
 				for (const auto& pg_offset_id : Item->m_pg_offset_sequence_id) {
@@ -1413,16 +1403,15 @@ HRESULT CMpegSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 		}
 	}
 
-	return m_pOutputs.size() > 0 ? S_OK : E_FAIL;
+	return m_pOutputs.size() > 0U ? S_OK : E_FAIL;
 }
 
-STDMETHODIMP CMpegSplitterFilter::GetDuration(LONGLONG* pDuration)
-{
+[[nodiscard]] STDMETHODIMP CMpegSplitterFilter::GetDuration(LONGLONG* const pDuration){
 	CheckPointer(m_pFile, VFW_E_NOT_CONNECTED);
 
-	if (m_pFile->IsVariableSize() && m_length != m_pFile->GetLength()) {
-		const REFERENCE_TIME rtDuration = UNITS * m_pFile->GetLength() / m_pFile->m_rate;
-		if (llabs(rtDuration - m_rtDuration) >= UNITS) {
+	if ((m_pFile->IsVariableSize()) && (m_length != m_pFile->GetLength())) {
+		const REFERENCE_TIME rtDuration{ UNITS * m_pFile->GetLength() / m_pFile->m_rate };
+		if (std::llabs(rtDuration - m_rtDuration) >= UNITS) {
 			m_rtNewStop = m_rtStop = m_rtDuration = rtDuration;
 			NotifyEvent(EC_LENGTH_CHANGED, 0, 0);
 		}
@@ -1433,15 +1422,14 @@ STDMETHODIMP CMpegSplitterFilter::GetDuration(LONGLONG* pDuration)
 	return __super::GetDuration(pDuration);
 }
 
-bool CMpegSplitterFilter::DemuxInit()
-{
-	SetThreadName((DWORD)-1, "CMpegSplitterFilter");
+[[nodiscard]] bool CMpegSplitterFilter::DemuxInit() {
+	SetThreadName(static_cast<DWORD>(-1), "CMpegSplitterFilter");
 	if (!m_pFile) {
 		return false;
 	}
 
 	if (m_bUseMVCExtension) {
-		if (IPin* pPin = dynamic_cast<IPin*>(GetOutputPin(m_dwMasterH264TrackNumber))) {
+		if (IPin* pPin{ dynamic_cast<IPin*>(GetOutputPin(m_dwMasterH264TrackNumber)) }) {
 			CMediaType mt;
 			if (SUCCEEDED(pPin->ConnectionMediaType(&mt))) {
 				if (mt.subtype != MEDIASUBTYPE_AMVC) {
@@ -1475,8 +1463,8 @@ bool CMpegSplitterFilter::DemuxInit()
 
 #define SimpleSeek																		\
 	__int64 nextPos;																	\
-	const auto& masterStream = pMasterStream->front();									\
-	REFERENCE_TIME rtPTS = m_pFile->NextPTS(masterStream, masterStream.codec, nextPos);	\
+	const auto& masterStream { pMasterStream->front() };									\
+	REFERENCE_TIME rtPTS { m_pFile->NextPTS(masterStream, masterStream.codec, nextPos) };	\
 	if (rtPTS != INVALID_TIME) {														\
 		m_rtStartOffset = m_pFile->m_rtMin + rtPTS - rt + UNITS;						\
 	}																					\
@@ -1484,15 +1472,14 @@ bool CMpegSplitterFilter::DemuxInit()
 		m_rtStartOffset = 0;															\
 	}																					\
 
-#define SeekPos(t) (__int64)(1.0 * t / m_rtDuration * len)
+#define SeekPos(t) static_cast<__int64>((1.0 * t / m_rtDuration * len))
 
-void CMpegSplitterFilter::DemuxSeek(REFERENCE_TIME rt)
-{
-	if (m_pFile->IsStreaming() || m_rtDuration <= 0) {
+void CMpegSplitterFilter::DemuxSeek(const REFERENCE_TIME rt) {
+	if ((m_pFile->IsStreaming()) || (m_rtDuration <= 0)) {
 		return;
 	}
 
-	auto* pMasterStream = m_pFile->GetMasterStream();
+	auto* const pMasterStream{ m_pFile->GetMasterStream() };
 	if (!pMasterStream) {
 		ASSERT(0);
 		return;
@@ -1509,54 +1496,54 @@ void CMpegSplitterFilter::DemuxSeek(REFERENCE_TIME rt)
 	if (rt == 0) {
 		m_pFile->Seek(m_pFile->m_posMin);
 	} else {
-		const __int64 pos = SeekBD(rt);
-		if (pos >= 0 && pos < (m_pFile->GetLength())) {
+		const __int64 pos{ static_cast<__int64>(SeekBD(rt)) };
+		if ((pos >= 0) && (pos < (m_pFile->GetLength()))) {
 			m_pFile->Seek(pos);
 			DLog(L"CMpegSplitterFilter::DemuxSeek() : BD seek - %I64d, position - %I64d", rt, m_pFile->GetPos());
 			return;
 		}
 
-		const __int64 len          = m_pFile->GetLength();
-		__int64 seekpos            = SeekPos(rt);
-		__int64 minseekpos         = _I64_MIN;
-		REFERENCE_TIME minseekrt   = INVALID_TIME;
+		const __int64 len{ static_cast<__int64>(m_pFile->GetLength()) };
+		__int64 seekpos{ static_cast<__int64>(SeekPos(rt)) };
+		__int64 minseekpos{ static_cast<__int64>(_I64_MIN) };
+		REFERENCE_TIME minseekrt{ INVALID_TIME };
 
-		const REFERENCE_TIME rtmax = rt - UNITS;
-		const REFERENCE_TIME rtmin = rtmax - UNITS/2;
+		const REFERENCE_TIME rtmax{ rt - UNITS };
+		const REFERENCE_TIME rtmin{ rtmax - UNITS/2 };
 
 		if (m_pFile->m_bPESPTSPresent) {
 			for (const auto& stream : *pMasterStream) {
-				CMpegSplitterFile::stream_codec codec = stream.codec;
-				DWORD TrackNum = stream;
+				CMpegSplitterFile::stream_codec codec{ stream.codec };
+				DWORD TrackNum{ static_cast<DWORD>(stream) };
 
-				CBaseSplitterOutputPin* pPin = GetOutputPin(TrackNum);
-				if (pPin && pPin->IsConnected()) {
+				CBaseSplitterOutputPin* const pPin{ GetOutputPin(TrackNum) };
+				if (pPin && (pPin->IsConnected())) {
 					if (TrackNum == m_dwMasterH264TrackNumber) {
 						TrackNum = m_dwMVCExtensionTrackNumber;
 						codec = CMpegSplitterFile::stream_codec::MVC;
 					}
 
 					m_pFile->Seek(seekpos);
-					__int64 curpos = seekpos;
+					__int64 curpos{ static_cast<__int64>(seekpos) };
 
-					double div = 1.0;
+					double div{ 1.0 };
 					__int64 nextPos;
 					for (;;) {
-						REFERENCE_TIME rtPTS = m_pFile->NextPTS(TrackNum, codec, nextPos);
+						REFERENCE_TIME rtPTS{ m_pFile->NextPTS(TrackNum, codec, nextPos) };
 						if (rtPTS != INVALID_TIME) {
 							if (rtPTS < 0) {
 								break;
-							} else if (rtmin <= rtPTS && rtPTS < rtmax) {
+							} else if ((rtmin <= rtPTS) && (rtPTS < rtmax)) {
 								minseekrt = rtPTS;
 								minseekpos = m_pFile->GetPos();
 
-								if (codec == CMpegSplitterFile::stream_codec::MPEG
-										|| codec == CMpegSplitterFile::stream_codec::H264) {
-									const REFERENCE_TIME rtLimit = codec == CMpegSplitterFile::stream_codec::MPEG ? rt : rt - UNITS/2;
+								if ((codec == CMpegSplitterFile::stream_codec::MPEG)
+										|| (codec == CMpegSplitterFile::stream_codec::H264)) {
+									const REFERENCE_TIME rtLimit{ codec == CMpegSplitterFile::stream_codec::MPEG ? rt : rt - UNITS/2 };
 									while (m_pFile->GetRemaining()) {
 										m_pFile->Seek(nextPos);
 										rtPTS = m_pFile->NextPTS(TrackNum, codec, nextPos, TRUE, rtLimit);
-										if (rtPTS > rtLimit || rtPTS == INVALID_TIME) {
+										if ((rtPTS > rtLimit) || (rtPTS == INVALID_TIME)) {
 											break;
 										}
 										minseekrt = rtPTS;
@@ -1568,7 +1555,7 @@ void CMpegSplitterFilter::DemuxSeek(REFERENCE_TIME rt)
 							}
 						}
 
-						REFERENCE_TIME dt = rtPTS == INVALID_TIME ? rtPTS : rtPTS - rtmax;
+						REFERENCE_TIME dt{ rtPTS == INVALID_TIME ? rtPTS : rtPTS - rtmax };
 						if (rtPTS < 0) {
 							dt = 20 * UNITS / div;
 						}
@@ -1612,18 +1599,17 @@ void CMpegSplitterFilter::DemuxSeek(REFERENCE_TIME rt)
 	}
 }
 
-bool CMpegSplitterFilter::DemuxLoop()
-{
-	CMpegSplitterFile::CStreamList* pMasterStream = m_pFile->GetMasterStream();
+[[nodiscard]] bool CMpegSplitterFilter::DemuxLoop() {
+	CMpegSplitterFile::CStreamList* const pMasterStream{ m_pFile->GetMasterStream() };
 	if (!pMasterStream) {
 		ASSERT(0);
 		return false;
 	}
 
-	REFERENCE_TIME rtStartOffset = m_rtStartOffset ? m_rtStartOffset : m_pFile->m_rtMin;
+	const REFERENCE_TIME rtStartOffset{ m_rtStartOffset ? m_rtStartOffset : m_pFile->m_rtMin };
 	m_rtGlobalPCRTimeStamp = INVALID_TIME;
 
-	HRESULT hr = S_OK;
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 	while (SUCCEEDED(hr) && !CheckRequest(nullptr)) {
 		hr = DemuxNextPacket(rtStartOffset);
 
@@ -1633,8 +1619,8 @@ bool CMpegSplitterFilter::DemuxLoop()
 	}
 
 	for (auto& pPacket : pPackets) {
-		auto& p = pPacket.second;
-		if (p && p->bSyncPoint && GetOutputPin(p->TrackNumber)) {
+		auto& p{ pPacket.second };
+		if (p && (p->bSyncPoint) && (GetOutputPin(p->TrackNumber))) {
 			DeliverPacket(std::move(p));
 		}
 	}
@@ -1643,14 +1629,14 @@ bool CMpegSplitterFilter::DemuxLoop()
 	return true;
 }
 
-bool CMpegSplitterFilter::BuildPlaylist(LPCWSTR pszFileName, CHdmvClipInfo::CPlaylist& Items, BOOL bReadMVCExtension/* = TRUE*/)
+bool CMpegSplitterFilter::BuildPlaylist(const LPCWSTR pszFileName, CHdmvClipInfo::CPlaylist& Items, const BOOL bReadMVCExtension/* = TRUE*/)
 {
 	m_rtPlaylistDuration = 0;
 
-	const bool res = SUCCEEDED(m_ClipInfo.ReadPlaylist(pszFileName, m_rtPlaylistDuration, Items, bReadMVCExtension && m_bSupportMVCExtension, TRUE, &m_MVC_Base_View_R_flag));
+	const bool res{ static_cast<bool>(SUCCEEDED(m_ClipInfo.ReadPlaylist(pszFileName, m_rtPlaylistDuration, Items, bReadMVCExtension && m_bSupportMVCExtension, TRUE, &m_MVC_Base_View_R_flag))) };
 	if (res && !Items.empty()) {
 		m_rtMin = Items.begin()->m_rtIn;
-		REFERENCE_TIME rtDur = 0;
+		REFERENCE_TIME rtDur{ 0 };
 
 		for (const auto& Item : Items) {
 			rtDur += Item.Duration();
@@ -1662,20 +1648,18 @@ bool CMpegSplitterFilter::BuildPlaylist(LPCWSTR pszFileName, CHdmvClipInfo::CPla
 	return res;
 }
 
-bool CMpegSplitterFilter::BuildChapters(LPCWSTR pszFileName, CHdmvClipInfo::CPlaylist& PlaylistItems, CHdmvClipInfo::CPlaylistChapter& Items)
-{
+[[nodiscard]] bool CMpegSplitterFilter::BuildChapters(const LPCWSTR pszFileName, CHdmvClipInfo::CPlaylist& PlaylistItems, CHdmvClipInfo::CPlaylistChapter& Items) {
 	return SUCCEEDED(m_ClipInfo.ReadChapters(pszFileName, PlaylistItems, Items)) ? true : false;
 }
 
 // IAMStreamSelect
 
-STDMETHODIMP CMpegSplitterFilter::Count(DWORD* pcStreams)
-{
+[[nodiscard]] STDMETHODIMP CMpegSplitterFilter::Count(DWORD* const pcStreams){
 	CheckPointer(pcStreams, E_POINTER);
 
 	*pcStreams = 0;
 
-	for (int i = CMpegSplitterFile::stream_type::video; i <= CMpegSplitterFile::stream_type::subpic; i++) {
+	for (int i{ static_cast<int>(CMpegSplitterFile::stream_type::video) }; i <= CMpegSplitterFile::stream_type::subpic; ++i) {
 		(*pcStreams) += m_pFile->m_streams[i].size();
 	}
 
@@ -1686,35 +1670,34 @@ STDMETHODIMP CMpegSplitterFilter::Count(DWORD* pcStreams)
 	return S_OK;
 }
 
-STDMETHODIMP CMpegSplitterFilter::Enable(long lIndex, DWORD dwFlags)
-{
+[[nodiscard]] STDMETHODIMP CMpegSplitterFilter::Enable(long lIndex, const DWORD dwFlags) {
 	if (!(dwFlags & AMSTREAMSELECTENABLE_ENABLE)) {
 		return E_NOTIMPL;
 	}
 
 	if (m_pFile->m_programs.GetValidCount() > 1) {
-		auto& programs = m_pFile->m_programs;
+		auto& programs{ m_pFile->m_programs };
 
-		if (lIndex < (long)programs.GetValidCount()) {
-			int j = 0;
+		if (lIndex < static_cast<long>(programs.GetValidCount())) {
+			int j{ 0 };
 			for (const auto& program : programs) {
-				const auto& streams = program.second.streams;
+				const auto& streams{ program.second.streams };
 
 				if (j == lIndex) {
 					for (const auto& stream : streams) {
-						long index = programs.GetValidCount();
-						for (int type = CMpegSplitterFile::stream_type::video; type < CMpegSplitterFile::stream_type::subpic; type++) {
+						long index{ static_cast<long>(programs.GetValidCount()) };
+						for (int type{ static_cast<int>(CMpegSplitterFile::stream_type::video) }; type < CMpegSplitterFile::stream_type::subpic; ++type) {
 							for (const auto& s : m_pFile->m_streams[type]) {
 								if (s.pid == stream.pid) {
 									Enable(index, dwFlags);
 								}
-								index++;
+								++index;
 							}
 						}
 					}
 					break;
 				}
-				j++;
+				++j;
 			}
 
 			return S_OK;
@@ -1723,49 +1706,49 @@ STDMETHODIMP CMpegSplitterFilter::Enable(long lIndex, DWORD dwFlags)
 		lIndex -= programs.GetValidCount();
 	}
 
-	for (int type = CMpegSplitterFile::stream_type::video, j = 0; type <= CMpegSplitterFile::stream_type::subpic; type++) {
-		auto& streams = m_pFile->m_streams[type];
+	for (int type{ CMpegSplitterFile::stream_type::video }, j{ 0 }; type <= CMpegSplitterFile::stream_type::subpic; ++type) {
+		auto& streams{ m_pFile->m_streams[type] };
 
-		const int cnt = streams.size();
+		const int cnt{ static_cast<int>(streams.size()) };
 
-		if (lIndex >= j && lIndex < j + cnt) {
+		if ((lIndex >= j) && (lIndex < j + cnt)) {
 			lIndex -= j;
 
-			const auto it = std::next(streams.cbegin(), lIndex);
+			const auto it{ std::next(streams.cbegin(), lIndex) };
 			if (it == streams.cend()) {
 				return E_UNEXPECTED;
 			}
 
-			CMpegSplitterFile::stream to = *it;
+			CMpegSplitterFile::stream to{ *it };
 
 			for (const auto& from : streams) {
 				if (!GetOutputPin(from)
-						|| (from.codec == CMpegSplitterFile::stream_codec::TELETEXT && from.tlxPage != m_tlxCurrentPage)) {
+						|| ((from.codec == CMpegSplitterFile::stream_codec::TELETEXT) && (from.tlxPage != m_tlxCurrentPage))) {
 					continue;
 				}
 
-				if (from == to && from.tlxPage == to.tlxPage) {
+				if ((from == to) && (from.tlxPage == to.tlxPage)) {
 					return S_OK;
 				}
 
-				CComQIPtr<IMediaControl> pMC(m_pGraph);
-				OAFilterState fs = -1;
+				const CComQIPtr<IMediaControl> pMC{m_pGraph};
+				OAFilterState fs{ -1 };
 				if(pMC) {
 					pMC->GetState(100, &fs);
 					pMC->Stop();
 				}
 				Lock();
 
-				if (type == CMpegSplitterFile::stream_type::subpic && to.mts.size() == 1 && to.mts[0].subtype == MEDIASUBTYPE_DVD_SUBPICTURE) {
+				if ((type == CMpegSplitterFile::stream_type::subpic) && (to.mts.size() == 1U) && (to.mts[0].subtype == MEDIASUBTYPE_DVD_SUBPICTURE)) {
 					for (const auto& s_src : streams) {
-						if (s_src != to && s_src.mts.size() == 2 && s_src.mts[0].subtype == MEDIASUBTYPE_VOBSUB) {
+						if ((s_src != to) && (s_src.mts.size() == 2U) && (s_src.mts[0].subtype == MEDIASUBTYPE_VOBSUB)) {
 							to.mts.insert(to.mts.begin(), s_src.mts[0]);
 							break;
 						}
 					}
 				}
 
-				HRESULT hr = RenameOutputPin(from, to, to.mts, type == CMpegSplitterFile::stream_type::subpic);
+				const HRESULT hr{ static_cast<HRESULT>(RenameOutputPin(from, to, to.mts, type == CMpegSplitterFile::stream_type::subpic)) };
 
 				Unlock();
 				if (pMC) {
@@ -1797,26 +1780,25 @@ STDMETHODIMP CMpegSplitterFilter::Enable(long lIndex, DWORD dwFlags)
 	return S_FALSE;
 }
 
-STDMETHODIMP CMpegSplitterFilter::Info(long lIndex, AM_MEDIA_TYPE** ppmt, DWORD* pdwFlags, LCID* plcid, DWORD* pdwGroup, WCHAR** ppszName, IUnknown** ppObject, IUnknown** ppUnk)
-{
+[[nodiscard]] STDMETHODIMP CMpegSplitterFilter::Info(long lIndex, AM_MEDIA_TYPE** const ppmt, DWORD* const pdwFlags, LCID* const plcid, DWORD* const pdwGroup, WCHAR** const ppszName, IUnknown** const ppObject, IUnknown** const ppUnk){
 	if (m_pFile->m_programs.GetValidCount() > 1) {
-		auto& programs = m_pFile->m_programs;
-		if (lIndex < (long)programs.GetValidCount()) {
-			int type = -1;
-			for (type = CMpegSplitterFile::stream_type::video; type <= CMpegSplitterFile::stream_type::subpic; type++) {
+		auto& programs{ m_pFile->m_programs };
+		if (lIndex < static_cast<long>(programs.GetValidCount())) {
+			int type{ -1 };
+			for (type = CMpegSplitterFile::stream_type::video; type <= CMpegSplitterFile::stream_type::subpic; ++type) {
 				if (m_pFile->m_streams[type].size()) {
 					break;
 				}
 			}
 
-			WORD pidEnabled = -1;
-			if (type == CMpegSplitterFile::stream_type::video
-					|| type == CMpegSplitterFile::stream_type::audio) {
-				const auto& streams = m_pFile->m_streams[type];
+			WORD pidEnabled{ static_cast<WORD>(-1) };
+			if ((type == CMpegSplitterFile::stream_type::video)
+					|| (type == CMpegSplitterFile::stream_type::audio)) {
+				const auto& streams{ m_pFile->m_streams[type] };
 				for (const auto& s : streams) {
 					if (GetOutputPin(s)) {
-						if (s.codec == CMpegSplitterFile::stream_codec::TELETEXT
-							&& s.tlxPage != m_tlxCurrentPage) {
+						if ((s.codec == CMpegSplitterFile::stream_codec::TELETEXT)
+							&& (s.tlxPage != m_tlxCurrentPage)) {
 						} else {
 							pidEnabled = s;
 							break;
@@ -1825,9 +1807,9 @@ STDMETHODIMP CMpegSplitterFilter::Info(long lIndex, AM_MEDIA_TYPE** ppmt, DWORD*
 				}
 			}
 
-			int j = 0;
+			int j{ 0 };
 			for (const auto& program : programs) {
-				const auto& p = program.second;
+				const auto& p{ program.second };
 
 				if (j == lIndex) {
 					if (ppmt) {
@@ -1863,16 +1845,16 @@ STDMETHODIMP CMpegSplitterFilter::Info(long lIndex, AM_MEDIA_TYPE** ppmt, DWORD*
 							str = p.name;
 						}
 
-						*ppszName = (WCHAR*)CoTaskMemAlloc((str.GetLength() + 1) * sizeof(WCHAR));
+						*ppszName = reinterpret_cast<WCHAR*>(const_cast<void*>(static_cast<const void*>(::CoTaskMemAlloc((str.GetLength() + 1) * sizeof(WCHAR)))));
 						if (*ppszName == nullptr) {
 							return E_OUTOFMEMORY;
 						}
 
-						wcscpy_s(*ppszName, str.GetLength() + 1, str);
+						::wcscpy_s(*ppszName, str.GetLength() + 1, str);
 					}
 					return S_OK;
 				}
-				j++;
+				++j;
 			}
 
 			return S_OK;
@@ -1880,35 +1862,35 @@ STDMETHODIMP CMpegSplitterFilter::Info(long lIndex, AM_MEDIA_TYPE** ppmt, DWORD*
 		lIndex -= programs.GetValidCount();
 	}
 
-	for (int type = CMpegSplitterFile::stream_type::video, j = 0; type <= CMpegSplitterFile::stream_type::subpic; type++) {
-		auto& streams = m_pFile->m_streams[type];
+	for (int type{ CMpegSplitterFile::stream_type::video }, j{ 0 }; type <= CMpegSplitterFile::stream_type::subpic; ++type) {
+		auto& streams{ m_pFile->m_streams[type] };
 
-		const int cnt = streams.size();
+		const int cnt{ static_cast<int>(streams.size()) };
 
-		if (lIndex >= j && lIndex < j + cnt) {
+		if ((lIndex >= j) && (lIndex < j + cnt)) {
 			lIndex -= j;
 
-			const auto it = std::next(streams.cbegin(), lIndex);
+			const auto it{ std::next(streams.cbegin(), lIndex) };
 			if (it == streams.cend()) {
 				return E_UNEXPECTED;
 			}
 
-			CMpegSplitterFile::stream s = *it;
-			const auto pStream = m_ClipInfo.FindStream(s.pid);
+			CMpegSplitterFile::stream s{ *it };
+			const auto pStream{ m_ClipInfo.FindStream(s.pid) };
 
 			if (ppmt) {
 				*ppmt = CreateMediaType(&s.mts[0]);
 			}
 			if (pdwFlags) {
 				*pdwFlags = GetOutputPin(s) ? (AMSTREAMSELECTINFO_ENABLED | AMSTREAMSELECTINFO_EXCLUSIVE) : 0;
-				if (s.codec == CMpegSplitterFile::stream_codec::TELETEXT
-						&& s.tlxPage != m_tlxCurrentPage) {
+				if ((s.codec == CMpegSplitterFile::stream_codec::TELETEXT)
+						&& (s.tlxPage != m_tlxCurrentPage)) {
 					*pdwFlags = 0;
 				};
 
 			}
 			if (plcid) {
-				*plcid = pStream ? pStream->m_LCID : ISO6392ToLcid(s.iso_639_codes);
+				*plcid = pStream ? pStream->m_LCID : ISO6392ToLcid(s.iso_639_codes.data());
 			}
 			if (pdwGroup) {
 				*pdwGroup = type;
@@ -1923,21 +1905,21 @@ STDMETHODIMP CMpegSplitterFilter::Info(long lIndex, AM_MEDIA_TYPE** ppmt, DWORD*
 			if (ppszName) {
 				CString str;
 
-				if (type == CMpegSplitterFile::stream_type::subpic && s.pid == NO_SUBTITLE_PID) {
+				if ((type == CMpegSplitterFile::stream_type::subpic) && (s.pid == NO_SUBTITLE_PID)) {
 					str = NO_SUBTITLE_NAME;
 					if (plcid) {
-						*plcid = (LCID)LCID_NOSUBTITLES;
+						*plcid = static_cast<LCID>(LCID_NOSUBTITLES);
 					}
 				} else {
-					str = FormatStreamName(s, (CMpegSplitterFile::stream_type)type);
+					str = FormatStreamName(s, static_cast<CMpegSplitterFile::stream_type>(type));
 				}
 
-				*ppszName = (WCHAR*)CoTaskMemAlloc((str.GetLength() + 1) * sizeof(WCHAR));
+				*ppszName = reinterpret_cast<WCHAR*>(const_cast<void*>(static_cast<const void*>(::CoTaskMemAlloc((str.GetLength() + 1) * sizeof(WCHAR)))));
 				if (*ppszName == nullptr) {
 					return E_OUTOFMEMORY;
 				}
 
-				wcscpy_s(*ppszName, str.GetLength() + 1, str);
+				::wcscpy_s(*ppszName, str.GetLength() + 1, str);
 			}
 
 			return S_OK;
@@ -1951,19 +1933,17 @@ STDMETHODIMP CMpegSplitterFilter::Info(long lIndex, AM_MEDIA_TYPE** ppmt, DWORD*
 
 // ISpecifyPropertyPages2
 
-STDMETHODIMP CMpegSplitterFilter::GetPages(CAUUID* pPages)
-{
+[[nodiscard]] STDMETHODIMP CMpegSplitterFilter::GetPages(CAUUID* const pPages){
 	CheckPointer(pPages, E_POINTER);
 
 	pPages->cElems = 1;
-	pPages->pElems = (GUID*)CoTaskMemAlloc(sizeof(GUID) * pPages->cElems);
+	pPages->pElems = reinterpret_cast<GUID*>(const_cast<void*>(static_cast<const void*>(::CoTaskMemAlloc(sizeof(GUID) * pPages->cElems))));
 	pPages->pElems[0] = __uuidof(CMpegSplitterSettingsWnd);
 
 	return S_OK;
 }
 
-STDMETHODIMP CMpegSplitterFilter::CreatePage(const GUID& guid, IPropertyPage** ppPage)
-{
+[[nodiscard]] STDMETHODIMP CMpegSplitterFilter::CreatePage(const GUID& guid, IPropertyPage** const ppPage){
 	CheckPointer(ppPage, E_POINTER);
 
 	if (*ppPage != nullptr) {
@@ -1980,8 +1960,7 @@ STDMETHODIMP CMpegSplitterFilter::CreatePage(const GUID& guid, IPropertyPage** p
 }
 
 // IMpegSplitterFilter
-STDMETHODIMP CMpegSplitterFilter::Apply()
-{
+[[nodiscard]] STDMETHODIMP CMpegSplitterFilter::Apply() {
 #ifdef REGISTER_FILTER
 	CRegKey key;
 	if (ERROR_SUCCESS == key.Create(HKEY_CURRENT_USER, OPT_REGKEY_MPEGSplit)) {
@@ -1993,7 +1972,7 @@ STDMETHODIMP CMpegSplitterFilter::Apply()
 		key.SetDWORDValue(OPT_SupportMVC, m_bSupportMVCExtension);
 	}
 #else
-	CProfile& profile = AfxGetProfile();
+	CProfile& profile{ AfxGetProfile() };
 	profile.WriteBool(OPT_SECTION_MPEGSplit, OPT_ForcedSub, m_ForcedSub);
 	profile.WriteInt(OPT_SECTION_MPEGSplit, OPT_AC3CoreOnly, m_AC3CoreOnly);
 	profile.WriteBool(OPT_SECTION_MPEGSplit, OPT_SubEmptyOutput, m_SubEmptyPin);
@@ -2004,8 +1983,7 @@ STDMETHODIMP CMpegSplitterFilter::Apply()
 }
 
 #ifdef REGISTER_FILTER
-STDMETHODIMP CMpegSplitterFilter::SetAudioLanguageOrder(WCHAR *nValue)
-{
+[[nodiscard]] STDMETHODIMP CMpegSplitterFilter::SetAudioLanguageOrder(WCHAR * const nValue) {
 	CAutoLock cAutoLock(&m_csProps);
 	m_AudioLanguageOrder = nValue;
 	return S_OK;
@@ -2017,8 +1995,7 @@ STDMETHODIMP_(WCHAR *) CMpegSplitterFilter::GetAudioLanguageOrder()
 	return m_AudioLanguageOrder.GetBuffer();
 }
 
-STDMETHODIMP CMpegSplitterFilter::SetSubtitlesLanguageOrder(WCHAR *nValue)
-{
+[[nodiscard]] STDMETHODIMP CMpegSplitterFilter::SetSubtitlesLanguageOrder(WCHAR * const nValue) {
 	CAutoLock cAutoLock(&m_csProps);
 	m_SubtitlesLanguageOrder = nValue;
 	return S_OK;
@@ -2031,8 +2008,7 @@ STDMETHODIMP_(WCHAR *) CMpegSplitterFilter::GetSubtitlesLanguageOrder()
 }
 #endif
 
-STDMETHODIMP CMpegSplitterFilter::SetForcedSub(BOOL nValue)
-{
+[[nodiscard]] STDMETHODIMP CMpegSplitterFilter::SetForcedSub(const BOOL nValue) {
 	CAutoLock cAutoLock(&m_csProps);
 	m_ForcedSub = !!nValue;
 	return S_OK;
@@ -2044,8 +2020,7 @@ STDMETHODIMP_(BOOL) CMpegSplitterFilter::GetForcedSub()
 	return m_ForcedSub;
 }
 
-STDMETHODIMP CMpegSplitterFilter::SetTrueHD(int nValue)
-{
+[[nodiscard]] STDMETHODIMP CMpegSplitterFilter::SetTrueHD(const int nValue) {
 	CAutoLock cAutoLock(&m_csProps);
 	m_AC3CoreOnly = nValue;
 	return S_OK;
@@ -2057,8 +2032,7 @@ STDMETHODIMP_(int) CMpegSplitterFilter::GetTrueHD()
 	return m_AC3CoreOnly;
 }
 
-STDMETHODIMP CMpegSplitterFilter::SetSubEmptyPin(BOOL nValue)
-{
+[[nodiscard]] STDMETHODIMP CMpegSplitterFilter::SetSubEmptyPin(const BOOL nValue) {
 	CAutoLock cAutoLock(&m_csProps);
 	m_SubEmptyPin = !!nValue;
 	return S_OK;
@@ -2070,8 +2044,7 @@ STDMETHODIMP_(BOOL) CMpegSplitterFilter::GetSubEmptyPin()
 	return m_SubEmptyPin;
 }
 
-STDMETHODIMP CMpegSplitterFilter::SetSupportMVCExtension(BOOL nValue)
-{
+[[nodiscard]] STDMETHODIMP CMpegSplitterFilter::SetSupportMVCExtension(const BOOL nValue) {
 	CAutoLock cAutoLock(&m_csProps);
 	m_bSupportMVCExtension = !!nValue;
 	return S_OK;
@@ -2085,15 +2058,13 @@ STDMETHODIMP_(BOOL) CMpegSplitterFilter::GetSupportMVCExtension()
 
 // IKeyFrameInfo
 
-STDMETHODIMP CMpegSplitterFilter::GetKeyFrameCount(UINT& nKFs)
-{
+[[nodiscard]] STDMETHODIMP CMpegSplitterFilter::GetKeyFrameCount(UINT& nKFs) {
 	CheckPointer(m_pFile, E_UNEXPECTED);
 	nKFs = m_sps.size();
 	return S_OK;
 }
 
-STDMETHODIMP CMpegSplitterFilter::GetKeyFrames(const GUID* pFormat, REFERENCE_TIME* pKFs, UINT& nKFs)
-{
+[[nodiscard]] STDMETHODIMP CMpegSplitterFilter::GetKeyFrames(const GUID* const pFormat, REFERENCE_TIME* const pKFs, UINT& nKFs){
 	CheckPointer(pFormat, E_POINTER);
 	CheckPointer(pKFs, E_POINTER);
 	CheckPointer(m_pFile, E_UNEXPECTED);
@@ -2102,7 +2073,7 @@ STDMETHODIMP CMpegSplitterFilter::GetKeyFrames(const GUID* pFormat, REFERENCE_TI
 		return E_INVALIDARG;
 	}
 
-	for (nKFs = 0; nKFs < m_sps.size(); nKFs++) {
+	for (nKFs = 0; nKFs < m_sps.size(); ++nKFs) {
 		pKFs[nKFs] = m_sps[nKFs].rt;
 	}
 
@@ -2111,12 +2082,11 @@ STDMETHODIMP CMpegSplitterFilter::GetKeyFrames(const GUID* pFormat, REFERENCE_TI
 
 // IExFilterInfo
 
-STDMETHODIMP CMpegSplitterFilter::GetPropertyInt(LPCSTR field, int* value)
-{
+[[nodiscard]] STDMETHODIMP CMpegSplitterFilter::GetPropertyInt(const LPCSTR field, int* const value){
 	CheckPointer(value, E_POINTER);
 
-	if (!strcmp(field, "VIDEO_PIXEL_FORMAT")) {
-		if (m_pFile && m_pFile->m_pix_fmt != -1) {
+	if (!std::strcmp(field, "VIDEO_PIXEL_FORMAT")) {
+		if (m_pFile && (m_pFile->m_pix_fmt != -1)) {
 			*value = m_pFile->m_pix_fmt;
 			return S_OK;
 		}
@@ -2130,8 +2100,8 @@ STDMETHODIMP CMpegSplitterFilter::GetPropertyInt(LPCSTR field, int* value)
 // CMpegSourceFilter
 //
 
-CMpegSourceFilter::CMpegSourceFilter(LPUNKNOWN pUnk, HRESULT* phr, const CLSID& clsid)
-	: CMpegSplitterFilter(pUnk, phr, clsid)
+CMpegSourceFilter::CMpegSourceFilter(const LPUNKNOWN pUnk, HRESULT* const phr, const CLSID& clsid)
+	: CMpegSplitterFilter{pUnk, phr, clsid}
 {
 	m_pInput.reset();
 }
@@ -2140,17 +2110,16 @@ CMpegSourceFilter::CMpegSourceFilter(LPUNKNOWN pUnk, HRESULT* phr, const CLSID& 
 // CMpegSplitterOutputPin
 //
 
-CMpegSplitterOutputPin::CMpegSplitterOutputPin(std::vector<CMediaType>& mts, CMpegSplitterFile::stream_type type, LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr)
-	: CBaseSplitterParserOutputPin(mts, pName, pFilter, pLock, phr)
-	, m_type(type)
+CMpegSplitterOutputPin::CMpegSplitterOutputPin(std::vector<CMediaType>& mts, const CMpegSplitterFile::stream_type type, const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr)
+	: CBaseSplitterParserOutputPin{mts, pName, pFilter, pLock, phr}
+	, m_type{type}
 {
 }
 
-HRESULT CMpegSplitterOutputPin::CheckMediaType(const CMediaType* pmt)
-{
+[[nodiscard]] HRESULT CMpegSplitterOutputPin::CheckMediaType(const CMediaType* const pmt) {
 	std::vector<CMediaType> mts;
 	(static_cast<CMpegSplitterFilter*>(m_pFilter))->GetMediaTypes(m_type, mts);
-	const auto it = std::find(mts.cbegin(), mts.cend(), *pmt);
+	const auto it{ std::find(mts.cbegin(), mts.cend(), *pmt) };
 	if (it != mts.cend()) {
 		return S_OK;
 	}
@@ -2158,8 +2127,7 @@ HRESULT CMpegSplitterOutputPin::CheckMediaType(const CMediaType* pmt)
 	return E_INVALIDARG;
 }
 
-HRESULT CMpegSplitterOutputPin::DeliverNewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate)
-{
+[[nodiscard]] HRESULT CMpegSplitterOutputPin::DeliverNewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate) {
 	if (m_SubtitleType) {
 		m_bNeedNextSubtitle = false;
 	}
@@ -2173,11 +2141,11 @@ HRESULT CMpegSplitterOutputPin::QueuePacket(std::unique_ptr<CPacket> p)
 		return S_FALSE;
 	}
 
-	bool force_packet = false;
+	bool force_packet{ false };
 
 	if (m_SubtitleType == hdmvsub) {
-		if (p && p->size() >= 3) {
-			int segtype = p->data()[0];
+		if (p && (p->size() >= 3)) {
+			const int segtype{ static_cast<int>(p->data()[0]) };
 			//int unitsize = p->GetData()[1] << 8 | p->GetData()[2];
 			//if (segtype == 22) Log2File(L"");
 			//Log2File(L"segtype %3d, unitsize %5d, time %4.3f", segtype, unitsize, p->rtStart/10000000.0);
@@ -2194,15 +2162,15 @@ HRESULT CMpegSplitterOutputPin::QueuePacket(std::unique_ptr<CPacket> p)
 		}
 	}
 	else if (m_SubtitleType == dvbsub) {
-		if (p && p->size() >= 6) {
-			BYTE* pos = p->data();
-			BYTE* end = pos + p->size();
+		if (p && (p->size() >= 6)) {
+			BYTE* pos{ p->data() };
+			BYTE* const end{ pos + p->size() };
 
 			while (pos + 6 < end) {
 				if (*pos++ == 0x0F) {
-					int segtype = *pos++;
+					const int segtype{ static_cast<int>(*pos++) };
 					pos += 2;
-					int seglength = _byteswap_ushort(GETU16(pos));
+					const int seglength{ static_cast<int>(_byteswap_ushort(GETU16(pos))) };
 					pos += 2 + seglength;
 
 					if (segtype == 0x14) { // first "display" segment
@@ -2217,7 +2185,7 @@ HRESULT CMpegSplitterOutputPin::QueuePacket(std::unique_ptr<CPacket> p)
 		}
 	}
 
-	if (S_OK == m_hrDeliver && (force_packet || ((CMpegSplitterFilter*)m_pSplitter)->IsHdmvDvbSubPinDrying())) {
+	if ((S_OK == m_hrDeliver) && (force_packet || ((reinterpret_cast<CMpegSplitterFilter*>(m_pSplitter))->IsHdmvDvbSubPinDrying()))) {
 		m_queue.Add(p);
 		return m_hrDeliver;
 	}
@@ -2225,8 +2193,7 @@ HRESULT CMpegSplitterOutputPin::QueuePacket(std::unique_ptr<CPacket> p)
 	return __super::QueuePacket(std::move(p));
 }
 
-STDMETHODIMP CMpegSplitterOutputPin::Connect(IPin* pReceivePin, const AM_MEDIA_TYPE* pmt)
-{
+[[nodiscard]] STDMETHODIMP CMpegSplitterOutputPin::Connect(IPin* const pReceivePin, const AM_MEDIA_TYPE* const pmt){
 	HRESULT		hr;
 	PIN_INFO	PinInfo;
 
@@ -2242,7 +2209,7 @@ STDMETHODIMP CMpegSplitterOutputPin::Connect(IPin* pReceivePin, const AM_MEDIA_T
 
 	hr = __super::Connect(pReceivePin, pmt);
 
-	if (S_OK == hr && m_mt.majortype == MEDIATYPE_Subtitle) {
+	if ((S_OK == hr) && (m_mt.majortype == MEDIATYPE_Subtitle)) {
 		if (m_mt.subtype == MEDIASUBTYPE_HDMVSUB) {
 			m_SubtitleType = hdmvsub;
 			(static_cast<CMpegSplitterFilter*>(m_pFilter))->m_hasHdmvDvbSubPin = true;

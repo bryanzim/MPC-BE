@@ -19,6 +19,9 @@
  */
 
 #include "stdafx.h"
+#include <cstring>
+#include <cstddef>
+
 #include "AllocatorPresenterImpl.h"
 #include <Version.h>
 #include "SubPic/XySubPicQueueImpl.h"
@@ -26,9 +29,9 @@
 #include <dxva2api.h>
 #include "Variables.h"
 
-CAllocatorPresenterImpl::CAllocatorPresenterImpl(HWND hWnd, HRESULT& hr, CString *_pError)
-	: CUnknown(L"CAllocatorPresenterImpl", nullptr)
-	, m_hWnd(hWnd)
+CAllocatorPresenterImpl::CAllocatorPresenterImpl(const HWND hWnd, HRESULT& hr, CString * const _pError)
+	: CUnknown{L"CAllocatorPresenterImpl", nullptr}
+	, m_hWnd{hWnd}
 {
 	if (!IsWindow(m_hWnd)) {
 		hr = E_INVALIDARG;
@@ -45,8 +48,7 @@ CAllocatorPresenterImpl::~CAllocatorPresenterImpl()
 {
 }
 
-STDMETHODIMP CAllocatorPresenterImpl::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CAllocatorPresenterImpl::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	return
 		QI(IAllocatorPresenter)
 		QI(ISubRenderOptions)
@@ -55,8 +57,7 @@ STDMETHODIMP CAllocatorPresenterImpl::NonDelegatingQueryInterface(REFIID riid, v
 		__super::NonDelegatingQueryInterface(riid, ppv);
 }
 
-void CAllocatorPresenterImpl::InitMaxSubtitleTextureSize(const int maxWidth, const CSize& desktopSize)
-{
+void CAllocatorPresenterImpl::InitMaxSubtitleTextureSize(const int maxWidth, const CSize& desktopSize) {
 	switch (maxWidth) {
 		case 0:
 			m_maxSubtitleTextureSize = desktopSize;
@@ -89,19 +90,19 @@ void CAllocatorPresenterImpl::InitMaxSubtitleTextureSize(const int maxWidth, con
 	}
 }
 
-HRESULT CAllocatorPresenterImpl::AlphaBltSubPic(const CRect& windowRect, const CRect& videoRect, int xOffsetInPixels/* = 0*/)
+HRESULT CAllocatorPresenterImpl::AlphaBltSubPic(const CRect& windowRect, const CRect& videoRect, const int xOffsetInPixels/* = 0*/)
 {
 	if (m_pSubPicQueue) {
 		CComPtr<ISubPic> pSubPic;
 		if (m_pSubPicQueue->LookupSubPic(m_rtNow, !IsRendering(), pSubPic)) {
 
-			CRect rcWindow(windowRect);
-			CRect rcVideo(videoRect);
+			CRect rcWindow{windowRect};
+			CRect rcVideo{videoRect};
 
 			if (m_Stereo3DSets.iMode == SUBPIC_STEREO_SIDEBYSIDE) {
-				CRect rcTempWindow(windowRect);
+				CRect rcTempWindow{windowRect};
 				rcTempWindow.right -= rcTempWindow.Width() / 2;
-				CRect rcTempVideo(videoRect);
+				CRect rcTempVideo{videoRect};
 				rcTempVideo.right -= rcTempVideo.Width() / 2;
 
 				AlphaBlt(rcTempWindow, rcTempVideo, pSubPic, nullptr, -xOffsetInPixels, FALSE);
@@ -109,10 +110,10 @@ HRESULT CAllocatorPresenterImpl::AlphaBltSubPic(const CRect& windowRect, const C
 				rcWindow.left += rcWindow.Width() / 2;
 				rcVideo.left += rcVideo.Width() / 2;
 
-			} else if (m_Stereo3DSets.iMode == SUBPIC_STEREO_TOPANDBOTTOM || m_Stereo3DSets.iTransform == STEREO3D_HalfOverUnder_to_Interlace) {
-				CRect rcTempWindow(windowRect);
+			} else if ((m_Stereo3DSets.iMode == SUBPIC_STEREO_TOPANDBOTTOM) || (m_Stereo3DSets.iTransform == STEREO3D_HalfOverUnder_to_Interlace)) {
+				CRect rcTempWindow{windowRect};
 				rcTempWindow.bottom -= rcTempWindow.Height() / 2;
-				CRect rcTempVideo(videoRect);
+				CRect rcTempVideo{videoRect};
 				rcTempVideo.bottom -= rcTempVideo.Height() / 2;
 
 				AlphaBlt(rcTempWindow, rcTempVideo, pSubPic, nullptr, -xOffsetInPixels, FALSE);
@@ -122,18 +123,18 @@ HRESULT CAllocatorPresenterImpl::AlphaBltSubPic(const CRect& windowRect, const C
 
 			}
 
-			return AlphaBlt(rcWindow, rcVideo, pSubPic, nullptr, xOffsetInPixels, m_Stereo3DSets.iMode == SUBPIC_STEREO_NONE && m_Stereo3DSets.iTransform != STEREO3D_HalfOverUnder_to_Interlace);
+			return AlphaBlt(rcWindow, rcVideo, pSubPic, nullptr, xOffsetInPixels, (m_Stereo3DSets.iMode == SUBPIC_STEREO_NONE) && (m_Stereo3DSets.iTransform != STEREO3D_HalfOverUnder_to_Interlace));
 		}
 	}
 
 	return E_FAIL;
 }
 
-HRESULT CAllocatorPresenterImpl::AlphaBlt(const CRect& windowRect, const CRect& videoRect, ISubPic* pSubPic, SubPicDesc* pTarget, int xOffsetInPixels/* = 0*/, const BOOL bUseSpecialCase/* = TRUE*/)
+HRESULT CAllocatorPresenterImpl::AlphaBlt(const CRect& windowRect, const CRect& videoRect, ISubPic* const pSubPic, SubPicDesc* const pTarget, const int xOffsetInPixels/* = 0*/, const BOOL bUseSpecialCase/* = TRUE*/)
 {
 	CRect rcSource, rcDest;
 
-	HRESULT hr = pSubPic->GetSourceAndDest(windowRect, videoRect, rcSource, rcDest, m_SubpicSets.iPosRelative, m_SubpicSets.ShiftPos, xOffsetInPixels, bUseSpecialCase);
+	const HRESULT hr{ static_cast<HRESULT>(pSubPic->GetSourceAndDest(windowRect, videoRect, rcSource, rcDest, m_SubpicSets.iPosRelative, m_SubpicSets.ShiftPos, xOffsetInPixels, bUseSpecialCase)) };
 	if (SUCCEEDED(hr)) {
 		return pSubPic->AlphaBlt(rcSource, rcDest, pTarget);
 	}
@@ -141,28 +142,27 @@ HRESULT CAllocatorPresenterImpl::AlphaBlt(const CRect& windowRect, const CRect& 
 	return hr;
 }
 
-bool CAllocatorPresenterImpl::ReadStereoProperties(IBaseFilter* pRenderer)
-{
-	bool bBaseViewR = false;
+[[nodiscard]] bool CAllocatorPresenterImpl::ReadStereoProperties(IBaseFilter* const pRenderer){
+	bool bBaseViewR{ false };
 	std::vector<int> offset_ids;
 	CComQIPtr<IAMStreamSelect> pSS;
-	bool bConnected = false;
+	bool bConnected{ false };
 
 	if (pRenderer) {
-		CComPtr<IBaseFilter> pBF = pRenderer;
+		CComPtr<IBaseFilter> pBF{ pRenderer };
 		while (pBF = GetUpStreamFilter(pBF)) {
 			bConnected = true;
-			if (CComQIPtr<IPropertyBag> pPB = pBF.p) {
+			if (CComQIPtr<IPropertyBag> pPB{ pBF.p }) {
 				CComVariant var;
 
-				if (SUCCEEDED(pPB->Read(L"STEREOSCOPIC3DMODE", &var, nullptr)) && var.vt == VT_BSTR) {
-					CString mode(var.bstrVal); mode.MakeLower();
+				if ((SUCCEEDED(pPB->Read(L"STEREOSCOPIC3DMODE", &var, nullptr))) && (var.vt == VT_BSTR)) {
+					CString mode{var.bstrVal}; mode.MakeLower();
 					bBaseViewR = mode == L"mvc_rl";
 				}
 				var.Clear();
 
-				if (SUCCEEDED(pPB->Read(L"stereo_subtitle_offset_ids", &var, nullptr)) && var.vt == VT_BSTR) {
-					const CString ids(var.bstrVal);
+				if ((SUCCEEDED(pPB->Read(L"stereo_subtitle_offset_ids", &var, nullptr))) && (var.vt == VT_BSTR)) {
+					const CString ids{var.bstrVal};
 					std::list<CString> list;
 					Explode(ids, list, L',');
 					for (const auto& str : list) {
@@ -183,8 +183,7 @@ bool CAllocatorPresenterImpl::ReadStereoProperties(IBaseFilter* pRenderer)
 	return bConnected;
 }
 
-void CAllocatorPresenterImpl::UpdateSubtitlesStream()
-{
+void CAllocatorPresenterImpl::UpdateSubtitlesStream() {
 	CComQIPtr<IAMStreamSelect> pSS;
 	{
 		std::unique_lock<std::mutex> lock(m_mutexOffsetQueue);
@@ -192,12 +191,12 @@ void CAllocatorPresenterImpl::UpdateSubtitlesStream()
 	}
 
 	// Get the selected subtitles stream
-	DWORD cStreams = 0;
-	if (pSS && SUCCEEDED(pSS->Count(&cStreams)) && cStreams > 0) {
-		int selectedStream = 0;
-		for (long i = 0; i < (long)cStreams; i++) {
-			DWORD dwFlags = DWORD_MAX;
-			DWORD dwGroup = DWORD_MAX;
+	DWORD cStreams{ 0U };
+	if (pSS && (SUCCEEDED(pSS->Count(&cStreams))) && (cStreams > 0)) {
+		int selectedStream{ 0 };
+		for (long i{ 0 }; i < static_cast<long>(cStreams); ++i) {
+			DWORD dwFlags{ static_cast<DWORD>(DWORD_MAX) };
+			DWORD dwGroup{ static_cast<DWORD>(DWORD_MAX) };
 
 			if (FAILED(pSS->Info(i, nullptr, &dwFlags, nullptr, &dwGroup, nullptr, nullptr, nullptr))) {
 				continue;
@@ -213,36 +212,34 @@ void CAllocatorPresenterImpl::UpdateSubtitlesStream()
 				break;
 			}
 
-			selectedStream++;
+			++selectedStream;
 		}
 	}
 }
 
-void CAllocatorPresenterImpl::UpdateStereoProperties(IBaseFilter* pRenderer)
-{
+void CAllocatorPresenterImpl::UpdateStereoProperties(IBaseFilter* const pRenderer){
 	if (!m_bStereoPropertyGet) {
 		m_bStereoPropertyGet = ReadStereoProperties(pRenderer);
 	}
 	UpdateSubtitlesStream();
 }
 
-HRESULT CAllocatorPresenterImpl::AddMediaOffset3D(const BYTE* pData, size_t size)
-{
+[[nodiscard]] HRESULT CAllocatorPresenterImpl::AddMediaOffset3D(const BYTE* const pData, const std::size_t size){
 	CheckPointer(pData, E_POINTER);
 	if (size != sizeof(MediaOffset3D)) {
 		return E_INVALIDARG;
 	}
 
 	MediaOffset3D offset3D;
-	memcpy(&offset3D, pData, size);
+	std::memcpy(&offset3D, pData, size);
 	offset3D.timestamp += g_tSegmentStart;
 
 	std::unique_lock<std::mutex> lock(m_mutexOffsetQueue);
 	// Entries that are not earlier than the new one are left from before a seek back
-	while (!m_mediaOffsetQueue.empty() && m_mediaOffsetQueue.back().timestamp >= offset3D.timestamp) {
+	while (!m_mediaOffsetQueue.empty() && (m_mediaOffsetQueue.back().timestamp >= offset3D.timestamp)) {
 		m_mediaOffsetQueue.pop_back();
 	}
-	if (m_mediaOffsetQueue.size() >= 1000) {
+	if (m_mediaOffsetQueue.size() >= 1000U) {
 		m_mediaOffsetQueue.pop_front();
 	}
 	m_mediaOffsetQueue.push_back(offset3D);
@@ -250,36 +247,34 @@ HRESULT CAllocatorPresenterImpl::AddMediaOffset3D(const BYTE* pData, size_t size
 	return S_OK;
 }
 
-void CAllocatorPresenterImpl::ClearMediaOffsets()
-{
+void CAllocatorPresenterImpl::ClearMediaOffsets() {
 	std::unique_lock<std::mutex> lock(m_mutexOffsetQueue);
 	m_mediaOffsetQueue.clear();
 }
 
-int CAllocatorPresenterImpl::GetStereoSubtitlesOffset(REFERENCE_TIME rtNow)
-{
+[[nodiscard]] int CAllocatorPresenterImpl::GetStereoSubtitlesOffset(const REFERENCE_TIME rtNow) {
 	std::unique_lock<std::mutex> lock(m_mutexOffsetQueue);
 
 	// Keep the offsets that are not due yet: the same frame may be painted several times
-	MediaOffset3D offset3D = { INVALID_TIME };
-	auto it = m_mediaOffsetQueue.begin();
-	for (; it != m_mediaOffsetQueue.end() && it->timestamp <= rtNow; ++it) {
+	MediaOffset3D offset3D { INVALID_TIME };
+	auto it{ m_mediaOffsetQueue.begin() };
+	for (; (it != m_mediaOffsetQueue.end()) && (it->timestamp <= rtNow); ++it) {
 		offset3D = *it;
 	}
 	m_mediaOffsetQueue.erase(m_mediaOffsetQueue.begin(), it);
 
-	if (m_Stereo3DSets.iMode != SUBPIC_STEREO_SIDEBYSIDE
-			&& m_Stereo3DSets.iMode != SUBPIC_STEREO_TOPANDBOTTOM
-			&& m_Stereo3DSets.iTransform != STEREO3D_HalfOverUnder_to_Interlace) {
+	if ((m_Stereo3DSets.iMode != SUBPIC_STEREO_SIDEBYSIDE)
+			&& (m_Stereo3DSets.iMode != SUBPIC_STEREO_TOPANDBOTTOM)
+			&& (m_Stereo3DSets.iTransform != STEREO3D_HalfOverUnder_to_Interlace)) {
 		return 0;
 	}
 
 	if (offset3D.timestamp != INVALID_TIME) {
-		int idx = m_nCurrentSubtitlesStream;
-		if (!m_stereo_subtitle_offset_ids.empty() && (size_t)m_nCurrentSubtitlesStream < m_stereo_subtitle_offset_ids.size()) {
+		int idx{ static_cast<int>(m_nCurrentSubtitlesStream) };
+		if (!m_stereo_subtitle_offset_ids.empty() && (static_cast<std::size_t>(m_nCurrentSubtitlesStream) < m_stereo_subtitle_offset_ids.size())) {
 			idx = m_stereo_subtitle_offset_ids[m_nCurrentSubtitlesStream];
 		}
-		if (idx >= 0 && idx < offset3D.offset.offset_count && (size_t)idx < std::size(offset3D.offset.offset)
+		if ((idx >= 0) && (idx < offset3D.offset.offset_count) && (static_cast<std::size_t>(idx) < std::size(offset3D.offset.offset))
 				&& offset3D.offset.offset[idx]) {
 			m_nStereoOffsetInPixels = offset3D.offset.offset[idx];
 		}
@@ -297,20 +292,20 @@ STDMETHODIMP_(SIZE) CAllocatorPresenterImpl::GetVideoSize()
 
 STDMETHODIMP_(SIZE) CAllocatorPresenterImpl::GetVideoSizeAR()
 {
-	SIZE size = m_nativeVideoSize;
+	SIZE size{ m_nativeVideoSize };
 
-	if (m_aspectRatio.cx > 0 && m_aspectRatio.cy > 0) {
-		size.cx = MulDiv(size.cy, m_aspectRatio.cx, m_aspectRatio.cy);
+	if ((m_aspectRatio.cx > 0) && (m_aspectRatio.cy > 0)) {
+		size.cx = ::MulDiv(size.cy, m_aspectRatio.cx, m_aspectRatio.cy);
 	}
 
 	return size;
 }
 
-STDMETHODIMP_(void) CAllocatorPresenterImpl::SetPosition(RECT w, RECT v)
+STDMETHODIMP_(void) CAllocatorPresenterImpl::SetPosition(const RECT w, const RECT v)
 {
-	const bool bWindowPosChanged  = !!(m_windowRect != w);
-	const bool bWindowSizeChanged = !!(m_windowRect.Size() != CRect(w).Size());
-	const bool bVideoRectChanged  = !!(m_videoRect != v);
+	const bool bWindowPosChanged{ static_cast<bool>(!!(m_windowRect != w)) };
+	const bool bWindowSizeChanged{ static_cast<bool>(!!(m_windowRect.Size() != CRect{w}.Size())) };
+	const bool bVideoRectChanged{ static_cast<bool>(!!(m_videoRect != v)) };
 
 	m_windowRect = w;
 	m_videoRect = v;
@@ -332,7 +327,7 @@ STDMETHODIMP_(void) CAllocatorPresenterImpl::SetPosition(RECT w, RECT v)
 	}
 }
 
-STDMETHODIMP_(void) CAllocatorPresenterImpl::SetTime(REFERENCE_TIME rtNow)
+STDMETHODIMP_(void) CAllocatorPresenterImpl::SetTime(const REFERENCE_TIME rtNow)
 {
 	m_rtNow = rtNow - m_rtSubtitleDelay;
 
@@ -341,14 +336,14 @@ STDMETHODIMP_(void) CAllocatorPresenterImpl::SetTime(REFERENCE_TIME rtNow)
 	}
 }
 
-STDMETHODIMP_(void) CAllocatorPresenterImpl::SetSubtitleDelay(int delay_ms)
+STDMETHODIMP_(void) CAllocatorPresenterImpl::SetSubtitleDelay(const int delay_ms)
 {
 	m_rtSubtitleDelay = delay_ms * 10000i64;
 }
 
 STDMETHODIMP_(int) CAllocatorPresenterImpl::GetSubtitleDelay()
 {
-	return (int)(m_rtSubtitleDelay / 10000);
+	return static_cast<int>((m_rtSubtitleDelay / 10000));
 }
 
 STDMETHODIMP_(double) CAllocatorPresenterImpl::GetFPS()
@@ -356,7 +351,7 @@ STDMETHODIMP_(double) CAllocatorPresenterImpl::GetFPS()
 	return m_fps;
 }
 
-STDMETHODIMP_(void) CAllocatorPresenterImpl::SetSubPicProvider(ISubPicProvider* pSubPicProvider)
+STDMETHODIMP_(void) CAllocatorPresenterImpl::SetSubPicProvider(ISubPicProvider* const pSubPicProvider)
 {
 	CAutoLock cAutoLock(&m_csSubPicProvider);
 
@@ -378,21 +373,21 @@ STDMETHODIMP_(void) CAllocatorPresenterImpl::SetSubPicProvider(ISubPicProvider* 
 	Paint(false);
 }
 
-STDMETHODIMP_(void) CAllocatorPresenterImpl::Invalidate(REFERENCE_TIME rtInvalidate)
+STDMETHODIMP_(void) CAllocatorPresenterImpl::Invalidate(const REFERENCE_TIME rtInvalidate)
 {
 	if (m_pSubPicQueue) {
 		m_pSubPicQueue->Invalidate(rtInvalidate);
 	}
 }
 
-STDMETHODIMP_(void) CAllocatorPresenterImpl::SetSubpicSettings(SubpicSettings* pSubpicSets)
+STDMETHODIMP_(void) CAllocatorPresenterImpl::SetSubpicSettings(SubpicSettings* const pSubpicSets)
 {
 	if (pSubpicSets) {
 		m_SubpicSets = *pSubpicSets;
 	}
 }
 
-STDMETHODIMP_(void) CAllocatorPresenterImpl::SetStereo3DSettings(Stereo3DSettings* pStereo3DSets)
+STDMETHODIMP_(void) CAllocatorPresenterImpl::SetStereo3DSettings(Stereo3DSettings* const pStereo3DSets)
 {
 	if (pStereo3DSets) {
 		m_Stereo3DSets = *pStereo3DSets;
@@ -401,25 +396,22 @@ STDMETHODIMP_(void) CAllocatorPresenterImpl::SetStereo3DSettings(Stereo3DSetting
 
 // ISubRenderOptions
 
-STDMETHODIMP CAllocatorPresenterImpl::GetBool(LPCSTR field, bool* value)
-{
+[[nodiscard]] STDMETHODIMP CAllocatorPresenterImpl::GetBool([[maybe_unused]] const LPCSTR field, bool* const value){
 	CheckPointer(value, E_POINTER);
 	return E_INVALIDARG;
 }
 
-STDMETHODIMP CAllocatorPresenterImpl::GetInt(LPCSTR field, int* value)
-{
+[[nodiscard]] STDMETHODIMP CAllocatorPresenterImpl::GetInt([[maybe_unused]] const LPCSTR field, int* const value){
 	CheckPointer(value, E_POINTER);
 	return E_INVALIDARG;
 }
 
-STDMETHODIMP CAllocatorPresenterImpl::GetSize(LPCSTR field, SIZE* value)
-{
+[[nodiscard]] STDMETHODIMP CAllocatorPresenterImpl::GetSize(const LPCSTR field, SIZE* const value){
 	CheckPointer(value, E_POINTER);
-	if (!strcmp(field, "originalVideoSize")) {
+	if (!std::strcmp(field, "originalVideoSize")) {
 		*value = GetVideoSize();
 		return S_OK;
-	} else if (!strcmp(field, "arAdjustedVideoSize")) {
+	} else if (!std::strcmp(field, "arAdjustedVideoSize")) {
 		*value = GetVideoSizeAR();
 		return S_OK;
 	}
@@ -427,10 +419,9 @@ STDMETHODIMP CAllocatorPresenterImpl::GetSize(LPCSTR field, SIZE* value)
 	return E_INVALIDARG;
 }
 
-STDMETHODIMP CAllocatorPresenterImpl::GetRect(LPCSTR field, RECT* value)
-{
+[[nodiscard]] STDMETHODIMP CAllocatorPresenterImpl::GetRect(const LPCSTR field, RECT* const value){
 	CheckPointer(value, E_POINTER);
-	if (!strcmp(field, "videoOutputRect") || !strcmp(field, "subtitleTargetRect")) {
+	if (!std::strcmp(field, "videoOutputRect") || !std::strcmp(field, "subtitleTargetRect")) {
 		if (m_videoRect.IsRectEmpty()) {
 			*value = m_windowRect;
 		} else {
@@ -445,21 +436,19 @@ STDMETHODIMP CAllocatorPresenterImpl::GetRect(LPCSTR field, RECT* value)
 	return E_INVALIDARG;
 }
 
-STDMETHODIMP CAllocatorPresenterImpl::GetUlonglong(LPCSTR field, ULONGLONG* value)
-{
+[[nodiscard]] STDMETHODIMP CAllocatorPresenterImpl::GetUlonglong(const LPCSTR field, ULONGLONG* const value){
 	CheckPointer(value, E_POINTER);
-	if (!strcmp(field, "frameRate")) {
-		*value = (REFERENCE_TIME)(10000000.0 / m_fps);
+	if (!std::strcmp(field, "frameRate")) {
+		*value = static_cast<REFERENCE_TIME>((10000000.0 / m_fps));
 		return S_OK;
 	}
 
 	return E_INVALIDARG;
 }
 
-STDMETHODIMP CAllocatorPresenterImpl::GetDouble(LPCSTR field, double* value)
-{
+[[nodiscard]] STDMETHODIMP CAllocatorPresenterImpl::GetDouble(const LPCSTR field, double* const value){
 	CheckPointer(value, E_POINTER);
-	if (!strcmp(field, "refreshRate")) {
+	if (!std::strcmp(field, "refreshRate")) {
 		*value = 1000.0 / m_dRefreshRate;
 		// hmm, calculate Refresh Time in milliseconds (not Refresh Rate)
 		return S_OK;
@@ -468,24 +457,23 @@ STDMETHODIMP CAllocatorPresenterImpl::GetDouble(LPCSTR field, double* value)
 	return E_INVALIDARG;
 }
 
-STDMETHODIMP CAllocatorPresenterImpl::GetString(LPCSTR field, LPWSTR* value, int* chars)
-{
+[[nodiscard]] STDMETHODIMP CAllocatorPresenterImpl::GetString(const LPCSTR field, LPWSTR* const value, int* const chars){
 	CheckPointer(value, E_POINTER);
 	CheckPointer(chars, E_POINTER);
 	CString ret;
 
-	if (!strcmp(field, "name")) {
+	if (!std::strcmp(field, "name")) {
 		ret = L"MPC-BE";
-	} else if (!strcmp(field, "version")) {
+	} else if (!std::strcmp(field, "version")) {
 		ret = MPC_VERSION_FULL_WSTR;
-	} else if (!strcmp(field, "yuvMatrix")) {
+	} else if (!std::strcmp(field, "yuvMatrix")) {
 		ret = L"TV.709";
 
-		if (m_inputMediaType.IsValid() && m_inputMediaType.formattype == FORMAT_VideoInfo2) {
-			const VIDEOINFOHEADER2* pVIH2 = (VIDEOINFOHEADER2*)m_inputMediaType.pbFormat;
+		if (m_inputMediaType.IsValid() && (m_inputMediaType.formattype == FORMAT_VideoInfo2)) {
+			const VIDEOINFOHEADER2* const pVIH2{ reinterpret_cast<VIDEOINFOHEADER2*>(m_inputMediaType.pbFormat) };
 
 			if (pVIH2->dwControlFlags & (AMCONTROL_USED | AMCONTROL_COLORINFO_PRESENT)) {
-				const DXVA2_ExtendedFormat& flags = (DXVA2_ExtendedFormat&)pVIH2->dwControlFlags;
+				const DXVA2_ExtendedFormat& flags{ const_cast<DXVA2_ExtendedFormat&>(reinterpret_cast<const DXVA2_ExtendedFormat&>(pVIH2->dwControlFlags)) };
 
 				ret = (flags.NominalRange == DXVA2_NominalRange_Normal) ? L"PC." : L"TV.";
 
@@ -506,15 +494,15 @@ STDMETHODIMP CAllocatorPresenterImpl::GetString(LPCSTR field, LPWSTR* value, int
 	}
 
 	if (!ret.IsEmpty()) {
-		const int len = ret.GetLength();
-		const size_t sz = (len + 1) * sizeof(WCHAR);
-		LPWSTR buf = (LPWSTR)LocalAlloc(LPTR, sz);
+		const int len{ static_cast<int>(ret.GetLength()) };
+		const std::size_t sz{ static_cast<std::size_t>((len + 1) * sizeof(WCHAR)) };
+		const LPWSTR buf{ static_cast<LPWSTR>(::LocalAlloc(LPTR, sz)) };
 
 		if (!buf) {
 			return E_OUTOFMEMORY;
 		}
 
-		wcscpy_s(buf, len + 1, ret);
+		::wcscpy_s(buf, len + 1, ret);
 		*chars = len;
 		*value = buf;
 
@@ -524,65 +512,54 @@ STDMETHODIMP CAllocatorPresenterImpl::GetString(LPCSTR field, LPWSTR* value, int
 	return E_INVALIDARG;
 }
 
-STDMETHODIMP CAllocatorPresenterImpl::GetBin(LPCSTR field, LPVOID* value, int* size)
-{
+[[nodiscard]] STDMETHODIMP CAllocatorPresenterImpl::GetBin([[maybe_unused]] const LPCSTR field, LPVOID* const value, int* const size){
 	CheckPointer(value, E_POINTER);
 	CheckPointer(size, E_POINTER);
 	return E_INVALIDARG;
 }
 
-STDMETHODIMP CAllocatorPresenterImpl::SetBool(LPCSTR field, bool value)
-{
+[[nodiscard]] STDMETHODIMP CAllocatorPresenterImpl::SetBool([[maybe_unused]] const LPCSTR field, [[maybe_unused]] const bool value) {
 	return E_INVALIDARG;
 }
 
-STDMETHODIMP CAllocatorPresenterImpl::SetInt(LPCSTR field, int value)
-{
+[[nodiscard]] STDMETHODIMP CAllocatorPresenterImpl::SetInt([[maybe_unused]] const LPCSTR field, [[maybe_unused]] const int value) {
 	return E_INVALIDARG;
 }
 
-STDMETHODIMP CAllocatorPresenterImpl::SetSize(LPCSTR field, SIZE value)
-{
+[[nodiscard]] STDMETHODIMP CAllocatorPresenterImpl::SetSize([[maybe_unused]] const LPCSTR field, [[maybe_unused]] const SIZE value) {
 	return E_INVALIDARG;
 }
 
-STDMETHODIMP CAllocatorPresenterImpl::SetRect(LPCSTR field, RECT value)
-{
+[[nodiscard]] STDMETHODIMP CAllocatorPresenterImpl::SetRect([[maybe_unused]] const LPCSTR field, [[maybe_unused]] const RECT value) {
 	return E_INVALIDARG;
 }
 
-STDMETHODIMP CAllocatorPresenterImpl::SetUlonglong(LPCSTR field, ULONGLONG value)
-{
+[[nodiscard]] STDMETHODIMP CAllocatorPresenterImpl::SetUlonglong([[maybe_unused]] const LPCSTR field, [[maybe_unused]] const ULONGLONG value) {
 	return E_INVALIDARG;
 }
 
-STDMETHODIMP CAllocatorPresenterImpl::SetDouble(LPCSTR field, double value)
-{
+[[nodiscard]] STDMETHODIMP CAllocatorPresenterImpl::SetDouble([[maybe_unused]] const LPCSTR field, [[maybe_unused]] const double value) {
 	return E_INVALIDARG;
 }
 
-STDMETHODIMP CAllocatorPresenterImpl::SetString(LPCSTR field, LPWSTR value, int chars)
-{
+[[nodiscard]] STDMETHODIMP CAllocatorPresenterImpl::SetString([[maybe_unused]] const LPCSTR field, [[maybe_unused]] const LPWSTR value, [[maybe_unused]] const int chars) {
 	return E_INVALIDARG;
 }
 
-STDMETHODIMP CAllocatorPresenterImpl::SetBin(LPCSTR field, LPVOID value, int size)
-{
+[[nodiscard]] STDMETHODIMP CAllocatorPresenterImpl::SetBin([[maybe_unused]] const LPCSTR field, [[maybe_unused]] const LPVOID value, [[maybe_unused]] const int size) {
 	return E_INVALIDARG;
 }
 
 // ISubRenderConsumer
 
-STDMETHODIMP CAllocatorPresenterImpl::GetMerit(ULONG* plMerit)
-{
+[[nodiscard]] STDMETHODIMP CAllocatorPresenterImpl::GetMerit(ULONG* const plMerit){
 	CheckPointer(plMerit, E_POINTER);
 	*plMerit = 4 << 16;
 	return S_OK;
 }
 
-STDMETHODIMP CAllocatorPresenterImpl::Connect(ISubRenderProvider* subtitleRenderer)
-{
-	HRESULT hr = E_FAIL;
+[[nodiscard]] STDMETHODIMP CAllocatorPresenterImpl::Connect(ISubRenderProvider* const subtitleRenderer){
+	HRESULT hr{ static_cast<HRESULT>(E_FAIL) };
 
 	if (m_pSubPicProvider) {
 		return hr;
@@ -593,11 +570,11 @@ STDMETHODIMP CAllocatorPresenterImpl::Connect(ISubRenderProvider* subtitleRender
 		return hr;
 	}
 
-	if (CComQIPtr<ISubRenderConsumer> pSubConsumer = m_pSubPicQueue.p) {
+	if (CComQIPtr<ISubRenderConsumer> pSubConsumer{ m_pSubPicQueue.p }) {
 		hr = pSubConsumer->Connect(subtitleRenderer);
 	} else {
-		CComPtr<ISubPicProvider> pSubPicProvider = (ISubPicProvider*)DNew CXySubPicProvider(subtitleRenderer);
-		CComPtr<ISubPicQueue> pSubPicQueue = (ISubPicQueue*)DNew CXySubPicQueueNoThread(m_pSubPicAllocator, &hr);
+		const CComPtr<ISubPicProvider> pSubPicProvider{ reinterpret_cast<ISubPicProvider*>(const_cast<void*>(static_cast<const void*>(DNew CXySubPicProvider(subtitleRenderer)))) };
+		const CComPtr<ISubPicQueue> pSubPicQueue{ reinterpret_cast<ISubPicQueue*>(const_cast<void*>(static_cast<const void*>(DNew CXySubPicQueueNoThread(m_pSubPicAllocator, &hr)))) };
 
 		if (SUCCEEDED(hr)) {
 			CAutoLock cAutoLock(this);
@@ -612,17 +589,15 @@ STDMETHODIMP CAllocatorPresenterImpl::Connect(ISubRenderProvider* subtitleRender
 	return hr;
 }
 
-STDMETHODIMP CAllocatorPresenterImpl::Disconnect()
-{
+[[nodiscard]] STDMETHODIMP CAllocatorPresenterImpl::Disconnect() {
 	m_pSubPicProvider.Release();
 	return m_pSubPicQueue->SetSubPicProvider(m_pSubPicProvider);
 }
 
-STDMETHODIMP CAllocatorPresenterImpl::DeliverFrame(REFERENCE_TIME start, REFERENCE_TIME stop, LPVOID context, ISubRenderFrame* subtitleFrame)
-{
-	HRESULT hr = E_FAIL;
+[[nodiscard]] STDMETHODIMP CAllocatorPresenterImpl::DeliverFrame(const REFERENCE_TIME start, const REFERENCE_TIME stop, const LPVOID context, ISubRenderFrame* const subtitleFrame){
+	HRESULT hr{ static_cast<HRESULT>(E_FAIL) };
 
-	if (CComQIPtr<IXyCompatProvider> pXyProvider = m_pSubPicProvider.p) {
+	if (CComQIPtr<IXyCompatProvider> pXyProvider{ m_pSubPicProvider.p }) {
 		hr = pXyProvider->DeliverFrame(start + m_rtSubtitleDelay, stop + m_rtSubtitleDelay, context, subtitleFrame);
 	}
 
@@ -631,7 +606,7 @@ STDMETHODIMP CAllocatorPresenterImpl::DeliverFrame(REFERENCE_TIME start, REFEREN
 
 // ISubRenderConsumer2
 
-STDMETHODIMP CAllocatorPresenterImpl::Clear(REFERENCE_TIME clearNewerThan /* = 0 */)
+STDMETHODIMP CAllocatorPresenterImpl::Clear(const REFERENCE_TIME clearNewerThan /* = 0 */)
 {
 	return m_pSubPicQueue->Invalidate(clearNewerThan);
 }

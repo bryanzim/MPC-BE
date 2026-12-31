@@ -27,7 +27,7 @@ IVTSReader :
 public IUnknown {
 	STDMETHOD(Apply()) PURE;
 
-	STDMETHOD(SetEnableTitleSelection(BOOL nValue)) PURE;
+	STDMETHOD(SetEnableTitleSelection(const BOOL nValue)) PURE;
 	STDMETHOD_(BOOL, GetEnableTitleSelection()) PURE;
 
 	STDMETHOD_(REFERENCE_TIME, GetDuration()) PURE;

@@ -20,6 +20,7 @@
  */
 
 #include "stdafx.h"
+#include <array>
 #include "ComPropertySheet.h"
 #include "filters/filters/InternalPropertyPage.h"
 #include "controls/DarkTheme.h"
@@ -36,17 +37,17 @@ class CComPropertyPageSite : public CUnknown, public IPropertyPageSite
 	IComPropertyPageDirty* m_pPPD;
 
 public:
-	CComPropertyPageSite(IComPropertyPageDirty* pPPD) : CUnknown(L"CComPropertyPageSite", nullptr), m_pPPD(pPPD) {}
+	explicit CComPropertyPageSite(IComPropertyPageDirty* const pPPD) : CUnknown{L"CComPropertyPageSite", nullptr}, m_pPPD{pPPD} {}
 
 	DECLARE_IUNKNOWN
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv) {
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 		return
 			QI(IPropertyPageSite)
 			__super::NonDelegatingQueryInterface(riid, ppv);
 	}
 
 	// IPropertyPageSite
-	STDMETHODIMP OnStatusChange(DWORD flags) {
+	[[nodiscard]] STDMETHODIMP OnStatusChange(const DWORD flags) {
 		if (m_pPPD) {
 			if (flags&PROPPAGESTATUS_DIRTY) {
 				m_pPPD->OnSetDirty(true);
@@ -57,15 +58,15 @@ public:
 		}
 		return S_OK;
 	}
-	STDMETHODIMP GetLocaleID(LCID* pLocaleID) {
+	[[nodiscard]] STDMETHODIMP GetLocaleID(LCID* const pLocaleID){
 		CheckPointer(pLocaleID, E_POINTER);
 		*pLocaleID = ::GetUserDefaultLCID();
 		return S_OK;
 	}
-	STDMETHODIMP GetPageContainer(IUnknown** ppUnk) {
+	[[nodiscard]] STDMETHODIMP GetPageContainer([[maybe_unused]] IUnknown** const ppUnk) {
 		return E_NOTIMPL;
 	}
-	STDMETHODIMP TranslateAccelerator(LPMSG pMsg) {
+	[[nodiscard]] STDMETHODIMP TranslateAccelerator([[maybe_unused]] const LPMSG pMsg) {
 		return E_NOTIMPL;
 	}
 };
@@ -73,15 +74,15 @@ public:
 // CComPropertySheet
 
 IMPLEMENT_DYNAMIC(CComPropertySheet, CPropertySheet)
-CComPropertySheet::CComPropertySheet(UINT nIDCaption, CWnd* pParentWnd, UINT iSelectPage)
-	: CPropertySheet(nIDCaption, pParentWnd, iSelectPage)
+CComPropertySheet::CComPropertySheet(const UINT nIDCaption, CWnd* const pParentWnd, const UINT iSelectPage)
+	: CPropertySheet{nIDCaption, pParentWnd, iSelectPage}
 {
 	m_pSite = DNew CComPropertyPageSite(this);
 	m_size.SetSize(0, 0);
 }
 
-CComPropertySheet::CComPropertySheet(LPCWSTR pszCaption, CWnd* pParentWnd, UINT iSelectPage)
-	: CPropertySheet(pszCaption, pParentWnd, iSelectPage)
+CComPropertySheet::CComPropertySheet(const LPCWSTR pszCaption, CWnd* const pParentWnd, const UINT iSelectPage)
+	: CPropertySheet{pszCaption, pParentWnd, iSelectPage}
 {
 	m_pSite = DNew CComPropertyPageSite(this);
 	m_size.SetSize(0, 0);
@@ -91,34 +92,33 @@ CComPropertySheet::~CComPropertySheet()
 {
 }
 
-int CComPropertySheet::AddPages(ISpecifyPropertyPages* pSPP)
-{
+[[nodiscard]] int CComPropertySheet::AddPages(ISpecifyPropertyPages* const pSPP){
 	if (!pSPP) {
 		return(0);
 	}
 
 	CAUUID caGUID;
 	caGUID.pElems = nullptr;
-	if (FAILED(pSPP->GetPages(&caGUID)) || caGUID.pElems == nullptr) {
+	if ((FAILED(pSPP->GetPages(&caGUID))) || (caGUID.pElems == nullptr)) {
 		return(0);
 	}
 
-	IUnknown* lpUnk = nullptr;
+	IUnknown* lpUnk{ nullptr };
 	if (FAILED(pSPP->QueryInterface(&lpUnk))) {
-		CoTaskMemFree(caGUID.pElems);
+		::CoTaskMemFree(caGUID.pElems);
 		return(0);
 	}
 
 	m_spp.emplace_back(pSPP);
 
-	CComQIPtr<ISpecifyPropertyPages2> pSPP2 = pSPP;
-	CComQIPtr<IPersist> pPersist = pSPP;
+	const CComQIPtr<ISpecifyPropertyPages2> pSPP2{ pSPP };
+	const CComQIPtr<IPersist> pPersist{ pSPP };
 
-	ULONG nPages = 0;
-	for (ULONG i = 0; i < caGUID.cElems; i++) {
+	ULONG nPages{ 0U };
+	for (ULONG i{ 0U }; i < caGUID.cElems; ++i) {
 		CComPtr<IPropertyPage> pPage;
 
-		HRESULT hr = E_FAIL;
+		HRESULT hr{ static_cast<HRESULT>(E_FAIL) };
 
 		if (!pPage && pSPP2) {
 			hr = pSPP2->CreatePage(caGUID.pElems[i], &pPage);
@@ -134,60 +134,59 @@ int CComPropertySheet::AddPages(ISpecifyPropertyPages* pSPP)
 
 		if (SUCCEEDED(hr)) {
 			if (AddPage(pPage, lpUnk)) {
-				nPages++;
+				++nPages;
 			}
 		}
 	}
 
-	CoTaskMemFree(caGUID.pElems);
+	::CoTaskMemFree(caGUID.pElems);
 	lpUnk->Release();
 
 	return nPages;
 }
 
-bool CComPropertySheet::AddPage(IPropertyPage* pPage, IUnknown* pUnk)
-{
+[[nodiscard]] bool CComPropertySheet::AddPage(IPropertyPage* const pPage, IUnknown* const pUnk){
 	if (!pPage || !pUnk) {
 		return false;
 	}
 
 	HRESULT hr;
 	hr = pPage->SetPageSite(m_pSite);
-	hr = pPage->SetObjects(1, &pUnk);
+	IUnknown* pUnkArg{ pUnk };
+	hr = pPage->SetObjects(1, &pUnkArg);
 	PROPPAGEINFO ppi;
 	hr = pPage->GetPageInfo(&ppi);
 	m_size.cx = std::max(m_size.cx, ppi.size.cx);
 	m_size.cy = std::max(m_size.cy, ppi.size.cy);
-	auto page = &m_pages.emplace_back(pPage);
+	const auto page{ &m_pages.emplace_back(pPage) };
 	__super::AddPage(page);
 
 	return true;
 }
 
-void CComPropertySheet::OnActivated(CPropertyPage* pPage)
-{
+void CComPropertySheet::OnActivated(CPropertyPage* const pPage) {
 	if (!pPage) {
 		return;
 	}
 
-	CRect bounds(30000,30000,-30000,-30000);
+	CRect bounds{30000,30000,-30000,-30000};
 
 	CRect wr, cr;
 	GetWindowRect(wr);
 	GetClientRect(cr);
-	CSize ws = wr.Size();
+	const CSize ws{ wr.Size() };
 
 	CRect twr, tcr;
-	CTabCtrl* pTC = (CTabCtrl*)GetDlgItem(AFX_IDC_TAB_CONTROL);
+	CTabCtrl* const pTC{ reinterpret_cast<CTabCtrl*>(const_cast<void*>(static_cast<const void*>(GetDlgItem(AFX_IDC_TAB_CONTROL)))) };
 	pTC->GetWindowRect(twr);
 	pTC->GetClientRect(tcr);
-	CSize tws = twr.Size();
+	const CSize tws{ twr.Size() };
 
-	if (CWnd* pChild = pPage->GetWindow(GW_CHILD)) {
+	if (CWnd* pChild{ pPage->GetWindow(GW_CHILD) }) {
 		pChild->ModifyStyle(WS_CAPTION | WS_THICKFRAME, 0);
 		pChild->ModifyStyleEx(WS_EX_DLGMODALFRAME, WS_EX_CONTROLPARENT);
 
-		for (CWnd* pGrandChild = pChild->GetWindow(GW_CHILD); pGrandChild; pGrandChild = pGrandChild->GetNextWindow()) {
+		for (CWnd* pGrandChild{ pChild->GetWindow(GW_CHILD) }; pGrandChild; pGrandChild = pGrandChild->GetNextWindow()) {
 			if (!(pGrandChild->GetStyle()&WS_VISIBLE)) {
 				continue;
 			}
@@ -202,36 +201,36 @@ void CComPropertySheet::OnActivated(CPropertyPage* pPage)
 	bounds |= RECT{0,0,0,0};
 	bounds.SetRect(0, 0, bounds.right + std::max(bounds.left, 4L), bounds.bottom + std::max(bounds.top, 4L));
 
-	CRect r = CRect(POINT{0,0}, bounds.Size());
+	CRect r{ CRect{POINT{0,0}, bounds.Size()} };
 	pTC->AdjustRect(TRUE, r);
 	r.SetRect(twr.TopLeft(), twr.TopLeft() + r.Size());
 	ScreenToClient(r);
 	pTC->MoveWindow(r);
 	pTC->ModifyStyle(TCS_MULTILINE, TCS_SINGLELINE);
 
-	CSize diff = r.Size() - tws;
+	const CSize diff{ r.Size() - tws };
 
 	if (!bounds.IsRectEmpty()) {
-		if (CWnd* pChild = pPage->GetWindow(GW_CHILD)) {
+		if (CWnd* pChild{ pPage->GetWindow(GW_CHILD) }) {
 			pChild->MoveWindow(bounds);
 		}
 
-		CRect r2 = twr;
+		CRect r2{ twr };
 		pTC->AdjustRect(FALSE, r2);
 		ScreenToClient(r2);
-		pPage->MoveWindow(CRect(r2.TopLeft(), bounds.Size()));
+		pPage->MoveWindow(CRect{r2.TopLeft(), bounds.Size()});
 	}
 
-	int _afxPropSheetButtons[] = { IDOK, IDCANCEL, ID_APPLY_NOW, IDHELP };
-	for (unsigned i = 0; i < std::size(_afxPropSheetButtons); i++) {
-		if (CWnd* pWnd = GetDlgItem(_afxPropSheetButtons[i])) {
+	const std::array<int, 4U> _afxPropSheetButtons{ IDOK, IDCANCEL, ID_APPLY_NOW, IDHELP };
+	for (unsigned i{ 0U }; i < std::size(_afxPropSheetButtons); ++i) {
+		if (CWnd* pWnd{ GetDlgItem(_afxPropSheetButtons[i]) }) {
 			pWnd->GetWindowRect(r);
 			ScreenToClient(r);
-			pWnd->MoveWindow(CRect(r.TopLeft() + diff, r.Size()));
+			pWnd->MoveWindow(CRect{r.TopLeft() + diff, r.Size()});
 		}
 	}
 
-	MoveWindow(CRect(wr.TopLeft(), ws + diff));
+	MoveWindow(CRect{wr.TopLeft(), ws + diff});
 
 	// Dark-theme this page: its host dialog (pChild) gets its own WM_CTLCOLOR*, so the sheet's
 	// subclass doesn't reach it — theme it directly (dark background/text + themed controls).
@@ -240,7 +239,7 @@ void CComPropertySheet::OnActivated(CPropertyPage* pPage)
 	// every control, which showed as the whole page flickering on Apply. RefreshDialog is a no-op
 	// when the page is already themed.
 	if (DarkTheme::IsActive()) {
-		if (CWnd* pChild = pPage->GetWindow(GW_CHILD)) {
+		if (CWnd* pChild{ pPage->GetWindow(GW_CHILD) }) {
 			DarkTheme::RefreshDialog(pChild->GetSafeHwnd());
 		}
 		// Repaint the sheet itself only. The plain Invalidate() below cascades into the page and every
@@ -261,9 +260,8 @@ END_MESSAGE_MAP()
 
 // CComPropertySheet message handlers
 
-BOOL CComPropertySheet::OnInitDialog()
-{
-	BOOL bResult = (BOOL)Default();//CPropertySheet::OnInitDialog();
+[[nodiscard]] BOOL CComPropertySheet::OnInitDialog() {
+	const BOOL bResult{ static_cast<BOOL>(Default()) };//CPropertySheet::OnInitDialog();
 
 	if (!(GetStyle() & WS_CHILD)) {
 		CenterWindow();
@@ -272,7 +270,7 @@ BOOL CComPropertySheet::OnInitDialog()
 	// The stock tab control ignores SetWindowTheme and keeps a light body with a ~3px light frame;
 	// attach the owner-drawn dark tab so it matches (it falls back to native when the theme is off).
 	if (DarkTheme::IsActive()) {
-		if (CWnd* pTab = GetDlgItem(AFX_IDC_TAB_CONTROL)) {
+		if (CWnd* pTab{ GetDlgItem(AFX_IDC_TAB_CONTROL) }) {
 			m_dark_tab.SubclassWindow(pTab->GetSafeHwnd());
 		}
 	}

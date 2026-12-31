@@ -19,6 +19,8 @@
  */
 
 #include "stdafx.h"
+#include <cstring>
+
 #include "AllocatorCommon.h"
 #include <clsids.h>
 
@@ -29,20 +31,19 @@
 #include "SyncRenderer.h"
 #include "FrankyAllocatorPresenter.h"
 
-static bool bIsErrorShowing   = false;
-static bool bIsWarningShowing = false;
+static bool bIsErrorShowing{ false };
+static bool bIsWarningShowing{ false };
 
-HRESULT CreateAllocatorPresenter(const CLSID& clsid, HWND hWnd, bool bFullscreen, IAllocatorPresenter** ppAP)
-{
+[[nodiscard]] HRESULT CreateAllocatorPresenter(const CLSID& clsid, const HWND hWnd, const bool bFullscreen, IAllocatorPresenter** const ppAP){
 	CheckPointer(ppAP, E_POINTER);
 
 	*ppAP = nullptr;
 
 	using namespace DSObjects;
 
-	HRESULT hr = E_FAIL;
+	HRESULT hr{ static_cast<HRESULT>(E_FAIL) };
 	CString Error;
-	LPCWSTR ap_name = nullptr;
+	LPCWSTR ap_name{ nullptr };
 
 	if (clsid == CLSID_EVRAllocatorPresenter) {
 		*ppAP = DNew DSObjects::CEVRAllocatorPresenter(hWnd, bFullscreen, hr, Error);
@@ -83,7 +84,7 @@ HRESULT CreateAllocatorPresenter(const CLSID& clsid, HWND hWnd, bool bFullscreen
 			Error += L"\n";
 			Error += GetWindowsErrorMessage(hr, nullptr);
 
-			CStringW caption(L"Error creating ");
+			CStringW caption{L"Error creating "};
 			caption.Append(ap_name);
 			MessageBoxW(hWnd, Error, caption, MB_OK | MB_ICONERROR);
 		}
@@ -93,7 +94,7 @@ HRESULT CreateAllocatorPresenter(const CLSID& clsid, HWND hWnd, bool bFullscreen
 	}
 	else if (!Error.IsEmpty()) {
 		if (!bIsWarningShowing) {
-			CStringW caption(L"Warning creating ");
+			CStringW caption{L"Warning creating "};
 			caption.Append(ap_name);
 			MessageBoxW(hWnd, Error, caption, MB_OK | MB_ICONWARNING);
 		}
@@ -105,8 +106,7 @@ HRESULT CreateAllocatorPresenter(const CLSID& clsid, HWND hWnd, bool bFullscreen
 	return hr;
 }
 
-CString GetWindowsErrorMessage(HRESULT _Error, HMODULE _Module)
-{
+[[nodiscard]] CString GetWindowsErrorMessage(const HRESULT _Error, const HMODULE _Module) {
 #define UNPACK_VALUE(VALUE) case VALUE: return L#VALUE;
 	switch (_Error) {
 		UNPACK_VALUE(D3DERR_OUTOFVIDEOMEMORY);
@@ -144,18 +144,17 @@ CString GetWindowsErrorMessage(HRESULT _Error, HMODULE _Module)
 
 	CString errmsg;
 	LPVOID lpMsgBuf;
-	if (FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER|FORMAT_MESSAGE_FROM_SYSTEM|FORMAT_MESSAGE_IGNORE_INSERTS|FORMAT_MESSAGE_FROM_HMODULE,
-					  _Module, _Error, MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT), (LPWSTR)&lpMsgBuf, 0, nullptr)) {
-		errmsg = (LPCWSTR)lpMsgBuf;
-		LocalFree(lpMsgBuf);
+	if (::FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER|FORMAT_MESSAGE_FROM_SYSTEM|FORMAT_MESSAGE_IGNORE_INSERTS|FORMAT_MESSAGE_FROM_HMODULE,
+					  _Module, _Error, MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT), reinterpret_cast<LPWSTR>(const_cast<void*>(static_cast<const void*>(&lpMsgBuf))), 0, nullptr)) {
+		errmsg = reinterpret_cast<LPCWSTR>(const_cast<void*>(static_cast<const void*>(lpMsgBuf)));
+		::LocalFree(lpMsgBuf);
 	}
 	CString Temp;
 	Temp.Format(L"0x%08x ", _Error);
 	return Temp + errmsg;
 }
 
-const wchar_t* D3DFormatToString(D3DFORMAT format)
-{
+[[nodiscard]] const wchar_t* D3DFormatToString(const D3DFORMAT format) {
 #define UNPACK_VALUE(VALUE) case VALUE: return L#VALUE;
 	switch (format) {
 	//	UNPACK_VALUE(D3DFMT_R8G8B8);
@@ -234,29 +233,27 @@ const wchar_t* D3DFormatToString(D3DFORMAT format)
 	return L"D3DFMT_UNKNOWN";
 }
 
-const wchar_t* GetD3DFormatStr(D3DFORMAT Format)
-{
+[[nodiscard]] const wchar_t* GetD3DFormatStr(const D3DFORMAT Format) {
 	return D3DFormatToString(Format) + 7;
 }
 
-HRESULT LoadSurfaceFromMemory(IDirect3DSurface9* pDestSurface, LPCVOID pSrcMemory, UINT SrcPitch, UINT SrcHeight)
-{
+[[nodiscard]] HRESULT LoadSurfaceFromMemory(IDirect3DSurface9* const pDestSurface, const LPCVOID pSrcMemory, const UINT SrcPitch, const UINT SrcHeight) {
 	if (!pDestSurface || !pSrcMemory) {
 		return E_POINTER;
 	}
 
 	D3DLOCKED_RECT r;
-	HRESULT hr = pDestSurface->LockRect(&r, nullptr, D3DLOCK_DISCARD);
+	HRESULT hr{ static_cast<HRESULT>(pDestSurface->LockRect(&r, nullptr, D3DLOCK_DISCARD)) };
 	if (S_OK == hr) {
 		if (SrcPitch == r.Pitch) {
-			memcpy(r.pBits, pSrcMemory, SrcPitch*SrcHeight);
+			std::memcpy(r.pBits, pSrcMemory, SrcPitch*SrcHeight);
 		}
 		else {
-			BYTE* src = (BYTE*)pSrcMemory;
-			BYTE* dst = (BYTE*)r.pBits;
-			UINT linesize = std::min(SrcPitch, (UINT)r.Pitch);
-			for (UINT y = 0; y < SrcHeight; ++y) {
-				memcpy(dst, src, linesize);
+			BYTE* src{ reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(pSrcMemory))) };
+			BYTE* dst{ reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(r.pBits))) };
+			const UINT linesize{ static_cast<UINT>(std::min(SrcPitch, static_cast<UINT>(r.Pitch))) };
+			for (UINT y{ 0U }; y < SrcHeight; ++y) {
+				std::memcpy(dst, src, linesize);
 				src += SrcPitch;
 				dst += r.Pitch;
 			}

@@ -20,6 +20,8 @@
  */
 
 #include "stdafx.h"
+#include <cstddef>
+
 #include "DSUtil/DSUtil.h"
 #include "MPCStreamReader.h"
 
@@ -30,7 +32,7 @@ const AMOVIESETUP_MEDIATYPE sudPinTypesOut[] = {
 };
 
 const AMOVIESETUP_PIN sudOpPin[] = {
-	{(LPWSTR)L"Output", FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesOut), sudPinTypesOut}
+	{const_cast<LPWSTR>(L"Output"), FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesOut), sudPinTypesOut}
 };
 
 const AMOVIESETUP_FILTER sudFilter[] = {
@@ -41,10 +43,9 @@ CFactoryTemplate g_Templates[] = {
 	{sudFilter[0].strName, sudFilter[0].clsID, CreateInstance<CUDPReader>, nullptr, &sudFilter[0]}
 };
 
-int g_cTemplates = std::size(g_Templates);
+int g_cTemplates{ static_cast<int>(std::size(g_Templates)) };
 
-STDAPI DllRegisterServer()
-{
+STDAPI DllRegisterServer() {
 	SetRegKeyValue(L"udp", 0, L"Source Filter", CStringFromGUID(__uuidof(CUDPReader)));
 	SetRegKeyValue(L"http", 0, L"Source Filter", CStringFromGUID(__uuidof(CUDPReader)));
 	SetRegKeyValue(L"https", 0, L"Source Filter", CStringFromGUID(__uuidof(CUDPReader)));
@@ -52,8 +53,7 @@ STDAPI DllRegisterServer()
 	return AMovieDllRegisterServer2(TRUE);
 }
 
-STDAPI DllUnregisterServer()
-{
+STDAPI DllUnregisterServer() {
 	// TODO
 
 	return AMovieDllRegisterServer2(FALSE);
@@ -69,16 +69,15 @@ CFilterApp theApp;
 // CUDPReader
 //
 
-CUDPReader::CUDPReader(IUnknown* pUnk, HRESULT* phr)
-	: CAsyncReader(L"CUDPReader", pUnk, &m_stream, phr, __uuidof(this))
+CUDPReader::CUDPReader(IUnknown* const pUnk, HRESULT* const phr)
+	: CAsyncReader{L"CUDPReader", pUnk, &m_stream, phr, __uuidof(this)}
 {
 	if (phr) {
 		*phr = S_OK;
 	}
 }
 
-STDMETHODIMP CUDPReader::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CUDPReader::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	CheckPointer(ppv, E_POINTER);
 
 	return
@@ -87,8 +86,7 @@ STDMETHODIMP CUDPReader::NonDelegatingQueryInterface(REFIID riid, void** ppv)
 		__super::NonDelegatingQueryInterface(riid, ppv);
 }
 
-STDMETHODIMP CUDPReader::QueryFilterInfo(FILTER_INFO* pInfo)
-{
+[[nodiscard]] STDMETHODIMP CUDPReader::QueryFilterInfo(FILTER_INFO* const pInfo){
 	CheckPointer(pInfo, E_POINTER);
 	ValidateReadWritePtr(pInfo, sizeof(FILTER_INFO));
 
@@ -111,7 +109,7 @@ STDMETHODIMP CUDPReader::QueryFilterInfo(FILTER_INFO* pInfo)
 			break;
 	}
 
-	wcscpy_s(pInfo->achName, readerName);
+	::wcscpy_s(pInfo->achName, readerName);
 	pInfo->pGraph = m_pGraph;
 	if (m_pGraph) {
 		m_pGraph->AddRef();
@@ -120,27 +118,23 @@ STDMETHODIMP CUDPReader::QueryFilterInfo(FILTER_INFO* pInfo)
 	return S_OK;
 }
 
-STDMETHODIMP CUDPReader::Stop()
-{
+[[nodiscard]] STDMETHODIMP CUDPReader::Stop() {
 	m_stream.CallWorker(CLiveStream::CMD::CMD_STOP);
 	return S_OK;
 }
 
-STDMETHODIMP CUDPReader::Pause()
-{
+[[nodiscard]] STDMETHODIMP CUDPReader::Pause() {
 	return S_OK;
 }
 
-STDMETHODIMP CUDPReader::Run(REFERENCE_TIME tStart)
-{
+[[nodiscard]] STDMETHODIMP CUDPReader::Run([[maybe_unused]] const REFERENCE_TIME tStart) {
 	m_stream.CallWorker(CLiveStream::CMD::CMD_RUN);
 	return S_OK;
 }
 
 // IFileSourceFilter
 
-STDMETHODIMP CUDPReader::Load(LPCOLESTR pszFileName, const AM_MEDIA_TYPE* pmt)
-{
+[[nodiscard]] STDMETHODIMP CUDPReader::Load(const LPCOLESTR pszFileName, [[maybe_unused]] const AM_MEDIA_TYPE* const pmt) {
 	if (!m_stream.Load(pszFileName)) {
 		return E_FAIL;
 	}
@@ -153,22 +147,20 @@ STDMETHODIMP CUDPReader::Load(LPCOLESTR pszFileName, const AM_MEDIA_TYPE* pmt)
 	return S_OK;
 }
 
-STDMETHODIMP CUDPReader::GetCurFile(LPOLESTR* ppszFileName, AM_MEDIA_TYPE* pmt)
-{
+[[nodiscard]] STDMETHODIMP CUDPReader::GetCurFile(LPOLESTR* const ppszFileName, [[maybe_unused]] AM_MEDIA_TYPE* const pmt){
 	CheckPointer(ppszFileName, E_POINTER);
 
-	size_t nCount = m_fn.GetLength() + 1;
-	*ppszFileName = (LPOLESTR)CoTaskMemAlloc(nCount * sizeof(WCHAR));
+	const std::size_t nCount{ static_cast<std::size_t>(m_fn.GetLength() + 1) };
+	*ppszFileName = reinterpret_cast<LPOLESTR>(const_cast<void*>(static_cast<const void*>(::CoTaskMemAlloc(nCount * sizeof(WCHAR)))));
 	CheckPointer(*ppszFileName, E_OUTOFMEMORY);
-	wcscpy_s(*ppszFileName, nCount, m_fn);
+	::wcscpy_s(*ppszFileName, nCount, m_fn);
 
 	return S_OK;
 }
 
 // IAMMediaContent
 
-STDMETHODIMP CUDPReader::get_Title(BSTR* pbstrTitle)
-{
+[[nodiscard]] STDMETHODIMP CUDPReader::get_Title(BSTR* const pbstrTitle){
 	CheckPointer(pbstrTitle, E_POINTER);
 
 	if (m_stream.GetTitle().GetLength()) {
@@ -179,8 +171,7 @@ STDMETHODIMP CUDPReader::get_Title(BSTR* pbstrTitle)
 	return E_UNEXPECTED;
 }
 
-STDMETHODIMP CUDPReader::get_Description(BSTR* pbstrDescription)
-{
+[[nodiscard]] STDMETHODIMP CUDPReader::get_Description(BSTR* const pbstrDescription){
 	CheckPointer(pbstrDescription, E_POINTER);
 
 	if (m_stream.GetDescription().GetLength()) {
@@ -191,8 +182,7 @@ STDMETHODIMP CUDPReader::get_Description(BSTR* pbstrDescription)
 	return E_UNEXPECTED;
 }
 
-STDMETHODIMP CUDPReader::get_BaseURL(BSTR* pbstrBaseURL)
-{
+[[nodiscard]] STDMETHODIMP CUDPReader::get_BaseURL(BSTR* const pbstrBaseURL){
 	CheckPointer(pbstrBaseURL, E_POINTER);
 
 	if (m_stream.GetUrl().GetLength()) {

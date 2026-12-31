@@ -20,9 +20,12 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
 #include "VobDec.h"
 
-static BYTE reverse[0x100], table[0x100] = {
+static std::array<BYTE, 0x100U> reverse{};
+static const std::array<BYTE, 0x100U> table{
 	0x33, 0x73, 0x3B, 0x26, 0x63, 0x23, 0x6B, 0x76, 0x3E, 0x7E, 0x36, 0x2B, 0x6E, 0x2E, 0x66, 0x7B,
 	0xD3, 0x93, 0xDB, 0x06, 0x43, 0x03, 0x4B, 0x96, 0xDE, 0x9E, 0xD6, 0x0B, 0x4E, 0x0E, 0x46, 0x9B,
 	0x57, 0x17, 0x5F, 0x82, 0xC7, 0x87, 0xCF, 0x12, 0x5A, 0x1A, 0x52, 0x8F, 0xCA, 0x8A, 0xC2, 0x1F,
@@ -45,10 +48,10 @@ CVobDec::CVobDec()
 {
 	m_fFoundKey = false;
 
-	for(DWORD loop0 = 0; loop0 < 0x100; loop0++) {
-		BYTE value = 0;
+	for (DWORD loop0{ 0U }; loop0 < 0x100; ++loop0) {
+		BYTE value{ 0U };
 
-		for(DWORD loop1 = 0; loop1 < 8; loop1++) {
+		for (DWORD loop1{ 0U }; loop1 < 8; ++loop1) {
 			value |= ((loop0 >> loop1) & 1) << (7 - loop1);
 		}
 
@@ -61,19 +64,16 @@ CVobDec::~CVobDec()
 {
 }
 
-void CVobDec::ClockLfsr0Forward(int &lfsr0)
-{
-	int temp = (lfsr0 << 3) | (lfsr0 >> 14);
+void CVobDec::ClockLfsr0Forward(int &lfsr0) {
+	const int temp{ static_cast<int>((lfsr0 << 3) | (lfsr0 >> 14)) };
 	lfsr0 = (lfsr0 >> 8) | ((((((temp << 3) ^ temp) << 3) ^ temp ^ lfsr0) & 0xFF) << 9);
 }
 
-void CVobDec::ClockLfsr1Forward(int &lfsr1)
-{
+void CVobDec::ClockLfsr1Forward(int &lfsr1) {
 	lfsr1 = (lfsr1 >> 8) | ((((((((lfsr1 >> 8) ^ lfsr1) >> 1) ^ lfsr1) >> 3) ^ lfsr1) & 0xFF) << 17);
 }
 
-void CVobDec::ClockBackward(int &lfsr0, int &lfsr1)
-{
+void CVobDec::ClockBackward(int &lfsr0, int &lfsr1) {
 	int temp0, temp1;
 
 	lfsr0 = ((lfsr0 << 8) ^ ((((lfsr0 >> 3) ^ lfsr0) >> 6) & 0xFF)) & ((1 << 17) - 1);
@@ -89,21 +89,20 @@ void CVobDec::Salt(const BYTE salt[5], int &lfsr0, int &lfsr1)
 	lfsr1 ^= ((reverse[salt[2]] & 0xE0) << 17) | ((reverse[salt[2]] & 0x1F) << 16) | (reverse[salt[3]] << 8) | reverse[salt[4]];
 }
 
-int CVobDec::FindLfsr(const BYTE *crypt, int offset, const BYTE *plain)
-{
+[[nodiscard]] int CVobDec::FindLfsr(const BYTE * const crypt, const int offset, const BYTE * const plain) {
 	int loop0, loop1, lfsr0, lfsr1, carry, count;
 
-	for(loop0 = count = 0; loop0 != (1 << 18); loop0++) {
+	for(loop0 = count = 0; loop0 != (1 << 18); ++loop0) {
 		lfsr0 = loop0 >> 1;
 		carry = loop0 & 0x01;
 
-		for(loop1 = lfsr1 = 0; loop1 != 4; loop1++) {
+		for(loop1 = lfsr1 = 0; loop1 != 4; ++loop1) {
 			ClockLfsr0Forward(lfsr0);
 			carry = (table[crypt[offset + loop1]] ^ plain[loop1]) - ((lfsr0 >> 9) ^ 0xFF) - carry;
 			lfsr1 = (lfsr1 >> 8) | ((carry & 0xFF) << 17);
 			carry = (carry >> 8) & 0x01;
 		}
-		for( ; loop1 != 7; loop1++) {
+		for( ; loop1 != 7; ++loop1) {
 			ClockLfsr0Forward(lfsr0);
 			ClockLfsr1Forward(lfsr1);
 			carry += ((lfsr0 >> 9) ^ 0xFF) + (lfsr1 >> 17);
@@ -113,18 +112,18 @@ int CVobDec::FindLfsr(const BYTE *crypt, int offset, const BYTE *plain)
 			carry >>= 8;
 		}
 		if(loop1 == 7) {
-			for(loop1 = 0; loop1 != 6; loop1++) {
+			for(loop1 = 0; loop1 != 6; ++loop1) {
 				ClockBackward(lfsr0, lfsr1);
 			}
 			carry = ((lfsr0 >> 9) ^ 0xFF) + (lfsr1 >> 17) + (loop0 & 0x01);
 			if((carry & 0xFF) == (table[crypt[offset]] ^ plain[0])) {
-				for(loop1 = 0; loop1 != offset + 1; loop1++) {
+				for(loop1 = 0; loop1 != offset + 1; ++loop1) {
 					ClockBackward(lfsr0, lfsr1);
 				}
 				if(lfsr0 & 0x100 && lfsr1 & 0x200000) {
 					m_lfsr0 = lfsr0;
 					m_lfsr1 = lfsr1;
-					count++;
+					++count;
 				}
 			}
 		}
@@ -133,24 +132,23 @@ int CVobDec::FindLfsr(const BYTE *crypt, int offset, const BYTE *plain)
 	return count;
 }
 
-bool CVobDec::FindKey(BYTE* buff)
-{
-	BYTE plain[7] = {0x00, 0x00, 0x01, 0xBE, 0x00, 0x00, 0xFF};
+[[nodiscard]] bool CVobDec::FindKey(BYTE* const buff) {
+	std::array<BYTE, 7U> plain{0x00, 0x00, 0x01, 0xBE, 0x00, 0x00, 0xFF};
 
 	m_fFoundKey = false;
 
 	if(buff[0x14] & 0x30) {
 		//int flag = 0x01;
 
-		if(*(DWORD*)&buff[0x00] == 0xba010000 && (*(DWORD*)&buff[0x0e] & 0xffffff) == 0x010000) {
-			int offset = 0x14 + (buff[0x12] << 8) + buff[0x13];
-			if(0x80 <= offset && offset <= 0x7F9) {
+		if((*reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>(&buff[0x00]))) == 0xba010000) && ((*reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>(&buff[0x0e]))) & 0xffffff) == 0x010000)) {
+			const int offset{ static_cast<int>(0x14 + (buff[0x12] << 8) + buff[0x13]) };
+			if((0x80 <= offset) && (offset <= 0x7F9)) {
 				int count;
 				//flag |= 0x02;
-				int left = 0x800 - offset - 6;
-				plain[4] = (char)(left >> 8);
-				plain[5] = (char)left;
-				if((count = FindLfsr(buff + 0x80, offset - 0x80, plain)) == 1) {
+				const int left{ static_cast<int>(0x800 - offset - 6) };
+				plain[4] = static_cast<char>((left >> 8));
+				plain[5] = static_cast<char>(left);
+				if((count = FindLfsr(buff + 0x80, offset - 0x80, plain.data())) == 1) {
 					Salt(buff + 0x54, m_lfsr0, m_lfsr1);
 					m_fFoundKey = true;
 				} else if(count) {
@@ -163,22 +161,21 @@ bool CVobDec::FindKey(BYTE* buff)
 	return(m_fFoundKey);
 }
 
-void CVobDec::Decrypt(BYTE* buff)
-{
+void CVobDec::Decrypt(BYTE* const buff){
 	if(buff[0x14] & 0x30) {
 		buff[0x14] &= ~0x30;
 
-		int lfsr0 = m_lfsr0, lfsr1 = m_lfsr1;
+		int lfsr0{ m_lfsr0 }, lfsr1{ m_lfsr1 };
 
 		Salt(buff + 0x54, lfsr0, lfsr1);
 
-		buff += 0x80;
+		BYTE* p{ buff + 0x80 };
 
-		for(int loop0 = 0, carry = 0; loop0 != 0x800 - 0x80; loop0++, buff++) {
+		for(int loop0{ 0 }, carry{ 0 }; loop0 != 0x800 - 0x80; ++loop0, ++p) {
 			ClockLfsr0Forward(lfsr0);
 			ClockLfsr1Forward(lfsr1);
 			carry += ((lfsr0 >> 9) ^ 0xFF) + (lfsr1 >> 17);
-			*buff = BYTE(table[*buff] ^ carry);
+			*p = static_cast<BYTE>(table[*p] ^ carry);
 			carry >>= 8;
 		}
 	}

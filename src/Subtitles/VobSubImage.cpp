@@ -20,30 +20,36 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cmath>
+#include <cstddef>
+
 #include "VobSubImage.h"
 #include "RTS.h"
 
 CVobSubImage::CVobSubImage()
-	: org(CSize(0, 0))
-	, lpTemp1(nullptr)
-	, lpTemp2(nullptr)
-	, nPlane(0)
-	, bCustomPal(false)
-	, bAligned(1)
-	, tridx(0)
-	, orgpal(nullptr)
-	, cuspal(nullptr)
-	, nLang(-1)
-	, nIdx(-1)
-	, bForced(false)
-	, bAnimated(false)
-	, tCurrent(-1)
-	, start(0)
-	, delay(0)
-	, rect(CRect(0, 0, 0, 0))
-	, lpPixels(nullptr)
+	: org{CSize{0, 0}}
+	, lpTemp1{nullptr}
+	, lpTemp2{nullptr}
+	, nPlane{0}
+	, bCustomPal{false}
+	, bAligned{1}
+	, tridx{0}
+	, orgpal{nullptr}
+	, cuspal{nullptr}
+	, nLang{-1}
+	, nIdx{static_cast<std::size_t>(-1)}
+	, bForced{false}
+	, bAnimated{false}
+	, tCurrent{-1}
+	, start{0}
+	, delay{0}
+	, rect{CRect{0, 0, 0, 0}}
+	, lpPixels{nullptr}
 {
-	ZeroMemory(&pal, sizeof(pal));
+	std::memset(&pal, 0, sizeof(pal));
 }
 
 CVobSubImage::~CVobSubImage()
@@ -51,19 +57,17 @@ CVobSubImage::~CVobSubImage()
 	Free();
 }
 
-void CVobSubImage::Invalidate()
-{
+void CVobSubImage::Invalidate() {
 	nLang = -1;
 	nIdx = -1;
 }
 
-bool CVobSubImage::Alloc(int w, int h)
-{
+[[nodiscard]] bool CVobSubImage::Alloc(const int w, const int h) {
 	// if there is nothing to crop TrimSubImage might even add a 1 pixel
 	// wide border around the text, that's why we need a bit more memory
 	// to be allocated.
 
-	if (lpTemp1 == nullptr || w*h > org.cx*org.cy || (w+2)*(h+2) > (org.cx+2)*(org.cy+2)) {
+	if ((lpTemp1 == nullptr) || (w*h > org.cx*org.cy) || ((w+2)*(h+2) > (org.cx+2)*(org.cy+2))) {
 		Free();
 
 		try {
@@ -93,19 +97,18 @@ bool CVobSubImage::Alloc(int w, int h)
 	return true;
 }
 
-void CVobSubImage::Free()
-{
+void CVobSubImage::Free() {
 	SAFE_DELETE_ARRAY(lpTemp1);
 	SAFE_DELETE_ARRAY(lpTemp2);
 
 	lpPixels = nullptr;
 }
 
-bool CVobSubImage::Decode(BYTE* _lpData, int _packetSize, int _dataSize, int _t,
-						  bool _bCustomPal,
-						  int _tridx,
-						  RGBQUAD* _orgpal /*[16]*/, RGBQUAD* _cuspal /*[4]*/,
-						  bool _bTrim)
+bool CVobSubImage::Decode(BYTE* const _lpData, const int _packetSize, const int _dataSize, const int _t,
+						  const bool _bCustomPal,
+						  const int _tridx,
+						  RGBQUAD* const _orgpal /*[16]*/, RGBQUAD* const _cuspal /*[4]*/,
+						  const bool _bTrim)
 {
 	GetPacketInfo(_lpData, _packetSize, _dataSize, _t);
 
@@ -123,23 +126,23 @@ bool CVobSubImage::Decode(BYTE* _lpData, int _packetSize, int _dataSize, int _t,
 	tridx = _tridx;
 	cuspal = _cuspal;
 
-	CPoint p = rect.TopLeft();
+	CPoint p{ rect.TopLeft() };
 
-	int end0 = nOffset[1];
-	int end1 = _dataSize;
+	int end0{ static_cast<int>(nOffset[1]) };
+	int end1{ static_cast<int>(_dataSize) };
 
 	if (nOffset[0] > nOffset[1]) {
 		end1 = nOffset[0];
 		end0 = _dataSize;
 	}
 
-	while ((nPlane == 0 && nOffset[0] < end0) || (nPlane == 1 && nOffset[1] < end1)) {
+	while (((nPlane == 0) && (nOffset[0] < end0)) || ((nPlane == 1) && (nOffset[1] < end1))) {
 		DWORD code;
 
-		if ((code = GetNibble(_lpData)) >= 0x4
-				|| (code = (code << 4) | GetNibble(_lpData)) >= 0x10
-				|| (code = (code << 4) | GetNibble(_lpData)) >= 0x40
-				|| (code = (code << 4) | GetNibble(_lpData)) >= 0x100) {
+		if (((code = GetNibble(_lpData)) >= 0x4)
+				|| ((code = (code << 4) | GetNibble(_lpData)) >= 0x10)
+				|| ((code = (code << 4) | GetNibble(_lpData)) >= 0x40)
+				|| ((code = (code << 4) | GetNibble(_lpData)) >= 0x100)) {
 			DrawPixels(p, code >> 2, code & 3);
 			if ((p.x += code >> 2) < rect.right) {
 				continue;
@@ -153,7 +156,7 @@ bool CVobSubImage::Decode(BYTE* _lpData, int _packetSize, int _dataSize, int _t,
 		}
 
 		p.x = rect.left;
-		p.y++;
+		++p.y;
 		nPlane = 1 - nPlane;
 	}
 
@@ -166,15 +169,15 @@ bool CVobSubImage::Decode(BYTE* _lpData, int _packetSize, int _dataSize, int _t,
 	return true;
 }
 
-void CVobSubImage::GetPacketInfo(const BYTE* lpData, int packetSize, int dataSize, int t /*= INT_MAX*/)
+void CVobSubImage::GetPacketInfo(const BYTE* const lpData, const int packetSize, const int dataSize, const int t /*= INT_MAX*/)
 {
 	if (packetSize <= dataSize) {
 		return;
 	}
 
 	int i, nextctrlblk = dataSize;
-	WORD _pal = 0, tr = 0;
-	WORD nPal = 0, nTr = 0;
+	WORD _pal{ 0U }, tr{ 0U };
+	WORD nPal{ 0U }, nTr{ 0U };
 
 	do {
 		i = nextctrlblk;
@@ -184,7 +187,7 @@ void CVobSubImage::GetPacketInfo(const BYTE* lpData, int packetSize, int dataSiz
 		nextctrlblk = (lpData[i] << 8) | lpData[i + 1];
 		i += 2;
 
-		if (nextctrlblk > packetSize || nextctrlblk < dataSize) {
+		if ((nextctrlblk > packetSize) || (nextctrlblk < dataSize)) {
 			ASSERT(0);
 			return;
 		}
@@ -193,10 +196,10 @@ void CVobSubImage::GetPacketInfo(const BYTE* lpData, int packetSize, int dataSiz
 			break;
 		}
 
-		bool bBreak = false;
+		bool bBreak{ false };
 
 		while (!bBreak) {
-			int len = 0;
+			int len{ 0 };
 
 			switch (lpData[i]) {
 				case 0x00:
@@ -243,21 +246,21 @@ void CVobSubImage::GetPacketInfo(const BYTE* lpData, int packetSize, int dataSiz
 				case 0x03:
 					_pal = (lpData[i] << 8) | lpData[i + 1];
 					i += 2;
-					nPal++;
+					++nPal;
 					break;
 				case 0x04:
 					if (lpData[i] || lpData[i + 1]) {
 						tr = (lpData[i] << 8) | lpData[i + 1];
 					}
 					i += 2;
-					nTr++;
+					++nTr;
 					//tr &= 0x00f0;
 					break;
 				case 0x05:
-					rect = CRect((lpData[i] << 4) + (lpData[i + 1] >> 4),
+					rect = CRect{(lpData[i] << 4) + (lpData[i + 1] >> 4),
 								 (lpData[i + 3] << 4) + (lpData[i + 4] >> 4),
 								 ((lpData[i + 1] & 0x0f) << 8) + lpData[i + 2] + 1,
-								 ((lpData[i + 4] & 0x0f) << 8) + lpData[i + 5] + 1);
+								 ((lpData[i + 4] & 0x0f) << 8) + lpData[i + 5] + 1};
 					i += 6;
 					break;
 				case 0x06:
@@ -274,49 +277,49 @@ void CVobSubImage::GetPacketInfo(const BYTE* lpData, int packetSize, int dataSiz
 					break;
 			}
 		}
-	} while (i <= nextctrlblk && i < packetSize);
+	} while ((i <= nextctrlblk) && (i < packetSize));
 
-	for (i = 0; i < 4; i++) {
+	for (i = 0; i < 4; ++i) {
 		this->pal[i].pal = (_pal >> (i << 2)) & 0xf;
 		this->pal[i].tr = (tr >> (i << 2)) & 0xf;
 	}
 
-	bAnimated = (nPal > 1 || nTr > 1);
+	bAnimated = ((nPal > 1) || (nTr > 1));
 }
 
-BYTE CVobSubImage::GetNibble(const BYTE* lpData)
-{
-	WORD& off = nOffset[nPlane];
-	BYTE ret = lpData[off];
+[[nodiscard]] BYTE CVobSubImage::GetNibble(const BYTE* const lpData) {
+	WORD& off{ nOffset[nPlane] };
+	BYTE ret{ static_cast<BYTE>(lpData[off]) };
 	if (bAligned) {
 		ret >>= 4;
 	}
 	ret &= 0x0f;
 	bAligned = !bAligned;
 	if (bAligned) {
-		off++;
+		++off;
 	}
 	return ret;
 }
 
-void CVobSubImage::DrawPixels(CPoint p, int length, int colorId)
-{
-	if (length <= 0
-			|| p.x + length < rect.left
-			|| p.x >= rect.right
-			|| p.y < rect.top
-			|| p.y >= rect.bottom) {
+void CVobSubImage::DrawPixels(const CPoint p, const int length, const int colorId) {
+	CPoint pixel{ p };
+	int remaining{ length };
+	if ((remaining <= 0)
+			|| (pixel.x + remaining < rect.left)
+			|| (pixel.x >= rect.right)
+			|| (pixel.y < rect.top)
+			|| (pixel.y >= rect.bottom)) {
 		return;
 	}
 
-	if (p.x < rect.left) {
-		p.x = rect.left;
+	if (pixel.x < rect.left) {
+		pixel.x = rect.left;
 	}
-	if (p.x + length >= rect.right) {
-		length = rect.right - p.x;
+	if (pixel.x + remaining >= rect.right) {
+		remaining = rect.right - pixel.x;
 	}
 
-	RGBQUAD* ptr = &lpPixels[rect.Width() * (p.y - rect.top) + (p.x - rect.left)];
+	RGBQUAD* ptr{ &lpPixels[rect.Width() * (pixel.y - rect.top) + (pixel.x - rect.left)] };
 
 	RGBQUAD c;
 
@@ -327,23 +330,22 @@ void CVobSubImage::DrawPixels(CPoint p, int length, int colorId)
 		c = cuspal[colorId];
 	}
 
-	while (length-- > 0) {
+	while (remaining-- > 0) {
 		*ptr++ = c;
 	}
 }
 
-void CVobSubImage::TrimSubImage()
-{
+void CVobSubImage::TrimSubImage() {
 	CRect r;
 	r.left = rect.Width();
 	r.top = rect.Height();
 	r.right = 0;
 	r.bottom = 0;
 
-	RGBQUAD* ptr = lpTemp1;
+	RGBQUAD* ptr{ lpTemp1 };
 
-	for (int j = 0, y = rect.Height(); j < y; j++) {
-		for (int i = 0, x = rect.Width(); i < x; i++, ptr++) {
+	for (int j{ 0 }, y{ rect.Height() }; j < y; ++j) {
+		for (int i{ 0 }, x{ rect.Width() }; i < x; ++i, ++ptr) {
 			if (ptr->rgbReserved) {
 				if (r.top > j) {
 					r.top = j;
@@ -361,33 +363,33 @@ void CVobSubImage::TrimSubImage()
 		}
 	}
 
-	if (r.left > r.right || r.top > r.bottom) {
+	if ((r.left > r.right) || (r.top > r.bottom)) {
 		return;
 	}
 
-	r += CRect(0, 0, 1, 1);
+	r += CRect{0, 0, 1, 1};
 
-	r &= CRect(CPoint(0,0), rect.Size());
+	r &= CRect{CPoint{0,0}, rect.Size()};
 
-	int w = r.Width(), h = r.Height();
+	const int w{ r.Width() }, h{ r.Height() };
 
-	DWORD offset = r.top*rect.Width() + r.left;
+	const DWORD offset{ static_cast<DWORD>(r.top*rect.Width() + r.left) };
 
-	r += CRect(1, 1, 1, 1);
+	r += CRect{1, 1, 1, 1};
 
-	DWORD* src = (DWORD*)&lpTemp1[offset];
-	DWORD* dst = (DWORD*)&lpTemp2[1 + w + 1];
+	DWORD* src{ reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>(&lpTemp1[offset]))) };
+	DWORD* dst{ reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>(&lpTemp2[1 + w + 1]))) };
 
-	ZeroMemory(lpTemp2, (1 + w + 1) * sizeof(RGBQUAD));
+	std::memset(lpTemp2, 0, (1 + w + 1) * sizeof(RGBQUAD));
 
-	for (int height = h; height; height--, src += rect.Width()) {
+	for (int height{ static_cast<int>(h) }; height; --height, src += rect.Width()) {
 		*dst++ = 0;
-		memcpy(dst, src, w*sizeof(RGBQUAD));
+		std::memcpy(dst, src, w*sizeof(RGBQUAD));
 		dst += w;
 		*dst++ = 0;
 	}
 
-	ZeroMemory(dst, (1 + w + 1) * sizeof(RGBQUAD));
+	std::memset(dst, 0, (1 + w + 1) * sizeof(RGBQUAD));
 
 	lpPixels = lpTemp2;
 
@@ -398,14 +400,14 @@ void CVobSubImage::TrimSubImage()
 
 #define GP(xx, yy) (((xx) < 0 || (yy) < 0 || (xx) >= w || (yy) >= h) ? 0 : p[(yy)*w+(xx)])
 
-CAutoPtrList<COutline>* CVobSubImage::GetOutlineList(CPoint& topleft)
+CAutoPtrList<COutline>* CVobSubImage::GetOutlineList(CPoint& topleft) const
 {
-	int w = rect.Width(), h = rect.Height(), len = w*h;
+	const int w{ rect.Width() }, h{ rect.Height() }, len{ w*h };
 	if (len <= 0) {
 		return nullptr;
 	}
 
-	std::unique_ptr<BYTE[]> p(new(std::nothrow) BYTE[len]);
+	const std::unique_ptr<BYTE[]> p{new(std::nothrow) BYTE[len]};
 	if (!p) {
 		return nullptr;
 	}
@@ -419,10 +421,10 @@ CAutoPtrList<COutline>* CVobSubImage::GetOutlineList(CPoint& topleft)
 		return nullptr;
 	}
 
-	BYTE* cp = p.get();
-	RGBQUAD* rgbp = (RGBQUAD*)lpPixels;
+	BYTE* cp{ p.get() };
+	RGBQUAD* rgbp{ reinterpret_cast<RGBQUAD*>(const_cast<void*>(static_cast<const void*>(lpPixels))) };
 
-	for (int i = 0; i < len; i++, cp++, rgbp++) {
+	for (int i{ 0 }; i < len; ++i, ++cp, ++rgbp) {
 		*cp = !!rgbp->rgbReserved;
 	}
 
@@ -433,12 +435,12 @@ CAutoPtrList<COutline>* CVobSubImage::GetOutlineList(CPoint& topleft)
 	for (;;) {
 		cp = p.get();
 
-		int x = 0;
-		int y = 0;
+		int x{ 0 };
+		int y{ 0 };
 
-		for (y = 0; y < h; y++) {
-			for (x = 0; x < w-1; x++, cp++) {
-				if (cp[0] == 0 && cp[1] == 1) {
+		for (y = 0; y < h; ++y) {
+			for (x = 0; x < w-1; ++x, ++cp) {
+				if ((cp[0] == 0) && (cp[1] == 1)) {
 					break;
 				}
 			}
@@ -447,16 +449,16 @@ CAutoPtrList<COutline>* CVobSubImage::GetOutlineList(CPoint& topleft)
 				break;
 			}
 
-			cp++;
+			++cp;
 		}
 
 		if (y == h) {
 			break;
 		}
 
-		int dir = UP;
+		int dir{ static_cast<int>(UP) };
 
-		int ox = x, oy = y, odir = dir;
+		const int ox{ x }, oy{ y }, odir{ dir };
 
 		CAutoPtr<COutline> o;
 		try {
@@ -469,33 +471,33 @@ CAutoPtrList<COutline>* CVobSubImage::GetOutlineList(CPoint& topleft)
 
 		do {
 			CPoint pp;
-			BYTE fl = 0;
-			BYTE fr = 0;
-			BYTE br = 0;
+			BYTE fl{ 0U };
+			BYTE fr{ 0U };
+			BYTE br{ 0U };
 
-			int prevdir = dir;
+			const int prevdir{ static_cast<int>(dir) };
 
 			switch (prevdir) {
 				case UP:
-					pp = CPoint(x+1, y);
+					pp = CPoint{x+1, y};
 					fl = GP(x, y-1);
 					fr = GP(x+1, y-1);
 					br = GP(x+1, y);
 					break;
 				case RIGHT:
-					pp = CPoint(x+1, y+1);
+					pp = CPoint{x+1, y+1};
 					fl = GP(x+1, y);
 					fr = GP(x+1, y+1);
 					br = GP(x, y+1);
 					break;
 				case DOWN:
-					pp = CPoint(x, y+1);
+					pp = CPoint{x, y+1};
 					fl = GP(x, y+1);
 					fr = GP(x-1, y+1);
 					br = GP(x-1, y);
 					break;
 				case LEFT:
-					pp = CPoint(x, y);
+					pp = CPoint{x, y};
 					fl = GP(x-1, y);
 					fr = GP(x-1, y-1);
 					br = GP(x, y-1);
@@ -513,7 +515,7 @@ CAutoPtrList<COutline>* CVobSubImage::GetOutlineList(CPoint& topleft)
 
 			if (fl==1) {
 				dir = (dir-1+4)&3;
-			} else if (fl!=1 && fr!=1 && br==1) {
+			} else if ((fl!=1) && (fr!=1) && (br==1)) {
 				dir = (dir+1)&3;
 			} else if (p[y*w+x]&16) {
 				ASSERT(0);	// we are going around in one place (this must not happen if the starting conditions were correct)
@@ -525,43 +527,43 @@ CAutoPtrList<COutline>* CVobSubImage::GetOutlineList(CPoint& topleft)
 			switch (dir) {
 				case UP:
 					if (prevdir == LEFT) {
-						x--;
-						y--;
+						--x;
+						--y;
 					}
 					if (prevdir == UP) {
-						y--;
+						--y;
 					}
 					break;
 				case RIGHT:
 					if (prevdir == UP) {
-						x++;
-						y--;
+						++x;
+						--y;
 					}
 					if (prevdir == RIGHT) {
-						x++;
+						++x;
 					}
 					break;
 				case DOWN:
 					if (prevdir == RIGHT) {
-						x++;
-						y++;
+						++x;
+						++y;
 					}
 					if (prevdir == DOWN) {
-						y++;
+						++y;
 					}
 					break;
 				case LEFT:
 					if (prevdir == DOWN) {
-						x--;
-						y++;
+						--x;
+						++y;
 					}
 					if (prevdir == LEFT) {
-						x--;
+						--x;
 					}
 					break;
 			}
 
-			int d = dir - prevdir;
+			const int d{ static_cast<int>(dir - prevdir) };
 			o->Add(pp, d == 3 ? -1 : d == -3 ? 1 : d);
 
 			if (topleft.x > pp.x) {
@@ -570,9 +572,9 @@ CAutoPtrList<COutline>* CVobSubImage::GetOutlineList(CPoint& topleft)
 			if (topleft.y > pp.y) {
 				topleft.y = pp.y;
 			}
-		} while (!(x == ox && y == oy && dir == odir));
+		} while (!((x == ox) && (y == oy) && (dir == odir)));
 
-		if (!o->pa.IsEmpty() && (x == ox && y == oy && dir == odir)) {
+		if ((!o->pa.IsEmpty()) && ((x == ox) && (y == oy) && (dir == odir))) {
 			ol->AddTail(o);
 		} else {
 			ASSERT(0);
@@ -582,21 +584,20 @@ CAutoPtrList<COutline>* CVobSubImage::GetOutlineList(CPoint& topleft)
 	return ol;
 }
 
-static bool FitLine(const COutline& o, int& start, int& end)
-{
-	int len = (int)o.pa.GetCount();
+[[nodiscard]] static bool FitLine(const COutline& o, int& start, int& end) {
+	int len{ static_cast<int>(o.pa.GetCount()) };
 	if (len < 7) {
 		return false;	// small segments should be handled with beziers...
 	}
 
-	for (start = 0; start < len && !o.da[start]; start++) {
+	for (start = 0; (start < len) && !o.da[start]; ++start) {
 		;
 	}
-	for (end = len-1; end > start && !o.da[end]; end--) {
+	for (end = len-1; (end > start) && !o.da[end]; --end) {
 		;
 	}
 
-	if (end-start < 8 || end-start < (len-end)+(start-0)) {
+	if ((end-start < 8) || (end-start < (len-end)+(start-0))) {
 		return false;
 	}
 
@@ -604,7 +605,7 @@ static bool FitLine(const COutline& o, int& start, int& end)
 
 	UINT i, j, k;
 
-	for (i = start+1, j = end, k = start; i <= j; i++) {
+	for (i = start+1, j = end, k = start; i <= j; ++i) {
 		if (!o.da[i]) {
 			continue;
 		}
@@ -619,16 +620,16 @@ static bool FitLine(const COutline& o, int& start, int& end)
 		k = i;
 	}
 
-	bool fl = true, fr = true;
+	bool fl{ true }, fr{ true };
 
 	// these tests are completly heuristic and might be redundant a bit...
 
-	for (i = 0, j = (UINT)la.GetSize(); i < j && fl; i++) {
+	for (i = 0, j = static_cast<UINT>(la.GetSize()); (i < j) && fl; ++i) {
 		if (la[i] != 1) {
 			fl = false;
 		}
 	}
-	for (i = 0, j = (UINT)ra.GetSize(); i < j && fr; i++) {
+	for (i = 0, j = static_cast<UINT>(ra.GetSize()); (i < j) && fr; ++i) {
 		if (ra[i] != 1) {
 			fr = false;
 		}
@@ -637,23 +638,23 @@ static bool FitLine(const COutline& o, int& start, int& end)
 	if (!fl && !fr) {
 		return false;	// can't be a line if there are bigger steps than one in both directions (lines are usually drawn by stepping one either horizontally or vertically)
 	}
-	if (fl && fr && 1.0*(end-start)/((len-end)*2+(start-0)*2) > 0.4) {
+	if (fl && fr && (1.0*(end-start)/((len-end)*2+(start-0)*2) > 0.4)) {
 		return false;	// if this section is relatively too small it may only be a rounded corner
 	}
-	if (!fl && !la.IsEmpty() && la.GetSize() <= 4 && (la[0] == 1 && la[la.GetSize()-1] == 1)) {
+	if (!fl && !la.IsEmpty() && (la.GetSize() <= 4U) && ((la[0] == 1) && (la[la.GetSize()-1] == 1))) {
 		return false;	// one step at both ends, doesn't sound good for a line (may be it was skewed, so only eliminate smaller sections where beziers going to look just as good)
 	}
-	if (!fr && !ra.IsEmpty() && ra.GetSize() <= 4 && (ra[0] == 1 && ra[ra.GetSize()-1] == 1)) {
+	if (!fr && !ra.IsEmpty() && (ra.GetSize() <= 4U) && ((ra[0] == 1) && (ra[ra.GetSize()-1] == 1))) {
 		return false;	// -''-
 	}
 
-	CUIntArray& a = !fl ? la : ra;
+	CUIntArray& a{ !fl ? la : ra };
 
-	len = (int)a.GetSize();
+	len = static_cast<int>(a.GetSize());
 
-	int sum = 0;
+	int sum{ 0 };
 
-	for (i = 0, j = INT_MAX, k = 0; i < (UINT)len; i++) {
+	for (i = 0, j = INT_MAX, k = 0; i < static_cast<UINT>(len); ++i) {
 		if (j > a[i]) {
 			j = a[i];
 		}
@@ -663,35 +664,35 @@ static bool FitLine(const COutline& o, int& start, int& end)
 		sum += a[i];
 	}
 
-	if (k - j > 2 && 1.0*sum/len < 2) {
+	if ((k - j > 2) && (1.0*sum/len < 2)) {
 		return false;
 	}
-	if (k - j > 2 && 1.0*sum/len >= 2 && len < 4) {
+	if ((k - j > 2) && (1.0*sum/len >= 2) && (len < 4)) {
 		return false;
 	}
 
 	if ((la.GetSize()/2+ra.GetSize()/2)/2 <= 2) {
-		if ((k+j)/2 < 2 && k*j!=1) {
+		if (((k+j)/2 < 2) && (k*j!=1)) {
 			return false;
 		}
 	}
 
-	double err = 0;
+	double err{ 0 };
 
-	CPoint sp = o.pa[start], ep = o.pa[end];
+	CPoint sp{ o.pa[start] }, ep{ o.pa[end] };
 
-	double minerr = 0, maxerr = 0;
+	double minerr{ 0 }, maxerr{ 0 };
 
-	double vx = ep.x - sp.x, vy = ep.y - sp.y, l = sqrt(vx*vx+vy*vy);
+	double vx{ static_cast<double>(ep.x - sp.x) }, vy{ static_cast<double>(ep.y - sp.y) }, l{ std::sqrt(vx * vx + vy * vy) };
 	vx /= l;
 	vy /= l;
 
-	for (i = start+1, j = end-1; i <= j; i++) {
-		CPoint p = o.pa[i], dp = p - sp;
-		double t = vx*dp.x+vy*dp.y, dx = vx*t + sp.x - p.x, dy = vy*t + sp.y - p.y;
+	for (i = start+1, j = end-1; i <= j; ++i) {
+		CPoint p{ o.pa[i] }, dp{ p - sp };
+		double t{ vx*dp.x+vy*dp.y }, dx{ vx*t + sp.x - p.x }, dy{ vy*t + sp.y - p.y };
 		t = dx*dx+dy*dy;
 		err += t;
-		t = sqrt(t);
+		t = std::sqrt(t);
 		if (vy*dx-dy*vx < 0) {
 			if (minerr > -t) {
 				minerr = -t;
@@ -703,48 +704,47 @@ static bool FitLine(const COutline& o, int& start, int& end)
 		}
 	}
 
-	return ((maxerr-minerr)/l < 0.1  || err/l < 1.5 || (fabs(maxerr) < 8 && fabs(minerr) < 8));
+	return (((maxerr-minerr)/l < 0.1)  || (err/l < 1.5) || ((std::fabs(maxerr) < 8) && (std::fabs(minerr) < 8)));
 }
 
-static int CalcPossibleCurveDegree(const COutline& o)
-{
-	size_t len2 = o.da.GetCount();
+[[nodiscard]] static int CalcPossibleCurveDegree(const COutline& o) {
+	const std::size_t len2{ static_cast<std::size_t>(o.da.GetCount()) };
 
 	CUIntArray la;
 
-	for (size_t i = 0, j = 0; j < len2; j++) {
-		if (j+1 == len2 || o.da[j]) {
-			la.Add(UINT(j-i));
+	for (std::size_t i{ 0U }, j{ 0 }; j < len2; ++j) {
+		if ((j+1 == len2) || o.da[j]) {
+			la.Add(static_cast<UINT>(j-i));
 			i = j;
 		}
 	}
 
-	ptrdiff_t len = la.GetCount();
+	const std::ptrdiff_t len{ static_cast<std::ptrdiff_t>(la.GetCount()) };
 
-	int ret = 0;
+	int ret{ 0 };
 
 	// check if we can find a reason to add a penalty degree, or two :P
 	// it is mainly about looking for distant corners
 	{
-		int penalty = 0;
+		int penalty{ 0 };
 
-		int ma[2] = {0, 0};
-		for (ptrdiff_t i = 0; i < len; i++) {
+		std::array<int, 2U> ma{0, 0};
+		for (std::ptrdiff_t i{ 0 }; i < len; ++i) {
 			ma[i&1] += la[i];
 		}
 
-		int ca[2] = {ma[0], ma[1]};
-		for (ptrdiff_t i = 0; i < len; i++) {
+		std::array<int, 2U> ca{ma[0], ma[1]};
+		for (std::ptrdiff_t i{ 0 }; i < len; ++i) {
 			ca[i&1] -= la[i];
 
-			double c1 = 1.0*ca[0]/ma[0], c2 = 1.0*ca[1]/ma[1], c3 = 1.0*la[i]/ma[i&1];
+			const double c1{ 1.0*ca[0]/ma[0] }, c2{ 1.0*ca[1]/ma[1] }, c3{ 1.0*la[i]/ma[i&1] };
 
-			if (len2 > 16 && (fabs(c1-c2) > 0.7 || (c3 > 0.6 && la[i] > 5))) {
+			if ((len2 > 16) && ((std::fabs(c1-c2) > 0.7) || ((c3 > 0.6) && (la[i] > 5)))) {
 				penalty = 2;
 				break;
 			}
 
-			if (fabs(c1-c2) > 0.6 || (c3 > 0.4 && la[i] > 5)) {
+			if ((std::fabs(c1-c2) > 0.6) || ((c3 > 0.4) && (la[i] > 5))) {
 				penalty = 1;
 			}
 		}
@@ -755,31 +755,29 @@ static int CalcPossibleCurveDegree(const COutline& o)
 	la[0] <<= 1;
 	la[len-1] <<= 1;
 
-	for (ptrdiff_t i = 0; i < len; i+=2) {
+	for (std::ptrdiff_t i{ 0 }; i < len; i+=2) {
 		if (la[i] > 1) {
-			ret++;	// prependicular to the last chosen section and bigger then 1 -> add a degree and continue with the other dir
-			i--;
+			++ret;	// prependicular to the last chosen section and bigger then 1 -> add a degree and continue with the other dir
+			--i;
 		}
 	}
 
 	return ret;
 }
 
-inline double vectlen(CPoint p)
-{
-	return sqrt((double)(p.x*p.x+p.y*p.y));
+[[nodiscard]] inline double vectlen(const CPoint p) {
+	return std::sqrt(static_cast<double>((p.x*p.x+p.y*p.y)));
 }
 
-inline double vectlen(CPoint p1, CPoint p2)
-{
+[[nodiscard]] inline double vectlen(const CPoint p1, const CPoint p2) {
 	return vectlen(p2 - p1);
 }
 
 static bool MinMaxCosfi(COutline& o, double& mincf, double& maxcf) // not really cosfi, it is weighted by the distance from the segment endpoints, and since it would be always between -1 and 0, the applied sign marks side
 {
-	CAtlArray<CPoint>& pa = o.pa;
+	CAtlArray<CPoint>& pa{ o.pa };
 
-	int len = (int)pa.GetCount();
+	const int len{ static_cast<int>(pa.GetCount()) };
 	if (len < 6) {
 		return false;
 	}
@@ -787,18 +785,17 @@ static bool MinMaxCosfi(COutline& o, double& mincf, double& maxcf) // not really
 	mincf = 1;
 	maxcf = -1;
 
-	CPoint p = pa[len-1] - pa[0];
-	double l = vectlen(p);
-	UNREFERENCED_PARAMETER(l);
+	CPoint p{ pa[len-1] - pa[0] };
+	[[maybe_unused]] const double l{ static_cast<double>(vectlen(p)) };
 
-	for (ptrdiff_t i = 2; i < len-2; i++) { // skip the endpoints, they aren't accurate
-		CPoint p1 = pa[0] - pa[i], p2 = pa[len-1] - pa[i];
-		double l1 = vectlen(p1), l2 = vectlen(p2);
-		int sign = p1.x*p.y-p1.y*p.x >= 0 ? 1 : -1;
+	for (std::ptrdiff_t i{ 2 }; i < len-2; ++i) { // skip the endpoints, they aren't accurate
+		CPoint p1{ pa[0] - pa[i] }, p2{ pa[len-1] - pa[i] };
+		const double l1{ vectlen(p1) }, l2{ vectlen(p2) };
+		const int sign{ static_cast<int>(p1.x*p.y-p1.y*p.x >= 0 ? 1 : -1) };
 
-		double c = (1.0*len/2 - fabs(i - 1.0*len/2)) / len * 2; // c: 0 -> 1 -> 0
+		const double c{ static_cast<double>((1.0*len/2 - std::fabs(i - 1.0*len/2)) / len * 2) }; // c: 0 -> 1 -> 0
 
-		double cosfi = (1+(p1.x*p2.x+p1.y*p2.y)/(l1*l2)) * sign * c;
+		const double cosfi{ static_cast<double>((1+(p1.x*p2.x+p1.y*p2.y)/(l1*l2)) * sign * c) };
 		if (mincf > cosfi) {
 			mincf = cosfi;
 		}
@@ -810,25 +807,24 @@ static bool MinMaxCosfi(COutline& o, double& mincf, double& maxcf) // not really
 	return true;
 }
 
-static bool FitBezierVH(COutline& o, CPoint& p1, CPoint& p2)
-{
+[[nodiscard]] static bool FitBezierVH(COutline& o, CPoint& p1, CPoint& p2) {
 	int i;
 
-	CAtlArray<CPoint>& pa = o.pa;
+	CAtlArray<CPoint>& pa{ o.pa };
 
-	int len = (int)pa.GetCount();
+	const int len{ static_cast<int>(pa.GetCount()) };
 
 	if (len <= 1) {
 		return false;
 	} else if (len == 2) {
-		CPoint mid = pa[0]+pa[1];
+		CPoint mid{ pa[0]+pa[1] };
 		mid.x >>= 1;
 		mid.y >>= 1;
 		p1 = p2 = mid;
 		return true;
 	}
 
-	CPoint dir1 = pa[1] - pa[0], dir2 = pa[len-2] - pa[len-1];
+	CPoint dir1{ pa[1] - pa[0] }, dir2{ pa[len-2] - pa[len-1] };
 	if ((dir1.x&&dir1.y)||(dir2.x&&dir2.y)) {
 		return false;	// we are only fitting beziers with hor./ver. endings
 	}
@@ -839,37 +835,37 @@ static bool FitBezierVH(COutline& o, CPoint& p1, CPoint& p2)
 
 	double mincf, maxcf;
 	if (MinMaxCosfi(o, mincf, maxcf)) {
-		if (maxcf-mincf > 0.8
-				|| maxcf-mincf > 0.6 && (maxcf >= 0.4 || mincf <= -0.4)) {
+		if ((maxcf-mincf > 0.8)
+				|| ((maxcf-mincf > 0.6) && ((maxcf >= 0.4) || (mincf <= -0.4)))) {
 			return false;
 		}
 	}
 
-	CPoint p0 = p1 = pa[0];
-	CPoint p3 = p2 = pa[len-1];
+	const CPoint p0{ p1 = pa[0] };
+	const CPoint p3{ p2 = pa[len-1] };
 
 	CAtlArray<double> pl;
 	pl.SetCount(len);
 
-	double c10 = 0, c11 = 0, c12 = 0, c13 = 0, c1x = 0, c1y = 0;
-	double c20 = 0, c21 = 0, c22 = 0, c23 = 0, c2x = 0, c2y = 0;
-	double length = 0;
+	double c10{ 0 }, c11{ 0 }, c12{ 0 }, c13{ 0 }, c1x{ 0 }, c1y{ 0 };
+	double c20{ 0 }, c21{ 0 }, c22{ 0 }, c23{ 0 }, c2x{ 0 }, c2y{ 0 };
+	double length{ 0 };
 
-	for (pl[0] = 0, i = 1; i < len; i++) {
-		CPoint diff = (pa[i] - pa[i-1]);
-		pl[i] = (length += sqrt((double)(diff.x*diff.x+diff.y*diff.y)));
+	for (pl[0] = 0, i = 1; i < len; ++i) {
+		const CPoint diff{ (pa[i] - pa[i-1]) };
+		pl[i] = (length += std::sqrt(static_cast<double>((diff.x*diff.x+diff.y*diff.y))));
 	}
 
-	for (i = 0; i < len; i++) {
-		double t1 = pl[i] / length;
-		double t2 = t1*t1;
-		double t3 = t2*t1;
-		double it1 = 1 - t1;
-		double it2 = it1*it1;
-		double it3 = it2*it1;
+	for (i = 0; i < len; ++i) {
+		const double t1{ static_cast<double>(pl[i] / length) };
+		const double t2{ static_cast<double>(t1*t1) };
+		const double t3{ static_cast<double>(t2*t1) };
+		const double it1{ static_cast<double>(1 - t1) };
+		const double it2{ static_cast<double>(it1*it1) };
+		const double it3{ static_cast<double>(it2*it1) };
 
-		double dc1 = 3.0*it2*t1;
-		double dc2 = 3.0*it1*t2;
+		const double dc1{ static_cast<double>(3.0*it2*t1) };
+		const double dc2{ static_cast<double>(3.0*it1*t2) };
 
 		c10 += it3*dc1;
 		c11 += dc1*dc1;
@@ -886,46 +882,46 @@ static bool FitBezierVH(COutline& o, CPoint& p1, CPoint& p2)
 		c2y += pa[i].y*dc2;
 	}
 
-	if (dir1.y == 0 && dir2.x == 0) {
-		p1.x = (int)((c1x - c10*p0.x - c12*p3.x - c13*p3.x) / c11 + 0.5);
-		p2.y = (int)((c2y - c20*p0.y - c21*p0.y - c23*p3.y) / c22 + 0.5);
-	} else if (dir1.x == 0 && dir2.y == 0) {
-		p2.x = (int)((c2x - c20*p0.x - c21*p0.x - c23*p3.x) / c22 + 0.5);
-		p1.y = (int)((c1y - c10*p0.y - c12*p3.y - c13*p3.y) / c11 + 0.5);
-	} else if (dir1.y == 0 && dir2.y == 0) {
+	if ((dir1.y == 0) && (dir2.x == 0)) {
+		p1.x = static_cast<int>(((c1x - c10*p0.x - c12*p3.x - c13*p3.x) / c11 + 0.5));
+		p2.y = static_cast<int>(((c2y - c20*p0.y - c21*p0.y - c23*p3.y) / c22 + 0.5));
+	} else if ((dir1.x == 0) && (dir2.y == 0)) {
+		p2.x = static_cast<int>(((c2x - c20*p0.x - c21*p0.x - c23*p3.x) / c22 + 0.5));
+		p1.y = static_cast<int>(((c1y - c10*p0.y - c12*p3.y - c13*p3.y) / c11 + 0.5));
+	} else if ((dir1.y == 0) && (dir2.y == 0)) {
 		// cramer's rule
-		double D = c11*c22 - c12*c21;
-		p1.x = (int)(((c1x-c10*p0.x-c13*p3.x)*c22 - c12*(c2x-c20*p0.x-c23*p3.x)) / D + 0.5);
-		p2.x = (int)((c11*(c2x-c20*p0.x-c23*p3.x) - (c1x-c10*p0.x-c13*p3.x)*c21) / D + 0.5);
-	} else if (dir1.x == 0 && dir2.x == 0) {
+		const double D{ static_cast<double>(c11*c22 - c12*c21) };
+		p1.x = static_cast<int>((((c1x-c10*p0.x-c13*p3.x)*c22 - c12*(c2x-c20*p0.x-c23*p3.x)) / D + 0.5));
+		p2.x = static_cast<int>(((c11*(c2x-c20*p0.x-c23*p3.x) - (c1x-c10*p0.x-c13*p3.x)*c21) / D + 0.5));
+	} else if ((dir1.x == 0) && (dir2.x == 0)) {
 		// cramer's rule
-		double D = c11*c22 - c12*c21;
-		p1.y = (int)(((c1y-c10*p0.y-c13*p3.y)*c22 - c12*(c2y-c20*p0.y-c23*p3.y)) / D + 0.5);
-		p2.y = (int)((c11*(c2y-c20*p0.y-c23*p3.y) - (c1y-c10*p0.y-c13*p3.y)*c21) / D + 0.5);
+		const double D{ static_cast<double>(c11*c22 - c12*c21) };
+		p1.y = static_cast<int>((((c1y-c10*p0.y-c13*p3.y)*c22 - c12*(c2y-c20*p0.y-c23*p3.y)) / D + 0.5));
+		p2.y = static_cast<int>(((c11*(c2y-c20*p0.y-c23*p3.y) - (c1y-c10*p0.y-c13*p3.y)*c21) / D + 0.5));
 	} else { // must not happen
 		ASSERT(0);
 		return false;
 	}
 
 	// check for "inside-out" beziers
-	CPoint dir3 = p1 - p0, dir4 = p2 - p3;
-	if ((dir1.x*dir3.x+dir1.y*dir3.y) <= 0 || (dir2.x*dir4.x+dir2.y*dir4.y) <= 0) {
+	CPoint dir3{ p1 - p0 }, dir4{ p2 - p3 };
+	if (((dir1.x*dir3.x+dir1.y*dir3.y) <= 0) || ((dir2.x*dir4.x+dir2.y*dir4.y) <= 0)) {
 		return false;
 	}
 
 	return true;
 }
 
-int CVobSubImage::GrabSegment(int _start, const COutline& o, COutline& ret)
-{
+[[nodiscard]] int CVobSubImage::GrabSegment(const int _start, const COutline& o, COutline& ret) {
 	ret.RemoveAll();
 
-	int len = int(o.pa.GetCount());
+	const int len{ static_cast<int>(o.pa.GetCount()) };
 
-	int cur = (_start)%len, first = -1, last = -1;
-	int lastDir = 0;
+	int startIndex{ _start };
+	int cur{ (startIndex)%len }, first{ -1 }, last{ -1 };
+	int lastDir{ 0 };
 
-	for (ptrdiff_t i = 0; i < len; i++) {
+	for (std::ptrdiff_t i{ 0 }; i < len; ++i) {
 		cur = (cur+1)%len;
 
 		if (o.da[cur] == 0) {
@@ -937,19 +933,19 @@ int CVobSubImage::GrabSegment(int _start, const COutline& o, COutline& ret)
 		}
 
 		if (lastDir == o.da[cur]) {
-			CPoint startp = o.pa[first]+o.pa[_start];
+			CPoint startp{ o.pa[first]+o.pa[startIndex] };
 			startp.x >>= 1;
 			startp.y >>= 1;
-			CPoint endp = o.pa[last]+o.pa[cur];
+			CPoint endp{ o.pa[last]+o.pa[cur] };
 			endp.x >>= 1;
 			endp.y >>= 1;
 
-			if (first < _start) {
+			if (first < startIndex) {
 				first += len;
 			}
-			_start = ((_start+first)>>1)+1;
-			if (_start >= len) {
-				_start -= len;
+			startIndex = ((startIndex+first)>>1)+1;
+			if (startIndex >= len) {
+				startIndex -= len;
 			}
 			if (cur < last) {
 				cur += len;
@@ -961,12 +957,12 @@ int CVobSubImage::GrabSegment(int _start, const COutline& o, COutline& ret)
 
 			ret.Add(startp, 0);
 
-			while (_start != cur) {
-				ret.Add(o.pa[_start], o.da[_start]);
+			while (startIndex != cur) {
+				ret.Add(o.pa[startIndex], o.da[startIndex]);
 
-				_start++;
-				if (_start >= len) {
-					_start -= len;
+				++startIndex;
+				if (startIndex >= len) {
+					startIndex -= len;
 				}
 			}
 
@@ -981,39 +977,38 @@ int CVobSubImage::GrabSegment(int _start, const COutline& o, COutline& ret)
 
 	ASSERT(0);
 
-	return _start;
+	return startIndex;
 }
 
-void CVobSubImage::SplitOutline(const COutline& o, COutline& o1, COutline& o2)
-{
-	size_t len = o.pa.GetCount();
+void CVobSubImage::SplitOutline(const COutline& o, COutline& o1, COutline& o2) {
+	const std::size_t len{ static_cast<std::size_t>(o.pa.GetCount()) };
 	if (len < 4) {
 		return;
 	}
 
 	CAtlArray<UINT> la, sa, ea;
 
-	size_t i, j, k;
+	std::size_t i, j, k;
 
-	for (i = 0, j = 0; j < len; j++) {
-		if (j+1 == len || o.da[j]) {
-			la.Add(unsigned int(j-i));
-			sa.Add(unsigned int(i));
-			ea.Add(unsigned int(j));
+	for (i = 0, j = 0; j < len; ++j) {
+		if ((j+1 == len) || o.da[j]) {
+			la.Add(static_cast<unsigned int>(j - i));
+			sa.Add(static_cast<unsigned int>(i));
+			ea.Add(static_cast<unsigned int>(j));
 			i = j;
 		}
 	}
 
-	size_t maxlen = 0, maxidx = -1;
-	size_t maxlen2 = 0, maxidx2 = -1;
+	std::size_t maxlen{ 0U }, maxidx{ static_cast<std::size_t>(-1) };
+	std::size_t maxlen2{ 0U }, maxidx2{ static_cast<std::size_t>(-1) };
 
-	for (i = 0; i < la.GetCount(); i++) {
+	for (i = 0; i < la.GetCount(); ++i) {
 		if (maxlen < la[i]) {
 			maxlen = la[i];
 			maxidx = i;
 		}
 
-		if (maxlen2 < la[i] && i > 0 && i < la.GetCount()-1) {
+		if ((maxlen2 < la[i]) && (i > 0) && (i < la.GetCount()-1)) {
 			maxlen2 = la[i];
 			maxidx2 = i;
 		}
@@ -1028,57 +1023,57 @@ void CVobSubImage::SplitOutline(const COutline& o, COutline& o1, COutline& o2)
 	o1.RemoveAll();
 	o2.RemoveAll();
 
-	for (i = 0; i <= j; i++) {
+	for (i = 0; i <= j; ++i) {
 		o1.Add(o.pa[i], o.da[i]);
 	}
 
 	if (j != k) {
-		CPoint mid = o.pa[j]+o.pa[k];
+		CPoint mid{ o.pa[j]+o.pa[k] };
 		mid.x >>= 1;
 		mid.y >>= 1;
 		o1.Add(mid, 0);
 		o2.Add(mid, 0);
 	}
 
-	for (i = k; i < len; i++) {
+	for (i = k; i < len; ++i) {
 		o2.Add(o.pa[i], o.da[i]);
 	}
 }
 
 void CVobSubImage::AddSegment(COutline& o, CAtlArray<BYTE>& pathTypes, CAtlArray<CPoint>& pathPoints)
 {
-	int i, len = int(o.pa.GetCount());
+	int i, len = static_cast<int>(o.pa.GetCount());
 	if (len < 3) {
 		return;
 	}
 
-	int nLeftTurns = 0, nRightTurns = 0;
+	int nLeftTurns{ 0 }, nRightTurns{ 0 };
 
-	for (i = 0; i < len; i++) {
+	for (i = 0; i < len; ++i) {
 		if (o.da[i] == -1) {
-			nLeftTurns++;
+			++nLeftTurns;
 		} else if (o.da[i] == 1) {
-			nRightTurns++;
+			++nRightTurns;
 		}
 	}
 
-	if (nLeftTurns == 0 && nRightTurns == 0) { // line
+	if ((nLeftTurns == 0) && (nRightTurns == 0)) { // line
 		pathTypes.Add(PT_LINETO);
 		pathPoints.Add(o.pa[len-1]);
 
 		return;
 	}
 
-	if (nLeftTurns == 0 || nRightTurns == 0) { // b-spline
+	if ((nLeftTurns == 0) || (nRightTurns == 0)) { // b-spline
 		pathTypes.Add(PT_MOVETONC);
 		pathPoints.Add(o.pa[0]+(o.pa[0]-o.pa[1]));
 
-		for (i = 0; i < 3; i++) {
+		for (i = 0; i < 3; ++i) {
 			pathTypes.Add(PT_BSPLINETO);
 			pathPoints.Add(o.pa[i]);
 		}
 
-		for (; i < len; i++) {
+		for (; i < len; ++i) {
 			pathTypes.Add(PT_BSPLINEPATCHTO);
 			pathPoints.Add(o.pa[i]);
 		}
@@ -1103,17 +1098,19 @@ void CVobSubImage::AddSegment(COutline& o, CAtlArray<BYTE>& pathTypes, CAtlArray
 		pathTypes.Add(PT_BSPLINETO);
 		pathPoints.Add(o.pa[1]);
 
-		CPoint p[4], pp, d = o.pa[_end] - o.pa[_start];
-		double l = sqrt((double)(d.x*d.x+d.y*d.y)), dx = 1.0 * d.x / l, dy = 1.0 * d.y / l;
+		std::array<CPoint, 4U> p{};
+		CPoint pp;
+		const CPoint d{ o.pa[_end] - o.pa[_start] };
+		const double l{ std::sqrt(static_cast<double>((d.x*d.x+d.y*d.y))) }, dx{ 1.0 * d.x / l }, dy{ 1.0 * d.y / l };
 
 		pp = o.pa[_start]-o.pa[_start-1];
-		double l1 = abs(pp.x)+abs(pp.y);
+		const double l1{ static_cast<double>(std::abs(pp.x)+std::abs(pp.y)) };
 		pp = o.pa[_end]-o.pa[_end+1];
-		double l2 = abs(pp.x)+abs(pp.y);
-		p[0] = CPoint((int)(1.0 * o.pa[_start].x + dx*l1 + 0.5), (int)(1.0 * o.pa[_start].y + dy*l1 + 0.5));
-		p[1] = CPoint((int)(1.0 * o.pa[_start].x + dx*l1*2 + 0.5), (int)(1.0 * o.pa[_start].y + dy*l1*2 + 0.5));
-		p[2] = CPoint((int)(1.0 * o.pa[_end].x - dx*l2*2 + 0.5), (int)(1.0 * o.pa[_end].y - dy*l2*2 + 0.5));
-		p[3] = CPoint((int)(1.0 * o.pa[_end].x - dx*l2 + 0.5), (int)(1.0 * o.pa[_end].y - dy*l2 + 0.5));
+		const double l2{ static_cast<double>(std::abs(pp.x)+std::abs(pp.y)) };
+		p[0] = CPoint{static_cast<int>((1.0 * o.pa[_start].x + dx*l1 + 0.5)), static_cast<int>((1.0 * o.pa[_start].y + dy*l1 + 0.5))};
+		p[1] = CPoint{static_cast<int>((1.0 * o.pa[_start].x + dx*l1*2 + 0.5)), static_cast<int>((1.0 * o.pa[_start].y + dy*l1*2 + 0.5))};
+		p[2] = CPoint{static_cast<int>((1.0 * o.pa[_end].x - dx*l2*2 + 0.5)), static_cast<int>((1.0 * o.pa[_end].y - dy*l2*2 + 0.5))};
+		p[3] = CPoint{static_cast<int>((1.0 * o.pa[_end].x - dx*l2 + 0.5)), static_cast<int>((1.0 * o.pa[_end].y - dy*l2 + 0.5))};
 
 		if (_start == 1) {
 			pathTypes.Add(PT_BSPLINETO);
@@ -1122,7 +1119,7 @@ void CVobSubImage::AddSegment(COutline& o, CAtlArray<BYTE>& pathTypes, CAtlArray
 			pathTypes.Add(PT_BSPLINETO);
 			pathPoints.Add(o.pa[2]);
 
-			for (ptrdiff_t k = 3; k <= _start; k++) {
+			for (std::ptrdiff_t k{ 3 }; k <= _start; ++k) {
 				pathTypes.Add(PT_BSPLINEPATCHTO);
 				pathPoints.Add(o.pa[k]);
 			}
@@ -1146,7 +1143,7 @@ void CVobSubImage::AddSegment(COutline& o, CAtlArray<BYTE>& pathTypes, CAtlArray
 		pathTypes.Add(PT_BSPLINEPATCHTO);
 		pathPoints.Add(p[3]);
 
-		for (i = _end; i < len; i++) {
+		for (i = _end; i < len; ++i) {
 			pathTypes.Add(PT_BSPLINEPATCHTO);
 			pathPoints.Add(o.pa[i]);
 		}
@@ -1178,10 +1175,10 @@ void CVobSubImage::AddSegment(COutline& o, CAtlArray<BYTE>& pathTypes, CAtlArray
 	AddSegment(o2, pathTypes, pathPoints);
 }
 
-bool CVobSubImage::Polygonize(CAtlArray<BYTE>& pathTypes, CAtlArray<CPoint>& pathPoints, bool bSmooth, int scale)
+bool CVobSubImage::Polygonize(CAtlArray<BYTE>& pathTypes, CAtlArray<CPoint>& pathPoints, const bool bSmooth, const int scale)
 {
 	CPoint topleft;
-	CAutoPtr<CAutoPtrList<COutline> > ol(GetOutlineList(topleft));
+	const CAutoPtr<CAutoPtrList<COutline> > ol{GetOutlineList(topleft)};
 	if (!ol) {
 		return false;
 	}
@@ -1190,8 +1187,8 @@ bool CVobSubImage::Polygonize(CAtlArray<BYTE>& pathTypes, CAtlArray<CPoint>& pat
 
 	pos = ol->GetHeadPosition();
 	while (pos) {
-		CAtlArray<CPoint>& pa = ol->GetNext(pos)->pa;
-		for (size_t i = 0; i < pa.GetCount(); i++) {
+		CAtlArray<CPoint>& pa{ ol->GetNext(pos)->pa };
+		for (std::size_t i{ 0U }; i < pa.GetCount(); ++i) {
 			pa[i].x = (pa[i].x-topleft.x)<<scale;
 			pa[i].y = (pa[i].y-topleft.y)<<scale;
 		}
@@ -1199,10 +1196,10 @@ bool CVobSubImage::Polygonize(CAtlArray<BYTE>& pathTypes, CAtlArray<CPoint>& pat
 
 	pos = ol->GetHeadPosition();
 	while (pos) {
-		COutline& o = *ol->GetNext(pos), o2;
+		COutline& o{ *ol->GetNext(pos) }, o2;
 
 		if (bSmooth) {
-			int i = 0, iFirst = -1;
+			int i{ 0 }, iFirst{ -1 };
 
 			for (;;) {
 				i = GrabSegment(i, o, o2);
@@ -1242,7 +1239,7 @@ bool CVobSubImage::Polygonize(CAtlArray<BYTE>& pathTypes, CAtlArray<CPoint>& pat
 			pathTypes.Add(PT_MOVETO);
 			pathPoints.Add(o.pa[0]);
 
-			for (size_t i = 1, len = o.pa.GetCount(); i < len; i++) {
+			for (std::size_t i{ 1U }, len{ o.pa.GetCount() }; i < len; ++i) {
 				pathTypes.Add(PT_LINETO);
 				pathPoints.Add(o.pa[i]);
 			}
@@ -1252,8 +1249,7 @@ bool CVobSubImage::Polygonize(CAtlArray<BYTE>& pathTypes, CAtlArray<CPoint>& pat
 	return !pathTypes.IsEmpty();
 }
 
-bool CVobSubImage::Polygonize(CStringW& assstr, bool bSmooth, int scale)
-{
+[[nodiscard]] bool CVobSubImage::Polygonize(CStringW& assstr, const bool bSmooth, const int scale) {
 	CAtlArray<BYTE> pathTypes;
 	CAtlArray<CPoint> pathPoints;
 
@@ -1264,11 +1260,11 @@ bool CVobSubImage::Polygonize(CStringW& assstr, bool bSmooth, int scale)
 	assstr.Format(L"{\\an7\\pos(%d,%d)\\p%d}", rect.left, rect.top, 1+scale);
 	//	assstr.Format(L"{\\p%d}", 1+scale);
 
-	BYTE lastType = 0;
+	BYTE lastType{ 0U };
 
-	size_t nPoints = pathTypes.GetCount();
+	const std::size_t nPoints{ static_cast<std::size_t>(pathTypes.GetCount()) };
 
-	for (size_t i = 0; i < nPoints; i++) {
+	for (std::size_t i{ 0U }; i < nPoints; ++i) {
 		CStringW s;
 
 		switch (pathTypes[i]) {
@@ -1326,37 +1322,32 @@ bool CVobSubImage::Polygonize(CStringW& assstr, bool bSmooth, int scale)
 	return nPoints > 0;
 }
 
-void CVobSubImage::Scale2x()
-{
-	int w = rect.Width(), h = rect.Height();
+void CVobSubImage::Scale2x() {
+	const int w{ rect.Width() }, h{ rect.Height() };
 
-	if (w > 0 && h > 0) {
-		DWORD* src = (DWORD*)lpPixels;
-		DWORD* dst = DNew DWORD[w * h];
+	if ((w > 0) && (h > 0)) {
+		DWORD* src{ reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>(lpPixels))) };
+		DWORD* dst{ DNew DWORD[w * h] };
 
-		for (int y = 0; y < h; y++) {
-			for (int x = 0; x < w; x++, src++, dst++) {
-				DWORD E = *src;
+		for (int y{ 0 }; y < h; ++y) {
+			for (int x{ 0 }; x < w; ++x, ++src, ++dst) {
+				const DWORD E{ static_cast<DWORD>(*src) };
 
-				DWORD A = x > 0 && y > 0 ? src[-w-1] : E;
-				DWORD B = y > 0 ? src[-w] : E;
-				DWORD C = x < w-1 && y > 0 ? src[-w+1] : E;
-				UNREFERENCED_PARAMETER(A);
-				UNREFERENCED_PARAMETER(C);
+				[[maybe_unused]] const DWORD A{ static_cast<DWORD>((x > 0) && (y > 0) ? src[-w-1] : E) };
+				const DWORD B{ static_cast<DWORD>(y > 0 ? src[-w] : E) };
+				[[maybe_unused]] const DWORD C{ static_cast<DWORD>((x < w-1) && (y > 0) ? src[-w+1] : E) };
 
-				DWORD D = x > 0 ? src[-1] : E;
-				DWORD F = x < w-1 ? src[+1] : E;
+				const DWORD D{ static_cast<DWORD>(x > 0 ? src[-1] : E) };
+				const DWORD F{ static_cast<DWORD>(x < w-1 ? src[+1] : E) };
 
-				DWORD G = x > 0 && y < h-1 ? src[+w-1] : E;
-				DWORD H = y < h-1 ? src[+w] : E;
-				DWORD I = x < w-1 && y < h-1 ? src[+w+1] : E;
-				UNREFERENCED_PARAMETER(G);
-				UNREFERENCED_PARAMETER(I);
+				[[maybe_unused]] const DWORD G{ static_cast<DWORD>((x > 0) && (y < h-1) ? src[+w-1] : E) };
+				const DWORD H{ static_cast<DWORD>(y < h-1 ? src[+w] : E) };
+				[[maybe_unused]] const DWORD I{ static_cast<DWORD>((x < w-1) && (y < h-1) ? src[+w+1] : E) };
 
-				DWORD E0 = D == B && B != F && D != H ? D : E;
-				DWORD E1 = B == F && B != D && F != H ? F : E;
-				DWORD E2 = D == H && D != B && H != F ? D : E;
-				DWORD E3 = H == F && D != H && B != F ? F : E;
+				const DWORD E0{ static_cast<DWORD>((D == B) && (B != F) && (D != H) ? D : E) };
+				const DWORD E1{ static_cast<DWORD>((B == F) && (B != D) && (F != H) ? F : E) };
+				const DWORD E2{ static_cast<DWORD>((D == H) && (D != B) && (H != F) ? D : E) };
+				const DWORD E3{ static_cast<DWORD>((H == F) && (D != H) && (B != F) ? F : E) };
 
 				*dst = ((((E0&0x00ff00ff)+(E1&0x00ff00ff)+(E2&0x00ff00ff)+(E3&0x00ff00ff)+2)>>2)&0x00ff00ff)
 					   | (((((E0>>8)&0x00ff00ff)+((E1>>8)&0x00ff00ff)+((E2>>8)&0x00ff00ff)+((E3>>8)&0x00ff00ff)+2)<<6)&0xff00ff00);
@@ -1366,7 +1357,7 @@ void CVobSubImage::Scale2x()
 		src -= w*h;
 		dst -= w*h;
 
-		memcpy(src, dst, w*h*4);
+		std::memcpy(src, dst, w*h*4);
 
 		delete [] dst;
 	}

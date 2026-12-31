@@ -1,4 +1,4 @@
-/*
+﻿/*
  * (C) 2003-2006 Gabest
  * (C) 2006-2026 see Authors.txt
  *
@@ -21,6 +21,9 @@
 
 #pragma once
 
+#include <cstring>
+
+
 #include "Ellipse.h"
 #include "SubPic/ISubPic.h"
 
@@ -39,46 +42,46 @@ struct COutlineData {
 	int mWideBorder;
 	tSpanBuffer mOutline, mWideOutline;
 
-	COutlineData()
-		: mWidth(0)
-		, mHeight(0)
-		, mPathOffsetX(0)
-		, mPathOffsetY(0)
-		, mWideBorder(0) {}
+	explicit COutlineData()
+		: mWidth{0}
+		, mHeight{0}
+		, mPathOffsetX{0}
+		, mPathOffsetY{0}
+		, mWideBorder{0} {}
 };
 
-typedef std::shared_ptr<COutlineData> COutlineDataSharedPtr;
+using COutlineDataSharedPtr = std::shared_ptr<COutlineData>;
 
 struct COverlayData {
 	int mOffsetX, mOffsetY;
 	int mOverlayWidth, mOverlayHeight, mOverlayPitch;
 	byte* mpOverlayBufferBody, *mpOverlayBufferBorder;
 
-	COverlayData()
-		: mOffsetX(0)
-		, mOffsetY(0)
-		, mOverlayWidth(0)
-		, mOverlayHeight(0)
-		, mOverlayPitch(0)
-		, mpOverlayBufferBody(nullptr)
-		, mpOverlayBufferBorder(nullptr) {}
+	explicit COverlayData()
+		: mOffsetX{0}
+		, mOffsetY{0}
+		, mOverlayWidth{0}
+		, mOverlayHeight{0}
+		, mOverlayPitch{0}
+		, mpOverlayBufferBody{nullptr}
+		, mpOverlayBufferBorder{nullptr} {}
 
 	COverlayData(const COverlayData& overlayData)
-		: mOffsetX(overlayData.mOffsetX)
-		, mOffsetY(overlayData.mOffsetY)
-		, mOverlayWidth(overlayData.mOverlayWidth)
-		, mOverlayHeight(overlayData.mOverlayHeight)
-		, mOverlayPitch(overlayData.mOverlayPitch) {
-		if (mOverlayPitch > 0 && mOverlayHeight > 0) {
-			mpOverlayBufferBody = (byte*)_aligned_malloc(mOverlayPitch * mOverlayHeight, 16);
-			mpOverlayBufferBorder = (byte*)_aligned_malloc(mOverlayPitch * mOverlayHeight, 16);
+		: mOffsetX{overlayData.mOffsetX}
+		, mOffsetY{overlayData.mOffsetY}
+		, mOverlayWidth{overlayData.mOverlayWidth}
+		, mOverlayHeight{overlayData.mOverlayHeight}
+		, mOverlayPitch{overlayData.mOverlayPitch} {
+		if ((mOverlayPitch > 0) && (mOverlayHeight > 0)) {
+			mpOverlayBufferBody = reinterpret_cast<byte*>(const_cast<void*>(static_cast<const void*>(::_aligned_malloc(mOverlayPitch * mOverlayHeight, 16))));
+			mpOverlayBufferBorder = reinterpret_cast<byte*>(const_cast<void*>(static_cast<const void*>(::_aligned_malloc(mOverlayPitch * mOverlayHeight, 16))));
 			if (!mpOverlayBufferBody || !mpOverlayBufferBorder) {
 				mOffsetX = mOffsetY = 0;
 				mOverlayWidth = mOverlayHeight = 0;
 				DeleteOverlay();
 			}
-			memcpy(mpOverlayBufferBody, overlayData.mpOverlayBufferBody, mOverlayPitch * mOverlayHeight);
-			memcpy(mpOverlayBufferBorder, overlayData.mpOverlayBufferBorder, mOverlayPitch * mOverlayHeight);
+			std::memcpy(mpOverlayBufferBody, overlayData.mpOverlayBufferBody, mOverlayPitch * mOverlayHeight);
+			std::memcpy(mpOverlayBufferBorder, overlayData.mpOverlayBufferBorder, mOverlayPitch * mOverlayHeight);
 		} else {
 			mpOverlayBufferBody = mpOverlayBufferBorder = nullptr;
 		}
@@ -96,16 +99,16 @@ struct COverlayData {
 		mOverlayPitch = overlayData.mOverlayPitch;
 
 		DeleteOverlay();
-		if (mOverlayPitch > 0 && mOverlayHeight > 0) {
-			mpOverlayBufferBody = (byte*)_aligned_malloc(mOverlayPitch * mOverlayHeight, 16);
-			mpOverlayBufferBorder = (byte*)_aligned_malloc(mOverlayPitch * mOverlayHeight, 16);
+		if ((mOverlayPitch > 0) && (mOverlayHeight > 0)) {
+			mpOverlayBufferBody = reinterpret_cast<byte*>(const_cast<void*>(static_cast<const void*>(::_aligned_malloc(mOverlayPitch * mOverlayHeight, 16))));
+			mpOverlayBufferBorder = reinterpret_cast<byte*>(const_cast<void*>(static_cast<const void*>(::_aligned_malloc(mOverlayPitch * mOverlayHeight, 16))));
 			if (!mpOverlayBufferBody || !mpOverlayBufferBorder) {
 				mOffsetX = mOffsetY = 0;
 				mOverlayWidth = mOverlayHeight = 0;
 				DeleteOverlay();
 			}
-			memcpy(mpOverlayBufferBody, overlayData.mpOverlayBufferBody, mOverlayPitch * mOverlayHeight);
-			memcpy(mpOverlayBufferBorder, overlayData.mpOverlayBufferBorder, mOverlayPitch * mOverlayHeight);
+			std::memcpy(mpOverlayBufferBody, overlayData.mpOverlayBufferBody, mOverlayPitch * mOverlayHeight);
+			std::memcpy(mpOverlayBufferBorder, overlayData.mpOverlayBufferBorder, mOverlayPitch * mOverlayHeight);
 		} else {
 			mpOverlayBufferBody = mpOverlayBufferBorder = nullptr;
 		}
@@ -115,17 +118,17 @@ struct COverlayData {
 
 	void DeleteOverlay() {
 		if (mpOverlayBufferBody) {
-			_aligned_free(mpOverlayBufferBody);
+			::_aligned_free(mpOverlayBufferBody);
 			mpOverlayBufferBody = nullptr;
 		}
 		if (mpOverlayBufferBorder) {
-			_aligned_free(mpOverlayBufferBorder);
+			::_aligned_free(mpOverlayBufferBorder);
 			mpOverlayBufferBorder = nullptr;
 		}
 	}
 };
 
-typedef std::shared_ptr<COverlayData> COverlayDataSharedPtr;
+using COverlayDataSharedPtr = std::shared_ptr<COverlayData>;
 
 class Rasterizer
 {
@@ -161,33 +164,33 @@ protected:
 
 private:
 	void _TrashPath();
-	void _ReallocEdgeBuffer(unsigned int edges);
-	void _EvaluateBezier(int ptbase, bool fBSpline);
-	void _EvaluateLine(int pt1idx, int pt2idx);
-	void _EvaluateLine(int x0, int y0, int x1, int y1);
+	void _ReallocEdgeBuffer(const unsigned int edges);
+	void _EvaluateBezier(const int ptbase, const bool fBSpline);
+	void _EvaluateLine(const int pt1idx, const int pt2idx);
+	void _EvaluateLine(const int x0, const int y0, const int x1, const int y1);
 	// The following function is templated and forcingly inlined for performance sake
-	template<int flag> __forceinline void _EvaluateLine(int x0, int y0, int x1, int y1);
-	static void _OverlapRegion(tSpanBuffer& dst, const tSpanBuffer& src, int dx, int dy);
+	template<int flag> __forceinline void _EvaluateLine(const int x0, const int y0, const int x1, const int y1);
+	static void _OverlapRegion(tSpanBuffer& dst, const tSpanBuffer& src, const int dx, const int dy);
 	void CreateWidenedRegionFast(const int borderY);
 
 	template <typename VER>
-	CRect DrawImpl(SubPicDesc& spd, CRect& clipRect, byte* pAlphaMask, int xsub, int ysub, const DWORD* switchpts, bool fBody, bool fBorder) const;
+	CRect DrawImpl(SubPicDesc& spd, CRect& clipRect, byte* const pAlphaMask, const int xsub, const int ysub, const DWORD* const switchpts, const bool fBody, const bool fBorder) const;
 	template <typename VER>
-	void FillSolidRectImpl(SubPicDesc& spd, int x, int y, int nWidth, int nHeight, DWORD lColor) const;
+	void FillSolidRectImpl(SubPicDesc& spd, const int x, const int y, const int nWidth, const int nHeight, const DWORD lColor) const;
 
 public:
-	Rasterizer();
+	explicit Rasterizer();
 	virtual ~Rasterizer();
 
-	bool BeginPath(HDC hdc);
-	bool EndPath(HDC hdc);
-	bool PartialBeginPath(HDC hdc, bool bClearPath);
-	bool PartialEndPath(HDC hdc, long dx, long dy);
-	bool ScanConvert();
-	bool CreateWidenedRegion(int borderX, int borderY);
-	bool Rasterize(int xsub, int ysub, int fBlur, double fGaussianBlur);
-	int getOverlayWidth() const;
+	[[nodiscard]] bool BeginPath(const HDC hdc);
+	[[nodiscard]] bool EndPath(const HDC hdc);
+	[[nodiscard]] bool PartialBeginPath(const HDC hdc, const bool bClearPath);
+	[[nodiscard]] bool PartialEndPath(const HDC hdc, const long dx, const long dy);
+	[[nodiscard]] bool ScanConvert();
+	[[nodiscard]] bool CreateWidenedRegion(const int borderX, const int borderY);
+	[[nodiscard]] bool Rasterize(const int xsub, const int ysub, const int fBlur, const double fGaussianBlur);
+	[[nodiscard]] int getOverlayWidth() const;
 
-	CRect Draw(SubPicDesc& spd, CRect& clipRect, byte* pAlphaMask, int xsub, int ysub, const DWORD* switchpts, bool fBody, bool fBorder) const;
-	void FillSolidRect(SubPicDesc& spd, int x, int y, int nWidth, int nHeight, DWORD lColor) const;
+	CRect Draw(SubPicDesc& spd, CRect& clipRect, byte* const pAlphaMask, const int xsub, const int ysub, const DWORD* const switchpts, const bool fBody, const bool fBorder) const;
+	void FillSolidRect(SubPicDesc& spd, const int x, const int y, const int nWidth, const int nHeight, const DWORD lColor) const;
 };

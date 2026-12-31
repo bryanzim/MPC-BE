@@ -20,6 +20,9 @@
 
 #pragma once
 
+#include <cstdint>
+
+
 #include "SampleFormat.h"
 #include "DSUtil/SimpleBuffer.h"
 
@@ -28,46 +31,46 @@ struct SwrContext;
 class CMixer
 {
 private:
-	SwrContext* m_pSWRCxt      = nullptr;
-	double* m_matrix_dbl       = nullptr;
-	double  m_center_level     = 1.0;
-	double  m_surround_level   = 1.0;
-	bool    m_normalize_matrix = false;
-	bool    m_dummy_channels   = false;
-	bool    m_ActualContext    = false;
+	SwrContext* m_pSWRCxt{ nullptr };
+	double* m_matrix_dbl{ nullptr };
+	double  m_center_level{ 1.0 };
+	double  m_surround_level{ 1.0 };
+	bool    m_normalize_matrix{ false };
+	bool    m_dummy_channels{ false };
+	bool    m_ActualContext{ false };
 
-	SampleFormat m_in_sf     = SAMPLE_FMT_NONE;
-	SampleFormat m_out_sf    = SAMPLE_FMT_NONE;
-	uint64_t m_in_layout     = 0;
-	uint32_t m_out_layout    = 0;
-	int     m_in_channels    = 0;
-	int     m_out_channels   = 0;
-	int     m_in_samplerate  = 0;
-	int     m_out_samplerate = 0;
+	SampleFormat m_in_sf{ SAMPLE_FMT_NONE };
+	SampleFormat m_out_sf{ SAMPLE_FMT_NONE };
+	std::uint64_t m_in_layout{ 0U };
+	std::uint32_t m_out_layout{ 0U };
+	int     m_in_channels{ 0 };
+	int     m_out_channels{ 0 };
+	int     m_in_samplerate{ 0 };
+	int     m_out_samplerate{ 0 };
 
 	enum AVSampleFormat m_in_avsf;
 	enum AVSampleFormat m_out_avsf;
 
-	CSimpleBuffer<int32_t> m_Buffer1;
-	CSimpleBuffer<int32_t> m_Buffer2;
+	CSimpleBuffer<std::int32_t> m_Buffer1;
+	CSimpleBuffer<std::int32_t> m_Buffer2;
 
 public:
-	CMixer();
+	explicit CMixer();
 	~CMixer();
 
 private:
-	bool Init();
+	[[nodiscard]] bool Init();
 
 public:
-	void SetOptions(double center_level, double suround_level, bool normalize_matrix, bool dummy_channels);
-	void UpdateInput (SampleFormat  in_sf, uint64_t in_layout, int  in_samplerate = 48000);
-	void UpdateOutput(SampleFormat out_sf, uint32_t out_layout, int out_samplerate = 48000);
+	void SetOptions(const double center_level, const double suround_level, const bool normalize_matrix, const bool dummy_channels);
+	void UpdateInput(const SampleFormat in_sf, const std::uint64_t in_layout, const int in_samplerate = 48000);
+	void UpdateOutput(const SampleFormat out_sf, const std::uint32_t out_layout, const int out_samplerate = 48000);
 
-	int  Mixing(BYTE* pOutput, int out_samples, const BYTE* pInput, int in_samples);
-	int  Mixing2(BYTE* pOutput, int out_samples, const BYTE** const ppInputs, int in_samples);
+	[[nodiscard]] int Mixing(BYTE* const pOutput, const int out_samples, const BYTE* const pInput, const int in_samples);
+	[[nodiscard]] int Mixing2(BYTE* const pOutput, const int out_samples, const BYTE** const ppInputs, const int in_samples);
 
-	int     Receive(BYTE* pOutput, int out_samples); // needed when using resampling
-	int64_t GetDelay();                              // needed when using resampling
-	int     CalcOutSamples(int in_samples);          // needed when using resampling
-	void    FlushBuffers();                          // needed when using resampling
+	[[nodiscard]] int Receive(BYTE* const pOutput, const int out_samples); // needed when using resampling
+	[[nodiscard]] std::int64_t GetDelay() const;                       // needed when using resampling
+	[[nodiscard]] int CalcOutSamples(const int in_samples);          // needed when using resampling
+	void FlushBuffers();                          // needed when using resampling
 };

@@ -26,39 +26,39 @@
 class CWavDestOutputPin : public CTransformOutputPin
 {
 public:
-	CWavDestOutputPin(CTransformFilter* pFilter, HRESULT* phr);
+	CWavDestOutputPin(CTransformFilter* const pFilter, HRESULT* const phr);
 
-	STDMETHODIMP EnumMediaTypes(IEnumMediaTypes** ppEnum);
-	HRESULT CheckMediaType(const CMediaType* pmt);
+	[[nodiscard]] STDMETHODIMP EnumMediaTypes(IEnumMediaTypes** const ppEnum);
+	[[nodiscard]] HRESULT CheckMediaType(const CMediaType* const pmt);
 };
 
 class __declspec(uuid("8685214E-4D32-4058-BE04-D01104F00B0C"))
 	CWavDestFilter : public CTransformFilter
 {
-	ULONG m_cbWavData = 0;
-	ULONG m_cbHeader = 0;
+	ULONG m_cbWavData{ 0U };
+	ULONG m_cbHeader{ 0U };
 
 public:
-	CWavDestFilter(LPUNKNOWN pUnk, HRESULT* pHr);
+	CWavDestFilter(const LPUNKNOWN pUnk, HRESULT* const pHr);
 	~CWavDestFilter();
 
 	DECLARE_IUNKNOWN;
 
-	HRESULT Transform(IMediaSample* pIn, IMediaSample* pOut);
-	HRESULT Receive(IMediaSample* pSample);
+	[[nodiscard]] HRESULT Transform(IMediaSample* const pIn, IMediaSample* const pOut);
+	[[nodiscard]] HRESULT Receive(IMediaSample* const pSample);
 
-	HRESULT CheckInputType(const CMediaType* mtIn);
-	HRESULT CheckTransform(const CMediaType* mtIn, const CMediaType* mtOut);
-	HRESULT GetMediaType(int iPosition, CMediaType* pMediaType);
+	[[nodiscard]] HRESULT CheckInputType(const CMediaType* const mtIn);
+	[[nodiscard]] HRESULT CheckTransform(const CMediaType* const mtIn, const CMediaType* const mtOut);
+	[[nodiscard]] HRESULT GetMediaType(const int iPosition, CMediaType* const pMediaType);
 
-	HRESULT DecideBufferSize(IMemAllocator* pAlloc, ALLOCATOR_PROPERTIES* pProperties);
+	[[nodiscard]] HRESULT DecideBufferSize(IMemAllocator* const pAlloc, ALLOCATOR_PROPERTIES* const pProperties);
 
-	HRESULT StartStreaming();
-	HRESULT StopStreaming();
+	[[nodiscard]] HRESULT StartStreaming();
+	[[nodiscard]] HRESULT StopStreaming();
 
 private:
 
-	HRESULT Copy(IMediaSample* pSource, IMediaSample* pDest) const;
-	HRESULT Transform(IMediaSample* pMediaSample);
-	HRESULT Transform(AM_MEDIA_TYPE* pType, const signed char ContrastLevel) const;
+	[[nodiscard]] HRESULT Copy(IMediaSample* const pSource, IMediaSample* const pDest) const;
+	[[nodiscard]] HRESULT Transform(IMediaSample* const pMediaSample);
+	[[nodiscard]] HRESULT Transform(AM_MEDIA_TYPE* const pType, const signed char ContrastLevel) const;
 };

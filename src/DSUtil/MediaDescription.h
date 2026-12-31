@@ -20,8 +20,9 @@
 
 #pragma once
 
-static const WCHAR* MPEG2_Profile[] =
-{
+#include <array>
+
+static const std::array<const WCHAR*, 8U> MPEG2_Profile{
 	L"4:2:2",
 	L"High Profile",
 	L"Spatially Scalable Profile",
@@ -32,8 +33,7 @@ static const WCHAR* MPEG2_Profile[] =
 	L"7",
 };
 
-static const WCHAR* MPEG2_Level[] =
-{
+static const std::array<const WCHAR*, 16U> MPEG2_Level{
 	L"0",
 	L"1",
 	L"Main Level",
@@ -54,16 +54,14 @@ static const WCHAR* MPEG2_Level[] =
 
 //
 template <typename T>
-static T* GetFormatHelper(const CMediaType* _pFormat)
-{
+[[nodiscard]] static T* GetFormatHelper(const CMediaType* const _pFormat){
 	ASSERT(_pFormat->cbFormat >= sizeof(T));
 	return reinterpret_cast <T*>(_pFormat->pbFormat);
 }
 
-static int GetHighestBitSet32(unsigned long _Value)
-{
+[[nodiscard]] static int GetHighestBitSet32(const unsigned long _Value) {
 	unsigned long Ret;
-	unsigned char bNonZero = _BitScanReverse(&Ret, _Value);
+	const unsigned char bNonZero{ static_cast<unsigned char>(_BitScanReverse(&Ret, _Value)) };
 	if (bNonZero) {
 		return Ret;
 	} else {
@@ -71,8 +69,7 @@ static int GetHighestBitSet32(unsigned long _Value)
 	}
 }
 
-static CString FormatBitrate(const DWORD _Bitrate)
-{
+[[nodiscard]] static CString FormatBitrate(const DWORD _Bitrate) {
 	CString Temp;
 	if (_Bitrate > 20000000) { // More than 2 mbit
 		Temp.Format(L"%u mbit/s", _Bitrate / 1000000);
@@ -83,8 +80,7 @@ static CString FormatBitrate(const DWORD _Bitrate)
 	return Temp;
 }
 
-static CString FormatString(const wchar_t *pszFormat, ...)
-{
+[[nodiscard]] static CString FormatString(const wchar_t * const pszFormat, ...){
 	CString Temp;
 	ATLASSERT(AtlIsValidString(pszFormat));
 
@@ -96,5 +92,5 @@ static CString FormatString(const wchar_t *pszFormat, ...)
 	return Temp;
 }
 
-CString GetMediaTypeDesc(std::vector<CMediaType>& mts, LPCWSTR pName, CBaseFilter* pFilter);
-CString GetMediaTypeDesc(const CMediaType* pmt, LPCWSTR pName);
+[[nodiscard]] CString GetMediaTypeDesc(const std::vector<CMediaType>& mts, const LPCWSTR pName, CBaseFilter* const pFilter);
+[[nodiscard]] CString GetMediaTypeDesc(const CMediaType* const pmt, const LPCWSTR pName);

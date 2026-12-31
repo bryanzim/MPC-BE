@@ -20,6 +20,9 @@
 
 #pragma once
 
+#include <array>
+
+
 #include <bdatypes.h>
 #include <bdamedia.h>
 #include <bdaiface.h>
@@ -29,59 +32,57 @@
 class CDVBStream
 {
 public :
-	CDVBStream() :
-		m_ulMappedPID(0) {
+	explicit CDVBStream() :
+		m_ulMappedPID{0} {
 	}
 
-	CDVBStream(LPCWSTR strName, const AM_MEDIA_TYPE* pmt, bool bFindExisting = false, MEDIA_SAMPLE_CONTENT nMsc = MEDIA_ELEMENTARY_STREAM) :
-		m_Name(strName),
-		m_bFindExisting(bFindExisting),
-		m_pmt(pmt),
-		m_nMsc(nMsc),
-		m_ulMappedPID(0)
+	CDVBStream(const LPCWSTR strName, const AM_MEDIA_TYPE* const pmt, const bool bFindExisting = false, const MEDIA_SAMPLE_CONTENT nMsc = MEDIA_ELEMENTARY_STREAM) :
+		m_Name{strName},
+		m_bFindExisting{bFindExisting},
+		m_pmt{pmt},
+		m_nMsc{nMsc},
+		m_ulMappedPID{0}
 	{}
 
-	LPCWSTR GetName() { /*const*/
+	[[nodiscard]] LPCWSTR GetName() const {
 		return m_Name;
 	};
-	const AM_MEDIA_TYPE* GetMediaType() { /*const*/
+	[[nodiscard]] constexpr const AM_MEDIA_TYPE* GetMediaType() const noexcept {
 		return m_pmt;
 	};
-	bool GetFindExisting() const {
-		return m_bFindExisting;
-	};
-	IBaseFilter* GetFilter() {
+	[[nodiscard]] constexpr bool GetFindExisting() const noexcept { return m_bFindExisting; };
+	[[nodiscard]] IBaseFilter* GetFilter() const noexcept {
 		return m_pFilter;
 	};
 
-	void SetPin(IPin* pPin) {
+	void SetPin(IPin* const pPin){
 		CComPtr<IPin> pPinOut;
 		PIN_INFO      PinInfo;
 
 		m_pMap = pPin;
 		if (m_pMap &&
-				SUCCEEDED (pPin->ConnectedTo (&pPinOut)) &&
-				SUCCEEDED (pPinOut->QueryPinInfo (&PinInfo))) {
+				(SUCCEEDED (pPin->ConnectedTo (&pPinOut))) &&
+				(SUCCEEDED (pPinOut->QueryPinInfo (&PinInfo)))) {
 			m_pFilter.Attach (PinInfo.pFilter);
 		}
 	}
 
-	HRESULT Map (ULONG ulPID) {
+	[[nodiscard]] HRESULT Map(const ULONG ulPID) {
+	ULONG pid{ ulPID };
 		CheckPointer (m_pMap, E_UNEXPECTED);
 		ClearMaps();
-		m_ulMappedPID = ulPID;
-		return m_pMap->MapPID (1, &ulPID, m_nMsc);
+		m_ulMappedPID = pid;
+		return m_pMap->MapPID (1, &pid, m_nMsc);
 	}
 
-	HRESULT Unmap (ULONG ulPID) {
+	[[nodiscard]] HRESULT Unmap(const ULONG ulPID) {
+	ULONG pid{ ulPID };
 		CheckPointer (m_pMap, E_UNEXPECTED);
 		m_ulMappedPID = 0;
-		return m_pMap->UnmapPID (1, &ulPID);
+		return m_pMap->UnmapPID (1, &pid);
 	}
 
-	ULONG GetMappedPID() const {
-		return m_ulMappedPID;
-	}
+	[[nodiscard]] constexpr ULONG GetMappedPID() const noexcept { return m_ulMappedPID; }
 
 private :
 	CComQIPtr<IMPEG2PIDMap>	m_pMap;
@@ -97,12 +98,12 @@ private :
 		CComPtr<IEnumPIDMap>	pEnumMap;
 
 		if (SUCCEEDED(hr = m_pMap->EnumPIDMap(&pEnumMap))) {
-			PID_MAP maps[8];
-			ULONG	nbPids = 0;
+			std::array<PID_MAP, 8U> maps{};
+			ULONG nbPids{ 0U };
 
-			if (pEnumMap->Next(std::size(maps), maps, &nbPids)==S_OK) {
-				for (ULONG i=0; i<nbPids; i++) {
-					ULONG	pid = maps[i].ulPID;
+			if (pEnumMap->Next(std::size(maps), maps.data(), &nbPids)==S_OK) {
+				for (ULONG i{ 0U }; i<nbPids; ++i) {
+					ULONG pid{ static_cast<ULONG>(maps[i].ulPID) };
 
 					m_pMap->UnmapPID(1, &pid);
 				}
@@ -114,30 +115,30 @@ private :
 class CFGManagerBDA : public CFGManagerPlayer, IBDATuner, IAMStreamSelect
 {
 public:
-	CFGManagerBDA(LPCWSTR pName, LPUNKNOWN pUnk, HWND hWnd);
+	CFGManagerBDA(const LPCWSTR pName, const LPUNKNOWN pUnk, const HWND hWnd);
 	~CFGManagerBDA();
 
 	// IGraphBuilder
-	STDMETHODIMP RenderFile(LPCWSTR lpcwstrFile, LPCWSTR lpcwstrPlayList);
+	[[nodiscard]] STDMETHODIMP RenderFile(const LPCWSTR lpcwstrFile, const LPCWSTR lpcwstrPlayList);
 
 	// IFilterGraph
-	STDMETHODIMP ConnectDirect(IPin* pPinOut, IPin* pPinIn, const AM_MEDIA_TYPE* pmt);
+	[[nodiscard]] STDMETHODIMP ConnectDirect(IPin* const pPinOut, IPin* const pPinIn, const AM_MEDIA_TYPE* const pmt);
 
 	// IBDATuner
-	STDMETHODIMP SetChannel	(int nChannelPrefNumber);
-	STDMETHODIMP SetAudio	(int nAudioIndex);
-	STDMETHODIMP SetFrequency(ULONG freq);
-	STDMETHODIMP Scan(ULONG ulFrequency, HWND hWnd);
-	STDMETHODIMP GetStats (BOOLEAN& bPresent, BOOLEAN& bLocked, LONG& lStrength, LONG& lQuality);
+	[[nodiscard]] STDMETHODIMP SetChannel(const int nChannelPrefNumber);
+	[[nodiscard]] STDMETHODIMP SetAudio(const int nAudioIndex);
+	[[nodiscard]] STDMETHODIMP SetFrequency(const ULONG freq);
+	[[nodiscard]] STDMETHODIMP Scan(const ULONG ulFrequency, const HWND hWnd);
+	[[nodiscard]] STDMETHODIMP GetStats(BOOLEAN& bPresent, BOOLEAN& bLocked, LONG& lStrength, LONG& lQuality);
 
 	// IAMStreamSelect
-	STDMETHODIMP Count(DWORD* pcStreams);
-	STDMETHODIMP Enable(long lIndex, DWORD dwFlags);
-	STDMETHODIMP Info(long lIndex, AM_MEDIA_TYPE** ppmt, DWORD* pdwFlags, LCID* plcid, DWORD* pdwGroup, WCHAR** ppszName, IUnknown** ppObject, IUnknown** ppUnk);
+	[[nodiscard]] STDMETHODIMP Count(DWORD* const pcStreams);
+	[[nodiscard]] STDMETHODIMP Enable(const long lIndex, const DWORD dwFlags);
+	[[nodiscard]] STDMETHODIMP Info(const long lIndex, AM_MEDIA_TYPE** const ppmt, DWORD* const pdwFlags, LCID* const plcid, DWORD* const pdwGroup, WCHAR** const ppszName, IUnknown** const ppObject, IUnknown** const ppUnk);
 
 	DECLARE_IUNKNOWN;
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
-	STDMETHODIMP UpdatePSI(PresentFollowing &NowNext);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
+	[[nodiscard]] STDMETHODIMP UpdatePSI(PresentFollowing &NowNext);
 
 private :
 
@@ -152,18 +153,18 @@ private :
 	bool									m_fHideWindow;
 	CComPtr<IPin>							m_pPin_h264;
 
-	HRESULT			CreateKSFilter(IBaseFilter** ppBF, CLSID KSCategory, CStringW& DisplayName);
-	HRESULT			ConnectFilters(IBaseFilter* pOutFiter, IBaseFilter* pInFilter);
-	HRESULT			CreateMicrosoftDemux(IBaseFilter* pReceiver, CComPtr<IBaseFilter>& pMpeg2Demux);
-	HRESULT			SetChannelInternal(CDVBChannel* pChannel);
-	HRESULT			SwitchStream(DVB_STREAM_TYPE& nOldType, DVB_STREAM_TYPE nNewType);
-	HRESULT			ChangeState(FILTER_STATE nRequested);
-	FILTER_STATE	GetState();
+	[[nodiscard]] HRESULT CreateKSFilter(IBaseFilter** const ppBF, const CLSID KSCategory, const CStringW& DisplayName);
+	[[nodiscard]] HRESULT ConnectFilters(IBaseFilter* const pOutFiter, IBaseFilter* const pInFilter);
+	HRESULT			CreateMicrosoftDemux(IBaseFilter* const pReceiver, CComPtr<IBaseFilter>& pMpeg2Demux);
+	[[nodiscard]] HRESULT SetChannelInternal(CDVBChannel* const pChannel);
+	[[nodiscard]] HRESULT SwitchStream(DVB_STREAM_TYPE& nOldType, const DVB_STREAM_TYPE nNewType);
+	[[nodiscard]] HRESULT ChangeState(const FILTER_STATE nRequested);
+	[[nodiscard]] FILTER_STATE GetState();
 
 	template <class ITF>
 	HRESULT SearchIBDATopology(const CComPtr<IBaseFilter> & pTuner, CComPtr<ITF> & pItf) {
 		CComPtr<IUnknown>	pUnk;
-		HRESULT				hr = SearchIBDATopology(pTuner, __uuidof(ITF), pUnk);
+		HRESULT hr{ static_cast<HRESULT>(SearchIBDATopology(pTuner, __uuidof(ITF), pUnk)) };
 
 		if (SUCCEEDED(hr)) {
 			hr = pUnk.QueryInterface(&pItf);
@@ -173,9 +174,9 @@ private :
 
 	HRESULT		SearchIBDATopology(const CComPtr<IBaseFilter>& pTuner, REFIID iid, CComPtr<IUnknown>& pUnk);
 
-	void Sleep(unsigned int mseconds) {
-		clock_t goal = mseconds + clock();
-		while (goal > clock()) {
+	void Sleep(const unsigned int mseconds) {
+		const clock_t goal{ static_cast<clock_t>(mseconds + std::clock()) };
+		while (goal > std::clock()) {
 			;
 		}
 	}

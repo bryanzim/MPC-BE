@@ -39,29 +39,29 @@ private:
 		COL_COUNT
 	};
 
-	WORD m_selectedID = 0;
-	UINT_PTR m_nFilterTimerID = 0;
+	WORD m_selectedID{ 0U };
+	UINT_PTR m_nFilterTimerID{ 0 };
 
 	void FillList();
 	void FilterList();
 
 public:
-	CAddCommandDlg(CWnd* pParent = nullptr);
+	explicit CAddCommandDlg(CWnd* const pParent = nullptr);
 	virtual ~CAddCommandDlg();
 
 	enum { IDD = IDD_ADDCOMMAND_DLG };
 
-	WORD GetSelectedCommandID() { return m_selectedID; }
+	[[nodiscard]] constexpr WORD GetSelectedCommandID() const noexcept { return m_selectedID; }
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL OnInitDialog();
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL OnInitDialog();
 
 	DECLARE_MESSAGE_MAP()
 
 public:
-	afx_msg void OnTimer(UINT_PTR nIDEvent);
+	afx_msg void OnTimer(const UINT_PTR nIDEvent);
 	afx_msg void OnChangeFilterEdit();
-	afx_msg void OnItemchangedList(NMHDR* pNMHDR, LRESULT* pResult);
+	afx_msg void OnItemchangedList(NMHDR* const pNMHDR, LRESULT* const pResult);
 	afx_msg void OnBnClickedOk();
 };

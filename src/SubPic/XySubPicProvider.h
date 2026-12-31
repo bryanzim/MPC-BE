@@ -27,8 +27,8 @@
 interface __declspec(uuid("63679E0A-93AB-4656-AF40-589E4E985991"))
 IXyCompatProvider :
 public IUnknown {
-	STDMETHOD(RequestFrame)(REFERENCE_TIME start, REFERENCE_TIME stop, DWORD timeout) PURE;
-	STDMETHOD(DeliverFrame)(REFERENCE_TIME start, REFERENCE_TIME stop, LPVOID context, ISubRenderFrame * subtitleFrame) PURE;
+	STDMETHOD(RequestFrame)(const REFERENCE_TIME start, const REFERENCE_TIME stop, const DWORD timeout) PURE;
+	STDMETHOD(DeliverFrame)(const REFERENCE_TIME start, const REFERENCE_TIME stop, const LPVOID context, ISubRenderFrame * subtitleFrame) PURE;
 	STDMETHOD(GetID)(ULONGLONG * id) PURE;
 };
 
@@ -46,33 +46,33 @@ class CXySubPicProvider
 
 	HANDLE m_hEvtDelivered;
 public:
-	CXySubPicProvider(ISubRenderProvider* provider);
+	explicit CXySubPicProvider(ISubRenderProvider* const provider);
 	virtual ~CXySubPicProvider();
 
 	DECLARE_IUNKNOWN;
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
 	// IXyCompatProvider
 
-	STDMETHODIMP DeliverFrame(REFERENCE_TIME start, REFERENCE_TIME stop, LPVOID context, ISubRenderFrame* subtitleFrame);
-	STDMETHODIMP RequestFrame(REFERENCE_TIME start, REFERENCE_TIME stop, DWORD timeout);
-	STDMETHODIMP GetID(ULONGLONG* id);
+	[[nodiscard]] STDMETHODIMP DeliverFrame(const REFERENCE_TIME start, const REFERENCE_TIME stop, const LPVOID context, ISubRenderFrame* const subtitleFrame);
+	[[nodiscard]] STDMETHODIMP RequestFrame(const REFERENCE_TIME start, const REFERENCE_TIME stop, const DWORD timeout);
+	[[nodiscard]] STDMETHODIMP GetID(ULONGLONG* const id);
 
 	// ISubPicProvider
 
-	STDMETHODIMP Lock();
-	STDMETHODIMP Unlock();
+	[[nodiscard]] STDMETHODIMP Lock();
+	[[nodiscard]] STDMETHODIMP Unlock();
 
-	STDMETHODIMP_(POSITION) GetStartPosition(REFERENCE_TIME rt, double fps, bool CleanOld = false) { return NULL; }
-	STDMETHODIMP_(POSITION) GetNext(POSITION pos) { return NULL; }
+	STDMETHODIMP_(POSITION) GetStartPosition([[maybe_unused]] const REFERENCE_TIME rt, [[maybe_unused]] const double fps, [[maybe_unused]] const bool CleanOld = false) { return nullptr; }
+	STDMETHODIMP_(POSITION) GetNext([[maybe_unused]] const POSITION pos) { return nullptr; }
 
-	STDMETHODIMP_(REFERENCE_TIME) GetStart(POSITION pos, double fps) { return 0; }
-	STDMETHODIMP_(REFERENCE_TIME) GetStop(POSITION pos, double fps) { return 0; }
+	STDMETHODIMP_(REFERENCE_TIME) GetStart([[maybe_unused]] const POSITION pos, [[maybe_unused]] const double fps) { return 0; }
+	STDMETHODIMP_(REFERENCE_TIME) GetStop([[maybe_unused]] const POSITION pos, [[maybe_unused]] const double fps) { return 0; }
 
-	STDMETHODIMP_(bool) IsAnimated(POSITION pos) { return true; }
+	STDMETHODIMP_(bool) IsAnimated([[maybe_unused]] const POSITION pos) { return true; }
 
-	STDMETHODIMP Render(SubPicDesc& spd, REFERENCE_TIME rt, double fps, RECT& bbox);
-	STDMETHODIMP GetTextureSize(POSITION pos, SIZE& MaxTextureSize, SIZE& VirtualSize, POINT& VirtualTopLeft);
+	[[nodiscard]] STDMETHODIMP Render(SubPicDesc& spd, const REFERENCE_TIME rt, const double fps, RECT& bbox);
+	[[nodiscard]] STDMETHODIMP GetTextureSize(const POSITION pos, SIZE& MaxTextureSize, SIZE& VirtualSize, POINT& VirtualTopLeft);
 
 	STDMETHODIMP_(SUBTITLE_TYPE) GetType() { return ST_XYSUBPIC; };
 };

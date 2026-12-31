@@ -30,21 +30,21 @@ class CLineNumberStatic : public CStatic
 {
 // Construction/destruction
 public:
-	CLineNumberStatic();
+	explicit CLineNumberStatic();
 	virtual ~CLineNumberStatic();
 
 // Operations
 public:
-	void SetFgColor( COLORREF col, BOOL redraw );
-	void SetBgColor( COLORREF col, BOOL redraw );
-	void SetTopAndBottom( int topline, int bottomline );
-	void SetTopMargin( int topmargin );
-	void SetLineNumberFormat( CString format );
+	void SetFgColor( const COLORREF col, const BOOL redraw );
+	void SetBgColor( const COLORREF col, const BOOL redraw );
+	void SetTopAndBottom( const int topline, const int bottomline );
+	void SetTopMargin( const int topmargin );
+	void SetLineNumberFormat( const CString format );
 
 protected:
-	afx_msg BOOL OnEraseBkgnd(CDC* pDC);
+	[[nodiscard]] afx_msg BOOL OnEraseBkgnd(CDC* const pDC);
 	afx_msg void OnPaint();
-	afx_msg void OnLButtonDown( UINT nFlags, CPoint point );
+	afx_msg void OnLButtonDown(const UINT nFlags, const CPoint point);
 	DECLARE_MESSAGE_MAP()
 
 private:
@@ -64,44 +64,43 @@ class CLineNumberEdit : public CEdit
 {
 // Construction/destruction
 public:
-	CLineNumberEdit();
+	explicit CLineNumberEdit();
 	virtual ~CLineNumberEdit();
 
 // Operations
 public:
-	void SetMarginForegroundColor( COLORREF col, BOOL redraw = TRUE, BOOL bEnabled = TRUE );
-	void SetMarginBackgroundColor( COLORREF col, BOOL redraw = TRUE, BOOL bEnabled = TRUE );
-	void SetLineNumberFormat( CString format );
-	void SetLineNumberRange( UINT nMin, UINT nMax = 0 );
-	void UseSystemColours( BOOL bUseEnabled = TRUE, BOOL bUseDisabled = TRUE );
+	void SetMarginForegroundColor( const COLORREF col, const BOOL redraw = TRUE, const BOOL bEnabled = TRUE );
+	void SetMarginBackgroundColor( const COLORREF col, const BOOL redraw = TRUE, const BOOL bEnabled = TRUE );
+	void SetLineNumberFormat( const CString format );
+	void SetLineNumberRange( const UINT nMin, const UINT nMax = 0U );
+	void UseSystemColours( const BOOL bUseEnabled = TRUE, const BOOL bUseDisabled = TRUE );
 
-	int GetLineHeight()
-	{
+	[[nodiscard]] constexpr int GetLineHeight() const noexcept {
 		return m_zero.cy;
 	}
 
 protected:
 	virtual void PreSubclassWindow();
 
-	virtual afx_msg void OnEnable( BOOL bEnable );
+	virtual afx_msg void OnEnable(const BOOL bEnable);
 	virtual afx_msg void OnSysColorChange();
 	virtual afx_msg void OnChange();
-	virtual afx_msg void OnVScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar);
+	virtual afx_msg void OnVScroll(const UINT nSBCode, const UINT nPos, CScrollBar* const pScrollBar);
 	virtual afx_msg void OnVscroll();
-	virtual afx_msg void OnSize(UINT nType, int cx, int cy);
-	virtual afx_msg LRESULT OnSetFont(WPARAM wParam, LPARAM lParam); // Maps to WM_SETFONT
-	virtual afx_msg LRESULT OnSetText(WPARAM wParam, LPARAM lParam); // Maps to WM_SETTEXT
-	virtual afx_msg LRESULT OnLineScroll(WPARAM wParam, LPARAM lParam); // Maps to EM_LINESCROLL
-	virtual afx_msg LRESULT OnSelectLine(WPARAM wParam, LPARAM lParam);
+	virtual afx_msg void OnSize(const UINT nType, const int cx, const int cy);
+	virtual afx_msg LRESULT OnSetFont(const WPARAM wParam, const LPARAM lParam); // Maps to WM_SETFONT
+	virtual afx_msg LRESULT OnSetText(const WPARAM wParam, const LPARAM lParam); // Maps to WM_SETTEXT
+	virtual afx_msg LRESULT OnLineScroll(const WPARAM wParam, const LPARAM lParam); // Maps to EM_LINESCROLL
+	virtual afx_msg LRESULT OnSelectLine(const WPARAM wParam, const LPARAM lParam);
 	DECLARE_MESSAGE_MAP()
 
 private:
 	void Prepare();
-	int CalcLineNumberWidth();
+	[[nodiscard]] int CalcLineNumberWidth();
 	void UpdateTopAndBottom();
 
 	// Method to set window colour only
-	void SetWindowColour( BOOL bEnable = TRUE );
+	void SetWindowColour( const BOOL bEnable = TRUE );
 
 // Attributes
 	BOOL				m_bUseEnabledSystemColours;

@@ -31,7 +31,7 @@ class CPPageFileInfoClip : public CPropertyPage
 	DECLARE_DYNAMIC(CPPageFileInfoClip)
 
 private:
-	HICON   m_hIcon = nullptr;
+	HICON   m_hIcon{ nullptr };
 
 	CStatic  m_icon;
 	CStringW m_fn;
@@ -46,18 +46,18 @@ private:
 	CEdit    m_desc;
 
 public:
-	CPPageFileInfoClip(const CStringW& fn, IFilterGraph* pFG);
+	CPPageFileInfoClip(const CStringW& fn, IFilterGraph* const pFG);
 	virtual ~CPPageFileInfoClip();
 
 	enum { IDD = IDD_FILEPROPCLIP };
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL OnInitDialog();
-	virtual BOOL PreTranslateMessage(MSG* pMsg);
-	virtual BOOL OnSetActive();
-	virtual LRESULT OnSetPageFocus(WPARAM wParam, LPARAM lParam);
-	afx_msg void OnSize(UINT nType, int cx, int cy);
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL OnInitDialog();
+	[[nodiscard]] virtual BOOL PreTranslateMessage(MSG* const pMsg);
+	[[nodiscard]] virtual BOOL OnSetActive();
+	[[nodiscard]] virtual LRESULT OnSetPageFocus(const WPARAM wParam, const LPARAM lParam);
+	afx_msg void OnSize(const UINT nType, const int cx, const int cy);
 
 	DECLARE_MESSAGE_MAP()
 

@@ -21,7 +21,7 @@
 
 #pragma once
 
-#include <ExtLib/ui/ResizableLib/ResizableDialog.h>
+#include <ExtLib/compat/ResizableLib/ResizableDialog.h>
 
 
 // CPPageBase dialog
@@ -35,26 +35,26 @@ protected:
 	void CreateToolTip();
 
 	// dark theme: apply the dark visual style to child controls once, on first activation
-	bool m_bDarkThemeApplied = false;
+	bool m_bDarkThemeApplied{ false };
 
 public:
-	CPPageBase(UINT nIDTemplate, UINT nIDCaption = 0);
+	explicit CPPageBase(const UINT nIDTemplate, const UINT nIDCaption = 0U);
 	virtual ~CPPageBase();
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL PreTranslateMessage(MSG* pMsg);
-	virtual BOOL OnInitDialog();
-	virtual BOOL OnSetActive();
-	virtual BOOL OnApply();
-	virtual BOOL OnNotify(WPARAM wParam, LPARAM lParam, LRESULT* pResult);
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL PreTranslateMessage(MSG* const pMsg);
+	[[nodiscard]] virtual BOOL OnInitDialog();
+	[[nodiscard]] virtual BOOL OnSetActive();
+	[[nodiscard]] virtual BOOL OnApply();
+	[[nodiscard]] virtual BOOL OnNotify(const WPARAM wParam, const LPARAM lParam, LRESULT* const pResult);
 
-	int ScaleY(int y);
+	[[nodiscard]] int ScaleY(const int y);
 
 	DECLARE_MESSAGE_MAP()
 
 public:
 	afx_msg void OnDestroy();
-	afx_msg HBRUSH OnCtlColor(CDC* pDC, CWnd* pWnd, UINT nCtlColor);
-	afx_msg BOOL OnEraseBkgnd(CDC* pDC);
+	afx_msg HBRUSH OnCtlColor(CDC* const pDC, CWnd* const pWnd, const UINT nCtlColor);
+	afx_msg BOOL OnEraseBkgnd(CDC* const pDC);
 };

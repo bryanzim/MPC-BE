@@ -36,10 +36,10 @@ class CWebServerSocket : public CAsyncSocket
 	CWebServer* m_pWebServer;
 
 protected:
-	void OnAccept(int nErrorCode);
+	void OnAccept(const int nErrorCode);
 
 public:
-	CWebServerSocket(CWebServer* pWebServer, int port = 13579);
+	explicit CWebServerSocket(CWebServer* const pWebServer, const int port = 13579);
 	virtual ~CWebServerSocket();
 };
 
@@ -52,32 +52,32 @@ class CWebServer
 	CMainFrame* m_pMainFrame;
 	int m_nPort;
 
-	DWORD ThreadProc();
-	static DWORD WINAPI StaticThreadProc(LPVOID lpParam);
+	[[nodiscard]] DWORD ThreadProc();
+	static DWORD WINAPI StaticThreadProc(const LPVOID lpParam);
 	DWORD m_ThreadId;
 	HANDLE m_hThread;
 
 	std::list<std::unique_ptr<CWebClientSocket>> m_clients;
 
-	typedef bool (CWebClientSocket::*RequestHandler)(CStringA& hdr, CStringA& body, CStringA& mime);
+	using RequestHandler = bool (CWebClientSocket::*)(CStringA& hdr, CStringA& body, CStringA& mime);
 	static const std::map<CString, CWebServer::RequestHandler> m_internalpages;
 	static const std::map<CString, UINT> m_downloads;
 	static std::map<CStringA, CStringA> m_mimes;
 	CStringW m_webroot;
 
 	std::map<CString, CString> m_cgi;
-	bool CallCGI(CWebClientSocket* pClient, CStringA& hdr, CStringA& body, CStringA& mime);
+	[[nodiscard]] bool CallCGI(CWebClientSocket* const pClient, CStringA& hdr, CStringA& body, const CStringA& mime);
 
 public:
-	CWebServer(CMainFrame* pMainFrame, int nPort = 13579);
+	explicit CWebServer(CMainFrame* const pMainFrame, const int nPort = 13579);
 	~CWebServer();
 
-	static void Deploy(CString dir);
+	static void Deploy(const CString dir);
 
-	bool ToLocalPath(CString& path, CString& redir);
-	bool LoadPage(UINT resid, CStringA& str, CString path = L"");
+	[[nodiscard]] bool ToLocalPath(CString& path, CString& redir);
+	[[nodiscard]] bool LoadPage(const UINT resid, CStringA& str, const CString& path = L"");
 
-	void OnAccept(CWebServerSocket* pServer);
-	void OnClose(CWebClientSocket* pClient);
-	void OnRequest(CWebClientSocket* pClient, CStringA& reshdr, CStringA& resbody);
+	void OnAccept(CWebServerSocket* const pServer);
+	void OnClose(CWebClientSocket* const pClient);
+	void OnRequest(CWebClientSocket* const pClient, CStringA& reshdr, CStringA& resbody);
 };

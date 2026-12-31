@@ -1,4 +1,4 @@
-/*
+﻿/*
  * (C) 2003-2006 Gabest
  * (C) 2006-2026 see Authors.txt
  *
@@ -20,6 +20,9 @@
  */
 
 #include "stdafx.h"
+#include <cstring>
+#include <cstddef>
+
 #include "DSUtil.h"
 #include "DSMPropertyBag.h"
 
@@ -29,8 +32,7 @@
 
 // IPropertyBag
 
-STDMETHODIMP IDSMPropertyBagImpl::Read(LPCOLESTR pszPropName, VARIANT* pVar, IErrorLog* pErrorLog)
-{
+[[nodiscard]] STDMETHODIMP IDSMPropertyBagImpl::Read(const LPCOLESTR pszPropName, VARIANT* const pVar, [[maybe_unused]] IErrorLog* const pErrorLog){
 	CheckPointer(pVar, E_POINTER);
 	if (pVar->vt != VT_EMPTY) {
 		return E_INVALIDARG;
@@ -38,7 +40,7 @@ STDMETHODIMP IDSMPropertyBagImpl::Read(LPCOLESTR pszPropName, VARIANT* pVar, IEr
 
 	std::lock_guard lock(m_mutex);
 
-	auto it = m_properties.find(pszPropName);
+	const auto it{ m_properties.find(pszPropName) };
 	if (it == m_properties.end()) {
 		return E_FAIL;
 	}
@@ -46,23 +48,21 @@ STDMETHODIMP IDSMPropertyBagImpl::Read(LPCOLESTR pszPropName, VARIANT* pVar, IEr
 	return S_OK;
 }
 
-STDMETHODIMP IDSMPropertyBagImpl::Write(LPCOLESTR pszPropName, VARIANT* pVar)
-{
+[[nodiscard]] STDMETHODIMP IDSMPropertyBagImpl::Write(const LPCOLESTR pszPropName, VARIANT* const pVar){
 	return SetProperty(pszPropName, pVar);
 }
 
 // IPropertyBag2
 
-STDMETHODIMP IDSMPropertyBagImpl::Read(ULONG cProperties, PROPBAG2* pPropBag, IErrorLog* pErrLog, VARIANT* pvarValue, HRESULT* phrError)
-{
+[[nodiscard]] STDMETHODIMP IDSMPropertyBagImpl::Read(const ULONG cProperties, PROPBAG2* const pPropBag, [[maybe_unused]] IErrorLog* const pErrLog, VARIANT* const pvarValue, HRESULT* const phrError){
 	CheckPointer(pPropBag, E_POINTER);
 	CheckPointer(pvarValue, E_POINTER);
 	CheckPointer(phrError, E_POINTER);
 
 	std::lock_guard lock(m_mutex);
 
-	for (ULONG i = 0; i < cProperties; i++) {
-		auto it = m_properties.find(pPropBag[i].pstrName);
+	for (ULONG i{ 0U }; i < cProperties; ++i) {
+		const auto it{ m_properties.find(pPropBag[i].pstrName) };
 
 		if (it != m_properties.end() ) {
 			CComVariant(it->second).Detach(pvarValue);
@@ -74,66 +74,61 @@ STDMETHODIMP IDSMPropertyBagImpl::Read(ULONG cProperties, PROPBAG2* pPropBag, IE
 	return S_OK;
 }
 
-STDMETHODIMP IDSMPropertyBagImpl::Write(ULONG cProperties, PROPBAG2* pPropBag, VARIANT* pvarValue)
-{
+[[nodiscard]] STDMETHODIMP IDSMPropertyBagImpl::Write(const ULONG cProperties, PROPBAG2* const pPropBag, VARIANT* const pvarValue){
 	CheckPointer(pPropBag, E_POINTER);
 	CheckPointer(pvarValue, E_POINTER);
-	for (ULONG i = 0; i < cProperties; i++) {
+	for (ULONG i{ 0U }; i < cProperties; ++i) {
 		SetProperty(pPropBag[i].pstrName, &pvarValue[i]);
 	}
 	return S_OK;
 }
 
-STDMETHODIMP IDSMPropertyBagImpl::CountProperties(ULONG* pcProperties)
-{
+[[nodiscard]] STDMETHODIMP IDSMPropertyBagImpl::CountProperties(ULONG* const pcProperties){
 	CheckPointer(pcProperties, E_POINTER);
 
 	std::lock_guard lock(m_mutex);
 
-	*pcProperties = (ULONG)m_properties.size();
+	*pcProperties = static_cast<ULONG>(m_properties.size());
 	return S_OK;
 }
 
-STDMETHODIMP IDSMPropertyBagImpl::GetPropertyInfo(ULONG iProperty, ULONG cProperties, PROPBAG2* pPropBag, ULONG* pcProperties)
-{
+[[nodiscard]] STDMETHODIMP IDSMPropertyBagImpl::GetPropertyInfo(ULONG iProperty, const ULONG cProperties, PROPBAG2* const pPropBag, ULONG* const pcProperties){
 	CheckPointer(pPropBag, E_POINTER);
 	CheckPointer(pcProperties, E_POINTER);
 
 	std::lock_guard lock(m_mutex);
 
-	if (iProperty + cProperties > (ULONG)m_properties.size()) {
+	if (iProperty + cProperties > static_cast<ULONG>(m_properties.size())) {
 		return E_FAIL;
 	}
 
-	auto it = m_properties.cbegin();
+	auto it{ m_properties.cbegin() };
 	std::advance(it, iProperty);
 
-	for (ULONG i = 0; i < cProperties; i++, iProperty++, (*pcProperties)++) {
-		auto& key = it->first;
-		pPropBag[i].pstrName = (BSTR)CoTaskMemAlloc((key.length()+1)*sizeof(WCHAR));
+	for (ULONG i{ 0U }; i < cProperties; ++i, ++iProperty, ++(*pcProperties)) {
+		auto& key{ it->first };
+		pPropBag[i].pstrName = static_cast<BSTR>(::CoTaskMemAlloc((key.length()+1)*sizeof(WCHAR)));
 		if (!pPropBag[i].pstrName) {
 			return E_FAIL;
 		}
-		wcscpy_s(pPropBag[i].pstrName, key.length()+1, key.c_str());
+		::wcscpy_s(pPropBag[i].pstrName, key.length()+1, key.c_str());
 	}
 	return S_OK;
 }
 
-STDMETHODIMP IDSMPropertyBagImpl::LoadObject(LPCOLESTR pstrName, DWORD dwHint, IUnknown* pUnkObject, IErrorLog* pErrLog)
-{
+[[nodiscard]] STDMETHODIMP IDSMPropertyBagImpl::LoadObject([[maybe_unused]] const LPCOLESTR pstrName, [[maybe_unused]] const DWORD dwHint, [[maybe_unused]] IUnknown* const pUnkObject, [[maybe_unused]] IErrorLog* const pErrLog) {
 	return E_NOTIMPL;
 }
 
 // IDSMProperyBag
 
-HRESULT IDSMPropertyBagImpl::SetProperty(LPCWSTR key, LPCWSTR value)
-{
+[[nodiscard]] HRESULT IDSMPropertyBagImpl::SetProperty(const LPCWSTR key, const LPCWSTR value) {
 	CheckPointer(key, E_POINTER);
 	CheckPointer(value, E_POINTER);
 
 	std::lock_guard lock(m_mutex);
 
-	auto it = m_properties.find(key);
+	const auto it{ m_properties.find(key) };
 	if (it != m_properties.end()) {
 		it->second = value;
 	} else {
@@ -143,8 +138,7 @@ HRESULT IDSMPropertyBagImpl::SetProperty(LPCWSTR key, LPCWSTR value)
 	return S_OK;
 }
 
-HRESULT IDSMPropertyBagImpl::SetProperty(LPCWSTR key, VARIANT* var)
-{
+[[nodiscard]] HRESULT IDSMPropertyBagImpl::SetProperty(const LPCWSTR key, VARIANT* const var){
 	CheckPointer(key, E_POINTER);
 	CheckPointer(var, E_POINTER);
 	if ((var->vt & (VT_BSTR | VT_BYREF)) != VT_BSTR) {
@@ -153,14 +147,13 @@ HRESULT IDSMPropertyBagImpl::SetProperty(LPCWSTR key, VARIANT* var)
 	return SetProperty(key, var->bstrVal);
 }
 
-HRESULT IDSMPropertyBagImpl::GetProperty(LPCWSTR key, BSTR* value)
-{
+[[nodiscard]] HRESULT IDSMPropertyBagImpl::GetProperty(const LPCWSTR key, BSTR* const value){
 	CheckPointer(key, E_POINTER);
 	CheckPointer(value, E_POINTER);
 
 	std::lock_guard lock(m_mutex);
 
-	auto it = m_properties.find(key);
+	const auto it{ m_properties.find(key) };
 	if (it == m_properties.end()) {
 		return E_FAIL;
 	}
@@ -168,16 +161,14 @@ HRESULT IDSMPropertyBagImpl::GetProperty(LPCWSTR key, BSTR* value)
 	return S_OK;
 }
 
-HRESULT IDSMPropertyBagImpl::DelAllProperties()
-{
+[[nodiscard]] HRESULT IDSMPropertyBagImpl::DelAllProperties() {
 	std::lock_guard lock(m_mutex);
 
 	m_properties.clear();
 	return S_OK;
 }
 
-HRESULT IDSMPropertyBagImpl::DelProperty(LPCWSTR key)
-{
+[[nodiscard]] HRESULT IDSMPropertyBagImpl::DelProperty(const LPCWSTR key) {
 	std::lock_guard lock(m_mutex);
 
 	return m_properties.erase(key) ? S_OK : S_FALSE;
@@ -189,14 +180,14 @@ HRESULT IDSMPropertyBagImpl::DelProperty(LPCWSTR key)
 
 // global access to all resources
 CCritSec CDSMResource::m_csResources;
-std::map<uintptr_t, CDSMResource*> CDSMResource::m_resources;
+std::map<std::uintptr_t, CDSMResource*> CDSMResource::m_resources;
 
 CDSMResource::CDSMResource()
-	: mime(L"application/octet-stream")
-	, tag(0)
+	: mime{L"application/octet-stream"}
+	, tag{0}
 {
 	CAutoLock cAutoLock(&m_csResources);
-	m_resources[reinterpret_cast<uintptr_t>(this)] = this;
+	m_resources[reinterpret_cast<std::uintptr_t>(this)] = this;
 }
 
 CDSMResource::CDSMResource(const CDSMResource& r)
@@ -204,10 +195,10 @@ CDSMResource::CDSMResource(const CDSMResource& r)
 	*this = r;
 
 	CAutoLock cAutoLock(&m_csResources);
-	m_resources[reinterpret_cast<uintptr_t>(this)] = this;
+	m_resources[reinterpret_cast<std::uintptr_t>(this)] = this;
 }
 
-CDSMResource::CDSMResource(LPCWSTR name, LPCWSTR desc, LPCWSTR mime, BYTE* pData, int len, DWORD_PTR tag)
+CDSMResource::CDSMResource(const LPCWSTR name, const LPCWSTR desc, const LPCWSTR mime, BYTE* const pData, const int len, const DWORD_PTR tag)
 {
 	this->name = name;
 	this->desc = desc;
@@ -216,13 +207,13 @@ CDSMResource::CDSMResource(LPCWSTR name, LPCWSTR desc, LPCWSTR mime, BYTE* pData
 	this->tag = tag;
 
 	CAutoLock cAutoLock(&m_csResources);
-	m_resources[reinterpret_cast<uintptr_t>(this)] = this;
+	m_resources[reinterpret_cast<std::uintptr_t>(this)] = this;
 }
 
 CDSMResource::~CDSMResource()
 {
 	CAutoLock cAutoLock(&m_csResources);
-	m_resources.erase(reinterpret_cast<uintptr_t>(this));
+	m_resources.erase(reinterpret_cast<std::uintptr_t>(this));
 }
 
 CDSMResource& CDSMResource::operator = (const CDSMResource& r)
@@ -247,11 +238,10 @@ IDSMResourceBagImpl::IDSMResourceBagImpl() = default;
 
 STDMETHODIMP_(DWORD) IDSMResourceBagImpl::ResGetCount()
 {
-	return (DWORD)m_resources.size();
+	return static_cast<DWORD>(m_resources.size());
 }
 
-STDMETHODIMP IDSMResourceBagImpl::ResGet(DWORD iIndex, BSTR* ppName, BSTR* ppDesc, BSTR* ppMime, BYTE** ppData, DWORD* pDataLen, DWORD_PTR* pTag)
-{
+[[nodiscard]] STDMETHODIMP IDSMResourceBagImpl::ResGet(const DWORD iIndex, BSTR* const ppName, BSTR* const ppDesc, BSTR* const ppMime, BYTE** const ppData, DWORD* const pDataLen, DWORD_PTR* const pTag){
 	if (ppData) {
 		CheckPointer(pDataLen, E_POINTER);
 	}
@@ -260,7 +250,7 @@ STDMETHODIMP IDSMResourceBagImpl::ResGet(DWORD iIndex, BSTR* ppName, BSTR* ppDes
 		return E_INVALIDARG;
 	}
 
-	CDSMResource& r = m_resources[iIndex];
+	CDSMResource& r{ m_resources[iIndex] };
 
 	if (ppName) {
 		*ppName = r.name.AllocSysString();
@@ -272,8 +262,8 @@ STDMETHODIMP IDSMResourceBagImpl::ResGet(DWORD iIndex, BSTR* ppName, BSTR* ppDes
 		*ppMime = r.mime.AllocSysString();
 	}
 	if (ppData) {
-		*pDataLen = (DWORD)r.data.size();
-		memcpy(*ppData = (BYTE*)CoTaskMemAlloc(*pDataLen), r.data.data(), *pDataLen);
+		*pDataLen = static_cast<DWORD>(r.data.size());
+		std::memcpy(*ppData = reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(::CoTaskMemAlloc(*pDataLen)))), r.data.data(), *pDataLen);
 	}
 	if (pTag) {
 		*pTag = r.tag;
@@ -282,13 +272,12 @@ STDMETHODIMP IDSMResourceBagImpl::ResGet(DWORD iIndex, BSTR* ppName, BSTR* ppDes
 	return S_OK;
 }
 
-STDMETHODIMP IDSMResourceBagImpl::ResSet(DWORD iIndex, LPCWSTR pName, LPCWSTR pDesc, LPCWSTR pMime, BYTE* pData, DWORD len, DWORD_PTR tag)
-{
+[[nodiscard]] STDMETHODIMP IDSMResourceBagImpl::ResSet(const DWORD iIndex, const LPCWSTR pName, const LPCWSTR pDesc, const LPCWSTR pMime, BYTE* const pData, const DWORD len, const DWORD_PTR tag){
 	if (iIndex >= m_resources.size()) {
 		return E_INVALIDARG;
 	}
 
-	CDSMResource& r = m_resources[iIndex];
+	CDSMResource& r{ m_resources[iIndex] };
 
 	if (pName) {
 		r.name = pName;
@@ -309,15 +298,13 @@ STDMETHODIMP IDSMResourceBagImpl::ResSet(DWORD iIndex, LPCWSTR pName, LPCWSTR pD
 	return S_OK;
 }
 
-STDMETHODIMP IDSMResourceBagImpl::ResAppend(LPCWSTR pName, LPCWSTR pDesc, LPCWSTR pMime, BYTE* pData, DWORD len, DWORD_PTR tag)
-{
+[[nodiscard]] STDMETHODIMP IDSMResourceBagImpl::ResAppend(const LPCWSTR pName, const LPCWSTR pDesc, const LPCWSTR pMime, BYTE* const pData, const DWORD len, const DWORD_PTR tag){
 	m_resources.emplace_back(CDSMResource());
 
-	return ResSet((DWORD)m_resources.size() - 1, pName, pDesc, pMime, pData, len, tag);
+	return ResSet(static_cast<DWORD>(m_resources.size()) - 1, pName, pDesc, pMime, pData, len, tag);
 }
 
-STDMETHODIMP IDSMResourceBagImpl::ResRemoveAt(DWORD iIndex)
-{
+[[nodiscard]] STDMETHODIMP IDSMResourceBagImpl::ResRemoveAt(const DWORD iIndex) {
 	if (iIndex >= m_resources.size()) {
 		return E_INVALIDARG;
 	}
@@ -327,13 +314,12 @@ STDMETHODIMP IDSMResourceBagImpl::ResRemoveAt(DWORD iIndex)
 	return S_OK;
 }
 
-STDMETHODIMP IDSMResourceBagImpl::ResRemoveAll(DWORD_PTR tag)
-{
+[[nodiscard]] STDMETHODIMP IDSMResourceBagImpl::ResRemoveAll(const DWORD_PTR tag) {
 	if (tag) {
-		for (ptrdiff_t i = m_resources.size() - 1; i >= 0; i--)
-			if (m_resources[i].tag == tag) {
+		for (std::ptrdiff_t i{ static_cast<std::ptrdiff_t>(m_resources.size() - 1) }; i >= 0; --i)
+			{ if (m_resources[i].tag == tag) {
 				m_resources.erase(m_resources.begin() + i);
-			}
+			} }
 	} else {
 		m_resources.clear();
 	}
@@ -347,13 +333,13 @@ STDMETHODIMP IDSMResourceBagImpl::ResRemoveAll(DWORD_PTR tag)
 
 CDSMChapter::CDSMChapter()
 {
-	order = counter++;
+	order = ++counter;
 	rt = 0;
 }
 
-CDSMChapter::CDSMChapter(REFERENCE_TIME rt, LPCWSTR name)
+CDSMChapter::CDSMChapter(const REFERENCE_TIME rt, const LPCWSTR name)
 {
-	order = counter++;
+	order = ++counter;
 	this->rt = rt;
 	this->name = name;
 }
@@ -370,10 +356,9 @@ CDSMChapter::CDSMChapter(REFERENCE_TIME rt, LPCWSTR name)
 
 int CDSMChapter::counter = 0;
 
-int CDSMChapter::Compare(const void* a, const void* b)
-{
-	const CDSMChapter* ca = static_cast<const CDSMChapter*>(a);
-	const CDSMChapter* cb = static_cast<const CDSMChapter*>(b);
+[[nodiscard]] int CDSMChapter::Compare(const void* const a, const void* const b){
+	const CDSMChapter* const ca{ static_cast<const CDSMChapter*>(a) };
+	const CDSMChapter* const cb{ static_cast<const CDSMChapter*>(b) };
 
 	if (ca->rt > cb->rt) {
 		return 1;
@@ -397,16 +382,15 @@ IDSMChapterBagImpl::IDSMChapterBagImpl()
 
 STDMETHODIMP_(DWORD) IDSMChapterBagImpl::ChapGetCount()
 {
-	return (DWORD)m_chapters.size();
+	return static_cast<DWORD>(m_chapters.size());
 }
 
-STDMETHODIMP IDSMChapterBagImpl::ChapGet(DWORD iIndex, REFERENCE_TIME* prt, BSTR* ppName)
-{
+[[nodiscard]] STDMETHODIMP IDSMChapterBagImpl::ChapGet(const DWORD iIndex, REFERENCE_TIME* const prt, BSTR* const ppName){
 	if (iIndex >= m_chapters.size()) {
 		return E_INVALIDARG;
 	}
 
-	CDSMChapter& c = m_chapters[iIndex];
+	CDSMChapter& c{ m_chapters[iIndex] };
 
 	if (prt) {
 		*prt = c.rt;
@@ -418,13 +402,12 @@ STDMETHODIMP IDSMChapterBagImpl::ChapGet(DWORD iIndex, REFERENCE_TIME* prt, BSTR
 	return S_OK;
 }
 
-STDMETHODIMP IDSMChapterBagImpl::ChapSet(DWORD iIndex, REFERENCE_TIME rt, LPCWSTR pName)
-{
+[[nodiscard]] STDMETHODIMP IDSMChapterBagImpl::ChapSet(const DWORD iIndex, const REFERENCE_TIME rt, const LPCWSTR pName) {
 	if (iIndex >= m_chapters.size()) {
 		return E_INVALIDARG;
 	}
 
-	CDSMChapter& c = m_chapters[iIndex];
+	CDSMChapter& c{ m_chapters[iIndex] };
 
 	c.rt = rt;
 	if (pName) {
@@ -436,15 +419,13 @@ STDMETHODIMP IDSMChapterBagImpl::ChapSet(DWORD iIndex, REFERENCE_TIME rt, LPCWST
 	return S_OK;
 }
 
-STDMETHODIMP IDSMChapterBagImpl::ChapAppend(REFERENCE_TIME rt, LPCWSTR pName)
-{
+[[nodiscard]] STDMETHODIMP IDSMChapterBagImpl::ChapAppend(const REFERENCE_TIME rt, const LPCWSTR pName) {
 	m_chapters.emplace_back(CDSMChapter());
 
-	return ChapSet((DWORD)m_chapters.size() - 1, rt, pName);
+	return ChapSet(static_cast<DWORD>(m_chapters.size()) - 1, rt, pName);
 }
 
-STDMETHODIMP IDSMChapterBagImpl::ChapRemoveAt(DWORD iIndex)
-{
+[[nodiscard]] STDMETHODIMP IDSMChapterBagImpl::ChapRemoveAt(const DWORD iIndex) {
 	if (iIndex >= m_chapters.size()) {
 		return E_INVALIDARG;
 	}
@@ -454,8 +435,7 @@ STDMETHODIMP IDSMChapterBagImpl::ChapRemoveAt(DWORD iIndex)
 	return S_OK;
 }
 
-STDMETHODIMP IDSMChapterBagImpl::ChapRemoveAll()
-{
+[[nodiscard]] STDMETHODIMP IDSMChapterBagImpl::ChapRemoveAll() {
 	m_chapters.clear();
 
 	m_fSorted = false;
@@ -463,13 +443,13 @@ STDMETHODIMP IDSMChapterBagImpl::ChapRemoveAll()
 	return S_OK;
 }
 
-STDMETHODIMP_(long) IDSMChapterBagImpl::ChapLookup(REFERENCE_TIME* prt, BSTR* ppName)
+STDMETHODIMP_(long) IDSMChapterBagImpl::ChapLookup(REFERENCE_TIME* const prt, BSTR* const ppName)
 {
 	CheckPointer(prt, -1);
 
 	ChapSort();
 
-	int i = range_bsearch(m_chapters, *prt);
+	const int i{ static_cast<int>(range_bsearch(m_chapters, *prt)) };
 	if (i < 0) {
 		return -1;
 	}
@@ -482,13 +462,12 @@ STDMETHODIMP_(long) IDSMChapterBagImpl::ChapLookup(REFERENCE_TIME* prt, BSTR* pp
 	return i;
 }
 
-STDMETHODIMP IDSMChapterBagImpl::ChapSort()
-{
+[[nodiscard]] STDMETHODIMP IDSMChapterBagImpl::ChapSort() {
 	if (m_fSorted) {
 		return S_FALSE;
 	}
 
-	qsort(m_chapters.data(), m_chapters.size(), sizeof(CDSMChapter), CDSMChapter::Compare); // std::sort corrupts the value "order"
+	std::qsort(m_chapters.data(), m_chapters.size(), sizeof(CDSMChapter), CDSMChapter::Compare); // std::sort corrupts the value "order"
 
 	m_fSorted = true;
 	return S_OK;
@@ -498,13 +477,12 @@ STDMETHODIMP IDSMChapterBagImpl::ChapSort()
 // CDSMChapterBag
 //
 
-CDSMChapterBag::CDSMChapterBag(LPUNKNOWN pUnk, HRESULT* phr)
-	: CUnknown(L"CDSMChapterBag", nullptr)
+CDSMChapterBag::CDSMChapterBag([[maybe_unused]] const LPUNKNOWN pUnk, [[maybe_unused]] HRESULT* const phr)
+	: CUnknown{L"CDSMChapterBag", nullptr}
 {
 }
 
-STDMETHODIMP CDSMChapterBag::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CDSMChapterBag::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	CheckPointer(ppv, E_POINTER);
 
 	return

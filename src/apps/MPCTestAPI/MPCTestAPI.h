@@ -25,13 +25,13 @@
 class CRegisterCopyDataApp : public CWinApp
 {
 public:
-	CRegisterCopyDataApp();
+	explicit CRegisterCopyDataApp();
 
 	// Overrides
 	// ClassWizard generated virtual function overrides
 	//{{AFX_VIRTUAL(CRegisterCopyDataApp)
 public:
-	virtual BOOL InitInstance();
+	[[nodiscard]] virtual BOOL InitInstance();
 	//}}AFX_VIRTUAL
 
 	// Implementation

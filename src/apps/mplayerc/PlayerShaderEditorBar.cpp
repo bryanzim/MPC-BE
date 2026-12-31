@@ -35,8 +35,7 @@ CPlayerShaderEditorBar::~CPlayerShaderEditorBar()
 {
 }
 
-BOOL CPlayerShaderEditorBar::Create(CWnd* pParentWnd, UINT defDockBarID)
-{
+[[nodiscard]] BOOL CPlayerShaderEditorBar::Create(CWnd* const pParentWnd, const UINT defDockBarID){
 	if (!__super::Create(ResStr(IDS_SHADER_EDITOR), pParentWnd, ID_VIEW_SHADEREDITOR, defDockBarID, L"ShaderEditor")) {
 		return FALSE;
 	}
@@ -54,15 +53,13 @@ BOOL CPlayerShaderEditorBar::Create(CWnd* pParentWnd, UINT defDockBarID)
 	return TRUE;
 }
 
-void CPlayerShaderEditorBar::ReloadTranslatableResources()
-{
+void CPlayerShaderEditorBar::ReloadTranslatableResources() {
 	SetWindowText(ResStr(IDS_SHADER_EDITOR));
 }
 
-BOOL CPlayerShaderEditorBar::PreTranslateMessage(MSG* pMsg)
-{
-	if (IsWindow(pMsg->hwnd) && IsVisible() && pMsg->message >= WM_KEYFIRST && pMsg->message <= WM_KEYLAST) {
-		if (pMsg->message == WM_KEYDOWN && pMsg->wParam == VK_ESCAPE) {
+[[nodiscard]] BOOL CPlayerShaderEditorBar::PreTranslateMessage(MSG* const pMsg){
+	if ((IsWindow(pMsg->hwnd)) && IsVisible() && (pMsg->message >= WM_KEYFIRST) && (pMsg->message <= WM_KEYLAST)) {
+		if ((pMsg->message == WM_KEYDOWN) && (pMsg->wParam == VK_ESCAPE)) {
 			AfxGetMainFrame()->ShowControlBarInternal(this, FALSE);
 			return TRUE;
 		}
@@ -82,8 +79,7 @@ END_MESSAGE_MAP()
 
 // CPlayerShaderEditorBar message handlers
 
-void CPlayerShaderEditorBar::OnSize(UINT nType, int cx, int cy)
-{
+void CPlayerShaderEditorBar::OnSize(const UINT nType, const int cx, const int cy) {
 	__super::OnSize(nType, cx, cy);
 
 	if (::IsWindow(m_dlg.m_hWnd)) {
@@ -93,8 +89,7 @@ void CPlayerShaderEditorBar::OnSize(UINT nType, int cx, int cy)
 	}
 }
 
-void CPlayerShaderEditorBar::OnNcLButtonUp(UINT nHitTest, CPoint point)
-{
+void CPlayerShaderEditorBar::OnNcLButtonUp(const UINT nHitTest, const CPoint point) {
 	__super::OnNcLButtonUp(nHitTest, point);
 
 	if (nHitTest == HTCLOSE) {

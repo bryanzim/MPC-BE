@@ -20,6 +20,8 @@
 
 #pragma once
 
+#include <array>
+
 #define DXVA2VP 1
 #define DXVAHDVP 1
 
@@ -70,7 +72,7 @@ namespace DSObjects
 		: public CAllocatorPresenterImpl
 	{
 	protected:
-		static const int MAX_VIDEO_SURFACES = RS_EVRBUFFERS_MAX;
+		static const int MAX_VIDEO_SURFACES { RS_EVRBUFFERS_MAX };
 
 		// Variables initialized/managed by the allocator-presenter!
 		CComPtr<IDirect3D9Ex>		m_pD3D9Ex;
@@ -79,93 +81,93 @@ namespace DSObjects
 
 		ExtraRendererSettings m_ExtraSets;
 
-		bool m_bDeviceResetRequested = false;
-		bool m_bPendingResetDevice   = false;
-		bool m_bNeedResetDevice      = false;
+		bool m_bDeviceResetRequested{ false };
+		bool m_bPendingResetDevice{ false };
+		bool m_bNeedResetDevice{ false };
 
-		D3DFORMAT					m_BackbufferFmt = D3DFMT_X8R8G8B8;
-		D3DFORMAT					m_DisplayFmt    = D3DFMT_X8R8G8B8;
+		D3DFORMAT				 m_BackbufferFmt{ D3DFMT_X8R8G8B8 };
+		D3DFORMAT				 m_DisplayFmt{ D3DFMT_X8R8G8B8 };
 		CSize						m_ScreenSize;
-		unsigned					m_nSurfaces    = 4; // Total number of DX Surfaces
-		UINT32						m_iCurSurface  = 0; // Surface currently displayed
-		DWORD						m_D3D9VendorId = 0;
-		bool						m_bFP16Support = true; // don't disable hardware features before initializing a renderer
+		unsigned				 m_nSurfaces{ 4U }; // Total number of DX Surfaces
+		UINT32					 m_iCurSurface{ 0U }; // Surface currently displayed
+		DWORD					 m_D3D9VendorId{ 0U };
+		bool					 m_bFP16Support{ true }; // don't disable hardware features before initializing a renderer
 
 		// Variables initialized/managed by this class but can be accessed by the allocator-presenter
-		D3DFORMAT					m_VideoBufferFmt = D3DFMT_X8R8G8B8;
-		D3DFORMAT					m_SurfaceFmt     = D3DFMT_X8R8G8B8;
+		D3DFORMAT				 m_VideoBufferFmt{ D3DFMT_X8R8G8B8 };
+		D3DFORMAT				 m_SurfaceFmt{ D3DFMT_X8R8G8B8 };
 
-		CComPtr<IDirect3DTexture9>	m_pVideoTextures[MAX_VIDEO_SURFACES];
-		CComPtr<IDirect3DSurface9>	m_pVideoSurfaces[MAX_VIDEO_SURFACES];
+		std::array<CComPtr<IDirect3DTexture9>, MAX_VIDEO_SURFACES> m_pVideoTextures;
+		std::array<CComPtr<IDirect3DSurface9>, MAX_VIDEO_SURFACES> m_pVideoSurfaces;
 
-		bool						m_bColorManagement = false;
-		bool						m_bDither          = false;
-		DXVA2_ExtendedFormat		m_inputExtFormat = {};
+		bool					 m_bColorManagement{ false };
+		bool					 m_bDither{ false };
+		DXVA2_ExtendedFormat m_inputExtFormat{};
 		CString						m_strMixerOutputFmt;
-		const wchar_t*				m_wsResizer    = nullptr;
-		const wchar_t*				m_wsResizer2   = nullptr;
-		const wchar_t*				m_wsCorrection = nullptr;
+		const wchar_t* m_wsResizer{ nullptr };
+		const wchar_t* m_wsResizer2{ nullptr };
+		const wchar_t* m_wsCorrection{ nullptr };
 		CString						m_strFinalPass;
 
-		HMODULE m_hDxva2Lib = nullptr;
+		HMODULE m_hDxva2Lib{ nullptr };
 
-		CDX9RenderingEngine(HWND hWnd, HRESULT& hr, CString *_pError);
+		CDX9RenderingEngine(const HWND hWnd, HRESULT& hr, CString * const _pError);
 		~CDX9RenderingEngine();
 
 		void InitRenderingEngine();
 		void CleanupRenderingEngine();
 
-		HRESULT CreateVideoSurfaces();
+		[[nodiscard]] HRESULT CreateVideoSurfaces();
 		void FreeVideoSurfaces();
 		void FreeScreenTextures();
 
-		HRESULT RenderVideo(IDirect3DSurface9* pRenderTarget, const CRect& srcRect, const CRect& destRect);
-		HRESULT Stereo3DTransform(IDirect3DSurface9* pRenderTarget, const CRect& destRect);
+		[[nodiscard]] HRESULT RenderVideo(IDirect3DSurface9* const pRenderTarget, const CRect& srcRect, const CRect& destRect);
+		[[nodiscard]] HRESULT Stereo3DTransform(IDirect3DSurface9* const pRenderTarget, const CRect& destRect);
 
-		HRESULT DrawRect(const D3DCOLOR _Color, const CRect &_Rect);
-		HRESULT AlphaBlt(RECT* pSrc, RECT* pDst, IDirect3DTexture9* pTexture);
+		[[nodiscard]] HRESULT DrawRect(const D3DCOLOR _Color, const CRect &_Rect);
+		[[nodiscard]] HRESULT AlphaBlt(RECT* const pSrc, RECT* const pDst, IDirect3DTexture9* const pTexture);
 
-		HRESULT ClearCustomPixelShaders(int target);
-		HRESULT AddCustomPixelShader(int target, LPCSTR sourceCode, LPCSTR profile);
+		[[nodiscard]] HRESULT ClearCustomPixelShaders(const int target);
+		[[nodiscard]] HRESULT AddCustomPixelShader(const int target, const LPCSTR sourceCode, const LPCSTR profile);
 
-		HRESULT InitCorrectionPass(const AM_MEDIA_TYPE& mt);
+		[[nodiscard]] HRESULT InitCorrectionPass(const AM_MEDIA_TYPE& mt);
 
-		D3DCAPS9					m_Caps = {};
+		D3DCAPS9 m_Caps{};
 
 #if DXVA2VP
 		CComPtr<IDirectXVideoProcessorService> m_pDXVA2_VPService;
 		CComPtr<IDirectXVideoProcessor> m_pDXVA2_VP;
 
-		DXVA2_VideoDesc          m_VideoDesc = {};
-		DXVA2_VideoProcessorCaps m_VPCaps    = {};
+		DXVA2_VideoDesc m_VideoDesc{};
+		DXVA2_VideoProcessorCaps m_VPCaps{};
 
-		DXVA2_Fixed32 m_ProcAmpValues[4] = {};
-		DXVA2_Fixed32 m_NFilterValues[6] = {};
-		DXVA2_Fixed32 m_DFilterValues[6] = {};
+		std::array<DXVA2_Fixed32, 4U> m_ProcAmpValues{};
+		std::array<DXVA2_Fixed32, 6U> m_NFilterValues{};
+		std::array<DXVA2_Fixed32, 6U> m_DFilterValues{};
 #endif
 #if DXVAHDVP
 		CComPtr<IDXVAHD_Device>         m_pDXVAHD_Device;
 		CComPtr<IDXVAHD_VideoProcessor> m_pDXVAHD_VP;
 #endif
 
-		CComPtr<IDirect3DTexture9>	m_pFrameTextures[2];
+		std::array<CComPtr<IDirect3DTexture9>, 2U> m_pFrameTextures;
 		CComPtr<IDirect3DTexture9>	m_pRotateTexture;
 		CComPtr<IDirect3DTexture9>	m_pResizeTexture;
-		CComPtr<IDirect3DTexture9>	m_pScreenSpaceTextures[2];
-		unsigned					m_iScreenTex = 0;
+		std::array<CComPtr<IDirect3DTexture9>, 2U> m_pScreenSpaceTextures;
+		unsigned				 m_iScreenTex{ 0U };
 
-		int							m_ScreenSpaceTexWidth  = 0;
-		int							m_ScreenSpaceTexHeight = 0;
+		int						 m_ScreenSpaceTexWidth{ 0 };
+		int						 m_ScreenSpaceTexHeight{ 0 };
 
-		int							m_iRotation = 0; // total rotation angle clockwise of frame (0, 90, 180 or 270 deg.)
-		bool						m_bFlip = false; // horizontal flip. for vertical flip use together with a rotation of 180 deg.
+		int						 m_iRotation{ 0 }; // total rotation angle clockwise of frame (0, 90, 180 or 270 deg.)
+		bool					 m_bFlip{ false }; // horizontal flip. for vertical flip use together with a rotation of 180 deg.
 
 		std::unique_ptr<CPixelShaderCompiler> m_pPSC;
 
 		// Settings
-		VideoSystem					m_InputVideoSystem = VIDEO_SYSTEM_UNKNOWN;
-		AmbientLight				m_AmbientLight     = AMBIENT_LIGHT_BRIGHT;
-		ColorRenderingIntent		m_RenderingIntent  = COLOR_RENDERING_INTENT_PERCEPTUAL;
+		VideoSystem				 m_InputVideoSystem{ VIDEO_SYSTEM_UNKNOWN };
+		AmbientLight			 m_AmbientLight{ AMBIENT_LIGHT_BRIGHT };
+		ColorRenderingIntent	 m_RenderingIntent{ COLOR_RENDERING_INTENT_PERCEPTUAL };
 		CStringW					m_ICMProfile;
 
 		// Custom pixel shaders
@@ -173,10 +175,10 @@ namespace DSObjects
 		std::list<CExternalPixelShader>	m_pCustomPixelShaders;
 
 		// Resizers
-		CComPtr<IDirect3DPixelShader9>	m_pResizerPixelShaders[shader_count];
+		std::array<CComPtr<IDirect3DPixelShader9>, shader_count> m_pResizerPixelShaders;
 
 		// Final pass
-		bool							m_bFinalPass = false;
+		bool						 m_bFinalPass{ false };
 		CComPtr<IDirect3DVolumeTexture9> m_pLut3DTexture;
 		CComPtr<IDirect3DTexture9>		m_pDitherTexture;
 		CComPtr<IDirect3DPixelShader9>	m_pFinalPixelShader;
@@ -186,49 +188,49 @@ namespace DSObjects
 		CComPtr<IDirect3DPixelShader9>	m_pConvertToInterlacePixelShader;
 
 #if DXVA2VP
-		BOOL InitializeDXVA2VP(int width, int height);
-		BOOL CreateDXVA2VPDevice(REFGUID guid);
-		HRESULT TextureResizeDXVA2(IDirect3DTexture9* pTexture, const CRect& srcRect, const CRect& destRect);
+		[[nodiscard]] BOOL InitializeDXVA2VP(const int width, const int height);
+		[[nodiscard]] BOOL CreateDXVA2VPDevice(REFGUID guid);
+		[[nodiscard]] HRESULT TextureResizeDXVA2(IDirect3DTexture9* const pTexture, const CRect& srcRect, const CRect& destRect);
 #endif
 #if DXVAHDVP
-		BOOL InitializeDXVAHDVP(int width, int height);
-		HRESULT TextureResizeDXVAHD(IDirect3DTexture9* pTexture, const CRect& srcRect, const CRect& destRect);
+		[[nodiscard]] BOOL InitializeDXVAHDVP(const int width, const int height);
+		[[nodiscard]] HRESULT TextureResizeDXVAHD(IDirect3DTexture9* const pTexture, const CRect& srcRect, const CRect& destRect);
 #endif
 
 		// init processing textures
-		HRESULT InitVideoTextures();
-		HRESULT InitScreenSpaceTextures(unsigned count);
+		[[nodiscard]] HRESULT InitVideoTextures();
+		[[nodiscard]] HRESULT InitScreenSpaceTextures(const unsigned count);
 
 		// Resizers
-		HRESULT InitShaderResizer(int resizer);
-		HRESULT TextureResize(IDirect3DTexture9* pTexture, const CRect& srcRect, const CRect& destRect, D3DTEXTUREFILTERTYPE filter);
-		HRESULT TextureResizeShader(IDirect3DTexture9* pTexture, const CRect& srcRect, const CRect& destRect, int iShader);
-		HRESULT ApplyResize(IDirect3DTexture9* pTexture, const CRect& srcRect, const CRect& destRect, int resizer, int y);
+		[[nodiscard]] HRESULT InitShaderResizer(const int resizer);
+		[[nodiscard]] HRESULT TextureResize(IDirect3DTexture9* const pTexture, const CRect& srcRect, const CRect& destRect, const D3DTEXTUREFILTERTYPE filter);
+		[[nodiscard]] HRESULT TextureResizeShader(IDirect3DTexture9* const pTexture, const CRect& srcRect, const CRect& destRect, const int iShader);
+		[[nodiscard]] HRESULT ApplyResize(IDirect3DTexture9* const pTexture, const CRect& srcRect, const CRect& destRect, const int resizer, const int y);
 	protected:
-		HRESULT Resize(IDirect3DTexture9* pTexture, const CRect& srcRect, const CRect& destRect);
+		[[nodiscard]] HRESULT Resize(IDirect3DTexture9* const pTexture, const CRect& srcRect, const CRect& destRect);
 
 		// Final pass
-		HRESULT InitFinalPass();
+		[[nodiscard]] HRESULT InitFinalPass();
 		void UpdateFinalPassStr();
 		void CleanupFinalPass();
-		HRESULT CreateIccProfileLut(wchar_t* profilePath, float* lut3D);
-		HRESULT FinalPass(IDirect3DTexture9* pTexture);
+		[[nodiscard]] HRESULT CreateIccProfileLut(wchar_t* const profilePath, float* const lut3D);
+		[[nodiscard]] HRESULT FinalPass(IDirect3DTexture9* const pTexture);
 
-		HRESULT TextureCopy(IDirect3DTexture9* pTexture);
-		bool ClipToSurface(IDirect3DSurface9* pSurface, CRect& s, CRect& d);
+		[[nodiscard]] HRESULT TextureCopy(IDirect3DTexture9* const pTexture);
+		[[nodiscard]] bool ClipToSurface(IDirect3DSurface9* const pSurface, CRect& s, CRect& d);
 
 	public:
 		// IAllocatorPresenter
 		STDMETHODIMP_(SIZE) GetVideoSize() override;
 		STDMETHODIMP_(SIZE) GetVideoSizeAR() override;
-		STDMETHODIMP SetRotation(int rotation) override;
+		[[nodiscard]] STDMETHODIMP SetRotation(const int rotation)override;
 		STDMETHODIMP_(int) GetRotation() override;
-		STDMETHODIMP SetFlip(bool flip) override;
+		[[nodiscard]] STDMETHODIMP SetFlip(const bool flip)override;
 		STDMETHODIMP_(bool) GetFlip() override;
 
 		// ISubRenderOptions
-		STDMETHODIMP GetInt(LPCSTR field, int* value) override;
-		STDMETHODIMP GetString(LPCSTR field, LPWSTR* value, int* chars) override;
+		[[nodiscard]] STDMETHODIMP GetInt(const LPCSTR field, int* const value)override;
+		[[nodiscard]] STDMETHODIMP GetString(const LPCSTR field, LPWSTR* const value, int* const chars)override;
 	};
 
 }

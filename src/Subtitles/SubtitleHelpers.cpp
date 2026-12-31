@@ -20,43 +20,45 @@
  */
 
 #include "stdafx.h"
+#include <cstddef>
+
 #include <io.h>
 #include <regex>
 #include "TextFile.h"
 #include "SubtitleHelpers.h"
 #include "DSUtil/Filehandle.h"
 
-static LPCWSTR extListVid = L"(avi)|(mkv)|(mp4)|((m2)?ts)";
+static LPCWSTR extListVid{ L"(avi)|(mkv)|(mp4)|((m2)?ts)" };
 
-LPCWSTR Subtitle::GetSubtitleFileExt(SubType type)
-{
-	return (type >= 0 && size_t(type) < std::size(s_SubFileExts)) ? s_SubFileExts[type] : nullptr;
+[[nodiscard]] LPCWSTR Subtitle::GetSubtitleFileExt(const SubType type) {
+	return ((type >= 0) && (static_cast<std::size_t>(type) < std::size(s_SubFileExts))) ? s_SubFileExts[type] : nullptr;
 }
 
-void Subtitle::GetSubFileNames(CString fn, const std::vector<CString>& paths, std::vector<CString>& ret)
+void Subtitle::GetSubFileNames(const CString fn, const std::vector<CString>& paths, std::vector<CString>& ret)
 {
+	CString fnValue{ fn };
 	ret.clear();
 
-	fn.Replace('\\', '/');
+	fnValue.Replace('\\', '/');
 
-	bool fWeb = false;
+	bool fWeb{ false };
 	{
-		int i = fn.Find(L"http://");
+		const int i{ static_cast<int>(fnValue.Find(L"http://")) };
 		if (i > 0) {
-			fn = L"http" + fn.Mid(i);
+			fnValue = L"http" + fnValue.Mid(i);
 			fWeb = true;
 		}
 	}
 
-	int l  = fn.ReverseFind('/') + 1;
-	int l2 = fn.ReverseFind('.');
+	int l{ static_cast<int>(fnValue.ReverseFind('/') + 1) };
+	int l2{ static_cast<int>(fnValue.ReverseFind('.')) };
 	if (l2 < l) { // no extension, read to the end
-		l2 = fn.GetLength();
+		l2 = fnValue.GetLength();
 	}
 
-	CString orgpath = fn.Left(l);
-	CString title = fn.Mid(l, l2 - l);
-	int titleLength = title.GetLength();
+	const CString orgpath{ fnValue.Left(l) };
+	const CString title{ fnValue.Mid(l, l2 - l) };
+	const int titleLength{ static_cast<int>(title.GetLength()) };
 
 	if (!fWeb) {
 		WIN32_FIND_DATA wfd;
@@ -71,19 +73,19 @@ void Subtitle::GetSubFileNames(CString fn, const std::vector<CString>& paths, st
 		regExpSub.Format(L"(\\..+)?\\.(%s)$", extListSub); // [.suffix].ext
 		regExpVid.Format(L".+\\.(%s)$", extListVid);
 
-		const std::wregex::flag_type reFlags = std::wregex::icase | std::wregex::optimize;
+		const std::wregex::flag_type reFlags{ std::wregex::icase | std::wregex::optimize };
 		std::wregex reSub(regExpSub, reFlags), reVid(regExpVid, reFlags);
 
-		for (size_t k = 0; k < paths.size(); k++) {
-			CString path = paths[k];
+		for (std::size_t k{ 0U }; k < paths.size(); ++k) {
+			CString path{ paths[k] };
 			path.Replace(L'\\', L'/');
 
 			l = path.GetLength();
-			if (l > 0 && path[l - 1] != L'/') {
+			if ((l > 0) && (path[l - 1] != L'/')) {
 				path += L'/';
 			}
 
-			if (path.Find(':') == -1 && path.Find(L"//") != 0) {
+			if ((path.Find(':') == -1) && (path.Find(L"//") != 0)) {
 				path = orgpath + path;
 			}
 
@@ -92,27 +94,27 @@ void Subtitle::GetSubFileNames(CString fn, const std::vector<CString>& paths, st
 
 			std::list<CString> subs, vids;
 
-			HANDLE hFile = FindFirstFileW(path + title + L"*", &wfd);
+			const HANDLE hFile{ ::FindFirstFileW(path + title + L"*", &wfd) };
 			if (hFile != INVALID_HANDLE_VALUE) {
 				do {
-					CString fname = path + wfd.cFileName;
+					const CString fname{ path + wfd.cFileName };
 					if (std::regex_match(&wfd.cFileName[titleLength], reSub)) {
 						subs.push_back(fname);
 					} else if (std::regex_match(&wfd.cFileName[titleLength], reVid)) {
 						// Convert to lower-case and cut the extension for easier matching
 						vids.push_back(fname.Left(fname.ReverseFind('.')).MakeLower());
 					}
-				} while (FindNextFileW(hFile, &wfd));
+				} while (::FindNextFileW(hFile, &wfd));
 
-				FindClose(hFile);
+				::FindClose(hFile);
 			}
 
 			for (const auto& sub : subs) {
-				CString fnlower = sub;
+				CString fnlower{ sub };
 				fnlower.MakeLower();
 
 				// Check if there is an exact match for another video file
-				bool bMatchAnotherVid = false;
+				bool bMatchAnotherVid{ false };
 				for (const auto& vid : vids) {
 					if (fnlower.Find(vid) == 0) {
 						bMatchAnotherVid = true;
@@ -127,28 +129,28 @@ void Subtitle::GetSubFileNames(CString fn, const std::vector<CString>& paths, st
 		}
 
 		// // Load all subs from folder .\Subs\FILENAME_WITHOUT_EXT
-		CString path = orgpath + L"Subs\\" + title + L"\\";
-		HANDLE hFile = FindFirstFileW(path + L"*", &wfd);
+		const CString path{ orgpath + L"Subs\\" + title + L"\\" };
+		const HANDLE hFile{ ::FindFirstFileW(path + L"*", &wfd) };
 		if (hFile != INVALID_HANDLE_VALUE) {
 			do {
 				if (!(wfd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
-					CString fname = path + wfd.cFileName;
-					const CString ext = GetFileExt(wfd.cFileName).Mid(1).MakeLower();
-					const bool validate_ext = std::any_of(std::cbegin(s_SubFileExts), std::cend(s_SubFileExts), [&](LPCWSTR subExt) {
+					const CString fname{ path + wfd.cFileName };
+					const CString ext{ GetFileExt(wfd.cFileName).Mid(1).MakeLower() };
+					const bool validate_ext { std::any_of(std::cbegin(s_SubFileExts), std::cend(s_SubFileExts), [&](LPCWSTR subExt) {
 						return ext == subExt;
-					});
+					})};
 					if (validate_ext) {
 						ret.push_back(fname);
 					}
 				}
-			} while (FindNextFileW(hFile, &wfd));
-			FindClose(hFile);
+			} while (::FindNextFileW(hFile, &wfd));
+			::FindClose(hFile);
 		}
 	} else if (l > 7) {
 		CWebTextFile wtf; // :)
 		if (wtf.Open(orgpath + title + L".wse")) {
 			CString fn2;
-			while (wtf.ReadString(fn2) && fn2.Find(L"://") >= 0) {
+			while (wtf.ReadString(fn2) && (fn2.Find(L"://") >= 0)) {
 				ret.push_back(fn2);
 			}
 		}
@@ -161,34 +163,34 @@ void Subtitle::GetSubFileNames(CString fn, const std::vector<CString>& paths, st
 	});
 }
 
-CString Subtitle::GuessSubtitleName(CString fn, CString videoName)
-{
+[[nodiscard]] CString Subtitle::GuessSubtitleName(const CString fn, const CString videoName) {
+	CString videoNameValue{ videoName };
 	CString name, lang;
-	bool bHearingImpaired = false;
+	bool bHearingImpaired{ false };
 
 	// The filename of the subtitle file
-	int iExtStart = fn.ReverseFind('.');
+	int iExtStart{ static_cast<int>(fn.ReverseFind('.')) };
 	if (iExtStart < 0) {
 		iExtStart = fn.GetLength();
 	}
-	CString subName = fn.Left(iExtStart).Mid(fn.ReverseFind('\\') + 1);
+	CString subName{ fn.Left(iExtStart).Mid(fn.ReverseFind('\\') + 1) };
 
-	if (!videoName.IsEmpty()) {
+	if (!videoNameValue.IsEmpty()) {
 		// The filename of the video file
-		iExtStart = videoName.ReverseFind('.');
+		iExtStart = videoNameValue.ReverseFind('.');
 		if (iExtStart < 0) {
-			iExtStart = videoName.GetLength();
+			iExtStart = videoNameValue.GetLength();
 		}
-		CString videoExt = videoName.Mid(iExtStart + 1).MakeLower();
-		videoName = videoName.Left(iExtStart).Mid(videoName.ReverseFind('\\') + 1);
+		const CString videoExt{ videoNameValue.Mid(iExtStart + 1).MakeLower() };
+		videoNameValue = videoNameValue.Left(iExtStart).Mid(videoNameValue.ReverseFind('\\') + 1);
 
-		CString subNameNoCase = CString(subName).MakeLower();
-		CString videoNameNoCase = CString(videoName).MakeLower();
+		const CString subNameNoCase{ CString(subName).MakeLower() };
+		const CString videoNameNoCase{ CString(videoNameValue).MakeLower() };
 
 		// Check if the subtitle filename starts with the video filename
 		// so that we can try to find a language info right after it
 		if (subNameNoCase.Find(videoNameNoCase) == 0) {
-			int iVideoNameEnd = videoName.GetLength();
+			int iVideoNameEnd{ static_cast<int>(videoNameValue.GetLength()) };
 			// Get ride of the video extension if it's in the subtitle filename
 			if (subNameNoCase.Find(videoExt, iVideoNameEnd) == iVideoNameEnd + 1) {
 				iVideoNameEnd += 1 + videoExt.GetLength();
@@ -197,8 +199,8 @@ CString Subtitle::GuessSubtitleName(CString fn, CString videoName)
 
 			std::wregex re(L"^[.\\-_ ]+([^.\\-_ ]+)(?:[.\\-_ ]+([^.\\-_ ]+))?", std::wregex::icase);
 			std::wcmatch mc;
-			if (std::regex_search((LPCWSTR)subName, mc, re)) {
-				ASSERT(mc.size() == 3);
+			if (std::regex_search(static_cast<LPCWSTR>(subName), mc, re)) {
+				ASSERT(mc.size() == 3U);
 				ASSERT(mc[1].matched);
 				lang = ISO639XToLanguage(CStringA(mc[1].str().c_str()), true);
 
@@ -213,8 +215,8 @@ CString Subtitle::GuessSubtitleName(CString fn, CString videoName)
 	if (lang.IsEmpty()) {
 		std::wregex re(L".*?[.\\-_ ]+([^.\\-_ ]+)(?:[.\\-_ ]+([^.\\-_ ]+))?$", std::wregex::icase);
 		std::wcmatch mc;
-		if (std::regex_search((LPCWSTR)subName, mc, re)) {
-			ASSERT(mc.size() == 3);
+		if (std::regex_search(static_cast<LPCWSTR>(subName), mc, re)) {
+			ASSERT(mc.size() == 3U);
 			ASSERT(mc[1].matched);
 			lang = ISO639XToLanguage(CStringA(mc[1].str().c_str()), true);
 
@@ -223,7 +225,7 @@ CString Subtitle::GuessSubtitleName(CString fn, CString videoName)
 				str = mc[2].str().c_str();
 			}
 
-			if (!lang.IsEmpty() && str.CompareNoCase("hi") == 0) {
+			if (!lang.IsEmpty() && (str.CompareNoCase("hi") == 0)) {
 				bHearingImpaired = true;
 			} else {
 				lang = ISO639XToLanguage(str, true);

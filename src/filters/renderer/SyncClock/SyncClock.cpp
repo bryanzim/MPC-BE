@@ -22,9 +22,9 @@
 #include "SyncClock.h"
 
 
-CSyncClockFilter::CSyncClockFilter(LPUNKNOWN pUnk, HRESULT *phr)
-	: CBaseFilter(L"SyncClock", nullptr, &m_Lock, CLSID_NULL)
-	, m_Clock(static_cast<IBaseFilter*>(this), phr)
+CSyncClockFilter::CSyncClockFilter([[maybe_unused]] const LPUNKNOWN pUnk, HRESULT * const phr)
+	: CBaseFilter{L"SyncClock", nullptr, &m_Lock, CLSID_NULL}
+	, m_Clock{static_cast<IBaseFilter*>(this), phr}
 {
 }
 
@@ -32,32 +32,27 @@ CSyncClockFilter::~CSyncClockFilter()
 {
 }
 
-STDMETHODIMP CSyncClockFilter::AdjustClock(DOUBLE adjustment)
-{
+[[nodiscard]] STDMETHODIMP CSyncClockFilter::AdjustClock(const DOUBLE adjustment) {
 	m_Clock.adjustment = adjustment;
 	return S_OK;
 }
 
-STDMETHODIMP CSyncClockFilter::SetBias(DOUBLE bias)
-{
+[[nodiscard]] STDMETHODIMP CSyncClockFilter::SetBias(const DOUBLE bias) {
 	m_Clock.bias = bias;
 	return S_OK;
 }
 
-STDMETHODIMP CSyncClockFilter::GetBias(DOUBLE *bias)
-{
+[[nodiscard]] STDMETHODIMP CSyncClockFilter::GetBias(DOUBLE * const bias) {
 	*bias = m_Clock.bias;
 	return S_OK;
 }
 
-STDMETHODIMP CSyncClockFilter::GetStartTime(REFERENCE_TIME *startTime)
-{
+[[nodiscard]] STDMETHODIMP CSyncClockFilter::GetStartTime(REFERENCE_TIME * const startTime) {
 	*startTime = m_tStart;
 	return S_OK;
 }
 
-STDMETHODIMP CSyncClockFilter::NonDelegatingQueryInterface( REFIID riid, void ** ppv )
-{
+[[nodiscard]] STDMETHODIMP CSyncClockFilter::NonDelegatingQueryInterface( REFIID riid, void ** const ppv ){
 	CheckPointer(ppv, E_POINTER);
 
 	if (riid == IID_IReferenceClock) {
@@ -69,51 +64,47 @@ STDMETHODIMP CSyncClockFilter::NonDelegatingQueryInterface( REFIID riid, void **
 	}
 }
 
-int CSyncClockFilter::GetPinCount()
-{
+[[nodiscard]] int CSyncClockFilter::GetPinCount() {
 	return 0;
 }
 
-CBasePin *CSyncClockFilter::GetPin(int i)
+CBasePin *CSyncClockFilter::GetPin([[maybe_unused]] const int i)
 {
-	UNREFERENCED_PARAMETER(i);
 	return nullptr;
 }
 
 // CSyncClock methods
-CSyncClock::CSyncClock(LPUNKNOWN pUnk, HRESULT *phr)
-	: CBaseReferenceClock(L"SyncClock", pUnk, phr)
-	, m_pCurrentRefClock(0), m_pPrevRefClock(0)
+CSyncClock::CSyncClock(const LPUNKNOWN pUnk, HRESULT * const phr)
+	: CBaseReferenceClock{L"SyncClock", pUnk, phr}
+	, m_pCurrentRefClock{0}, m_pPrevRefClock{0}
 {
-	QueryPerformanceFrequency((LARGE_INTEGER*)&m_llPerfFrequency);
+	::QueryPerformanceFrequency(reinterpret_cast<LARGE_INTEGER*>(const_cast<void*>(static_cast<const void*>(&m_llPerfFrequency))));
 	m_rtPrivateTime = GetTicks100ns();
 	m_rtPrevTime = m_rtPrivateTime;
 	adjustment = 1.0;
 	bias = 1.0;
 }
 
-REFERENCE_TIME CSyncClock::GetPrivateTime()
-{
+[[nodiscard]] REFERENCE_TIME CSyncClock::GetPrivateTime() {
 	CAutoLock cObjectLock(this);
 
-	REFERENCE_TIME rtTime = GetTicks100ns();
+	const REFERENCE_TIME rtTime{ GetTicks100ns() };
 
-	REFERENCE_TIME delta = rtTime - m_rtPrevTime;
+	REFERENCE_TIME delta{ rtTime - m_rtPrevTime };
 	// We ignore that rtTime may wrap around. Not gonna happen too often
 	m_rtPrevTime = rtTime;
 
-	delta = (REFERENCE_TIME)((DOUBLE)delta * adjustment * bias);
+	delta = static_cast<REFERENCE_TIME>((static_cast<DOUBLE>(delta) * adjustment * bias));
 	m_rtPrivateTime = m_rtPrivateTime + delta;
 	return m_rtPrivateTime;
 }
 
-REFERENCE_TIME CSyncClock::GetTicks100ns()
-{
+[[nodiscard]] REFERENCE_TIME CSyncClock::GetTicks100ns() const {
 	LONGLONG i64Ticks100ns;
 	if (m_llPerfFrequency != 0) {
-		QueryPerformanceCounter((LARGE_INTEGER*)&i64Ticks100ns);
-		i64Ticks100ns = LONGLONG((double(i64Ticks100ns) * 10000000) / double(m_llPerfFrequency) + 0.5);
-		return (REFERENCE_TIME)i64Ticks100ns;
+		::QueryPerformanceCounter(reinterpret_cast<LARGE_INTEGER*>(const_cast<void*>(static_cast<const void*>(&i64Ticks100ns))));
+		i64Ticks100ns = static_cast<LONGLONG>((static_cast<double>(i64Ticks100ns) * 10000000) / static_cast<double>(m_llPerfFrequency) + 0.5);
+		return static_cast<REFERENCE_TIME>(i64Ticks100ns);
 	}
 	return 0;
 }

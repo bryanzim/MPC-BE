@@ -19,20 +19,21 @@
  */
 
 #include "stdafx.h"
+#include <cmath>
+
 #include "AudioSyncClock.h"
 #include "DSUtil/DSUtil.h"
 
-CAudioSyncClock::CAudioSyncClock(LPUNKNOWN pUnk, HRESULT* phr)
-	: CBaseReferenceClock(L"MPC Audio Sync Clock", pUnk, phr)
+CAudioSyncClock::CAudioSyncClock(const LPUNKNOWN pUnk, HRESULT* const phr)
+	: CBaseReferenceClock{L"MPC Audio Sync Clock", pUnk, phr}
 {
 }
 
-REFERENCE_TIME CAudioSyncClock::GetPrivateTime()
-{
+[[nodiscard]] REFERENCE_TIME CAudioSyncClock::GetPrivateTime() {
 	CAutoLock lock(this);
 
 #ifdef _DEBUG
-	const REFERENCE_TIME oldCounterOffset = m_counterOffset;
+	const REFERENCE_TIME oldCounterOffset{ m_counterOffset };
 #endif
 
 	REFERENCE_TIME audioClockTime, counterTime, clockTime;
@@ -44,7 +45,7 @@ REFERENCE_TIME CAudioSyncClock::GetPrivateTime()
 	}
 
 #ifdef _DEBUG
-	const REFERENCE_TIME counterOffsetDiff = m_counterOffset - oldCounterOffset;
+	const REFERENCE_TIME counterOffsetDiff{ m_counterOffset - oldCounterOffset };
 	if (std::abs(counterOffsetDiff) >= OneMillisecond * 5) {
 		DLog(L"CAudioSyncClock::GetPrivateTime() : jitter %.2f ms", counterOffsetDiff / 10000.0f);
 	}
@@ -53,8 +54,7 @@ REFERENCE_TIME CAudioSyncClock::GetPrivateTime()
 	return clockTime;
 }
 
-void CAudioSyncClock::Slave(IAudioClock* pAudioClock, const REFERENCE_TIME audioStart)
-{
+void CAudioSyncClock::Slave(IAudioClock* const pAudioClock, const REFERENCE_TIME audioStart){
 	DLog(L"CAudioSyncClock::Slave()");
 
 	ASSERT(pAudioClock);
@@ -68,8 +68,7 @@ void CAudioSyncClock::Slave(IAudioClock* pAudioClock, const REFERENCE_TIME audio
 	m_pAudioClock->GetPosition(&m_audioStartPosition, nullptr);
 }
 
-void CAudioSyncClock::UnSlave()
-{
+void CAudioSyncClock::UnSlave() {
 	DLog(L"CAudioSyncClock::UnSlave()");
 
 	CAutoLock lock(this);
@@ -77,32 +76,30 @@ void CAudioSyncClock::UnSlave()
 	m_pAudioClock = nullptr;
 }
 
-void CAudioSyncClock::OffsetAudioClock(const REFERENCE_TIME offsetTime)
-{
+void CAudioSyncClock::OffsetAudioClock(const REFERENCE_TIME offsetTime) {
 	CAutoLock lock(this);
 
 	m_audioOffset += offsetTime;
 }
 
-HRESULT CAudioSyncClock::GetAudioClockTime(REFERENCE_TIME* pAudioTime, REFERENCE_TIME* pCounterTime)
-{
+[[nodiscard]] HRESULT CAudioSyncClock::GetAudioClockTime(REFERENCE_TIME* const pAudioTime, REFERENCE_TIME* const pCounterTime){
     CheckPointer(pAudioTime, E_POINTER);
 
     CAutoLock lock(this);
 
 	if (m_pAudioClock) {
 		UINT64 audioFrequency, audioPosition, audioTime;
-		if (SUCCEEDED(m_pAudioClock->GetFrequency(&audioFrequency))
-				&& SUCCEEDED(m_pAudioClock->GetPosition(&audioPosition, &audioTime))
-				&& audioPosition > m_audioStartPosition) {
-			const LONGLONG counterTime = GetPerfCounter();
-			const LONGLONG clockTime   = llMulDiv(audioPosition - m_audioStartPosition, UNITS, audioFrequency, 0)
-										 + m_audioStart + m_audioOffset + counterTime - audioTime;
+		if ((SUCCEEDED(m_pAudioClock->GetFrequency(&audioFrequency)))
+				&& (SUCCEEDED(m_pAudioClock->GetPosition(&audioPosition, &audioTime)))
+				&& (audioPosition > m_audioStartPosition)) {
+			const LONGLONG counterTime{ static_cast<LONGLONG>(GetPerfCounter()) };
+			const LONGLONG clockTime{ static_cast<LONGLONG>(llMulDiv(audioPosition - m_audioStartPosition, UNITS, audioFrequency, 0)
+										 + m_audioStart + m_audioOffset + counterTime - audioTime) };
 
 			*pAudioTime = clockTime;
 
 			if (pCounterTime)
-				*pCounterTime = counterTime;
+				{ *pCounterTime = counterTime; }
 
 			return S_OK;
 		}

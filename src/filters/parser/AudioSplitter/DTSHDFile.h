@@ -20,18 +20,22 @@
 
 #pragma once
 
+#include <array>
+#include <cstdint>
+
+
 #include "AudioFile.h"
 
-const uint8_t chk_DTSHDHDR[8] = {'D', 'T', 'S', 'H', 'D', 'H', 'D', 'R'};
+const std::array<std::uint8_t, 8U> chk_DTSHDHDR{ 'D', 'T', 'S', 'H', 'D', 'H', 'D', 'R' };
 
 class CDTSHDFile : public CAudioFile
 {
-	__int64 m_length = 0;
+	__int64 m_length{ 0 };
 public:
-	CDTSHDFile();
+	explicit CDTSHDFile();
 
-	HRESULT Open(CBaseSplitterFile* pFile, const int headerpos) override;
-	REFERENCE_TIME Seek(REFERENCE_TIME rt) override;
-	int GetAudioFrame(CPacket* packet, REFERENCE_TIME rtStart) override;
-	LPCWSTR GetName() const override;
+	[[nodiscard]] HRESULT Open(CBaseSplitterFile* const pFile, const int headerpos)override;
+	[[nodiscard]] REFERENCE_TIME Seek(const REFERENCE_TIME rt)override;
+	[[nodiscard]] int GetAudioFrame(CPacket* const packet, const REFERENCE_TIME rtStart)override;
+	[[nodiscard]] LPCWSTR GetName() const override;
 };

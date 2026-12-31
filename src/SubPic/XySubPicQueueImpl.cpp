@@ -27,9 +27,9 @@
 // CXySubPicQueueNoThread
 //
 
-CXySubPicQueueNoThread::CXySubPicQueueNoThread(ISubPicAllocator* pAllocator, HRESULT* phr)
-	: CSubPicQueueNoThread(false, pAllocator, phr)
-	, m_llSubId(0)
+CXySubPicQueueNoThread::CXySubPicQueueNoThread(ISubPicAllocator* const pAllocator, HRESULT* const phr)
+	: CSubPicQueueNoThread{false, pAllocator, phr}
+	, m_llSubId{0}
 {
 }
 
@@ -39,26 +39,25 @@ CXySubPicQueueNoThread::~CXySubPicQueueNoThread()
 
 // ISubPicQueue
 
-STDMETHODIMP CXySubPicQueueNoThread::Invalidate(REFERENCE_TIME rtInvalidate)
-{
+[[nodiscard]] STDMETHODIMP CXySubPicQueueNoThread::Invalidate(const REFERENCE_TIME rtInvalidate) {
 	m_llSubId = 0;
 	return __super::Invalidate(rtInvalidate);
 }
 
-STDMETHODIMP_(bool) CXySubPicQueueNoThread::LookupSubPic(REFERENCE_TIME rtNow, CComPtr<ISubPic>& ppSubPic)
+STDMETHODIMP_(bool) CXySubPicQueueNoThread::LookupSubPic(const REFERENCE_TIME rtNow, CComPtr<ISubPic>& ppSubPic)
 {
 	// CXySubPicQueueNoThread is always blocking so bAdviseBlocking doesn't matter anyway
 	return LookupSubPic(rtNow, true, ppSubPic);
 }
 
-STDMETHODIMP_(bool) CXySubPicQueueNoThread::LookupSubPic(REFERENCE_TIME rtNow, bool /*bAdviseBlocking*/, CComPtr<ISubPic>& ppSubPic)
+STDMETHODIMP_(bool) CXySubPicQueueNoThread::LookupSubPic(const REFERENCE_TIME rtNow, [[maybe_unused]] const bool bAdviseBlocking, CComPtr<ISubPic>& ppSubPic)
 {
 	// CXySubPicQueueNoThread is always blocking so we ignore bAdviseBlocking
 
 	CComPtr<ISubPic> pSubPic;
 	CComPtr<ISubPicProvider> pSubPicProvider;
 	GetSubPicProvider(&pSubPicProvider);
-	CComQIPtr<IXyCompatProvider> pXySubPicProvider(pSubPicProvider);
+	const CComQIPtr<IXyCompatProvider> pXySubPicProvider{pSubPicProvider};
 
 	{
 		CAutoLock cAutoLock(&m_csLock);
@@ -67,18 +66,18 @@ STDMETHODIMP_(bool) CXySubPicQueueNoThread::LookupSubPic(REFERENCE_TIME rtNow, b
 	}
 
 	if (pXySubPicProvider) {
-		double fps = m_fps;
-		REFERENCE_TIME rtTimePerFrame = static_cast<REFERENCE_TIME>(10000000.0 / fps);
+		const double fps{ static_cast<double>(m_fps) };
+		const REFERENCE_TIME rtTimePerFrame{ static_cast<REFERENCE_TIME>(10000000.0 / fps) };
 
-		REFERENCE_TIME rtStart = rtNow;
-		REFERENCE_TIME rtStop = rtNow + rtTimePerFrame;
+		const REFERENCE_TIME rtStart{ rtNow };
+		const REFERENCE_TIME rtStop{ rtNow + rtTimePerFrame };
 
-		HRESULT hr = pXySubPicProvider->RequestFrame(rtStart, rtStop, (DWORD)(1000.0 / fps));
+		HRESULT hr{ static_cast<HRESULT>(pXySubPicProvider->RequestFrame(rtStart, rtStop, static_cast<DWORD>((1000.0 / fps)))) };
 		if (SUCCEEDED(hr)) {
 			ULONGLONG id;
 			hr = pXySubPicProvider->GetID(&id);
 			if (SUCCEEDED(hr)) {
-				bool	bAllocSubPic = !pSubPic;
+				bool bAllocSubPic{ static_cast<bool>(!pSubPic) };
 				SIZE	MaxTextureSize, VirtualSize;
 				POINT   VirtualTopLeft;
 				HRESULT hr2;
@@ -87,7 +86,7 @@ STDMETHODIMP_(bool) CXySubPicQueueNoThread::LookupSubPic(REFERENCE_TIME rtNow, b
 					if (!bAllocSubPic) {
 						// Ensure the previously allocated subpic is big enough to hold the subtitle to be rendered
 						SIZE maxSize;
-						bAllocSubPic = FAILED(pSubPic->GetMaxSize(&maxSize)) || maxSize.cx < MaxTextureSize.cx || maxSize.cy < MaxTextureSize.cy;
+						bAllocSubPic = FAILED(pSubPic->GetMaxSize(&maxSize)) || (maxSize.cx < MaxTextureSize.cx) || (maxSize.cy < MaxTextureSize.cy);
 
 						if (!bAllocSubPic) {
 							bAllocSubPic = pSubPic->IsNeedAlloc();
@@ -95,7 +94,7 @@ STDMETHODIMP_(bool) CXySubPicQueueNoThread::LookupSubPic(REFERENCE_TIME rtNow, b
 					}
 				}
 
-				SUBTITLE_TYPE sType = pSubPicProvider->GetType();
+				SUBTITLE_TYPE sType{ pSubPicProvider->GetType() };
 
 				if (bAllocSubPic) {
 					CAutoLock cAutoLock(&m_csLock);
@@ -109,7 +108,7 @@ STDMETHODIMP_(bool) CXySubPicQueueNoThread::LookupSubPic(REFERENCE_TIME rtNow, b
 					pSubPic = m_pSubPic;
 				}
 
-				if (!bAllocSubPic && m_llSubId == id) { // same subtitle as last time
+				if (!bAllocSubPic && (m_llSubId == id)) { // same subtitle as last time
 					pSubPic->SetStop(rtStop);
 					ppSubPic = pSubPic;
 				}

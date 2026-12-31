@@ -39,14 +39,14 @@ class CTunerScanDlg : public CDialog
 	DECLARE_DYNAMIC(CTunerScanDlg)
 
 public:
-	CTunerScanDlg(CWnd* pParent = nullptr);
+	explicit CTunerScanDlg(CWnd* const pParent = nullptr);
 	virtual ~CTunerScanDlg();
 
 	enum { IDD = IDD_TUNER_SCAN };
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	void		 SetProgress (bool bState);
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	void SetProgress(const bool bState);
 	void SaveScanSettings();
 
 	DECLARE_MESSAGE_MAP()
@@ -62,18 +62,18 @@ public:
 	CProgressCtrl m_Strength;
 	CProgressCtrl m_Quality;
 	CListCtrl m_ChannelList;
-	bool m_bInProgress = false;
+	bool m_bInProgress{ false };
 
-	afx_msg LRESULT OnScanProgress(WPARAM wParam, LPARAM lParam);
-	afx_msg LRESULT OnScanEnd(WPARAM wParam, LPARAM lParam);
-	afx_msg LRESULT OnStats(WPARAM wParam, LPARAM lParam);
-	afx_msg LRESULT OnNewChannel(WPARAM wParam, LPARAM lParam);
+	afx_msg LRESULT OnScanProgress(const WPARAM wParam, const LPARAM lParam);
+	afx_msg LRESULT OnScanEnd(const WPARAM wParam, const LPARAM lParam);
+	afx_msg LRESULT OnStats(const WPARAM wParam, const LPARAM lParam);
+	afx_msg LRESULT OnNewChannel(const WPARAM wParam, const LPARAM lParam);
 
 	afx_msg void OnBnClickedCheckOffset();
 	afx_msg void OnBnClickedSave();
 	afx_msg void OnBnClickedStart();
 	afx_msg void OnBnClickedCancel();
-	virtual BOOL OnInitDialog();
+	[[nodiscard]] virtual BOOL OnInitDialog();
 	CButton m_btnStart;
 	CButton m_btnSave;
 	CButton m_btnCancel;

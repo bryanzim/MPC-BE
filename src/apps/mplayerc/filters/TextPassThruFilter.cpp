@@ -36,7 +36,7 @@ class CTextPassThruInputPin : public CSubtitleInputPin
 	CComPtr<ISubStream> m_pSubStreamOld;
 
 protected:
-	void AddSubStream(ISubStream* pSubStream) {
+	void AddSubStream(ISubStream* const pSubStream){
 		if (m_pSubStreamOld) {
 			if (pSubStream) {
 				m_pTPTFilter->m_pMainFrame->ReplaceSubtitle(m_pSubStreamOld, pSubStream);
@@ -45,23 +45,23 @@ protected:
 		}
 	}
 
-	void RemoveSubStream(ISubStream* pSubStream) {
+	void RemoveSubStream(ISubStream* const pSubStream) {
 		m_pSubStreamOld = pSubStream;
 	}
 
-	void InvalidateSubtitle(REFERENCE_TIME rtStart, ISubStream* pSubStream) {
-		m_pTPTFilter->m_pMainFrame->InvalidateSubtitle((DWORD_PTR)pSubStream, rtStart);
+	void InvalidateSubtitle(const REFERENCE_TIME rtStart, ISubStream* const pSubStream){
+		m_pTPTFilter->m_pMainFrame->InvalidateSubtitle(reinterpret_cast<DWORD_PTR>(pSubStream), rtStart);
 	}
 
 public:
-	CTextPassThruInputPin(CTextPassThruFilter* pTPTFilter, CCritSec* pLock, CCritSec* pSubLock, HRESULT* phr);
-	STDMETHODIMP NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate);
-	STDMETHODIMP Receive(IMediaSample* pSample);
-	STDMETHODIMP EndOfStream();
-	STDMETHODIMP BeginFlush();
-	STDMETHODIMP EndFlush();
+	CTextPassThruInputPin(CTextPassThruFilter* const pTPTFilter, CCritSec* const pLock, CCritSec* const pSubLock, HRESULT* const phr);
+	[[nodiscard]] STDMETHODIMP NewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate);
+	[[nodiscard]] STDMETHODIMP Receive(IMediaSample* const pSample);
+	[[nodiscard]] STDMETHODIMP EndOfStream();
+	[[nodiscard]] STDMETHODIMP BeginFlush();
+	[[nodiscard]] STDMETHODIMP EndFlush();
 
-	HRESULT CompleteConnect(IPin* pReceivePin);
+	[[nodiscard]] HRESULT CompleteConnect(IPin* const pReceivePin);
 };
 
 //
@@ -73,92 +73,84 @@ class CTextPassThruOutputPin : public CBaseOutputPin
 	CTextPassThruFilter* m_pTPTFilter;
 
 public:
-	CTextPassThruOutputPin(CTextPassThruFilter* pTPTFilter, CCritSec* pLock, HRESULT* phr);
+	CTextPassThruOutputPin(CTextPassThruFilter* const pTPTFilter, CCritSec* const pLock, HRESULT* const phr);
 
-	HRESULT CheckMediaType(const CMediaType* mtOut);
-	HRESULT DecideBufferSize(IMemAllocator* pAllocator, ALLOCATOR_PROPERTIES* pProperties);
-	HRESULT GetMediaType(int iPosition, CMediaType* pmt);
-	STDMETHODIMP Notify(IBaseFilter* pSender, Quality q) {
+	[[nodiscard]] HRESULT CheckMediaType(const CMediaType* const mtOut);
+	[[nodiscard]] HRESULT DecideBufferSize(IMemAllocator* const pAllocator, ALLOCATOR_PROPERTIES* const pProperties);
+	[[nodiscard]] HRESULT GetMediaType(const int iPosition, CMediaType* const pmt);
+	[[nodiscard]] STDMETHODIMP Notify([[maybe_unused]] IBaseFilter* const pSender, [[maybe_unused]] const Quality q) {
 		return S_OK;
 	}
 };
 
-CTextPassThruInputPin::CTextPassThruInputPin(CTextPassThruFilter* pTPTFilter, CCritSec* pLock, CCritSec* pSubLock, HRESULT* phr)
-	: CSubtitleInputPin(pTPTFilter, pLock, pSubLock, phr)
-	, m_pTPTFilter(pTPTFilter)
+CTextPassThruInputPin::CTextPassThruInputPin(CTextPassThruFilter* const pTPTFilter, CCritSec* const pLock, CCritSec* const pSubLock, HRESULT* const phr)
+	: CSubtitleInputPin{pTPTFilter, pLock, pSubLock, phr}
+	, m_pTPTFilter{pTPTFilter}
 {
 }
 
-STDMETHODIMP CTextPassThruInputPin::NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate)
-{
-	HRESULT hr = __super::NewSegment(tStart, tStop, dRate);
+[[nodiscard]] STDMETHODIMP CTextPassThruInputPin::NewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate) {
+	const HRESULT hr{ static_cast<HRESULT>(__super::NewSegment(tStart, tStop, dRate)) };
 	if (FAILED(hr)) {
 		return hr;
 	}
 	return m_pTPTFilter->m_pOutput->DeliverNewSegment(tStart, tStop, dRate);
 }
 
-STDMETHODIMP CTextPassThruInputPin::Receive(IMediaSample* pSample)
-{
-	HRESULT hr = __super::Receive(pSample);
+[[nodiscard]] STDMETHODIMP CTextPassThruInputPin::Receive(IMediaSample* const pSample){
+	const HRESULT hr{ static_cast<HRESULT>(__super::Receive(pSample)) };
 	if (FAILED(hr)) {
 		return hr;
 	}
 	return m_pTPTFilter->m_pOutput->Deliver(pSample);
 }
 
-STDMETHODIMP CTextPassThruInputPin::EndOfStream()
-{
-	HRESULT hr = __super::EndOfStream();
+[[nodiscard]] STDMETHODIMP CTextPassThruInputPin::EndOfStream() {
+	const HRESULT hr{ static_cast<HRESULT>(__super::EndOfStream()) };
 	if (FAILED(hr)) {
 		return hr;
 	}
 	return m_pTPTFilter->m_pOutput->DeliverEndOfStream();
 }
 
-STDMETHODIMP CTextPassThruInputPin::BeginFlush()
-{
-	HRESULT hr = __super::BeginFlush();
+[[nodiscard]] STDMETHODIMP CTextPassThruInputPin::BeginFlush() {
+	const HRESULT hr{ static_cast<HRESULT>(__super::BeginFlush()) };
 	if (FAILED(hr)) {
 		return hr;
 	}
 	return m_pTPTFilter->m_pOutput->DeliverBeginFlush();
 }
 
-STDMETHODIMP CTextPassThruInputPin::EndFlush()
-{
-	HRESULT hr = __super::EndFlush();
+[[nodiscard]] STDMETHODIMP CTextPassThruInputPin::EndFlush() {
+	const HRESULT hr{ static_cast<HRESULT>(__super::EndFlush()) };
 	if (FAILED(hr)) {
 		return hr;
 	}
 	return m_pTPTFilter->m_pOutput->DeliverEndFlush();
 }
 
-HRESULT CTextPassThruInputPin::CompleteConnect(IPin* pReceivePin)
-{
-	HRESULT hr = __super::CompleteConnect(pReceivePin);
-	if (FAILED(hr) || !m_pTPTFilter->m_pOutput->IsConnected()) {
+[[nodiscard]] HRESULT CTextPassThruInputPin::CompleteConnect(IPin* const pReceivePin){
+	const HRESULT hr{ static_cast<HRESULT>(__super::CompleteConnect(pReceivePin)) };
+	if (FAILED(hr) || (!m_pTPTFilter->m_pOutput->IsConnected())) {
 		return hr;
 	}
 	return m_pTPTFilter->ReconnectPin(m_pTPTFilter->m_pOutput, &m_mt);
 }
 
-CTextPassThruOutputPin::CTextPassThruOutputPin(CTextPassThruFilter* pTPTFilter, CCritSec* pLock, HRESULT* phr)
-	: CBaseOutputPin(L"", pTPTFilter, pLock, phr, L"Out")
-	, m_pTPTFilter(pTPTFilter)
+CTextPassThruOutputPin::CTextPassThruOutputPin(CTextPassThruFilter* const pTPTFilter, CCritSec* const pLock, HRESULT* const phr)
+	: CBaseOutputPin{L"", pTPTFilter, pLock, phr, L"Out"}
+	, m_pTPTFilter{pTPTFilter}
 {
 }
 
-HRESULT CTextPassThruOutputPin::CheckMediaType(const CMediaType* mtOut)
-{
+[[nodiscard]] HRESULT CTextPassThruOutputPin::CheckMediaType(const CMediaType* const mtOut) {
 	CMediaType mt;
-	return S_OK == m_pTPTFilter->m_pInput->ConnectionMediaType(&mt) && mt == *mtOut
+	return (S_OK == m_pTPTFilter->m_pInput->ConnectionMediaType(&mt)) && (mt == *mtOut)
 		   ? S_OK
 		   : E_FAIL;
 }
 
-HRESULT CTextPassThruOutputPin::DecideBufferSize(IMemAllocator* pAllocator, ALLOCATOR_PROPERTIES* pProperties)
-{
+[[nodiscard]] HRESULT CTextPassThruOutputPin::DecideBufferSize(IMemAllocator* const pAllocator, ALLOCATOR_PROPERTIES* const pProperties){
 	if (m_pTPTFilter->m_pInput->IsConnected() == FALSE) {
 		return E_UNEXPECTED;
 	}
@@ -177,13 +169,12 @@ HRESULT CTextPassThruOutputPin::DecideBufferSize(IMemAllocator* pAllocator, ALLO
 		return hr;
 	}
 
-	return(pProperties->cBuffers > Actual.cBuffers || pProperties->cbBuffer > Actual.cbBuffer
+	return((pProperties->cBuffers > Actual.cBuffers) || (pProperties->cbBuffer > Actual.cbBuffer)
 		   ? E_FAIL
 		   : NOERROR);
 }
 
-HRESULT CTextPassThruOutputPin::GetMediaType(int iPosition, CMediaType* pmt)
-{
+[[nodiscard]] HRESULT CTextPassThruOutputPin::GetMediaType(const int iPosition, CMediaType* const pmt){
 	if (m_pTPTFilter->m_pInput->IsConnected() == FALSE) {
 		return E_UNEXPECTED;
 	}
@@ -204,9 +195,9 @@ HRESULT CTextPassThruOutputPin::GetMediaType(int iPosition, CMediaType* pmt)
 // CTextPassThruFilter
 //
 
-CTextPassThruFilter::CTextPassThruFilter(CMainFrame* pMainFrame)
-	: CBaseFilter(L"CTextPassThruFilter", nullptr, this, __uuidof(this))
-	, m_pMainFrame(pMainFrame)
+CTextPassThruFilter::CTextPassThruFilter(CMainFrame* const pMainFrame)
+	: CBaseFilter{L"CTextPassThruFilter", nullptr, this, __uuidof(this)}
+	, m_pMainFrame{pMainFrame}
 {
 	HRESULT hr;
 	m_pInput = DNew CTextPassThruInputPin(this, this, &m_pMainFrame->m_csSubLock, &hr);
@@ -221,10 +212,9 @@ CTextPassThruFilter::~CTextPassThruFilter()
 	m_pOutput = nullptr;
 }
 
-STDMETHODIMP CTextPassThruFilter::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
-	if (m_pInput && riid == __uuidof(ISubStream)) {
-		if (CComPtr<ISubStream> pSubStream = m_pInput->GetSubStream()) {
+[[nodiscard]] STDMETHODIMP CTextPassThruFilter::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
+	if (m_pInput && (riid == __uuidof(ISubStream))) {
+		if (CComPtr<ISubStream> pSubStream{ m_pInput->GetSubStream() }) {
 			*ppv = pSubStream.Detach();
 			return S_OK;
 		}
@@ -233,13 +223,11 @@ STDMETHODIMP CTextPassThruFilter::NonDelegatingQueryInterface(REFIID riid, void*
 	return __super::NonDelegatingQueryInterface(riid, ppv);
 }
 
-int CTextPassThruFilter::GetPinCount()
-{
+[[nodiscard]] int CTextPassThruFilter::GetPinCount() {
 	return 2;
 }
 
-CBasePin* CTextPassThruFilter::GetPin(int n)
-{
+[[nodiscard]] CBasePin* CTextPassThruFilter::GetPin(const int n) {
 	if (n == 0) {
 		return m_pInput;
 	} else if (n == 1) {

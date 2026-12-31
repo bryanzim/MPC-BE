@@ -20,6 +20,8 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
 #include "PPageFileInfoDetails.h"
 #include "controls/DarkTheme.h"
 #include <d3d9.h>
@@ -27,43 +29,42 @@
 #include <clsids.h>
 #include "MainFrm.h"
 
-static bool GetProperty(IFilterGraph* pFG, LPCOLESTR propName, VARIANT* vt)
-{
+[[nodiscard]] static bool GetProperty(IFilterGraph* const pFG, const LPCOLESTR propName, VARIANT* const vt){
 	BeginEnumFilters(pFG, pEF, pBF) {
-		if (CComQIPtr<IPropertyBag> pPB = pBF.p)
-			if (SUCCEEDED(pPB->Read(propName, vt, nullptr))) {
+		if (CComQIPtr<IPropertyBag> pPB{ pBF.p })
+			{ if (SUCCEEDED(pPB->Read(propName, vt, nullptr))) {
 				return true;
-			}
+			} }
 	}
 	EndEnumFilters;
 
 	return false;
 }
 
-static CStringW FormatDateTime(FILETIME tm)
-{
+[[nodiscard]] static CStringW FormatDateTime(const FILETIME tm) {
+	FILETIME fileTime{ tm };
 	SYSTEMTIME st;
-	FileTimeToSystemTime(&tm, &st);
-	WCHAR buff[256];
-	GetDateFormatW(LOCALE_USER_DEFAULT, DATE_LONGDATE, &st, nullptr, buff, 256);
-	CStringW ret(buff);
+	::FileTimeToSystemTime(&fileTime, &st);
+	std::array<WCHAR, 256U> buff{};
+	GetDateFormatW(LOCALE_USER_DEFAULT, DATE_LONGDATE, &st, nullptr, buff.data(), 256);
+	CStringW ret{buff.data()};
 	ret += L" ";
-	GetTimeFormatW(LOCALE_USER_DEFAULT, 0, &st, nullptr, buff, 256);
-	ret += buff;
+	GetTimeFormatW(LOCALE_USER_DEFAULT, 0, &st, nullptr, buff.data(), 256);
+	ret += buff.data();
 	return ret;
 }
 
 // CPPageFileInfoDetails dialog
 
 IMPLEMENT_DYNAMIC(CPPageFileInfoDetails, CPropertyPage)
-CPPageFileInfoDetails::CPPageFileInfoDetails(const CStringW& fn, IFilterGraph* pFG, IAllocatorPresenter* pCAP, IDvdInfo2* pDVDI)
-	: CPropertyPage(CPPageFileInfoDetails::IDD, CPPageFileInfoDetails::IDD)
-	, m_fn(fn)
-	, m_type(ResStr(IDS_AG_NOT_KNOWN))
-	, m_size(ResStr(IDS_AG_NOT_KNOWN))
-	, m_time(ResStr(IDS_AG_NOT_KNOWN))
-	, m_resolution(ResStr(IDS_AG_NOT_KNOWN))
-	, m_created(ResStr(IDS_AG_NOT_KNOWN))
+CPPageFileInfoDetails::CPPageFileInfoDetails(const CStringW& fn, IFilterGraph* const pFG, IAllocatorPresenter* const pCAP, IDvdInfo2* const pDVDI)
+	: CPropertyPage{CPPageFileInfoDetails::IDD, CPPageFileInfoDetails::IDD}
+	, m_fn{fn}
+	, m_type{ResStr(IDS_AG_NOT_KNOWN)}
+	, m_size{ResStr(IDS_AG_NOT_KNOWN)}
+	, m_time{ResStr(IDS_AG_NOT_KNOWN)}
+	, m_resolution{ResStr(IDS_AG_NOT_KNOWN)}
+	, m_created{ResStr(IDS_AG_NOT_KNOWN)}
 {
 	CComVariant vt;
 
@@ -82,18 +83,18 @@ CPPageFileInfoDetails::CPPageFileInfoDetails(const CStringW& fn, IFilterGraph* p
 	}
 
 	WIN32_FIND_DATAW wfd;
-	HANDLE hFind = FindFirstFileW(m_fn, &wfd);
+	HANDLE hFind{ ::FindFirstFileW(m_fn, &wfd) };
 
 	if (hFind != INVALID_HANDLE_VALUE) {
-		FindClose(hFind);
+		::FindClose(hFind);
 
-		__int64 size = (__int64(wfd.nFileSizeHigh) << 32) | wfd.nFileSizeLow;
-		const int MAX_FILE_SIZE_BUFFER = 65;
-		WCHAR szFileSize[MAX_FILE_SIZE_BUFFER];
-		StrFormatByteSizeW(size, szFileSize, MAX_FILE_SIZE_BUFFER);
+		__int64 size{ static_cast<__int64>((static_cast<__int64>(wfd.nFileSizeHigh) << 32) | wfd.nFileSizeLow) };
+		constexpr int MAX_FILE_SIZE_BUFFER{ 65 };
+		std::array<WCHAR, MAX_FILE_SIZE_BUFFER> szFileSize{};
+		StrFormatByteSizeW(size, szFileSize.data(), MAX_FILE_SIZE_BUFFER);
 		CStringW szByteSize;
 		szByteSize.Format(L"%I64d", size);
-		m_size.Format(L"%s (%s bytes)", szFileSize, FormatNumber(szByteSize));
+		m_size.Format(L"%s (%s bytes)", szFileSize.data(), FormatNumber(szByteSize));
 
 		if (createdDate.IsEmpty()) {
 			createdDate = FormatDateTime(wfd.ftCreationTime);
@@ -104,22 +105,22 @@ CPPageFileInfoDetails::CPPageFileInfoDetails(const CStringW& fn, IFilterGraph* p
 		m_created = createdDate;
 	}
 
-	REFERENCE_TIME rtDur = 0;
-	CComQIPtr<IMediaSeeking> pMS = pFG;
+	REFERENCE_TIME rtDur{ 0 };
+	const CComQIPtr<IMediaSeeking> pMS{ pFG };
 
-	if (pMS && SUCCEEDED(pMS->GetDuration(&rtDur)) && rtDur > 0) {
+	if (pMS && (SUCCEEDED(pMS->GetDuration(&rtDur))) && (rtDur > 0)) {
 		m_time = ReftimeToString2(rtDur);
 	}
 
-	CSize wh(0, 0), arxy(0, 0);
+	CSize wh{0, 0}, arxy{0, 0};
 
 	if (pCAP) {
 		wh = pCAP->GetVideoSize();
 		arxy = pCAP->GetVideoSizeAR();
 	} else {
-		if (CComQIPtr<IBasicVideo> pBV = pFG) {
+		if (CComQIPtr<IBasicVideo> pBV{ pFG }) {
 			if (SUCCEEDED(pBV->GetVideoSize(&wh.cx, &wh.cy))) {
-				if (CComQIPtr<IBasicVideo2> pBV2 = pFG) {
+				if (CComQIPtr<IBasicVideo2> pBV2{ pFG }) {
 					pBV2->GetPreferredAspectRatio(&arxy.cx, &arxy.cy);
 				}
 			} else {
@@ -127,21 +128,21 @@ CPPageFileInfoDetails::CPPageFileInfoDetails(const CStringW& fn, IFilterGraph* p
 			}
 		}
 
-		if (wh.cx == 0 && wh.cy == 0) {
+		if ((wh.cx == 0) && (wh.cy == 0)) {
 			BeginEnumFilters(pFG, pEF, pBF) {
-				if (CComQIPtr<IBasicVideo> pBV = pBF.p) {
+				if (CComQIPtr<IBasicVideo> pBV{ pBF.p }) {
 					pBV->GetVideoSize(&wh.cx, &wh.cy);
-					if (CComQIPtr<IBasicVideo2> pBV2 = pBF.p) {
+					if (CComQIPtr<IBasicVideo2> pBV2{ pBF.p }) {
 						pBV2->GetPreferredAspectRatio(&arxy.cx, &arxy.cy);
 					}
 					break;
-				} else if (CComQIPtr<IVMRWindowlessControl> pWC = pBF.p) {
+				} else if (CComQIPtr<IVMRWindowlessControl> pWC{ pBF.p }) {
 					pWC->GetNativeVideoSize(&wh.cx, &wh.cy, &arxy.cx, &arxy.cy);
 					break;
-				} else if (CComQIPtr<IVMRWindowlessControl9> pWC = pBF.p) {
+				} else if (CComQIPtr<IVMRWindowlessControl9> pWC{ pBF.p }) {
 					pWC->GetNativeVideoSize(&wh.cx, &wh.cy, &arxy.cx, &arxy.cy);
 					break;
-				} else if (CComQIPtr<IMFGetService> pMFGS = pBF.p) {
+				} else if (CComQIPtr<IMFGetService> pMFGS{ pBF.p }) {
 					CComPtr<IMFVideoDisplayControl> pMFVDC;
 					if (SUCCEEDED(pMFGS->GetService(MR_VIDEO_RENDER_SERVICE, IID_PPV_ARGS(&pMFVDC)))) {
 						pMFVDC->GetNativeVideoSize(&wh, &arxy);
@@ -153,11 +154,11 @@ CPPageFileInfoDetails::CPPageFileInfoDetails(const CStringW& fn, IFilterGraph* p
 		}
 	}
 
-	if (wh.cx > 0 && wh.cy > 0) {
+	if ((wh.cx > 0) && (wh.cy > 0)) {
 		m_resolution.Format(L"%dx%d", wh.cx, wh.cy);
 		ReduceDim(arxy);
 
-		if (arxy.cx > 0 && arxy.cy > 0 && arxy.cx*wh.cy != arxy.cy*wh.cx) {
+		if ((arxy.cx > 0) && (arxy.cy > 0) && (arxy.cx*wh.cy != arxy.cy*wh.cx)) {
 			CStringW ar;
 			ar.Format(L" (AR %d:%d)", arxy.cx, arxy.cy);
 			m_resolution += ar;
@@ -170,12 +171,11 @@ CPPageFileInfoDetails::CPPageFileInfoDetails(const CStringW& fn, IFilterGraph* p
 CPPageFileInfoDetails::~CPPageFileInfoDetails()
 {
 	if (m_hIcon) {
-		DestroyIcon(m_hIcon);
+		::DestroyIcon(m_hIcon);
 	}
 }
 
-void CPPageFileInfoDetails::DoDataExchange(CDataExchange* pDX)
-{
+void CPPageFileInfoDetails::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 
 	DDX_Control(pDX, IDC_DEFAULTICON, m_icon);
@@ -195,8 +195,7 @@ END_MESSAGE_MAP()
 
 // CPPageFileInfoDetails message handlers
 
-BOOL CPPageFileInfoDetails::OnInitDialog()
-{
+[[nodiscard]] BOOL CPPageFileInfoDetails::OnInitDialog() {
 	__super::OnInitDialog();
 
 	m_hIcon = LoadFileIcon(m_fn, false);
@@ -204,7 +203,7 @@ BOOL CPPageFileInfoDetails::OnInitDialog()
 		m_icon.SetIcon(m_hIcon);
 	}
 
-	CStringW ext = m_fn.Left(m_fn.Find(L"://") + 1).TrimRight(':');
+	CStringW ext{ m_fn.Left(m_fn.Find(L"://") + 1).TrimRight(':') };
 
 	if (ext.IsEmpty() || !ext.CompareNoCase(L"file")) {
 		ext = L"." + m_fn.Mid(m_fn.ReverseFind('.')+1);
@@ -235,17 +234,15 @@ BOOL CPPageFileInfoDetails::OnInitDialog()
 	return TRUE;
 }
 
-BOOL CPPageFileInfoDetails::OnSetActive()
-{
-	BOOL ret = __super::OnSetActive();
+[[nodiscard]] BOOL CPPageFileInfoDetails::OnSetActive() {
+	const BOOL ret{ static_cast<BOOL>(__super::OnSetActive()) };
 	PostMessageW(SETPAGEFOCUS, 0, 0L);
 
 	return ret;
 }
 
-LRESULT CPPageFileInfoDetails::OnSetPageFocus(WPARAM wParam, LPARAM lParam)
-{
-	CPropertySheet* psheet = (CPropertySheet*) GetParent();
+[[nodiscard]] LRESULT CPPageFileInfoDetails::OnSetPageFocus([[maybe_unused]] const WPARAM wParam, [[maybe_unused]] const LPARAM lParam) {
+	CPropertySheet* const psheet{ reinterpret_cast<CPropertySheet*>(const_cast<void*>(static_cast<const void*>(GetParent()))) };
 	psheet->GetTabControl()->SetFocus();
 
 	SendDlgItemMessageW(IDC_EDIT1, EM_SETSEL, 0, 0);
@@ -253,50 +250,49 @@ LRESULT CPPageFileInfoDetails::OnSetPageFocus(WPARAM wParam, LPARAM lParam)
 	return 0;
 }
 
-void CPPageFileInfoDetails::InitEncoding(IFilterGraph* pFG, IDvdInfo2* pDVDI)
-{
+void CPPageFileInfoDetails::InitEncoding(IFilterGraph* const pFG, IDvdInfo2* const pDVDI){
 	std::list<CStringW> videoStreams;
 	std::list<CStringW> otherStreams;
 
 	BeginEnumFilters(pFG, pEF, pBF) {
-		CComPtr<IBaseFilter> pUSBF = GetUpStreamFilter(pBF);
+		const CComPtr<IBaseFilter> pUSBF{ GetUpStreamFilter(pBF) };
 
 		if (GetCLSID(pBF) == CLSID_NetShowSource) {
 			continue;
 		} else if (GetCLSID(pUSBF) != CLSID_NetShowSource) {
-			if (IPin* pPin = GetFirstPin(pBF, PINDIR_INPUT)) {
+			if (IPin* pPin{ GetFirstPin(pBF, PINDIR_INPUT) }) {
 				CMediaType mt;
-				if (FAILED(pPin->ConnectionMediaType(&mt)) || mt.majortype != MEDIATYPE_Stream) {
+				if ((FAILED(pPin->ConnectionMediaType(&mt))) || (mt.majortype != MEDIATYPE_Stream)) {
 					continue;
 				}
 			}
 
-			if (IPin* pPin = GetFirstPin(pBF, PINDIR_OUTPUT)) {
+			if (IPin* pPin{ GetFirstPin(pBF, PINDIR_OUTPUT) }) {
 				CMediaType mt;
-				if (SUCCEEDED(pPin->ConnectionMediaType(&mt)) && mt.majortype == MEDIATYPE_Stream) {
+				if ((SUCCEEDED(pPin->ConnectionMediaType(&mt))) && (mt.majortype == MEDIATYPE_Stream)) {
 					continue;
 				}
 			}
 		}
 
-		BOOL bUsePins = TRUE;
-		if (CComQIPtr<IAMStreamSelect> pSS = pBF.p) {
+		BOOL bUsePins{ static_cast<BOOL>(TRUE) };
+		if (CComQIPtr<IAMStreamSelect> pSS{ pBF.p }) {
 			DWORD nCount;
 			if (FAILED(pSS->Count(&nCount))) {
 				nCount = 0;
 			}
 
-			for (DWORD i = 0; i < nCount; i++) {
-				AM_MEDIA_TYPE* pmt = nullptr;
-				WCHAR* pszName = nullptr;
-				if (SUCCEEDED(pSS->Info(i, &pmt, nullptr, nullptr, nullptr, &pszName, nullptr, nullptr)) && pmt) {
+			for (DWORD i{ 0U }; i < nCount; ++i) {
+				AM_MEDIA_TYPE* pmt{ nullptr };
+				WCHAR* pszName{ nullptr };
+				if ((SUCCEEDED(pSS->Info(i, &pmt, nullptr, nullptr, nullptr, &pszName, nullptr, nullptr))) && pmt) {
 					CMediaTypeEx mt(*pmt);
-					CStringW str = mt.ToString();
+					CStringW str{ mt.ToString() };
 					if (!str.IsEmpty()) {
-						if (pszName && wcslen(pszName)) {
+						if (pszName && std::wcslen(pszName)) {
 							str.AppendFormat(L" [%s]", pszName);
 						}
-						if (mt.majortype == MEDIATYPE_Video || mt.subtype == MEDIASUBTYPE_MPEG2_VIDEO) {
+						if ((mt.majortype == MEDIATYPE_Video) || (mt.subtype == MEDIASUBTYPE_MPEG2_VIDEO)) {
 							videoStreams.emplace_back(str);
 						} else if (!pDVDI) {
 							otherStreams.emplace_back(str);
@@ -306,7 +302,7 @@ void CPPageFileInfoDetails::InitEncoding(IFilterGraph* pFG, IDvdInfo2* pDVDI)
 					}
 				}
 				DeleteMediaType(pmt);
-				CoTaskMemFree(pszName);
+				::CoTaskMemFree(pszName);
 			}
 		}
 
@@ -314,15 +310,15 @@ void CPPageFileInfoDetails::InitEncoding(IFilterGraph* pFG, IDvdInfo2* pDVDI)
 			BeginEnumPins(pBF, pEP, pPin) {
 				CMediaTypeEx mt;
 				PIN_DIRECTION dir;
-				if (FAILED(pPin->QueryDirection(&dir)) || dir != PINDIR_OUTPUT
-						|| FAILED(pPin->ConnectionMediaType(&mt))) {
+				if ((FAILED(pPin->QueryDirection(&dir))) || (dir != PINDIR_OUTPUT)
+						|| (FAILED(pPin->ConnectionMediaType(&mt)))) {
 					continue;
 				}
 
-				CStringW str = mt.ToString();
+				CStringW str{ mt.ToString() };
 				if (!str.IsEmpty()) {
 					str.AppendFormat(L" [%s]", GetPinName(pPin));
-					if (mt.majortype == MEDIATYPE_Video || mt.subtype == MEDIASUBTYPE_MPEG2_VIDEO) {
+					if ((mt.majortype == MEDIATYPE_Video) || (mt.subtype == MEDIASUBTYPE_MPEG2_VIDEO)) {
 						videoStreams.emplace_back(str);
 					} else if (!pDVDI) {
 						otherStreams.emplace_back(str);
@@ -345,9 +341,9 @@ void CPPageFileInfoDetails::InitEncoding(IFilterGraph* pFG, IDvdInfo2* pDVDI)
 		{
 			// DVD Audio
 			ULONG ulStreamsAvailable, ulCurrentStream;
-			if (SUCCEEDED(pDVDI->GetCurrentAudio(&ulStreamsAvailable, &ulCurrentStream))
+			if ((SUCCEEDED(pDVDI->GetCurrentAudio(&ulStreamsAvailable, &ulCurrentStream)))
 						  && ulStreamsAvailable) {
-				for (ULONG i = 0; i < ulStreamsAvailable; i++) {
+				for (ULONG i{ 0U }; i < ulStreamsAvailable; ++i) {
 					LCID Language;
 					if (FAILED(pDVDI->GetAudioLanguage(i, &Language))) {
 						continue;
@@ -355,7 +351,7 @@ void CPPageFileInfoDetails::InitEncoding(IFilterGraph* pFG, IDvdInfo2* pDVDI)
 
 					CStringW str;
 					if (Language) {
-						int len = GetLocaleInfoW(Language, LOCALE_SENGLANGUAGE, str.GetBuffer(256), 256);
+						const int len{ static_cast<int>(::GetLocaleInfoW(Language, LOCALE_SENGLANGUAGE, str.GetBuffer(256), 256)) };
 						str.ReleaseBufferSetLength(std::max(len-1, 0));
 					} else {
 						str.Format(ResStr(IDS_AG_UNKNOWN), i+1);
@@ -381,7 +377,7 @@ void CPPageFileInfoDetails::InitEncoding(IFilterGraph* pFG, IDvdInfo2* pDVDI)
 								break;
 						}
 
-						CStringW format = AfxGetMainFrame()->GetDVDAudioFormatName(ATR);
+						const CStringW format{ AfxGetMainFrame()->GetDVDAudioFormatName(ATR) };
 
 						if (!format.IsEmpty()) {
 							str.Format(ResStr(IDS_MAINFRM_11),
@@ -403,9 +399,9 @@ void CPPageFileInfoDetails::InitEncoding(IFilterGraph* pFG, IDvdInfo2* pDVDI)
 			// DVD subtitles
 			ULONG ulStreamsAvailable, ulCurrentStream;
 			BOOL bIsDisabled;
-			if (SUCCEEDED(pDVDI->GetCurrentSubpicture(&ulStreamsAvailable, &ulCurrentStream, &bIsDisabled))
+			if ((SUCCEEDED(pDVDI->GetCurrentSubpicture(&ulStreamsAvailable, &ulCurrentStream, &bIsDisabled)))
 						  && ulStreamsAvailable) {
-				for (ULONG i = 0; i < ulStreamsAvailable; i++) {
+				for (ULONG i{ 0U }; i < ulStreamsAvailable; ++i) {
 					LCID Language;
 					if (FAILED(pDVDI->GetSubpictureLanguage(i, &Language))) {
 						continue;
@@ -413,7 +409,7 @@ void CPPageFileInfoDetails::InitEncoding(IFilterGraph* pFG, IDvdInfo2* pDVDI)
 
 					CStringW str;
 					if (Language) {
-						int len = GetLocaleInfoW(Language, LOCALE_SENGLANGUAGE, str.GetBuffer(256), 256);
+						const int len{ static_cast<int>(::GetLocaleInfoW(Language, LOCALE_SENGLANGUAGE, str.GetBuffer(256), 256)) };
 						str.ReleaseBufferSetLength(std::max(len - 1, 0));
 					} else {
 						str.Format(ResStr(IDS_AG_UNKNOWN), i + 1);
@@ -464,10 +460,9 @@ void CPPageFileInfoDetails::InitEncoding(IFilterGraph* pFG, IDvdInfo2* pDVDI)
 	m_encodingText += Implode(otherStreams, L"\r\n");
 }
 
-void CPPageFileInfoDetails::OnSize(UINT nType, int cx, int cy)
-{
-	int dx = cx - m_rCrt.Width();
-	int dy = cy - m_rCrt.Height();
+void CPPageFileInfoDetails::OnSize([[maybe_unused]] const UINT nType, const int cx, const int cy) {
+	const int dx{ static_cast<int>(cx - m_rCrt.Width()) };
+	const int dy{ static_cast<int>(cy - m_rCrt.Height()) };
 	GetClientRect(&m_rCrt);
 
 	CRect r;
@@ -479,9 +474,9 @@ void CPPageFileInfoDetails::OnSize(UINT nType, int cx, int cy)
 		m_encoding.SetWindowPos(nullptr,0, 0, r.Width(), r.Height(),SWP_NOACTIVATE|SWP_NOMOVE|SWP_NOZORDER);
 	}
 
-	HDWP hDWP = ::BeginDeferWindowPos(1);
-	for (CWnd *pChild = GetWindow(GW_CHILD); pChild != nullptr; pChild = pChild->GetWindow(GW_HWNDNEXT)) {
-		if (pChild != GetDlgItem(IDC_EDIT7) && pChild != GetDlgItem(IDC_DEFAULTICON)) {
+	HDWP hDWP{ ::BeginDeferWindowPos(1) };
+	for (CWnd *pChild{ GetWindow(GW_CHILD) }; pChild != nullptr; pChild = pChild->GetWindow(GW_HWNDNEXT)) {
+		if ((pChild != GetDlgItem(IDC_EDIT7)) && (pChild != GetDlgItem(IDC_DEFAULTICON))) {
 			pChild->GetWindowRect(&r);
 			ScreenToClient(&r);
 			r.right += dx;

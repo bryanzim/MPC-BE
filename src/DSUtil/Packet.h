@@ -20,6 +20,9 @@
 
 #pragma once
 
+#include <cstddef>
+
+
 #include <deque>
 #include <mutex>
 #include <mpc_defines.h>
@@ -31,39 +34,39 @@
 class CPacket : public std::vector<BYTE>
 {
 public:
-	DWORD TrackNumber      = 0;
-	BOOL bDiscontinuity    = FALSE;
-	BOOL bSyncPoint        = FALSE;
-	REFERENCE_TIME rtStart = INVALID_TIME;
-	REFERENCE_TIME rtStop  = INVALID_TIME;
-	AM_MEDIA_TYPE* pmt     = nullptr;
+	DWORD TrackNumber{ 0U };
+	BOOL bDiscontinuity{ static_cast<BOOL>(FALSE) };
+	BOOL bSyncPoint{ static_cast<BOOL>(FALSE) };
+	REFERENCE_TIME rtStart{ INVALID_TIME };
+	REFERENCE_TIME rtStop{ INVALID_TIME };
+	AM_MEDIA_TYPE* pmt{ nullptr };
 
-	UINT32 Flag            = 0;
+	UINT32 Flag{ 0U };
 
 	~CPacket();
 
-	bool SetCount(const size_t newsize);
+	[[nodiscard]] bool SetCount(const std::size_t newsize);
 	void SetData(const CPacket& packet);
-	void SetData(const void* ptr, const size_t size);
+	void SetData(const void* const ptr, const std::size_t size);
 	void AppendData(const CPacket& packet);
-	void AppendData(const void* ptr, const size_t size);
-	void RemoveHead(const size_t size);
+	void AppendData(const void* const ptr, const std::size_t size);
+	void RemoveHead(const std::size_t size);
 };
 
 // CPacketQueue
 
 class CPacketQueue
 {
-	std::mutex m_mutex;
-	size_t m_size = 0;
+	mutable std::mutex m_mutex;
+	std::size_t m_size{ 0U };
 	std::deque<std::unique_ptr<CPacket>> m_deque;
 
 public:
 	void Add(std::unique_ptr<CPacket>& p);
 	std::unique_ptr<CPacket> Remove();
-	void RemoveSafe(std::unique_ptr<CPacket>& p, size_t& count);
+	void RemoveSafe(std::unique_ptr<CPacket>& p, std::size_t& count);
 	void RemoveAll();
-	const size_t GetCount();
-	const size_t GetSize();
-	const REFERENCE_TIME GetDuration();
+	[[nodiscard]] const std::size_t GetCount() const;
+	[[nodiscard]] const std::size_t GetSize() const;
+	[[nodiscard]] const REFERENCE_TIME GetDuration() const;
 };

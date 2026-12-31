@@ -30,10 +30,10 @@ class CPPageColor : public CPPageBase
 
 private:
 	// Color control
-	int m_iBrightness = 0;
-	int m_iContrast   = 0;
-	int m_iHue        = 0;
-	int m_iSaturation = 0;
+	int m_iBrightness{ 0 };
+	int m_iContrast{ 0 };
+	int m_iHue{ 0 };
+	int m_iSaturation{ 0 };
 	CString m_sBrightness;
 	CString m_sContrast;
 	CString m_sHue;
@@ -46,16 +46,16 @@ private:
 	CComboBox m_cbCMRenderingIntent;
 
 public:
-	CPPageColor();
+	explicit CPPageColor();
 	virtual ~CPPageColor();
 
 	enum { IDD = IDD_PPAGECOLOR };
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL OnInitDialog();
-	virtual BOOL OnSetActive();
-	virtual BOOL OnApply();
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL OnInitDialog();
+	[[nodiscard]] virtual BOOL OnSetActive();
+	[[nodiscard]] virtual BOOL OnApply();
 
 	void UpdateColorManagment();
 
@@ -67,7 +67,7 @@ public:
 	CSliderCtrl m_SliHue;
 	CSliderCtrl m_SliSaturation;
 
-	afx_msg void OnHScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar);
+	afx_msg void OnHScroll(const UINT nSBCode, const UINT nPos, CScrollBar* const pScrollBar);
 	afx_msg void OnColorManagmentCheck();
 	afx_msg void OnBnClickedReset();
 	virtual void OnCancel();

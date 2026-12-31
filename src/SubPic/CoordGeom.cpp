@@ -1,4 +1,4 @@
-/*
+﻿/*
  * (C) 2003-2006 Gabest
  * (C) 2006-2022 see Authors.txt
  *
@@ -20,15 +20,17 @@
  */
 
 #include "stdafx.h"
+#include <cstring>
+#include <cmath>
+#include <cstddef>
+
 #include "CoordGeom.h"
 
-static inline bool IsZero(float d)
-{
+[[nodiscard]] static inline bool IsZero(const float d) {
 	return std::abs(d) < std::numeric_limits<float>::epsilon();
 }
 
-static inline float Sgn(float d)
-{
+[[nodiscard]] static inline float Sgn(const float d) {
 	return IsZero(d) ? 0 : (d) > 0 ? 1 : -1;
 }
 
@@ -36,133 +38,117 @@ static inline float Sgn(float d)
 // Vector
 //
 
-Vector::Vector(float _x, float _y, float _z)
-	: x(_x), y(_y), z(_z)
+Vector::Vector(const float _x, const float _y, const float _z)
+	: x{_x}, y{_y}, z{_z}
 {
 }
 
-void Vector::Set(float _x, float _y, float _z)
-{
+void Vector::Set(const float _x, const float _y, const float _z) {
 	x = _x;
 	y = _y;
 	z = _z;
 }
 
-float Vector::Length() const
-{
-	return sqrt(x * x + y * y + z * z);
+[[nodiscard]] float Vector::Length() const   {
+	return std::sqrt(x * x + y * y + z * z);
 }
 
-float Vector::Sum() const
-{
+[[nodiscard]] float Vector::Sum() const   {
 	return (x + y + z);
 }
 
-float Vector::CrossSum() const
-{
+[[nodiscard]] float Vector::CrossSum() const   {
 	return (x * y + x * z + y * z);
 }
 
-Vector Vector::Cross() const
-{
+[[nodiscard]] Vector Vector::Cross() const   {
 	return Vector(x * y, x * z, y * z);
 }
 
-Vector Vector::Pow(float exp) const
-{
-	return (exp == 0.0f ? Vector(1.0f, 1.0f, 1.0f) : exp == 1.0f ? *this : Vector(pow(x, exp), pow(y, exp), pow(z, exp)));
+[[nodiscard]] Vector Vector::Pow(const float exp) const   {
+	return (exp == 0.0f ? Vector(1.0f, 1.0f, 1.0f) : exp == 1.0f ? *this : Vector(std::pow(x, exp), std::pow(y, exp), std::pow(z, exp)));
 }
 
-Vector Vector::Unit() const
-{
-	float l = Length();
-	if (!l || l == 1.0f) {
+[[nodiscard]] Vector Vector::Unit() const   {
+	const float l{ static_cast<float>(Length()) };
+	if (!l || (l == 1.0f)) {
 		return *this;
 	}
 	return (*this * (1.0f / l));
 }
 
-Vector& Vector::Unitalize()
-{
+[[nodiscard]] Vector& Vector::Unitalize() {
 	return (*this = Unit());
 }
 
-Vector Vector::Normal(const Vector& a, const Vector& b) const
-{
+[[nodiscard]] Vector Vector::Normal(const Vector& a, const Vector& b) const   {
 	return ((a - *this) % (b - a));
 }
 
-float Vector::Angle(const Vector& a, const Vector& b) const
-{
+[[nodiscard]] float Vector::Angle(const Vector& a, const Vector& b) const   {
 	return (((a - *this).Unit()).Angle((b - *this).Unit()));
 }
 
-float Vector::Angle(const Vector& a) const
-{
-	float angle = *this | a;
-	return ((angle > 1.0f) ? 0.0f : (angle < -1.0f) ? (float)M_PI : acos(angle));
+[[nodiscard]] float Vector::Angle(const Vector& a) const   {
+	const float angle{ static_cast<float>(*this | a) };
+	return ((angle > 1.0f) ? 0.0f : (angle < -1.0f) ? static_cast<float>(M_PI) : std::acos(angle));
 }
 
 void Vector::Angle(float& u, float& v) const
-{
-	Vector n = Unit();
+  {
+	const Vector n{ Unit() };
 
-	u = asin(n.y);
+	u = std::asin(n.y);
 
 	if (IsZero(n.z)) {
-		v = (float)M_PI_2 * Sgn(n.x);
+		v = static_cast<float>(M_PI_2) * Sgn(n.x);
 	} else if (n.z > 0) {
-		v = atan(n.x / n.z);
+		v = std::atan(n.x / n.z);
 	} else if (n.z < 0) {
-		v = IsZero(n.x) ? (float)M_PI : ((float)M_PI * Sgn(n.x) + atan(n.x / n.z));
+		v = IsZero(n.x) ? static_cast<float>(M_PI) : (static_cast<float>(M_PI) * Sgn(n.x) + std::atan(n.x / n.z));
 	}
 }
 
-Vector Vector::Angle() const
-{
+[[nodiscard]] Vector Vector::Angle() const   {
 	Vector ret;
 	Angle(ret.x, ret.y);
 	ret.z = 0;
 	return ret;
 }
 
-Vector& Vector::Min(const Vector& a)
-{
+[[nodiscard]] Vector& Vector::Min(const Vector& a) {
 	x = (x < a.x) ? x : a.x;
 	y = (y < a.y) ? y : a.y;
 	z = (z < a.z) ? z : a.z;
 	return *this;
 }
 
-Vector& Vector::Max(const Vector& a)
-{
+[[nodiscard]] Vector& Vector::Max(const Vector& a) {
 	x = (x > a.x) ? x : a.x;
 	y = (y > a.y) ? y : a.y;
 	z = (z > a.z) ? z : a.z;
 	return *this;
 }
 
-Vector Vector::Abs() const
-{
-	return Vector(fabs(x), fabs(y), fabs(z));
+[[nodiscard]] Vector Vector::Abs() const   {
+	return Vector(std::fabs(x), std::fabs(y), std::fabs(z));
 }
 
-Vector Vector::Reflect(const Vector& n) const
-{
+[[nodiscard]] Vector Vector::Reflect(const Vector& n) const   {
 	return (n * ((-*this) | n) * 2 - (-*this));
 }
 
-Vector Vector::Refract(const Vector& N, float nFront, float nBack, float* nOut /*= nullptr*/) const
+Vector Vector::Refract(const Vector& N, const float nFront, const float nBack, float* const nOut /*= nullptr*/) const
 {
-	Vector D = -*this;
+	const Vector D{ -*this };
 
-	float N_dot_D = (N | D);
-	float n = N_dot_D >= 0.0f ? (nFront / nBack) : (nBack / nFront);
+	const float N_dot_D{ static_cast<float>((N | D)) };
+	const float n{ static_cast<float>(N_dot_D >= 0.0f ? (nFront / nBack) : (nBack / nFront)) };
 
-	Vector cos_D = N * N_dot_D;
-	Vector sin_T = (cos_D - D) * n;
+	const Vector cos_D{ N * N_dot_D };
+	const Vector sin_T{ (cos_D - D) * n };
 
-	float len_sin_T = sin_T | sin_T;
+	const float len_sin_T{ static_cast<float>(sin_T | sin_T) };
 
 	if (len_sin_T > 1.0f) {
 		if (nOut) {
@@ -171,7 +157,7 @@ Vector Vector::Refract(const Vector& N, float nFront, float nBack, float* nOut /
 		return this->Reflect(N);
 	}
 
-	float N_dot_T = (float)sqrt(1.0f - len_sin_T);
+	float N_dot_T{ static_cast<float>(std::sqrt(1.0f - len_sin_T)) };
 	if (N_dot_D < 0.0f) {
 		N_dot_T = -N_dot_T;
 	}
@@ -183,17 +169,17 @@ Vector Vector::Refract(const Vector& N, float nFront, float nBack, float* nOut /
 	return (sin_T - (N * N_dot_T));
 }
 
-Vector Vector::Refract2(const Vector& N, float nFrom, float nTo, float* nOut /*= nullptr*/) const
+Vector Vector::Refract2(const Vector& N, const float nFrom, const float nTo, float* const nOut /*= nullptr*/) const
 {
-	Vector D = -*this;
+	const Vector D{ -*this };
 
-	float N_dot_D = (N | D);
-	float n = nFrom / nTo;
+	const float N_dot_D{ static_cast<float>((N | D)) };
+	const float n{ static_cast<float>(nFrom / nTo) };
 
-	Vector cos_D = N * N_dot_D;
-	Vector sin_T = (cos_D - D) * n;
+	const Vector cos_D{ N * N_dot_D };
+	const Vector sin_T{ (cos_D - D) * n };
 
-	float len_sin_T = sin_T | sin_T;
+	const float len_sin_T{ static_cast<float>(sin_T | sin_T) };
 
 	if (len_sin_T > 1.0f) {
 		if (nOut) {
@@ -202,7 +188,7 @@ Vector Vector::Refract2(const Vector& N, float nFrom, float nTo, float* nOut /*=
 		return this->Reflect(N);
 	}
 
-	float N_dot_T = (float)sqrt(1.0f - len_sin_T);
+	float N_dot_T{ static_cast<float>(std::sqrt(1.0f - len_sin_T)) };
 	if (N_dot_D < 0.0f) {
 		N_dot_T = -N_dot_T;
 	}
@@ -224,7 +210,7 @@ Vector Vector::operator % (const Vector& v) const
 	return Vector(y * v.z - z * v.y, z * v.x - x * v.z, x * v.y - y * v.x);
 }
 
-float& Vector::operator [](size_t i)
+float& Vector::operator [](std::size_t i)
 {
 	return (!i ? x : (i == 1) ? y : z);
 }
@@ -353,29 +339,26 @@ Vector& Vector::operator /= (const Vector& v)
 //
 
 Ray::Ray(const Vector& _p, const Vector& _d)
-	: p(_p)
-	, d(_d)
+	: p{_p}
+	, d{_d}
 {
 }
 
-void Ray::Set(const Vector& _p, const Vector& _d)
-{
+void Ray::Set(const Vector& _p, const Vector& _d) {
 	p = _p;
 	d = _d;
 }
 
-float Ray::GetDistanceFrom(const Ray& r) const
-{
-	float t = (d | r.d);
+[[nodiscard]] float Ray::GetDistanceFrom(const Ray& r) const   {
+	const float t{ static_cast<float>((d | r.d)) };
 	if (IsZero(t)) {
 		return -std::numeric_limits<float>::infinity();    // plane is parallel to the ray, return -infinite
 	}
 	return (((r.p - p) | r.d) / t);
 }
 
-float Ray::GetDistanceFrom(const Vector& v) const
-{
-	float t = ((v - p) | d) / (d | d);
+[[nodiscard]] float Ray::GetDistanceFrom(const Vector& v) const   {
+	const float t{ static_cast<float>(((v - p) | d) / (d | d)) };
 	return ((p + d * t) - v).Length();
 }
 
@@ -389,7 +372,7 @@ Vector Ray::operator [](float t) const
 //
 
 
-XForm::XForm(const Ray& r, const Vector& s, bool isWorldToLocal /*= true*/)
+XForm::XForm(const Ray& r, const Vector& s, const bool isWorldToLocal /*= true*/)
 {
 	m_isWorldToLocal = isWorldToLocal;
 	if (isWorldToLocal) {
@@ -425,22 +408,22 @@ void XForm::operator += (const Vector& v)
 void XForm::operator <<= (const Vector& v)
 {
 	Matrix x;
-	x.mat[1][1] = cos(v.x);
-	x.mat[1][2] = -sin(v.x);
-	x.mat[2][1] = sin(v.x);
-	x.mat[2][2] = cos(v.x);
+	x.mat[1][1] = std::cos(v.x);
+	x.mat[1][2] = -std::sin(v.x);
+	x.mat[2][1] = std::sin(v.x);
+	x.mat[2][2] = std::cos(v.x);
 
 	Matrix y;
-	y.mat[0][0] = cos(v.y);
-	y.mat[0][2] = -sin(v.y);
-	y.mat[2][0] = sin(v.y);
-	y.mat[2][2] = cos(v.y);
+	y.mat[0][0] = std::cos(v.y);
+	y.mat[0][2] = -std::sin(v.y);
+	y.mat[2][0] = std::sin(v.y);
+	y.mat[2][2] = std::cos(v.y);
 
 	Matrix z;
-	z.mat[0][0] = cos(v.z);
-	z.mat[0][1] = -sin(v.z);
-	z.mat[1][0] = sin(v.z);
-	z.mat[1][1] = cos(v.z);
+	z.mat[0][0] = std::cos(v.z);
+	z.mat[0][1] = -std::sin(v.z);
+	z.mat[1][0] = std::sin(v.z);
+	z.mat[1][1] = std::cos(v.z);
 
 	m = m_isWorldToLocal ? (m * y * x * z) : (m * z * x * y);
 }
@@ -508,7 +491,7 @@ Ray XForm::operator << (const Ray& r) const
 
 bool XForm::operator == (const XForm& x) const
 {
-	return m_isWorldToLocal == x.m_isWorldToLocal && m == x.m;
+	return (m_isWorldToLocal == x.m_isWorldToLocal) && (m == x.m);
 }
 
 bool XForm::operator != (const XForm& x) const
@@ -544,8 +527,8 @@ XForm::Matrix XForm::Matrix::operator * (const Matrix& m) const
 {
 	Matrix ret;
 
-	for (ptrdiff_t i = 0; i < 4; i++) {
-		for (ptrdiff_t j = 0; j < 4; j++) {
+	for (std::ptrdiff_t i{ 0 }; i < 4; ++i) {
+		for (std::ptrdiff_t j{ 0 }; j < 4; ++j) {
 			ret.mat[i][j] = mat[i][0] * m.mat[0][j] +
 							mat[i][1] * m.mat[1][j] +
 							mat[i][2] * m.mat[2][j] +
@@ -567,5 +550,5 @@ XForm::Matrix& XForm::Matrix::operator *= (XForm::Matrix& m)
 
 bool XForm::Matrix::operator == (const XForm::Matrix& m) const
 {
-	return memcmp(mat, m.mat, sizeof(mat)) == 0;
+	return std::memcmp(mat.data(), m.mat.data(), sizeof(mat)) == 0;
 }

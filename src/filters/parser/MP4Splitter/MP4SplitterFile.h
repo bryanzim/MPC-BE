@@ -24,20 +24,22 @@
 #include "../BaseSplitter/BaseSplitter.h"
 #include "DSUtil/ID3Tag.h"
 
-class AP4_File;
-class AP4_Movie;
+#include <ExtLib/compat/Bento4/Ap4MpcAtomFactory.h>
+#include <ExtLib/compat/Bento4/Ap4MpcPlayback.h>
 
 class CMP4SplitterFile : public CBaseSplitterFileEx
 {
-	AP4_File* m_pAp4File;
+	AP4_MpcAtomFactory m_AtomFactory;
+	AP4_MpcPlayback* m_pPlayback;
 
-	HRESULT Init();
+	[[nodiscard]] HRESULT Init();
 
 public:
-	CMP4SplitterFile(IAsyncReader* pReader, HRESULT& hr);
+	CMP4SplitterFile(IAsyncReader* const pReader, HRESULT& hr);
 	virtual ~CMP4SplitterFile();
 
-	AP4_Movie* GetMovie();
+	[[nodiscard]] AP4_Movie* GetMovie() const;
+	[[nodiscard]] constexpr AP4_MpcPlayback* GetPlayback() const noexcept { return m_pPlayback; }
 
-	CID3Tag* m_pID3Tag = nullptr;
+	CID3Tag* m_pID3Tag{ nullptr };
 };

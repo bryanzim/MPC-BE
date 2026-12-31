@@ -21,6 +21,8 @@
 
 #pragma once
 
+#include <array>
+
 #define DeCSSFilterName L"MPC DeCSSFilter"
 
 class __declspec(uuid("7B3BD419-FE03-4820-BE94-A22A4F844895"))
@@ -29,42 +31,45 @@ class __declspec(uuid("7B3BD419-FE03-4820-BE94-A22A4F844895"))
 	friend class CKsPSInputPin;
 
 public:
-	CDeCSSFilter(LPUNKNOWN lpunk, HRESULT* phr);
+	CDeCSSFilter(const LPUNKNOWN lpunk, HRESULT* const phr);
 	virtual ~CDeCSSFilter();
 
-	HRESULT Transform(IMediaSample* pIn, IMediaSample* pOut);
-	HRESULT CheckInputType(const CMediaType* mtIn);
-	HRESULT CheckTransform(const CMediaType* mtIn, const CMediaType* mtOut);
-	HRESULT DecideBufferSize(IMemAllocator* pAllocator, ALLOCATOR_PROPERTIES* pProperties);
-	HRESULT GetMediaType(int iPosition, CMediaType* pmt);
+	[[nodiscard]] HRESULT Transform(IMediaSample* const pIn, IMediaSample* const pOut);
+	[[nodiscard]] HRESULT CheckInputType(const CMediaType* const mtIn);
+	[[nodiscard]] HRESULT CheckTransform(const CMediaType* const mtIn, const CMediaType* const mtOut);
+	[[nodiscard]] HRESULT DecideBufferSize(IMemAllocator* const pAllocator, ALLOCATOR_PROPERTIES* const pProperties);
+	[[nodiscard]] HRESULT GetMediaType(const int iPosition, CMediaType* const pmt);
 };
 
 class CDeCSSInputPin : public CTransformInputPin, public IKsPropertySet
 {
 	int m_varient;
-	BYTE m_Challenge[10], m_KeyCheck[5], m_Key[10];
-	BYTE m_DiscKey[6], m_TitleKey[6];
+	std::array<BYTE, 10U> m_Challenge{};
+	std::array<BYTE, 5U> m_KeyCheck{};
+	std::array<BYTE, 10U> m_Key{};
+	std::array<BYTE, 6U> m_DiscKey{};
+	std::array<BYTE, 6U> m_TitleKey{};
 
 protected:
 	// return S_FALSE here if you don't want the base class
 	// to call CTransformFilter::Receive with this sample
-	virtual HRESULT Transform(IMediaSample* pSample) {
+	[[nodiscard]] virtual HRESULT Transform([[maybe_unused]] IMediaSample* const pSample) {
 		return S_OK;
 	}
 
 public:
-	CDeCSSInputPin(LPCWSTR pObjectName, CTransformFilter* pFilter, HRESULT* phr, LPCWSTR pName);
+	CDeCSSInputPin(const LPCWSTR pObjectName, CTransformFilter* const pFilter, HRESULT* const phr, const LPCWSTR pName);
 
 	DECLARE_IUNKNOWN
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
 	void StripPacket(BYTE*& p, long& len);
 
 	// IMemInputPin
-	STDMETHODIMP Receive(IMediaSample* pSample);
+	[[nodiscard]] STDMETHODIMP Receive(IMediaSample* const pSample);
 
 	// IKsPropertySet
-	STDMETHODIMP Set(REFGUID PropSet, ULONG Id, LPVOID InstanceData, ULONG InstanceLength, LPVOID PropertyData, ULONG DataLength);
-	STDMETHODIMP Get(REFGUID PropSet, ULONG Id, LPVOID InstanceData, ULONG InstanceLength, LPVOID PropertyData, ULONG DataLength, ULONG* pBytesReturned);
-	STDMETHODIMP QuerySupported(REFGUID PropSet, ULONG Id, ULONG* pTypeSupport);
+	[[nodiscard]] STDMETHODIMP Set(REFGUID PropSet, const ULONG Id, const LPVOID InstanceData, const ULONG InstanceLength, const LPVOID PropertyData, const ULONG DataLength);
+	[[nodiscard]] STDMETHODIMP Get(REFGUID PropSet, const ULONG Id, const LPVOID InstanceData, const ULONG InstanceLength, const LPVOID PropertyData, const ULONG DataLength, ULONG* const pBytesReturned);
+	[[nodiscard]] STDMETHODIMP QuerySupported(REFGUID PropSet, const ULONG Id, ULONG* const pTypeSupport);
 };

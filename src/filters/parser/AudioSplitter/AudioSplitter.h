@@ -30,32 +30,32 @@
 class __declspec(uuid("AA77A669-E10F-4C70-BBD7-77923DF34BF3"))
 	CAudioSplitterFilter : public CBaseSplitterFilter
 {
-	CAudioFile* m_pAudioFile = nullptr;
-	REFERENCE_TIME m_rtime = 0;
+	CAudioFile* m_pAudioFile{ nullptr };
+	REFERENCE_TIME m_rtime{ 0 };
 
 protected:
 	std::unique_ptr<CBaseSplitterFile> m_pFile;
-	HRESULT CreateOutputs(IAsyncReader* pAsyncReader);
+	[[nodiscard]] HRESULT CreateOutputs(IAsyncReader* const pAsyncReader);
 
-	bool DemuxInit();
-	void DemuxSeek(REFERENCE_TIME rt);
-	bool DemuxLoop();
+	[[nodiscard]] bool DemuxInit();
+	void DemuxSeek(const REFERENCE_TIME rt);
+	[[nodiscard]] bool DemuxLoop();
 
 public:
-	CAudioSplitterFilter(LPUNKNOWN pUnk, HRESULT* phr);
+	CAudioSplitterFilter(const LPUNKNOWN pUnk, HRESULT* const phr);
 	~CAudioSplitterFilter();
 
 	DECLARE_IUNKNOWN
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
 	// CBaseFilter
 
-	STDMETHODIMP QueryFilterInfo(FILTER_INFO* pInfo);
+	[[nodiscard]] STDMETHODIMP QueryFilterInfo(FILTER_INFO* const pInfo);
 };
 
 class __declspec(uuid("A3CE2805-8E16-4E1E-84AA-4EF57F27E644"))
 	CAudioSourceFilter : public CAudioSplitterFilter
 {
 public:
-	CAudioSourceFilter(LPUNKNOWN pUnk, HRESULT* phr);
+	CAudioSourceFilter(const LPUNKNOWN pUnk, HRESULT* const phr);
 };

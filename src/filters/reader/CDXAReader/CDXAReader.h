@@ -21,6 +21,8 @@
 
 #pragma once
 
+#include <array>
+
 #include <ExtLib/AsyncReader/asyncio.h>
 #include <ExtLib/AsyncReader/asyncrdr.h>
 
@@ -46,20 +48,20 @@ private:
 	int m_nFirstSector;
 
 	int m_nBufferedSector;
-	BYTE m_sector[RAW_SECTOR_SIZE];
+	std::array<BYTE, RAW_SECTOR_SIZE> m_sector{};
 
-	bool LookForMediaSubType();
+	[[nodiscard]] bool LookForMediaSubType();
 
 public:
-	CCDXAStream();
+	explicit CCDXAStream();
 	virtual ~CCDXAStream();
 
-	bool Load(const WCHAR* fnw);
+	[[nodiscard]] bool Load(const WCHAR* const fnw);
 
-	HRESULT SetPointer(LONGLONG llPos);
-	HRESULT Read(PBYTE pbBuffer, DWORD dwBytesToRead, BOOL bAlign, LPDWORD pdwBytesRead);
-	LONGLONG Size(LONGLONG* pSizeAvailable);
-	DWORD Alignment();
+	[[nodiscard]] HRESULT SetPointer(const LONGLONG llPos);
+	[[nodiscard]] HRESULT Read(const PBYTE pbBuffer, const DWORD dwBytesToRead, const BOOL bAlign, LPDWORD const pdwBytesRead);
+	[[nodiscard]] LONGLONG Size(LONGLONG* const pSizeAvailable);
+	[[nodiscard]] DWORD Alignment();
 	void Lock();
 	void Unlock();
 
@@ -75,16 +77,16 @@ class __declspec(uuid("D367878E-F3B8-4235-A968-F378EF1B9A44"))
 	CStringW m_fn;
 
 public:
-	CCDXAReader(IUnknown* pUnk, HRESULT* phr);
+	CCDXAReader(IUnknown* const pUnk, HRESULT* const phr);
 	~CCDXAReader();
 
 	DECLARE_IUNKNOWN
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
 	// CBaseFilter
-	STDMETHODIMP QueryFilterInfo(FILTER_INFO* pInfo);
+	[[nodiscard]] STDMETHODIMP QueryFilterInfo(FILTER_INFO* const pInfo);
 
 	// IFileSourceFilter
-	STDMETHODIMP Load(LPCOLESTR pszFileName, const AM_MEDIA_TYPE* pmt);
-	STDMETHODIMP GetCurFile(LPOLESTR* ppszFileName, AM_MEDIA_TYPE* pmt);
+	[[nodiscard]] STDMETHODIMP Load(const LPCOLESTR pszFileName, const AM_MEDIA_TYPE* const pmt);
+	[[nodiscard]] STDMETHODIMP GetCurFile(LPOLESTR* const ppszFileName, AM_MEDIA_TYPE* const pmt);
 };

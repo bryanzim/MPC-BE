@@ -46,46 +46,46 @@ class CTextFile
 private:
 	UINT m_encoding, m_defaultencoding;
 	bool m_bAutoDetectCodePage;
-	int m_offset = 0;
-	ULONGLONG m_posInFile = 0;
+	int m_offset{ 0 };
+	ULONGLONG m_posInFile{ 0U };
 	std::unique_ptr<char[]> m_buffer;
 	std::unique_ptr<WCHAR[]> m_wbuffer;
-	LONGLONG m_posInBuffer = 0;
-	LONGLONG m_nInBuffer = 0;
+	LONGLONG m_posInBuffer{ 0 };
+	LONGLONG m_nInBuffer{ 0 };
 
 	std::unique_ptr<FILE, std::integral_constant<decltype(&fclose), &fclose>> m_pFile;
 	std::unique_ptr<CStdioFile> m_pStdioFile;
 	CStringW m_strFileName;
 
-	bool OpenFile(LPCWSTR lpszFileName, LPCWSTR mode);
+	[[nodiscard]] bool OpenFile(const LPCWSTR lpszFileName, const LPCWSTR mode);
 
 public:
-	CTextFile(UINT encoding = CP_ASCII, UINT defaultencoding = CP_ASCII, bool bAutoDetectCodePage = false);
+	explicit CTextFile(const UINT encoding = CP_ASCII, const UINT defaultencoding = CP_ASCII, const bool bAutoDetectCodePage = false);
 	virtual ~CTextFile();
 
-	bool Open(LPCWSTR lpszFileName);
-	bool Save(LPCWSTR lpszFileName, UINT e /*= ASCII*/);
+	[[nodiscard]] bool Open(const LPCWSTR lpszFileName);
+	bool Save(const LPCWSTR lpszFileName, const UINT e /*= ASCII*/);
 	void Close();
 
-	UINT GetEncoding() const;
-	bool IsUnicode() const;
+	[[nodiscard]] UINT GetEncoding() const;
+	[[nodiscard]] bool IsUnicode() const;
 
-	CStringW GetFilePath() const;
+	[[nodiscard]] CStringW GetFilePath() const;
 
 	// CStdioFile
 
-	ULONGLONG GetPosition() const;
-	ULONGLONG GetLength() const;
-	ULONGLONG Seek(LONGLONG lOff, UINT nFrom);
+	[[nodiscard]] ULONGLONG GetPosition() const;
+	[[nodiscard]] ULONGLONG GetLength() const;
+	[[nodiscard]] ULONGLONG Seek(const LONGLONG lOff, const UINT nFrom);
 
-	void WriteString(LPCSTR lpsz/*CStringA str*/);
-	void WriteString(LPCWSTR lpsz/*CStringW str*/);
-	bool ReadString(CStringW& str);
+	void WriteString(const LPCSTR lpsz/*CStringA str*/);
+	void WriteString(const LPCWSTR lpsz/*CStringW str*/);
+	[[nodiscard]] bool ReadString(CStringW& str);
 
 protected:
-	bool ReopenAsText();
-	bool FillBuffer();
-	ULONGLONG GetPositionFastBuffered() const;
+	[[nodiscard]] bool ReopenAsText();
+	[[nodiscard]] bool FillBuffer();
+	[[nodiscard]] ULONGLONG GetPositionFastBuffered() const;
 };
 
 class CWebTextFile final : public CTextFile
@@ -96,14 +96,14 @@ class CWebTextFile final : public CTextFile
 	CStringW m_url_redirect_str;
 
 public:
-	CWebTextFile(UINT encoding = CP_ASCII, UINT defaultencoding = CP_ASCII, bool bAutoDetectCodePage = false, LONGLONG llMaxSize = 1024 * 1024);
+	explicit CWebTextFile(const UINT encoding = CP_ASCII, const UINT defaultencoding = CP_ASCII, const bool bAutoDetectCodePage = false, const LONGLONG llMaxSize = 1024 * 1024);
 	~CWebTextFile();
 
-	bool Open(LPCWSTR lpszFileName);
+	[[nodiscard]] bool Open(const LPCWSTR lpszFileName);
 	void Close();
 
-	const CStringW& GetRedirectURL() const;
+	[[nodiscard]] const CStringW& GetRedirectURL() const;
 };
 
-extern CStringW AToT(CStringA str);
-extern CStringA TToA(CStringW str);
+[[nodiscard]] extern CStringW AToT(const CStringA str);
+[[nodiscard]] extern CStringA TToA(const CStringW str);

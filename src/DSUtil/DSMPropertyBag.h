@@ -47,29 +47,29 @@ protected:
 	std::unordered_map<std::wstring, CStringW> m_properties; // unordered_map because no need to sort by key here
 
 public:
-	IDSMPropertyBagImpl() = default;
+	explicit IDSMPropertyBagImpl() = default;
 	~IDSMPropertyBagImpl() = default;
 
 	// IPropertyBag
 
-	STDMETHODIMP Read(LPCOLESTR pszPropName, VARIANT* pVar, IErrorLog* pErrorLog) override;
-	STDMETHODIMP Write(LPCOLESTR pszPropName, VARIANT* pVar) override;
+	[[nodiscard]] STDMETHODIMP Read(const LPCOLESTR pszPropName, VARIANT* const pVar, IErrorLog* const pErrorLog)override;
+	[[nodiscard]] STDMETHODIMP Write(const LPCOLESTR pszPropName, VARIANT* const pVar)override;
 
 	// IPropertyBag2
 
-	STDMETHODIMP Read(ULONG cProperties, PROPBAG2* pPropBag, IErrorLog* pErrLog, VARIANT* pvarValue, HRESULT* phrError) override;
-	STDMETHODIMP Write(ULONG cProperties, PROPBAG2* pPropBag, VARIANT* pvarValue) override;
-	STDMETHODIMP CountProperties(ULONG* pcProperties) override;
-	STDMETHODIMP GetPropertyInfo(ULONG iProperty, ULONG cProperties, PROPBAG2* pPropBag, ULONG* pcProperties) override;
-	STDMETHODIMP LoadObject(LPCOLESTR pstrName, DWORD dwHint, IUnknown* pUnkObject, IErrorLog* pErrLog) override;
+	[[nodiscard]] STDMETHODIMP Read(const ULONG cProperties, PROPBAG2* const pPropBag, IErrorLog* const pErrLog, VARIANT* const pvarValue, HRESULT* const phrError)override;
+	[[nodiscard]] STDMETHODIMP Write(const ULONG cProperties, PROPBAG2* const pPropBag, VARIANT* const pvarValue)override;
+	[[nodiscard]] STDMETHODIMP CountProperties(ULONG* const pcProperties)override;
+	[[nodiscard]] STDMETHODIMP GetPropertyInfo(ULONG iProperty, const ULONG cProperties, PROPBAG2* const pPropBag, ULONG* const pcProperties)override;
+	[[nodiscard]] STDMETHODIMP LoadObject(const LPCOLESTR pstrName, const DWORD dwHint, IUnknown* const pUnkObject, IErrorLog* const pErrLog)override;
 
 	// IDSMPropertyBag
 
-	STDMETHODIMP SetProperty(LPCWSTR key, LPCWSTR value) override;
-	STDMETHODIMP SetProperty(LPCWSTR key, VARIANT* var) override;
-	STDMETHODIMP GetProperty(LPCWSTR key, BSTR* value) override;
-	STDMETHODIMP DelAllProperties() override;
-	STDMETHODIMP DelProperty(LPCWSTR key) override;
+	[[nodiscard]] STDMETHODIMP SetProperty(const LPCWSTR key, const LPCWSTR value)override;
+	[[nodiscard]] STDMETHODIMP SetProperty(const LPCWSTR key, VARIANT* const var)override;
+	[[nodiscard]] STDMETHODIMP GetProperty(const LPCWSTR key, BSTR* const value)override;
+	[[nodiscard]] STDMETHODIMP DelAllProperties()override;
+	[[nodiscard]] STDMETHODIMP DelProperty(const LPCWSTR key)override;
 };
 
 class CDSMResource
@@ -78,15 +78,15 @@ public:
 	DWORD_PTR tag;
 	CStringW name, desc, mime;
 	std::vector<BYTE> data;
-	CDSMResource();
+	explicit CDSMResource();
 	CDSMResource(const CDSMResource& r);
-	CDSMResource(LPCWSTR name, LPCWSTR desc, LPCWSTR mime, BYTE* pData, int len, DWORD_PTR tag = 0);
+	CDSMResource(const LPCWSTR name, const LPCWSTR desc, const LPCWSTR mime, BYTE* const pData, const int len, const DWORD_PTR tag = 0U);
 	virtual ~CDSMResource();
 	CDSMResource& operator = (const CDSMResource& r);
 
 	// global access to all resources
 	static CCritSec m_csResources;
-	static std::map<uintptr_t, CDSMResource*> m_resources;
+	static std::map<std::uintptr_t, CDSMResource*> m_resources;
 };
 
 class IDSMResourceBagImpl : public IDSMResourceBag
@@ -95,18 +95,18 @@ protected:
 	std::vector<CDSMResource> m_resources;
 
 public:
-	IDSMResourceBagImpl();
+	explicit IDSMResourceBagImpl();
 
 	void operator += (const CDSMResource& r) { m_resources.emplace_back(r); }
 
 	// IDSMResourceBag
 
 	STDMETHODIMP_(DWORD) ResGetCount() override;
-	STDMETHODIMP ResGet(DWORD iIndex, BSTR* ppName, BSTR* ppDesc, BSTR* ppMime, BYTE** ppData, DWORD* pDataLen, DWORD_PTR* pTag = nullptr) override;
-	STDMETHODIMP ResSet(DWORD iIndex, LPCWSTR pName, LPCWSTR pDesc, LPCWSTR pMime, BYTE* pData, DWORD len, DWORD_PTR tag = 0) override;
-	STDMETHODIMP ResAppend(LPCWSTR pName, LPCWSTR pDesc, LPCWSTR pMime, BYTE* pData, DWORD len, DWORD_PTR tag = 0) override;
-	STDMETHODIMP ResRemoveAt(DWORD iIndex) override;
-	STDMETHODIMP ResRemoveAll(DWORD_PTR tag = 0) override;
+	[[nodiscard]] STDMETHODIMP ResGet(const DWORD iIndex, BSTR* const ppName, BSTR* const ppDesc, BSTR* const ppMime, BYTE** const ppData, DWORD* const pDataLen, DWORD_PTR* const pTag = nullptr)override;
+	[[nodiscard]] STDMETHODIMP ResSet(const DWORD iIndex, const LPCWSTR pName, const LPCWSTR pDesc, const LPCWSTR pMime, BYTE* const pData, const DWORD len, const DWORD_PTR tag = 0U)override;
+	[[nodiscard]] STDMETHODIMP ResAppend(const LPCWSTR pName, const LPCWSTR pDesc, const LPCWSTR pMime, BYTE* const pData, const DWORD len, const DWORD_PTR tag = 0U)override;
+	[[nodiscard]] STDMETHODIMP ResRemoveAt(const DWORD iIndex)override;
+	[[nodiscard]] STDMETHODIMP ResRemoveAll(const DWORD_PTR tag = 0U)override;
 };
 
 // IDSMChapterBag
@@ -132,10 +132,10 @@ class CDSMChapter
 public:
 	REFERENCE_TIME rt;
 	CStringW name;
-	CDSMChapter();
-	CDSMChapter(REFERENCE_TIME rt, LPCWSTR name);
+	explicit CDSMChapter();
+	CDSMChapter(const REFERENCE_TIME rt, const LPCWSTR name);
 	//CDSMChapter& operator = (const CDSMChapter& c);
-	static int Compare(const void* a, const void* b);
+	[[nodiscard]] static int Compare(const void* const a, const void* const b);
 };
 
 class IDSMChapterBagImpl : public IDSMChapterBag
@@ -145,54 +145,54 @@ protected:
 	bool m_fSorted;
 
 public:
-	IDSMChapterBagImpl();
+	explicit IDSMChapterBagImpl();
 
 	void operator += (const CDSMChapter& c) { m_chapters.emplace_back(c); m_fSorted = false; }
 
 	// IDSMChapterBag
 
 	STDMETHODIMP_(DWORD) ChapGetCount() override;
-	STDMETHODIMP ChapGet(DWORD iIndex, REFERENCE_TIME* prt, BSTR* ppName = nullptr) override;
-	STDMETHODIMP ChapSet(DWORD iIndex, REFERENCE_TIME rt, LPCWSTR pName) override;
-	STDMETHODIMP ChapAppend(REFERENCE_TIME rt, LPCWSTR pName) override;
-	STDMETHODIMP ChapRemoveAt(DWORD iIndex) override;
-	STDMETHODIMP ChapRemoveAll() override;
-	STDMETHODIMP_(long) ChapLookup(REFERENCE_TIME* prt, BSTR* ppName = nullptr) override;
-	STDMETHODIMP ChapSort() override;
+	[[nodiscard]] STDMETHODIMP ChapGet(const DWORD iIndex, REFERENCE_TIME* const prt, BSTR* const ppName = nullptr)override;
+	[[nodiscard]] STDMETHODIMP ChapSet(const DWORD iIndex, const REFERENCE_TIME rt, const LPCWSTR pName)override;
+	[[nodiscard]] STDMETHODIMP ChapAppend(const REFERENCE_TIME rt, const LPCWSTR pName)override;
+	[[nodiscard]] STDMETHODIMP ChapRemoveAt(const DWORD iIndex)override;
+	[[nodiscard]] STDMETHODIMP ChapRemoveAll()override;
+	STDMETHODIMP_(long) ChapLookup(REFERENCE_TIME* const prt, BSTR* const ppName = nullptr) override;
+	[[nodiscard]] STDMETHODIMP ChapSort()override;
 };
 
 class CDSMChapterBag : public CUnknown, public IDSMChapterBagImpl
 {
 public:
-	CDSMChapterBag(LPUNKNOWN pUnk, HRESULT* phr);
+	CDSMChapterBag(const LPUNKNOWN pUnk, HRESULT* const phr);
 
 	DECLARE_IUNKNOWN;
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv) override;
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv)override;
 };
 
 template<class T>
-int range_bsearch(const std::vector<T>& array, REFERENCE_TIME rt)
+int range_bsearch(const std::vector<T>& array, const REFERENCE_TIME rt)
 {
-	int i = 0, j = array.size() - 1, ret = -1;
-	if (j >= 0 && rt >= array[j].rt) {
+	int i{ 0 }, j{ static_cast<int>(array.size() - 1U) }, ret{ -1 };
+	if ((j >= 0) && (rt >= array[j].rt)) {
 		return j;
 	}
 	while (i < j) {
-		int mid = (i + j) >> 1;
-		REFERENCE_TIME midrt = array[mid].rt;
+		int mid{ static_cast<int>((i + j) >> 1) };
+		const REFERENCE_TIME midrt{ array[mid].rt };
 		if (rt == midrt) {
 			ret = mid;
 			break;
 		} else if (rt < midrt) {
 			ret = -1;
 			if (j == mid) {
-				mid--;
+				--mid;
 			}
 			j = mid;
 		} else if (rt > midrt) {
 			ret = mid;
 			if (i == mid) {
-				mid++;
+				++mid;
 			}
 			i = mid;
 		}

@@ -41,23 +41,21 @@ bool CMatroskaSplitterSettingsWnd::OnConnect(const std::list<CComQIPtr<IUnknown,
 	return false;
 }
 
-void CMatroskaSplitterSettingsWnd::OnDisconnect()
-{
+void CMatroskaSplitterSettingsWnd::OnDisconnect() {
 	m_pMSF.Release();
 }
 
-bool CMatroskaSplitterSettingsWnd::OnActivate()
-{
-	DWORD dwStyle = WS_VISIBLE | WS_CHILD | WS_TABSTOP;
-	CPoint p(10, 10);
+[[nodiscard]] bool CMatroskaSplitterSettingsWnd::OnActivate() {
+	const DWORD dwStyle{ static_cast<DWORD>(WS_VISIBLE | WS_CHILD | WS_TABSTOP) };
+	CPoint p{10, 10};
 
-	m_cbLoadEmbeddedFonts.Create(ResStr(IDS_MKVSPLT_LOAD_EMBEDDED_FONTS), dwStyle | BS_AUTOCHECKBOX | BS_LEFTTEXT, CRect(p, CSize(ScaleX(290), m_fontheight)), this, IDC_STATIC);
+	m_cbLoadEmbeddedFonts.Create(ResStr(IDS_MKVSPLT_LOAD_EMBEDDED_FONTS), dwStyle | BS_AUTOCHECKBOX | BS_LEFTTEXT, CRect{p, CSize{ScaleX(290), m_fontheight}}, this, IDC_STATIC);
 	p.y += ScaleY(20);
 
-	m_cbCalcDuration.Create(ResStr(IDS_MKVSPLT_CALC_DURATION), dwStyle | BS_AUTOCHECKBOX | BS_LEFTTEXT, CRect(p, CSize(ScaleX(290), m_fontheight)), this, IDC_STATIC);
+	m_cbCalcDuration.Create(ResStr(IDS_MKVSPLT_CALC_DURATION), dwStyle | BS_AUTOCHECKBOX | BS_LEFTTEXT, CRect{p, CSize{ScaleX(290), m_fontheight}}, this, IDC_STATIC);
 	p.y += ScaleY(20);
 
-	m_cbReindex.Create(ResStr(IDS_MKVSPLT_REINDEX), dwStyle | BS_AUTOCHECKBOX | BS_LEFTTEXT, CRect(p, CSize(ScaleX(290), m_fontheight)), this, IDC_STATIC);
+	m_cbReindex.Create(ResStr(IDS_MKVSPLT_REINDEX), dwStyle | BS_AUTOCHECKBOX | BS_LEFTTEXT, CRect{p, CSize{ScaleX(290), m_fontheight}}, this, IDC_STATIC);
 
 	if (m_pMSF) {
 		m_cbLoadEmbeddedFonts.SetCheck(m_pMSF->GetLoadEmbeddedFonts());
@@ -65,7 +63,7 @@ bool CMatroskaSplitterSettingsWnd::OnActivate()
 		m_cbReindex.SetCheck(m_pMSF->GetReindex());
 	}
 
-	for (CWnd* pWnd = GetWindow(GW_CHILD); pWnd; pWnd = pWnd->GetNextWindow()) {
+	for (CWnd* pWnd{ GetWindow(GW_CHILD) }; pWnd; pWnd = pWnd->GetNextWindow()) {
 		pWnd->SetFont(&m_font, FALSE);
 	}
 
@@ -74,12 +72,10 @@ bool CMatroskaSplitterSettingsWnd::OnActivate()
 	return true;
 }
 
-void CMatroskaSplitterSettingsWnd::OnDeactivate()
-{
+void CMatroskaSplitterSettingsWnd::OnDeactivate() {
 }
 
-bool CMatroskaSplitterSettingsWnd::OnApply()
-{
+[[nodiscard]] bool CMatroskaSplitterSettingsWnd::OnApply() {
 	OnDeactivate();
 
 	if (m_pMSF) {

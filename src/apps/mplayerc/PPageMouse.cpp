@@ -1,4 +1,4 @@
-/*
+﻿/*
  * (C) 2020-2026 see Authors.txt
  *
  * This file is part of MPC-BE.
@@ -19,6 +19,8 @@
  */
 
 #include "stdafx.h"
+#include <cstddef>
+
 #include "MainFrm.h"
 #include "DSUtil/std_helper.h"
 #include "AddCommandDlg.h"
@@ -28,8 +30,8 @@
 
 IMPLEMENT_DYNAMIC(CPPageMouse, CPPageBase)
 CPPageMouse::CPPageMouse()
-	: CPPageBase(CPPageMouse::IDD, CPPageMouse::IDD)
-	, m_list(0)
+	: CPPageBase{CPPageMouse::IDD, CPPageMouse::IDD}
+	, m_list{0}
 {
 	m_comands_M.Add(0);
 	m_comands_M.Add(ID_PLAY_PLAYPAUSE);
@@ -67,8 +69,7 @@ CPPageMouse::~CPPageMouse()
 {
 }
 
-void CPPageMouse::DoDataExchange(CDataExchange* pDX)
-{
+void CPPageMouse::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 
 	DDX_Control(pDX, IDC_COMBO1, m_cmbLeftButtonClick);
@@ -82,14 +83,13 @@ void CPPageMouse::DoDataExchange(CDataExchange* pDX)
 	DDX_Control(pDX, IDC_LIST1, m_list);
 }
 
-LPCWSTR CPPageMouse::GetCmdString(MOUSE_COMMANDS* mouse_cmds, const WORD id)
-{
-	const auto& ids = mouse_cmds->ids;
-	const auto& str_list = mouse_cmds->str_list;
+[[nodiscard]] LPCWSTR CPPageMouse::GetCmdString(const MOUSE_COMMANDS* const mouse_cmds, const WORD id) const {
+	const auto& ids{ mouse_cmds->ids };
+	const auto& str_list{ mouse_cmds->str_list };
 
-	for (size_t i = 0; i < ids.size(); i++) {
+	for (std::size_t i{ 0U }; i < ids.size(); ++i) {
 		if (id == ids[i]) {
-			auto it = str_list.cbegin();
+			auto it{ str_list.cbegin() };
 			std::advance(it, i);
 			return *it;
 		}
@@ -98,12 +98,11 @@ LPCWSTR CPPageMouse::GetCmdString(MOUSE_COMMANDS* mouse_cmds, const WORD id)
 	return str_list.front();
 }
 
-void CPPageMouse::SyncList()
-{
-	for (int j = COL_CMD; j < COL_COUNT; j++) {
-		for (int i = 0; i < ROW_COUNT; i++) {
-			MOUSE_COMMANDS* mouse_cmds = m_table_comands[i][j];
-			WORD id = m_table_values[i][j];
+void CPPageMouse::SyncList() {
+	for (int j{ static_cast<int>(COL_CMD) }; j < COL_COUNT; ++j) {
+		for (int i{ 0 }; i < ROW_COUNT; ++i) {
+			MOUSE_COMMANDS* const mouse_cmds{ m_table_comands[i][j] };
+			const WORD id{ static_cast<WORD>(m_table_values[i][j]) };
 			m_list.SetItemText(i, j, GetCmdString(mouse_cmds, id));
 		}
 
@@ -111,13 +110,12 @@ void CPPageMouse::SyncList()
 	}
 }
 
-BOOL CPPageMouse::OnInitDialog()
-{
+[[nodiscard]] BOOL CPPageMouse::OnInitDialog() {
 	__super::OnInitDialog();
 
 	SetCursor(m_hWnd, IDC_COMBO1, IDC_HAND);
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	AddStringData(m_cmbLeftButtonClick, L"", 0);
 	AddStringData(m_cmbLeftButtonClick, ResStr(IDS_AG_PLAYPAUSE), ID_PLAY_PLAYPAUSE);
@@ -139,7 +137,7 @@ BOOL CPPageMouse::OnInitDialog()
 	m_chkMouseLongPressLeftSpeed.SetCheck(s.bMouseLeftLongPressSpeed ? BST_CHECKED : BST_UNCHECKED);
 
 	CStringW str;
-	for (int i = 2; i <= 8; i++) {
+	for (int i{ 2 }; i <= 8; ++i) {
 		str.Format(L"%dx", i);
 		AddStringData(m_cmbMouseLongPressLeftSpeedRate, str, i);
 	}
@@ -182,12 +180,12 @@ BOOL CPPageMouse::OnInitDialog()
 	m_table_values[ROW_WHL_R][COL_SHIFT]  = s.MouseWheelRight.shift;
 	m_table_values[ROW_WHL_R][COL_RBTN]   = s.MouseWheelRight.rbtn;
 
-	for (int i = ROW_BTN_M; i < ROW_COUNT; i++) {
-		for (int j = COL_CMD; j < COL_COUNT; j++) {
-			WORD id = (WORD)m_table_values[i][j];
-			MOUSE_COMMANDS* mc = m_table_comands[i][j];
+	for (int i{ static_cast<int>(ROW_BTN_M) }; i < ROW_COUNT; ++i) {
+		for (int j{ static_cast<int>(COL_CMD) }; j < COL_COUNT; ++j) {
+			const WORD id{ static_cast<WORD>(m_table_values[i][j]) };
+			MOUSE_COMMANDS* const mc{ m_table_comands[i][j] };
 
-			if (mc && !Contains(mc->ids, id)) {
+			if (mc && (!Contains(mc->ids, id))) {
 				mc->Add(id);
 			}
 		}
@@ -209,9 +207,9 @@ BOOL CPPageMouse::OnInitDialog()
 	m_list.InsertItem(ROW_WHL_L,  ResStr(IDS_MOUSE_WHEEL_LEFT));
 	m_list.InsertItem(ROW_WHL_R,  ResStr(IDS_MOUSE_WHEEL_RIGHT));
 
-	for (int nCol = COL_ACTION; nCol < COL_COUNT; nCol++) {
+	for (int nCol{ static_cast<int>(COL_ACTION) }; nCol < COL_COUNT; ++nCol) {
 		m_list.SetColumnWidth(nCol, LVSCW_AUTOSIZE_USEHEADER);
-		const int headerSize = m_list.GetColumnWidth(nCol);
+		const int headerSize{ static_cast<int>(m_list.GetColumnWidth(nCol)) };
 
 		LVCOLUMNW col;
 		col.mask = LVCF_MINWIDTH;
@@ -226,21 +224,20 @@ BOOL CPPageMouse::OnInitDialog()
 	return TRUE;
 }
 
-BOOL CPPageMouse::OnApply()
-{
+[[nodiscard]] BOOL CPPageMouse::OnApply() {
 	UpdateData();
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
-	s.nMouseLeftClick    = (UINT)GetCurItemData(m_cmbLeftButtonClick);
-	s.nMouseLeftDblClick = (UINT)GetCurItemData(m_cmbLeftButtonDblClick);
-	s.nMouseRightClick   = (UINT)GetCurItemData(m_cmbRightButtonClick);
+	s.nMouseLeftClick    = static_cast<UINT>(GetCurItemData(m_cmbLeftButtonClick));
+	s.nMouseLeftDblClick = static_cast<UINT>(GetCurItemData(m_cmbLeftButtonDblClick));
+	s.nMouseRightClick   = static_cast<UINT>(GetCurItemData(m_cmbRightButtonClick));
 
 	s.bMouseLeftClickOpenRecent = !!m_chkMouseLeftClickOpenRecent.GetCheck();
 	s.bMouseEasyMove            = !!m_chkMouseEasyMove.GetCheck();
 	s.bMouseLeftLongPressSpeed  = !!m_chkMouseLongPressLeftSpeed.GetCheck();
-	s.nMouseLeftLongPressSpeedRate = (int)GetCurItemData(m_cmbMouseLongPressLeftSpeedRate);
-	s.nMouseLeftLongPressSpeedDelay = (int)GetCurItemData(m_cmbMouseLongPressLeftSpeedDelay);
+	s.nMouseLeftLongPressSpeedRate = static_cast<int>(GetCurItemData(m_cmbMouseLongPressLeftSpeedRate));
+	s.nMouseLeftLongPressSpeedDelay = static_cast<int>(GetCurItemData(m_cmbMouseLongPressLeftSpeedDelay));
 
 	s.MouseMiddleClick.normal = m_table_values[ROW_BTN_M][COL_CMD];
 	s.MouseMiddleClick.ctrl   = m_table_values[ROW_BTN_M][COL_CTRL];
@@ -285,8 +282,7 @@ END_MESSAGE_MAP()
 
 // CPPageMouse message handlers
 
-void CPPageMouse::OnLeftClickChange()
-{
+void CPPageMouse::OnLeftClickChange() {
 	if (m_cmbLeftButtonClick.GetCurSel() == 1) {
 		m_chkMouseLeftClickOpenRecent.EnableWindow(TRUE);
 	} else {
@@ -296,41 +292,38 @@ void CPPageMouse::OnLeftClickChange()
 	SetModified();
 }
 
-void CPPageMouse::OnLongPressLeftSpeedChange()
-{
+void CPPageMouse::OnLongPressLeftSpeedChange() {
 	m_cmbMouseLongPressLeftSpeedRate.EnableWindow(m_chkMouseLongPressLeftSpeed.GetCheck() ? TRUE : FALSE);
 	m_cmbMouseLongPressLeftSpeedDelay.EnableWindow(m_chkMouseLongPressLeftSpeed.GetCheck() ? TRUE : FALSE);
 	SetModified();
 }
 
-void CPPageMouse::OnBeginlabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
-{
-	NMLVDISPINFOW* pDispInfo = (NMLVDISPINFOW*)pNMHDR;
-	LVITEMW* pItem = &pDispInfo->item;
+void CPPageMouse::OnBeginlabeleditList(NMHDR* const pNMHDR, LRESULT* const pResult){
+	NMLVDISPINFOW* pDispInfo{ reinterpret_cast<NMLVDISPINFOW*>(const_cast<void*>(static_cast<const void*>(pNMHDR))) };
+	LVITEMW* const pItem{ &pDispInfo->item };
 
-	if (pItem->iItem >= 0 && pItem->iSubItem >= COL_CMD) {
+	if ((pItem->iItem >= 0) && (pItem->iSubItem >= COL_CMD)) {
 		*pResult = TRUE;
 	} else {
 		*pResult = FALSE;
 	}
 }
 
-void CPPageMouse::OnDolabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
-{
-	NMLVDISPINFOW* pDispInfo = (NMLVDISPINFOW*)pNMHDR;
-	LVITEMW* pItem = &pDispInfo->item;
+void CPPageMouse::OnDolabeleditList(NMHDR* const pNMHDR, LRESULT* const pResult){
+	NMLVDISPINFOW* pDispInfo{ reinterpret_cast<NMLVDISPINFOW*>(const_cast<void*>(static_cast<const void*>(pNMHDR))) };
+	LVITEMW* const pItem{ &pDispInfo->item };
 
 	if (pItem->iItem >= 0) {
-		MOUSE_COMMANDS* mouse_cmds = m_table_comands[pItem->iItem][pItem->iSubItem];
+		MOUSE_COMMANDS* const mouse_cmds{ m_table_comands[pItem->iItem][pItem->iSubItem] };
 
 		if (mouse_cmds) {
-			const auto id = m_table_values[pItem->iItem][pItem->iSubItem];
-			const auto& ids = mouse_cmds->ids;
-			int nSel = -1;
+			const auto id{ m_table_values[pItem->iItem][pItem->iSubItem] };
+			const auto& ids{ mouse_cmds->ids };
+			int nSel{ -1 };
 
-			for (size_t i = 0; i < ids.size(); i++) {
+			for (std::size_t i{ 0U }; i < ids.size(); ++i) {
 				if (id == ids[i]) {
-					nSel = (int)i;
+					nSel = static_cast<int>(i);
 					break;
 				}
 			}
@@ -346,26 +339,25 @@ void CPPageMouse::OnDolabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
 	*pResult = FALSE;
 }
 
-void CPPageMouse::OnEndlabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
-{
-	NMLVDISPINFOW* pDispInfo = (NMLVDISPINFOW*)pNMHDR;
-	LVITEMW* pItem = &pDispInfo->item;
+void CPPageMouse::OnEndlabeleditList(NMHDR* const pNMHDR, LRESULT* const pResult){
+	NMLVDISPINFOW* pDispInfo{ reinterpret_cast<NMLVDISPINFOW*>(const_cast<void*>(static_cast<const void*>(pNMHDR))) };
+	LVITEMW* const pItem{ &pDispInfo->item };
 
 	*pResult = FALSE;
 
-	if (m_list.m_fInPlaceDirty && pItem->iItem >= 0 && pItem->iSubItem >= COL_CMD && pItem->pszText) {
-		MOUSE_COMMANDS* mc = m_table_comands[pItem->iItem][pItem->iSubItem];
+	if (m_list.m_fInPlaceDirty && (pItem->iItem >= 0) && (pItem->iSubItem >= COL_CMD) && (pItem->pszText)) {
+		MOUSE_COMMANDS* const mc{ m_table_comands[pItem->iItem][pItem->iSubItem] };
 
 		if (mc) {
-			size_t idx = pItem->lParam;
-			LPCWSTR str = pItem->pszText;
+			std::size_t idx{ static_cast<std::size_t>(pItem->lParam) };
+			LPCWSTR str{ pItem->pszText };
 
 			if (idx >= mc->ids.size()) {
 				CAddCommandDlg dlg(this);
 				if (dlg.DoModal() == IDOK) {
-					const WORD id = dlg.GetSelectedCommandID();
+					const WORD id{ static_cast<WORD>(dlg.GetSelectedCommandID()) };
 
-					for (idx = 0; idx < mc->ids.size(); idx++) {
+					for (idx = 0; idx < mc->ids.size(); ++idx) {
 						if (id == mc->ids[idx]) {
 							break;
 						}
@@ -373,7 +365,7 @@ void CPPageMouse::OnEndlabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
 					if (idx == mc->ids.size()) {
 						mc->Add(id);
 					}
-					auto it = mc->str_list.cbegin();
+					auto it{ mc->str_list.cbegin() };
 					std::advance(it, idx);
 					str = *it;
 				}
@@ -394,9 +386,8 @@ void CPPageMouse::OnEndlabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
 	*pResult = FALSE;
 }
 
-void CPPageMouse::OnBnClickedReset()
-{
-	CAppSettings& s = AfxGetAppSettings();
+void CPPageMouse::OnBnClickedReset() {
+	[[maybe_unused]] CAppSettings& s{ AfxGetAppSettings() };
 
 	SelectByItemData(m_cmbLeftButtonClick, ID_PLAY_PLAYPAUSE);
 	SelectByItemData(m_cmbLeftButtonDblClick, ID_VIEW_FULLSCREEN);

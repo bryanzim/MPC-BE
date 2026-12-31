@@ -29,42 +29,42 @@ protected:
 	CStreamSwitcherFilter* m_pFilter;
 
 public:
-	CStreamSwitcherPassThru(LPUNKNOWN, HRESULT* phr, CStreamSwitcherFilter* pFilter);
+	CStreamSwitcherPassThru(LPUNKNOWN, HRESULT* const phr, CStreamSwitcherFilter* const pFilter);
 
 	DECLARE_IUNKNOWN
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
 	// IMediaSeeking methods
-	STDMETHODIMP GetCapabilities(DWORD* pCapabilities);
-	STDMETHODIMP CheckCapabilities(DWORD* pCapabilities);
-	STDMETHODIMP SetTimeFormat(const GUID* pFormat);
-	STDMETHODIMP GetTimeFormat(GUID* pFormat);
-	STDMETHODIMP IsUsingTimeFormat(const GUID* pFormat);
-	STDMETHODIMP IsFormatSupported(const GUID* pFormat);
-	STDMETHODIMP QueryPreferredFormat(GUID* pFormat);
-	STDMETHODIMP ConvertTimeFormat(LONGLONG* pTarget, const GUID* pTargetFormat, LONGLONG Source, const GUID* pSourceFormat);
-	STDMETHODIMP SetPositions(LONGLONG* pCurrent, DWORD CurrentFlags, LONGLONG* pStop, DWORD StopFlags);
-	STDMETHODIMP GetPositions(LONGLONG* pCurrent, LONGLONG* pStop);
-	STDMETHODIMP GetCurrentPosition(LONGLONG* pCurrent);
-	STDMETHODIMP GetStopPosition(LONGLONG* pStop);
-	STDMETHODIMP SetRate(double dRate);
-	STDMETHODIMP GetRate(double* pdRate);
-	STDMETHODIMP GetDuration(LONGLONG* pDuration);
-	STDMETHODIMP GetAvailable(LONGLONG* pEarliest, LONGLONG* pLatest);
-	STDMETHODIMP GetPreroll(LONGLONG* pllPreroll);
+	[[nodiscard]] STDMETHODIMP GetCapabilities(DWORD* const pCapabilities);
+	[[nodiscard]] STDMETHODIMP CheckCapabilities(DWORD* const pCapabilities);
+	[[nodiscard]] STDMETHODIMP SetTimeFormat(const GUID* const pFormat);
+	[[nodiscard]] STDMETHODIMP GetTimeFormat(GUID* const pFormat);
+	[[nodiscard]] STDMETHODIMP IsUsingTimeFormat(const GUID* const pFormat);
+	[[nodiscard]] STDMETHODIMP IsFormatSupported(const GUID* const pFormat);
+	[[nodiscard]] STDMETHODIMP QueryPreferredFormat(GUID* const pFormat);
+	[[nodiscard]] STDMETHODIMP ConvertTimeFormat(LONGLONG* const pTarget, const GUID* const pTargetFormat, const LONGLONG Source, const GUID* const pSourceFormat);
+	[[nodiscard]] STDMETHODIMP SetPositions(LONGLONG* const pCurrent, const DWORD CurrentFlags, LONGLONG* const pStop, const DWORD StopFlags);
+	[[nodiscard]] STDMETHODIMP GetPositions(LONGLONG* const pCurrent, LONGLONG* const pStop);
+	[[nodiscard]] STDMETHODIMP GetCurrentPosition(LONGLONG* const pCurrent);
+	[[nodiscard]] STDMETHODIMP GetStopPosition(LONGLONG* const pStop);
+	[[nodiscard]] STDMETHODIMP SetRate(const double dRate);
+	[[nodiscard]] STDMETHODIMP GetRate(double* const pdRate);
+	[[nodiscard]] STDMETHODIMP GetDuration(LONGLONG* const pDuration);
+	[[nodiscard]] STDMETHODIMP GetAvailable(LONGLONG* const pEarliest, LONGLONG* const pLatest);
+	[[nodiscard]] STDMETHODIMP GetPreroll(LONGLONG* const pllPreroll);
 
 	// IMediaPosition properties
-	STDMETHODIMP get_Duration(REFTIME* plength);
-	STDMETHODIMP put_CurrentPosition(REFTIME llTime);
-	STDMETHODIMP get_StopTime(REFTIME* pllTime);
-	STDMETHODIMP put_StopTime(REFTIME llTime);
-	STDMETHODIMP get_PrerollTime(REFTIME* pllTime);
-	STDMETHODIMP put_PrerollTime(REFTIME llTime);
-	STDMETHODIMP get_Rate(double* pdRate);
-	STDMETHODIMP put_Rate(double dRate);
-	STDMETHODIMP get_CurrentPosition(REFTIME* pllTime);
-	STDMETHODIMP CanSeekForward(LONG* pCanSeekForward);
-	STDMETHODIMP CanSeekBackward(LONG* pCanSeekBackward);
+	[[nodiscard]] STDMETHODIMP get_Duration(REFTIME* const plength);
+	[[nodiscard]] STDMETHODIMP put_CurrentPosition(const REFTIME llTime);
+	[[nodiscard]] STDMETHODIMP get_StopTime(REFTIME* const pllTime);
+	[[nodiscard]] STDMETHODIMP put_StopTime(const REFTIME llTime);
+	[[nodiscard]] STDMETHODIMP get_PrerollTime(REFTIME * const pllTime);
+	[[nodiscard]] STDMETHODIMP put_PrerollTime(const REFTIME llTime);
+	[[nodiscard]] STDMETHODIMP get_Rate(double* const pdRate);
+	[[nodiscard]] STDMETHODIMP put_Rate(const double dRate);
+	[[nodiscard]] STDMETHODIMP get_CurrentPosition(REFTIME* const pllTime);
+	[[nodiscard]] STDMETHODIMP CanSeekForward(LONG* const pCanSeekForward);
+	[[nodiscard]] STDMETHODIMP CanSeekBackward(LONG* const pCanSeekBackward);
 };
 
 class CStreamSwitcherInputPin;
@@ -78,7 +78,7 @@ protected:
 	bool m_fMediaTypeChanged;
 
 public:
-	CStreamSwitcherAllocator(CStreamSwitcherInputPin* pPin, HRESULT* phr);
+	CStreamSwitcherAllocator(CStreamSwitcherInputPin* const pPin, HRESULT* const phr);
 #ifdef _DEBUG
 	~CStreamSwitcherAllocator();
 #endif
@@ -86,10 +86,10 @@ public:
 	STDMETHODIMP_(ULONG) NonDelegatingAddRef();
 	STDMETHODIMP_(ULONG) NonDelegatingRelease();
 
-	STDMETHODIMP GetBuffer(
-		IMediaSample** ppBuffer,
-		REFERENCE_TIME* pStartTime, REFERENCE_TIME* pEndTime,
-		DWORD dwFlags);
+	[[nodiscard]] STDMETHODIMP GetBuffer(
+		IMediaSample** const ppBuffer,
+		REFERENCE_TIME* const pStartTime, REFERENCE_TIME* const pEndTime,
+		const DWORD dwFlags);
 
 	void NotifyMediaType(const CMediaType& mt);
 };
@@ -112,12 +112,12 @@ class CStreamSwitcherInputPin : public CBaseInputPin, public IPinConnection, pub
 
 	CAMEvent m_evBlock;
 	bool m_bCanBlock;
-	HRESULT Active();
-	HRESULT Inactive();
+	[[nodiscard]] HRESULT Active();
+	[[nodiscard]] HRESULT Inactive();
 
-	HRESULT QueryAcceptDownstream(const AM_MEDIA_TYPE* pmt);
+	[[nodiscard]] HRESULT QueryAcceptDownstream(const AM_MEDIA_TYPE* const pmt);
 
-	HRESULT InitializeOutputSample(IMediaSample* pInSample, IMediaSample** ppOutSample);
+	[[nodiscard]] HRESULT InitializeOutputSample(IMediaSample* const pInSample, IMediaSample** const ppOutSample);
 
 	HANDLE m_hNotifyEvent;
 
@@ -125,46 +125,48 @@ class CStreamSwitcherInputPin : public CBaseInputPin, public IPinConnection, pub
 	CComPtr<IAMStreamSelect> m_pISSF;
 
 public:
-	CStreamSwitcherInputPin(CStreamSwitcherFilter* pFilter, HRESULT* phr, LPCWSTR pName);
+	CStreamSwitcherInputPin(CStreamSwitcherFilter* const pFilter, HRESULT* const phr, const LPCWSTR pName);
 
 	DECLARE_IUNKNOWN
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
-	CMediaType& CurrentMediaType() { return m_mt; }
-	IMemAllocator* CurrentAllocator() { return m_pAllocator; }
+	[[nodiscard]] constexpr CMediaType& CurrentMediaType() noexcept { return m_mt; }
+	[[nodiscard]] constexpr const CMediaType& CurrentMediaType() const noexcept { return m_mt; }
+	[[nodiscard]] constexpr IMemAllocator* CurrentAllocator() noexcept { return m_pAllocator; }
+	[[nodiscard]] constexpr IMemAllocator* CurrentAllocator() const noexcept { return m_pAllocator; }
 
-	bool IsUsingOwnAllocator() { return m_bUsingOwnAllocator == TRUE; }
+	[[nodiscard]] constexpr bool IsUsingOwnAllocator() const noexcept { return m_bUsingOwnAllocator == TRUE; }
 
 	void Block(const bool bBlock);
 
 	CCritSec m_csReceive;
 
-	CComPtr<IAMStreamSelect> GetStreamSelectionFilter() { return m_pISSF; }
+	[[nodiscard]] CComPtr<IAMStreamSelect> GetStreamSelectionFilter() const { return m_pISSF; }
 	// pure virtual
-	HRESULT CheckMediaType(const CMediaType* pmt);
+	[[nodiscard]] HRESULT CheckMediaType(const CMediaType* const pmt);
 
 	// virtual
-	HRESULT CheckConnect(IPin* pPin);
-	HRESULT CompleteConnect(IPin* pReceivePin);
+	[[nodiscard]] HRESULT CheckConnect(IPin* const pPin);
+	[[nodiscard]] HRESULT CompleteConnect(IPin* const pReceivePin);
 
 	// IPin
-	STDMETHODIMP QueryAccept(const AM_MEDIA_TYPE* pmt);
-	STDMETHODIMP ReceiveConnection(IPin* pConnector, const AM_MEDIA_TYPE* pmt);
-	STDMETHODIMP GetAllocator(IMemAllocator** ppAllocator);
-	STDMETHODIMP NotifyAllocator(IMemAllocator* pAllocator, BOOL bReadOnly);
-	STDMETHODIMP BeginFlush();
-	STDMETHODIMP EndFlush();
-	STDMETHODIMP EndOfStream();
+	[[nodiscard]] STDMETHODIMP QueryAccept(const AM_MEDIA_TYPE* const pmt);
+	[[nodiscard]] STDMETHODIMP ReceiveConnection(IPin* const pConnector, const AM_MEDIA_TYPE* const pmt);
+	[[nodiscard]] STDMETHODIMP GetAllocator(IMemAllocator** const ppAllocator);
+	[[nodiscard]] STDMETHODIMP NotifyAllocator(IMemAllocator* const pAllocator, const BOOL bReadOnly);
+	[[nodiscard]] STDMETHODIMP BeginFlush();
+	[[nodiscard]] STDMETHODIMP EndFlush();
+	[[nodiscard]] STDMETHODIMP EndOfStream();
 
 	// IMemInputPin
-	STDMETHODIMP Receive(IMediaSample* pSample);
-	STDMETHODIMP NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate);
+	[[nodiscard]] STDMETHODIMP Receive(IMediaSample* const pSample);
+	[[nodiscard]] STDMETHODIMP NewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate);
 
 	// IPinConnection
-	STDMETHODIMP DynamicQueryAccept(const AM_MEDIA_TYPE* pmt);
-	STDMETHODIMP NotifyEndOfStream(HANDLE hNotifyEvent);
-	STDMETHODIMP IsEndPin();
-	STDMETHODIMP DynamicDisconnect();
+	[[nodiscard]] STDMETHODIMP DynamicQueryAccept(const AM_MEDIA_TYPE* const pmt);
+	[[nodiscard]] STDMETHODIMP NotifyEndOfStream(const HANDLE hNotifyEvent);
+	[[nodiscard]] STDMETHODIMP IsEndPin();
+	[[nodiscard]] STDMETHODIMP DynamicDisconnect();
 
 	// IStreamSwitcherInputPin
 	STDMETHODIMP_(bool) IsActive();
@@ -179,41 +181,43 @@ class CStreamSwitcherOutputPin : public CBaseOutputPin, public IStreamBuilder
 
 	CMediaType mtLastFormat;
 
-	HRESULT QueryAcceptUpstream(const AM_MEDIA_TYPE* pmt);
+	[[nodiscard]] HRESULT QueryAcceptUpstream(const AM_MEDIA_TYPE* const pmt);
 
 public:
-	bool m_bForce16Bit = false;
+	bool m_bForce16Bit{ false };
 
-	CStreamSwitcherOutputPin(CStreamSwitcherFilter* pFilter, HRESULT* phr);
+	CStreamSwitcherOutputPin(CStreamSwitcherFilter* const pFilter, HRESULT* const phr);
 
 	DECLARE_IUNKNOWN
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
-	CMediaType& CurrentMediaType() { return m_mt; }
-	IMemAllocator* CurrentAllocator() { return m_pAllocator; }
-	IPinConnection* CurrentPinConnection() { return m_pPinConnection; }
+	[[nodiscard]] constexpr CMediaType& CurrentMediaType() noexcept { return m_mt; }
+	[[nodiscard]] constexpr const CMediaType& CurrentMediaType() const noexcept { return m_mt; }
+	[[nodiscard]] constexpr IMemAllocator* CurrentAllocator() noexcept { return m_pAllocator; }
+	[[nodiscard]] constexpr IMemAllocator* CurrentAllocator() const noexcept { return m_pAllocator; }
+	[[nodiscard]] IPinConnection* CurrentPinConnection() const { return m_pPinConnection; }
 
 	// pure virtual
-	HRESULT DecideBufferSize(IMemAllocator* pAllocator, ALLOCATOR_PROPERTIES* pProperties);
+	[[nodiscard]] HRESULT DecideBufferSize(IMemAllocator* const pAllocator, ALLOCATOR_PROPERTIES* const pProperties);
 
 	// virtual
-	HRESULT CheckConnect(IPin* pPin);
-	HRESULT BreakConnect();
-	HRESULT CompleteConnect(IPin* pReceivePin);
+	[[nodiscard]] HRESULT CheckConnect(IPin* const pPin);
+	[[nodiscard]] HRESULT BreakConnect();
+	[[nodiscard]] HRESULT CompleteConnect(IPin* const pReceivePin);
 
-	HRESULT SetMediaType(const CMediaType *);
-	HRESULT CheckMediaType(const CMediaType* pmt);
-	HRESULT GetMediaType(int iPosition, CMediaType* pmt);
+	HRESULT SetMediaType(const CMediaType* const pmt);
+	[[nodiscard]] HRESULT CheckMediaType(const CMediaType* const pmt);
+	[[nodiscard]] HRESULT GetMediaType(const int iPosition, CMediaType* const pmt);
 
 	// IPin
-	STDMETHODIMP QueryAccept(const AM_MEDIA_TYPE* pmt);
+	[[nodiscard]] STDMETHODIMP QueryAccept(const AM_MEDIA_TYPE* const pmt);
 
 	// IQualityControl
-	STDMETHODIMP Notify(IBaseFilter* pSender, Quality q);
+	[[nodiscard]] STDMETHODIMP Notify(IBaseFilter* const pSender, const Quality q);
 
 	// IStreamBuilder
-	STDMETHODIMP Render(IPin* ppinOut, IGraphBuilder* pGraph);
-	STDMETHODIMP Backout(IPin* ppinOut, IGraphBuilder* pGraph);
+	[[nodiscard]] STDMETHODIMP Render(IPin* const ppinOut, IGraphBuilder* const pGraph);
+	[[nodiscard]] STDMETHODIMP Backout(IPin* const ppinOut, IGraphBuilder* const pGraph);
 };
 
 class CStreamSwitcherFilter : public CBaseFilter, public IAMStreamSelect
@@ -228,46 +232,46 @@ class CStreamSwitcherFilter : public CBaseFilter, public IAMStreamSelect
 
 	CCritSec m_csState, m_csPins;
 
-	bool m_bInputPinChanged = false;
+	bool m_bInputPinChanged{ false };
 
-	HRESULT CompleteConnect(PIN_DIRECTION dir, CBasePin* pPin, IPin* pReceivePin);
+	[[nodiscard]] HRESULT CompleteConnect(const PIN_DIRECTION dir, CBasePin* const pPin, IPin* const pReceivePin);
 
 	virtual void CheckSupportedOutputMediaType() PURE;
 
 protected:
-	double m_dRate = 1.0;
-	bool m_bOutputFormatChanged = false;
+	double m_dRate{ 1.0 };
+	bool m_bOutputFormatChanged{ false };
 
-	void SelectInput(CStreamSwitcherInputPin* pInput);
+	void SelectInput(CStreamSwitcherInputPin* const pInput);
 
 public:
-	CStreamSwitcherFilter(LPUNKNOWN lpunk, HRESULT* phr, const CLSID& clsid);
+	CStreamSwitcherFilter(const LPUNKNOWN lpunk, HRESULT* const phr, const CLSID& clsid);
 	virtual ~CStreamSwitcherFilter();
 
 	DECLARE_IUNKNOWN
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
-	int GetPinCount();
-	CBasePin* GetPin(int n);
+	[[nodiscard]] int GetPinCount();
+	[[nodiscard]] CBasePin* GetPin(const int n);
 
-	int GetConnectedInputPinCount();
-	CStreamSwitcherInputPin* GetConnectedInputPin(int n);
-	CStreamSwitcherInputPin* GetInputPin();
-	CStreamSwitcherOutputPin* GetOutputPin();
+	[[nodiscard]] int GetConnectedInputPinCount();
+	[[nodiscard]] CStreamSwitcherInputPin* GetConnectedInputPin(const int n);
+	[[nodiscard]] CStreamSwitcherInputPin* GetInputPin() const;
+	[[nodiscard]] CStreamSwitcherOutputPin* GetOutputPin() const;
 
 	// override these
-	virtual HRESULT CheckMediaType(const CMediaType* pmt) PURE;
-	virtual HRESULT Transform(IMediaSample* pIn, IMediaSample* pOut);
+	virtual HRESULT CheckMediaType(const CMediaType* const pmt) PURE;
+	[[nodiscard]] virtual HRESULT Transform(IMediaSample* const pIn, IMediaSample* const pOut);
 	virtual void TransformMediaType(CMediaType& mt, const bool bForce16Bit = false) PURE;
 
 	// and maybe these
-	virtual HRESULT DeliverEndOfStream();
-	virtual HRESULT DeliverBeginFlush();
-	virtual HRESULT DeliverEndFlush();
-	virtual HRESULT DeliverNewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate);
+	[[nodiscard]] virtual HRESULT DeliverEndOfStream();
+	[[nodiscard]] virtual HRESULT DeliverBeginFlush();
+	[[nodiscard]] virtual HRESULT DeliverEndFlush();
+	[[nodiscard]] virtual HRESULT DeliverNewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate);
 
 	// IAMStreamSelect
-	STDMETHODIMP Count(DWORD* pcStreams);
-	STDMETHODIMP Info(long lIndex, AM_MEDIA_TYPE** ppmt, DWORD* pdwFlags, LCID* plcid, DWORD* pdwGroup, WCHAR** ppszName, IUnknown** ppObject, IUnknown** ppUnk);
-	STDMETHODIMP Enable(long lIndex, DWORD dwFlags);
+	[[nodiscard]] STDMETHODIMP Count(DWORD* const pcStreams);
+	[[nodiscard]] STDMETHODIMP Info(long lIndex, AM_MEDIA_TYPE** const ppmt, DWORD* const pdwFlags, LCID* const plcid, DWORD* const pdwGroup, WCHAR** const ppszName, IUnknown** const ppObject, IUnknown** const ppUnk);
+	[[nodiscard]] STDMETHODIMP Enable(long lIndex, const DWORD dwFlags);
 };

@@ -19,12 +19,15 @@
  */
 
 #include "stdafx.h"
+#include <cstdint>
+#include <cstddef>
+
 #include "H264Nalu.h"
 
-constexpr uint32_t NALU_START_CODE      = 0x000001;
-constexpr size_t   NALU_START_CODE_SIZE = 3;
+constexpr std::uint32_t NALU_START_CODE{ 0x000001U };
+constexpr std::size_t   NALU_START_CODE_SIZE{ 3U };
 
-void CH264Nalu::SetBuffer(const BYTE* pBuffer, const size_t nSize, const int nNALSize/* = 0*/)
+void CH264Nalu::SetBuffer(const BYTE* const pBuffer, const std::size_t nSize, const int nNALSize/* = 0*/)
 {
 	m_pBuffer      = pBuffer;
 	m_nSize        = nSize;
@@ -40,22 +43,21 @@ void CH264Nalu::SetBuffer(const BYTE* pBuffer, const size_t nSize, const int nNA
 	}
 }
 
-bool CH264Nalu::MoveToNextAnnexBStartcode()
-{
+[[nodiscard]] bool CH264Nalu::MoveToNextAnnexBStartcode() {
 	m_nNALStartCodeSize = NALU_START_CODE_SIZE;
 
 	if (m_nCurPos + NALU_START_CODE_SIZE <= m_nSize) {
-		const auto nBuffEnd = m_nSize - NALU_START_CODE_SIZE;
-		for (size_t i = m_nCurPos; i < nBuffEnd; i++) {
-			auto CheckNaluStartCode = [](const BYTE* pBuffer) {
-				return (static_cast<uint32_t>((pBuffer[0] << 16) | (pBuffer[1] << 8) | pBuffer[2])) == NALU_START_CODE;
-			};
+		const auto nBuffEnd{ m_nSize - NALU_START_CODE_SIZE };
+		for (std::size_t i{ static_cast<std::size_t>(m_nCurPos) }; i < nBuffEnd; ++i) {
+			auto CheckNaluStartCode { [](const BYTE* pBuffer) {
+				return (static_cast<std::uint32_t>((pBuffer[0] << 16) | (pBuffer[1] << 8) | pBuffer[2])) == NALU_START_CODE;
+			}};
 
 			if (CheckNaluStartCode(m_pBuffer + i)) {
-				if (i > m_nCurPos && m_pBuffer[i - 1] == 0x00) {
+				if ((i > m_nCurPos) && (m_pBuffer[i - 1] == 0x00)) {
 					// 00 00 00 01
 					m_nNALStartCodeSize = 4;
-					i--;
+					--i;
 				}
 				m_nCurPos = i;
 				return true;
@@ -67,8 +69,7 @@ bool CH264Nalu::MoveToNextAnnexBStartcode()
 	return false;
 }
 
-bool CH264Nalu::MoveToNextRTPStartcode()
-{
+[[nodiscard]] bool CH264Nalu::MoveToNextRTPStartcode() {
 	if (m_nNextRTP < m_nSize) {
 		m_nCurPos = m_nNextRTP;
 		return true;
@@ -78,8 +79,7 @@ bool CH264Nalu::MoveToNextRTPStartcode()
 	return false;
 }
 
-bool CH264Nalu::ReadNext()
-{
+[[nodiscard]] bool CH264Nalu::ReadNext() {
 	if (m_nCurPos >= m_nSize) {
 		return false;
 	}
@@ -92,8 +92,8 @@ bool CH264Nalu::ReadNext()
 		// RTP Nalu type : (XX XX) XX XX NAL..., with XX XX XX XX or XX XX equal to NAL size
 		m_nNALStartPos = m_nCurPos;
 		m_nNALDataPos  = m_nCurPos + m_nNALSize;
-		size_t nTemp = 0;
-		for (int i = 0; i < m_nNALSize; i++) {
+		std::size_t nTemp{ 0U };
+		for (int i{ 0 }; i < m_nNALSize; ++i) {
 			nTemp = (nTemp << 8) + m_pBuffer[m_nCurPos++];
 		}
 		m_nNextRTP += nTemp + m_nNALSize;
@@ -117,8 +117,7 @@ bool CH264Nalu::ReadNext()
 	return true;
 }
 
-bool CH265Nalu::ReadNext()
-{
+[[nodiscard]] bool CH265Nalu::ReadNext() {
 	if (__super::ReadNext()) {
 		nal_unit_type = static_cast<NALU_TYPE>((m_pBuffer[m_nNALDataPos] >> 1) & 0x3F);
 		return true;
@@ -127,8 +126,7 @@ bool CH265Nalu::ReadNext()
 	return false;
 }
 
-bool CH266Nalu::ReadNext()
-{
+[[nodiscard]] bool CH266Nalu::ReadNext() {
 	if (__super::ReadNext()) {
 		nal_unit_type = static_cast<NALU_TYPE>((m_pBuffer[m_nNALDataPos + 1] >> 3) & 0x1f);
 		return true;

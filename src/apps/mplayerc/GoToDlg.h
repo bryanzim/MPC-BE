@@ -34,7 +34,7 @@ class CGoToDlg : public CDialog
 	enum { TYPE_TIME = 0, TYPE_FRAME };
 
 public:
-	CGoToDlg(REFERENCE_TIME time = -1, REFERENCE_TIME maxTime = -1, double fps = 0, CWnd* pParent = nullptr);
+	explicit CGoToDlg(const REFERENCE_TIME time = -1, const REFERENCE_TIME maxTime = -1, const double fps = 0, CWnd* const pParent = nullptr);
 	virtual ~CGoToDlg();
 
 	CStringW m_timestr;
@@ -50,9 +50,9 @@ public:
 	enum { IDD = IDD_GOTO_DLG };
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL OnInitDialog();
-	virtual BOOL PreTranslateMessage(MSG* pMsg);
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL OnInitDialog();
+	[[nodiscard]] virtual BOOL PreTranslateMessage(MSG* const pMsg);
 
 	DECLARE_MESSAGE_MAP()
 

@@ -20,6 +20,13 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cmath>
+#include <cstdint>
+#include <cstddef>
+
 
 #include <wmcodecdsp.h>
 #include <moreuuids.h>
@@ -57,8 +64,8 @@ const AMOVIESETUP_MEDIATYPE sudPinTypesIn[] = {
 };
 
 const AMOVIESETUP_PIN sudpPins[] = {
-	{(LPWSTR)L"Input", FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn), sudPinTypesIn},
-	{(LPWSTR)L"Output", FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, 0, nullptr}
+	{const_cast<LPWSTR>(L"Input"), FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn), sudPinTypesIn},
+	{const_cast<LPWSTR>(L"Output"), FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, 0, nullptr}
 };
 
 const AMOVIESETUP_FILTER sudFilter[] = {
@@ -71,10 +78,9 @@ CFactoryTemplate g_Templates[] = {
 	{sudFilter[1].strName, sudFilter[1].clsID, CreateInstance<CMatroskaSourceFilter>, nullptr, &sudFilter[1]},
 };
 
-int g_cTemplates = std::size(g_Templates);
+int g_cTemplates{ static_cast<int>(std::size(g_Templates)) };
 
-STDAPI DllRegisterServer()
-{
+STDAPI DllRegisterServer() {
 	RegisterSourceFilter(
 		__uuidof(CMatroskaSourceFilter),
 		MEDIASUBTYPE_Matroska,
@@ -84,8 +90,7 @@ STDAPI DllRegisterServer()
 	return AMovieDllRegisterServer2(TRUE);
 }
 
-STDAPI DllUnregisterServer()
-{
+STDAPI DllUnregisterServer() {
 	UnRegisterSourceFilter(MEDIASUBTYPE_Matroska);
 
 	return AMovieDllRegisterServer2(FALSE);
@@ -108,22 +113,22 @@ using namespace MatroskaReader;
 // CMatroskaSplitterFilter
 //
 
-CMatroskaSplitterFilter::CMatroskaSplitterFilter(LPUNKNOWN pUnk, HRESULT* phr)
-	: CBaseSplitterFilter(L"CMatroskaSplitterFilter", pUnk, phr, __uuidof(this))
-	, m_bLoadEmbeddedFonts(true)
-	, m_bCalcDuration(false)
-	, m_bReindex(true)
-	, m_hasHdmvDvbSubPin(false)
-	, m_Cluster_seek_rt(INVALID_TIME)
-	, m_Cluster_seek_pos(0)
-	, m_bSupportSubtitlesCueDuration(FALSE)
-	, m_MasterDataHDR(nullptr)
-	, m_HDRContentLightLevel(nullptr)
-	, m_ColorSpace(nullptr)
-	, m_profile(-1)
-	, m_pix_fmt(-1)
-	, m_bits(8)
-	, m_interlaced(-1)
+CMatroskaSplitterFilter::CMatroskaSplitterFilter(const LPUNKNOWN pUnk, HRESULT* const phr)
+	: CBaseSplitterFilter{L"CMatroskaSplitterFilter", pUnk, phr, __uuidof(this)}
+	, m_bLoadEmbeddedFonts{true}
+	, m_bCalcDuration{false}
+	, m_bReindex{true}
+	, m_hasHdmvDvbSubPin{false}
+	, m_Cluster_seek_rt{INVALID_TIME}
+	, m_Cluster_seek_pos{0}
+	, m_bSupportSubtitlesCueDuration{FALSE}
+	, m_MasterDataHDR{nullptr}
+	, m_HDRContentLightLevel{nullptr}
+	, m_ColorSpace{nullptr}
+	, m_profile{-1}
+	, m_pix_fmt{-1}
+	, m_bits{8}
+	, m_interlaced{-1}
 {
 	m_nFlag |= SOURCE_SUPPORT_URL;
 #ifdef REGISTER_FILTER
@@ -145,7 +150,7 @@ CMatroskaSplitterFilter::CMatroskaSplitterFilter(LPUNKNOWN pUnk, HRESULT* phr)
 		}
 	}
 #else
-	CProfile& profile = AfxGetProfile();
+	CProfile& profile{ AfxGetProfile() };
 	profile.ReadBool(OPT_SECTION_MATROSKASplit, OPT_LoadEmbeddedFonts, m_bLoadEmbeddedFonts);
 	profile.ReadBool(OPT_SECTION_MATROSKASplit, OPT_CalcDuration, m_bCalcDuration);
 	profile.ReadBool(OPT_SECTION_MATROSKASplit, OPT_Reindex, m_bReindex);
@@ -159,11 +164,10 @@ CMatroskaSplitterFilter::~CMatroskaSplitterFilter()
 	SAFE_DELETE(m_ColorSpace);
 }
 
-bool CMatroskaSplitterFilter::IsHdmvDvbSubPinDrying()
-{
+[[nodiscard]] bool CMatroskaSplitterFilter::IsHdmvDvbSubPinDrying() const {
 	if (m_hasHdmvDvbSubPin) {
 		for (const auto pPin : m_pActivePins) {
-			if (pPin->QueueCount() == 0 && ((CMatroskaSplitterOutputPin*)pPin)->NeedNextSubtitle()) {
+			if ((pPin->QueueCount() == 0) && ((reinterpret_cast<CMatroskaSplitterOutputPin*>(const_cast<void*>(static_cast<const void*>(pPin))))->NeedNextSubtitle())) {
 				return true;
 			}
 		}
@@ -172,8 +176,7 @@ bool CMatroskaSplitterFilter::IsHdmvDvbSubPinDrying()
 	return false;
 }
 
-STDMETHODIMP CMatroskaSplitterFilter::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CMatroskaSplitterFilter::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	CheckPointer(ppv, E_POINTER);
 
 	return
@@ -185,15 +188,14 @@ STDMETHODIMP CMatroskaSplitterFilter::NonDelegatingQueryInterface(REFIID riid, v
 		__super::NonDelegatingQueryInterface(riid, ppv);
 }
 
-STDMETHODIMP CMatroskaSplitterFilter::QueryFilterInfo(FILTER_INFO* pInfo)
-{
+[[nodiscard]] STDMETHODIMP CMatroskaSplitterFilter::QueryFilterInfo(FILTER_INFO* const pInfo){
 	CheckPointer(pInfo, E_POINTER);
 	ValidateReadWritePtr(pInfo, sizeof(FILTER_INFO));
 
-	if (m_pName && m_pName[0]==L'M' && m_pName[1]==L'P' && m_pName[2]==L'C') {
-		(void)StringCchCopyW(pInfo->achName, NUMELMS(pInfo->achName), m_pName);
+	if (m_pName && (m_pName[0]==L'M') && (m_pName[1]==L'P') && (m_pName[2]==L'C')) {
+		static_cast<void>(StringCchCopyW(pInfo->achName, NUMELMS(pInfo->achName), m_pName));
 	} else {
-		wcscpy_s(pInfo->achName, MatroskaSourceName);
+		::wcscpy_s(pInfo->achName, MatroskaSourceName);
 	}
 	pInfo->pGraph = m_pGraph;
 	if (m_pGraph) {
@@ -204,7 +206,7 @@ STDMETHODIMP CMatroskaSplitterFilter::QueryFilterInfo(FILTER_INFO* pInfo)
 }
 
 #define MATROSKA_VIDEO_STEREOMODE 15
-static LPCWSTR matroska_stereo_mode[MATROSKA_VIDEO_STEREOMODE] = {
+static std::array<LPCWSTR, MATROSKA_VIDEO_STEREOMODE> matroska_stereo_mode{
 	L"mono",
 	L"sbs_lr",
 	L"tb_rl",
@@ -222,32 +224,31 @@ static LPCWSTR matroska_stereo_mode[MATROSKA_VIDEO_STEREOMODE] = {
 	L"mvc_rl",
 };
 
-static int enum_to_chroma_pos(int *xpos, int *ypos, int pos)
-{
-	if (pos <= AVCHROMA_LOC_UNSPECIFIED || pos >= AVCHROMA_LOC_NB)
-		return -1;
-	pos--;
+[[nodiscard]] static int enum_to_chroma_pos(int * const xpos, int * const ypos, const int pos) {
+	int chromaPos{ pos };
+	if ((chromaPos <= AVCHROMA_LOC_UNSPECIFIED) || (chromaPos >= AVCHROMA_LOC_NB))
+		{ return -1; }
+	--chromaPos;
 
-	*xpos = (pos & 1) * 128;
-	*ypos = ((pos >> 1) ^ (pos < 4)) * 128;
+	*xpos = (chromaPos & 1) * 128;
+	*ypos = ((chromaPos >> 1) ^ (chromaPos < 4)) * 128;
 
 	return 0;
 }
 
-static int chroma_pos_to_enum(int xpos, int ypos)
-{
-	for (int pos = AVCHROMA_LOC_UNSPECIFIED + 1; pos < AVCHROMA_LOC_NB; pos++) {
+[[nodiscard]] static int chroma_pos_to_enum(const int xpos, const int ypos) {
+	for (int pos{ static_cast<int>(AVCHROMA_LOC_UNSPECIFIED + 1) }; pos < AVCHROMA_LOC_NB; ++pos) {
 		int xout, yout;
-		if (enum_to_chroma_pos(&xout, &yout, pos) == 0 && xout == xpos && yout == ypos)
-			return pos;
+		if ((enum_to_chroma_pos(&xout, &yout, pos) == 0) && (xout == xpos) && (yout == ypos))
+			{ return pos; }
 	}
 
 	return AVCHROMA_LOC_UNSPECIFIED;
 }
 
-bool CMatroskaSplitterFilter::ReadFirtsBlock(std::vector<byte>& pData, TrackEntry* pTE)
+bool CMatroskaSplitterFilter::ReadFirtsBlock(std::vector<byte>& pData, TrackEntry* const pTE)
 {
-	const __int64 pos = m_pFile->GetPos();
+	const __int64 pos{ static_cast<__int64>(m_pFile->GetPos()) };
 
 	CMatroskaNode Root(m_pFile.get());
 	m_pSegment = Root.Child(MATROSKA_ID_SEGMENT);
@@ -267,7 +268,7 @@ bool CMatroskaSplitterFilter::ReadFirtsBlock(std::vector<byte>& pData, TrackEntr
 			if (m_pBlock->m_id == MATROSKA_ID_BLOCKGROUP) {
 				bgn.Parse(m_pBlock.get(), true);
 			} else if (m_pBlock->m_id == MATROSKA_ID_SIMPLEBLOCK) {
-				std::unique_ptr<BlockGroup> bg(DNew BlockGroup());
+				std::unique_ptr<BlockGroup> bg{DNew BlockGroup()};
 				bg->Block.Parse(m_pBlock.get(), true);
 				bgn.emplace_back(std::move(bg));
 			}
@@ -284,11 +285,11 @@ bool CMatroskaSplitterFilter::ReadFirtsBlock(std::vector<byte>& pData, TrackEntr
 
 				break;
 			}
-		} while (m_pBlock->NextBlock() && !CheckRequest(nullptr) && pData.empty());
+		} while ((m_pBlock->NextBlock()) && !CheckRequest(nullptr) && pData.empty());
 
 		m_pBlock.reset();
-	} while (m_pFile->GetPos() < (__int64)std::min(m_pFile->m_segment.pos + m_pFile->m_segment.len, 1024ULL * MEGABYTE)
-		&& m_pCluster->Next(true) && !CheckRequest(nullptr) && pData.empty());
+	} while ((m_pFile->GetPos() < static_cast<__int64>(std::min(m_pFile->m_segment.pos + m_pFile->m_segment.len, 1024ULL * MEGABYTE)))
+		&& (m_pCluster->Next(true)) && !CheckRequest(nullptr) && pData.empty());
 
 	m_pCluster.reset();
 
@@ -297,11 +298,10 @@ bool CMatroskaSplitterFilter::ReadFirtsBlock(std::vector<byte>& pData, TrackEntr
 	return !pData.empty();
 }
 
-HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
-{
+[[nodiscard]] HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* const pAsyncReader){
 	CheckPointer(pAsyncReader, E_POINTER);
 
-	HRESULT hr = E_FAIL;
+	HRESULT hr{ static_cast<HRESULT>(E_FAIL) };
 
 	m_pTrackEntryMap.clear();
 	m_pOrderedTrackArray.clear();
@@ -323,29 +323,29 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 	CMatroskaNode Root(m_pFile.get());
 	if (!m_pFile
 			|| !(m_pSegment = Root.Child(MATROSKA_ID_SEGMENT))
-			|| !(m_pCluster = m_pSegment->Child(MATROSKA_ID_CLUSTER))) {
+			|| (!(m_pCluster = m_pSegment->Child(MATROSKA_ID_CLUSTER)))) {
 		return E_FAIL;
 	}
 
 	m_rtNewStart = m_rtCurrent = 0;
 	m_rtNewStop = m_rtStop = m_rtDuration = 0;
 
-	int nVideo = 0, nAudio = 0, nSubtitle = 0;
+	int nVideo{ 0 }, nAudio{ 0 }, nSubtitle{ 0 };
 
-	REFERENCE_TIME codecAvgTimePerFrame = 0;
-	BOOL bInterlaced = FALSE;
+	REFERENCE_TIME codecAvgTimePerFrame{ 0 };
+	BOOL bInterlaced{ static_cast<BOOL>(FALSE) };
 
 	CString videoTrackName;
 
 	for (const auto& pT : m_pFile->m_segment.Tracks) {
 		for (const auto& pTE : pT->TrackEntries) {
-			bool isSub = false;
+			bool isSub{ false };
 
 			if (!pTE->Expand(pTE->CodecPrivate, ContentEncoding::TracksPrivateData)) {
 				continue;
 			}
 
-			CStringA CodecID = pTE->CodecID.ToString();
+			const CStringA CodecID{ pTE->CodecID.ToString() };
 
 			CString outputDesc;
 			CMediaType mt;
@@ -353,11 +353,11 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 			// Video
 			if (pTE->TrackType == TrackEntry::TypeVideo) {
-				nVideo++;
+				++nVideo;
 				outputDesc.Format(L"Video %d", nVideo);
 
 				if (VideoTrackPins.size()) {
-					DLog(L"CMatroskaSplitterFilter::CreateOutputs() :Additional video stream '%hs' (%I64u) is ignored", CodecID, (UINT64)pTE->TrackType);
+					DLog(L"CMatroskaSplitterFilter::CreateOutputs() :Additional video stream '%hs' (%I64u) is ignored", CodecID, static_cast<UINT64>(pTE->TrackType));
 					continue;
 				}
 
@@ -370,9 +370,9 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 				if (CodecID == "V_MS/VFW/FOURCC") {
 					mt.formattype = FORMAT_VideoInfo;
-					VIDEOINFOHEADER* pvih = (VIDEOINFOHEADER*)mt.AllocFormatBuffer(sizeof(VIDEOINFOHEADER) + pTE->CodecPrivate.size() - sizeof(BITMAPINFOHEADER));
-					memset(mt.Format(), 0, mt.FormatLength());
-					memcpy(&pvih->bmiHeader, pTE->CodecPrivate.data(), pTE->CodecPrivate.size());
+					VIDEOINFOHEADER* pvih{ reinterpret_cast<VIDEOINFOHEADER*>(const_cast<void*>(static_cast<const void*>(mt.AllocFormatBuffer(sizeof(VIDEOINFOHEADER) + pTE->CodecPrivate.size() - sizeof(BITMAPINFOHEADER))))) };
+					std::memset(mt.Format(), 0, mt.FormatLength());
+					std::memcpy(&pvih->bmiHeader, pTE->CodecPrivate.data(), pTE->CodecPrivate.size());
 
 					mt.subtype = FOURCCMap(pvih->bmiHeader.biCompression);
 					pvih->bmiHeader.biSizeImage = DIBSIZE(pvih->bmiHeader);
@@ -408,7 +408,7 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 						break;
 					case FCC('H264'):
 					case FCC('h264'):
-						m_dtsonly = (pTE->CodecPrivate.empty() || pTE->CodecPrivate.data()[0] != 1);
+						m_dtsonly = (pTE->CodecPrivate.empty() || (pTE->CodecPrivate.data()[0] != 1));
 						break;
 					case FCC('HM10'):
 					case FCC('HEVC'):
@@ -430,7 +430,7 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					mts.push_back(mt);
 				}
 				else if (CodecID == "V_MPEG4/ISO/AVC") {
-					if (pTE->CodecPrivate.size() > 9) {
+					if (pTE->CodecPrivate.size() > 9U) {
 						vc_params_t params;
 						AVCParser::ParseSequenceParameterSet(pTE->CodecPrivate.data() + 9, pTE->CodecPrivate.size() - 9, params);
 						codecAvgTimePerFrame = params.AvgTimePerFrame;
@@ -438,16 +438,16 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					}
 
 					BITMAPINFOHEADER pbmi;
-					memset(&pbmi, 0, sizeof(BITMAPINFOHEADER));
+					std::memset(&pbmi, 0, sizeof(BITMAPINFOHEADER));
 					pbmi.biSize			= sizeof(pbmi);
-					pbmi.biWidth		= (LONG)pTE->v.PixelWidth;
-					pbmi.biHeight		= (LONG)pTE->v.PixelHeight;
+					pbmi.biWidth		= static_cast<LONG>(pTE->v.PixelWidth);
+					pbmi.biHeight		= static_cast<LONG>(pTE->v.PixelHeight);
 					pbmi.biCompression	= '1CVA';
 					pbmi.biPlanes		= 1;
 					pbmi.biBitCount		= 24;
 					pbmi.biSizeImage	= DIBSIZE(pbmi);
 
-					CSize aspect(pbmi.biWidth, pbmi.biHeight);
+					CSize aspect{pbmi.biWidth, pbmi.biHeight};
 					ReduceDim(aspect);
 					CreateMPEG2VIfromAVC(&mt, &pbmi, 0, aspect, pTE->CodecPrivate.data(), pTE->CodecPrivate.size());
 
@@ -468,16 +468,16 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 				}
 				else if (StartsWith(CodecID, "V_MPEG4/ISO/")) {
 					BITMAPINFOHEADER pbmi;
-					memset(&pbmi, 0, sizeof(BITMAPINFOHEADER));
+					std::memset(&pbmi, 0, sizeof(BITMAPINFOHEADER));
 					pbmi.biSize			= sizeof(pbmi);
-					pbmi.biWidth		= (LONG)pTE->v.PixelWidth;
-					pbmi.biHeight		= (LONG)pTE->v.PixelHeight;
+					pbmi.biWidth		= static_cast<LONG>(pTE->v.PixelWidth);
+					pbmi.biHeight		= static_cast<LONG>(pTE->v.PixelHeight);
 					pbmi.biCompression	= FCC('MP4V');
 					pbmi.biPlanes		= 1;
 					pbmi.biBitCount		= 24;
 					pbmi.biSizeImage	= DIBSIZE(pbmi);
 
-					CSize aspect(pbmi.biWidth, pbmi.biHeight);
+					CSize aspect{pbmi.biWidth, pbmi.biHeight};
 					ReduceDim(aspect);
 					CreateMPEG2VISimple(&mt, &pbmi, 0, aspect, pTE->CodecPrivate.data(), pTE->CodecPrivate.size());
 
@@ -486,28 +486,28 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 				else if (CodecID == "V_DIRAC") {
 					mt.subtype = MEDIASUBTYPE_DiracVideo;
 					mt.formattype = FORMAT_DiracVideoInfo;
-					DIRACINFOHEADER* dvih = (DIRACINFOHEADER*)mt.AllocFormatBuffer(FIELD_OFFSET(DIRACINFOHEADER, dwSequenceHeader) + pTE->CodecPrivate.size());
-					memset(mt.Format(), 0, mt.FormatLength());
+					DIRACINFOHEADER* const dvih{ reinterpret_cast<DIRACINFOHEADER*>(const_cast<void*>(static_cast<const void*>(mt.AllocFormatBuffer(FIELD_OFFSET(DIRACINFOHEADER, dwSequenceHeader) + pTE->CodecPrivate.size())))) };
+					std::memset(mt.Format(), 0, mt.FormatLength());
 					dvih->hdr.bmiHeader.biSize = sizeof(dvih->hdr.bmiHeader);
-					dvih->hdr.bmiHeader.biWidth = (LONG)pTE->v.PixelWidth;
-					dvih->hdr.bmiHeader.biHeight = (LONG)pTE->v.PixelHeight;
+					dvih->hdr.bmiHeader.biWidth = static_cast<LONG>(pTE->v.PixelWidth);
+					dvih->hdr.bmiHeader.biHeight = static_cast<LONG>(pTE->v.PixelHeight);
 					dvih->hdr.bmiHeader.biPlanes = 1;
 					dvih->hdr.bmiHeader.biBitCount = 24;
 					dvih->hdr.bmiHeader.biSizeImage = DIBSIZE(dvih->hdr.bmiHeader);
 					dvih->hdr.dwPictAspectRatioX = dvih->hdr.bmiHeader.biWidth;
 					dvih->hdr.dwPictAspectRatioY = dvih->hdr.bmiHeader.biHeight;
 
-					BYTE* pSequenceHeader = (BYTE*)dvih->dwSequenceHeader;
-					memcpy(pSequenceHeader, pTE->CodecPrivate.data(), pTE->CodecPrivate.size());
-					dvih->cbSequenceHeader = (DWORD)pTE->CodecPrivate.size();
+					BYTE* const pSequenceHeader{ reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(dvih->dwSequenceHeader))) };
+					std::memcpy(pSequenceHeader, pTE->CodecPrivate.data(), pTE->CodecPrivate.size());
+					dvih->cbSequenceHeader = static_cast<DWORD>(pTE->CodecPrivate.size());
 
 					mts.push_back(mt);
 				}
 				else if (CodecID == "V_MPEG2") {
-					BYTE* seqhdr = pTE->CodecPrivate.data();
-					DWORD len = (DWORD)pTE->CodecPrivate.size();
-					int w = (int)pTE->v.PixelWidth;
-					int h = (int)pTE->v.PixelHeight;
+					BYTE* const seqhdr{ pTE->CodecPrivate.data() };
+					const DWORD len{ static_cast<DWORD>(pTE->CodecPrivate.size()) };
+					const int w{ static_cast<int>(pTE->v.PixelWidth) };
+					const int h{ static_cast<int>(pTE->v.PixelHeight) };
 
 					if (MakeMPEG2MediaType(mt, seqhdr, len, w, h)) {
 						mts.push_back(mt);
@@ -522,18 +522,18 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 						}
 					}
 				}
-				else if (CodecID == "V_MPEG1" || CodecID == "V_DSHOW/MPEG1VIDEO") {
+				else if ((CodecID == "V_MPEG1") || (CodecID == "V_DSHOW/MPEG1VIDEO")) {
 					mt.majortype	= MEDIATYPE_Video;
 					mt.subtype		= MEDIASUBTYPE_MPEG1Payload;
 					mt.formattype	= FORMAT_MPEGVideo;
 
-					MPEG1VIDEOINFO* pm1vi = (MPEG1VIDEOINFO*)mt.AllocFormatBuffer(sizeof(MPEG1VIDEOINFO) + pTE->CodecPrivate.size());
-					memset(mt.Format(), 0, mt.FormatLength());
-					memcpy(mt.Format() + sizeof(MPEG1VIDEOINFO), pTE->CodecPrivate.data(), pTE->CodecPrivate.size());
+					MPEG1VIDEOINFO* const pm1vi{ reinterpret_cast<MPEG1VIDEOINFO*>(const_cast<void*>(static_cast<const void*>(mt.AllocFormatBuffer(sizeof(MPEG1VIDEOINFO) + pTE->CodecPrivate.size())))) };
+					std::memset(mt.Format(), 0, mt.FormatLength());
+					std::memcpy(mt.Format() + sizeof(MPEG1VIDEOINFO), pTE->CodecPrivate.data(), pTE->CodecPrivate.size());
 
 					pm1vi->hdr.bmiHeader.biSize			= sizeof(pm1vi->hdr.bmiHeader);
-					pm1vi->hdr.bmiHeader.biWidth		= (LONG)pTE->v.PixelWidth;
-					pm1vi->hdr.bmiHeader.biHeight		= (LONG)pTE->v.PixelHeight;
+					pm1vi->hdr.bmiHeader.biWidth		= static_cast<LONG>(pTE->v.PixelWidth);
+					pm1vi->hdr.bmiHeader.biHeight		= static_cast<LONG>(pTE->v.PixelHeight);
 					pm1vi->hdr.bmiHeader.biBitCount		= 12;
 					pm1vi->hdr.bmiHeader.biSizeImage	= DIBSIZE(pm1vi->hdr.bmiHeader);
 
@@ -543,32 +543,32 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 				}
 				else if (CodecID == "V_MPEGH/ISO/HEVC") {
 					BITMAPINFOHEADER pbmi;
-					memset(&pbmi, 0, sizeof(BITMAPINFOHEADER));
+					std::memset(&pbmi, 0, sizeof(BITMAPINFOHEADER));
 					pbmi.biSize			= sizeof(pbmi);
-					pbmi.biWidth		= (LONG)pTE->v.PixelWidth;
-					pbmi.biHeight		= (LONG)pTE->v.PixelHeight;
+					pbmi.biWidth		= static_cast<LONG>(pTE->v.PixelWidth);
+					pbmi.biHeight		= static_cast<LONG>(pTE->v.PixelHeight);
 					pbmi.biCompression	= FCC('HVC1');
 					pbmi.biPlanes		= 1;
 					pbmi.biBitCount		= 24;
 
-					CSize aspect(pbmi.biWidth, pbmi.biHeight);
+					CSize aspect{pbmi.biWidth, pbmi.biHeight};
 					ReduceDim(aspect);
 					CreateMPEG2VISimple(&mt, &pbmi, 0, aspect, pTE->CodecPrivate.data(), pTE->CodecPrivate.size());
 
-					if (pTE->CodecPrivate.size() >= 23) {
-						MPEG2VIDEOINFO* pm2vi = (MPEG2VIDEOINFO*)mt.pbFormat;
-						const BYTE* extradata = pTE->CodecPrivate.data();
-						size_t size           = pTE->CodecPrivate.size();
+					if (pTE->CodecPrivate.size() >= 23U) {
+						MPEG2VIDEOINFO* const pm2vi{ reinterpret_cast<MPEG2VIDEOINFO*>(mt.pbFormat) };
+						const BYTE* const extradata{ pTE->CodecPrivate.data() };
+						const std::size_t size{ static_cast<std::size_t>(pTE->CodecPrivate.size()) };
 						vc_params_t params;
 						if (HEVCParser::ParseHEVCDecoderConfigurationRecord(extradata, size, params, false)) {
 							pm2vi->dwProfile = params.profile;
 							pm2vi->dwLevel   = params.level;
 							pm2vi->dwFlags   = params.nal_length_size;
 
-							if (pTE->CodecPrivate.size() == 23) {
+							if (pTE->CodecPrivate.size() == 23U) {
 								std::vector<BYTE> pData;
 								if (ReadFirtsBlock(pData, pTE.get())) {
-									std::vector<uint8_t> new_record;
+									std::vector<std::uint8_t> new_record;
 									if (HEVCParser::ReconstructHEVCDecoderConfigurationRecord(pData.data(), pData.size(), params.nal_length_size,
 																							  extradata, size,
 																							  new_record)) {
@@ -579,8 +579,8 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 							}
 						}
 
-						if (!pm2vi->dwFlags
-								&& (extradata[0] || extradata[1] || extradata[2] > 1 && size > 25)) {
+						if ((!pm2vi->dwFlags)
+								&& (extradata[0] || extradata[1] || ((extradata[2] > 1) && (size > 25)))) {
 							pm2vi->dwFlags = (extradata[21] & 3) + 1;
 						}
 					}
@@ -599,15 +599,15 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 				}
 				else if (CodecID == "V_MPEGI/ISO/VVC") {
 					BITMAPINFOHEADER pbmi;
-					memset(&pbmi, 0, sizeof(BITMAPINFOHEADER));
+					std::memset(&pbmi, 0, sizeof(BITMAPINFOHEADER));
 					pbmi.biSize        = sizeof(pbmi);
-					pbmi.biWidth       = (LONG)pTE->v.PixelWidth;
-					pbmi.biHeight      = (LONG)pTE->v.PixelHeight;
+					pbmi.biWidth       = static_cast<LONG>(pTE->v.PixelWidth);
+					pbmi.biHeight      = static_cast<LONG>(pTE->v.PixelHeight);
 					pbmi.biCompression = FCC('VVC1');
 					pbmi.biPlanes      = 1;
 					pbmi.biBitCount    = 24;
 
-					CSize aspect(pbmi.biWidth, pbmi.biHeight);
+					CSize aspect{pbmi.biWidth, pbmi.biHeight};
 					ReduceDim(aspect);
 					CreateMPEG2VISimple(&mt, &pbmi, 0, aspect, pTE->CodecPrivate.data(), pTE->CodecPrivate.size());
 
@@ -616,8 +616,8 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					mts.push_back(mt);
 				}
 				else {
-					DWORD fourcc = 0;
-					WORD bitdepth = 0;
+					DWORD fourcc{ 0U };
+					WORD bitdepth{ 0U };
 
 					if (CodecID == "V_MJPEG") {
 						fourcc = FCC('MJPG');
@@ -625,7 +625,7 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					} else if (CodecID == "V_MPEG4/MS/V3") {
 						fourcc = FCC('MP43');
 					} else if (CodecID == "V_PRORES") {
-						if (pTE->CodecPrivate.size() == 4) {
+						if (pTE->CodecPrivate.size() == 4U) {
 							fourcc = GETU32(pTE->CodecPrivate.data());
 						} else {
 							fourcc = FCC('icpf');
@@ -641,7 +641,7 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 						fourcc = FCC('VP90');
 					} else if (CodecID == "V_AV1") {
 						fourcc = FCC('AV01');
-					} else if (CodecID == "V_QUICKTIME" && pTE->CodecPrivate.size() >= 8) {
+					} else if ((CodecID == "V_QUICKTIME") && (pTE->CodecPrivate.size() >= 8U)) {
 						if (m_pFile->m_ebml.DocTypeReadVersion == 1) {
 							fourcc = GETU32(pTE->CodecPrivate.data());
 						} else {
@@ -651,14 +651,14 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 								fourcc = FCC('APV1');
 							}
 						}
-					} else if (StartsWith(CodecID, "V_REAL/RV") && CodecID.GetLength() >= 11) {
+					} else if (StartsWith(CodecID, "V_REAL/RV") && (CodecID.GetLength() >= 11)) {
 						fourcc = CodecID[7] + (CodecID[8] << 8) + (CodecID[9] << 16) + (CodecID[10] << 24);
 					} else if (CodecID == "V_FFV1") {
 						fourcc = FCC('FFV1');
 					} else if (CodecID == "V_AVS3") {
 						fourcc = FCC('AVS3');
 					} else if (CodecID == "V_UNCOMPRESSED") {
-						fourcc = FCC((DWORD)pTE->v.ColourSpace);
+						fourcc = FCC(static_cast<DWORD>(pTE->v.ColourSpace));
 						switch (fourcc) {
 						case FCC('Y8  '):
 						case FCC('Y800'):
@@ -689,21 +689,21 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 							break;
 						}
 
-						mt.SetSampleSize(pTE->v.PixelWidth * (LONG)pTE->v.PixelHeight * bitdepth / 8); // fixed frame size
+						mt.SetSampleSize(pTE->v.PixelWidth * static_cast<LONG>(pTE->v.PixelHeight) * bitdepth / 8); // fixed frame size
 						mt.bTemporalCompression = FALSE;
 					}
 
 					if (fourcc) {
 						mt.formattype = FORMAT_VideoInfo;
-						if (mt.subtype != MEDIASUBTYPE_icpf && mt.subtype != MEDIASUBTYPE_LAV_RAWVIDEO) {
+						if ((mt.subtype != MEDIASUBTYPE_icpf) && (mt.subtype != MEDIASUBTYPE_LAV_RAWVIDEO)) {
 							mt.subtype = FOURCCMap(fourcc);
 						}
-						VIDEOINFOHEADER* pvih = (VIDEOINFOHEADER*)mt.AllocFormatBuffer(sizeof(VIDEOINFOHEADER) + pTE->CodecPrivate.size());
-						memset(mt.Format(), 0, mt.FormatLength());
-						memcpy(mt.Format() + sizeof(VIDEOINFOHEADER), pTE->CodecPrivate.data(), pTE->CodecPrivate.size());
+						VIDEOINFOHEADER* pvih{ reinterpret_cast<VIDEOINFOHEADER*>(const_cast<void*>(static_cast<const void*>(mt.AllocFormatBuffer(sizeof(VIDEOINFOHEADER) + pTE->CodecPrivate.size())))) };
+						std::memset(mt.Format(), 0, mt.FormatLength());
+						std::memcpy(mt.Format() + sizeof(VIDEOINFOHEADER), pTE->CodecPrivate.data(), pTE->CodecPrivate.size());
 						pvih->bmiHeader.biSize = sizeof(pvih->bmiHeader);
-						pvih->bmiHeader.biWidth = (LONG)pTE->v.PixelWidth;
-						pvih->bmiHeader.biHeight = (LONG)pTE->v.PixelHeight;
+						pvih->bmiHeader.biWidth = static_cast<LONG>(pTE->v.PixelWidth);
+						pvih->bmiHeader.biHeight = static_cast<LONG>(pTE->v.PixelHeight);
 						pvih->bmiHeader.biPlanes = 1; // must be set to 1.
 						pvih->bmiHeader.biBitCount = bitdepth;
 						pvih->bmiHeader.biCompression = fourcc;
@@ -711,30 +711,30 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 						mts.push_back(mt);
 
-						if (StartsWith(CodecID, "V_REAL/RV") && pTE->CodecPrivate.size() > 26) {
-							const BYTE* extra = pTE->CodecPrivate.data() + 26;
-							const size_t extralen = pTE->CodecPrivate.size() - 26;
+						if (StartsWith(CodecID, "V_REAL/RV") && (pTE->CodecPrivate.size() > 26U)) {
+							const BYTE* const extra{ pTE->CodecPrivate.data() + 26 };
+							const std::size_t extralen{ static_cast<std::size_t>(pTE->CodecPrivate.size() - 26) };
 
-							VIDEOINFOHEADER* pvih = (VIDEOINFOHEADER*)mt.ReallocFormatBuffer(sizeof(VIDEOINFOHEADER) + extralen);
-							memcpy(pvih + 1, extra, extralen);
+							VIDEOINFOHEADER* const pvih{ reinterpret_cast<VIDEOINFOHEADER*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(sizeof(VIDEOINFOHEADER) + extralen)))) };
+							std::memcpy(pvih + 1, extra, extralen);
 							mts.insert(mts.cbegin(), mt);
 						}
 
 						if (mt.subtype == MEDIASUBTYPE_AV01) {
-							if (pTE->CodecPrivate.size() >= 4 && pTE->CodecPrivate.front() == 0x81) { // marker = 1(1), version = 1(7)
-								pvih = (VIDEOINFOHEADER*)mt.ReallocFormatBuffer(sizeof(VIDEOINFOHEADER) + pTE->CodecPrivate.size());
-								BYTE* extra = (BYTE*)(pvih + 1);
-								memcpy(extra, pTE->CodecPrivate.data(), pTE->CodecPrivate.size());
+							if ((pTE->CodecPrivate.size() >= 4U) && (pTE->CodecPrivate.front() == 0x81)) { // marker = 1(1), version = 1(7)
+								pvih = reinterpret_cast<VIDEOINFOHEADER*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(sizeof(VIDEOINFOHEADER) + pTE->CodecPrivate.size()))));
+								BYTE* const extra{ reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>((pvih + 1)))) };
+								std::memcpy(extra, pTE->CodecPrivate.data(), pTE->CodecPrivate.size());
 
 								mts.insert(mts.cbegin(), mt);
 							} else {
 								std::vector<BYTE> pData;
 								if (ReadFirtsBlock(pData, pTE.get())) {
 									AV1Parser::AV1SequenceParameters seq_params;
-									std::vector<uint8_t> obu_sequence_header;
+									std::vector<std::uint8_t> obu_sequence_header;
 									if (AV1Parser::ParseOBU(pData.data(), pData.size(), seq_params, obu_sequence_header)) {
-										pvih = (VIDEOINFOHEADER*)mt.ReallocFormatBuffer(sizeof(VIDEOINFOHEADER) + 4 + obu_sequence_header.size());
-										BYTE* extra = (BYTE*)(pvih + 1);
+										pvih = reinterpret_cast<VIDEOINFOHEADER*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(sizeof(VIDEOINFOHEADER) + 4 + obu_sequence_header.size()))));
+										BYTE* const extra{ reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>((pvih + 1)))) };
 
 										CBitsWriter bw(extra, 4);
 										bw.writeBits(1, 1); // marker
@@ -750,7 +750,7 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 										bw.writeBits(2, seq_params.chroma_sample_position);
 										bw.writeBits(8, 0); // padding
 
-										memcpy(extra + 4, obu_sequence_header.data(), obu_sequence_header.size());
+										std::memcpy(extra + 4, obu_sequence_header.data(), obu_sequence_header.size());
 
 										mts.insert(mts.cbegin(), mt);
 									}
@@ -760,9 +760,9 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 							std::vector<BYTE> pData;
 							if (ReadFirtsBlock(pData, pTE.get())) {
 								CGolombBuffer gb(pData.data(), pData.size());
-								const BYTE marker = gb.BitRead(2);
+								const BYTE marker{ static_cast<BYTE>(gb.BitRead(2)) };
 								if (marker == 0x2) {
-									BYTE profile = gb.BitRead(1);
+									BYTE profile{ static_cast<BYTE>(gb.BitRead(1)) };
 									profile |= gb.BitRead(1) << 1;
 									if (profile == 3) {
 										profile += gb.BitRead(1);
@@ -770,41 +770,41 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 									#define VP9_SYNCCODE 0x498342
 
-									AVPixelFormat pix_fmt = AV_PIX_FMT_NONE;
-									int bits = 0;
+									AVPixelFormat pix_fmt{ AV_PIX_FMT_NONE };
+									int bits{ 0 };
 									if (!gb.BitRead(1)) {
-										const BYTE keyframe = !gb.BitRead(1);
+										const BYTE keyframe{ static_cast<BYTE>(!gb.BitRead(1)) };
 										gb.BitRead(1);
 										gb.BitRead(1);
 
 										if (keyframe) {
 											if (VP9_SYNCCODE == gb.BitRead(24)) {
-												static const enum AVColorSpace colorspaces[8] = {
+												static const std::array<AVColorSpace, 8U> colorspaces{
 													AVCOL_SPC_UNSPECIFIED, AVCOL_SPC_BT470BG, AVCOL_SPC_BT709, AVCOL_SPC_SMPTE170M,
 													AVCOL_SPC_SMPTE240M, AVCOL_SPC_BT2020_NCL, AVCOL_SPC_RESERVED, AVCOL_SPC_RGB,
 												};
 
 												bits = profile <= 1 ? 0 : 1 + gb.BitRead(1); // 0:8, 1:10, 2:12
-												const AVColorSpace colorspace = colorspaces[gb.BitRead(3)];
+												const AVColorSpace colorspace{ colorspaces[gb.BitRead(3)] };
 												if (colorspace == AVCOL_SPC_RGB) {
-													static const enum AVPixelFormat pix_fmt_rgb[3] = {
+													static const std::array<AVPixelFormat, 3U> pix_fmt_rgb{
 														AV_PIX_FMT_GBRP, AV_PIX_FMT_GBRP10, AV_PIX_FMT_GBRP12
 													};
 													pix_fmt = pix_fmt_rgb[bits];
 												} else {
-													static const enum AVPixelFormat pix_fmt_for_ss[3][2 /* v */][2 /* h */] = {
-														{ { AV_PIX_FMT_YUV444P, AV_PIX_FMT_YUV422P },
-															{ AV_PIX_FMT_YUV440P, AV_PIX_FMT_YUV420P } },
-														{ { AV_PIX_FMT_YUV444P10, AV_PIX_FMT_YUV422P10 },
-															{ AV_PIX_FMT_YUV440P10, AV_PIX_FMT_YUV420P10 } },
-														{ { AV_PIX_FMT_YUV444P12, AV_PIX_FMT_YUV422P12 },
-															{ AV_PIX_FMT_YUV440P12, AV_PIX_FMT_YUV420P12 } }
-													};
+													static const std::array<std::array<std::array<AVPixelFormat, 2U>, 2U>, 3U> pix_fmt_for_ss{{
+														{{ {{ AV_PIX_FMT_YUV444P, AV_PIX_FMT_YUV422P }},
+															{{ AV_PIX_FMT_YUV440P, AV_PIX_FMT_YUV420P }} }},
+														{{ {{ AV_PIX_FMT_YUV444P10, AV_PIX_FMT_YUV422P10 }},
+															{{ AV_PIX_FMT_YUV440P10, AV_PIX_FMT_YUV420P10 }} }},
+														{{ {{ AV_PIX_FMT_YUV444P12, AV_PIX_FMT_YUV422P12 }},
+															{{ AV_PIX_FMT_YUV440P12, AV_PIX_FMT_YUV420P12 }} }}
+													}};
 
 													gb.BitRead(1);
 													if (profile & 1) {
-														const BYTE h = gb.BitRead(1);
-														const BYTE v = gb.BitRead(1);
+														const BYTE h{ static_cast<BYTE>(gb.BitRead(1)) };
+														const BYTE v{ static_cast<BYTE>(gb.BitRead(1)) };
 														pix_fmt = pix_fmt_for_ss[bits][v][h];
 													} else {
 														pix_fmt = pix_fmt_for_ss[bits][1][1];
@@ -831,21 +831,21 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					}
 				}
 
-				double framerate = 0.0;
+				double framerate{ 0.0 };
 				if (pTE->v.FrameRate > 0) {
 					framerate = pTE->v.FrameRate;
 					DLog(L"CMatroskaSplitterFilter::CreateOutputs(): FrameRate = %.6f (by pTE->v.FrameRate)", framerate);
 				} else if (pTE->DefaultDuration > 0) {
 					framerate = 100.0 * UNITS / pTE->DefaultDuration;
-					DLog(L"CMatroskaSplitterFilter::CreateOutputs(): FrameRate = %.6f (by pTE->DefaultDuration = %I64d)", framerate, (INT64)pTE->DefaultDuration);
+					DLog(L"CMatroskaSplitterFilter::CreateOutputs(): FrameRate = %.6f (by pTE->DefaultDuration = %I64d)", framerate, static_cast<INT64>(pTE->DefaultDuration));
 				}
 
-				if (CodecID == "V_DSHOW/MPEG1VIDEO" || CodecID == "V_MPEG1") {
+				if ((CodecID == "V_DSHOW/MPEG1VIDEO") || (CodecID == "V_MPEG1")) {
 					DLog(L"CMatroskaSplitterFilter::CreateOutputs(): HACK: MPEG1 fps = %.6f overwritten to %.6f", framerate, framerate / 2);
 					framerate /= 2;
 				}
 
-				if (framerate > 200.0 && CodecID != "V_MPEG2") { // incorrect fps - calculate avarage value
+				if ((framerate > 200.0) && (CodecID != "V_MPEG2")) { // incorrect fps - calculate avarage value
 					CMatroskaNode Root(m_pFile.get());
 					m_pSegment = Root.Child(MATROSKA_ID_SEGMENT);
 					m_pCluster = m_pSegment->Child(MATROSKA_ID_CLUSTER);
@@ -853,13 +853,13 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					std::vector<REFERENCE_TIME> timecodes;
 					timecodes.reserve(TimecodeAnalyzer::DefaultFrameNum);
 
-					bool readmore = true;
+					bool readmore{ true };
 
 					do {
 						Cluster c;
 						c.ParseTimeCode(m_pCluster.get());
 
-						std::unique_ptr<CMatroskaNode> pBlock = m_pCluster->GetFirstBlock();
+						const std::unique_ptr<CMatroskaNode> pBlock{ m_pCluster->GetFirstBlock() };
 						if (pBlock) {
 							do {
 								CBlockGroupNode bgn;
@@ -868,7 +868,7 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 									bgn.Parse(pBlock.get(), true);
 								}
 								else if (pBlock->m_id == MATROSKA_ID_SIMPLEBLOCK) {
-									std::unique_ptr<BlockGroup> bg(DNew BlockGroup());
+									std::unique_ptr<BlockGroup> bg{DNew BlockGroup()};
 									bg->Block.Parse(pBlock.get(), true);
 									bgn.emplace_back(std::move(bg));
 								}
@@ -884,9 +884,9 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 										break;
 									}
 								}
-							} while (readmore && pBlock->NextBlock());
+							} while (readmore && (pBlock->NextBlock()));
 						}
-					} while (readmore && m_pCluster->Next(true));
+					} while (readmore && (m_pCluster->Next(true)));
 
 					m_pCluster.reset();
 
@@ -898,13 +898,13 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 				if (bInterlaced && codecAvgTimePerFrame) {
 					// hack for interlaced video
-					double factor = 10000000.0 / (framerate * codecAvgTimePerFrame);
-					if (factor > 0.4 && factor < 0.6) {
+					const double factor{ static_cast<double>(10000000.0 / (framerate * codecAvgTimePerFrame)) };
+					if ((factor > 0.4) && (factor < 0.6)) {
 						framerate = 10000000.0 / codecAvgTimePerFrame;
 					}
 				}
 
-				if (std::isnan(framerate) || framerate <= 0) {
+				if (std::isnan(framerate) || (framerate <= 0)) {
 					DLog(L"CMatroskaSplitterFilter::CreateOutputs() : Very damaged file? Set fps as 23.976.");
 					framerate = 24/1.001; // set 23.976 as default
 				}
@@ -912,7 +912,7 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 				if (!pTE->DefaultDuration) {
 					// manual fill DefaultDuration only if it is empty
 					DLog(L"CMatroskaSplitterFilter::CreateOutputs() : Empty DefaultDuration! Set calculated value.");
-					pTE->DefaultDuration.Set((UINT64)((100.0 * UNITS) / framerate + 0.001));
+					pTE->DefaultDuration.Set(static_cast<UINT64>(((100.0 * UNITS) / framerate + 0.001)));
 				}
 
 				if (!mts.empty()) {
@@ -920,14 +920,14 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 						// Create an additional media type with VIDEOINFOHEADER2
 						CMediaType mt2(mts.front());
 
-						LONG vih1 = FIELD_OFFSET(VIDEOINFOHEADER, bmiHeader);
-						LONG vih2 = FIELD_OFFSET(VIDEOINFOHEADER2, bmiHeader);
-						LONG bmi = mt2.FormatLength() - FIELD_OFFSET(VIDEOINFOHEADER, bmiHeader);
+						const LONG vih1{ static_cast<LONG>(FIELD_OFFSET(VIDEOINFOHEADER, bmiHeader)) };
+						const LONG vih2{ static_cast<LONG>(FIELD_OFFSET(VIDEOINFOHEADER2, bmiHeader)) };
+						const LONG bmi{ static_cast<LONG>(mt2.FormatLength() - FIELD_OFFSET(VIDEOINFOHEADER, bmiHeader)) };
 
 						mt2.formattype = FORMAT_VideoInfo2;
 						mt2.ReallocFormatBuffer(vih2 + bmi);
-						memmove(mt2.Format() + vih2, mt2.Format() + vih1, bmi);
-						memset(mt2.Format() + vih1, 0, vih2 - vih1);
+						std::memmove(mt2.Format() + vih2, mt2.Format() + vih1, bmi);
+						std::memset(mt2.Format() + vih1, 0, vih2 - vih1);
 
 						mts.insert(mts.cbegin(), mt2);
 					}
@@ -938,39 +938,39 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 						mts.insert(mts.cbegin(), mt2);
 					}
 
-					CRect sourceRect = {
-						(LONG)pTE->v.VideoPixelCropLeft,
-						(LONG)pTE->v.VideoPixelCropTop,
-						(LONG)(pTE->v.PixelWidth - pTE->v.VideoPixelCropRight),
-						(LONG)(pTE->v.PixelHeight - pTE->v.VideoPixelCropBottom)
+					const CRect sourceRect {
+						static_cast<LONG>(pTE->v.VideoPixelCropLeft),
+						static_cast<LONG>(pTE->v.VideoPixelCropTop),
+						static_cast<LONG>((pTE->v.PixelWidth - pTE->v.VideoPixelCropRight)),
+						static_cast<LONG>((pTE->v.PixelHeight - pTE->v.VideoPixelCropBottom))
 					};
 
 					for (auto& item : mts) {
-						if (item.formattype == FORMAT_VideoInfo
-								|| item.formattype == FORMAT_VideoInfo2
-								|| item.formattype == FORMAT_MPEG2Video
-								|| item.formattype == FORMAT_MPEGVideo) {
-							auto vih = (VIDEOINFOHEADER*)item.Format();
+						if ((item.formattype == FORMAT_VideoInfo)
+								|| (item.formattype == FORMAT_VideoInfo2)
+								|| (item.formattype == FORMAT_MPEG2Video)
+								|| (item.formattype == FORMAT_MPEGVideo)) {
+							const auto vih{ reinterpret_cast<VIDEOINFOHEADER*>(const_cast<void*>(static_cast<const void*>(item.Format()))) };
 							vih->rcSource = vih->rcTarget = sourceRect;
-							vih->AvgTimePerFrame = (UINT64)(UNITS / framerate + 0.001);
+							vih->AvgTimePerFrame = static_cast<UINT64>((UNITS / framerate + 0.001));
 						}
 					}
 
-					CSize AspectRatio((LONG)pTE->v.PixelWidth, (LONG)pTE->v.PixelHeight);
-					if (pTE->v.DisplayWidth && pTE->v.DisplayHeight) {
-						AspectRatio = { (LONG)pTE->v.DisplayWidth, (LONG)pTE->v.DisplayHeight };
+					CSize AspectRatio{static_cast<LONG>(pTE->v.PixelWidth), static_cast<LONG>(pTE->v.PixelHeight)};
+					if ((pTE->v.DisplayWidth) && (pTE->v.DisplayHeight)) {
+						AspectRatio = { static_cast<LONG>(pTE->v.DisplayWidth), static_cast<LONG>(pTE->v.DisplayHeight) };
 					}
 					ReduceDim(AspectRatio);
 
 					for (auto& item : mts) {
-						if (item.formattype == FORMAT_VideoInfo2 || item.formattype == FORMAT_MPEG2Video) {
-							((VIDEOINFOHEADER2*)item.Format())->dwPictAspectRatioX = AspectRatio.cx;
-							((VIDEOINFOHEADER2*)item.Format())->dwPictAspectRatioY = AspectRatio.cy;
+						if ((item.formattype == FORMAT_VideoInfo2) || (item.formattype == FORMAT_MPEG2Video)) {
+							(reinterpret_cast<VIDEOINFOHEADER2*>(const_cast<void*>(static_cast<const void*>(item.Format()))))->dwPictAspectRatioX = AspectRatio.cx;
+							(reinterpret_cast<VIDEOINFOHEADER2*>(const_cast<void*>(static_cast<const void*>(item.Format()))))->dwPictAspectRatioY = AspectRatio.cy;
 						}
 					}
 
 					if (pTE->v.Projection.ProjectionPoseRoll.IsValid()) {
-						double rotation = 360.0 - (double)pTE->v.Projection.ProjectionPoseRoll;
+						double rotation{ static_cast<double>(360.0 - static_cast<double>(pTE->v.Projection.ProjectionPoseRoll)) };
 						if (rotation >= 360.0) {
 							rotation -= 360;
 						}
@@ -997,27 +997,27 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 						}
 					}
 
-					if (pTE->v.StereoMode && pTE->v.StereoMode < MATROSKA_VIDEO_STEREOMODE) {
+					if ((pTE->v.StereoMode) && (pTE->v.StereoMode < MATROSKA_VIDEO_STEREOMODE)) {
 						SetProperty(L"STEREOSCOPIC3DMODE", matroska_stereo_mode[pTE->v.StereoMode]);
 					}
 
 					if (pTE->v.Colour.IsValid()) {
 						m_ColorSpace = DNew(ColorSpace);
-						ZeroMemory(m_ColorSpace, sizeof(ColorSpace));
+						std::memset(m_ColorSpace, 0, sizeof(ColorSpace));
 
 						if (pTE->v.Colour.MatrixCoefficients != AVCOL_SPC_RESERVED) {
 							m_ColorSpace->MatrixCoefficients = pTE->v.Colour.MatrixCoefficients;
 						}
-						if (pTE->v.Colour.Primaries != AVCOL_PRI_RESERVED
-							&& pTE->v.Colour.Primaries != AVCOL_PRI_RESERVED0) {
+						if ((pTE->v.Colour.Primaries != AVCOL_PRI_RESERVED)
+							&& (pTE->v.Colour.Primaries != AVCOL_PRI_RESERVED0)) {
 							m_ColorSpace->Primaries = pTE->v.Colour.Primaries;
 						}
-						if (pTE->v.Colour.Range != AVCOL_RANGE_UNSPECIFIED
-							&& pTE->v.Colour.Range <= AVCOL_RANGE_JPEG) {
+						if ((pTE->v.Colour.Range != AVCOL_RANGE_UNSPECIFIED)
+							&& (pTE->v.Colour.Range <= AVCOL_RANGE_JPEG)) {
 							m_ColorSpace->Range = pTE->v.Colour.Range;
 						}
-						if (pTE->v.Colour.TransferCharacteristics != AVCOL_TRC_RESERVED
-							&& pTE->v.Colour.TransferCharacteristics != AVCOL_TRC_RESERVED0) {
+						if ((pTE->v.Colour.TransferCharacteristics != AVCOL_TRC_RESERVED)
+							&& (pTE->v.Colour.TransferCharacteristics != AVCOL_TRC_RESERVED0)) {
 							m_ColorSpace->TransferCharacteristics = pTE->v.Colour.TransferCharacteristics;
 						}
 
@@ -1035,10 +1035,10 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 							MATROSKA_COLOUR_CHROMASITINGVERT_NB
 						};
 
-						if (pTE->v.Colour.ChromaSitingHorz != MATROSKA_COLOUR_CHROMASITINGHORZ_UNDETERMINED
-							&& pTE->v.Colour.ChromaSitingVert != MATROSKA_COLOUR_CHROMASITINGVERT_UNDETERMINED
-							&& pTE->v.Colour.ChromaSitingHorz < MATROSKA_COLOUR_CHROMASITINGHORZ_NB
-							&& pTE->v.Colour.ChromaSitingVert < MATROSKA_COLOUR_CHROMASITINGVERT_NB) {
+						if ((pTE->v.Colour.ChromaSitingHorz != MATROSKA_COLOUR_CHROMASITINGHORZ_UNDETERMINED)
+							&& (pTE->v.Colour.ChromaSitingVert != MATROSKA_COLOUR_CHROMASITINGVERT_UNDETERMINED)
+							&& (pTE->v.Colour.ChromaSitingHorz < MATROSKA_COLOUR_CHROMASITINGHORZ_NB)
+							&& (pTE->v.Colour.ChromaSitingVert < MATROSKA_COLOUR_CHROMASITINGVERT_NB)) {
 							m_ColorSpace->ChromaLocation =
 								chroma_pos_to_enum((pTE->v.Colour.ChromaSitingHorz - 1) << 7,
 									(pTE->v.Colour.ChromaSitingVert - 1) << 7);
@@ -1046,19 +1046,19 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 					}
 
-					if (pTE->v.Colour.MaxCLL.IsValid() && pTE->v.Colour.MaxFALL.IsValid()) {
+					if ((pTE->v.Colour.MaxCLL.IsValid()) && (pTE->v.Colour.MaxFALL.IsValid())) {
 						m_HDRContentLightLevel = DNew(MediaSideDataHDRContentLightLevel);
-						ZeroMemory(m_HDRContentLightLevel, sizeof(MediaSideDataHDRContentLightLevel));
+						std::memset(m_HDRContentLightLevel, 0, sizeof(MediaSideDataHDRContentLightLevel));
 
 						m_HDRContentLightLevel->MaxCLL = pTE->v.Colour.MaxCLL;
 						m_HDRContentLightLevel->MaxFALL = pTE->v.Colour.MaxFALL;
 					}
 
 					if (pTE->v.Colour.MasteringMetadata.IsValid()) {
-						CMasteringMetadata& metadata = pTE->v.Colour.MasteringMetadata;
+						CMasteringMetadata& metadata{ pTE->v.Colour.MasteringMetadata };
 
 						m_MasterDataHDR = DNew(MediaSideDataHDR);
-						ZeroMemory(m_MasterDataHDR, sizeof(MediaSideDataHDR));
+						std::memset(m_MasterDataHDR, 0, sizeof(MediaSideDataHDR));
 
 						m_MasterDataHDR->display_primaries_x[0] = metadata.PrimaryGChromaticityX;
 						m_MasterDataHDR->display_primaries_y[0] = metadata.PrimaryGChromaticityY;
@@ -1073,17 +1073,17 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 						m_MasterDataHDR->min_display_mastering_luminance = metadata.LuminanceMin;
 					}
 
-					if (mt.subtype == MEDIASUBTYPE_VP90 && m_profile != -1 && m_pix_fmt != -1) {
+					if ((mt.subtype == MEDIASUBTYPE_VP90) && (m_profile != -1) && (m_pix_fmt != -1)) {
 						for (const auto& item : mts) {
-							BYTE* extra = nullptr;
+							BYTE* extra{ nullptr };
 							if (item.formattype == FORMAT_VideoInfo2) {
 								mt = item;
-								auto vih2 = (VIDEOINFOHEADER2*)mt.ReallocFormatBuffer(sizeof(VIDEOINFOHEADER2) + 16);
-								extra = (BYTE*)(vih2 + 1);
+								const auto vih2{ reinterpret_cast<VIDEOINFOHEADER2*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(sizeof(VIDEOINFOHEADER2) + 16)))) };
+								extra = reinterpret_cast<BYTE*>((vih2 + 1));
 							} else if (item.formattype == FORMAT_VideoInfo) {
 								mt = item;
-								auto vih = (VIDEOINFOHEADER*)mt.ReallocFormatBuffer(sizeof(VIDEOINFOHEADER) + 16);
-								extra = (BYTE*)(vih + 1);
+								const auto vih{ reinterpret_cast<VIDEOINFOHEADER*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(sizeof(VIDEOINFOHEADER) + 16)))) };
+								extra = reinterpret_cast<BYTE*>((vih + 1));
 							}
 
 							if (extra) {
@@ -1095,26 +1095,26 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 									VPX_SUBSAMPLING_440                      = 4, // not official value
 								};
 
-								auto get_vpx_chroma_subsampling = [](AVPixelFormat pixel_format,
+								auto get_vpx_chroma_subsampling { [](AVPixelFormat pixel_format,
 																	 AVChromaLocation chroma_location) {
 									int chroma_w, chroma_h;
 									if (av_pix_fmt_get_chroma_sub_sample(pixel_format, &chroma_w, &chroma_h) == 0) {
-										if (chroma_w == 1 && chroma_h == 1) {
+										if ((chroma_w == 1) && (chroma_h == 1)) {
 											return (chroma_location == AVCHROMA_LOC_LEFT)
 												? VPX_SUBSAMPLING_420_VERTICAL
 												: VPX_SUBSAMPLING_420_COLLOCATED_WITH_LUMA;
-										} else if (chroma_w == 0 && chroma_h == 1) {
+										} else if ((chroma_w == 0) && (chroma_h == 1)) {
 											return VPX_SUBSAMPLING_440;
-										} else if (chroma_w == 1 && chroma_h == 0) {
+										} else if ((chroma_w == 1) && (chroma_h == 0)) {
 											return VPX_SUBSAMPLING_422;
-										} else if (chroma_w == 0 && chroma_h == 0) {
+										} else if ((chroma_w == 0) && (chroma_h == 0)) {
 											return VPX_SUBSAMPLING_444;
 										}
 									}
 									return VPX_SUBSAMPLING_420_VERTICAL;
-								};
+								}};
 
-								memcpy(extra, "vpcC", 4);
+								std::memcpy(extra, "vpcC", 4);
 								// use code from LAV
 								AV_WB8(extra + 4, 1); // version
 								AV_WB24(extra + 5, 0); // flags
@@ -1122,14 +1122,14 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 								AV_WB8(extra + 9, 0);
 								if (m_ColorSpace) {
 									AV_WB8(extra + 10, m_bits << 4
-										| get_vpx_chroma_subsampling((AVPixelFormat)m_pix_fmt, (AVChromaLocation)m_ColorSpace->ChromaLocation) << 1
+										| get_vpx_chroma_subsampling(static_cast<AVPixelFormat>(m_pix_fmt), static_cast<AVChromaLocation>(m_ColorSpace->ChromaLocation)) << 1
 										| (m_ColorSpace->Range == AVCOL_RANGE_JPEG));
 									AV_WB8(extra + 11, m_ColorSpace->Primaries);
 									AV_WB8(extra + 12, m_ColorSpace->TransferCharacteristics);
 									AV_WB8(extra + 13, m_ColorSpace->MatrixCoefficients);
 								} else {
 									AV_WB8(extra + 10, m_bits << 4
-										| get_vpx_chroma_subsampling((AVPixelFormat)m_pix_fmt, AVCHROMA_LOC_UNSPECIFIED) << 1
+										| get_vpx_chroma_subsampling(static_cast<AVPixelFormat>(m_pix_fmt), AVCHROMA_LOC_UNSPECIFIED) << 1
 										| 0);
 									AV_WB8(extra + 11, AVCOL_PRI_UNSPECIFIED);
 									AV_WB8(extra + 12, AVCOL_TRC_UNSPECIFIED);
@@ -1146,32 +1146,32 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 			}
 			// Audio
 			else if (pTE->TrackType == TrackEntry::TypeAudio) {
-				nAudio++;
+				++nAudio;
 				outputDesc.Format(L"Audio %d", nAudio);
 
 				mt.majortype = MEDIATYPE_Audio;
 				mt.formattype = FORMAT_WaveFormatEx;
-				WAVEFORMATEX* wfe = (WAVEFORMATEX*)mt.AllocFormatBuffer(sizeof(WAVEFORMATEX));
-				memset(wfe, 0, mt.FormatLength());
-				wfe->nChannels = (WORD)pTE->a.Channels;
-				wfe->nSamplesPerSec = (DWORD)pTE->a.SamplingFrequency;
-				wfe->wBitsPerSample = (WORD)pTE->a.BitDepth;
-				wfe->nBlockAlign = (WORD)((wfe->nChannels * wfe->wBitsPerSample) / 8);
+				WAVEFORMATEX* wfe{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.AllocFormatBuffer(sizeof(WAVEFORMATEX))))) };
+				std::memset(wfe, 0, mt.FormatLength());
+				wfe->nChannels = static_cast<WORD>(pTE->a.Channels);
+				wfe->nSamplesPerSec = static_cast<DWORD>(pTE->a.SamplingFrequency);
+				wfe->wBitsPerSample = static_cast<WORD>(pTE->a.BitDepth);
+				wfe->nBlockAlign = static_cast<WORD>(((wfe->nChannels * wfe->wBitsPerSample) / 8));
 				wfe->nAvgBytesPerSec = wfe->nSamplesPerSec * wfe->nBlockAlign;
 				mt.SetSampleSize(256000);
 
 				if (CodecID == "A_MPEG/L3") {
 					mt.subtype = FOURCCMap(wfe->wFormatTag = WAVE_FORMAT_MPEGLAYER3);
 					mts.push_back(mt);
-				} else if (CodecID == "A_MPEG/L2" ||
-						   CodecID == "A_MPEG/L1") {
-					WORD layer = CodecID == "A_MPEG/L1" ? 1 : 2;
+				} else if ((CodecID == "A_MPEG/L2") ||
+						   (CodecID == "A_MPEG/L1")) {
+					const WORD layer{ static_cast<WORD>(CodecID == "A_MPEG/L1" ? 1 : 2) };
 
 					mt.subtype = FOURCCMap(wfe->wFormatTag = WAVE_FORMAT_MPEG);
 					if (layer == 2) {
 						mt.subtype = MEDIASUBTYPE_MPEG2_AUDIO;
 					}
-					MPEG1WAVEFORMAT* f = (MPEG1WAVEFORMAT*)mt.ReallocFormatBuffer(sizeof(MPEG1WAVEFORMAT));
+					MPEG1WAVEFORMAT* const f{ reinterpret_cast<MPEG1WAVEFORMAT*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(sizeof(MPEG1WAVEFORMAT))))) };
 					f->fwHeadMode		= 1 << wfe->nChannels;
 					f->fwHeadLayer		= 1 << (layer - 1);
 					f->dwHeadBitrate	= 0;
@@ -1188,7 +1188,7 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					std::vector<BYTE> pData;
 					if (ReadFirtsBlock(pData, pTE.get())) {
 						audioframe_t aframe;
-						const int size = ParseAC3Header(pData.data(), &aframe);
+						const int size{ static_cast<int>(ParseAC3Header(pData.data(), &aframe)) };
 						if (size && aframe.param1) {
 							wfe->nAvgBytesPerSec = aframe.param1 / 8;
 						}
@@ -1201,23 +1201,23 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					std::vector<BYTE> pData;
 					if (ReadFirtsBlock(pData, pTE.get())) {
 						audioframe_t aframe;
-						int size = ParseEAC3Header(pData.data(), &aframe, static_cast<int>(pData.size()));
-						if (!size || aframe.param1 == EAC3_FRAME_TYPE_DEPENDENT) {
+						int size{ static_cast<int>(ParseEAC3Header(pData.data(), &aframe, static_cast<int>(pData.size()))) };
+						if (!size || (aframe.param1 == EAC3_FRAME_TYPE_DEPENDENT)) {
 							size = ParseAC3Header(pData.data(), &aframe);
 						}
 						if (size) {
 							wfe->nChannels = aframe.channels;
 							wfe->nAvgBytesPerSec = size * aframe.samplerate / aframe.samples;
-							if (size + 8 <= (int)pData.size()) {
-								int size2 = ParseEAC3Header(pData.data() + size, &aframe, static_cast<int>(pData.size()) - size);
-								if (size2 && aframe.param1 == EAC3_FRAME_TYPE_DEPENDENT) {
+							if (size + 8 <= static_cast<int>(pData.size())) {
+								const int size2{ static_cast<int>(ParseEAC3Header(pData.data() + size, &aframe, static_cast<int>(pData.size()) - size)) };
+								if (size2 && (aframe.param1 == EAC3_FRAME_TYPE_DEPENDENT)) {
 									wfe->nChannels += aframe.channels - 2;
 									wfe->nAvgBytesPerSec = (size + size2) * aframe.samplerate / aframe.samples;
 								}
 							}
 						}
 						if (aframe.param2) {
-							wfe = (WAVEFORMATEX*)mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + 1);
+							wfe = reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + 1))));
 							wfe->cbSize = 1;
 							(reinterpret_cast<BYTE*>(wfe + 1))[0] = 1;
 						}
@@ -1227,7 +1227,7 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 				} else if (CodecID == "A_TRUEHD") {
 					mt.subtype = MEDIASUBTYPE_DOLBY_TRUEHD;
 
-					__int64 pos = m_pFile->GetPos();
+					const __int64 pos{ static_cast<__int64>(m_pFile->GetPos()) };
 
 					CMatroskaNode Root(m_pFile.get());
 					m_pSegment = Root.Child(MATROSKA_ID_SEGMENT);
@@ -1240,14 +1240,14 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 						m_pBlock = m_pCluster->GetFirstBlock();
 					}
 
-					BOOL bIsParse = FALSE;
+					BOOL bIsParse{ static_cast<BOOL>(FALSE) };
 					do {
 						CBlockGroupNode bgn;
 
 						if (m_pBlock->m_id == MATROSKA_ID_BLOCKGROUP) {
 							bgn.Parse(m_pBlock.get(), true);
 						} else if (m_pBlock->m_id == MATROSKA_ID_SIMPLEBLOCK) {
-							std::unique_ptr<BlockGroup> bg(DNew BlockGroup());
+							std::unique_ptr<BlockGroup> bg{DNew BlockGroup()};
 							bg->Block.Parse(m_pBlock.get(), true);
 							bgn.emplace_back(std::move(bg));
 						}
@@ -1258,14 +1258,14 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 							}
 
 							if (!bg->Block.BlockData.empty()) {
-								const auto& pb = bg->Block.BlockData.front();
+								const auto& pb{ bg->Block.BlockData.front() };
 								pTE->Expand(*pb, ContentEncoding::AllFrameContents);
 
 								if (pb->size() >= 22) {
 									audioframe_t aframe;
 									if (ParseMLPHeader(pb->data(), &aframe)) {
 										if (aframe.param3) {
-											wfe = (WAVEFORMATEX*)mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + 1);
+											wfe = reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + 1))));
 											wfe->cbSize = 1;
 											(reinterpret_cast<BYTE*>(wfe + 1))[0] = 1;
 										}
@@ -1275,7 +1275,7 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 								}
 							}
 						}
-					} while (m_pBlock->NextBlock() && !CheckRequest(nullptr) && !bIsParse);
+					} while ((m_pBlock->NextBlock()) && !CheckRequest(nullptr) && !bIsParse);
 
 					m_pBlock.reset();
 					m_pCluster.reset();
@@ -1289,9 +1289,9 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 				} else if (CodecID == "A_DTS") {
 					mt.subtype = FOURCCMap(wfe->wFormatTag = WAVE_FORMAT_DTS2);
 
-					BYTE profile = 0;
+					BYTE profile{ 0U };
 
-					__int64 pos = m_pFile->GetPos();
+					const __int64 pos{ static_cast<__int64>(m_pFile->GetPos()) };
 
 					CMatroskaNode Root(m_pFile.get());
 					m_pSegment = Root.Child(MATROSKA_ID_SEGMENT);
@@ -1304,14 +1304,14 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 						m_pBlock = m_pCluster->GetFirstBlock();
 					}
 
-					BOOL bIsParse = FALSE;
+					BOOL bIsParse{ static_cast<BOOL>(FALSE) };
 					do {
 						CBlockGroupNode bgn;
 
 						if (m_pBlock->m_id == MATROSKA_ID_BLOCKGROUP) {
 							bgn.Parse(m_pBlock.get(), true);
 						} else if (m_pBlock->m_id == MATROSKA_ID_SIMPLEBLOCK) {
-							std::unique_ptr<BlockGroup> bg(DNew BlockGroup());
+							std::unique_ptr<BlockGroup> bg{DNew BlockGroup()};
 							bg->Block.Parse(m_pBlock.get(), true);
 							bgn.emplace_back(std::move(bg));
 						}
@@ -1322,13 +1322,13 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 							}
 
 							if (!bg->Block.BlockData.empty()) {
-								const auto& pb = bg->Block.BlockData.front();
+								const auto& pb{ bg->Block.BlockData.front() };
 								pTE->Expand(*pb, ContentEncoding::AllFrameContents);
 
-								BYTE* start	= pb->data();
-								BYTE* end	= start + pb->size();
+								BYTE* const start{ pb->data() };
+								BYTE* const end{ start + pb->size() };
 								audioframe_t aframe;
-								int size = ParseDTSHeader(start, &aframe);
+								const int size{ static_cast<int>(ParseDTSHeader(start, &aframe)) };
 								if (size) {
 									if (aframe.samples) {
 										wfe->nAvgBytesPerSec = size * aframe.samplerate / aframe.samples;
@@ -1343,14 +1343,14 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 												wfe->wBitsPerSample = aframe.param1;
 											}
 											wfe->nBlockAlign = wfe->nChannels * wfe->wBitsPerSample / 8;
-											if (aframe.param2 == DCA_PROFILE_HD_HRA || aframe.param2 == DCA_PROFILE_HD_HRA_X || aframe.param2 == DCA_PROFILE_HD_HRA_X_IMAX) {
+											if ((aframe.param2 == DCA_PROFILE_HD_HRA) || (aframe.param2 == DCA_PROFILE_HD_HRA_X) || (aframe.param2 == DCA_PROFILE_HD_HRA_X_IMAX)) {
 												wfe->nAvgBytesPerSec += CalcBitrate(aframe) / 8;
 											} else {
 												wfe->nAvgBytesPerSec = 0;
 											}
 										}
 									}
-								} else if (ParseDTSHDHeader(start, end - start, &aframe) && aframe.param2 == DCA_PROFILE_EXPRESS) {
+								} else if (ParseDTSHDHeader(start, end - start, &aframe) && (aframe.param2 == DCA_PROFILE_EXPRESS)) {
 									profile = aframe.param2;
 
 									wfe->nSamplesPerSec = aframe.samplerate;
@@ -1364,7 +1364,7 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 							bIsParse = TRUE;
 							break;
 						}
-					} while (m_pBlock->NextBlock() && !CheckRequest(nullptr) && !bIsParse);
+					} while ((m_pBlock->NextBlock()) && !CheckRequest(nullptr) && !bIsParse);
 
 					m_pBlock.reset();
 					m_pCluster.reset();
@@ -1372,35 +1372,35 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					m_pFile->Seek(pos);
 
 					if (profile) {
-						wfe = (WAVEFORMATEX*)mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + 1);
+						wfe = reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + 1))));
 						wfe->cbSize = 1;
-						((BYTE *)(wfe + 1))[0] = profile;
+						(reinterpret_cast<BYTE *>(const_cast<void*>(static_cast<const void*>((wfe + 1)))))[0] = profile;
 					}
 
 					mts.push_back(mt);
 				} else if (CodecID == "A_TTA1") {
 					mt.subtype = FOURCCMap(wfe->wFormatTag = WAVE_FORMAT_TTA1);
 					wfe->cbSize = 30;
-					wfe = (WAVEFORMATEX*)mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + 30);
-					BYTE *p = (BYTE *)(wfe + 1);
-					memcpy(p, (const unsigned char *)"TTA1\x01\x00", 6);
-					memcpy(p + 6,  &wfe->nChannels, 2);
-					memcpy(p + 8,  &wfe->wBitsPerSample, 2);
-					memcpy(p + 10, &wfe->nSamplesPerSec, 4);
-					memset(p + 14, 0, 30 - 14);
+					wfe = reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + 30))));
+					BYTE *p = reinterpret_cast<BYTE *>(const_cast<void*>(static_cast<const void*>((wfe + 1))));
+					std::memcpy(p, reinterpret_cast<const unsigned char *>("TTA1\x01\x00"), 6);
+					std::memcpy(p + 6,  &wfe->nChannels, 2);
+					std::memcpy(p + 8,  &wfe->wBitsPerSample, 2);
+					std::memcpy(p + 10, &wfe->nSamplesPerSec, 4);
+					std::memset(p + 14, 0, 30 - 14);
 					mts.push_back(mt);
 				} else if (CodecID == "A_AAC") {
 					mt.subtype = FOURCCMap(wfe->wFormatTag = WAVE_FORMAT_RAW_AAC1);
-					wfe->cbSize = (WORD)pTE->CodecPrivate.size();
-					wfe = (WAVEFORMATEX*)mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + pTE->CodecPrivate.size());
-					memcpy(wfe + 1, pTE->CodecPrivate.data(), pTE->CodecPrivate.size());
+					wfe->cbSize = static_cast<WORD>(pTE->CodecPrivate.size());
+					wfe = reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + pTE->CodecPrivate.size()))));
+					std::memcpy(wfe + 1, pTE->CodecPrivate.data(), pTE->CodecPrivate.size());
 
 					if (!pTE->CodecPrivate.empty()) {
 						CMP4AudioDecoderConfig MP4AudioDecoderConfig;
 						if (MP4AudioDecoderConfig.Parse(pTE->CodecPrivate.data(), pTE->CodecPrivate.size())) {
 							if (MP4AudioDecoderConfig.m_ChannelCount > wfe->nChannels) {
 								wfe->nChannels = MP4AudioDecoderConfig.m_ChannelCount;
-								wfe->nBlockAlign = (WORD)((wfe->nChannels * wfe->wBitsPerSample) / 8);
+								wfe->nBlockAlign = static_cast<WORD>(((wfe->nChannels * wfe->wBitsPerSample) / 8));
 							}
 							if (MP4AudioDecoderConfig.m_SamplingFrequency > wfe->nSamplesPerSec) {
 								wfe->nSamplesPerSec = MP4AudioDecoderConfig.m_SamplingFrequency;
@@ -1412,7 +1412,7 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					mts.push_back(mt);
 				} else if (StartsWith(CodecID, "A_AAC/")) {
 					mt.subtype = FOURCCMap(wfe->wFormatTag = WAVE_FORMAT_RAW_AAC1);
-					wfe = (WAVEFORMATEX*)mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + 5);
+					wfe = reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + 5))));
 					wfe->cbSize = 2;
 
 					int profile;
@@ -1430,7 +1430,7 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 						continue;
 					}
 
-					WORD cbSize = MakeAACInitData((BYTE*)(wfe + 1), profile, wfe->nSamplesPerSec, (int)pTE->a.Channels);
+					const WORD cbSize{ static_cast<WORD>(MakeAACInitData(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>((wfe + 1)))), profile, wfe->nSamplesPerSec, static_cast<int>(pTE->a.Channels))) };
 					mts.push_back(mt);
 
 					if (profile < 0) {
@@ -1442,15 +1442,15 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					}
 				} else if (CodecID == "A_WAVPACK4") {
 					mt.subtype = FOURCCMap(wfe->wFormatTag = WAVE_FORMAT_WAVPACK_AUDIO);
-					wfe->cbSize = (WORD)pTE->CodecPrivate.size();
-					wfe = (WAVEFORMATEX*)mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + pTE->CodecPrivate.size());
-					memcpy(wfe + 1, pTE->CodecPrivate.data(), pTE->CodecPrivate.size());
+					wfe->cbSize = static_cast<WORD>(pTE->CodecPrivate.size());
+					wfe = reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + pTE->CodecPrivate.size()))));
+					std::memcpy(wfe + 1, pTE->CodecPrivate.data(), pTE->CodecPrivate.size());
 					mts.push_back(mt);
 				} else if (CodecID == "A_FLAC") {
 					wfe->wFormatTag = WAVE_FORMAT_FLAC;
-					wfe->cbSize = (WORD)pTE->CodecPrivate.size();
-					wfe = (WAVEFORMATEX*)mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + pTE->CodecPrivate.size());
-					memcpy(wfe + 1, pTE->CodecPrivate.data(), pTE->CodecPrivate.size());
+					wfe->cbSize = static_cast<WORD>(pTE->CodecPrivate.size());
+					wfe = reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + pTE->CodecPrivate.size()))));
+					std::memcpy(wfe + 1, pTE->CodecPrivate.data(), pTE->CodecPrivate.size());
 
 					mt.subtype = MEDIASUBTYPE_FLAC_FRAMED;
 					mts.push_back(mt);
@@ -1459,19 +1459,19 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 				} else if (CodecID == "A_PCM/INT/LIT") {
 					mt.subtype = MEDIASUBTYPE_PCM;
 					mt.SetSampleSize(wfe->nBlockAlign);
-					if (pTE->a.Channels <= 2 && pTE->a.BitDepth <= 16) {
+					if ((pTE->a.Channels <= 2) && (pTE->a.BitDepth <= 16)) {
 						wfe->wFormatTag = WAVE_FORMAT_PCM;
 					} else {
-						WAVEFORMATEXTENSIBLE* wfex = (WAVEFORMATEXTENSIBLE*)mt.ReallocFormatBuffer(sizeof(WAVEFORMATEXTENSIBLE));
+						WAVEFORMATEXTENSIBLE* const wfex{ reinterpret_cast<WAVEFORMATEXTENSIBLE*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(sizeof(WAVEFORMATEXTENSIBLE))))) };
 						if (pTE->a.BitDepth & 7) {
-							wfex->Format.wBitsPerSample = (WORD)(pTE->a.BitDepth + 7) & 0xFFF8;
+							wfex->Format.wBitsPerSample = static_cast<WORD>((pTE->a.BitDepth + 7))& 0xFFF8;
 							wfex->Format.nBlockAlign = wfex->Format.nChannels * wfex->Format.wBitsPerSample / 8;
 							wfex->Format.nAvgBytesPerSec = wfex->Format.nSamplesPerSec * wfex->Format.nBlockAlign;
 							mt.SetSampleSize(wfex->Format.nBlockAlign);
 						}
 						wfex->Format.wFormatTag = WAVE_FORMAT_EXTENSIBLE;
 						wfex->Format.cbSize = 22;
-						wfex->Samples.wValidBitsPerSample = (WORD)pTE->a.BitDepth;
+						wfex->Samples.wValidBitsPerSample = static_cast<WORD>(pTE->a.BitDepth);
 						wfex->dwChannelMask = GetDefChannelMask(wfex->Format.nChannels);
 						wfex->SubFormat = MEDIASUBTYPE_PCM;
 					}
@@ -1493,76 +1493,76 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					if (pTE->a.Channels <= 2) {
 						wfe->wFormatTag = WAVE_FORMAT_IEEE_FLOAT;
 					} else {
-						WAVEFORMATEXTENSIBLE* wfex = (WAVEFORMATEXTENSIBLE*)mt.ReallocFormatBuffer(sizeof(WAVEFORMATEXTENSIBLE));
+						WAVEFORMATEXTENSIBLE* const wfex{ reinterpret_cast<WAVEFORMATEXTENSIBLE*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(sizeof(WAVEFORMATEXTENSIBLE))))) };
 						wfex->Format.wFormatTag = WAVE_FORMAT_EXTENSIBLE;
 						wfex->Format.cbSize = 22;
-						wfex->Samples.wValidBitsPerSample = (WORD)pTE->a.BitDepth;
+						wfex->Samples.wValidBitsPerSample = static_cast<WORD>(pTE->a.BitDepth);
 						wfex->dwChannelMask = GetDefChannelMask(wfex->Format.nChannels);
 						wfex->SubFormat = MEDIASUBTYPE_IEEE_FLOAT;
 					}
 					mts.push_back(mt);
 				} else if (CodecID == "A_MS/ACM") {
-					wfe = (WAVEFORMATEX*)mt.AllocFormatBuffer(pTE->CodecPrivate.size());
-					memcpy(wfe, (WAVEFORMATEX*)pTE->CodecPrivate.data(), pTE->CodecPrivate.size());
-					if (wfe->wFormatTag == WAVE_FORMAT_EXTENSIBLE && wfe->cbSize >= 22) {
-						mt.subtype = ((WAVEFORMATEXTENSIBLE*)wfe)->SubFormat;
+					wfe = reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.AllocFormatBuffer(pTE->CodecPrivate.size()))));
+					std::memcpy(wfe, reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(pTE->CodecPrivate.data()))), pTE->CodecPrivate.size());
+					if ((wfe->wFormatTag == WAVE_FORMAT_EXTENSIBLE) && (wfe->cbSize >= 22)) {
+						mt.subtype = (reinterpret_cast<WAVEFORMATEXTENSIBLE*>(const_cast<void*>(static_cast<const void*>(wfe))))->SubFormat;
 					} else {
 						mt.subtype = FOURCCMap(wfe->wFormatTag);
 					}
 					mts.push_back(mt);
 				} else if (CodecID == "A_VORBIS") {
 					CreateVorbisMediaType(mt, mts,
-										  (DWORD)pTE->a.Channels,
-										  (DWORD)pTE->a.SamplingFrequency,
-										  DWORD(pTE->a.BitDepth),
+										  static_cast<DWORD>(pTE->a.Channels),
+										  static_cast<DWORD>(pTE->a.SamplingFrequency),
+										  static_cast<DWORD>(pTE->a.BitDepth),
 										  pTE->CodecPrivate.data(), pTE->CodecPrivate.size());
-				} else if (StartsWith(CodecID, "A_REAL/") && CodecID.GetLength() >= 11) {
-					mt.subtype = FOURCCMap((DWORD)CodecID[7]|((DWORD)CodecID[8]<<8)|((DWORD)CodecID[9]<<16)|((DWORD)CodecID[10]<<24));
+				} else if (StartsWith(CodecID, "A_REAL/") && (CodecID.GetLength() >= 11)) {
+					mt.subtype = FOURCCMap(static_cast<DWORD>(CodecID[7])|(static_cast<DWORD>(CodecID[8])<<8)|(static_cast<DWORD>(CodecID[9])<<16)|(static_cast<DWORD>(CodecID[10])<<24));
 					mt.bTemporalCompression = TRUE;
-					wfe->cbSize = (WORD)pTE->CodecPrivate.size();
-					wfe = (WAVEFORMATEX*)mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + pTE->CodecPrivate.size());
-					memcpy(wfe + 1, pTE->CodecPrivate.data(), pTE->CodecPrivate.size());
+					wfe->cbSize = static_cast<WORD>(pTE->CodecPrivate.size());
+					wfe = reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + pTE->CodecPrivate.size()))));
+					std::memcpy(wfe + 1, pTE->CodecPrivate.data(), pTE->CodecPrivate.size());
 					wfe->cbSize = 0; // IMPORTANT: this is screwed, but cbSize has to be 0 and the extra data from codec priv must be after WAVEFORMATEX
 					mts.push_back(mt);
-				} else if (CodecID == "A_QUICKTIME" && pTE->CodecPrivate.size() >= 8) {
-					DWORD type = GETU32(pTE->CodecPrivate.data() + 4);
+				} else if ((CodecID == "A_QUICKTIME") && (pTE->CodecPrivate.size() >= 8U)) {
+					const DWORD type{ static_cast<DWORD>(GETU32(pTE->CodecPrivate.data() + 4)) };
 					// 'QDM2', 'QDMC', 'ima4'
 					mt.subtype = FOURCCMap(type);
-					wfe->cbSize = (WORD)pTE->CodecPrivate.size();
-					wfe = (WAVEFORMATEX*)mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + pTE->CodecPrivate.size());
-					memcpy(wfe + 1, pTE->CodecPrivate.data(), pTE->CodecPrivate.size());
+					wfe->cbSize = static_cast<WORD>(pTE->CodecPrivate.size());
+					wfe = reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + pTE->CodecPrivate.size()))));
+					std::memcpy(wfe + 1, pTE->CodecPrivate.data(), pTE->CodecPrivate.size());
 					mts.push_back(mt);
 				} else if (CodecID == "A_QUICKTIME/QDM2") {
 					mt.subtype = MEDIASUBTYPE_QDM2;
-					wfe->cbSize = (WORD)pTE->CodecPrivate.size();
-					wfe = (WAVEFORMATEX*)mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + pTE->CodecPrivate.size());
-					memcpy(wfe + 1, pTE->CodecPrivate.data(), pTE->CodecPrivate.size());
+					wfe->cbSize = static_cast<WORD>(pTE->CodecPrivate.size());
+					wfe = reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + pTE->CodecPrivate.size()))));
+					std::memcpy(wfe + 1, pTE->CodecPrivate.data(), pTE->CodecPrivate.size());
 					mts.push_back(mt);
 				} else if (StartsWith(CodecID, "A_OPUS")) {
 					wfe->wFormatTag = WAVE_FORMAT_OPUS;
 					mt.subtype = MEDIASUBTYPE_OPUS;
-					wfe->cbSize = (WORD)pTE->CodecPrivate.size();
-					wfe = (WAVEFORMATEX*)mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + pTE->CodecPrivate.size());
-					memcpy(wfe + 1, pTE->CodecPrivate.data(), pTE->CodecPrivate.size());
+					wfe->cbSize = static_cast<WORD>(pTE->CodecPrivate.size());
+					wfe = reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + pTE->CodecPrivate.size()))));
+					std::memcpy(wfe + 1, pTE->CodecPrivate.data(), pTE->CodecPrivate.size());
 					mts.push_back(mt);
 				} else if (CodecID == "A_ALAC") {
 					wfe->wFormatTag = WAVE_FORMAT_ALAC;
 					mt.subtype = MEDIASUBTYPE_ALAC;
-					WORD cbSize = (WORD)pTE->CodecPrivate.size() + 12;
+					WORD cbSize{ static_cast<WORD>(static_cast<WORD>(pTE->CodecPrivate.size()) + 12) };
 					wfe->cbSize = cbSize;
-					wfe = (WAVEFORMATEX*)mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + cbSize);
-					BYTE *p = (BYTE *)(wfe + 1);
+					wfe = reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + cbSize))));
+					BYTE *p = reinterpret_cast<BYTE *>(const_cast<void*>(static_cast<const void*>((wfe + 1))));
 
-					memset(p, 0, cbSize);
-					memcpy(p + 3, &cbSize, 1);
-					memcpy(p + 4, (const unsigned char *)"alac", 4);
-					memcpy(p + 12, pTE->CodecPrivate.data(), pTE->CodecPrivate.size());
+					std::memset(p, 0, cbSize);
+					std::memcpy(p + 3, &cbSize, 1);
+					std::memcpy(p + 4, reinterpret_cast<const unsigned char *>("alac"), 4);
+					std::memcpy(p + 12, pTE->CodecPrivate.data(), pTE->CodecPrivate.size());
 					mts.push_back(mt);
 				}
 			}
 			// Subtitle
 			else if (pTE->TrackType == TrackEntry::TypeSubtitle) {
-				nSubtitle++;
+				++nSubtitle;
 				outputDesc.Format(L"Subtitle %d", nSubtitle);
 
 				mt.SetSampleSize(1);
@@ -1580,11 +1580,11 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 					mt.majortype = MEDIATYPE_Subtitle;
 					mt.formattype = FORMAT_SubtitleInfo;
-					SUBTITLEINFO* psi = (SUBTITLEINFO*)mt.AllocFormatBuffer(sizeof(SUBTITLEINFO) + pTE->CodecPrivate.size());
-					memset(psi, 0, mt.FormatLength());
-					strncpy_s(psi->IsoLang, pTE->Language, std::size(psi->IsoLang) - 1);
-					CString subtitle_Name = pTE->Name;
-					if (pTE->FlagForced && pTE->FlagDefault) {
+					SUBTITLEINFO* const psi{ reinterpret_cast<SUBTITLEINFO*>(const_cast<void*>(static_cast<const void*>(mt.AllocFormatBuffer(sizeof(SUBTITLEINFO) + pTE->CodecPrivate.size())))) };
+					std::memset(psi, 0, mt.FormatLength());
+					::strncpy_s(psi->IsoLang, pTE->Language, std::size(psi->IsoLang) - 1);
+					CString subtitle_Name{ pTE->Name };
+					if ((pTE->FlagForced) && (pTE->FlagDefault)) {
 						subtitle_Name += L" [Default, Forced]";
 					} else if (pTE->FlagForced) {
 						subtitle_Name += L" [Forced]";
@@ -1593,15 +1593,15 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					}
 					subtitle_Name = subtitle_Name.Trim();
 
-					wcsncpy_s(psi->TrackName, subtitle_Name, std::size(psi->TrackName) - 1);
-					memcpy(mt.pbFormat + (psi->dwOffset = sizeof(SUBTITLEINFO)), pTE->CodecPrivate.data(), pTE->CodecPrivate.size());
+					::wcsncpy_s(psi->TrackName, subtitle_Name, std::size(psi->TrackName) - 1);
+					std::memcpy(mt.pbFormat + (psi->dwOffset = sizeof(SUBTITLEINFO)), pTE->CodecPrivate.data(), pTE->CodecPrivate.size());
 
 					mt.subtype =
 						CodecID == "S_TEXT/UTF8" ? MEDIASUBTYPE_UTF8 :
-						CodecID == "S_TEXT/SSA" || CodecID == "S_SSA" ? MEDIASUBTYPE_SSA :
-						CodecID == "S_TEXT/ASS" || CodecID == "S_ASS" ? MEDIASUBTYPE_ASS :
-						CodecID == "S_TEXT/USF" || CodecID == "S_USF" ? MEDIASUBTYPE_USF :
-						CodecID == "D_WEBVTT/SUBTITLES" || CodecID == "S_TEXT/WEBVTT" ? MEDIASUBTYPE_WEBVTT :
+						(CodecID == "S_TEXT/SSA") || (CodecID == "S_SSA") ? MEDIASUBTYPE_SSA :
+						(CodecID == "S_TEXT/ASS") || (CodecID == "S_ASS") ? MEDIASUBTYPE_ASS :
+						(CodecID == "S_TEXT/USF") || (CodecID == "S_USF") ? MEDIASUBTYPE_USF :
+						(CodecID == "D_WEBVTT/SUBTITLES") || (CodecID == "S_TEXT/WEBVTT") ? MEDIASUBTYPE_WEBVTT :
 						CodecID == "S_HDMV/PGS" ? MEDIASUBTYPE_HDMVSUB :
 						CodecID == "S_DVBSUB" ? MEDIASUBTYPE_DVB_SUBTITLES :
 						CodecID == "S_VOBSUB" ? MEDIASUBTYPE_VOBSUB :
@@ -1612,7 +1612,7 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 						mts.push_back(mt);
 						isSub = true;
 
-						if (mt.subtype == MEDIASUBTYPE_HDMVSUB || mt.subtype == MEDIASUBTYPE_DVB_SUBTITLES) {
+						if ((mt.subtype == MEDIASUBTYPE_HDMVSUB) || (mt.subtype == MEDIASUBTYPE_DVB_SUBTITLES)) {
 							m_hasHdmvDvbSubPin = true;
 						}
 					}
@@ -1620,11 +1620,11 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 			}
 			// Unknown
 			else {
-				outputDesc.Format(L"Output %I64u", (UINT64)pTE->TrackNumber);
+				outputDesc.Format(L"Output %I64u", static_cast<UINT64>(pTE->TrackNumber));
 			}
 
 			if (mts.empty()) {
-				DLog(L"CMatroskaSplitterFilter::CreateOutputs() : Unsupported TrackType '%hs' (%I64u)", CodecID, (UINT64)pTE->TrackType);
+				DLog(L"CMatroskaSplitterFilter::CreateOutputs() : Unsupported TrackType '%hs' (%I64u)", CodecID, static_cast<UINT64>(pTE->TrackType));
 				continue;
 			}
 
@@ -1632,13 +1632,13 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 			if (pTE->Language.GetLength()) {
 				if (pTE->Language != "und") {
 					pinName = ISO6392ToLanguage(pTE->Language).Trim();
-					CStringW lng(pTE->Language);
+					const CStringW lng{pTE->Language};
 					if (lng.CompareNoCase(pinName.Left(lng.GetLength())) != 0) {
 						pinName.AppendFormat(L" (%s)", lng);
 					}
 				}
 			}
-			else if (pTE->TrackType == TrackEntry::TypeAudio || pTE->TrackType == TrackEntry::TypeSubtitle) {
+			else if ((pTE->TrackType == TrackEntry::TypeAudio) || (pTE->TrackType == TrackEntry::TypeSubtitle)) {
 				pinName = L"Unknown";
 			}
 
@@ -1657,7 +1657,7 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 				pinName.AppendFormat(L" (%s)", outputDesc);
 			}
 
-			if (pTE->FlagForced && pTE->FlagDefault) {
+			if ((pTE->FlagForced) && (pTE->FlagDefault)) {
 				pinName += L" [Default, Forced]";
 			} else if (pTE->FlagForced) {
 				pinName += L" [Forced]";
@@ -1667,11 +1667,11 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 			HRESULT hr;
 
-			CMatroskaSplitterOutputPin* pPinOut = DNew CMatroskaSplitterOutputPin(mts, pinName, this, this, &hr);
+			CMatroskaSplitterOutputPin* const pPinOut{ DNew CMatroskaSplitterOutputPin(mts, pinName, this, this, &hr) };
 			if (!pTE->Name.IsEmpty()) {
 				pPinOut->SetProperty(L"NAME", pTE->Name);
 			}
-			if (pTE->Language.GetLength() == 3 && pTE->Language != "und") {
+			if ((pTE->Language.GetLength() == 3) && (pTE->Language != "und")) {
 				pPinOut->SetProperty(L"LANG", CString(pTE->Language));
 			}
 
@@ -1689,7 +1689,7 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 		}
 	}
 
-	m_bHasVideo = (VideoTrackPins.size() > 0);
+	m_bHasVideo = (VideoTrackPins.size() > 0U);
 
 	std::list<std::pair<CMatroskaSplitterOutputPin*, TrackEntry*>> TrackPins;
 	TrackPins.splice(TrackPins.end(), VideoTrackPins);
@@ -1698,9 +1698,9 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 	for (auto& [pPO, pTE]: TrackPins) {
 		if (pTE != nullptr) {
-			std::unique_ptr<CBaseSplitterOutputPin> pPinOut(pPO);
-			AddOutputPin((DWORD)pTE->TrackNumber, pPinOut);
-			m_pTrackEntryMap[(DWORD)pTE->TrackNumber] = pTE;
+			std::unique_ptr<CBaseSplitterOutputPin> pPinOut{pPO};
+			AddOutputPin(static_cast<DWORD>(pTE->TrackNumber), pPinOut);
+			m_pTrackEntryMap[static_cast<DWORD>(pTE->TrackNumber)] = pTE;
 			m_pOrderedTrackArray.push_back(pTE);
 
 			if (pTE->TrackType == TrackType::TypeSubtitle) {
@@ -1709,28 +1709,28 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 		}
 	}
 
-	Info& info = m_pFile->m_segment.SegmentInfo;
-	m_rtDuration = (REFERENCE_TIME)(info.Duration * info.TimeCodeScale / 100);
+	Info& info{ m_pFile->m_segment.SegmentInfo };
+	m_rtDuration = static_cast<REFERENCE_TIME>((info.Duration * info.TimeCodeScale / 100));
 
-	if ((m_bCalcDuration || !m_rtDuration) && m_bHasVideo && !m_pFile->m_segment.Cues.empty()) {
+	if ((m_bCalcDuration || !m_rtDuration) && m_bHasVideo && (!m_pFile->m_segment.Cues.empty())) {
 		// calculate duration from video track;
 		m_pSegment = Root.Child(MATROSKA_ID_SEGMENT);
 		m_pCluster = m_pSegment->Child(MATROSKA_ID_CLUSTER);
 		m_pBlock.reset();
 
-		Segment& s = m_pFile->m_segment;
-		UINT64 TrackNumber = s.GetMasterTrack();
+		Segment& s{ m_pFile->m_segment };
+		const UINT64 TrackNumber{ static_cast<UINT64>(s.GetMasterTrack()) };
 
-		REFERENCE_TIME rtDur = INVALID_TIME;
+		REFERENCE_TIME rtDur{ INVALID_TIME };
 
-		for (auto it = s.Cues.crbegin(); it != s.Cues.crend() && rtDur == INVALID_TIME; ++it) {
-			const auto& pCue = *it;
+		for (auto it{ s.Cues.crbegin() }; (it != s.Cues.crend()) && (rtDur == INVALID_TIME); ++it) {
+			const auto& pCue{ *it };
 
-			for (auto it2 = pCue->CuePoints.crbegin(); it2 != pCue->CuePoints.crend() && rtDur == INVALID_TIME; ++it2) {
-				const auto& pCuePoint = *it2;
+			for (auto it2{ pCue->CuePoints.crbegin() }; (it2 != pCue->CuePoints.crend()) && (rtDur == INVALID_TIME); ++it2) {
+				const auto& pCuePoint{ *it2 };
 
-				for (auto it3 = pCuePoint->CueTrackPositions.crbegin(); it3 != pCuePoint->CueTrackPositions.crend() && rtDur == INVALID_TIME; ++it3) {
-					const auto& pCueTrackPositions = *it3;
+				for (auto it3{ pCuePoint->CueTrackPositions.crbegin() }; (it3 != pCuePoint->CueTrackPositions.crend()) && (rtDur == INVALID_TIME); ++it3) {
+					const auto& pCueTrackPositions{ *it3 };
 
 					if (TrackNumber != pCueTrackPositions->CueTrack) {
 						continue;
@@ -1745,7 +1745,7 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 						Cluster c;
 						c.ParseTimeCode(m_pCluster.get());
 
-						std::unique_ptr<CMatroskaNode> pBlock = m_pCluster->GetFirstBlock();
+						const std::unique_ptr<CMatroskaNode> pBlock{ m_pCluster->GetFirstBlock() };
 						if (pBlock) {
 							do {
 								CBlockGroupNode bgn;
@@ -1753,27 +1753,27 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 								if (pBlock->m_id == MATROSKA_ID_BLOCKGROUP) {
 									bgn.Parse(pBlock.get(), false);
 								} else if (pBlock->m_id == MATROSKA_ID_SIMPLEBLOCK) {
-									std::unique_ptr<BlockGroup> bg(DNew BlockGroup());
+									std::unique_ptr<BlockGroup> bg{DNew BlockGroup()};
 									bg->Block.Parse(pBlock.get(), false);
 									bgn.emplace_back(std::move(bg));
 								}
 
 								for (const auto& bg : bgn) {
 									if (bg->Block.TrackNumber == pCueTrackPositions->CueTrack) {
-										auto it = m_pTrackEntryMap.find(TrackNumber);
-										if (it == m_pTrackEntryMap.end() || !(*it).second) {
+										const auto it{ m_pTrackEntryMap.find(TrackNumber) };
+										if ((it == m_pTrackEntryMap.end()) || !(*it).second) {
 											continue;
 										}
-										TrackEntry* pTE = (*it).second;
+										TrackEntry* const pTE{ (*it).second };
 
-										REFERENCE_TIME duration = 1;
+										REFERENCE_TIME duration{ 1 };
 										if (bg->BlockDuration.IsValid()) {
 											duration = s.GetRefTime(bg->BlockDuration);
 										} else if (pTE->DefaultDuration) {
 											duration = (pTE->DefaultDuration / 100) * bg->Block.BlockData.size();
 										}
 
-										REFERENCE_TIME rt = s.GetRefTime((INT64)c.TimeCode + bg->Block.TimeCode) + duration;
+										const REFERENCE_TIME rt{ s.GetRefTime(static_cast<INT64>(c.TimeCode) + bg->Block.TimeCode) + duration };
 										rtDur = std::max(rtDur, rt);
 									}
 								}
@@ -1802,19 +1802,19 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 	for (const auto& pA : m_pFile->m_segment.Attachments) {
 		for (const auto& pF : pA->AttachedFiles) {
 			std::vector<BYTE> pData;
-			pData.resize((size_t)pF->FileDataLen);
+			pData.resize(static_cast<std::size_t>(pF->FileDataLen));
 			m_pFile->Seek(pF->FileDataPos);
 			if (SUCCEEDED(m_pFile->ByteRead(pData.data(), pData.size()))) {
-				ResAppend(pF->FileName, pF->FileDescription, CString(pF->FileMimeType), pData.data(), (DWORD)pData.size());
+				ResAppend(pF->FileName, pF->FileDescription, CString(pF->FileMimeType), pData.data(), static_cast<DWORD>(pData.size()));
 			}
 		}
 	}
 
 	// chapters
-	if (ChapterAtom* caroot = m_pFile->m_segment.FindChapterAtom(0)) {
+	if (ChapterAtom* caroot{ m_pFile->m_segment.FindChapterAtom(0) }) {
 		CStringA str;
 		str.ReleaseBufferSetLength(GetLocaleInfoA(LOCALE_USER_DEFAULT, LOCALE_SISO639LANGNAME, str.GetBuffer(3), 3));
-		CStringA ChapLanguage(ISO6391To6392(str));
+		CStringA ChapLanguage{ISO6391To6392(str)};
 		if (ChapLanguage.GetLength() < 3) {
 			ChapLanguage = "eng";
 		}
@@ -1841,7 +1841,7 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 						SetProperty(L"DATE", SimpleTag->TagString);
 					} else if (SimpleTag->TagName == L"COPYRIGHT") {
 						SetProperty(L"CPYR", SimpleTag->TagString);
-					} else if (SimpleTag->TagName == L"COMMENT" || SimpleTag->TagName == L"DESCRIPTION") {
+					} else if ((SimpleTag->TagName == L"COMMENT") || (SimpleTag->TagName == L"DESCRIPTION")) {
 						SetProperty(L"DESC", SimpleTag->TagString);
 					} else if (SimpleTag->TagName == L"RATING") {
 						SetProperty(L"RTNG", SimpleTag->TagString);
@@ -1849,7 +1849,7 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 						SetProperty(L"ALBUM", SimpleTag->TagString);
 					} else if (SimpleTag->TagName == L"3d-plane") {
 						pg_offsets.push_back(_wtoi(SimpleTag->TagString));
-					} else if (SimpleTag->TagName == L"ROTATE" || SimpleTag->TagName == L"ROTATION") {
+					} else if ((SimpleTag->TagName == L"ROTATE") || (SimpleTag->TagName == L"ROTATION")) {
 						CComBSTR prop;
 						if (FAILED(GetProperty(L"ROTATION", &prop))) {
 							SetProperty(L"ROTATION", SimpleTag->TagString);
@@ -1865,7 +1865,7 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 		pg_offsets.sort();
 		pg_offsets.unique();
-		for (auto it = pg_offsets.begin(); it != pg_offsets.end(); ++it) {
+		for (auto it{ pg_offsets.begin() }; it != pg_offsets.end(); ++it) {
 			if (offsets.IsEmpty()) {
 				offsets.Format(L"%d", *it);
 			} else {
@@ -1891,10 +1891,10 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 		SetProperty(L"TITL", Title);
 	}
 
-	if (!m_pOutputs.empty() && !m_pFile->m_segment.Cues.empty()) {
-		auto& s = m_pFile->m_segment;
-		const UINT64 TrackNumber = s.GetMasterTrack();
-		UINT64 lastCueClusterPosition = ULONGLONG_MAX;
+	if (!m_pOutputs.empty() && (!m_pFile->m_segment.Cues.empty())) {
+		auto& s{ m_pFile->m_segment };
+		const UINT64 TrackNumber{ static_cast<UINT64>(s.GetMasterTrack()) };
+		UINT64 lastCueClusterPosition{ static_cast<UINT64>(ULONGLONG_MAX) };
 
 		for (const auto& pCue : s.Cues) {
 			for (const auto& pCuePoint : pCue->CuePoints) {
@@ -1909,8 +1909,8 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					}
 					lastCueClusterPosition = pCueTrackPositions->CueClusterPosition;
 
-					const auto cueTime = s.GetRefTime(pCuePoint->CueTime);
-					const auto rtOffset = (cueTime >= m_pFile->m_rtOffset) ? m_pFile->m_rtOffset : 0LL;
+					const auto cueTime{ s.GetRefTime(pCuePoint->CueTime) };
+					const auto rtOffset{ (cueTime >= m_pFile->m_rtOffset) ? m_pFile->m_rtOffset : 0LL };
 
 					m_sps.emplace_back(cueTime - rtOffset, static_cast<__int64>(m_pSegment->m_start + pCueTrackPositions->CueClusterPosition));
 				}
@@ -1928,7 +1928,7 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 		for (const auto& pCue : m_pFile->m_segment.Cues) {
 			for (const auto& pCuePoint : pCue->CuePoints) {
 				for (const auto& pCueTrackPositions : pCuePoint->CueTrackPositions) {
-					if (pCueTrackPositions->CueDuration && pCueTrackPositions->CueRelativePosition) {
+					if ((pCueTrackPositions->CueDuration) && (pCueTrackPositions->CueRelativePosition)) {
 						m_bSupportSubtitlesCueDuration = TRUE;
 						break;
 					}
@@ -1946,12 +1946,11 @@ HRESULT CMatroskaSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 	}
 
 
-	return m_pOutputs.size() > 0 ? S_OK : E_FAIL;
+	return m_pOutputs.size() > 0U ? S_OK : E_FAIL;
 }
 
-void CMatroskaSplitterFilter::SetupChapters(LPCSTR lng, ChapterAtom* parent, int level)
-{
-	CString tabs(L'+', level);
+void CMatroskaSplitterFilter::SetupChapters(const LPCSTR lng, ChapterAtom* const parent, const int level) {
+	CString tabs{L'+', level};
 
 	if (!tabs.IsEmpty()) {
 		tabs += L' ';
@@ -1959,8 +1958,8 @@ void CMatroskaSplitterFilter::SetupChapters(LPCSTR lng, ChapterAtom* parent, int
 
 	for (const auto& chapterAtom : parent->ChapterAtoms) {
 		// ChapUID zero not allow by Matroska specs
-		const UINT64 ChapUID  = chapterAtom->ChapterUID;
-		ChapterAtom* ca = (ChapUID == 0) ? nullptr : m_pFile->m_segment.FindChapterAtom(ChapUID);
+		const UINT64 ChapUID{ static_cast<UINT64>(chapterAtom->ChapterUID) };
+		ChapterAtom* const ca{ (ChapUID == 0) ? nullptr : m_pFile->m_segment.FindChapterAtom(ChapUID) };
 
 		if (ca) {
 			CString name, first;
@@ -1976,11 +1975,11 @@ void CMatroskaSplitterFilter::SetupChapters(LPCSTR lng, ChapterAtom* parent, int
 
 			name = tabs + (!name.IsEmpty() ? name : first);
 
-			const auto chapterTime = (REFERENCE_TIME)ca->ChapterTimeStart / 100;
-			const auto rtOffset = (chapterTime >= m_pFile->m_rtOffset) ? m_pFile->m_rtOffset : 0LL;
+			const auto chapterTime{ static_cast<REFERENCE_TIME>(ca->ChapterTimeStart) / 100 };
+			const auto rtOffset{ (chapterTime >= m_pFile->m_rtOffset) ? m_pFile->m_rtOffset : 0LL };
 			ChapAppend(chapterTime - rtOffset, name);
 
-			if (!ca->ChapterAtoms.empty() && level < 5) {
+			if ((!ca->ChapterAtoms.empty()) && (level < 5)) {
 				// level < 5 - hard limit for the number of levels
 				SetupChapters(lng, ca, level + 1);
 			}
@@ -1988,26 +1987,25 @@ void CMatroskaSplitterFilter::SetupChapters(LPCSTR lng, ChapterAtom* parent, int
 	}
 }
 
-void CMatroskaSplitterFilter::InstallFonts()
-{
+void CMatroskaSplitterFilter::InstallFonts() {
 	for (const auto& pA : m_pFile->m_segment.Attachments) {
 		for (const auto& pF : pA->AttachedFiles) {
-			if (pF->FileMimeType == "application/x-truetype-font" ||
-					pF->FileMimeType == "application/x-font-ttf" ||
-					pF->FileMimeType == "application/x-font" ||
-					pF->FileMimeType == "application/font-sfnt" ||
-					pF->FileMimeType == "font/ttf" ||
-					pF->FileMimeType == "font/sfnt" ||
-					pF->FileMimeType == "font/collection" ||
-					pF->FileMimeType == "application/vnd.ms-opentype" ||
-					pF->FileMimeType == "font/otf") {
+			if ((pF->FileMimeType == "application/x-truetype-font") ||
+					(pF->FileMimeType == "application/x-font-ttf") ||
+					(pF->FileMimeType == "application/x-font") ||
+					(pF->FileMimeType == "application/font-sfnt") ||
+					(pF->FileMimeType == "font/ttf") ||
+					(pF->FileMimeType == "font/sfnt") ||
+					(pF->FileMimeType == "font/collection") ||
+					(pF->FileMimeType == "application/vnd.ms-opentype") ||
+					(pF->FileMimeType == "font/otf")) {
 				// assume this is a font resource
 
-				if (BYTE* pData = new(std::nothrow) BYTE[pF->FileDataLen]) {
+				if (BYTE* pData{ new(std::nothrow) BYTE[pF->FileDataLen] }) {
 					m_pFile->Seek(pF->FileDataPos);
 
 					if (SUCCEEDED(m_pFile->ByteRead(pData, pF->FileDataLen))) {
-						m_fontinst.InstallFontMemory(pData, (UINT)pF->FileDataLen);
+						m_fontinst.InstallFontMemory(pData, static_cast<UINT>(pF->FileDataLen));
 					}
 
 					delete [] pData;
@@ -2017,24 +2015,23 @@ void CMatroskaSplitterFilter::InstallFonts()
 	}
 }
 
-void CMatroskaSplitterFilter::SendVorbisHeaderSample()
-{
+void CMatroskaSplitterFilter::SendVorbisHeaderSample() {
 	HRESULT hr;
 	for (const auto& [TrackNumber, pTE] : m_pTrackEntryMap) {
-		CBaseSplitterOutputPin* pPin = GetOutputPin(TrackNumber);
+		CBaseSplitterOutputPin* const pPin{ GetOutputPin(TrackNumber) };
 
 		if (!(pTE && pPin && pPin->IsConnected())) {
 			continue;
 		}
 
-		if (pTE->CodecID.ToString() == "A_VORBIS" && pPin->CurrentMediaType().subtype == MEDIASUBTYPE_Vorbis
-				&& pTE->CodecPrivate.size() > 0) {
-			BYTE* ptr = pTE->CodecPrivate.data();
+		if ((pTE->CodecID.ToString() == "A_VORBIS") && (pPin->CurrentMediaType().subtype == MEDIASUBTYPE_Vorbis)
+				&& (pTE->CodecPrivate.size() > 0U)) {
+			BYTE* ptr{ pTE->CodecPrivate.data() };
 
 			std::vector<int> sizes;
-			int last = 0;
-			for (BYTE n = *ptr++; n > 0; n--) {
-				int size = 0;
+			int last{ 0 };
+			for (BYTE n{ static_cast<BYTE>(*ptr++) }; n > 0; --n) {
+				int size{ 0 };
 				do {
 					size += *ptr;
 				} while (*ptr++ == 0xff);
@@ -2047,8 +2044,8 @@ void CMatroskaSplitterFilter::SendVorbisHeaderSample()
 
 			for (const auto& len : sizes) {
 
-				std::unique_ptr<CPacket> p(DNew CPacket());
-				p->TrackNumber	= (DWORD)pTE->TrackNumber;
+				std::unique_ptr<CPacket> p{DNew CPacket()};
+				p->TrackNumber	= static_cast<DWORD>(pTE->TrackNumber);
 				p->rtStart		= 0;
 				p->rtStop		= 1;
 				p->bSyncPoint	= FALSE;
@@ -2066,9 +2063,8 @@ void CMatroskaSplitterFilter::SendVorbisHeaderSample()
 	}
 }
 
-bool CMatroskaSplitterFilter::DemuxInit()
-{
-	SetThreadName((DWORD)-1, "CMatroskaSplitterFilter");
+[[nodiscard]] bool CMatroskaSplitterFilter::DemuxInit() {
+	SetThreadName(static_cast<DWORD>(-1), "CMatroskaSplitterFilter");
 
 	CMatroskaNode Root(m_pFile.get());
 	if (!m_pFile) {
@@ -2076,12 +2072,12 @@ bool CMatroskaSplitterFilter::DemuxInit()
 	}
 
 	// reindex if needed
-	if (m_bReindex && m_pFile->IsRandomAccess() && m_pFile->m_segment.Cues.empty()) {
+	if (m_bReindex && (m_pFile->IsRandomAccess()) && (m_pFile->m_segment.Cues.empty())) {
 		m_pSegment = Root.Child(MATROSKA_ID_SEGMENT);
 		m_pCluster = m_pSegment->Child(MATROSKA_ID_CLUSTER);
 
-		auto& s = m_pFile->m_segment;
-		const UINT64 TrackNumber = s.GetMasterTrack();
+		auto& s{ m_pFile->m_segment };
+		const UINT64 TrackNumber{ static_cast<UINT64>(s.GetMasterTrack()) };
 
 		m_nOpenProgress = 0;
 		s.SegmentInfo.Duration.Set(0);
@@ -2090,12 +2086,12 @@ bool CMatroskaSplitterFilter::DemuxInit()
 			Cluster c;
 			c.ParseTimeCode(m_pCluster.get());
 
-			const auto clusterTime = s.GetRefTime(c.TimeCode);
-			const auto rtOffset = (clusterTime >= m_pFile->m_rtOffset) ? m_pFile->m_rtOffset : 0LL;
+			const auto clusterTime{ s.GetRefTime(c.TimeCode) };
+			const auto rtOffset{ (clusterTime >= m_pFile->m_rtOffset) ? m_pFile->m_rtOffset : 0LL };
 
-			s.SegmentInfo.Duration.Set((float)c.TimeCode - rtOffset / 10000.f);
+			s.SegmentInfo.Duration.Set(static_cast<float>(c.TimeCode) - rtOffset / 10000.f);
 
-			if (auto pBlock = m_pCluster->GetFirstBlock()) {
+			if (auto pBlock{ m_pCluster->GetFirstBlock() }) {
 				do {
 					if (pBlock->m_id == MATROSKA_ID_SIMPLEBLOCK) {
 						SimpleBlock block;
@@ -2121,7 +2117,7 @@ bool CMatroskaSplitterFilter::DemuxInit()
 					Reply(S_OK);
 				}
 			}
-		} while (!m_fAbort && m_pCluster->Next(true));
+		} while (!m_fAbort && (m_pCluster->Next(true)));
 
 		m_pCluster.reset();
 
@@ -2140,8 +2136,7 @@ bool CMatroskaSplitterFilter::DemuxInit()
 	return true;
 }
 
-void CMatroskaSplitterFilter::DemuxSeek(REFERENCE_TIME rt)
-{
+void CMatroskaSplitterFilter::DemuxSeek(const REFERENCE_TIME rt) {
 	m_pCluster = m_pSegment->Child(MATROSKA_ID_CLUSTER);
 	m_pBlock.reset();
 
@@ -2152,13 +2147,13 @@ void CMatroskaSplitterFilter::DemuxSeek(REFERENCE_TIME rt)
 	m_Cluster_seek_rt = INVALID_TIME;
 	m_Cluster_seek_pos = 0;
 
-	REFERENCE_TIME cues_rt = INVALID_TIME;
+	REFERENCE_TIME cues_rt{ INVALID_TIME };
 
 	if (rt > 0) {
-		Segment& s = m_pFile->m_segment;
+		Segment& s{ m_pFile->m_segment };
 
 		// Plan A
-		for (auto it = m_sps.rbegin(); it != m_sps.rend(); ++it) {
+		for (auto it{ m_sps.rbegin() }; it != m_sps.rend(); ++it) {
 			if (rt < it->rt) {
 				continue;
 			}
@@ -2171,9 +2166,9 @@ void CMatroskaSplitterFilter::DemuxSeek(REFERENCE_TIME rt)
 			Cluster c;
 			c.ParseTimeCode(m_pCluster.get());
 
-			const auto clusterTime = s.GetRefTime(c.TimeCode);
-			const auto rtOffset = (clusterTime >= m_pFile->m_rtOffset) ? m_pFile->m_rtOffset : 0LL;
-			const REFERENCE_TIME seek_rt = clusterTime - rtOffset;
+			const auto clusterTime{ s.GetRefTime(c.TimeCode) };
+			const auto rtOffset{ (clusterTime >= m_pFile->m_rtOffset) ? m_pFile->m_rtOffset : 0LL };
+			const REFERENCE_TIME seek_rt{ clusterTime - rtOffset };
 			if (seek_rt <= rt) {
 				DLog(L"CMatroskaSplitterFilter::DemuxSeek() : plan A - %s => %s, [%10I64d - %10I64d]", ReftimeToString(rt), ReftimeToString(seek_rt), rt, seek_rt);
 				cues_rt = it->rt;
@@ -2183,8 +2178,8 @@ void CMatroskaSplitterFilter::DemuxSeek(REFERENCE_TIME rt)
 		{
 			// Plan B
 			m_pCluster = m_pSegment->Child(MATROSKA_ID_CLUSTER);
-			REFERENCE_TIME seek_rt = 0;
-			UINT64 cluster_pos = 0;
+			REFERENCE_TIME seek_rt{ 0 };
+			UINT64 cluster_pos{ 0U };
 
 			do {
 				Cluster c;
@@ -2192,9 +2187,9 @@ void CMatroskaSplitterFilter::DemuxSeek(REFERENCE_TIME rt)
 					continue;
 				}
 
-				const auto clusterTime = s.GetRefTime(c.TimeCode);
-				const auto rtOffset = (clusterTime >= m_pFile->m_rtOffset) ? m_pFile->m_rtOffset : 0LL;
-				const REFERENCE_TIME seek_rt2 = clusterTime - rtOffset;
+				const auto clusterTime{ s.GetRefTime(c.TimeCode) };
+				const auto rtOffset{ (clusterTime >= m_pFile->m_rtOffset) ? m_pFile->m_rtOffset : 0LL };
+				const REFERENCE_TIME seek_rt2{ clusterTime - rtOffset };
 				if (seek_rt2 > rt) {
 					break;
 				}
@@ -2203,7 +2198,7 @@ void CMatroskaSplitterFilter::DemuxSeek(REFERENCE_TIME rt)
 				cluster_pos = m_pCluster->m_filepos;
 			} while (m_pCluster->Next());
 
-			if (seek_rt > 0 && seek_rt < m_rtDuration) {
+			if ((seek_rt > 0) && (seek_rt < m_rtDuration)) {
 				m_pCluster->SeekTo(cluster_pos);
 				if (SUCCEEDED(m_pCluster->Parse())) {
 					DLog(L"CMatroskaSplitterFilter::DemuxSeek(), plan B : %s => %s, [%10I64d - %10I64d]", ReftimeToString(rt), ReftimeToString(seek_rt), rt, seek_rt);
@@ -2220,22 +2215,22 @@ void CMatroskaSplitterFilter::DemuxSeek(REFERENCE_TIME rt)
 		Cluster c;
 		c.ParseTimeCode(m_pCluster.get());
 		m_Cluster_seek_rt = s.GetRefTime(c.TimeCode);
-		const auto rtOffset = (m_Cluster_seek_rt >= m_pFile->m_rtOffset) ? m_pFile->m_rtOffset : 0LL;
+		[[maybe_unused]] const auto rtOffset{ (m_Cluster_seek_rt >= m_pFile->m_rtOffset) ? m_pFile->m_rtOffset : 0LL };
 		m_Cluster_seek_pos = m_pCluster->m_filepos;
 		DLog(L"CMatroskaSplitterFilter::DemuxSeek() : Final(Cluster timecode) - %s => %s, [%10I64d - %10I64d], pos - %I64d", ReftimeToString(rt), ReftimeToString(m_Cluster_seek_rt - rtOffset), rt, m_Cluster_seek_rt - rtOffset, m_Cluster_seek_pos);
 
 		if (cues_rt != INVALID_TIME) {
-			const auto masterTrackNumber = s.GetMasterTrack();
+			const auto masterTrackNumber{ s.GetMasterTrack() };
 			m_pBlock = m_pCluster->GetFirstBlock();
-			auto bFound = false;
-			UINT64 block_pos = 0;
+			auto bFound{ false };
+			UINT64 block_pos{ 0U };
 
 			do {
 				CBlockGroupNode bgn;
 				if (m_pBlock->m_id == MATROSKA_ID_BLOCKGROUP) {
 					bgn.Parse(m_pBlock.get(), false);
 				} else if (m_pBlock->m_id == MATROSKA_ID_SIMPLEBLOCK) {
-					std::unique_ptr<BlockGroup> bg(DNew BlockGroup());
+					std::unique_ptr<BlockGroup> bg{DNew BlockGroup()};
 					bg->Block.Parse(m_pBlock.get(), false);
 					bgn.emplace_back(std::move(bg));
 				}
@@ -2245,7 +2240,7 @@ void CMatroskaSplitterFilter::DemuxSeek(REFERENCE_TIME rt)
 						continue;
 					}
 
-					const auto timeStamp = m_Cluster_seek_rt + s.GetRefTime(bg->Block.TimeCode);
+					const auto timeStamp{ m_Cluster_seek_rt + s.GetRefTime(bg->Block.TimeCode) };
 					if (timeStamp == cues_rt) {
 						bFound = true;
 						break;
@@ -2263,7 +2258,7 @@ void CMatroskaSplitterFilter::DemuxSeek(REFERENCE_TIME rt)
 
 					block_pos = m_pBlock->m_filepos;
 				}
-			} while (!bFound && m_pBlock->NextBlock());
+			} while (!bFound && (m_pBlock->NextBlock()));
 
 			if (!bFound) {
 				m_pBlock.reset();
@@ -2273,9 +2268,8 @@ void CMatroskaSplitterFilter::DemuxSeek(REFERENCE_TIME rt)
 	}
 }
 
-bool CMatroskaSplitterFilter::DemuxLoop()
-{
-	HRESULT hr = S_OK;
+[[nodiscard]] bool CMatroskaSplitterFilter::DemuxLoop() {
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 	if (!m_pCluster) {
 		return true;
@@ -2283,17 +2277,17 @@ bool CMatroskaSplitterFilter::DemuxLoop()
 
 	SendVorbisHeaderSample(); // HACK: init vorbis decoder with the headers
 
-	const auto& s = m_pFile->m_segment;
+	const auto& s{ m_pFile->m_segment };
 
-	auto SetBlockTime = [&](CMatroskaPacket* p, TrackEntry* pTE, const REFERENCE_TIME clusterTime, const REFERENCE_TIME rtOffset) {
-		REFERENCE_TIME duration = 0;
+	auto SetBlockTime { [&](CMatroskaPacket* p, TrackEntry* pTE, const REFERENCE_TIME clusterTime, const REFERENCE_TIME rtOffset) {
+		REFERENCE_TIME duration{ 0 };
 		if (p->bg->BlockDuration.IsValid()) {
 			duration = m_pFile->m_segment.GetRefTime(p->bg->BlockDuration);
 		}
 		else if (pTE->DefaultDuration) {
 			duration = (pTE->DefaultDuration / 100) * p->bg->Block.BlockData.size();
 		}
-		if (pTE->TrackType == TrackEntry::TypeSubtitle && !duration) {
+		if ((pTE->TrackType == TrackEntry::TypeSubtitle) && !duration) {
 			duration = 1;
 		}
 		p->rtStart = clusterTime + s.GetRefTime(p->bg->Block.TimeCode);
@@ -2301,17 +2295,17 @@ bool CMatroskaSplitterFilter::DemuxLoop()
 
 		p->rtStart -= rtOffset;
 		p->rtStop -= rtOffset;
-	};
+	}};
 
-	if (m_Cluster_seek_rt > 0 && m_bSupportSubtitlesCueDuration) {
-		std::unique_ptr<CMatroskaNode> pCluster = m_pSegment->Child(MATROSKA_ID_CLUSTER);
+	if ((m_Cluster_seek_rt > 0) && m_bSupportSubtitlesCueDuration) {
+		const std::unique_ptr<CMatroskaNode> pCluster{ m_pSegment->Child(MATROSKA_ID_CLUSTER) };
 		if (pCluster) {
-			bool bBreak = false;
-			UINT64 lastCueRelativePosition = ULONGLONG_MAX;
+			bool bBreak{ false };
+			UINT64 lastCueRelativePosition{ static_cast<UINT64>(ULONGLONG_MAX) };
 			for (const auto& pCue : s.Cues) {
-				for (auto it = pCue->CuePoints.crbegin(); it != pCue->CuePoints.crend(); ++it) {
-					const auto& pCuePoint = *it;
-					REFERENCE_TIME cueTime = s.GetRefTime(pCuePoint->CueTime);
+				for (auto it{ pCue->CuePoints.crbegin() }; it != pCue->CuePoints.crend(); ++it) {
+					const auto& pCuePoint{ *it };
+					const REFERENCE_TIME cueTime{ s.GetRefTime(pCuePoint->CueTime) };
 					if (cueTime > m_Cluster_seek_rt) {
 						continue;
 					}
@@ -2322,24 +2316,24 @@ bool CMatroskaSplitterFilter::DemuxLoop()
 					}
 
 					for (const auto& pCueTrackPositions : pCuePoint->CueTrackPositions) {
-						if (!Contains(m_subtitlesTrackNumbers, (UINT64)pCueTrackPositions->CueTrack)) {
+						if (!Contains(m_subtitlesTrackNumbers, static_cast<UINT64>(pCueTrackPositions->CueTrack))) {
 							continue;
 						}
 
-						if (!pCueTrackPositions->CueDuration || !pCueTrackPositions->CueRelativePosition) {
+						if ((!pCueTrackPositions->CueDuration) || (!pCueTrackPositions->CueRelativePosition)) {
 							continue;
 						}
 
-						const REFERENCE_TIME cueDuration = s.GetRefTime(pCueTrackPositions->CueDuration);
+						const REFERENCE_TIME cueDuration{ s.GetRefTime(pCueTrackPositions->CueDuration) };
 
-						if (cueTime + cueDuration > m_Cluster_seek_rt
-								&& (m_pSegment->m_start + pCueTrackPositions->CueClusterPosition) < m_Cluster_seek_pos) {
+						if ((cueTime + cueDuration > m_Cluster_seek_rt)
+								&& ((m_pSegment->m_start + pCueTrackPositions->CueClusterPosition) < m_Cluster_seek_pos)) {
 							pCluster->SeekTo(m_pSegment->m_start + pCueTrackPositions->CueClusterPosition);
 							if (FAILED(pCluster->Parse())) {
 								continue;
 							}
 
-							const UINT64 pos = pCluster->GetPos();
+							const UINT64 pos{ static_cast<UINT64>(pCluster->GetPos()) };
 							// prevent processing the same position
 							if (lastCueRelativePosition == pos + pCueTrackPositions->CueRelativePosition) {
 								continue;
@@ -2347,21 +2341,21 @@ bool CMatroskaSplitterFilter::DemuxLoop()
 							lastCueRelativePosition = pos + pCueTrackPositions->CueRelativePosition;
 
 							pCluster->SeekTo(pos + pCueTrackPositions->CueRelativePosition);
-							std::unique_ptr<CMatroskaNode> pBlock(DNew CMatroskaNode(pCluster.get()));
+							const std::unique_ptr<CMatroskaNode> pBlock{DNew CMatroskaNode(pCluster.get())};
 							if (!pBlock) {
 								continue;
 							}
 
 							Cluster c;
 							c.ParseTimeCode(pCluster.get());
-							const auto clusterTime = s.GetRefTime(c.TimeCode);
-							const auto rtOffset = (clusterTime >= m_pFile->m_rtOffset) ? m_pFile->m_rtOffset : 0LL;
+							const auto clusterTime{ s.GetRefTime(c.TimeCode) };
+							const auto rtOffset{ (clusterTime >= m_pFile->m_rtOffset) ? m_pFile->m_rtOffset : 0LL };
 
 							CBlockGroupNode bgn;
 							if (pBlock->m_id == MATROSKA_ID_BLOCKGROUP) {
 								bgn.Parse(pBlock.get(), true);
 							} else if (pBlock->m_id == MATROSKA_ID_SIMPLEBLOCK) {
-								std::unique_ptr<BlockGroup> bg(DNew BlockGroup());
+								std::unique_ptr<BlockGroup> bg{DNew BlockGroup()};
 								bg->Block.Parse(pBlock.get(), true);
 								if (!(bg->Block.Lacing & 0x80)) {
 									bg->ReferenceBlock.Set(0); // not a kf
@@ -2370,25 +2364,25 @@ bool CMatroskaSplitterFilter::DemuxLoop()
 							}
 
 							for (auto &bg : bgn) {
-								std::unique_ptr<CMatroskaPacket> p(DNew CMatroskaPacket());
+								std::unique_ptr<CMatroskaPacket> p{DNew CMatroskaPacket()};
 								p->bg = std::move(bg);
 
-								if (!Contains(m_subtitlesTrackNumbers, (UINT64)p->bg->Block.TrackNumber)) {
+								if (!Contains(m_subtitlesTrackNumbers, static_cast<UINT64>(p->bg->Block.TrackNumber))) {
 									continue;
 								}
 
 								p->bSyncPoint = !p->bg->ReferenceBlock.IsValid();
-								p->TrackNumber = (DWORD)p->bg->Block.TrackNumber;
+								p->TrackNumber = static_cast<DWORD>(p->bg->Block.TrackNumber);
 
-								auto it = m_pTrackEntryMap.find(p->TrackNumber);
-								if (it == m_pTrackEntryMap.end() || !(*it).second) {
+								const auto it{ m_pTrackEntryMap.find(p->TrackNumber) };
+								if ((it == m_pTrackEntryMap.end()) || !(*it).second) {
 									continue;
 								}
-								TrackEntry* pTE = (*it).second;
+								TrackEntry* const pTE{ (*it).second };
 
 								SetBlockTime(p.get(), pTE, clusterTime, rtOffset);
 
-								if (p->rtStart >= m_Cluster_seek_rt || p->rtStop < m_Cluster_seek_rt) {
+								if ((p->rtStart >= m_Cluster_seek_rt) || (p->rtStop < m_Cluster_seek_rt)) {
 									continue;
 								}
 
@@ -2415,8 +2409,8 @@ bool CMatroskaSplitterFilter::DemuxLoop()
 
 		Cluster c;
 		c.ParseTimeCode(m_pCluster.get());
-		const auto clusterTime = s.GetRefTime(c.TimeCode);
-		const auto rtOffset = (clusterTime >= m_pFile->m_rtOffset) ? m_pFile->m_rtOffset : 0LL;
+		const auto clusterTime{ s.GetRefTime(c.TimeCode) };
+		const auto rtOffset{ (clusterTime >= m_pFile->m_rtOffset) ? m_pFile->m_rtOffset : 0LL };
 
 		do {
 			CBlockGroupNode bgn;
@@ -2424,7 +2418,7 @@ bool CMatroskaSplitterFilter::DemuxLoop()
 			if (m_pBlock->m_id == MATROSKA_ID_BLOCKGROUP) {
 				bgn.Parse(m_pBlock.get(), true);
 			} else if (m_pBlock->m_id == MATROSKA_ID_SIMPLEBLOCK) {
-				std::unique_ptr<BlockGroup> bg(DNew BlockGroup());
+				std::unique_ptr<BlockGroup> bg{DNew BlockGroup()};
 				bg->Block.Parse(m_pBlock.get(), true);
 				if (!(bg->Block.Lacing & 0x80)) {
 					bg->ReferenceBlock.Set(0); // not a kf
@@ -2433,17 +2427,17 @@ bool CMatroskaSplitterFilter::DemuxLoop()
 			}
 
 			for (auto &bg : bgn) {
-				std::unique_ptr<CMatroskaPacket> p(DNew CMatroskaPacket());
+				std::unique_ptr<CMatroskaPacket> p{DNew CMatroskaPacket()};
 				p->bg = std::move(bg);
 
 				p->bSyncPoint = !p->bg->ReferenceBlock.IsValid();
-				p->TrackNumber = (DWORD)p->bg->Block.TrackNumber;
+				p->TrackNumber = static_cast<DWORD>(p->bg->Block.TrackNumber);
 
-				auto it = m_pTrackEntryMap.find(p->TrackNumber);
-				if (it == m_pTrackEntryMap.end() || !(*it).second) {
+				const auto it{ m_pTrackEntryMap.find(p->TrackNumber) };
+				if ((it == m_pTrackEntryMap.end()) || !(*it).second) {
 					continue;
 				}
-				TrackEntry* pTE = (*it).second;
+				TrackEntry* const pTE{ (*it).second };
 
 				SetBlockTime(p.get(), pTE, clusterTime, rtOffset);
 
@@ -2453,11 +2447,11 @@ bool CMatroskaSplitterFilter::DemuxLoop()
 					break;
 				}
 			}
-		} while (m_pBlock->NextBlock() && SUCCEEDED(hr) && !CheckRequest(nullptr) && SUCCEEDED(m_pFile->GetLastReadError()));
+		} while ((m_pBlock->NextBlock()) && SUCCEEDED(hr) && !CheckRequest(nullptr) && (SUCCEEDED(m_pFile->GetLastReadError())));
 
 		m_pBlock.reset();
-	} while (m_pFile->GetPos() < (__int64)(m_pFile->m_segment.pos + m_pFile->m_segment.len)
-			 && m_pCluster->Next(true) && SUCCEEDED(hr) && !CheckRequest(nullptr) && SUCCEEDED(m_pFile->GetLastReadError()));
+	} while ((m_pFile->GetPos() < static_cast<__int64>((m_pFile->m_segment.pos + m_pFile->m_segment.len)))
+			 && (m_pCluster->Next(true)) && SUCCEEDED(hr) && !CheckRequest(nullptr) && (SUCCEEDED(m_pFile->GetLastReadError())));
 
 	m_pCluster.reset();
 
@@ -2473,22 +2467,22 @@ bool CMatroskaSplitterFilter::DemuxLoop()
 	return true;
 }
 
-HRESULT CMatroskaSplitterFilter::DeliverMatroskaPacket(TrackEntry* pTE, std::unique_ptr<CMatroskaPacket> p)
+HRESULT CMatroskaSplitterFilter::DeliverMatroskaPacket(TrackEntry* const pTE, std::unique_ptr<CMatroskaPacket> p)
 {
 	for (const auto& pb : p->bg->Block.BlockData) {
 		pTE->Expand(*pb, ContentEncoding::AllFrameContents);
 	}
 
-	HRESULT hr = S_OK;
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 	if (pTE->TrackType == TrackEntry::TypeSubtitle) {
 		hr = DeliverMatroskaPacket(std::move(p));
 	} else {
 		CAutoLock cAutoLock(&m_csPackets);
-		auto& packets = m_packets[p->TrackNumber];
+		auto& packets{ m_packets[p->TrackNumber] };
 		packets.emplace_back(std::move(p));
 
-		if (packets.size() == 2) {
-			const auto rtBlockDuration = packets.back()->rtStart - packets.front()->rtStart;
+		if (packets.size() == 2U) {
+			const auto rtBlockDuration{ packets.back()->rtStart - packets.front()->rtStart };
 			hr = DeliverMatroskaPacket(std::move(packets.front()), rtBlockDuration);
 			packets.pop_front();
 		}
@@ -2499,7 +2493,7 @@ HRESULT CMatroskaSplitterFilter::DeliverMatroskaPacket(TrackEntry* pTE, std::uni
 
 // reconstruct full wavpack blocks from mangled matroska ones.
 // From LAV's ffmpeg
-static bool ParseWavpack(const CMediaType* mt, CBinary* Data, std::unique_ptr<CPacket>& p)
+static bool ParseWavpack(const CMediaType* const mt, CBinary* const Data, std::unique_ptr<CPacket>& p)
 {
 	CheckPointer(mt->pbFormat, false);
 
@@ -2509,13 +2503,13 @@ static bool ParseWavpack(const CMediaType* mt, CBinary* Data, std::unique_ptr<CP
 
 	CGolombBuffer gb(Data->data(), Data->size());
 
-	DWORD samples = gb.ReadDwordLE();
-	WORD ver      = 0;
-	int dstlen    = 0;
-	int offset    = 0;
+	const DWORD samples{ static_cast<DWORD>(gb.ReadDwordLE()) };
+	WORD ver{ 0U };
+	int dstlen{ 0 };
+	int offset{ 0 };
 
 	if (mt->formattype == FORMAT_WaveFormatEx) {
-		WAVEFORMATEX* wfe = (WAVEFORMATEX*)mt->Format();
+		WAVEFORMATEX* const wfe{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt->Format()))) };
 		if (wfe->cbSize >= 2) {
 			ver = AV_RL16(mt->pbFormat);
 		}
@@ -2524,11 +2518,11 @@ static bool ParseWavpack(const CMediaType* mt, CBinary* Data, std::unique_ptr<CP
 	CBinary buf;
 
 	while (gb.RemainingSize() >= 8) {
-		DWORD flags     = gb.ReadDwordLE();
-		DWORD crc       = gb.ReadDwordLE();
-		DWORD blocksize = gb.RemainingSize();
+		const DWORD flags{ static_cast<DWORD>(gb.ReadDwordLE()) };
+		const DWORD crc{ static_cast<DWORD>(gb.ReadDwordLE()) };
+		DWORD blocksize{ static_cast<DWORD>(gb.RemainingSize()) };
 
-		int multiblock = (flags & 0x1800) != 0x1800;
+		const int multiblock{ static_cast<int>((flags & 0x1800) != 0x1800) };
 		if (multiblock) {
 			if (gb.RemainingSize() < 4) {
 				return false;
@@ -2536,7 +2530,7 @@ static bool ParseWavpack(const CMediaType* mt, CBinary* Data, std::unique_ptr<CP
 			blocksize = gb.ReadDwordLE();
 		}
 
-		if (blocksize > (DWORD)gb.RemainingSize()) {
+		if (blocksize > static_cast<DWORD>(gb.RemainingSize())) {
 			return false;
 		}
 
@@ -2554,7 +2548,7 @@ static bool ParseWavpack(const CMediaType* mt, CBinary* Data, std::unique_ptr<CP
 		AV_WL32(dst + offset + 20, samples);                      // number of samples
 		AV_WL32(dst + offset + 24, flags);                        // flags
 		AV_WL32(dst + offset + 28, crc);                          // crc
-		memcpy (dst + offset + 32, gb.GetBufferPos(), blocksize); // block data
+		std::memcpy(dst + offset + 32, gb.GetBufferPos(), blocksize); // block data
 
 		gb.SkipBytes(blocksize);
 		offset += blocksize + 32;
@@ -2565,20 +2559,20 @@ static bool ParseWavpack(const CMediaType* mt, CBinary* Data, std::unique_ptr<CP
 	return true;
 }
 
-HRESULT CMatroskaSplitterFilter::DeliverMatroskaPacket(std::unique_ptr<CMatroskaPacket> p, REFERENCE_TIME rtBlockDuration/* = 0*/)
+HRESULT CMatroskaSplitterFilter::DeliverMatroskaPacket(std::unique_ptr<CMatroskaPacket> p, const REFERENCE_TIME rtBlockDuration/* = 0*/)
 {
-	const auto pPin = GetOutputPin(p->TrackNumber);
+	const auto pPin{ GetOutputPin(p->TrackNumber) };
 	CheckPointer(pPin, E_FAIL);
 
-	HRESULT hr = S_FALSE;
+	HRESULT hr{ static_cast<HRESULT>(S_FALSE) };
 
-	auto& rtLastDuration = m_lastDuration[p->TrackNumber];
-	const auto& mt = pPin->CurrentMediaType();
+	auto& rtLastDuration{ m_lastDuration[p->TrackNumber] };
+	const auto& mt{ pPin->CurrentMediaType() };
 
-	const size_t BlockCount = p->bg->Block.BlockData.size();
+	const std::size_t BlockCount{ static_cast<std::size_t>(p->bg->Block.BlockData.size()) };
 
-	REFERENCE_TIME rtStart    = p->rtStart;
-	REFERENCE_TIME rtDuration = 0;
+	REFERENCE_TIME rtStart{ p->rtStart };
+	REFERENCE_TIME rtDuration{ 0 };
 	if (p->rtStop != p->rtStart) {
 		rtDuration = (p->rtStop - p->rtStart) / BlockCount;
 	} else if (rtBlockDuration > 0) {
@@ -2586,12 +2580,12 @@ HRESULT CMatroskaSplitterFilter::DeliverMatroskaPacket(std::unique_ptr<CMatroska
 	} else if (rtLastDuration) {
 		rtDuration = rtLastDuration;
 	}
-	REFERENCE_TIME rtStop = rtStart + rtDuration;
+	REFERENCE_TIME rtStop{ rtStart + rtDuration };
 
 	rtLastDuration = rtDuration;
 
 	for (const auto& pb : p->bg->Block.BlockData) {
-		std::unique_ptr<CPacket> pOutput(DNew CPacket());
+		std::unique_ptr<CPacket> pOutput{DNew CPacket()};
 
 		pOutput->TrackNumber    = p->TrackNumber;
 		pOutput->bDiscontinuity = p->bDiscontinuity;
@@ -2601,47 +2595,47 @@ HRESULT CMatroskaSplitterFilter::DeliverMatroskaPacket(std::unique_ptr<CMatroska
 
 		if (mt.subtype == MEDIASUBTYPE_DVB_SUBTITLES) {
 			// Add DBV subtitle missing start code - 0x20 0x00 (in Matroska DVB packets start with 0x0F ...)
-			static BYTE start_code[2] = {0x20, 0x00};
-			pOutput->SetData(start_code, sizeof(start_code));
+			static const std::array<BYTE, 2U> start_code{0x20, 0x00};
+			pOutput->SetData(start_code.data(), (sizeof(start_code[0]) * start_code.size()));
 			pOutput->AppendData(pb->data(), pb->size());
 		} else if (mt.subtype == MEDIASUBTYPE_WAVPACK4) {
 			if (!ParseWavpack(&mt, pb.get(), pOutput)) {
 				continue;
 			}
 		} else if (mt.subtype == MEDIASUBTYPE_icpf) {
-			const DWORD data[2] = {pb->size(), FCC('icpf')};
-			pOutput->SetData(&data[0], sizeof(data));
+			const std::array<DWORD, 2U> data{pb->size(), FCC('icpf')};
+			pOutput->SetData(&data[0], (sizeof(data[0]) * data.size()));
 			pOutput->AppendData(pb->data(), pb->size());
 		} else if (mt.subtype == MEDIASUBTYPE_VP90) {
-			REFERENCE_TIME rtStartTmp = rtStart;
-			REFERENCE_TIME rtStopTmp = rtStop;
+			REFERENCE_TIME rtStartTmp{ rtStart };
+			REFERENCE_TIME rtStopTmp{ rtStop };
 
-			const BYTE* pData = pb->data();
-			size_t size = pb->size();
+			const BYTE* pData{ pb->data() };
+			std::size_t size{ static_cast<std::size_t>(pb->size()) };
 
-			const BYTE marker = pData[size - 1];
+			const BYTE marker{ static_cast<BYTE>(pData[size - 1]) };
 			if ((marker & 0xe0) == 0xc0) {
-				const BYTE nbytes = 1 + ((marker >> 3) & 0x3); // nbytes only accepts values from 1 to 4
-				BYTE n_frames = 1 + (marker & 0x7);
-				const size_t idx_sz = 2 + n_frames * nbytes;
-				if (size >= idx_sz && pData[size - idx_sz] == marker) {
+				const BYTE nbytes{ static_cast<BYTE>(1U + ((marker >> 3) & 0x3)) }; // nbytes only accepts values from 1 to 4
+				BYTE n_frames{ static_cast<BYTE>(1U + (marker & 0x7)) };
+				const std::size_t idx_sz{ static_cast<std::size_t>(2U + n_frames * nbytes) };
+				if ((size >= idx_sz) && (pData[size - idx_sz] == marker)) {
 					const BYTE *idx = pData + size + 1 - idx_sz;
 
 					while (n_frames--) {
-						size_t sz = 0;
+						std::size_t sz{ 0U };
 						switch(nbytes) {
-							case 1: sz = (BYTE)*idx; break;
+							case 1: sz = static_cast<BYTE>(*idx); break;
 							case 2: sz = AV_RL16(idx); break;
 							case 3: sz = AV_RL24(idx); break;
 							case 4: sz = AV_RL32(idx); break;
 						}
 
 						idx += nbytes;
-						if (sz > size || !sz) {
+						if ((sz > size) || !sz) {
 							break;
 						}
 
-						std::unique_ptr<CPacket> pPacket(DNew CPacket());
+						std::unique_ptr<CPacket> pPacket{DNew CPacket()};
 						pPacket->SetData(pData, sz);
 
 						pPacket->TrackNumber    = pOutput->TrackNumber;
@@ -2690,7 +2684,7 @@ HRESULT CMatroskaSplitterFilter::DeliverMatroskaPacket(std::unique_ptr<CMatroska
 
 	if (mt.subtype == MEDIASUBTYPE_WAVPACK4) {
 		for (const auto& bm : p->bg->ba.bm) {
-			std::unique_ptr<CPacket> pOutput(DNew CPacket());
+			std::unique_ptr<CPacket> pOutput{DNew CPacket()};
 
 			pOutput->TrackNumber = p->TrackNumber;
 			pOutput->rtStart     = p->rtStart;
@@ -2711,16 +2705,14 @@ HRESULT CMatroskaSplitterFilter::DeliverMatroskaPacket(std::unique_ptr<CMatroska
 
 // IKeyFrameInfo
 
-STDMETHODIMP CMatroskaSplitterFilter::GetKeyFrameCount(UINT& nKFs)
-{
+[[nodiscard]] STDMETHODIMP CMatroskaSplitterFilter::GetKeyFrameCount(UINT& nKFs) {
 	CheckPointer(m_pFile, E_UNEXPECTED);
 	nKFs = m_bHasVideo ? m_sps.size() : 0;
 
 	return S_OK;
 }
 
-STDMETHODIMP CMatroskaSplitterFilter::GetKeyFrames(const GUID* pFormat, REFERENCE_TIME* pKFs, UINT& nKFs)
-{
+[[nodiscard]] STDMETHODIMP CMatroskaSplitterFilter::GetKeyFrames(const GUID* const pFormat, REFERENCE_TIME* const pKFs, UINT& nKFs){
 	CheckPointer(m_pFile, E_UNEXPECTED);
 	CheckPointer(pFormat, E_POINTER);
 	CheckPointer(pKFs, E_POINTER);
@@ -2743,8 +2735,8 @@ STDMETHODIMP CMatroskaSplitterFilter::GetKeyFrames(const GUID* pFormat, REFERENC
 // CMatroskaSourceFilter
 //
 
-CMatroskaSourceFilter::CMatroskaSourceFilter(LPUNKNOWN pUnk, HRESULT* phr)
-	: CMatroskaSplitterFilter(pUnk, phr)
+CMatroskaSourceFilter::CMatroskaSourceFilter(const LPUNKNOWN pUnk, HRESULT* const phr)
+	: CMatroskaSplitterFilter{pUnk, phr}
 {
 	m_clsid = __uuidof(this);
 	m_pInput.reset();
@@ -2752,8 +2744,7 @@ CMatroskaSourceFilter::CMatroskaSourceFilter(LPUNKNOWN pUnk, HRESULT* phr)
 
 // ITrackInfo
 
-TrackEntry* CMatroskaSplitterFilter::GetTrackEntryAt(UINT aTrackIdx)
-{
+[[nodiscard]] TrackEntry* CMatroskaSplitterFilter::GetTrackEntryAt(const UINT aTrackIdx) const {
 	if (aTrackIdx >= m_pOrderedTrackArray.size()) {
 		return nullptr;
 	}
@@ -2762,12 +2753,12 @@ TrackEntry* CMatroskaSplitterFilter::GetTrackEntryAt(UINT aTrackIdx)
 
 STDMETHODIMP_(UINT) CMatroskaSplitterFilter::GetTrackCount()
 {
-	return (UINT)m_pTrackEntryMap.size();
+	return static_cast<UINT>(m_pTrackEntryMap.size());
 }
 
-STDMETHODIMP_(BOOL) CMatroskaSplitterFilter::GetTrackInfo(UINT aTrackIdx, struct TrackElement* pStructureToFill)
+STDMETHODIMP_(BOOL) CMatroskaSplitterFilter::GetTrackInfo(const UINT aTrackIdx, struct TrackElement* const pStructureToFill)
 {
-	TrackEntry* pTE = GetTrackEntryAt(aTrackIdx);
+	TrackEntry* const pTE{ GetTrackEntryAt(aTrackIdx) };
 	if (pTE == nullptr) {
 		return FALSE;
 	}
@@ -2775,39 +2766,39 @@ STDMETHODIMP_(BOOL) CMatroskaSplitterFilter::GetTrackInfo(UINT aTrackIdx, struct
 	pStructureToFill->FlagDefault = !!pTE->FlagDefault;
 	pStructureToFill->FlagForced = !!pTE->FlagForced;
 	pStructureToFill->FlagLacing = !!pTE->FlagLacing;
-	strncpy_s(pStructureToFill->Language, pTE->Language, 3);
+	::strncpy_s(pStructureToFill->Language, pTE->Language, 3);
 	if (pStructureToFill->Language[0] == '\0') {
-		strncpy_s(pStructureToFill->Language, "eng", 3);
+		::strncpy_s(pStructureToFill->Language, "eng", 3);
 	}
 	pStructureToFill->Language[3] = '\0';
-	pStructureToFill->MaxCache = (UINT)pTE->MaxCache;
-	pStructureToFill->MinCache = (UINT)pTE->MinCache;
-	pStructureToFill->Type = (BYTE)pTE->TrackType;
+	pStructureToFill->MaxCache = static_cast<UINT>(pTE->MaxCache);
+	pStructureToFill->MinCache = static_cast<UINT>(pTE->MinCache);
+	pStructureToFill->Type = static_cast<BYTE>(pTE->TrackType);
 	return TRUE;
 }
 
-STDMETHODIMP_(BOOL) CMatroskaSplitterFilter::GetTrackExtendedInfo(UINT aTrackIdx, void* pStructureToFill)
+STDMETHODIMP_(BOOL) CMatroskaSplitterFilter::GetTrackExtendedInfo(const UINT aTrackIdx, void* const pStructureToFill)
 {
-	TrackEntry* pTE = GetTrackEntryAt(aTrackIdx);
+	TrackEntry* const pTE{ GetTrackEntryAt(aTrackIdx) };
 	if (pTE == nullptr) {
 		return FALSE;
 	}
 
 	if (pTE->TrackType == TrackEntry::TypeVideo) {
-		TrackExtendedInfoVideo* pTEIV = (TrackExtendedInfoVideo*)pStructureToFill;
-		pTEIV->AspectRatioType = (BYTE)pTE->v.AspectRatioType;
-		pTEIV->DisplayUnit = (BYTE)pTE->v.DisplayUnit;
-		pTEIV->DisplayWidth = (UINT)pTE->v.DisplayWidth;
-		pTEIV->DisplayHeight = (UINT)pTE->v.DisplayHeight;
+		TrackExtendedInfoVideo* const pTEIV{ reinterpret_cast<TrackExtendedInfoVideo*>(const_cast<void*>(static_cast<const void*>(pStructureToFill))) };
+		pTEIV->AspectRatioType = static_cast<BYTE>(pTE->v.AspectRatioType);
+		pTEIV->DisplayUnit = static_cast<BYTE>(pTE->v.DisplayUnit);
+		pTEIV->DisplayWidth = static_cast<UINT>(pTE->v.DisplayWidth);
+		pTEIV->DisplayHeight = static_cast<UINT>(pTE->v.DisplayHeight);
 		pTEIV->Interlaced = !!pTE->v.FlagInterlaced;
-		pTEIV->PixelWidth = (UINT)pTE->v.PixelWidth;
-		pTEIV->PixelHeight = (UINT)pTE->v.PixelHeight;
+		pTEIV->PixelWidth = static_cast<UINT>(pTE->v.PixelWidth);
+		pTEIV->PixelHeight = static_cast<UINT>(pTE->v.PixelHeight);
 	} else if (pTE->TrackType == TrackEntry::TypeAudio) {
-		TrackExtendedInfoAudio* pTEIA = (TrackExtendedInfoAudio*)pStructureToFill;
-		pTEIA->BitDepth = (UINT)pTE->a.BitDepth;
-		pTEIA->Channels = (UINT)pTE->a.Channels;
-		pTEIA->OutputSamplingFrequency = (FLOAT)pTE->a.OutputSamplingFrequency;
-		pTEIA->SamplingFreq = (FLOAT)pTE->a.SamplingFrequency;
+		TrackExtendedInfoAudio* const pTEIA{ reinterpret_cast<TrackExtendedInfoAudio*>(const_cast<void*>(static_cast<const void*>(pStructureToFill))) };
+		pTEIA->BitDepth = static_cast<UINT>(pTE->a.BitDepth);
+		pTEIA->Channels = static_cast<UINT>(pTE->a.Channels);
+		pTEIA->OutputSamplingFrequency = static_cast<FLOAT>(pTE->a.OutputSamplingFrequency);
+		pTEIA->SamplingFreq = static_cast<FLOAT>(pTE->a.SamplingFrequency);
 	} else {
 		return FALSE;
 	}
@@ -2815,45 +2806,45 @@ STDMETHODIMP_(BOOL) CMatroskaSplitterFilter::GetTrackExtendedInfo(UINT aTrackIdx
 	return TRUE;
 }
 
-STDMETHODIMP_(BSTR) CMatroskaSplitterFilter::GetTrackName(UINT aTrackIdx)
+STDMETHODIMP_(BSTR) CMatroskaSplitterFilter::GetTrackName(const UINT aTrackIdx)
 {
-	TrackEntry* pTE = GetTrackEntryAt(aTrackIdx);
+	TrackEntry* const pTE{ GetTrackEntryAt(aTrackIdx) };
 	if (pTE == nullptr) {
 		return nullptr;
 	}
 	return pTE->Name.AllocSysString();
 }
 
-STDMETHODIMP_(BSTR) CMatroskaSplitterFilter::GetTrackCodecID(UINT aTrackIdx)
+STDMETHODIMP_(BSTR) CMatroskaSplitterFilter::GetTrackCodecID(const UINT aTrackIdx)
 {
-	TrackEntry* pTE = GetTrackEntryAt(aTrackIdx);
+	TrackEntry* const pTE{ GetTrackEntryAt(aTrackIdx) };
 	if (pTE == nullptr) {
 		return nullptr;
 	}
 	return pTE->CodecID.ToString().AllocSysString();
 }
 
-STDMETHODIMP_(BSTR) CMatroskaSplitterFilter::GetTrackCodecName(UINT aTrackIdx)
+STDMETHODIMP_(BSTR) CMatroskaSplitterFilter::GetTrackCodecName(const UINT aTrackIdx)
 {
-	TrackEntry* pTE = GetTrackEntryAt(aTrackIdx);
+	TrackEntry* const pTE{ GetTrackEntryAt(aTrackIdx) };
 	if (pTE == nullptr) {
 		return nullptr;
 	}
 	return pTE->CodecName.AllocSysString();
 }
 
-STDMETHODIMP_(BSTR) CMatroskaSplitterFilter::GetTrackCodecInfoURL(UINT aTrackIdx)
+STDMETHODIMP_(BSTR) CMatroskaSplitterFilter::GetTrackCodecInfoURL(const UINT aTrackIdx)
 {
-	TrackEntry* pTE = GetTrackEntryAt(aTrackIdx);
+	TrackEntry* const pTE{ GetTrackEntryAt(aTrackIdx) };
 	if (pTE == nullptr) {
 		return nullptr;
 	}
 	return pTE->CodecInfoURL.AllocSysString();
 }
 
-STDMETHODIMP_(BSTR) CMatroskaSplitterFilter::GetTrackCodecDownloadURL(UINT aTrackIdx)
+STDMETHODIMP_(BSTR) CMatroskaSplitterFilter::GetTrackCodecDownloadURL(const UINT aTrackIdx)
 {
-	TrackEntry* pTE = GetTrackEntryAt(aTrackIdx);
+	TrackEntry* const pTE{ GetTrackEntryAt(aTrackIdx) };
 	if (pTE == nullptr) {
 		return nullptr;
 	}
@@ -2862,19 +2853,17 @@ STDMETHODIMP_(BSTR) CMatroskaSplitterFilter::GetTrackCodecDownloadURL(UINT aTrac
 
 // ISpecifyPropertyPages2
 
-STDMETHODIMP CMatroskaSplitterFilter::GetPages(CAUUID* pPages)
-{
+[[nodiscard]] STDMETHODIMP CMatroskaSplitterFilter::GetPages(CAUUID* const pPages){
 	CheckPointer(pPages, E_POINTER);
 
 	pPages->cElems = 1;
-	pPages->pElems = (GUID*)CoTaskMemAlloc(sizeof(GUID) * pPages->cElems);
+	pPages->pElems = reinterpret_cast<GUID*>(const_cast<void*>(static_cast<const void*>(::CoTaskMemAlloc(sizeof(GUID) * pPages->cElems))));
 	pPages->pElems[0] = __uuidof(CMatroskaSplitterSettingsWnd);
 
 	return S_OK;
 }
 
-STDMETHODIMP CMatroskaSplitterFilter::CreatePage(const GUID& guid, IPropertyPage** ppPage)
-{
+[[nodiscard]] STDMETHODIMP CMatroskaSplitterFilter::CreatePage(const GUID& guid, IPropertyPage** const ppPage){
 	CheckPointer(ppPage, E_POINTER);
 
 	if (*ppPage != nullptr) {
@@ -2892,8 +2881,7 @@ STDMETHODIMP CMatroskaSplitterFilter::CreatePage(const GUID& guid, IPropertyPage
 
 // IMatroskaSplitterFilter
 
-STDMETHODIMP CMatroskaSplitterFilter::Apply()
-{
+[[nodiscard]] STDMETHODIMP CMatroskaSplitterFilter::Apply() {
 #ifdef REGISTER_FILTER
 	CRegKey key;
 	if (ERROR_SUCCESS == key.Create(HKEY_CURRENT_USER, OPT_REGKEY_MATROSKASplit)) {
@@ -2902,7 +2890,7 @@ STDMETHODIMP CMatroskaSplitterFilter::Apply()
 		key.SetDWORDValue(OPT_Reindex, m_bReindex);
 	}
 #else
-	CProfile& profile = AfxGetProfile();
+	CProfile& profile{ AfxGetProfile() };
 	profile.WriteBool(OPT_SECTION_MATROSKASplit, OPT_LoadEmbeddedFonts, m_bLoadEmbeddedFonts);
 	profile.WriteBool(OPT_SECTION_MATROSKASplit, OPT_CalcDuration, m_bCalcDuration);
 	profile.WriteBool(OPT_SECTION_MATROSKASplit, OPT_Reindex, m_bReindex);
@@ -2911,8 +2899,7 @@ STDMETHODIMP CMatroskaSplitterFilter::Apply()
 	return S_OK;
 }
 
-STDMETHODIMP CMatroskaSplitterFilter::SetLoadEmbeddedFonts(BOOL nValue)
-{
+[[nodiscard]] STDMETHODIMP CMatroskaSplitterFilter::SetLoadEmbeddedFonts(const BOOL nValue) {
 	CAutoLock cAutoLock(&m_csProps);
 	m_bLoadEmbeddedFonts = !!nValue;
 	return S_OK;
@@ -2924,8 +2911,7 @@ STDMETHODIMP_(BOOL) CMatroskaSplitterFilter::GetLoadEmbeddedFonts()
 	return m_bLoadEmbeddedFonts;
 }
 
-STDMETHODIMP CMatroskaSplitterFilter::SetCalcDuration(BOOL nValue)
-{
+[[nodiscard]] STDMETHODIMP CMatroskaSplitterFilter::SetCalcDuration(const BOOL nValue) {
 	CAutoLock cAutoLock(&m_csProps);
 	m_bCalcDuration = !!nValue;
 	return S_OK;
@@ -2937,8 +2923,7 @@ STDMETHODIMP_(BOOL) CMatroskaSplitterFilter::GetCalcDuration()
 	return m_bCalcDuration;
 }
 
-STDMETHODIMP CMatroskaSplitterFilter::SetReindex(BOOL nValue)
-{
+[[nodiscard]] STDMETHODIMP CMatroskaSplitterFilter::SetReindex(const BOOL nValue) {
 	CAutoLock cAutoLock(&m_csProps);
 	m_bReindex = !!nValue;
 	return S_OK;
@@ -2952,32 +2937,31 @@ STDMETHODIMP_(BOOL) CMatroskaSplitterFilter::GetReindex()
 
 // IExFilterInfo
 
-STDMETHODIMP CMatroskaSplitterFilter::GetPropertyInt(LPCSTR field, int *value)
-{
+[[nodiscard]] STDMETHODIMP CMatroskaSplitterFilter::GetPropertyInt(const LPCSTR field, int * const value){
 	CheckPointer(value, E_POINTER);
 
-	if (!strcmp(field, "VIDEO_PROFILE")) {
+	if (!std::strcmp(field, "VIDEO_PROFILE")) {
 		if (m_profile != -1) {
 			*value = m_profile;
 			return S_OK;
 		}
 		return E_ABORT;
 	}
-	else if (!strcmp(field, "VIDEO_PIXEL_FORMAT")) {
+	else if (!std::strcmp(field, "VIDEO_PIXEL_FORMAT")) {
 		if (m_pix_fmt != -1) {
 			*value = m_pix_fmt;
 			return S_OK;
 		}
 		return E_ABORT;
 	}
-	else if (!strcmp(field, "VIDEO_INTERLACED")) {
+	else if (!std::strcmp(field, "VIDEO_INTERLACED")) {
 		if (m_interlaced != -1) {
 			*value = m_interlaced;
 			return S_OK;
 		}
 		return E_ABORT;
 	}
-	else if (!strcmp(field, "VIDEO_FLAG_ONLY_DTS")) {
+	else if (!std::strcmp(field, "VIDEO_FLAG_ONLY_DTS")) {
 		*value = m_dtsonly;
 		return S_OK;
 	}
@@ -2985,38 +2969,37 @@ STDMETHODIMP CMatroskaSplitterFilter::GetPropertyInt(LPCSTR field, int *value)
 	return E_INVALIDARG;
 }
 
-STDMETHODIMP CMatroskaSplitterFilter::GetPropertyBin(LPCSTR field, LPVOID *value, unsigned *size)
-{
+[[nodiscard]] STDMETHODIMP CMatroskaSplitterFilter::GetPropertyBin(const LPCSTR field, LPVOID * const value, unsigned * const size){
 	CheckPointer(value, E_POINTER);
 	CheckPointer(size, E_POINTER);
 
-	if (!strcmp(field, "HDR_MASTERING_METADATA")) {
+	if (!std::strcmp(field, "HDR_MASTERING_METADATA")) {
 		if (m_MasterDataHDR) {
 			*size = sizeof(*m_MasterDataHDR);
-			*value = (LPVOID)LocalAlloc(LPTR, *size);
-			memcpy(*value, m_MasterDataHDR, *size);
+			*value = reinterpret_cast<LPVOID>(const_cast<void*>(static_cast<const void*>(::LocalAlloc(LPTR, *size))));
+			std::memcpy(*value, m_MasterDataHDR, *size);
 
 			return S_OK;
 		}
 		return E_ABORT;
 	}
 
-	if (!strcmp(field, "HDR_CONTENT_LIGHT_LEVEL")) {
+	if (!std::strcmp(field, "HDR_CONTENT_LIGHT_LEVEL")) {
 		if (m_HDRContentLightLevel) {
 			*size = sizeof(*m_HDRContentLightLevel);
-			*value = (LPVOID)LocalAlloc(LPTR, *size);
-			memcpy(*value, m_HDRContentLightLevel, *size);
+			*value = reinterpret_cast<LPVOID>(const_cast<void*>(static_cast<const void*>(::LocalAlloc(LPTR, *size))));
+			std::memcpy(*value, m_HDRContentLightLevel, *size);
 
 			return S_OK;
 		}
 		return E_ABORT;
 	}
 
-	if (!strcmp(field, "VIDEO_COLOR_SPACE")) {
+	if (!std::strcmp(field, "VIDEO_COLOR_SPACE")) {
 		if (m_ColorSpace) {
 			*size = sizeof(*m_ColorSpace);
-			*value = (LPVOID)LocalAlloc(LPTR, *size);
-			memcpy(*value, m_ColorSpace, *size);
+			*value = reinterpret_cast<LPVOID>(const_cast<void*>(static_cast<const void*>(::LocalAlloc(LPTR, *size))));
+			std::memcpy(*value, m_ColorSpace, *size);
 
 			return S_OK;
 		}
@@ -3030,8 +3013,8 @@ STDMETHODIMP CMatroskaSplitterFilter::GetPropertyBin(LPCSTR field, LPVOID *value
 // CMatroskaSplitterOutputPin
 //
 
-CMatroskaSplitterOutputPin::CMatroskaSplitterOutputPin(std::vector<CMediaType>& mts, LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr)
-	: CBaseSplitterOutputPin(mts, pName, pFilter, pLock, phr)
+CMatroskaSplitterOutputPin::CMatroskaSplitterOutputPin(std::vector<CMediaType>& mts, LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr)
+	: CBaseSplitterOutputPin{mts, pName, pFilter, pLock, phr}
 {
 	if (mts[0].subtype == MEDIASUBTYPE_HDMVSUB) {
 		m_SubtitleType = hdmvsub;
@@ -3045,8 +3028,7 @@ CMatroskaSplitterOutputPin::~CMatroskaSplitterOutputPin()
 {
 }
 
-HRESULT CMatroskaSplitterOutputPin::DeliverNewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate)
-{
+[[nodiscard]] HRESULT CMatroskaSplitterOutputPin::DeliverNewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate) {
 	m_bNeedNextSubtitle = false;
 
 	return __super::DeliverNewSegment(tStart, tStop, dRate);
@@ -3058,11 +3040,11 @@ HRESULT CMatroskaSplitterOutputPin::QueuePacket(std::unique_ptr<CPacket> p)
 		return S_FALSE;
 	}
 
-	bool force_packet = false;
+	bool force_packet{ false };
 
 	if (m_SubtitleType == hdmvsub) {
-		if (p && p->size() >= 3) {
-			const BYTE segtype = p->data()[0];
+		if (p && (p->size() >= 3)) {
+			const BYTE segtype{ static_cast<BYTE>(p->data()[0]) };
 			if (segtype == 22) {
 				// this is first packet of HDMV sub, set standart mode
 				m_bNeedNextSubtitle = false;
@@ -3075,15 +3057,15 @@ HRESULT CMatroskaSplitterOutputPin::QueuePacket(std::unique_ptr<CPacket> p)
 		}
 	}
 	else if (m_SubtitleType == dvbsub) {
-		if (p && p->size() >= 6) {
-			BYTE* pos = p->data();
-			BYTE* end = pos + p->size();
+		if (p && (p->size() >= 6)) {
+			BYTE* pos{ p->data() };
+			BYTE* const end{ pos + p->size() };
 
 			while (pos + 6 < end) {
 				if (*pos++ == 0x0F) {
-					const WORD segtype = *pos++;
+					const WORD segtype{ static_cast<WORD>(*pos++) };
 					pos += 2;
-					const WORD seglength = _byteswap_ushort(GETU16(pos));
+					const WORD seglength{ static_cast<WORD>(_byteswap_ushort(GETU16(pos))) };
 					pos += 2 + seglength;
 
 					if (segtype == 0x14) { // first "display" segment
@@ -3098,7 +3080,7 @@ HRESULT CMatroskaSplitterOutputPin::QueuePacket(std::unique_ptr<CPacket> p)
 		}
 	}
 
-	if (S_OK == m_hrDeliver && (force_packet || ((CMatroskaSplitterFilter*)m_pSplitter)->IsHdmvDvbSubPinDrying())) {
+	if ((S_OK == m_hrDeliver) && (force_packet || ((reinterpret_cast<CMatroskaSplitterFilter*>(m_pSplitter))->IsHdmvDvbSubPinDrying()))) {
 		m_queue.Add(p);
 		return m_hrDeliver;
 	}

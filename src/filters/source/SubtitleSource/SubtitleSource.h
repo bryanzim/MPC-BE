@@ -34,15 +34,15 @@ protected:
 	CStringW m_fn;
 
 public:
-	CSubtitleSource(LPUNKNOWN lpunk, HRESULT* phr, const CLSID& clsid);
+	CSubtitleSource(const LPUNKNOWN lpunk, HRESULT* const phr, const CLSID& clsid);
 	virtual ~CSubtitleSource();
 
 	DECLARE_IUNKNOWN;
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
 	// IFileSourceFilter
-	STDMETHODIMP Load(LPCOLESTR pszFileName, const AM_MEDIA_TYPE* pmt);
-	STDMETHODIMP GetCurFile(LPOLESTR* ppszFileName, AM_MEDIA_TYPE* pmt);
+	[[nodiscard]] STDMETHODIMP Load(const LPCOLESTR pszFileName, const AM_MEDIA_TYPE* const pmt);
+	[[nodiscard]] STDMETHODIMP GetCurFile(LPOLESTR* const ppszFileName, AM_MEDIA_TYPE* const pmt);
 
 	// IAMFilterMiscFlags
 	STDMETHODIMP_(ULONG) GetMiscFlags();
@@ -50,7 +50,7 @@ public:
 	virtual HRESULT GetMediaType(CMediaType* pmt) PURE;
 
 	// CBaseFilter
-	STDMETHODIMP QueryFilterInfo(FILTER_INFO* pInfo);
+	[[nodiscard]] STDMETHODIMP QueryFilterInfo(FILTER_INFO* const pInfo);
 };
 
 class CSubtitleStream
@@ -59,20 +59,20 @@ class CSubtitleStream
 {
 	CCritSec m_cSharedState;
 
-	int m_nPosition = 0;
+	int m_nPosition{ 0 };
 
-	BOOL m_bDiscontinuity = FALSE;
-	BOOL m_bFlushing = FALSE;
+	BOOL m_bDiscontinuity{ static_cast<BOOL>(FALSE) };
+	BOOL m_bFlushing{ static_cast<BOOL>(FALSE) };
 
-	HRESULT OnThreadStartPlay();
-	HRESULT OnThreadCreate();
+	[[nodiscard]] HRESULT OnThreadStartPlay();
+	[[nodiscard]] HRESULT OnThreadCreate();
 
 	void UpdateFromSeek();
-	STDMETHODIMP SetRate(double dRate);
+	[[nodiscard]] STDMETHODIMP SetRate(const double dRate);
 
-	HRESULT ChangeStart();
-	HRESULT ChangeStop();
-	HRESULT ChangeRate() {
+	[[nodiscard]] HRESULT ChangeStart();
+	[[nodiscard]] HRESULT ChangeStop();
+	[[nodiscard]] HRESULT ChangeRate() {
 		return S_OK;
 	}
 
@@ -80,78 +80,78 @@ protected:
 	CRenderedTextSubtitle m_rts;
 
 public:
-	CSubtitleStream(const WCHAR* wfn, CSubtitleSource* pParent, HRESULT* phr);
+	CSubtitleStream(const WCHAR* const wfn, CSubtitleSource* const pParent, HRESULT* const phr);
 	virtual ~CSubtitleStream();
 
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
-	HRESULT DecideBufferSize(IMemAllocator* pIMemAlloc, ALLOCATOR_PROPERTIES* pProperties);
-	HRESULT FillBuffer(IMediaSample* pSample);
-	HRESULT GetMediaType(CMediaType* pmt);
-	HRESULT CheckMediaType(const CMediaType* pmt);
+	[[nodiscard]] HRESULT DecideBufferSize(IMemAllocator* const pIMemAlloc, ALLOCATOR_PROPERTIES* const pProperties);
+	[[nodiscard]] HRESULT FillBuffer(IMediaSample* const pSample);
+	[[nodiscard]] HRESULT GetMediaType(CMediaType* const pmt);
+	[[nodiscard]] HRESULT CheckMediaType(const CMediaType* const pmt);
 
-	STDMETHODIMP Notify(IBaseFilter* pSender, Quality q);
+	[[nodiscard]] STDMETHODIMP Notify(IBaseFilter* const pSender, const Quality q);
 };
 
 class __declspec(uuid("E44CA3B5-A0FF-41A0-AF16-42429B1095EA"))
 	CSubtitleSourceASCII : public CSubtitleSource
 {
 public:
-	CSubtitleSourceASCII(LPUNKNOWN lpunk, HRESULT* phr);
+	CSubtitleSourceASCII(const LPUNKNOWN lpunk, HRESULT* const phr);
 
-	HRESULT GetMediaType(CMediaType* pmt);
+	[[nodiscard]] HRESULT GetMediaType(CMediaType* const pmt);
 };
 
 class __declspec(uuid("87864E0F-7073-4E39-B802-143DE0ED4964"))
 	CSubtitleSourceUTF8 : public CSubtitleSource
 {
 public:
-	CSubtitleSourceUTF8(LPUNKNOWN lpunk, HRESULT* phr);
+	CSubtitleSourceUTF8(const LPUNKNOWN lpunk, HRESULT* const phr);
 
-	HRESULT GetMediaType(CMediaType* pmt);
+	[[nodiscard]] HRESULT GetMediaType(CMediaType* const pmt);
 };
 
 class __declspec(uuid("18316B1A-5877-4CC4-85FD-EDE65CD489EC"))
 	CSubtitleSourceSSA : public CSubtitleSource
 {
 public:
-	CSubtitleSourceSSA(LPUNKNOWN lpunk, HRESULT* phr);
+	CSubtitleSourceSSA(const LPUNKNOWN lpunk, HRESULT* const phr);
 
-	HRESULT GetMediaType(CMediaType* pmt);
+	[[nodiscard]] HRESULT GetMediaType(CMediaType* const pmt);
 };
 
 class __declspec(uuid("416782BC-1D87-48C0-8F65-F113A5CB8E15"))
 	CSubtitleSourceASS : public CSubtitleSource
 {
 public:
-	CSubtitleSourceASS(LPUNKNOWN lpunk, HRESULT* phr);
+	CSubtitleSourceASS(const LPUNKNOWN lpunk, HRESULT* const phr);
 
-	HRESULT GetMediaType(CMediaType* pmt);
+	[[nodiscard]] HRESULT GetMediaType(CMediaType* const pmt);
 };
 
 class __declspec(uuid("D7215AFC-DFE6-483B-9AF3-6BBECFF14CF4"))
 	CSubtitleSourceUSF : public CSubtitleSource
 {
 public:
-	CSubtitleSourceUSF(LPUNKNOWN lpunk, HRESULT* phr);
+	CSubtitleSourceUSF(const LPUNKNOWN lpunk, HRESULT* const phr);
 
-	HRESULT GetMediaType(CMediaType* pmt);
+	[[nodiscard]] HRESULT GetMediaType(CMediaType* const pmt);
 };
 
 class __declspec(uuid("932E75D4-BBD4-4A0F-9071-6728FBDC4C98"))
 	CSubtitleSourcePreview : public CSubtitleSource
 {
 public:
-	CSubtitleSourcePreview(LPUNKNOWN lpunk, HRESULT* phr);
+	CSubtitleSourcePreview(const LPUNKNOWN lpunk, HRESULT* const phr);
 
-	HRESULT GetMediaType(CMediaType* pmt);
+	[[nodiscard]] HRESULT GetMediaType(CMediaType* const pmt);
 };
 
 class __declspec(uuid("CF0D7280-527D-415E-BA02-56017484D73E"))
 	CSubtitleSourceARGB : public CSubtitleSource
 {
 public:
-	CSubtitleSourceARGB(LPUNKNOWN lpunk, HRESULT* phr);
+	CSubtitleSourceARGB(const LPUNKNOWN lpunk, HRESULT* const phr);
 
-	HRESULT GetMediaType(CMediaType* pmt);
+	[[nodiscard]] HRESULT GetMediaType(CMediaType* const pmt);
 };

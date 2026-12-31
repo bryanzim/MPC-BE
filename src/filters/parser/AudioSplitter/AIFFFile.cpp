@@ -19,6 +19,10 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstdint>
+
 #include "AIFFFile.h"
 
 #define AIFF_C_VERSION1 FCC(0xA2805140)
@@ -36,15 +40,14 @@ union chunk_t {
 //
 
 CAIFFFile::CAIFFFile()
-	: CAudioFile()
+	: CAudioFile{}
 {
 	m_subtype = MEDIASUBTYPE_PCM_TWOS;
 }
 
-void CAIFFFile::SetProperties(IBaseFilter* pBF)
-{
+void CAIFFFile::SetProperties(IBaseFilter* const pBF){
 	if (!m_info.empty()) {
-		if (CComQIPtr<IDSMPropertyBag> pPB = pBF) {
+		if (CComQIPtr<IDSMPropertyBag> pPB{ pBF }) {
 			for (const auto& [tag, value] : m_info) {
 				switch (tag) {
 				case FCC('NAME'):
@@ -67,34 +70,33 @@ void CAIFFFile::SetProperties(IBaseFilter* pBF)
 	__super::SetProperties(pBF);
 }
 
-HRESULT CAIFFFile::Open(CBaseSplitterFile* pFile, const int headerpos)
-{
+[[nodiscard]] HRESULT CAIFFFile::Open(CBaseSplitterFile* const pFile, const int headerpos) {
 	m_pFile = pFile;
 	m_pFile->Seek(headerpos);
 	m_startpos = -1;
 
-	alignas(4) BYTE data[12];
-	if (m_pFile->ByteRead(data, sizeof(data)) != S_OK
-			|| GETU32(data+0) != FCC('FORM')
-			|| (GETU32(data+8) != FCC('AIFF') && (GETU32(data+8) != FCC('AIFC')))) {
+	alignas(4) std::array<BYTE, 12U> data;
+	if ((m_pFile->ByteRead(data.data(), sizeof(data)) != S_OK)
+			|| (GETU32(data.data()+0) != FCC('FORM'))
+			|| ((GETU32(data.data()+8) != FCC('AIFF')) && (GETU32(data.data()+8) != FCC('AIFC')))) {
 		return E_FAIL;
 	}
 
-	__int64 end = _byteswap_ulong(GETU32(data + 4));
+	__int64 end{ static_cast<__int64>(_byteswap_ulong(GETU32(data.data() + 4))) };
 	end -= 4;
 	end = std::min(end, m_pFile->GetLength() - 12);
 
 	chunk_t Chunk;
 
-	while (m_pFile->ByteRead(Chunk.data, sizeof(Chunk)) == S_OK && m_pFile->GetPos() < end) {
-		const auto pos = m_pFile->GetPos();
+	while ((m_pFile->ByteRead(Chunk.data, sizeof(Chunk)) == S_OK) && (m_pFile->GetPos() < end)) {
+		const auto pos{ m_pFile->GetPos() };
 		Chunk.size = _byteswap_ulong(Chunk.size);
 
 		DLog(L"CAIFFFile::Open() : found '%c%c%c%c' chunk, size - %lu",
-			WCHAR((Chunk.id >> 0)  & 0xff),
-			WCHAR((Chunk.id >> 8)  & 0xff),
-			WCHAR((Chunk.id >> 16) & 0xff),
-			WCHAR((Chunk.id >> 24) & 0xff),
+			static_cast<WCHAR>((Chunk.id >> 0)  & 0xff),
+			static_cast<WCHAR>((Chunk.id >> 8)  & 0xff),
+			static_cast<WCHAR>((Chunk.id >> 16) & 0xff),
+			static_cast<WCHAR>((Chunk.id >> 24) & 0xff),
 			Chunk.size);
 
 		switch (Chunk.id) {
@@ -104,17 +106,17 @@ HRESULT CAIFFFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 			}
 			break;
 		case FCC('FVER'):
-			if (m_pFile->ByteRead(&m_version, 4) != S_OK || m_version != AIFF_C_VERSION1) {
+			if ((m_pFile->ByteRead(&m_version, 4) != S_OK) || (m_version != AIFF_C_VERSION1)) {
 				return E_FAIL;
 			}
 			break;
 		case FCC('SSND'):
 			m_endpos = m_pFile->GetPos() + Chunk.size;
 
-			if (m_pFile->ByteRead(data, 4) != S_OK) {
+			if (m_pFile->ByteRead(data.data(), 4) != S_OK) {
 				return E_FAIL;
 			}
-			m_startpos = _byteswap_ushort(GETU32(data));
+			m_startpos = _byteswap_ushort(GETU32(data.data()));
 
 			m_pFile->Skip(4);
 			m_startpos += m_pFile->GetPos();
@@ -145,32 +147,31 @@ HRESULT CAIFFFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 	return (m_startpos && m_samplerate) ? S_OK : E_FAIL;
 }
 
-REFERENCE_TIME CAIFFFile::Seek(REFERENCE_TIME rt)
-{
-	if (rt <= 0) {
+[[nodiscard]] REFERENCE_TIME CAIFFFile::Seek(const REFERENCE_TIME rt) {
+	REFERENCE_TIME seekTime{ rt };
+	if (seekTime <= 0) {
 		m_pFile->Seek(m_startpos);
 		return 0;
 	}
 
-	auto len = SCALE64(m_length, rt , m_rtduration);
+	auto len{ SCALE64(m_length, seekTime , m_rtduration) };
 	len -= len % m_block_align;
 	m_pFile->Seek(m_startpos + len);
 
-	rt = SCALE64(UNITS, len, m_nAvgBytesPerSec);
+	seekTime = SCALE64(UNITS, len, m_nAvgBytesPerSec);
 
-	return rt;
+	return seekTime;
 }
 
-int CAIFFFile::GetAudioFrame(CPacket* packet, REFERENCE_TIME rtStart)
-{
-	const __int64 start = m_pFile->GetPos();
+[[nodiscard]] int CAIFFFile::GetAudioFrame(CPacket* const packet, const REFERENCE_TIME rtStart) {
+	const __int64 start{ static_cast<__int64>(m_pFile->GetPos()) };
 
 	if (start + m_block_align > m_endpos) {
 		return 0;
 	}
 
-	const auto size = std::min((__int64)m_block_size, m_endpos - start);
-	if (!packet->SetCount(size) || m_pFile->ByteRead(packet->data(), size) != S_OK) {
+	const auto size{ std::min(static_cast<__int64>(m_block_size), m_endpos - start) };
+	if ((!packet->SetCount(size)) || (m_pFile->ByteRead(packet->data(), size) != S_OK)) {
 		return 0;
 	}
 
@@ -180,20 +181,19 @@ int CAIFFFile::GetAudioFrame(CPacket* packet, REFERENCE_TIME rtStart)
 	return size;
 }
 
-HRESULT CAIFFFile::ReadCommonTag(const DWORD chunk_size)
-{
-	uint16_t data[9];
+[[nodiscard]] HRESULT CAIFFFile::ReadCommonTag(const DWORD chunk_size) {
+	std::array<std::uint16_t, 9U> data{};
 
-	if (chunk_size < 18 || m_pFile->ByteRead(&data, 18) != S_OK) {
+	if ((chunk_size < 18) || (m_pFile->ByteRead(data.data(), 18) != S_OK)) {
 		return E_FAIL;
 	};
 
 	m_channels = _byteswap_ushort(data[0]);
 	m_bitdepth = _byteswap_ushort(data[3]);
 
-	int16_t exp = _byteswap_ushort(data[4]) - 16383 - 63;
-	uint64_t val = _byteswap_uint64(GETU64(&data[5]));
-	if (exp < -63 || exp > 63) {
+	const std::int16_t exp{ static_cast<std::int16_t>(_byteswap_ushort(data[4]) - 16383 - 63) };
+	const std::uint64_t val{ static_cast<std::uint64_t>(_byteswap_uint64(GETU64(&data[5]))) };
+	if ((exp < -63) || (exp > 63)) {
 		DLog(L"CAIFFFile::ReadCommonTag() : exp %d is out of range", exp);
 		return E_FAIL;
 	}
@@ -203,8 +203,8 @@ HRESULT CAIFFFile::ReadCommonTag(const DWORD chunk_size)
 	m_nAvgBytesPerSec = m_samplerate * m_block_align;
 
 	if (m_version == AIFF_C_VERSION1) {
-		uint32_t fourcc;
-		if (chunk_size < 18+4 || m_pFile->ByteRead(&fourcc, sizeof(fourcc)) != S_OK) {
+		std::uint32_t fourcc;
+		if ((chunk_size < 18+4) || (m_pFile->ByteRead(&fourcc, sizeof(fourcc)) != S_OK)) {
 			return E_FAIL;
 		};
 
@@ -237,14 +237,13 @@ HRESULT CAIFFFile::ReadCommonTag(const DWORD chunk_size)
 		}
 	}
 
-	m_block_size = std::max((DWORD)m_block_align, m_nAvgBytesPerSec / 16);
+	m_block_size = std::max(static_cast<DWORD>(m_block_align), m_nAvgBytesPerSec / 16);
 	m_block_size -= m_block_size % m_block_align;
 
 	return S_OK;
 }
 
-HRESULT CAIFFFile::ReadMetadataTag(const DWORD chunk_id, const DWORD chunk_size)
-{
+[[nodiscard]] HRESULT CAIFFFile::ReadMetadataTag(const DWORD chunk_id, const DWORD chunk_size) {
 	CStringA value;
 	if (m_pFile->ByteRead(value.GetBufferSetLength(chunk_size), chunk_size) == S_OK) {
 		m_info[chunk_id] = UTF8orLocalToWStr(value);

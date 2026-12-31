@@ -19,26 +19,31 @@
 
 #pragma once
 
+#include <cstring>
+#include <cmath>
+
+
 #include <assert.h>
+#include <cstdlib>
 
 template <class T>
 class FloatingAverage
 {
 public:
-  FloatingAverage(const unsigned int iNumSamples = 10) {
+  explicit FloatingAverage(const unsigned int iNumSamples = 10U) {
     SetNumSamples(iNumSamples);
   }
 
   ~FloatingAverage() {
-    free(m_Samples);
+    std::free(m_Samples);
   }
 
   void SetNumSamples(const unsigned int iNumSamples) {
     if (iNumSamples > m_NumSamplesAlloc) {
-      m_Samples = (T *)realloc(m_Samples, iNumSamples * sizeof(T));
+      m_Samples = reinterpret_cast<T *>(const_cast<void*>(static_cast<const void*>(std::realloc(m_Samples, iNumSamples * sizeof(T)))));
       m_NumSamplesAlloc = iNumSamples;
     }
-    memset(m_Samples, 0, sizeof(T) * m_NumSamplesAlloc);
+    std::memset(m_Samples, 0, sizeof(T) * m_NumSamplesAlloc);
     m_NumSamples = iNumSamples;
     m_CurrentSample = 0;
   }
@@ -50,52 +55,52 @@ public:
     }
   }
 
-  T Average() const {
-    T fAverage = 0;
-    for(unsigned int i = 0; i < m_NumSamples; ++i) {
+  [[nodiscard]] T Average() const   {
+    T fAverage{ 0 };
+    for (unsigned int i{ 0U }; i < m_NumSamples; ++i) {
       fAverage += m_Samples[i] / m_NumSamples;
     }
     return fAverage;
   }
 
-  T Minimum() const {
-    T min = m_Samples[0];
-    for(unsigned int i = 1; i < m_NumSamples; ++i) {
+  [[nodiscard]] T Minimum() const   {
+    T min{ m_Samples[0] };
+    for (unsigned int i{ 1U }; i < m_NumSamples; ++i) {
       if (m_Samples[i] < min)
-        min = m_Samples[i];
+        { min = m_Samples[i]; }
     }
     return min;
   }
 
-  T AbsMinimum() const {
-    T min = m_Samples[0];
-    for(unsigned int i = 1; i < m_NumSamples; ++i) {
-      if (abs(m_Samples[i]) < abs(min))
-        min = m_Samples[i];
+  [[nodiscard]] T AbsMinimum() const   {
+    T min{ m_Samples[0] };
+    for (unsigned int i{ 1U }; i < m_NumSamples; ++i) {
+      if (std::abs(m_Samples[i]) < std::abs(min))
+        { min = m_Samples[i]; }
     }
     return min;
   }
 
-  T Maximum() const {
-    T max = m_Samples[0];
-    for(unsigned int i = 1; i < m_NumSamples; ++i) {
+  [[nodiscard]] T Maximum() const   {
+    T max{ m_Samples[0] };
+    for (unsigned int i{ 1U }; i < m_NumSamples; ++i) {
       if (m_Samples[i] > max)
-        max = m_Samples[i];
+        { max = m_Samples[i]; }
     }
     return max;
   }
 
-  T AbsMaximum() const {
-    T max = m_Samples[0];
-    for(unsigned int i = 1; i < m_NumSamples; ++i) {
-      if (abs(m_Samples[i]) > abs(max))
-        max = m_Samples[i];
+  [[nodiscard]] T AbsMaximum() const   {
+    T max{ m_Samples[0] };
+    for (unsigned int i{ 1U }; i < m_NumSamples; ++i) {
+      if (std::abs(m_Samples[i]) > std::abs(max))
+        { max = m_Samples[i]; }
     }
     return max;
   }
 
-  void OffsetValues(const T value) const {
-    for(unsigned int i = 0; i < m_NumSamples; ++i) {
+  void OffsetValues(const T value) const   {
+    for (unsigned int i{ 0U }; i < m_NumSamples; ++i) {
       m_Samples[i] += value;
     }
   }
@@ -106,7 +111,7 @@ public:
 
 private:
   T *m_Samples                   = nullptr;
-  unsigned int m_NumSamples      = 0;
-  unsigned int m_NumSamplesAlloc = 0;
-  unsigned int m_CurrentSample   = 0;
+  unsigned int m_NumSamples{ 0U };
+  unsigned int m_NumSamplesAlloc{ 0U };
+  unsigned int m_CurrentSample{ 0U };
 };

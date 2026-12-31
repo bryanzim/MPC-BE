@@ -24,26 +24,25 @@
 #include "DSUtil/FileHandle.h"
 #include "controls/DarkTheme.h"
 
-static MediaInfoLib::String mi_get_lang_file()
-{
-	HINSTANCE mpcres = LoadLibraryW(CMPlayerCApp::GetSatelliteDll(AfxGetAppSettings().iLanguage));
+[[nodiscard]] static MediaInfoLib::String mi_get_lang_file() {
+	const HINSTANCE mpcres{ ::LoadLibraryW(CMPlayerCApp::GetSatelliteDll(AfxGetAppSettings().iLanguage)) };
 
 	MediaInfoLib::String str;
 	if (mpcres) {
-		HRSRC hRes = FindResourceW(mpcres, MAKEINTRESOURCEW(IDB_MEDIAINFO_LANGUAGE), L"FILE");
+		HRSRC hRes{ FindResourceW(mpcres, MAKEINTRESOURCEW(IDB_MEDIAINFO_LANGUAGE), L"FILE") };
 
 		if (hRes) {
-			HANDLE lRes = ::LoadResource(mpcres, hRes);
+			const HANDLE lRes{ ::LoadResource(mpcres, hRes) };
 			if (lRes) {
-				LPCSTR lpMultiByteStr = (LPCSTR)LockResource(lRes);
+				const LPCSTR lpMultiByteStr{ static_cast<LPCSTR>(LockResource(lRes)) };
 
-				int len = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, lpMultiByteStr, -1, nullptr, 0);
+				const int len{ static_cast<int>(::MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, lpMultiByteStr, -1, nullptr, 0)) };
 				if (len) {
 					str.resize(len-1);
-					MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, lpMultiByteStr, -1, str.data(), len);
+					::MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, lpMultiByteStr, -1, str.data(), len);
 				}
 			}
-			FreeLibrary(mpcres);
+			::FreeLibrary(mpcres);
 		}
 	}
 
@@ -53,27 +52,25 @@ static MediaInfoLib::String mi_get_lang_file()
 // CPPageFileMediaInfo dialog
 
 IMPLEMENT_DYNAMIC(CPPageFileMediaInfo, CPropertyPage)
-CPPageFileMediaInfo::CPPageFileMediaInfo(const std::list<CStringW>& files, CDPI* pSheetDpi)
-	: CPropertyPage(CPPageFileMediaInfo::IDD, CPPageFileMediaInfo::IDD)
-	, m_files(files)
-	, m_pSheetDpi(pSheetDpi)
+CPPageFileMediaInfo::CPPageFileMediaInfo(const std::list<CStringW>& files, CDPI* const pSheetDpi)
+	: CPropertyPage{CPPageFileMediaInfo::IDD, CPPageFileMediaInfo::IDD}
+	, m_files{files}
+	, m_pSheetDpi{pSheetDpi}
 {
 	ASSERT(pSheetDpi);
 }
 
-void CPPageFileMediaInfo::DoDataExchange(CDataExchange* pDX)
-{
+void CPPageFileMediaInfo::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 
 	DDX_Control(pDX, IDC_COMBO1, m_cbFilename);
 	DDX_Control(pDX, IDC_MIEDIT, m_edMediainfo);
 }
 
-BOOL CPPageFileMediaInfo::PreTranslateMessage(MSG* pMsg)
-{
-	if (pMsg->message == WM_KEYDOWN && pMsg->hwnd == m_edMediainfo.m_hWnd) {
-		if ((LOWORD(pMsg->wParam) == 'A' || LOWORD(pMsg->wParam) == 'a')
-				&& GetKeyState(VK_CONTROL) < 0) {
+[[nodiscard]] BOOL CPPageFileMediaInfo::PreTranslateMessage(MSG* const pMsg){
+	if ((pMsg->message == WM_KEYDOWN) && (pMsg->hwnd == m_edMediainfo.m_hWnd)) {
+		if (((LOWORD(pMsg->wParam) == 'A') || (LOWORD(pMsg->wParam) == 'a'))
+				&& (::GetKeyState(VK_CONTROL) < 0)) {
 			m_edMediainfo.SetSel(0, -1, TRUE);
 			return TRUE;
 		}
@@ -90,17 +87,16 @@ END_MESSAGE_MAP()
 
 // CPPageFileMediaInfo message handlers
 
-BOOL CPPageFileMediaInfo::OnInitDialog()
-{
+[[nodiscard]] BOOL CPPageFileMediaInfo::OnInitDialog() {
 	__super::OnInitDialog();
 
-	LOGFONTW lf = {};
+	LOGFONTW lf{};
 	lf.lfPitchAndFamily = FIXED_PITCH | FF_DONTCARE;
 	lf.lfHeight = -m_pSheetDpi->ScaleY(12);
 
 	for(const auto& fontname : MonospaceFonts) {
 		if (IsFontInstalled(fontname)) {
-			wcscpy_s(lf.lfFaceName, LF_FACESIZE, fontname);
+			::wcscpy_s(lf.lfFaceName, LF_FACESIZE, fontname);
 			if (m_font.CreateFontIndirectW(&lf)) {
 				break;
 			}
@@ -113,7 +109,7 @@ BOOL CPPageFileMediaInfo::OnInitDialog()
 		m_cbFilename.AddString(GetFileName(fn));
 	}
 	m_cbFilename.SetCurSel(0);
-	if (m_cbFilename.GetCount() <= 1) {
+	if (m_cbFilename.GetCount() <= 1U) {
 		m_cbFilename.EnableWindow(FALSE);
 	}
 	OnComboFileChange();
@@ -123,8 +119,7 @@ BOOL CPPageFileMediaInfo::OnInitDialog()
 	return TRUE;
 }
 
-BOOL CPPageFileMediaInfo::OnSetActive()
-{
+[[nodiscard]] BOOL CPPageFileMediaInfo::OnSetActive() {
 	if (GetParent()->GetDlgItem(IDC_BUTTON_MI_SAVEAS)) {
 		GetParent()->GetDlgItem(IDC_BUTTON_MI_SAVEAS)->ShowWindow(SW_SHOW);
 		GetParent()->GetDlgItem(IDC_BUTTON_MI_CLIPBOARD)->ShowWindow(SW_SHOW);
@@ -133,8 +128,7 @@ BOOL CPPageFileMediaInfo::OnSetActive()
 	return __super::OnSetActive();
 }
 
-BOOL CPPageFileMediaInfo::OnKillActive()
-{
+[[nodiscard]] BOOL CPPageFileMediaInfo::OnKillActive() {
 	if (GetParent()->GetDlgItem(IDC_BUTTON_MI_SAVEAS)) {
 		GetParent()->GetDlgItem(IDC_BUTTON_MI_SAVEAS)->ShowWindow(SW_HIDE);
 		GetParent()->GetDlgItem(IDC_BUTTON_MI_CLIPBOARD)->ShowWindow(SW_HIDE);
@@ -143,10 +137,9 @@ BOOL CPPageFileMediaInfo::OnKillActive()
 	return __super::OnKillActive();
 }
 
-void CPPageFileMediaInfo::OnSize(UINT nType, int cx, int cy)
-{
-	int dx = cx - m_rCrt.Width();
-	int dy = cy - m_rCrt.Height();
+void CPPageFileMediaInfo::OnSize([[maybe_unused]] const UINT nType, const int cx, const int cy) {
+	const int dx{ static_cast<int>(cx - m_rCrt.Width()) };
+	const int dy{ static_cast<int>(cy - m_rCrt.Height()) };
 	GetClientRect(&m_rCrt);
 
 	if (::IsWindow(m_cbFilename.GetSafeHwnd())) {
@@ -168,15 +161,14 @@ void CPPageFileMediaInfo::OnSize(UINT nType, int cx, int cy)
 	}
 }
 
-void CPPageFileMediaInfo::OnComboFileChange()
-{
-	const int sel = m_cbFilename.GetCurSel();
-	if (sel == m_fileindex || sel < 0 || sel >= (int)m_files.size()) {
+void CPPageFileMediaInfo::OnComboFileChange() {
+	const int sel{ static_cast<int>(m_cbFilename.GetCurSel()) };
+	if ((sel == m_fileindex) || (sel < 0) || (sel >= static_cast<int>(m_files.size()))) {
 		return;
 	}
 
 	m_fileindex = sel;
-	auto it = m_files.cbegin();
+	auto it{ m_files.cbegin() };
 	std::advance(it, m_fileindex);
 
 	MediaInfoLib::MediaInfo MI;
@@ -196,7 +188,7 @@ void CPPageFileMediaInfo::OnComboFileChange()
 	}
 
 	PAINTSTRUCT ps;
-	CDC* cDC = m_edMediainfo.BeginPaint(&ps);
+	[[maybe_unused]] CDC* const cDC{ m_edMediainfo.BeginPaint(&ps) };
 	m_edMediainfo.SetWindowTextW(MI_Text);
 	m_edMediainfo.EndPaint(&ps);
 }

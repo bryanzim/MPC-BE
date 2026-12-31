@@ -21,6 +21,9 @@
 
 #pragma once
 
+#include <cstddef>
+
+
 #include <thread>
 #include <condition_variable>
 
@@ -41,10 +44,10 @@ class CSubtitleInputPin : public CBaseInputPin
 		REFERENCE_TIME rtStart, rtStop;
 		std::vector<BYTE> data;
 
-		SubtitleSample(REFERENCE_TIME rtStart, REFERENCE_TIME rtStop, BYTE* pData, size_t len)
-			: rtStart(rtStart)
-			, rtStop(rtStop)
-			, data(pData, pData + len) {}
+		SubtitleSample(const REFERENCE_TIME rtStart, const REFERENCE_TIME rtStop, BYTE* const pData, const std::size_t len)
+			: rtStart{rtStart}
+			, rtStop{rtStop}
+			, data{pData, pData + len} {}
 	};
 
 	std::list<std::unique_ptr<SubtitleSample>> m_sampleQueue;
@@ -59,21 +62,21 @@ class CSubtitleInputPin : public CBaseInputPin
 	void InvalidateSamples();
 
 protected:
-	virtual void AddSubStream(ISubStream* pSubStream) PURE;
-	virtual void RemoveSubStream(ISubStream* pSubStream) PURE;
-	virtual void InvalidateSubtitle(REFERENCE_TIME rtStart, ISubStream* pSubStream) PURE;
+	virtual void AddSubStream(ISubStream* const pSubStream) PURE;
+	virtual void RemoveSubStream(ISubStream* const pSubStream) PURE;
+	virtual void InvalidateSubtitle(const REFERENCE_TIME rtStart, ISubStream* const pSubStream) PURE;
 
 public:
-	CSubtitleInputPin(CBaseFilter* pFilter, CCritSec* pLock, CCritSec* pSubLock, HRESULT* phr);
+	CSubtitleInputPin(CBaseFilter* const pFilter, CCritSec* const pLock, CCritSec* const pSubLock, HRESULT* const phr);
 	~CSubtitleInputPin();
 
-	HRESULT CheckMediaType(const CMediaType* pmt);
-	HRESULT CompleteConnect(IPin* pReceivePin);
-	HRESULT BreakConnect();
-	STDMETHODIMP ReceiveConnection(IPin* pConnector, const AM_MEDIA_TYPE* pmt);
-	STDMETHODIMP NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate);
-	STDMETHODIMP Receive(IMediaSample* pSample);
-	STDMETHODIMP EndOfStream();
+	[[nodiscard]] HRESULT CheckMediaType(const CMediaType* const pmt);
+	[[nodiscard]] HRESULT CompleteConnect(IPin* const pReceivePin);
+	[[nodiscard]] HRESULT BreakConnect();
+	[[nodiscard]] STDMETHODIMP ReceiveConnection(IPin* const pConnector, const AM_MEDIA_TYPE* const pmt);
+	[[nodiscard]] STDMETHODIMP NewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate);
+	[[nodiscard]] STDMETHODIMP Receive(IMediaSample* const pSample);
+	[[nodiscard]] STDMETHODIMP EndOfStream();
 
-	ISubStream* GetSubStream() { return m_pSubStream; }
+	[[nodiscard]] ISubStream* GetSubStream() const { return m_pSubStream; }
 };

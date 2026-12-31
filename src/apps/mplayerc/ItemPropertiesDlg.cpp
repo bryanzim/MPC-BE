@@ -27,10 +27,10 @@
 
 //IMPLEMENT_DYNAMIC(CItemPropertiesDlg, CResizableDialog)
 
-CItemPropertiesDlg::CItemPropertiesDlg(LPCWSTR propName, LPCWSTR propPath, CWnd* pParent /*=nullptr*/)
-	: CResizableDialog(CItemPropertiesDlg::IDD, pParent)
-	, m_PropertyName(propName)
-	, m_PropertyPath(propPath)
+CItemPropertiesDlg::CItemPropertiesDlg(const LPCWSTR propName, const LPCWSTR propPath, CWnd* const pParent /*=nullptr*/)
+	: CResizableDialog{CItemPropertiesDlg::IDD, pParent}
+	, m_PropertyName{propName}
+	, m_PropertyPath{propPath}
 {
 }
 
@@ -38,8 +38,7 @@ CItemPropertiesDlg::~CItemPropertiesDlg()
 {
 }
 
-void CItemPropertiesDlg::DoDataExchange(CDataExchange* pDX)
-{
+void CItemPropertiesDlg::DoDataExchange(CDataExchange* const pDX){
 	CDialog::DoDataExchange(pDX);
 
 	DDX_Control(pDX, IDOK, m_okButton);
@@ -52,8 +51,7 @@ void CItemPropertiesDlg::DoDataExchange(CDataExchange* pDX)
 BEGIN_MESSAGE_MAP(CItemPropertiesDlg, CResizableDialog)
 END_MESSAGE_MAP()
 
-BOOL CItemPropertiesDlg::OnInitDialog()
-{
+[[nodiscard]] BOOL CItemPropertiesDlg::OnInitDialog() {
 	__super::OnInitDialog();
 
 	CStringW caption;
@@ -75,8 +73,7 @@ BOOL CItemPropertiesDlg::OnInitDialog()
 	return TRUE;
 }
 
-void CItemPropertiesDlg::OnOK()
-{
+void CItemPropertiesDlg::OnOK() {
 	UpdateData();
 
 	__super::OnOK();

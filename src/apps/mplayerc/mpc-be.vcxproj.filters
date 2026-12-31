@@ -833,7 +833,7 @@
     <ClInclude Include="WindowsUserChoice.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="rapidjsonHelper.h">
+    <ClInclude Include="..\..\DSUtil\jsonHelper.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="mpc_messages.h">

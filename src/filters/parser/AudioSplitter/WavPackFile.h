@@ -20,19 +20,22 @@
 
 #pragma once
 
+#include <cstdint>
+
+
 #include "AudioFile.h"
 
 class CWavPackFile : public CAudioFile
 {
-	uint32_t m_block_idx_start = 0;
-	uint32_t m_block_idx_end = 0;
+	std::uint32_t m_block_idx_start{ 0U };
+	std::uint32_t m_block_idx_end{ 0U };
 
 public:
-	CWavPackFile();
+	explicit CWavPackFile();
 	~CWavPackFile() = default;
 
-	HRESULT Open(CBaseSplitterFile* pFile, const int headerpos) override;
-	REFERENCE_TIME Seek(REFERENCE_TIME rt) override;
-	int GetAudioFrame(CPacket* packet, REFERENCE_TIME rtStart) override;
-	LPCWSTR GetName() const override { return L"WavPack"; };
+	[[nodiscard]] HRESULT Open(CBaseSplitterFile* const pFile, const int headerpos)override;
+	[[nodiscard]] REFERENCE_TIME Seek(const REFERENCE_TIME rt)override;
+	[[nodiscard]] int GetAudioFrame(CPacket* const packet, const REFERENCE_TIME rtStart)override;
+	[[nodiscard]] LPCWSTR GetName() const override   { return L"WavPack"; };
 };

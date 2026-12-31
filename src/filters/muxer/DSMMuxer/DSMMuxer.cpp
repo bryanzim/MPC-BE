@@ -33,8 +33,8 @@ const AMOVIESETUP_MEDIATYPE sudPinTypesOut[] = {
 };
 
 const AMOVIESETUP_PIN sudpPins[] = {
-	{(LPWSTR)L"Input", FALSE, FALSE, FALSE, TRUE, &CLSID_NULL, nullptr, 0, nullptr},
-	{(LPWSTR)L"Output", FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesOut), sudPinTypesOut}
+	{const_cast<LPWSTR>(L"Input"), FALSE, FALSE, FALSE, TRUE, &CLSID_NULL, nullptr, 0, nullptr},
+	{const_cast<LPWSTR>(L"Output"), FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesOut), sudPinTypesOut}
 };
 
 const AMOVIESETUP_FILTER sudFilter[] = {
@@ -45,15 +45,13 @@ CFactoryTemplate g_Templates[] = {
 	{sudFilter[0].strName, sudFilter[0].clsID, CreateInstance<CDSMMuxerFilter>, nullptr, &sudFilter[0]}
 };
 
-int g_cTemplates = std::size(g_Templates);
+int g_cTemplates{ static_cast<int>(std::size(g_Templates)) };
 
-STDAPI DllRegisterServer()
-{
+STDAPI DllRegisterServer() {
 	return AMovieDllRegisterServer2(TRUE);
 }
 
-STDAPI DllUnregisterServer()
-{
+STDAPI DllUnregisterServer() {
 	return AMovieDllRegisterServer2(FALSE);
 }
 
@@ -63,16 +61,15 @@ CFilterApp theApp;
 
 #endif
 
-template<typename T> static T myabs(T n)
+template<typename T> static T myabs(const T n)
 {
 	return n >= 0 ? n : -n;
 }
 
-static int GetByteLength(UINT64 data, int min = 0)
-{
-	int i = 7;
-	while (i >= min && ((BYTE*)&data)[i] == 0) {
-		i--;
+[[nodiscard]] static int GetByteLength(const UINT64 data, const int min = 0) {
+	int i{ 7 };
+	while ((i >= min) && ((reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&data))))[i] == 0)) {
+		--i;
 	}
 	return ++i;
 }
@@ -81,11 +78,11 @@ static int GetByteLength(UINT64 data, int min = 0)
 // CDSMMuxerFilter
 //
 
-CDSMMuxerFilter::CDSMMuxerFilter(LPUNKNOWN pUnk, HRESULT* phr, bool fAutoChap, bool fAutoRes)
-	: CBaseMuxerFilter(pUnk, phr, __uuidof(this))
-	, m_fAutoChap(fAutoChap)
-	, m_fAutoRes(fAutoRes)
-	, m_rtPrevSyncPoint(INVALID_TIME)
+CDSMMuxerFilter::CDSMMuxerFilter(const LPUNKNOWN pUnk, HRESULT* const phr, const bool fAutoChap, const bool fAutoRes)
+	: CBaseMuxerFilter{pUnk, phr, __uuidof(this)}
+	, m_fAutoChap{fAutoChap}
+	, m_fAutoRes{fAutoRes}
+	, m_rtPrevSyncPoint{INVALID_TIME}
 {
 	if (phr) {
 		*phr = S_OK;
@@ -96,8 +93,7 @@ CDSMMuxerFilter::~CDSMMuxerFilter()
 {
 }
 
-STDMETHODIMP CDSMMuxerFilter::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CDSMMuxerFilter::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	CheckPointer(ppv, E_POINTER);
 
 	*ppv = nullptr;
@@ -106,11 +102,10 @@ STDMETHODIMP CDSMMuxerFilter::NonDelegatingQueryInterface(REFIID riid, void** pp
 		__super::NonDelegatingQueryInterface(riid, ppv);
 }
 
-void CDSMMuxerFilter::MuxPacketHeader(IBitStream* pBS, dsmp_t type, UINT64 len)
-{
+void CDSMMuxerFilter::MuxPacketHeader(IBitStream* const pBS, const dsmp_t type, const UINT64 len) {
 	ASSERT(type < 32);
 
-	int i = GetByteLength(len, 1);
+	const int i{ static_cast<int>(GetByteLength(len, 1)) };
 
 	pBS->BitWrite(DSMSW, DSMSW_SIZE << 3);
 	pBS->BitWrite(type, 5);
@@ -118,13 +113,12 @@ void CDSMMuxerFilter::MuxPacketHeader(IBitStream* pBS, dsmp_t type, UINT64 len)
 	pBS->BitWrite(len, i << 3);
 }
 
-void CDSMMuxerFilter::MuxFileInfo(IBitStream* pBS)
-{
-	int len = 1;
+void CDSMMuxerFilter::MuxFileInfo(IBitStream* const pBS){
+	int len{ 1 };
 	std::list<CStringA> entries;
 
 	for (const auto&[key, value] : m_properties) {
-		if (key.length() != 4 || value.IsEmpty()) {
+		if ((key.length() != 4U) || value.IsEmpty()) {
 			continue;
 		}
 		entries.emplace_back(CStringA(key.c_str(), key.length()) + WStrToUTF8(value));
@@ -134,21 +128,20 @@ void CDSMMuxerFilter::MuxFileInfo(IBitStream* pBS)
 	MuxPacketHeader(pBS, DSMP_FILEINFO, len);
 	pBS->BitWrite(DSMF_VERSION, 8);
 	for (const auto& entry : entries) {
-		pBS->ByteWrite((LPCSTR)entry, entry.GetLength() + 1);
+		pBS->ByteWrite(static_cast<LPCSTR>(entry), entry.GetLength() + 1);
 	}
 }
 
-void CDSMMuxerFilter::MuxStreamInfo(IBitStream* pBS, CBaseMuxerInputPin* pPin)
-{
-	int len = 1;
+void CDSMMuxerFilter::MuxStreamInfo(IBitStream* const pBS, CBaseMuxerInputPin* const pPin){
+	int len{ 1 };
 	std::list<CStringA> entries;
 
-	ULONG cProperties = 0;
-	HRESULT hr = pPin->CountProperties(&cProperties);
-	if (SUCCEEDED(hr) && cProperties > 0) {
-		for (ULONG iProperty = 0; iProperty < cProperties; iProperty++) {
-			PROPBAG2 PropBag = {};
-			ULONG cPropertiesReturned = 0;
+	ULONG cProperties{ 0U };
+	HRESULT hr{ static_cast<HRESULT>(pPin->CountProperties(&cProperties)) };
+	if (SUCCEEDED(hr) && (cProperties > 0)) {
+		for (ULONG iProperty{ 0U }; iProperty < cProperties; ++iProperty) {
+			PROPBAG2 PropBag{};
+			ULONG cPropertiesReturned{ 0U };
 			hr = pPin->GetPropertyInfo(iProperty, 1, &PropBag, &cPropertiesReturned);
 			if (FAILED(hr)) {
 				continue;
@@ -157,16 +150,16 @@ void CDSMMuxerFilter::MuxStreamInfo(IBitStream* pBS, CBaseMuxerInputPin* pPin)
 			HRESULT hr2;
 			CComVariant var;
 			hr = pPin->Read(1, &PropBag, nullptr, &var, &hr2);
-			if (SUCCEEDED(hr) && SUCCEEDED(hr2) && (var.vt & (VT_BSTR | VT_BYREF)) == VT_BSTR) {
-				const CStringA key(PropBag.pstrName);
-				const CStringA value = WStrToUTF8(var.bstrVal);
-				if (key.GetLength() != 4 || value.IsEmpty()) {
+			if (SUCCEEDED(hr) && SUCCEEDED(hr2) && ((var.vt & (VT_BSTR | VT_BYREF)) == VT_BSTR)) {
+				const CStringA key{PropBag.pstrName};
+				const CStringA value{ WStrToUTF8(var.bstrVal) };
+				if ((key.GetLength() != 4) || value.IsEmpty()) {
 					continue;
 				}
 				entries.emplace_back(key + value);
 				len += 4 + value.GetLength() + 1;
 			}
-			CoTaskMemFree(PropBag.pstrName);
+			::CoTaskMemFree(PropBag.pstrName);
 		}
 	}
 
@@ -174,20 +167,18 @@ void CDSMMuxerFilter::MuxStreamInfo(IBitStream* pBS, CBaseMuxerInputPin* pPin)
 		MuxPacketHeader(pBS, DSMP_STREAMINFO, len);
 		pBS->BitWrite(pPin->GetID(), 8);
 		for (const auto& entry : entries) {
-			pBS->ByteWrite((LPCSTR)entry, entry.GetLength() + 1);
+			pBS->ByteWrite(static_cast<LPCSTR>(entry), entry.GetLength() + 1);
 		}
 	}
 }
 
-void CDSMMuxerFilter::MuxInit()
-{
+void CDSMMuxerFilter::MuxInit() {
 	m_sps.clear();
 	m_isps.clear();
 	m_rtPrevSyncPoint = INVALID_TIME;
 }
 
-void CDSMMuxerFilter::MuxHeader(IBitStream* pBS)
-{
+void CDSMMuxerFilter::MuxHeader(IBitStream* const pBS){
 	CStringW muxer;
 	muxer.Format(L"DSM Muxer (%hs)", __TIMESTAMP__);
 
@@ -197,7 +188,7 @@ void CDSMMuxerFilter::MuxHeader(IBitStream* pBS)
 	MuxFileInfo(pBS);
 
 	for (const auto& pPin : m_pPins) {
-		const CMediaType& mt = pPin->CurrentMediaType();
+		const CMediaType& mt{ pPin->CurrentMediaType() };
 
 		ASSERT((mt.lSampleSize >> 30) == 0); // you don't need >1GB samples, do you?
 
@@ -219,19 +210,19 @@ void CDSMMuxerFilter::MuxHeader(IBitStream* pBS)
 	std::list<CComQIPtr<IDSMResourceBag>> pRBs;
 	pRBs.emplace_back(this);
 
-	CComQIPtr<IDSMChapterBag> pCB = (IUnknown*)(INonDelegatingUnknown*)this;
+	CComQIPtr<IDSMChapterBag> pCB{ reinterpret_cast<IUnknown*>(const_cast<void*>(static_cast<const void*>(reinterpret_cast<INonDelegatingUnknown*>(const_cast<void*>(static_cast<const void*>(this)))))) };
 
 	for (const auto& p : m_pPins) {
-		for (CComPtr<IPin> pPin = p->GetConnected(); pPin; pPin = GetUpStreamPin(GetFilterFromPin(pPin))) {
+		for (CComPtr<IPin> pPin{ p->GetConnected() }; pPin; pPin = GetUpStreamPin(GetFilterFromPin(pPin))) {
 			if (m_fAutoRes) {
-				CComQIPtr<IDSMResourceBag> pPB = GetFilterFromPin(pPin);
+				const CComQIPtr<IDSMResourceBag> pPB{ GetFilterFromPin(pPin) };
 				if (pPB && !Contains(pRBs, pPB)) {
 					pRBs.emplace_back(pPB);
 				}
 			}
 
 			if (m_fAutoChap) {
-				if (!pCB || pCB->ChapGetCount() == 0) {
+				if (!pCB || (pCB->ChapGetCount() == 0)) {
 					pCB = GetFilterFromPin(pPin);
 				}
 			}
@@ -241,14 +232,14 @@ void CDSMMuxerFilter::MuxHeader(IBitStream* pBS)
 	// resources
 
 	for (const auto& pRB : pRBs) {
-		for (DWORD i = 0, j = pRB->ResGetCount(); i < j; i++) {
+		for (DWORD i{ 0U }, j{ pRB->ResGetCount() }; i < j; ++i) {
 			CComBSTR name, desc, mime;
-			BYTE* pData = nullptr;
-			DWORD len = 0;
+			BYTE* pData{ nullptr };
+			DWORD len{ 0U };
 			if (SUCCEEDED(pRB->ResGet(i, &name, &desc, &mime, &pData, &len, nullptr))) {
-				CStringA utf8_name = WStrToUTF8(name);
-				CStringA utf8_desc = WStrToUTF8(desc);
-				CStringA utf8_mime = WStrToUTF8(mime);
+				const CStringA utf8_name{ WStrToUTF8(name) };
+				const CStringA utf8_desc{ WStrToUTF8(desc) };
+				const CStringA utf8_mime{ WStrToUTF8(mime) };
 
 				MuxPacketHeader(pBS, DSMP_RESOURCE,
 								1 +
@@ -264,7 +255,7 @@ void CDSMMuxerFilter::MuxHeader(IBitStream* pBS)
 				pBS->ByteWrite(utf8_mime, utf8_mime.GetLength() + 1);
 				pBS->ByteWrite(pData, len);
 
-				CoTaskMemFree(pData);
+				::CoTaskMemFree(pData);
 			}
 		}
 	}
@@ -276,14 +267,14 @@ void CDSMMuxerFilter::MuxHeader(IBitStream* pBS)
 
 		std::vector<CDSMChapter> chapters;
 		chapters.reserve(pCB->ChapGetCount());
-		REFERENCE_TIME rtPrev = 0;
-		int len = 0;
+		REFERENCE_TIME rtPrev{ 0 };
+		int len{ 0 };
 
-		for (DWORD i = 0; i < pCB->ChapGetCount(); i++) {
+		for (DWORD i{ 0U }; i < pCB->ChapGetCount(); ++i) {
 			CDSMChapter c;
 			CComBSTR name;
 			if (SUCCEEDED(pCB->ChapGet(i, &c.rt, &name))) {
-				REFERENCE_TIME rtDiff = c.rt - rtPrev;
+				const REFERENCE_TIME rtDiff{ c.rt - rtPrev };
 				rtPrev = c.rt;
 				c.rt = rtDiff;
 				c.name = name;
@@ -296,26 +287,25 @@ void CDSMMuxerFilter::MuxHeader(IBitStream* pBS)
 			MuxPacketHeader(pBS, DSMP_CHAPTERS, len);
 
 			for (const auto& c : chapters) {
-				CStringA name = WStrToUTF8(c.name);
-				int irt = GetByteLength(myabs(c.rt));
+				const CStringA name{ WStrToUTF8(c.name) };
+				const int irt{ static_cast<int>(GetByteLength(myabs(c.rt))) };
 				pBS->BitWrite(c.rt < 0, 1);
 				pBS->BitWrite(irt, 3);
 				pBS->BitWrite(0, 4);
 				pBS->BitWrite(myabs(c.rt), irt << 3);
-				pBS->ByteWrite((LPCSTR)name, name.GetLength() + 1);
+				pBS->ByteWrite(static_cast<LPCSTR>(name), name.GetLength() + 1);
 			}
 		}
 	}
 }
 
-void CDSMMuxerFilter::MuxPacket(IBitStream* pBS, const MuxerPacket* pPacket)
-{
+void CDSMMuxerFilter::MuxPacket(IBitStream* const pBS, const MuxerPacket* const pPacket){
 	if (pPacket->IsEOS()) {
 		return;
 	}
 
 	if (pPacket->pPin->CurrentMediaType().majortype == MEDIATYPE_Text) {
-		CStringA str((char*)pPacket->data.get(), (int)pPacket->size);
+		CStringA str{reinterpret_cast<char*>(const_cast<void*>(static_cast<const void*>(pPacket->data.get()))), static_cast<int>(pPacket->size)};
 		str.Replace("\xff", " ");
 		str.Replace("&nbsp;", " ");
 		str.Replace("&nbsp", " ");
@@ -327,8 +317,8 @@ void CDSMMuxerFilter::MuxPacket(IBitStream* pBS, const MuxerPacket* pPacket)
 
 	ASSERT(!pPacket->IsSyncPoint() || pPacket->IsTimeValid());
 
-	REFERENCE_TIME rtTimeStamp = INVALID_TIME, rtDuration = 0;
-	int iTimeStamp = 0, iDuration = 0;
+	REFERENCE_TIME rtTimeStamp{ INVALID_TIME }, rtDuration{ 0 };
+	int iTimeStamp{ 0 }, iDuration{ 0 };
 
 	if (pPacket->IsTimeValid()) {
 		rtTimeStamp = pPacket->rtStart;
@@ -343,7 +333,7 @@ void CDSMMuxerFilter::MuxPacket(IBitStream* pBS, const MuxerPacket* pPacket)
 		IndexSyncPoint(pPacket, pBS->GetPos());
 	}
 
-	UINT64 len = 2 + iTimeStamp + iDuration + pPacket->size; // id + flags + data
+	const UINT64 len{ static_cast<UINT64>(2U + iTimeStamp + iDuration + pPacket->size) }; // id + flags + data
 
 	MuxPacketHeader(pBS, DSMP_SAMPLE, len);
 	pBS->BitWrite(pPacket->pPin->GetID(), 8);
@@ -353,16 +343,15 @@ void CDSMMuxerFilter::MuxPacket(IBitStream* pBS, const MuxerPacket* pPacket)
 	pBS->BitWrite(iDuration, 3);
 	pBS->BitWrite(myabs(rtTimeStamp), iTimeStamp << 3);
 	pBS->BitWrite(rtDuration, iDuration << 3);
-	pBS->ByteWrite(pPacket->data.get(), (int)pPacket->size);
+	pBS->ByteWrite(pPacket->data.get(), static_cast<int>(pPacket->size));
 }
 
-void CDSMMuxerFilter::MuxFooter(IBitStream* pBS)
-{
+void CDSMMuxerFilter::MuxFooter(IBitStream* const pBS){
 	// syncpoints
 
-	int len = 0;
-	REFERENCE_TIME rtPrev = 0, rt;
-	UINT64 fpPrev = 0, fp;
+	int len{ 0 };
+	REFERENCE_TIME rtPrev{ 0 }, rt;
+	UINT64 fpPrev{ 0U }, fp;
 
 	std::vector<IndexedSyncPoint> isps;
 	isps.reserve(m_isps.size());
@@ -386,8 +375,8 @@ void CDSMMuxerFilter::MuxFooter(IBitStream* pBS)
 	MuxPacketHeader(pBS, DSMP_SYNCPOINTS, len);
 
 	for (const auto& isp : isps) {
-		int irt = GetByteLength(myabs(isp.rt));
-		int ifp = GetByteLength(isp.fp);
+		const int irt{ static_cast<int>(GetByteLength(myabs(isp.rt))) };
+		const int ifp{ static_cast<int>(GetByteLength(isp.fp)) };
 
 		pBS->BitWrite(isp.rt < 0, 1);
 		pBS->BitWrite(irt, 3);
@@ -398,15 +387,14 @@ void CDSMMuxerFilter::MuxFooter(IBitStream* pBS)
 	}
 }
 
-void CDSMMuxerFilter::IndexSyncPoint(const MuxerPacket* p, __int64 fp)
-{
+void CDSMMuxerFilter::IndexSyncPoint(const MuxerPacket* const p, const __int64 fp){
 	// Yes, this is as complicated as it looks.
 	// Rule #1: don't write this packet if you can't do it reliably.
 	// (think about overlapped subtitles, line1: 0->10, line2: 1->9)
 
 	// FIXME: the very last syncpoints won't get moved to m_isps because there are no more syncpoints to trigger it!
 
-	if (fp < 0 || !p || !p->IsTimeValid() || !p->IsSyncPoint()) {
+	if ((fp < 0) || !p || (!p->IsTimeValid()) || (!p->IsSyncPoint())) {
 		return;
 	}
 
@@ -414,15 +402,15 @@ void CDSMMuxerFilter::IndexSyncPoint(const MuxerPacket* p, __int64 fp)
 	m_rtPrevSyncPoint = p->rtStart;
 
 	SyncPoint sp;
-	sp.id = (BYTE)p->pPin->GetID();
+	sp.id = static_cast<BYTE>(p->pPin->GetID());
 	sp.rtStart = p->rtStart;
 	sp.rtStop = p->pPin->IsSubtitleStream() ? p->rtStop : _I64_MAX;
 	sp.fp = fp;
 
 	{
-		SyncPoint& head = !m_sps.empty() ? m_sps.front() : sp;
-		SyncPoint& tail = !m_sps.empty() ? m_sps.back() : sp;
-		REFERENCE_TIME rtfp = !m_isps.empty() ? m_isps.back().rtfp : INVALID_TIME;
+		SyncPoint& head{ !m_sps.empty() ? m_sps.front() : sp };
+		SyncPoint& tail{ !m_sps.empty() ? m_sps.back() : sp };
+		const REFERENCE_TIME rtfp{ !m_isps.empty() ? m_isps.back().rtfp : INVALID_TIME };
 
 		if (head.rtStart > rtfp + 1000000) { // 100ms limit, just in case every stream had only keyframes, then sycnpoints would be too frequent
 			IndexedSyncPoint isp;
@@ -434,10 +422,10 @@ void CDSMMuxerFilter::IndexSyncPoint(const MuxerPacket* p, __int64 fp)
 		}
 	}
 
-	auto it = m_sps.begin();
+	auto it{ m_sps.begin() };
 	while (it != m_sps.end()) {
-		SyncPoint& sp2 = *it;
-		if (sp2.id == sp.id && sp2.rtStop <= sp.rtStop || sp2.rtStop <= sp.rtStart) {
+		SyncPoint& sp2{ *it };
+		if (((sp2.id == sp.id) && (sp2.rtStop <= sp.rtStop)) || (sp2.rtStop <= sp.rtStart)) {
 			m_sps.erase(it++);
 		} else {
 			++it;

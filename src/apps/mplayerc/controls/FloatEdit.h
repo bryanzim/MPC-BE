@@ -26,43 +26,43 @@
 
 class CFloatEdit : public CEdit
 {
-	float m_lower = -1000000000.0f;
-	float m_upper = 1000000000.0f;
+	float m_lower{ -1000000000.0f };
+	float m_upper{ 1000000000.0f };
 
 public:
-	bool GetFloat(float& f);
-	double operator = (double d);
-	operator double();
-	void SetRange(float fLower, float fUpper);
+	[[nodiscard]] bool GetFloat(float& f) const;
+	double operator=(const double d);
+	[[nodiscard]] operator double() const;
+	void SetRange(const float fLower, const float fUpper);
 
 	DECLARE_DYNAMIC(CFloatEdit)
 	DECLARE_MESSAGE_MAP()
 
 public:
-	afx_msg void OnChar(UINT nChar, UINT nRepCnt, UINT nFlags);
-	afx_msg LRESULT OnPaste(WPARAM wParam, LPARAM lParam);
+	afx_msg void OnChar(const UINT nChar, const UINT nRepCnt, const UINT nFlags);
+	afx_msg LRESULT OnPaste(const WPARAM wParam, const LPARAM lParam);
 };
 
 // CIntEdit
 
 class CIntEdit : public CEdit
 {
-	int m_lower = INT_MIN;
-	int m_upper = INT_MAX;
+	int m_lower{ static_cast<int>(INT_MIN) };
+	int m_upper{ static_cast<int>(INT_MAX) };
 
 public:
-	bool GetInt(int& integer);
-	int operator = (int integer);
-	operator int();
-	void SetRange(int nLower, int nUpper);
+	[[nodiscard]] bool GetInt(int& integer) const;
+	int operator=(const int integer);
+	[[nodiscard]] operator int() const;
+	void SetRange(const int nLower, const int nUpper);
 
 	DECLARE_DYNAMIC(CIntEdit)
 	DECLARE_MESSAGE_MAP()
 
 public:
-	afx_msg void OnChar(UINT nChar, UINT nRepCnt, UINT nFlags);
-	afx_msg LRESULT OnPaste(WPARAM wParam, LPARAM lParam);
-	afx_msg void OnKillFocus(CWnd* pNewWnd);
+	afx_msg void OnChar(const UINT nChar, const UINT nRepCnt, const UINT nFlags);
+	afx_msg LRESULT OnPaste(const WPARAM wParam, const LPARAM lParam);
+	afx_msg void OnKillFocus(CWnd* const pNewWnd);
 };
 
 // CHexEdit
@@ -70,14 +70,14 @@ public:
 class CHexEdit : public CEdit
 {
 public:
-	bool GetDWORD(DWORD& dw);
-	DWORD operator = (DWORD dw);
-	operator DWORD();
+	[[nodiscard]] bool GetDWORD(DWORD& dw) const;
+	DWORD operator=(const DWORD dw);
+	[[nodiscard]] operator DWORD() const;
 
 	DECLARE_DYNAMIC(CHexEdit)
 	DECLARE_MESSAGE_MAP()
 
 public:
-	afx_msg void OnChar(UINT nChar, UINT nRepCnt, UINT nFlags);
-	afx_msg LRESULT OnPaste(WPARAM wParam, LPARAM lParam);
+	afx_msg void OnChar(const UINT nChar, const UINT nRepCnt, const UINT nFlags);
+	afx_msg LRESULT OnPaste(const WPARAM wParam, const LPARAM lParam);
 };

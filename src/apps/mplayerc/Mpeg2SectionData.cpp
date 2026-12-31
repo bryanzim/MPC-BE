@@ -19,6 +19,10 @@
  */
 
 #include "stdafx.h"
+#include <array>
+#include <cstring>
+#include <ctime>
+
 #include <ExtLib/BaseClasses/streams.h>
 #include <mpeg2data.h>
 #include "DSUtil/GolombBuffer.h"
@@ -26,32 +30,32 @@
 
 #define BeginEnumDescriptors(gb, nType, nLength)								\
 	{																			\
-		BYTE	DescBuffer[256];												\
-		int		nLimit = ((int)gb.BitRead(12)) + gb.GetPos();					\
+		std::array<BYTE, 256U> DescBuffer;												\
+		int		nLimit { (static_cast<int>(gb.BitRead(12))) + gb.GetPos() };					\
 		while (gb.GetPos() < nLimit)											\
 		{																		\
-			MPEG2_DESCRIPTOR	nType	= (MPEG2_DESCRIPTOR)gb.BitRead(8);		\
-			WORD				nLength	= (WORD)gb.BitRead(8);
+			[[maybe_unused]] MPEG2_DESCRIPTOR	nType	{ static_cast<MPEG2_DESCRIPTOR>(gb.BitRead(8)) };		\
+			WORD nLength{ static_cast<WORD>(gb.BitRead(8)) };
 
 #define SkipDescriptor(gb, nType, nLength)										\
-			gb.ReadBuffer(DescBuffer, nLength);									\
+			gb.ReadBuffer(DescBuffer.data(), nLength);									\
 			DLog(L"Skipped descriptor : 0x%02x", nType);						\
-			UNREFERENCED_PARAMETER(nType);
 
 #define EndEnumDescriptors	}}
 
-CMpeg2DataParser::CMpeg2DataParser(IBaseFilter* pFilter)
-	: m_pData(pFilter)
+CMpeg2DataParser::CMpeg2DataParser(IBaseFilter* const pFilter)
+	: m_pData{pFilter}
 {
-	memset(&m_Filter, 0, sizeof(m_Filter));
+	std::memset(&m_Filter, 0, sizeof(m_Filter));
 	m_Filter.bVersionNumber			= 1;
 	m_Filter.wFilterSize			= MPEG2_FILTER_VERSION_1_SIZE;
 	m_Filter.fSpecifySectionNumber	= TRUE;
 }
 
-CString CMpeg2DataParser::ConvertString(BYTE* pBuffer, int nLength)
-{
-	static const UINT16 codepages[0x20] = {
+[[nodiscard]] CString CMpeg2DataParser::ConvertString(BYTE* const pBuffer, const int nLength){
+	BYTE* buffer{ pBuffer };
+	int length{ nLength };
+	static const std::array<UINT16, 0x20> codepages{
 		28591,	// 00 - ISO 8859-1 Latin I
 		28595,	// 01 - ISO 8859-5 Cyrillic
 		28596,	// 02 - ISO 8859-6 Arabic
@@ -86,7 +90,7 @@ CString CMpeg2DataParser::ConvertString(BYTE* pBuffer, int nLength)
 		28591   // 1f - TODO!
 	};
 
-	static const UINT16 codepages10[0x10] = {
+	static const std::array<UINT16, 0x10> codepages10{
 		28591,	// 00 - reserved
 		28591,	// 01 - ISO 8859-1 Western European
 		28592,	// 02 - ISO 8859-2 Central European
@@ -107,44 +111,43 @@ CString CMpeg2DataParser::ConvertString(BYTE* pBuffer, int nLength)
 		// 0x10 to 0xFF - reserved for future use
 	};
 
-	UINT		cp = CP_ACP;
+	UINT cp{ static_cast<UINT>(CP_ACP) };
 	int			nDestSize;
 	CString		strResult;
 
-	if (nLength > 0) {
-		if (pBuffer[0] == 0x10) {
-			pBuffer++;
-			nLength--;
-			if (pBuffer[0] == 0x00) {
-				cp = codepages10[pBuffer[1]];
-			} else { // if (pBuffer[0] > 0x00)
+	if (length > 0) {
+		if (buffer[0] == 0x10) {
+			++buffer;
+			--length;
+			if (buffer[0] == 0x00) {
+				cp = codepages10[buffer[1]];
+			} else { // if (buffer[0] > 0x00)
 				// reserved for future use, use default codepage
 				cp = codepages[0];
 			}
-			pBuffer += 2;
-			nLength -= 2;
-		} else if (pBuffer[0] < 0x20) {
-			cp = codepages[pBuffer[0]];
-			pBuffer++;
-			nLength--;
+			buffer += 2;
+			length -= 2;
+		} else if (buffer[0] < 0x20) {
+			cp = codepages[buffer[0]];
+			++buffer;
+			--length;
 		} else { // No code page indication, use the default
 			cp = codepages[0];
 		}
 	}
 
-	nDestSize = MultiByteToWideChar (cp, MB_PRECOMPOSED, (LPCSTR)pBuffer, nLength, nullptr, 0);
+	nDestSize = ::MultiByteToWideChar (cp, MB_PRECOMPOSED, reinterpret_cast<LPCSTR>(const_cast<void*>(static_cast<const void*>(buffer))), length, nullptr, 0);
 	if (nDestSize < 0) {
 		return strResult;
 	}
 
-	MultiByteToWideChar (cp, MB_PRECOMPOSED, (LPCSTR)pBuffer, nLength, strResult.GetBuffer(nLength), nDestSize);
+	::MultiByteToWideChar (cp, MB_PRECOMPOSED, reinterpret_cast<LPCSTR>(const_cast<void*>(static_cast<const void*>(buffer))), length, strResult.GetBuffer(length), nDestSize);
 	strResult.ReleaseBuffer();
 
 	return strResult;
 }
 
-DVB_STREAM_TYPE CMpeg2DataParser::ConvertToDVBType(PES_STREAM_TYPE nType)
-{
+[[nodiscard]] DVB_STREAM_TYPE CMpeg2DataParser::ConvertToDVBType(const PES_STREAM_TYPE nType) {
 	switch (nType) {
 		case VIDEO_STREAM_MPEG1 :
 		case VIDEO_STREAM_MPEG2 :
@@ -165,16 +168,15 @@ DVB_STREAM_TYPE CMpeg2DataParser::ConvertToDVBType(PES_STREAM_TYPE nType)
 	return DVB_UNKNOWN;
 }
 
-HRESULT CMpeg2DataParser::ParseSIHeader(CGolombBuffer& gb, DVB_SI SIType, WORD& wSectionLength, WORD& wTSID)
-{
+[[nodiscard]] HRESULT CMpeg2DataParser::ParseSIHeader(CGolombBuffer& gb, const DVB_SI SIType, WORD& wSectionLength, WORD& wTSID) {
 	if (gb.BitRead(8) != SIType) {
 		return ERROR_INVALID_DATA;    // table_id
 	}
 	gb.BitRead(1);														// section_syntax_indicator
 	gb.BitRead(1);														// reserved_future_use
 	gb.BitRead(2);														// reserved
-	wSectionLength = (WORD)gb.BitRead(12);								// section_length
-	wTSID = (WORD)gb.BitRead(16);										// transport_stream_id
+	wSectionLength = static_cast<WORD>(gb.BitRead(12));								// section_length
+	wTSID = static_cast<WORD>(gb.BitRead(16));										// transport_stream_id
 	gb.BitRead(2);														// reserved
 	gb.BitRead(5);														// version_number
 	gb.BitRead(1);														// current_next_indicator
@@ -184,8 +186,7 @@ HRESULT CMpeg2DataParser::ParseSIHeader(CGolombBuffer& gb, DVB_SI SIType, WORD& 
 	return S_OK;
 }
 
-HRESULT CMpeg2DataParser::ParseSDT(ULONG ulFreq)
-{
+[[nodiscard]] HRESULT CMpeg2DataParser::ParseSDT(const ULONG ulFreq) {
 	HRESULT					hr;
 	CComPtr<ISectionList>	pSectionList;
 	DWORD					dwLength;
@@ -197,12 +198,12 @@ HRESULT CMpeg2DataParser::ParseSDT(ULONG ulFreq)
 	CheckNoLog (m_pData->GetSection (PID_SDT, SI_SDT, &m_Filter, 5000, &pSectionList));
 	CheckNoLog (pSectionList->GetSectionData (0, &dwLength, &data));
 
-	CGolombBuffer	gb ((BYTE*)data, dwLength);
+	CGolombBuffer	gb (reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(data))), dwLength);
 
 	// service_description_section()
 	CheckNoLog (ParseSIHeader (gb, SI_SDT, wSectionLength, wTSID));
 
-	wONID = (WORD)gb.BitRead(16);										// original_network_id
+	wONID = static_cast<WORD>(gb.BitRead(16));										// original_network_id
 	gb.BitRead(8);														// reserved_future_use
 
 	while (gb.GetSize() - gb.GetPos() > 4) {
@@ -210,7 +211,7 @@ HRESULT CMpeg2DataParser::ParseSDT(ULONG ulFreq)
 		Channel.SetFrequency (ulFreq);
 		Channel.SetTSID (wTSID);
 		Channel.SetONID (wONID);
-		Channel.SetSID  ((ULONG)gb.BitRead(16));						// service_id   uimsbf
+		Channel.SetSID  (static_cast<ULONG>(gb.BitRead(16)));						// service_id   uimsbf
 		gb.BitRead(6);													// reserved_future_use   bslbf
 		gb.BitRead(1);													// EIT_schedule_flag   bslbf
 		Channel.SetNowNextFlag(!!gb.BitRead(1));						// EIT_present_following_flag   bslbf
@@ -222,13 +223,13 @@ HRESULT CMpeg2DataParser::ParseSDT(ULONG ulFreq)
 			switch (nType) {
 				case DT_SERVICE :
 					gb.BitRead(8);											// service_type
-					nLength = (WORD)gb.BitRead(8);							// service_provider_name_length
-					gb.ReadBuffer (DescBuffer, nLength);					// service_provider_name
+					nLength = static_cast<WORD>(gb.BitRead(8));							// service_provider_name_length
+					gb.ReadBuffer (DescBuffer.data(), nLength);					// service_provider_name
 
-					nLength = (WORD)gb.BitRead(8);							// service_name_length
-					gb.ReadBuffer (DescBuffer, nLength);					// service_name
+					nLength = static_cast<WORD>(gb.BitRead(8));							// service_name_length
+					gb.ReadBuffer (DescBuffer.data(), nLength);					// service_name
 					DescBuffer[nLength] = 0;
-					Channel.SetName (ConvertString (DescBuffer, nLength));
+					Channel.SetName (ConvertString (DescBuffer.data(), nLength));
 					DLog(L"%15s %d", Channel.GetName(), Channel.GetSID());
 					break;
 				default :
@@ -246,8 +247,7 @@ HRESULT CMpeg2DataParser::ParseSDT(ULONG ulFreq)
 	return S_OK;
 }
 
-HRESULT CMpeg2DataParser::ParsePAT()
-{
+[[nodiscard]] HRESULT CMpeg2DataParser::ParsePAT() {
 	HRESULT					hr;
 	CComPtr<ISectionList>	pSectionList;
 	DWORD					dwLength;
@@ -258,17 +258,17 @@ HRESULT CMpeg2DataParser::ParsePAT()
 	CheckNoLog (m_pData->GetSection (PID_PAT, SI_PAT, &m_Filter, 5000, &pSectionList));
 	CheckNoLog (pSectionList->GetSectionData (0, &dwLength, &data));
 
-	CGolombBuffer	gb ((BYTE*)data, dwLength);
+	CGolombBuffer	gb (reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(data))), dwLength);
 
 	// program_association_section()
 	CheckNoLog (ParseSIHeader (gb, SI_PAT, wSectionLength, wTSID));
 	while (gb.GetSize() - gb.GetPos() > 4) {
-		WORD program_number = (WORD)gb.BitRead(16);			// program_number
+		const WORD program_number{ static_cast<WORD>(gb.BitRead(16)) };			// program_number
 		gb.BitRead(3);										// reserved
 		if (program_number == 0) {
 			gb.BitRead(13);									// network_PID
 		} else {
-			WORD program_map_PID = (WORD)gb.BitRead(13);	// program_map_PID
+			const WORD program_map_PID{ static_cast<WORD>(gb.BitRead(13)) };	// program_map_PID
 			if (Channels.find(program_number) != Channels.end()) {
 				Channels [program_number].SetPMT (program_map_PID);
 				ParsePMT (Channels [program_number]);
@@ -279,8 +279,7 @@ HRESULT CMpeg2DataParser::ParsePAT()
 	return S_OK;
 }
 
-HRESULT CMpeg2DataParser::ParsePMT(CDVBChannel& Channel)
-{
+[[nodiscard]] HRESULT CMpeg2DataParser::ParsePMT(CDVBChannel& Channel) {
 	HRESULT					hr;
 	CComPtr<ISectionList>	pSectionList;
 	DWORD					dwLength;
@@ -291,13 +290,13 @@ HRESULT CMpeg2DataParser::ParsePMT(CDVBChannel& Channel)
 	CheckNoLog (m_pData->GetSection (Channel.GetPMT(), SI_PMT, &m_Filter, 5000, &pSectionList));
 	CheckNoLog (pSectionList->GetSectionData (0, &dwLength, &data));
 
-	CGolombBuffer	gb ((BYTE*)data, dwLength);
+	CGolombBuffer	gb (reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(data))), dwLength);
 
 	// TS_program_map_section()
 	CheckNoLog (ParseSIHeader (gb, SI_PMT, wSectionLength, wTSID));
 
 	gb.BitRead(3);												// reserved
-	Channel.SetPCR((ULONG)gb.BitRead(13));						// PCR_PID
+	Channel.SetPCR(static_cast<ULONG>(gb.BitRead(13)));						// PCR_PID
 	gb.BitRead(4);												// reserved
 	BeginEnumDescriptors(gb, nType, nLength) {					// for (i=0;i<N;i++) {
 		SkipDescriptor (gb, nType, nLength);					//   descriptor()
@@ -311,16 +310,16 @@ HRESULT CMpeg2DataParser::ParsePMT(CDVBChannel& Channel)
 		WORD				wPID;
 		CString				strLanguage;
 
-		pes_stream_type	= (PES_STREAM_TYPE)gb.BitRead(8);		// stream_type
+		pes_stream_type	= static_cast<PES_STREAM_TYPE>(gb.BitRead(8));		// stream_type
 		gb.BitRead(3);											// reserved
-		wPID = (WORD)gb.BitRead(13);							// elementary_PID
+		wPID = static_cast<WORD>(gb.BitRead(13));							// elementary_PID
 		gb.BitRead(4);											// reserved
 
 		BeginEnumDescriptors(gb, nType, nLength) {				// ES_info_length
 			switch (nType) {
 				case DT_ISO_639_LANGUAGE :
-					gb.ReadBuffer(DescBuffer, nLength);
-					strLanguage = ConvertString (DescBuffer, 3);
+					gb.ReadBuffer(DescBuffer.data(), nLength);
+					strLanguage = ConvertString (DescBuffer.data(), 3);
 					break;
 				case DT_AC3_AUDIO :
 					pes_stream_type = AUDIO_STREAM_AC3;
@@ -331,8 +330,8 @@ HRESULT CMpeg2DataParser::ParsePMT(CDVBChannel& Channel)
 					SkipDescriptor (gb, nType, nLength);
 					break;
 				case DT_SUBTITLING : {
-					gb.ReadBuffer(DescBuffer, nLength);
-					strLanguage = ConvertString (DescBuffer, 3);
+					gb.ReadBuffer(DescBuffer.data(), nLength);
+					strLanguage = ConvertString (DescBuffer.data(), 3);
 					pes_stream_type = SUBTITLE_STREAM;
 				}
 				break;
@@ -350,9 +349,8 @@ HRESULT CMpeg2DataParser::ParsePMT(CDVBChannel& Channel)
 	return S_OK;
 }
 
-HRESULT CMpeg2DataParser::SetTime(CGolombBuffer& gb, PresentFollowing &NowNext)
-{
-	char	descBuffer[10];
+[[nodiscard]] HRESULT CMpeg2DataParser::SetTime(CGolombBuffer& gb, PresentFollowing &NowNext) {
+	std::array<char, 10U> descBuffer{};
 	time_t	tTime1 ,tTime2;
 	tm		tmTime1, tmTime2;
 	long	nDuration;
@@ -360,8 +358,8 @@ HRESULT CMpeg2DataParser::SetTime(CGolombBuffer& gb, PresentFollowing &NowNext)
 	int		daylight;
 
 	//	init tm structures
-	time( &tTime1 );
-	localtime_s(&tmTime1, &tTime1);
+	std::time( &tTime1 );
+	::localtime_s(&tmTime1, &tTime1);
 	_tzset();
 	_get_timezone(&timezone); // The difference in seconds between UTC and local time.
 	if (!_get_daylight(&daylight)) {
@@ -369,38 +367,37 @@ HRESULT CMpeg2DataParser::SetTime(CGolombBuffer& gb, PresentFollowing &NowNext)
 	}
 
 	// Start time:
-	tmTime1.tm_hour = (int)(gb.BitRead(4)*10);
-	tmTime1.tm_hour += (int)gb.BitRead(4);
-	tmTime1.tm_min  = (int)(gb.BitRead(4)*10);
-	tmTime1.tm_min  += (int)gb.BitRead(4);
-	tmTime1.tm_sec  = (int)(gb.BitRead(4)*10);
-	tmTime1.tm_sec  += (int)gb.BitRead(4);
-	tTime1 = mktime(&tmTime1) - timezone;
-	localtime_s(&tmTime2, &tTime1);
-	tTime1 = mktime(&tmTime2);
-	strftime(descBuffer, 6, "%H:%M", &tmTime2);
+	tmTime1.tm_hour = static_cast<int>((gb.BitRead(4)*10));
+	tmTime1.tm_hour += static_cast<int>(gb.BitRead(4));
+	tmTime1.tm_min  = static_cast<int>((gb.BitRead(4)*10));
+	tmTime1.tm_min  += static_cast<int>(gb.BitRead(4));
+	tmTime1.tm_sec  = static_cast<int>((gb.BitRead(4)*10));
+	tmTime1.tm_sec  += static_cast<int>(gb.BitRead(4));
+	tTime1 = std::mktime(&tmTime1) - timezone;
+	::localtime_s(&tmTime2, &tTime1);
+	tTime1 = std::mktime(&tmTime2);
+	std::strftime(descBuffer.data(), 6, "%H:%M", &tmTime2);
 	descBuffer[6] = '\0';
-	NowNext.StartTime = descBuffer;
+	NowNext.StartTime = descBuffer.data();
 
 	// Duration:
-	nDuration = (long)(36000*gb.BitRead(4));
-	nDuration += (long)(3600*gb.BitRead(4));
-	nDuration += (long)(600*gb.BitRead(4));
-	nDuration += (long)(60*gb.BitRead(4));
-	nDuration += (long)(10*gb.BitRead(4));
-	nDuration += (long)gb.BitRead(4);
+	nDuration = static_cast<long>((36000*gb.BitRead(4)));
+	nDuration += static_cast<long>((3600*gb.BitRead(4)));
+	nDuration += static_cast<long>((600*gb.BitRead(4)));
+	nDuration += static_cast<long>((60*gb.BitRead(4)));
+	nDuration += static_cast<long>((10*gb.BitRead(4)));
+	nDuration += static_cast<long>(gb.BitRead(4));
 
 	tTime2 = tTime1 + nDuration;
-	localtime_s(&tmTime2, &tTime2);
-	strftime(descBuffer, 6, "%H:%M", &tmTime2);
+	::localtime_s(&tmTime2, &tTime2);
+	std::strftime(descBuffer.data(), 6, "%H:%M", &tmTime2);
 	descBuffer[6] = '\0';
-	NowNext.Duration = descBuffer;
+	NowNext.Duration = descBuffer.data();
 
 	return S_OK;
 }
 
-HRESULT CMpeg2DataParser::ParseEIT(ULONG ulSID, PresentFollowing &NowNext)
-{
+[[nodiscard]] HRESULT CMpeg2DataParser::ParseEIT(const ULONG ulSID, PresentFollowing &NowNext) {
 	HRESULT					hr;
 	CComPtr<ISectionList>	pSectionList;
 	DWORD					dwLength;
@@ -417,33 +414,33 @@ HRESULT CMpeg2DataParser::ParseEIT(ULONG ulSID, PresentFollowing &NowNext)
 		CheckNoLog (m_pData->GetSection (PID_EIT, SI_EIT_act, nullptr, 5000, &pSectionList));
 
 		CheckNoLog (pSectionList->GetSectionData (0, &dwLength, &data));
-		CGolombBuffer	gb ((BYTE*)data, dwLength);
+		CGolombBuffer	gb (reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(data))), dwLength);
 
-		InfoEvent.TableID = (UINT8)gb.BitRead(8);
-		InfoEvent.SectionSyntaxIndicator = (WORD)gb.BitRead(1);
+		InfoEvent.TableID = static_cast<UINT8>(gb.BitRead(8));
+		InfoEvent.SectionSyntaxIndicator = static_cast<WORD>(gb.BitRead(1));
 		gb.BitRead(3);
-		InfoEvent.SectionLength = (WORD)gb.BitRead(12);
-		ulGetSID  = (ULONG)gb.BitRead(8);
-		ulGetSID += 0x100 * (ULONG)gb.BitRead(8);
+		InfoEvent.SectionLength = static_cast<WORD>(gb.BitRead(12));
+		ulGetSID  = static_cast<ULONG>(gb.BitRead(8));
+		ulGetSID += 0x100 * static_cast<ULONG>(gb.BitRead(8));
 		InfoEvent.ServiceId = ulGetSID; // This is really strange, ServiceID should be uimsbf ???
 		gb.BitRead(2);
-		InfoEvent.VersionNumber = (UINT8)gb.BitRead(5);
-		InfoEvent.CurrentNextIndicator = (UINT8)gb.BitRead(1);
+		InfoEvent.VersionNumber = static_cast<UINT8>(gb.BitRead(5));
+		InfoEvent.CurrentNextIndicator = static_cast<UINT8>(gb.BitRead(1));
 
-		InfoEvent.SectionNumber = (UINT8)gb.BitRead(8);
-		InfoEvent.LastSectionNumber = (UINT8)gb.BitRead(8);
-		InfoEvent.TransportStreamID = (WORD)gb.BitRead(16);
-		InfoEvent.OriginalNetworkID = (WORD)gb.BitRead(16);
-		InfoEvent.SegmentLastSectionNumber = (UINT8)gb.BitRead(8);
-		InfoEvent.LastTableID = (UINT8)gb.BitRead(8);
+		InfoEvent.SectionNumber = static_cast<UINT8>(gb.BitRead(8));
+		InfoEvent.LastSectionNumber = static_cast<UINT8>(gb.BitRead(8));
+		InfoEvent.TransportStreamID = static_cast<WORD>(gb.BitRead(16));
+		InfoEvent.OriginalNetworkID = static_cast<WORD>(gb.BitRead(16));
+		InfoEvent.SegmentLastSectionNumber = static_cast<UINT8>(gb.BitRead(8));
+		InfoEvent.LastTableID = static_cast<UINT8>(gb.BitRead(8));
 
 		// Info event
-		InfoEvent.EventID   = (WORD)gb.BitRead(16);
-		InfoEvent.StartDate = (WORD)gb.BitRead(16);
+		InfoEvent.EventID   = static_cast<WORD>(gb.BitRead(16));
+		InfoEvent.StartDate = static_cast<WORD>(gb.BitRead(16));
 		SetTime(gb, NowNext);
 
-		InfoEvent.RunninStatus = (WORD)gb.BitRead(3);
-		InfoEvent.FreeCAMode   = (WORD)gb.BitRead(1);
+		InfoEvent.RunninStatus = static_cast<WORD>(gb.BitRead(3));
+		InfoEvent.FreeCAMode   = static_cast<WORD>(gb.BitRead(1));
 
 		NowNext.ExtendedDescriptorsItems.RemoveAll();
 		NowNext.ExtendedDescriptorsTexts.RemoveAll();
@@ -455,37 +452,37 @@ HRESULT CMpeg2DataParser::ParseEIT(ULONG ulSID, PresentFollowing &NowNext)
 					case DT_SHORT_EVENT:
 						gb.BitRead(24); // ISO_639_language_code
 
-						nLen = (UINT8)gb.BitRead(8); // event_name_length
-						gb.ReadBuffer(DescBuffer, nLen);
-						NowNext.cPresent = ConvertString(DescBuffer, nLen);
+						nLen = static_cast<UINT8>(gb.BitRead(8)); // event_name_length
+						gb.ReadBuffer(DescBuffer.data(), nLen);
+						NowNext.cPresent = ConvertString(DescBuffer.data(), nLen);
 
-						nLen = (UINT8)gb.BitRead(8); // text_length
-						gb.ReadBuffer(DescBuffer, nLen);
-						NowNext.SummaryDesc = ConvertString(DescBuffer, nLen);
+						nLen = static_cast<UINT8>(gb.BitRead(8)); // text_length
+						gb.ReadBuffer(DescBuffer.data(), nLen);
+						NowNext.SummaryDesc = ConvertString(DescBuffer.data(), nLen);
 						break;
 					case DT_EXTENDED_EVENT:
-						descriptorNumber = (UINT8)gb.BitRead(4); // descriptor_number
+						descriptorNumber = static_cast<UINT8>(gb.BitRead(4)); // descriptor_number
 						gb.BitRead(4); // last_descriptor_number
 						gb.BitRead(24); // ISO_639_language_code
 
-						itemsLength = (UINT8)gb.BitRead(8); // length_of_items
+						itemsLength = static_cast<UINT8>(gb.BitRead(8)); // length_of_items
 						while (itemsLength > 0) {
-							nLen = (UINT8)gb.BitRead(8); // item_description_length
-							gb.ReadBuffer(DescBuffer, nLen);
-							itemDesc = ConvertString(DescBuffer, nLen);
+							nLen = static_cast<UINT8>(gb.BitRead(8)); // item_description_length
+							gb.ReadBuffer(DescBuffer.data(), nLen);
+							itemDesc = ConvertString(DescBuffer.data(), nLen);
 							itemsLength -= nLen + 1;
 
-							nLen = (UINT8)gb.BitRead(8); // item_length
-							gb.ReadBuffer(DescBuffer, nLen);
-							itemText = ConvertString(DescBuffer, nLen);
+							nLen = static_cast<UINT8>(gb.BitRead(8)); // item_length
+							gb.ReadBuffer(DescBuffer.data(), nLen);
+							itemText = ConvertString(DescBuffer.data(), nLen);
 							itemsLength -= nLen + 1;
 
 							NowNext.ExtendedDescriptorsItems.SetAt(itemDesc, itemText);
 						}
 
-						nLen = (UINT8)gb.BitRead(8); // text_length
-						gb.ReadBuffer(DescBuffer, nLen);
-						text = ConvertString(DescBuffer, nLen);
+						nLen = static_cast<UINT8>(gb.BitRead(8)); // text_length
+						gb.ReadBuffer(DescBuffer.data(), nLen);
+						text = ConvertString(DescBuffer.data(), nLen);
 						if (descriptorNumber == 0) { // new descriptor set
 							NowNext.ExtendedDescriptorsTexts.AddTail(text);
 						} else {
@@ -499,7 +496,7 @@ HRESULT CMpeg2DataParser::ParseEIT(ULONG ulSID, PresentFollowing &NowNext)
 			}
 			EndEnumDescriptors
 		}
-		m_Filter.SectionNumber++;
+		++m_Filter.SectionNumber;
 		pSectionList.Release();
 	} while (((InfoEvent.ServiceId != ulSID) || (InfoEvent.CurrentNextIndicator != 1) || (InfoEvent.RunninStatus != 4)) &&
 			 (m_Filter.SectionNumber <= 22));
@@ -515,8 +512,7 @@ HRESULT CMpeg2DataParser::ParseEIT(ULONG ulSID, PresentFollowing &NowNext)
 	return S_OK;
 }
 
-HRESULT CMpeg2DataParser::ParseNIT()
-{
+[[nodiscard]] HRESULT CMpeg2DataParser::ParseNIT() {
 	HRESULT					hr;
 	CComPtr<ISectionList>	pSectionList;
 	DWORD					dwLength;
@@ -528,7 +524,7 @@ HRESULT CMpeg2DataParser::ParseNIT()
 	CheckNoLog (m_pData->GetSection (PID_NIT, SI_NIT, &m_Filter, 5000, &pSectionList));
 	CheckNoLog (pSectionList->GetSectionData (0, &dwLength, &data));
 
-	CGolombBuffer	gb ((BYTE*)data, dwLength);
+	CGolombBuffer	gb (reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(data))), dwLength);
 
 	// network_information_section()
 	CheckNoLog (ParseSIHeader (gb, SI_NIT, wSectionLength, wTSID));
@@ -540,20 +536,18 @@ HRESULT CMpeg2DataParser::ParseNIT()
 	EndEnumDescriptors
 
 	gb.BitRead(4);												// reserved_future_use
-	transport_stream_loop_length = (WORD)gb.BitRead(12);		// network_descriptors_length
+	transport_stream_loop_length = static_cast<WORD>(gb.BitRead(12));		// network_descriptors_length
 	while (gb.GetSize() - gb.GetPos() > 4) {
-		WORD	transport_stream_id = (WORD)gb.BitRead(16);		// transport_stream_id
-		UNREFERENCED_PARAMETER(transport_stream_id);
-		WORD	original_network_id = (WORD)gb.BitRead(16);		// original_network_id
-		UNREFERENCED_PARAMETER(original_network_id);
+		[[maybe_unused]] const WORD transport_stream_id{ static_cast<WORD>(gb.BitRead(16)) };		// transport_stream_id
+		[[maybe_unused]] const WORD original_network_id{ static_cast<WORD>(gb.BitRead(16)) };		// original_network_id
 		gb.BitRead(4);											// reserved_future_use
 		BeginEnumDescriptors (gb, nType, nLength) {
 			switch (nType) {
 				case DT_LOGICAL_CHANNEL :
-					for (int i=0; i<nLength/4; i++) {
-						WORD service_id = (WORD)gb.BitRead(16);
+					for (int i{ 0 }; i<nLength/4; ++i) {
+						const WORD service_id{ static_cast<WORD>(gb.BitRead(16)) };
 						gb.BitRead(6);
-						WORD logical_channel_number = (WORD)gb.BitRead(10);
+						const WORD logical_channel_number{ static_cast<WORD>(gb.BitRead(10)) };
 						if (Channels.find(service_id) != Channels.end()) {
 							Channels[service_id].SetOriginNumber (logical_channel_number);
 							DLog(L"NIT association : %d -> %s", logical_channel_number, Channels[service_id].ToString());

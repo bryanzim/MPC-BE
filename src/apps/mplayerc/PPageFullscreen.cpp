@@ -20,6 +20,9 @@
  */
 
 #include "stdafx.h"
+#include <array>
+#include <cstddef>
+
 #include "MainFrm.h"
 #include "PPageFullscreen.h"
 #include "controls/DarkTheme.h"
@@ -31,8 +34,7 @@
 #include <vssym32.h> // BP_CHECKBOX / CBS_*
 #pragma comment(lib, "uxtheme.lib")
 
-static CString FormatModeString(const dispmode& dmod)
-{
+[[nodiscard]] static CString FormatModeString(const dispmode& dmod) {
 	CString strMode;
 	strMode.Format(L"[ %d ]  @ %dx%d %s", dmod.freq, dmod.size.cx, dmod.size.cy, dmod.dmDisplayFlags & DM_INTERLACED ? L"i" : L"p");
 
@@ -43,13 +45,12 @@ static CString FormatModeString(const dispmode& dmod)
 
 IMPLEMENT_DYNAMIC(CPPageFullscreen, CPPageBase)
 CPPageFullscreen::CPPageFullscreen()
-	: CPPageBase(CPPageFullscreen::IDD, CPPageFullscreen::IDD)
-	, m_list(0)
+	: CPPageBase{CPPageFullscreen::IDD, CPPageFullscreen::IDD}
+	, m_list{0}
 {
 }
 
-void CPPageFullscreen::DoDataExchange(CDataExchange* pDX)
-{
+void CPPageFullscreen::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 	DDX_Check(pDX, IDC_CHECK1, m_bLaunchFullScreen);
 	DDX_Check(pDX, IDC_CHECK4, m_bShowBarsWhenFullScreen);
@@ -106,13 +107,12 @@ END_MESSAGE_MAP()
 
 // CPPagePlayer message handlers
 
-BOOL CPPageFullscreen::OnInitDialog()
-{
+[[nodiscard]] BOOL CPPageFullscreen::OnInitDialog() {
 	__super::OnInitDialog();
 
 	SetCursor(m_hWnd, IDC_COMBO1, IDC_HAND);
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	m_bLaunchFullScreen					= s.fLaunchfullscreen;
 	m_fullScreenModes					= s.fullScreenModes;
@@ -135,7 +135,7 @@ BOOL CPPageFullscreen::OnInitDialog()
 
 	m_iMonitorTypeCtrl.AddString(ResStr(IDS_FULLSCREENMONITOR_CURRENT));
 	m_monitors.push_back({ L"Current", L"" });
-	auto curmonitor = CMonitors::GetNearestMonitor(AfxGetApp()->m_pMainWnd);
+	const auto curmonitor{ CMonitors::GetNearestMonitor(AfxGetApp()->m_pMainWnd) };
 	CString strCurMon;
 	curmonitor.GetName(strCurMon);
 	if (m_strFullScreenMonitor.IsEmpty()) {
@@ -164,12 +164,12 @@ BOOL CPPageFullscreen::OnInitDialog()
 			paths.resize(num_paths);
 
 			for (const auto& path : paths) {
-				DISPLAYCONFIG_SOURCE_DEVICE_NAME source = {
+				DISPLAYCONFIG_SOURCE_DEVICE_NAME source {
 					{DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME, sizeof(source), path.sourceInfo.adapterId, path.sourceInfo.id}, {},
 				};
 				res = DisplayConfigGetDeviceInfo(&source.header);
 				if (ERROR_SUCCESS == res) {
-					DISPLAYCONFIG_TARGET_DEVICE_NAME name = {
+					DISPLAYCONFIG_TARGET_DEVICE_NAME name {
 						{DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME, sizeof(name), path.sourceInfo.adapterId, path.targetInfo.id}, {},
 					};
 					res = DisplayConfigGetDeviceInfo(&name.header);
@@ -181,19 +181,19 @@ BOOL CPPageFullscreen::OnInitDialog()
 		}
 	}
 
-	DISPLAY_DEVICEW dd = { sizeof(dd) };
-	DWORD dev = 0; // device index
+	DISPLAY_DEVICEW dd { sizeof(dd) };
+	DWORD dev{ 0U }; // device index
 	while (EnumDisplayDevicesW(0, dev, &dd, 0)) {
-		DISPLAY_DEVICEW ddMon = { sizeof(ddMon) };
-		DWORD devMon = 0;
+		DISPLAY_DEVICEW ddMon { sizeof(ddMon) };
+		DWORD devMon{ 0U };
 		while (EnumDisplayDevicesW(dd.DeviceName, devMon, &ddMon, 0)) {
 			if (ddMon.StateFlags & DISPLAY_DEVICE_ACTIVE && !(ddMon.StateFlags & DISPLAY_DEVICE_MIRRORING_DRIVER)) {
-				const CString DeviceID = RegExpParse(ddMon.DeviceID, LR"(MONITOR\\(\S*?)\\)");
-				const CString DeviceName = RegExpParse(ddMon.DeviceName, LR"((\\\\.\\DISPLAY\d+)\\)");
+				const CString DeviceID{ RegExpParse(ddMon.DeviceID, LR"(MONITOR\\(\S*?)\\)") };
+				const CString DeviceName{ RegExpParse(ddMon.DeviceName, LR"((\\\\.\\DISPLAY\d+)\\)") };
 
 				if (!DeviceID.IsEmpty() && !DeviceName.IsEmpty()) {
-					const CString DeviceNumber = RegExpParse(DeviceName.GetString(), LR"(DISPLAY(\d+))");
-					const auto it = monitors.find(DeviceName);
+					const CString DeviceNumber{ RegExpParse(DeviceName.GetString(), LR"(DISPLAY(\d+))") };
+					const auto it{ monitors.find(DeviceName) };
 					CString MonitorFullName;
 					MonitorFullName.Format(L"DISPLAY (%s) - %s", DeviceNumber.GetString(), it != monitors.cend() ? it->second.GetString() : DeviceID.GetString());
 					if (DeviceName == strCurMon) {
@@ -203,14 +203,14 @@ BOOL CPPageFullscreen::OnInitDialog()
 					m_iMonitorTypeCtrl.AddString(MonitorFullName);
 
 					m_monitors.push_back({ DeviceName, DeviceID });
-					if (m_iMonitorType == 0 && m_strFullScreenMonitor == DeviceName) {
+					if ((m_iMonitorType == 0) && (m_strFullScreenMonitor == DeviceName)) {
 						m_iMonitorType = m_iMonitorTypeCtrl.GetCount() - 1;
 					}
 				}
 			}
-			devMon++;
+			++devMon;
 		}
-		dev++;
+		++dev;
 	}
 
 	m_list.SetExtendedStyle(m_list.GetExtendedStyle() | LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER
@@ -233,9 +233,8 @@ BOOL CPPageFullscreen::OnInitDialog()
 	return TRUE;
 }
 
-void CPPageFullscreen::OnCustomdrawList(NMHDR* pNMHDR, LRESULT* pResult)
-{
-	NMLVCUSTOMDRAW* pLVCD = reinterpret_cast<NMLVCUSTOMDRAW*>( pNMHDR );
+void CPPageFullscreen::OnCustomdrawList(NMHDR* const pNMHDR, LRESULT* const pResult){
+	NMLVCUSTOMDRAW* const pLVCD{ reinterpret_cast<NMLVCUSTOMDRAW*>( pNMHDR ) };
 	*pResult = CDRF_DODEFAULT;
 
 	if ( CDDS_PREPAINT == pLVCD->nmcd.dwDrawStage ) {
@@ -250,28 +249,28 @@ void CPPageFullscreen::OnCustomdrawList(NMHDR* pNMHDR, LRESULT* pResult)
 		// draw the checkbox ourselves over the native one: a dark box, a celeste tick when
 		// active or a grey tick when the list is inactive (auto-mode off).
 		if (DarkTheme::IsActive()) {
-			const int item = (int)pLVCD->nmcd.dwItemSpec;
+			const int item{ static_cast<int>(pLVCD->nmcd.dwItemSpec) };
 			CRect rcBounds, rcLabel;
 			if (m_list.GetItemRect(item, &rcBounds, LVIR_BOUNDS)
 					&& m_list.GetItemRect(item, &rcLabel, LVIR_LABEL)
-					&& rcLabel.left > rcBounds.left) {
-				CDC* pDC = CDC::FromHandle(pLVCD->nmcd.hdc);
+					&& (rcLabel.left > rcBounds.left)) {
+				CDC* const pDC{ CDC::FromHandle(pLVCD->nmcd.hdc) };
 
 				// Cover the whole native checkbox area with the row background.
-				CRect rcGap(rcBounds.left, rcBounds.top, rcLabel.left, rcBounds.bottom);
+				const CRect rcGap{rcBounds.left, rcBounds.top, rcLabel.left, rcBounds.bottom};
 				pDC->FillSolidRect(rcGap, DarkTheme::FaceColor());
 
-				const bool active  = (m_listLocked == 0);
-				const bool checked = (m_list.GetCheck(item) != FALSE);
+				const bool active{ static_cast<bool>((m_listLocked == 0)) };
+				const bool checked{ static_cast<bool>((m_list.GetCheck(item) != FALSE)) };
 
 				// Draw the native themed checkbox glyph over the (hidden) native one: the
 				// normal (celeste) glyph when the list is active, or the greyed-out disabled
 				// glyph when inactive — the same grey as the standalone disabled checkboxes.
-				if (HTHEME hTheme = ::OpenThemeData(m_list.GetSafeHwnd(), L"BUTTON")) {
-					const int st = active
+				if (HTHEME hTheme{ ::OpenThemeData(m_list.GetSafeHwnd(), L"BUTTON") }) {
+					const int st { active
 						? (checked ? CBS_CHECKEDNORMAL   : CBS_UNCHECKEDNORMAL)
-						: (checked ? CBS_CHECKEDDISABLED : CBS_UNCHECKEDDISABLED);
-					SIZE gsz = { 14, 14 };
+						: (checked ? CBS_CHECKEDDISABLED : CBS_UNCHECKEDDISABLED)};
+					SIZE gsz { 14, 14 };
 					::GetThemePartSize(hTheme, pDC->GetSafeHdc(), BP_CHECKBOX, st, nullptr, TS_DRAW, &gsz);
 					RECT rg;
 					rg.left   = rcGap.left + (rcGap.Width()  - gsz.cx) / 2;
@@ -313,18 +312,17 @@ void CPPageFullscreen::OnCustomdrawList(NMHDR* pNMHDR, LRESULT* pResult)
 	}
 }
 
-BOOL CPPageFullscreen::OnApply()
-{
+[[nodiscard]] BOOL CPPageFullscreen::OnApply() {
 	UpdateData();
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	m_fullScreenModes.bEnabled = m_bEnableAutoMode ? m_bEnableAutoMode + m_bBeforePlayback : 0;
 
 	m_fullScreenModes.bApplyDefault	= !!m_bSetDefault;
 	s.fLaunchfullscreen				= !!m_bLaunchFullScreen;
 
-	const auto& monitor = m_monitors[m_iMonitorType];
+	const auto& monitor{ m_monitors[m_iMonitorType] };
 	m_strFullScreenMonitor = monitor.name;
 	m_strFullScreenMonitorID = monitor.id;
 
@@ -342,9 +340,9 @@ BOOL CPPageFullscreen::OnApply()
 	s.fRestoreResAfterExit				= !!m_bRestoreResAfterExit;
 	s.iDMChangeDelay					= m_edDMChangeDelay;
 
-	auto it = std::find_if(m_fullScreenModes.res.begin(), m_fullScreenModes.res.end(), [&](const fullScreenRes& item) {
+	auto it { std::find_if(m_fullScreenModes.res.begin(), m_fullScreenModes.res.end(), [&](const fullScreenRes& item) {
 		return item.monitorId == m_strFullScreenMonitorID;
-	});
+	})};
 
 	if (it == m_fullScreenModes.res.end()) {
 		if (m_fullScreenModes.res.size() == MaxMonitorId) {
@@ -354,14 +352,14 @@ BOOL CPPageFullscreen::OnApply()
 		it = std::prev(m_fullScreenModes.res.end());
 	}
 
-	int nItemCnt = std::min(MaxFullScreenModes, m_list.GetItemCount());
+	const int nItemCnt{ static_cast<int>(std::min(MaxFullScreenModes, m_list.GetItemCount())) };
 	it->dmFullscreenRes.resize(nItemCnt);
-	for (int nItem = 0; nItem < nItemCnt; nItem++) {
+	for (int nItem{ 0 }; nItem < nItemCnt; ++nItem) {
 		it->dmFullscreenRes[nItem].dmFSRes = m_dms[m_list.GetItemData(nItem)];
 		it->dmFullscreenRes[nItem].bChecked = !!m_list.GetCheck(nItem);
 		it->dmFullscreenRes[nItem].bValid = true;
-		it->dmFullscreenRes[nItem].vfr_from = wcstod(m_list.GetItemText(nItem, COL_VFR_F), nullptr);
-		it->dmFullscreenRes[nItem].vfr_to = wcstod(m_list.GetItemText(nItem, COL_VFR_T), nullptr);
+		it->dmFullscreenRes[nItem].vfr_from = std::wcstod(m_list.GetItemText(nItem, COL_VFR_F), nullptr);
+		it->dmFullscreenRes[nItem].vfr_to = std::wcstod(m_list.GetItemText(nItem, COL_VFR_T), nullptr);
 	}
 	it->monitorId = m_strFullScreenMonitorID;
 
@@ -370,10 +368,9 @@ BOOL CPPageFullscreen::OnApply()
 	return __super::OnApply();
 }
 
-void CPPageFullscreen::OnBeginlabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
-{
-	NMLVDISPINFOW* pDispInfo = (NMLVDISPINFOW*)pNMHDR;
-	LVITEMW* pItem = &pDispInfo->item;
+void CPPageFullscreen::OnBeginlabeleditList(NMHDR* const pNMHDR, LRESULT* const pResult){
+	NMLVDISPINFOW* pDispInfo{ reinterpret_cast<NMLVDISPINFOW*>(const_cast<void*>(static_cast<const void*>(pNMHDR))) };
+	LVITEMW* const pItem{ &pDispInfo->item };
 	*pResult = FALSE;
 	if (pItem->iItem < 0) {
 		return;
@@ -381,10 +378,9 @@ void CPPageFullscreen::OnBeginlabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
 	*pResult = TRUE;
 }
 
-void CPPageFullscreen::OnDolabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
-{
-	NMLVDISPINFOW* pDispInfo = (NMLVDISPINFOW*)pNMHDR;
-	LVITEMW* pItem = &pDispInfo->item;
+void CPPageFullscreen::OnDolabeleditList(NMHDR* const pNMHDR, LRESULT* const pResult){
+	NMLVDISPINFOW* pDispInfo{ reinterpret_cast<NMLVDISPINFOW*>(const_cast<void*>(static_cast<const void*>(pNMHDR))) };
+	LVITEMW* const pItem{ &pDispInfo->item };
 
 	*pResult = FALSE;
 	if (pItem->iItem < 0) {
@@ -393,7 +389,7 @@ void CPPageFullscreen::OnDolabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
 
 	switch (pItem->iSubItem) {
 		case COL_SRR:
-			m_list.ShowInPlaceComboBox(pItem->iItem, pItem->iSubItem, m_displayModesString, (int)m_list.GetItemData(pItem->iItem));
+			m_list.ShowInPlaceComboBox(pItem->iItem, pItem->iSubItem, m_displayModesString, static_cast<int>(m_list.GetItemData(pItem->iItem)));
 			break;
 		case COL_VFR_F:
 		case COL_VFR_T:
@@ -407,10 +403,9 @@ void CPPageFullscreen::OnDolabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
 	*pResult = TRUE;
 }
 
-void CPPageFullscreen::OnEndlabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
-{
-	NMLVDISPINFOW* pDispInfo = (NMLVDISPINFOW*)pNMHDR;
-	LVITEMW* pItem = &pDispInfo->item;
+void CPPageFullscreen::OnEndlabeleditList(NMHDR* const pNMHDR, LRESULT* const pResult){
+	NMLVDISPINFOW* pDispInfo{ reinterpret_cast<NMLVDISPINFOW*>(const_cast<void*>(static_cast<const void*>(pNMHDR))) };
+	LVITEMW* const pItem{ &pDispInfo->item };
 
 	*pResult = FALSE;
 	if (!m_list.m_fInPlaceDirty) {
@@ -423,15 +418,15 @@ void CPPageFullscreen::OnEndlabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
 	switch (pItem->iSubItem) {
 		case COL_SRR:
 			if (pItem->lParam >= 0) {
-				VERIFY(m_list.SetItemData(pItem->iItem, (DWORD_PTR)(int)pItem->lParam));
+				VERIFY(m_list.SetItemData(pItem->iItem, static_cast<DWORD_PTR>(static_cast<int>(pItem->lParam))));
 				m_list.SetItemText(pItem->iItem, pItem->iSubItem, pItem->pszText);
 			}
 			break;
 		case COL_VFR_F:
 		case COL_VFR_T:
 			if (pItem->pszText) {
-				CString str = pItem->pszText;
-				double dFR = wcstod(str, nullptr);
+				CString str{ pItem->pszText };
+				double dFR{ static_cast<double>(std::wcstod(str, nullptr)) };
 				dFR = std::clamp(dFR, 1.0, 999.0);
 				str.Format(L"%.3f", dFR);
 				m_list.SetItemText(pItem->iItem, pItem->iSubItem, str);
@@ -444,18 +439,15 @@ void CPPageFullscreen::OnEndlabeleditList(NMHDR* pNMHDR, LRESULT* pResult)
 	SetModified();
 }
 
-void CPPageFullscreen::OnCheckChangeList()
-{
+void CPPageFullscreen::OnCheckChangeList() {
 	SetModified();
 }
 
-void CPPageFullscreen::OnUpdateFullscreenRes(CCmdUI* pCmdUI)
-{
+void CPPageFullscreen::OnUpdateFullscreenRes(CCmdUI* const pCmdUI) {
 	pCmdUI->Enable(m_bEnableAutoMode);
 }
 
-void CPPageFullscreen::OnUpdateFullscreenList(CCmdUI* pCmdUI)
-{
+void CPPageFullscreen::OnUpdateFullscreenList(CCmdUI* const pCmdUI) {
 	if (!DarkTheme::IsActive()) {
 		pCmdUI->Enable(m_bEnableAutoMode);
 		return;
@@ -471,15 +463,14 @@ void CPPageFullscreen::OnUpdateFullscreenList(CCmdUI* pCmdUI)
 	UpdateListLockState();
 }
 
-void CPPageFullscreen::UpdateListLockState()
-{
+void CPPageFullscreen::UpdateListLockState() {
 	if (!DarkTheme::IsActive()) {
 		return;
 	}
 
 	// Read the real check state of "use autochange" (IDC_CHECK2) directly — the DDX
 	// member m_bEnableAutoMode is only synced on UpdateData() and lags a frame behind.
-	const int locked = (IsDlgButtonChecked(IDC_CHECK2) == BST_CHECKED) ? 0 : 1;
+	const int locked{ static_cast<int>((IsDlgButtonChecked(IDC_CHECK2) == BST_CHECKED) ? 0 : 1) };
 	if (locked == m_listLocked) {
 		return;
 	}
@@ -488,48 +479,41 @@ void CPPageFullscreen::UpdateListLockState()
 	m_list.Invalidate();
 }
 
-void CPPageFullscreen::OnUpdateShowBarsWhenFullScreen(CCmdUI* pCmdUI)
-{
+void CPPageFullscreen::OnUpdateShowBarsWhenFullScreen(CCmdUI* const pCmdUI) {
 	pCmdUI->Enable(!AfxGetAppSettings().ExclusiveFSAllowed());
 }
 
-void CPPageFullscreen::OnUpdateShowBarsWhenFullScreenTimeOut(CCmdUI* pCmdUI)
-{
+void CPPageFullscreen::OnUpdateShowBarsWhenFullScreenTimeOut(CCmdUI* const pCmdUI) {
 	pCmdUI->Enable(!AfxGetAppSettings().ExclusiveFSAllowed());
 }
 
-void CPPageFullscreen::OnUpdateStatic1(CCmdUI* pCmdUI)
-{
+void CPPageFullscreen::OnUpdateStatic1(CCmdUI* const pCmdUI) {
 	pCmdUI->Enable(!AfxGetAppSettings().ExclusiveFSAllowed());
 }
 
-void CPPageFullscreen::OnUpdateStatic2(CCmdUI* pCmdUI)
-{
+void CPPageFullscreen::OnUpdateStatic2(CCmdUI* const pCmdUI) {
 	pCmdUI->Enable(!AfxGetAppSettings().ExclusiveFSAllowed());
 }
 
-void CPPageFullscreen::OnUpdateFullScrCombo()
-{
+void CPPageFullscreen::OnUpdateFullScrCombo() {
 	ModesUpdate();
 	SetModified();
 }
 
-void CPPageFullscreen::OnUpdateTimeout(CCmdUI* pCmdUI)
-{
+void CPPageFullscreen::OnUpdateTimeout(CCmdUI* const pCmdUI) {
 	UpdateData();
 	pCmdUI->Enable(m_bShowBarsWhenFullScreen);
 }
 
-void CPPageFullscreen::ModesUpdate()
-{
-	CAppSettings& s = AfxGetAppSettings();
+void CPPageFullscreen::ModesUpdate() {
+	[[maybe_unused]] CAppSettings& s{ AfxGetAppSettings() };
 
 	m_list.SetRedraw(FALSE);
 
 	m_bEnableAutoMode = m_fullScreenModes.bEnabled;
 	m_bBeforePlayback = m_fullScreenModes.bEnabled == 2;
 
-	const auto& monitor = m_monitors[m_iMonitorType];
+	const auto& monitor{ m_monitors[m_iMonitorType] };
 	m_strFullScreenMonitor = monitor.name;
 	m_strFullScreenMonitorID = monitor.id;
 
@@ -538,11 +522,11 @@ void CPPageFullscreen::ModesUpdate()
 	m_displayModesString.clear();
 
 	dispmode dm;
-	for (DWORD iModeNum = 0;; iModeNum++) {
+	for (DWORD iModeNum{ 0U };; ++iModeNum) {
 		if (!CMainFrame::GetDispMode(iModeNum, dm, m_strFullScreenMonitor)) {
 			break;
 		}
-		if (dm.bpp != 32 || dm.size.cx < 720 || dm.size.cy < 480) {
+		if ((dm.bpp != 32) || (dm.size.cx < 720) || (dm.size.cy < 480)) {
 			continue; // skip low resolution and non 32bpp mode
 		}
 		if (std::find(m_dms.cbegin(), m_dms.cend(), dm) == m_dms.cend()) {
@@ -559,46 +543,46 @@ void CPPageFullscreen::ModesUpdate()
 	dispmode dCurMod;
 	CMainFrame::GetCurDispMode(dCurMod, m_strFullScreenMonitor);
 
-	int curModeIdx = m_dms.size() - 1;
-	for (size_t i = 0; i < m_dms.size(); i++) {
+	int curModeIdx{ static_cast<int>(m_dms.size() - 1) };
+	for (std::size_t i{ 0U }; i < m_dms.size(); ++i) {
 		m_displayModesString.emplace_back(FormatModeString(m_dms[i]));
 		if (dCurMod == m_dms[i]) {
 			curModeIdx = i;
 		}
 	}
 
-	int nItem = 0;
+	int nItem{ 0 };
 
-	auto it = std::find_if(m_fullScreenModes.res.cbegin(), m_fullScreenModes.res.cend(), [&](const fullScreenRes& item) {
+	auto it { std::find_if(m_fullScreenModes.res.cbegin(), m_fullScreenModes.res.cend(), [&](const fullScreenRes& item) {
 		return item.monitorId == m_strFullScreenMonitorID;
-	});
+	})};
 
 	if (it != m_fullScreenModes.res.cend()) {
-		auto findDisplayMode = [this](const dispmode& dm, const int curModeIdx) -> int {
-			for (size_t i = 0; i < m_dms.size(); i++) {
+		auto findDisplayMode { [this](const dispmode& dm, const int curModeIdx) -> int {
+			for (std::size_t i{ 0U }; i < m_dms.size(); ++i) {
 				if (dm == m_dms[i]) {
 					return i;
 				}
 			}
 
 			return curModeIdx;
-		};
+		}};
 
-		if (it->dmFullscreenRes[0].bValid
-				&& it->dmFullscreenRes[0].vfr_from != 0.000) {
+		if ((it->dmFullscreenRes[0].bValid)
+				&& (it->dmFullscreenRes[0].vfr_from != 0.000)) {
 			m_list.InsertItem(nItem, L"Default");
 			m_list.SetItemText(nItem, COL_VFR_F, L"-");
 			m_list.SetItemText(nItem, COL_VFR_T, L"-");
 			m_list.SetItemText(nItem, COL_SRR, strCur);
-			m_list.SetItemData(nItem, (DWORD_PTR)curModeIdx);
+			m_list.SetItemData(nItem, static_cast<DWORD_PTR>(curModeIdx));
 			m_list.SetCheck(nItem, TRUE);
-			nItem++;
+			++nItem;
 		}
 
-		size_t n = 0;
+		std::size_t n{ 0U };
 		for (const auto& item : it->dmFullscreenRes) {
 			if (item.bValid) {
-				int dmIdx = findDisplayMode(item.dmFSRes, curModeIdx);
+				const int dmIdx{ static_cast<int>(findDisplayMode(item.dmFSRes, curModeIdx)) };
 
 				CString str;
 				if (nItem > 0) {
@@ -620,11 +604,11 @@ void CPPageFullscreen::ModesUpdate()
 					str = L"-";
 				}
 				m_list.SetItemText(nItem, COL_VFR_T, str);
-				m_list.SetItemData(nItem, (DWORD_PTR)dmIdx);
+				m_list.SetItemData(nItem, static_cast<DWORD_PTR>(dmIdx));
 				m_list.SetCheck(nItem, item.bChecked);
-				nItem++;
+				++nItem;
 			}
-			n++;
+			++n;
 		}
 	}
 
@@ -634,13 +618,15 @@ void CPPageFullscreen::ModesUpdate()
 		m_list.SetItemText(nItem, COL_VFR_F, L"-");
 		m_list.SetItemText(nItem, COL_VFR_T, L"-");
 		m_list.SetItemText(nItem, COL_SRR, strCur);
-		m_list.SetItemData(nItem, (DWORD_PTR)curModeIdx);
+		m_list.SetItemData(nItem, static_cast<DWORD_PTR>(curModeIdx));
 		m_list.SetCheck(nItem, TRUE);
 
-		static const struct {
+		static const struct vfr_t {
 			double vfr_from;
 			double vfr_to;
-		} vfr[] = {
+		};
+
+		static const std::array<vfr_t, 11U> vfr{{
 			{  23.400,  23.988 }, //  23.976
 			{  23.988,  24.500 }, //  24
 			{  24.500,  25.500 }, //  25
@@ -652,9 +638,9 @@ void CPPageFullscreen::ModesUpdate()
 			{  99.500, 100.500 }, // 100
 			{ 119.500, 119.940 }, // 119.88
 			{ 119.940, 120.500 }, // 120
-		};
+		}};
 
-		for (nItem = 0; nItem < (int)std::size(vfr); nItem++) {
+		for (nItem = 0; nItem < static_cast<int>(std::size(vfr)); ++nItem) {
 			CString str;
 			str.Format(L"%02d", nItem + 1);
 			m_list.InsertItem(nItem + 1, str);
@@ -664,16 +650,16 @@ void CPPageFullscreen::ModesUpdate()
 			str.Format(L"%.3f", vfr[nItem].vfr_to);
 			m_list.SetItemText(nItem + 1, COL_VFR_T, str);
 			m_list.SetItemText(nItem + 1, COL_SRR, strCur);
-			m_list.SetItemData(nItem + 1, (DWORD_PTR)curModeIdx);
+			m_list.SetItemData(nItem + 1, static_cast<DWORD_PTR>(curModeIdx));
 			m_list.SetCheck(nItem + 1, TRUE);
 		}
 	}
 
-	for (int nCol = 0; nCol <= COL_SRR; nCol++) {
+	for (int nCol{ 0 }; nCol <= COL_SRR; ++nCol) {
 		m_list.SetColumnWidth(nCol, LVSCW_AUTOSIZE);
-		int columnWidth = m_list.GetColumnWidth(nCol);
+		int columnWidth{ static_cast<int>(m_list.GetColumnWidth(nCol)) };
 		m_list.SetColumnWidth(nCol, LVSCW_AUTOSIZE_USEHEADER);
-		const int headerWidth = m_list.GetColumnWidth(nCol);
+		const int headerWidth{ static_cast<int>(m_list.GetColumnWidth(nCol)) };
 
 		if (columnWidth > headerWidth) {
 			m_list.SetColumnWidth(nCol, columnWidth);
@@ -691,11 +677,10 @@ void CPPageFullscreen::ModesUpdate()
 	m_list.SetRedraw(TRUE);
 }
 
-void CPPageFullscreen::OnRemove()
-{
-	if (POSITION pos = m_list.GetFirstSelectedItemPosition()) {
-		int nItem = m_list.GetNextSelectedItem(pos);
-		if (nItem <= 0 || nItem >= m_list.GetItemCount()) {
+void CPPageFullscreen::OnRemove() {
+	if (POSITION pos{ m_list.GetFirstSelectedItemPosition() }) {
+		int nItem{ static_cast<int>(m_list.GetNextSelectedItem(pos)) };
+		if ((nItem <= 0) || (nItem >= m_list.GetItemCount())) {
 			return;
 		}
 		m_list.DeleteItem(nItem);
@@ -709,17 +694,15 @@ void CPPageFullscreen::OnRemove()
 	}
 }
 
-void CPPageFullscreen::OnUpdateRemove(CCmdUI* pCmdUI)
-{
-	POSITION pos = m_list.GetFirstSelectedItemPosition();
-	int nItem = pos ? m_list.GetNextSelectedItem(pos) : -1;
-	pCmdUI->Enable(m_bEnableAutoMode && nItem > 0);
+void CPPageFullscreen::OnUpdateRemove(CCmdUI* const pCmdUI) {
+	POSITION pos{ m_list.GetFirstSelectedItemPosition() };
+	const int nItem{ static_cast<int>(pos ? m_list.GetNextSelectedItem(pos) : -1) };
+	pCmdUI->Enable(m_bEnableAutoMode && (nItem > 0));
 }
 
-void CPPageFullscreen::OnAdd()
-{
-	POSITION pos = m_list.GetFirstSelectedItemPosition();
-	int nItem = pos ? (m_list.GetNextSelectedItem(pos) + 1) : 0;
+void CPPageFullscreen::OnAdd() {
+	POSITION pos{ m_list.GetFirstSelectedItemPosition() };
+	int nItem{ static_cast<int>(pos ? (m_list.GetNextSelectedItem(pos) + 1) : 0) };
 	if (nItem <= 0) {
 		nItem = m_list.GetItemCount();
 	}
@@ -737,14 +720,14 @@ void CPPageFullscreen::OnAdd()
 		dispmode dCurMod;
 		CMainFrame::GetCurDispMode(dCurMod, m_strFullScreenMonitor);
 
-		int curModeIdx = m_dms.size() - 1;
-		for (size_t i = 0; i < m_dms.size(); i++) {
+		int curModeIdx{ static_cast<int>(m_dms.size() - 1) };
+		for (std::size_t i{ 0U }; i < m_dms.size(); ++i) {
 			if (dCurMod == m_dms[i]) {
 				curModeIdx = i;
 				break;
 			}
 		}
-		m_list.SetItemData(nItem, (DWORD_PTR)curModeIdx);
+		m_list.SetItemData(nItem, static_cast<DWORD_PTR>(curModeIdx));
 
 		m_list.SetCheck(nItem, FALSE);
 		m_list.SetFocus();
@@ -755,23 +738,22 @@ void CPPageFullscreen::OnAdd()
 	}
 }
 
-void CPPageFullscreen::OnMoveUp()
-{
-	if (POSITION pos = m_list.GetFirstSelectedItemPosition()) {
-		int nItem = m_list.GetNextSelectedItem(pos);
-		if (nItem <= 1 || nItem >= m_list.GetItemCount()) {
+void CPPageFullscreen::OnMoveUp() {
+	if (POSITION pos{ m_list.GetFirstSelectedItemPosition() }) {
+		int nItem{ static_cast<int>(m_list.GetNextSelectedItem(pos)) };
+		if ((nItem <= 1) || (nItem >= m_list.GetItemCount())) {
 			return;
 		}
 
-		DWORD_PTR data = m_list.GetItemData(nItem);
-		int nCheckCur = m_list.GetCheck(nItem);
-		CString strN = m_list.GetItemText(nItem, 0);
-		CString strF = m_list.GetItemText(nItem, 1);
-		CString strT = m_list.GetItemText(nItem, 2);
-		CString strDM = m_list.GetItemText(nItem, 3);
+		const DWORD_PTR data{ m_list.GetItemData(nItem) };
+		const int nCheckCur{ static_cast<int>(m_list.GetCheck(nItem)) };
+		const CString strN{ m_list.GetItemText(nItem, 0) };
+		const CString strF{ m_list.GetItemText(nItem, 1) };
+		const CString strT{ m_list.GetItemText(nItem, 2) };
+		const CString strDM{ m_list.GetItemText(nItem, 3) };
 		m_list.DeleteItem(nItem);
 
-		nItem--;
+		--nItem;
 		m_list.InsertItem(nItem, strN);
 		m_list.SetItemData(nItem, data);
 		m_list.SetItemText(nItem, 1, strF);
@@ -787,23 +769,22 @@ void CPPageFullscreen::OnMoveUp()
 	}
 }
 
-void CPPageFullscreen::OnMoveDown()
-{
-	if (POSITION pos = m_list.GetFirstSelectedItemPosition()) {
-		int nItem = m_list.GetNextSelectedItem(pos);
-		if (nItem <= 0 || nItem >= m_list.GetItemCount() - 1) {
+void CPPageFullscreen::OnMoveDown() {
+	if (POSITION pos{ m_list.GetFirstSelectedItemPosition() }) {
+		int nItem{ static_cast<int>(m_list.GetNextSelectedItem(pos)) };
+		if ((nItem <= 0) || (nItem >= m_list.GetItemCount() - 1)) {
 			return;
 		}
 
-		DWORD_PTR data = m_list.GetItemData(nItem);
-		int nCheckCur = m_list.GetCheck(nItem);
-		CString strN = m_list.GetItemText(nItem, 0);
-		CString strF = m_list.GetItemText(nItem, 1);
-		CString strT = m_list.GetItemText(nItem, 2);
-		CString strDM = m_list.GetItemText(nItem, 3);
+		const DWORD_PTR data{ m_list.GetItemData(nItem) };
+		const int nCheckCur{ static_cast<int>(m_list.GetCheck(nItem)) };
+		const CString strN{ m_list.GetItemText(nItem, 0) };
+		const CString strF{ m_list.GetItemText(nItem, 1) };
+		const CString strT{ m_list.GetItemText(nItem, 2) };
+		const CString strDM{ m_list.GetItemText(nItem, 3) };
 		m_list.DeleteItem(nItem);
 
-		nItem++;
+		++nItem;
 
 		m_list.InsertItem(nItem, strN);
 		m_list.SetItemData(nItem, data);
@@ -820,25 +801,22 @@ void CPPageFullscreen::OnMoveDown()
 	}
 }
 
-void CPPageFullscreen::OnUpdateUp(CCmdUI* pCmdUI)
-{
-	POSITION pos = m_list.GetFirstSelectedItemPosition();
-	int nItem = pos ? m_list.GetNextSelectedItem(pos) : -1;
-	pCmdUI->Enable(m_bEnableAutoMode && nItem > 1);
+void CPPageFullscreen::OnUpdateUp(CCmdUI* const pCmdUI) {
+	POSITION pos{ m_list.GetFirstSelectedItemPosition() };
+	const int nItem{ static_cast<int>(pos ? m_list.GetNextSelectedItem(pos) : -1) };
+	pCmdUI->Enable(m_bEnableAutoMode && (nItem > 1));
 }
 
-void CPPageFullscreen::OnUpdateDown(CCmdUI* pCmdUI)
-{
-	POSITION pos = m_list.GetFirstSelectedItemPosition();
-	int nItem = pos ? m_list.GetNextSelectedItem(pos) : -1;
-	pCmdUI->Enable(m_bEnableAutoMode && nItem > 0 && nItem < m_list.GetItemCount() - 1);
+void CPPageFullscreen::OnUpdateDown(CCmdUI* const pCmdUI) {
+	POSITION pos{ m_list.GetFirstSelectedItemPosition() };
+	const int nItem{ static_cast<int>(pos ? m_list.GetNextSelectedItem(pos) : -1) };
+	pCmdUI->Enable(m_bEnableAutoMode && (nItem > 0) && (nItem < m_list.GetItemCount() - 1));
 }
 
-void CPPageFullscreen::ReindexList()
-{
+void CPPageFullscreen::ReindexList() {
 	if (m_list.GetItemCount() > 0) {
 		CString str;
-		for (int i = 0; i < m_list.GetItemCount(); i++) {
+		for (int i{ 0 }; i < m_list.GetItemCount(); ++i) {
 			if (i > 0) {
 				str.Format(L"%02d", i);
 			} else {
@@ -849,8 +827,7 @@ void CPPageFullscreen::ReindexList()
 	}
 }
 
-void CPPageFullscreen::GetCurDispModeString(CString& strCur)
-{
+void CPPageFullscreen::GetCurDispModeString(CString& strCur) const {
 	dispmode dmod;
 	CMainFrame::GetCurDispMode(dmod, m_strFullScreenMonitor);
 

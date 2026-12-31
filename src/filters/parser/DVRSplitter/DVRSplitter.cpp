@@ -19,6 +19,12 @@
  */
 
 #include "stdafx.h"
+#include <array>
+#include <cstring>
+#include <cstdint>
+#include <cstddef>
+#include <ctime>
+
 #include <wmcodecdsp.h>
 #include <moreuuids.h>
 #include "DVRSplitter.h"
@@ -32,8 +38,8 @@ const AMOVIESETUP_MEDIATYPE sudPinTypesIn[] =
 
 const AMOVIESETUP_PIN sudpPins[] =
 {
-	{(LPWSTR)L"Input", FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn), sudPinTypesIn},
-	{(LPWSTR)L"Output", FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, 0, nullptr}
+	{const_cast<LPWSTR>(L"Input"), FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn), sudPinTypesIn},
+	{const_cast<LPWSTR>(L"Output"), FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, 0, nullptr}
 };
 
 const AMOVIESETUP_FILTER sudFilter[] =
@@ -48,11 +54,10 @@ CFactoryTemplate g_Templates[] =
 	{sudFilter[1].strName, sudFilter[1].clsID, CreateInstance<CDVRSourceFilter>, nullptr, &sudFilter[1]},
 };
 
-int g_cTemplates = std::size(g_Templates);
+int g_cTemplates{ static_cast<int>(std::size(g_Templates)) };
 
-STDAPI DllRegisterServer()
-{
-	const std::vector<LPCWSTR> chkbytes = {
+STDAPI DllRegisterServer() {
+	const std::vector<LPCWSTR> chkbytes {
 		L"0,4,,48585653,16,4,,48585646", // 'HXVS............HXVF'
 		L"0,4,,44484156",                // 'DHAV'
 		L"0,4,,6C756F20",                // 'luo '
@@ -61,8 +66,7 @@ STDAPI DllRegisterServer()
 	return AMovieDllRegisterServer2(TRUE);
 }
 
-STDAPI DllUnregisterServer()
-{
+STDAPI DllUnregisterServer() {
 	UnRegisterSourceFilter(MEDIASUBTYPE_NULL);
 
 	return AMovieDllRegisterServer2(FALSE);
@@ -94,20 +98,19 @@ CFilterApp theApp;
 #define DHAV_HeaderSize 24
 #define DHAV_FooterSize  8
 
-constexpr auto CCTV_PACKET_HEADER_SYNC     = FCC('liu ');
-constexpr auto CCTV_PACKET_HEADER_END_SYNC = FCC(' uil');
+constexpr auto CCTV_PACKET_HEADER_SYNC{ FCC('liu ') };
+constexpr auto CCTV_PACKET_HEADER_END_SYNC{ FCC(' uil') };
 
-CDVRSplitterFilter::CDVRSplitterFilter(LPUNKNOWN pUnk, HRESULT* phr)
-	: CBaseSplitterFilter(L"CDVRSplitterFilter", pUnk, phr, __uuidof(this))
+CDVRSplitterFilter::CDVRSplitterFilter(const LPUNKNOWN pUnk, HRESULT* const phr)
+	: CBaseSplitterFilter{L"CDVRSplitterFilter", pUnk, phr, __uuidof(this)}
 {
 	m_nFlag |= SOURCE_SUPPORT_URL;
 }
 
-HRESULT CDVRSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
-{
+[[nodiscard]] HRESULT CDVRSplitterFilter::CreateOutputs(IAsyncReader* const pAsyncReader){
 	CheckPointer(pAsyncReader, E_POINTER);
 
-	HRESULT hr = E_FAIL;
+	HRESULT hr{ static_cast<HRESULT>(E_FAIL) };
 
 	m_pFile.reset(DNew CBaseSplitterFileEx(pAsyncReader, hr, FM_FILE | FM_FILE_DL));
 	if (!m_pFile) {
@@ -119,25 +122,25 @@ HRESULT CDVRSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 	}
 	m_pFile->SetBreakHandle(GetRequestHandle());
 
-	alignas(4) BYTE buf[28] = {};
-	if (FAILED(m_pFile->ByteRead(buf, sizeof(buf)))) {
+	alignas(4) std::array<BYTE, 28U> buf{};
+	if (FAILED(m_pFile->ByteRead(buf.data(), sizeof(buf)))) {
 		m_pFile.reset();
 		return E_FAIL;
 	}
 
-	if (GETU32(buf) == HXVS_HEADER_INFO && GETU32(buf + 16) == HXVS_VIDEO) {
-		m_rtOffsetVideo = GETU32(buf + 24) * 10000ll;
+	if ((GETU32(buf.data()) == HXVS_HEADER_INFO) && (GETU32(buf.data() + 16) == HXVS_VIDEO)) {
+		m_rtOffsetVideo = GETU32(buf.data() + 24) * 10000ll;
 		m_bHXVS = true;
-	} else if (GETU32(buf) == DHAV_SYNC_START
-			&& (buf[4] == 0xf0 || buf[4] == 0xf1 || buf[4] == 0xfc || buf[4] == 0xfd)) {
+	} else if ((GETU32(buf.data()) == DHAV_SYNC_START)
+			&& ((buf[4] == 0xf0) || (buf[4] == 0xf1) || (buf[4] == 0xfc) || (buf[4] == 0xfd))) {
 		m_bDHAV = true;
-	} else if (GETU32(buf) == FCC('luo ') && m_pFile->GetLength() >= 0x2080) {
+	} else if ((GETU32(buf.data()) == FCC('luo ')) && (m_pFile->GetLength() >= 0x2080)) {
 		m_pFile->Seek(0x1ffc);
-		if (SUCCEEDED(m_pFile->ByteRead(buf, 8))) {
-			if (memcmp(buf, " oulliu ", 8) == 0) {
+		if (SUCCEEDED(m_pFile->ByteRead(buf.data(), 8))) {
+			if (std::memcmp(buf.data(), " oulliu ", 8) == 0) {
 				m_pFile->Seek(0x207c);
-				if (SUCCEEDED(m_pFile->ByteRead(buf, 4))) {
-					if (memcmp(buf, " uil", 4) == 0) {
+				if (SUCCEEDED(m_pFile->ByteRead(buf.data(), 4))) {
+					if (std::memcmp(buf.data(), " uil", 4) == 0) {
 						m_bCCTV = true;
 						m_startpos = 0x2000;
 					}
@@ -161,7 +164,7 @@ HRESULT CDVRSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 		HXVSHeader hdr;
 		std::vector<BYTE> pData;
-		while (HXVSReadHeader(hdr) && m_pFile->GetPos() <= MEGABYTE) {
+		while (HXVSReadHeader(hdr) && (m_pFile->GetPos() <= MEGABYTE)) {
 			if (hdr.sync == HXVS_VIDEO) {
 				if (hdr.rt != m_rtOffsetVideo) {
 					m_AvgTimePerFrame = hdr.rt - m_rtOffsetVideo;
@@ -173,7 +176,7 @@ HRESULT CDVRSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					}
 					break;
 				} else {
-					const size_t old_size = pData.size();
+					const std::size_t old_size{ static_cast<std::size_t>(pData.size()) };
 					pData.resize(old_size + hdr.size);
 					if ((hr = m_pFile->ByteRead(pData.data() + old_size, hdr.size)) != S_OK) {
 						break;
@@ -198,22 +201,22 @@ HRESULT CDVRSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 		// footer
 		if (m_pFile->GetLength() > (HXVS_FooterSize + HXVS_HeaderSize + HXVS_HeaderSize)) {
 			m_pFile->Seek(m_pFile->GetLength() - HXVS_FooterSize);
-			DWORD sync = 0;
-			if (S_OK == m_pFile->ByteRead(&sync, sizeof(sync)) && sync == HXVS_FOOTER_INFO) {
+			DWORD sync{ 0U };
+			if ((S_OK == m_pFile->ByteRead(&sync, sizeof(sync))) && (sync == HXVS_FOOTER_INFO)) {
 				m_pFile->Skip(4);
-				if (S_OK == m_pFile->ByteRead(&sync, sizeof(sync)) && sync) {
+				if ((S_OK == m_pFile->ByteRead(&sync, sizeof(sync))) && sync) {
 					m_rtNewStop = m_rtStop = m_rtDuration = sync * 10000ll;
 				}
 				m_endpos = m_pFile->GetLength() - HXVS_FooterSize;
 
 				m_pFile->Skip(4);
-				size_t cnt = 1;
+				std::size_t cnt{ 1U };
 				while (m_pFile->GetPos() < m_pFile->GetLength()) {
 					struct {
 						DWORD pos, pts;
 					} keyframe;
 
-					if (S_OK != m_pFile->ByteRead(&keyframe, sizeof(keyframe)) || keyframe.pos == 0) {
+					if ((S_OK != m_pFile->ByteRead(&keyframe, sizeof(keyframe))) || (keyframe.pos == 0)) {
 						break;
 					}
 
@@ -221,7 +224,7 @@ HRESULT CDVRSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 						m_sps.emplace_back(keyframe.pts * 10000ll, keyframe.pos);
 					}
 
-					cnt++;
+					++cnt;
 				}
 			}
 		}
@@ -229,7 +232,7 @@ HRESULT CDVRSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 		// find audio stream
 		if (m_rtOffsetAudio == INVALID_TIME) {
 			m_pFile->Seek(16);
-			while (HXVSReadHeader(hdr) && m_pFile->GetPos() <= MEGABYTE) {
+			while (HXVSReadHeader(hdr) && (m_pFile->GetPos() <= MEGABYTE)) {
 				if (hdr.sync == HXVS_AUDIO) {
 					m_rtOffsetAudio = hdr.rt;
 					break;
@@ -239,9 +242,9 @@ HRESULT CDVRSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 		// find end PTS
 		if (m_rtDuration == 0) {
-			m_pFile->Seek(m_endpos - std::min((__int64)MEGABYTE, m_endpos));
+			m_pFile->Seek(m_endpos - std::min(static_cast<__int64>(MEGABYTE), m_endpos));
 
-			REFERENCE_TIME rtLast = INVALID_TIME;
+			REFERENCE_TIME rtLast{ INVALID_TIME };
 			while (HXVSReadHeader(hdr)) {
 				if (hdr.sync == HXVS_VIDEO) {
 					rtLast = hdr.rt;
@@ -255,13 +258,13 @@ HRESULT CDVRSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 		}
 
 		for (auto& mt : mts) {
-			auto vih2 = (VIDEOINFOHEADER2*)mt.Format();
+			const auto vih2{ reinterpret_cast<VIDEOINFOHEADER2*>(const_cast<void*>(static_cast<const void*>(mt.Format()))) };
 			if (!vih2->AvgTimePerFrame) {
 				vih2->AvgTimePerFrame = m_AvgTimePerFrame;
 			}
 		}
 
-		std::unique_ptr<CBaseSplitterOutputPin> pPinOut(DNew CBaseSplitterOutputPin(mts, L"Video", this, this, &hr));
+		std::unique_ptr<CBaseSplitterOutputPin> pPinOut{DNew CBaseSplitterOutputPin(mts, L"Video", this, this, &hr)};
 		EXECUTE_ASSERT(SUCCEEDED(AddOutputPin(0, pPinOut)));
 
 		if (m_rtOffsetAudio != INVALID_TIME) {
@@ -273,7 +276,7 @@ HRESULT CDVRSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 			mts.clear();
 			mts.push_back(mt);
 
-			std::unique_ptr<CBaseSplitterOutputPin> pPinOut(DNew CBaseSplitterOutputPin(mts, L"Audio", this, this, &hr));
+			std::unique_ptr<CBaseSplitterOutputPin> pPinOut{DNew CBaseSplitterOutputPin(mts, L"Audio", this, this, &hr)};
 			EXECUTE_ASSERT(SUCCEEDED(AddOutputPin(1, pPinOut)));
 		}
 	} else if (m_bDHAV) {
@@ -281,19 +284,19 @@ HRESULT CDVRSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 		m_endpos   = m_pFile->GetLength();
 		m_pFile->Seek(m_startpos);
 
-		bool bVideoFound = false;
-		bool bAudioFound = false;
+		bool bVideoFound{ false };
+		bool bAudioFound{ false };
 
-		time_t start_time = 0;
-		time_t end_time   = 0;
+		time_t start_time{ 0 };
+		time_t end_time{ 0 };
 
 
 		DHAVHeader hdr;
-		while (DHAVReadHeader(hdr, true) && m_pFile->GetPos() <= MEGABYTE) {
+		while (DHAVReadHeader(hdr, true) && (m_pFile->GetPos() <= MEGABYTE)) {
 			if (hdr.type == 0xfd) {
 				if (hdr.video.codec && !bVideoFound) {
 					if (hdr.date) {
-						tm time = {};
+						tm time{};
 						time.tm_sec  =   hdr.date        & 0x3F;
 						time.tm_min  =  (hdr.date >>  6) & 0x3F;
 						time.tm_hour =  (hdr.date >> 12) & 0x1F;
@@ -301,7 +304,7 @@ HRESULT CDVRSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 						time.tm_mon  =  (hdr.date >> 22) & 0x0F;
 						time.tm_year = ((hdr.date >> 26) & 0x3F) + 2000 - 1900;
 
-						start_time = mktime(&time);
+						start_time = std::mktime(&time);
 					}
 
 					m_AvgTimePerFrame = UNITS / (hdr.video.frame_rate ? hdr.video.frame_rate : 25);
@@ -309,15 +312,15 @@ HRESULT CDVRSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					m_startpos = m_pFile->GetPos() - DHAV_HeaderSize - hdr.ext_size;
 					bVideoFound = true;
 
-					BITMAPINFOHEADER pbmi = {};
+					BITMAPINFOHEADER pbmi{};
 					pbmi.biSize      = sizeof(pbmi);
-					pbmi.biWidth     = (LONG)hdr.video.width;
-					pbmi.biHeight    = (LONG)hdr.video.height;
+					pbmi.biWidth     = static_cast<LONG>(hdr.video.width);
+					pbmi.biHeight    = static_cast<LONG>(hdr.video.height);
 					pbmi.biPlanes    = 1;
 					pbmi.biBitCount  = 24;
 					pbmi.biSizeImage = DIBSIZE(pbmi);
 
-					CSize aspect(pbmi.biWidth, pbmi.biHeight);
+					CSize aspect{pbmi.biWidth, pbmi.biHeight};
 					ReduceDim(aspect);
 
 					switch (hdr.video.codec) {
@@ -365,22 +368,22 @@ HRESULT CDVRSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					}
 
 					for (auto& mt : mts) {
-						auto vih2 = (VIDEOINFOHEADER2*)mt.Format();
+						const auto vih2{ reinterpret_cast<VIDEOINFOHEADER2*>(const_cast<void*>(static_cast<const void*>(mt.Format()))) };
 						if (!vih2->AvgTimePerFrame) {
 							vih2->AvgTimePerFrame = m_AvgTimePerFrame;
 						}
 					}
 
-					std::unique_ptr<CBaseSplitterOutputPin> pPinOut(DNew CBaseSplitterOutputPin(mts, L"Video", this, this, &hr));
+					std::unique_ptr<CBaseSplitterOutputPin> pPinOut{DNew CBaseSplitterOutputPin(mts, L"Video", this, this, &hr)};
 					EXECUTE_ASSERT(SUCCEEDED(AddOutputPin(0, pPinOut)));
 				}
 			} else if (DHAV_AUDIO(hdr)) {
 				if (hdr.audio.codec && !bAudioFound) {
 					bAudioFound = true;
 
-					GUID subtype = GUID_NULL;
-					WORD wFormatTag = 0;
-					WORD wBitsPerSample = 0;
+					GUID subtype{ GUID_NULL };
+					WORD wFormatTag{ 0U };
+					WORD wBitsPerSample{ 0U };
 
 					switch (hdr.audio.codec) {
 						case 0x0a:
@@ -415,8 +418,8 @@ HRESULT CDVRSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 						mt.subtype           = subtype;
 						mt.formattype        = FORMAT_WaveFormatEx;
 
-						WAVEFORMATEX* wfe    = (WAVEFORMATEX*)mt.AllocFormatBuffer(sizeof(WAVEFORMATEX));
-						memset(wfe, 0, sizeof(WAVEFORMATEX));
+						WAVEFORMATEX* const wfe{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.AllocFormatBuffer(sizeof(WAVEFORMATEX))))) };
+						std::memset(wfe, 0, sizeof(WAVEFORMATEX));
 						wfe->wFormatTag      = wFormatTag;
 						wfe->nChannels       = hdr.audio.channels;
 						wfe->nSamplesPerSec  = hdr.audio.sample_rate;
@@ -427,7 +430,7 @@ HRESULT CDVRSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 						mts.clear();
 						mts.push_back(mt);
 
-						std::unique_ptr<CBaseSplitterOutputPin> pPinOut(DNew CBaseSplitterOutputPin(mts, L"Audio", this, this, &hr));
+						std::unique_ptr<CBaseSplitterOutputPin> pPinOut{DNew CBaseSplitterOutputPin(mts, L"Audio", this, this, &hr)};
 						EXECUTE_ASSERT(SUCCEEDED(AddOutputPin(1, pPinOut)));
 					}
 				}
@@ -449,11 +452,11 @@ HRESULT CDVRSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 		// find end PTS
 		if (start_time > 0) {
-			m_pFile->Seek(m_endpos - std::min((__int64)MEGABYTE, m_endpos));
+			m_pFile->Seek(m_endpos - std::min(static_cast<__int64>(MEGABYTE), m_endpos));
 
 			while (DHAVReadHeader(hdr)) {
 				if (DHAV_VIDEO(hdr) && hdr.date) {
-					tm time = {};
+					tm time{};
 					time.tm_sec  =   hdr.date        & 0x3F;
 					time.tm_min  =  (hdr.date >>  6) & 0x3F;
 					time.tm_hour =  (hdr.date >> 12) & 0x1F;
@@ -461,15 +464,15 @@ HRESULT CDVRSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					time.tm_mon  =  (hdr.date >> 22) & 0x0F;
 					time.tm_year = ((hdr.date >> 26) & 0x3F) + 2000 - 1900;
 
-					end_time = mktime(&time);
+					end_time = std::mktime(&time);
 				}
 
 				m_pFile->Skip(hdr.size + DHAV_FooterSize);
 			}
 
 			if (end_time > start_time) {
-				const auto seconds = difftime(end_time, start_time);
-				const auto duration = (REFERENCE_TIME)seconds * UNITS;
+				const auto seconds{ std::difftime(end_time, start_time) };
+				const auto duration{ static_cast<REFERENCE_TIME>(seconds) * UNITS };
 				if (duration > 0) {
 					m_rtNewStop = m_rtStop = m_rtDuration = duration;
 				}
@@ -484,7 +487,7 @@ HRESULT CDVRSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 			m_AvgTimePerFrame = UNITS / hdr.fps;
 			m_rtOffsetVideo = hdr.frame_num * m_AvgTimePerFrame;
 
-			BITMAPINFOHEADER pbmi = {};
+			BITMAPINFOHEADER pbmi{};
 			pbmi.biSize = sizeof(pbmi);
 			pbmi.biWidth = hdr.width;
 			pbmi.biHeight = hdr.height;
@@ -493,7 +496,7 @@ HRESULT CDVRSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 			pbmi.biCompression = FCC('H264');
 			pbmi.biSizeImage = DIBSIZE(pbmi);
 
-			CSize aspect(pbmi.biWidth, pbmi.biHeight);
+			CSize aspect{pbmi.biWidth, pbmi.biHeight};
 			ReduceDim(aspect);
 
 			mt.InitMediaType();
@@ -512,24 +515,24 @@ HRESULT CDVRSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 			}
 
 			for (auto& mt : mts) {
-				auto vih2 = (VIDEOINFOHEADER2*)mt.Format();
+				const auto vih2{ reinterpret_cast<VIDEOINFOHEADER2*>(const_cast<void*>(static_cast<const void*>(mt.Format()))) };
 				if (!vih2->AvgTimePerFrame) {
 					vih2->AvgTimePerFrame = m_AvgTimePerFrame;
 				}
 			}
 
-			std::unique_ptr<CBaseSplitterOutputPin> pPinOut(DNew CBaseSplitterOutputPin(mts, L"Video", this, this, &hr));
+			std::unique_ptr<CBaseSplitterOutputPin> pPinOut{DNew CBaseSplitterOutputPin(mts, L"Video", this, this, &hr)};
 			EXECUTE_ASSERT(SUCCEEDED(AddOutputPin(hdr.stream_id, pPinOut)));
 
 			m_rtNewStart = m_rtCurrent = 0;
 			m_rtNewStop = m_rtStop = m_rtDuration = 0;
 
 			// find end PTS
-			m_pFile->Seek(m_endpos - std::min((__int64)MEGABYTE, m_endpos));
+			m_pFile->Seek(m_endpos - std::min(static_cast<__int64>(MEGABYTE), m_endpos));
 
-			const auto stream_id = hdr.stream_id;
-			const auto frame_num_start = hdr.frame_num;
-			uint64_t frame_num_end = 0;
+			const auto stream_id{ hdr.stream_id };
+			const auto frame_num_start{ hdr.frame_num };
+			std::uint64_t frame_num_end{ 0U };
 			while (CCTVReadHeader(hdr)) {
 				if (hdr.stream_id == stream_id) {
 					frame_num_end = hdr.frame_num;
@@ -543,12 +546,11 @@ HRESULT CDVRSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 		}
 	}
 
-	return m_pOutputs.size() > 0 ? S_OK : E_FAIL;
+	return m_pOutputs.size() > 0U ? S_OK : E_FAIL;
 }
 
-bool CDVRSplitterFilter::DemuxInit()
-{
-	SetThreadName((DWORD)-1, "CDVRSplitterFilter");
+[[nodiscard]] bool CDVRSplitterFilter::DemuxInit() {
+	SetThreadName(static_cast<DWORD>(-1), "CDVRSplitterFilter");
 
 	m_pFile->Seek(m_startpos);
 
@@ -556,18 +558,17 @@ bool CDVRSplitterFilter::DemuxInit()
 }
 
 #define CalcPos(rt) (llMulDiv(rt, len, m_rtDuration, 0))
-void CDVRSplitterFilter::DemuxSeek(REFERENCE_TIME rt)
-{
+void CDVRSplitterFilter::DemuxSeek(const REFERENCE_TIME rt) {
 	m_rt_Seek = rt;
 
-	if (rt <= 0 || m_rtDuration <= 0) {
+	if ((rt <= 0) || (m_rtDuration <= 0)) {
 		m_pFile->Seek(m_startpos);
 		return;
 	}
 
 	if (m_bDHAV) {
-		const auto len = m_endpos - m_startpos;
-		auto seekpos = CalcPos(rt);
+		const auto len{ m_endpos - m_startpos };
+		auto seekpos{ CalcPos(rt) };
 		m_pFile->Seek(seekpos);
 
 		DHAVHeader hdr;
@@ -586,25 +587,25 @@ void CDVRSplitterFilter::DemuxSeek(REFERENCE_TIME rt)
 		return;
 	}
 
-	if (m_sps.size() > 1) {
-		const auto index = range_bsearch(m_sps, rt);
+	if (m_sps.size() > 1U) {
+		const auto index{ range_bsearch(m_sps, rt) };
 		if (index >= 1) {
 			m_pFile->Seek(m_sps[index].fp);
 			return;
 		}
 	}
 
-	const __int64 len = m_endpos - m_startpos;
-	__int64 seekpos   = CalcPos(rt);
+	const __int64 len{ static_cast<__int64>(m_endpos - m_startpos) };
+	const __int64 seekpos{ static_cast<__int64>(CalcPos(rt)) };
 
-	const REFERENCE_TIME rtmax = (rt + m_rtOffsetVideo) - UNITS;
-	const REFERENCE_TIME rtmin = rtmax - UNITS / 2;
+	const REFERENCE_TIME rtmax{ (rt + m_rtOffsetVideo) - UNITS };
+	const REFERENCE_TIME rtmin{ rtmax - UNITS / 2 };
 
-	__int64 curpos = seekpos;
-	double div = 1.0;
+	__int64 curpos{ static_cast<__int64>(seekpos) };
+	double div{ 1.0 };
 
 	for (;;) {
-		REFERENCE_TIME rtSeek = INVALID_TIME;
+		REFERENCE_TIME rtSeek{ INVALID_TIME };
 
 		m_pFile->Seek(curpos);
 		if (m_bHXVS) {
@@ -618,7 +619,7 @@ void CDVRSplitterFilter::DemuxSeek(REFERENCE_TIME rt)
 				m_pFile->Skip(hdr.size);
 			}
 
-			if (rtmin <= rtSeek && rtSeek <= rtmax) {
+			if ((rtmin <= rtSeek) && (rtSeek <= rtmax)) {
 				m_pFile->Seek(m_pFile->GetPos() - HXVS_HeaderSize);
 				return;
 			}
@@ -633,13 +634,13 @@ void CDVRSplitterFilter::DemuxSeek(REFERENCE_TIME rt)
 				m_pFile->Skip(hdr.size);
 			}
 
-			if (rtmin <= rtSeek && rtSeek <= rtmax) {
+			if ((rtmin <= rtSeek) && (rtSeek <= rtmax)) {
 				m_pFile->Seek(m_pFile->GetPos() - sizeof(hdr));
 				return;
 			}
 		}
 
-		REFERENCE_TIME dt = rtSeek - rtmax;
+		REFERENCE_TIME dt{ rtSeek - rtmax };
 		if (rtSeek < 0) {
 			dt = UNITS / div;
 		}
@@ -657,20 +658,19 @@ void CDVRSplitterFilter::DemuxSeek(REFERENCE_TIME rt)
 	m_pFile->Seek(CalcPos(rt));
 }
 
-bool CDVRSplitterFilter::DemuxLoop()
-{
-	HRESULT hr = S_OK;
+[[nodiscard]] bool CDVRSplitterFilter::DemuxLoop() {
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 	if (m_bHXVS) {
-		REFERENCE_TIME last_rt = 0;
+		REFERENCE_TIME last_rt{ 0 };
 		std::unique_ptr<CPacket> vp;
 
-		while (SUCCEEDED(hr) && !CheckRequest(nullptr) && m_pFile->GetRemaining()) {
+		while (SUCCEEDED(hr) && !CheckRequest(nullptr) && (m_pFile->GetRemaining())) {
 			HXVSHeader hdr;
 			if (HXVSReadHeader(hdr)) {
 				if (hdr.sync == HXVS_VIDEO) {
 					// video packet
-					if (vp && last_rt != hdr.rt) {
+					if (vp && (last_rt != hdr.rt)) {
 						hr = DeliverPacket(std::move(vp));
 					}
 
@@ -684,14 +684,14 @@ bool CDVRSplitterFilter::DemuxLoop()
 						vp->resize(hdr.size);
 						hr = m_pFile->ByteRead(vp->data(), hdr.size);
 					} else {
-						const size_t old_size = vp->size();
+						const std::size_t old_size{ static_cast<std::size_t>(vp->size()) };
 						vp->resize(old_size + hdr.size);
 						hr = m_pFile->ByteRead(vp->data() + old_size, hdr.size);
 					}
 				} else {
 					// audio packet
 					if (GetOutputPin(1)) {
-						std::unique_ptr<CPacket> p(DNew CPacket());
+						std::unique_ptr<CPacket> p{DNew CPacket()};
 						p->TrackNumber = 1;
 						p->bSyncPoint = TRUE;
 						p->rtStart = hdr.rt - m_rtOffsetAudio;
@@ -714,13 +714,13 @@ bool CDVRSplitterFilter::DemuxLoop()
 			DeliverPacket(std::move(vp));
 		}
 	} else if (m_bDHAV) {
-		WORD video_pts_prev = WORD_MAX;
-		WORD audio_pts_prev = WORD_MAX;
+		WORD video_pts_prev{ static_cast<WORD>(WORD_MAX) };
+		WORD audio_pts_prev{ static_cast<WORD>(WORD_MAX) };
 
-		REFERENCE_TIME video_rt = m_rt_Seek;
-		REFERENCE_TIME audio_rt = m_rt_Seek;
+		REFERENCE_TIME video_rt{ m_rt_Seek };
+		REFERENCE_TIME audio_rt{ m_rt_Seek };
 
-		while (SUCCEEDED(hr) && !CheckRequest(nullptr) && m_pFile->GetRemaining()) {
+		while (SUCCEEDED(hr) && !CheckRequest(nullptr) && (m_pFile->GetRemaining())) {
 			DHAVHeader hdr;
 			if (DHAVReadHeader(hdr)) {
 				if (DHAV_VIDEO(hdr)) {
@@ -728,13 +728,13 @@ bool CDVRSplitterFilter::DemuxLoop()
 						video_pts_prev = hdr.pts;
 					}
 
-					const WORD period = (hdr.pts >= video_pts_prev) ?
+					const WORD period{ static_cast<WORD>((hdr.pts >= video_pts_prev) ?
 										(hdr.pts - video_pts_prev) :
-										(hdr.pts + (0 - video_pts_prev));
+										(hdr.pts + (0 - video_pts_prev))) };
 					video_rt += 10000LL * period;
 					video_pts_prev = hdr.pts;
 
-					std::unique_ptr<CPacket> p(DNew CPacket());
+					std::unique_ptr<CPacket> p{DNew CPacket()};
 					p->bSyncPoint = hdr.key_frame;
 					p->rtStart = video_rt;
 					p->rtStop  = p->rtStart + m_AvgTimePerFrame;
@@ -748,13 +748,13 @@ bool CDVRSplitterFilter::DemuxLoop()
 						audio_pts_prev = hdr.pts;
 					}
 
-					const WORD period = (hdr.pts >= audio_pts_prev) ?
+					const WORD period{ static_cast<WORD>((hdr.pts >= audio_pts_prev) ?
 										(hdr.pts - audio_pts_prev) :
-										(hdr.pts + (0 - audio_pts_prev));
+										(hdr.pts + (0 - audio_pts_prev))) };
 					audio_rt += 10000LL * period;
 					audio_pts_prev = hdr.pts;
 
-					std::unique_ptr<CPacket> p(DNew CPacket());
+					std::unique_ptr<CPacket> p{DNew CPacket()};
 					p->TrackNumber = 1;
 					p->bSyncPoint = TRUE;
 					p->rtStart = audio_rt;
@@ -772,11 +772,11 @@ bool CDVRSplitterFilter::DemuxLoop()
 			}
 		}
 	} else if (m_bCCTV) {
-		while (SUCCEEDED(hr) && !CheckRequest(nullptr) && m_pFile->GetRemaining()) {
+		while (SUCCEEDED(hr) && !CheckRequest(nullptr) && (m_pFile->GetRemaining())) {
 			CCTVHeader hdr;
-			if (CCTVReadHeader(hdr) && hdr.size <= m_pFile->GetRemaining()) {
+			if (CCTVReadHeader(hdr) && (hdr.size <= m_pFile->GetRemaining())) {
 				if (GetOutputPin(hdr.stream_id)) {
-					std::unique_ptr<CPacket> p(DNew CPacket());
+					std::unique_ptr<CPacket> p{DNew CPacket()};
 					p->TrackNumber = hdr.stream_id;
 					p->bSyncPoint = hdr.key == 1;
 					p->rtStart = hdr.frame_num * m_AvgTimePerFrame - m_rtOffsetVideo;
@@ -798,14 +798,13 @@ bool CDVRSplitterFilter::DemuxLoop()
 	return true;
 }
 
-bool CDVRSplitterFilter::HXVSSync()
-{
-	const __int64 start = m_pFile->GetPos();
+[[nodiscard]] bool CDVRSplitterFilter::HXVSSync() {
+	const __int64 start{ static_cast<__int64>(m_pFile->GetPos()) };
 	DWORD sync;
-	for (__int64 i = 0, j = m_endpos - start - HXVS_HeaderSize - 4;
-			i <= MEGABYTE && i < j && S_OK == m_pFile->ByteRead(&sync, sizeof(sync));
-			i++, m_pFile->Seek(start + i)) {
-		if (sync == HXVS_VIDEO || sync == HXVS_AUDIO) {
+	for (__int64 i{ 0 }, j{ m_endpos - start - HXVS_HeaderSize - 4 };
+			(i <= MEGABYTE) && (i < j) && (S_OK == m_pFile->ByteRead(&sync, sizeof(sync)));
+			++i, m_pFile->Seek(start + i)) {
+		if ((sync == HXVS_VIDEO) || (sync == HXVS_AUDIO)) {
 			m_pFile->Seek(start + i);
 			return true;
 		}
@@ -815,9 +814,8 @@ bool CDVRSplitterFilter::HXVSSync()
 	return false;
 }
 
-bool CDVRSplitterFilter::HXVSReadHeader(HXVSHeader& hdr)
-{
-	const auto ret = HXVSSync() && S_OK == m_pFile->ByteRead(&hdr, HXVS_HeaderSize);
+[[nodiscard]] bool CDVRSplitterFilter::HXVSReadHeader(HXVSHeader& hdr) {
+	const auto ret{ HXVSSync() && (S_OK == m_pFile->ByteRead(&hdr, HXVS_HeaderSize)) };
 	if (ret) {
 		hdr.rt = hdr.pts * 10000ll;
 		hdr.key_frame = hdr.dummy == 1;
@@ -831,13 +829,12 @@ bool CDVRSplitterFilter::HXVSReadHeader(HXVSHeader& hdr)
 	return ret;
 }
 
-bool CDVRSplitterFilter::DHAVSync(__int64& pos)
-{
-	const __int64 start = pos = m_pFile->GetPos();
+[[nodiscard]] bool CDVRSplitterFilter::DHAVSync(__int64& pos) {
+	const __int64 start{ static_cast<__int64>(pos = m_pFile->GetPos()) };
 	DWORD sync;
-	for (__int64 i = 0, j = m_endpos - start - DHAV_HeaderSize - DHAV_FooterSize;
-			i <= MEGABYTE && i < j && S_OK == m_pFile->ByteRead(&sync, sizeof(sync));
-			i++, m_pFile->Seek(start + i)) {
+	for (__int64 i{ 0 }, j{ m_endpos - start - DHAV_HeaderSize - DHAV_FooterSize };
+			(i <= MEGABYTE) && (i < j) && (S_OK == m_pFile->ByteRead(&sync, sizeof(sync)));
+			++i, m_pFile->Seek(start + i)) {
 		if (sync == DHAV_SYNC_START) {
 			pos = start + i;
 			m_pFile->Seek(pos);
@@ -851,17 +848,17 @@ bool CDVRSplitterFilter::DHAVSync(__int64& pos)
 
 bool CDVRSplitterFilter::DHAVReadHeader(DHAVHeader& hdr, const bool bParseExt/* = false*/)
 {
-	static const UINT sample_rates[] = {
+	static const std::array<UINT, 13U> sample_rates{
 		8000,  4000,   8000,  11025, 16000,
 		20000, 22050,  32000, 44100, 48000,
 		96000, 192000, 64000,
 	};
 
-	ZeroMemory(&hdr, sizeof(hdr));
+	std::memset(&hdr, 0, sizeof(hdr));
 
-	__int64 sync_pos = 0;
+	__int64 sync_pos{ 0 };
 	for (;;) {
-		const auto ret = DHAVSync(sync_pos) && S_OK == m_pFile->ByteRead(&hdr, DHAV_HeaderSize);
+		const auto ret{ DHAVSync(sync_pos) && (S_OK == m_pFile->ByteRead(&hdr, DHAV_HeaderSize)) };
 		if (ret) {
 			if ((hdr.size - hdr.ext_size) <= DHAV_HeaderSize + DHAV_FooterSize) {
 				m_pFile->Seek(sync_pos + 1);
@@ -878,18 +875,18 @@ bool CDVRSplitterFilter::DHAVReadHeader(DHAVHeader& hdr, const bool bParseExt/* 
 			sync_pos = m_pFile->GetPos();
 			m_pFile->Seek(sync_pos + hdr.size);
 			DWORD sync;
-			if (FAILED(m_pFile->ByteRead(&sync, sizeof(sync))) || sync != DHAV_SYNC_END) {
+			if ((FAILED(m_pFile->ByteRead(&sync, sizeof(sync)))) || (sync != DHAV_SYNC_END)) {
 				return false;
 			}
 			m_pFile->Seek(sync_pos);
 
 			if (hdr.ext_size) {
 				if (bParseExt) {
-					const auto ext_end_pos = m_pFile->GetPos() + hdr.ext_size;
-					auto ext_size = hdr.ext_size;
+					const auto ext_end_pos{ m_pFile->GetPos() + hdr.ext_size };
+					auto ext_size{ hdr.ext_size };
 					while (ext_size) {
-						const BYTE type = (BYTE)m_pFile->BitRead(8);
-						ext_size--;
+						const BYTE type{ static_cast<BYTE>(m_pFile->BitRead(8)) };
+						--ext_size;
 
 						switch (type) {
 							case 0x80:
@@ -914,7 +911,7 @@ bool CDVRSplitterFilter::DHAVReadHeader(DHAVHeader& hdr, const bool bParseExt/* 
 								{
 									hdr.audio.channels = m_pFile->BitRead(8);
 									hdr.audio.codec    = m_pFile->BitRead(8);
-									const BYTE index   = m_pFile->BitRead(8);
+									const BYTE index{ static_cast<BYTE>(m_pFile->BitRead(8)) };
 									hdr.audio.sample_rate = (index < std::size(sample_rates)) ? sample_rates[index] : 8000;
 
 									ext_size -= 3;
@@ -925,7 +922,7 @@ bool CDVRSplitterFilter::DHAVReadHeader(DHAVHeader& hdr, const bool bParseExt/* 
 									m_pFile->Skip(1);
 									hdr.audio.channels = m_pFile->BitRead(8);
 									hdr.audio.codec    = m_pFile->BitRead(8);
-									const BYTE index   = m_pFile->BitRead(8);
+									const BYTE index{ static_cast<BYTE>(m_pFile->BitRead(8)) };
 									hdr.audio.sample_rate = (index < std::size(sample_rates)) ? sample_rates[index] : 8000;
 
 									m_pFile->Skip(3);
@@ -975,13 +972,12 @@ bool CDVRSplitterFilter::DHAVReadHeader(DHAVHeader& hdr, const bool bParseExt/* 
 	return false;
 }
 
-bool CDVRSplitterFilter::CCTVSync(__int64& pos)
-{
-	const __int64 start = pos = m_pFile->GetPos();
+[[nodiscard]] bool CDVRSplitterFilter::CCTVSync(__int64& pos) {
+	const __int64 start{ static_cast<__int64>(pos = m_pFile->GetPos()) };
 	DWORD sync;
-	for (__int64 i = 0, j = m_endpos - start - 128;
-		i <= MEGABYTE && i < j && S_OK == m_pFile->ByteRead(&sync, sizeof(sync));
-		i++, m_pFile->Seek(start + i)) {
+	for (__int64 i{ 0 }, j{ m_endpos - start - 128 };
+		(i <= MEGABYTE) && (i < j) && (S_OK == m_pFile->ByteRead(&sync, sizeof(sync)));
+		++i, m_pFile->Seek(start + i)) {
 		if (sync == CCTV_PACKET_HEADER_SYNC) {
 			pos = start + i;
 			m_pFile->Seek(pos);
@@ -993,12 +989,11 @@ bool CDVRSplitterFilter::CCTVSync(__int64& pos)
 	return false;
 }
 
-bool CDVRSplitterFilter::CCTVReadHeader(CCTVHeader& hdr)
-{
-	__int64 sync_pos = 0;
-	if (CCTVSync(sync_pos) && m_pFile->GetRemaining() >= sizeof(hdr)) {
+[[nodiscard]] bool CDVRSplitterFilter::CCTVReadHeader(CCTVHeader& hdr) {
+	__int64 sync_pos{ 0 };
+	if (CCTVSync(sync_pos) && (m_pFile->GetRemaining() >= sizeof(hdr))) {
 		m_pFile->Seek(sync_pos);
-		if (FAILED(m_pFile->ByteRead(&hdr, sizeof(hdr))) || hdr.end_sync != CCTV_PACKET_HEADER_END_SYNC) {
+		if ((FAILED(m_pFile->ByteRead(&hdr, sizeof(hdr)))) || (hdr.end_sync != CCTV_PACKET_HEADER_END_SYNC)) {
 			return false;
 		}
 
@@ -1010,12 +1005,11 @@ bool CDVRSplitterFilter::CCTVReadHeader(CCTVHeader& hdr)
 
 // CBaseFilter
 
-STDMETHODIMP CDVRSplitterFilter::QueryFilterInfo(FILTER_INFO* pInfo)
-{
+[[nodiscard]] STDMETHODIMP CDVRSplitterFilter::QueryFilterInfo(FILTER_INFO* const pInfo){
 	CheckPointer(pInfo, E_POINTER);
 	ValidateReadWritePtr(pInfo, sizeof(FILTER_INFO));
 
-	wcscpy_s(pInfo->achName, DVRSplitterName);
+	::wcscpy_s(pInfo->achName, DVRSplitterName);
 
 	pInfo->pGraph = m_pGraph;
 	if (m_pGraph) {
@@ -1027,15 +1021,13 @@ STDMETHODIMP CDVRSplitterFilter::QueryFilterInfo(FILTER_INFO* pInfo)
 
 // IKeyFrameInfo
 
-STDMETHODIMP CDVRSplitterFilter::GetKeyFrameCount(UINT& nKFs)
-{
+[[nodiscard]] STDMETHODIMP CDVRSplitterFilter::GetKeyFrameCount(UINT& nKFs) {
 	CheckPointer(m_pFile, E_UNEXPECTED);
 	nKFs = m_sps.size();
 	return S_OK;
 }
 
-STDMETHODIMP CDVRSplitterFilter::GetKeyFrames(const GUID* pFormat, REFERENCE_TIME* pKFs, UINT& nKFs)
-{
+[[nodiscard]] STDMETHODIMP CDVRSplitterFilter::GetKeyFrames(const GUID* const pFormat, REFERENCE_TIME* const pKFs, UINT& nKFs){
 	CheckPointer(pFormat, E_POINTER);
 	CheckPointer(pKFs, E_POINTER);
 	CheckPointer(m_pFile, E_UNEXPECTED);
@@ -1044,7 +1036,7 @@ STDMETHODIMP CDVRSplitterFilter::GetKeyFrames(const GUID* pFormat, REFERENCE_TIM
 		return E_INVALIDARG;
 	}
 
-	for (nKFs = 0; nKFs < m_sps.size(); nKFs++) {
+	for (nKFs = 0; nKFs < m_sps.size(); ++nKFs) {
 		pKFs[nKFs] = m_sps[nKFs].rt;
 	}
 
@@ -1055,19 +1047,18 @@ STDMETHODIMP CDVRSplitterFilter::GetKeyFrames(const GUID* pFormat, REFERENCE_TIM
 // CDVRSourceFilter
 //
 
-CDVRSourceFilter::CDVRSourceFilter(LPUNKNOWN pUnk, HRESULT* phr)
-	: CDVRSplitterFilter(pUnk, phr)
+CDVRSourceFilter::CDVRSourceFilter(const LPUNKNOWN pUnk, HRESULT* const phr)
+	: CDVRSplitterFilter{pUnk, phr}
 {
 	m_clsid = __uuidof(this);
 	m_pInput.reset();
 }
 
-STDMETHODIMP CDVRSourceFilter::QueryFilterInfo(FILTER_INFO* pInfo)
-{
+[[nodiscard]] STDMETHODIMP CDVRSourceFilter::QueryFilterInfo(FILTER_INFO* const pInfo){
 	CheckPointer(pInfo, E_POINTER);
 	ValidateReadWritePtr(pInfo, sizeof(FILTER_INFO));
 
-	wcscpy_s(pInfo->achName, DVRSourceName);
+	::wcscpy_s(pInfo->achName, DVRSourceName);
 
 	pInfo->pGraph = m_pGraph;
 	if (m_pGraph) {

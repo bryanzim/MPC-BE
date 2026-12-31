@@ -34,35 +34,35 @@ private:
 	void UpdateLCIDList();
 
 public:
-	CPPageDVD();
+	explicit CPPageDVD();
 	virtual ~CPPageDVD();
 
 	CListBox m_lcids;
 	CString m_dvdpath;
 	CEdit m_dvdpathctrl;
 	CButton m_dvdpathselctrl;
-	int m_iDVDLocation = 0;
-	int m_iDVDLangType = 0;
+	int m_iDVDLocation{ 0 };
+	int m_iDVDLangType{ 0 };
 
-	LCID m_idMenuLang      = 0;
-	LCID m_idAudioLang     = 0;
-	LCID m_idSubtitlesLang = 0;
+	LCID m_idMenuLang{ 0 };
+	LCID m_idAudioLang{ 0 };
+	LCID m_idSubtitlesLang{ 0 };
 
-	BOOL m_bClosedCaptions = FALSE;
-	BOOL m_bStartMainTitle = FALSE;
+	BOOL m_bClosedCaptions{ static_cast<BOOL>(FALSE) };
+	BOOL m_bStartMainTitle{ static_cast<BOOL>(FALSE) };
 
 	enum { IDD = IDD_PPAGEDVD};
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL OnInitDialog();
-	virtual BOOL OnApply();
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL OnInitDialog();
+	[[nodiscard]] virtual BOOL OnApply();
 
 	DECLARE_MESSAGE_MAP()
 
 public:
 	afx_msg void OnBnClickedButton1();
-	afx_msg void OnBnClickedLangradio123(UINT nID);
+	afx_msg void OnBnClickedLangradio123(const UINT nID);
 	afx_msg void OnLbnSelchangeList1();
-	afx_msg void OnUpdateDVDPath(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateDVDPath(CCmdUI* const pCmdUI);
 };

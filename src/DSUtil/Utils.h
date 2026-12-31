@@ -20,20 +20,22 @@
 
 #pragma once
 
+#include <cstdint>
+#include <cstddef>
+
+
 #include <stdint.h>
 #include <numeric>
 
 // If the specified value is out of range, set to default values.
 template <typename T>
-inline T discard(T const& val, T const& def, T const& lo, T const& hi)
-{
-	return (val > hi || val < lo) ? def : val;
+[[nodiscard]] constexpr T discard(const T& val, const T& def, const T& lo, const T& hi) {
+	return ((val > hi) || (val < lo)) ? def : val;
 }
 
 // If the specified value is out of set, set to default values.
 template <typename T, typename Container>
-inline T discard(T const& val, T const& def, const Container& vars)
-{
+[[nodiscard]] constexpr T discard(const T& val, const T& def, const Container& vars) {
 	static_assert(std::is_same_v<typename Container::value_type, T>,
 				  "Container elements must be of type T");
 
@@ -49,7 +51,7 @@ inline T discard(T const& val, T const& def, const Container& vars)
 
 // for initializer_list
 template <typename T>
-inline T discard(T const& val, T const& def, std::initializer_list<T> vars)
+[[nodiscard]] constexpr T discard(const T& val, const T& def, const std::initializer_list<T> vars)
 {
 	if (val != def) {
 		for (const auto& v : vars) {
@@ -63,8 +65,7 @@ inline T discard(T const& val, T const& def, std::initializer_list<T> vars)
 
 // If the specified value is out of range, update lo or hi values.
 template <typename T>
-inline void expand_range(T const& val, T& lo, T& hi)
-{
+inline void expand_range(const T& val, T& lo, T& hi) {
 	if (val > hi) {
 		hi = val;
 	}
@@ -73,62 +74,60 @@ inline void expand_range(T const& val, T& lo, T& hi)
 	}
 }
 
-uint32_t CountBits(uint32_t v);
-uint32_t BitNum(uint32_t v, uint32_t b);
+[[nodiscard]] std::uint32_t CountBits(const std::uint32_t v);
+[[nodiscard]] std::uint32_t BitNum(const std::uint32_t v, const std::uint32_t b);
 
-void fill_u32(void* dst, const uint32_t c, const size_t count);
-void memset_u32(void* dst, const uint32_t c, const size_t nbytes);
-void memset_u16(void* dst, const uint16_t c, const size_t nbytes);
+void fill_u32(void* const dst, const std::uint32_t c, const std::size_t count);
+void memset_u32(void* const dst, const std::uint32_t c, const std::size_t nbytes);
+void memset_u16(void* const dst, const std::uint16_t c, const std::size_t nbytes);
 
 // a * b / c
-uint64_t RescaleU64x32(uint64_t a, uint32_t b, uint32_t c);
+[[nodiscard]] std::uint64_t RescaleU64x32(const std::uint64_t a, const std::uint32_t b, const std::uint32_t c);
 // a * b / c
-int64_t RescaleI64x32(int64_t a, uint32_t b, uint32_t c);
+[[nodiscard]] std::int64_t RescaleI64x32(const std::int64_t a, const std::uint32_t b, const std::uint32_t c);
 // a * b / c
-int64_t RescaleI64(int64_t a, int64_t b, int64_t c);
+[[nodiscard]] std::int64_t RescaleI64(const std::int64_t a, const std::int64_t b, const std::int64_t c);
 
 template <typename T>
-inline void ReduceDim(T &num, T &den)
-{
-	if (den > 0 && num > 0) {
-		const auto gcd = std::gcd(num, den);
+inline void ReduceDim(T &num, T &den) {
+	if ((den > 0) && (num > 0)) {
+		const auto gcd{ std::gcd(num, den) };
 		num /= gcd;
 		den /= gcd;
 	}
 }
 
-inline void ReduceDim(SIZE &dim)
-{
+inline void ReduceDim(SIZE &dim) {
 	ReduceDim(dim.cx, dim.cy);
 }
 
-SIZE ReduceDim(double value);
+[[nodiscard]] SIZE ReduceDim(const double value);
 
-unsigned RoundUp(const unsigned value, const unsigned base);
+[[nodiscard]] unsigned RoundUp(const unsigned value, const unsigned base);
 
-int IncreaseByGrid(int value, const int step);
-int DecreaseByGrid(int value, const int step);
+[[nodiscard]] int IncreaseByGrid(const int value, const int step);
+[[nodiscard]] int DecreaseByGrid(const int value, const int step);
 
 // steps < 0  mean 1.0/(-step)
-double IncreaseFloatByGrid(double value, const int step);
+[[nodiscard]] double IncreaseFloatByGrid(const double value, const int step);
 // steps < 0  mean 1.0/(-step)
-double DecreaseFloatByGrid(double value, const int step);
+[[nodiscard]] double DecreaseFloatByGrid(const double value, const int step);
 
 // checks the multiplicity of the angle of 90 degrees and brings it to the values of 0, 90, 270
-bool AngleStep90(int& angle);
+[[nodiscard]] bool AngleStep90(int& angle);
 
 // Functions to convert strings to numeric values. On error, the current value does not change and false is returned.
 
-bool StrToInt32(const wchar_t* str, int32_t& value);
-bool StrToInt32(const char* str, int32_t& value);
-bool StrToUInt32(const wchar_t* str, uint32_t& value);
-bool StrToInt64(const wchar_t* str, int64_t& value);
-bool StrToUInt64(const wchar_t* str, uint64_t& value);
-bool StrHexToUInt32(const wchar_t* str, uint32_t& value);
-bool StrHexToUInt64(const wchar_t* str, uint64_t& value);
-bool StrToDouble(const wchar_t* str, double& value);
+[[nodiscard]] bool StrToInt32(const wchar_t* const str, std::int32_t& value);
+[[nodiscard]] bool StrToInt32(const char* const str, std::int32_t& value);
+[[nodiscard]] bool StrToUInt32(const wchar_t* const str, std::uint32_t& value);
+[[nodiscard]] bool StrToInt64(const wchar_t* const str, std::int64_t& value);
+[[nodiscard]] bool StrToUInt64(const wchar_t* const str, std::uint64_t& value);
+[[nodiscard]] bool StrHexToUInt32(const wchar_t* const str, std::uint32_t& value);
+[[nodiscard]] bool StrHexToUInt64(const wchar_t* const str, std::uint64_t& value);
+[[nodiscard]] bool StrToDouble(const wchar_t* const str, double& value);
 
-CStringW HR2Str(const HRESULT hr);
+[[nodiscard]] CStringW HR2Str(const HRESULT hr);
 
 // Usage: SetThreadName ((DWORD)-1, "MainThread");
-void SetThreadName(DWORD dwThreadID, const char* threadName);
+void SetThreadName(const DWORD dwThreadID, const char* const threadName);

@@ -1,3 +1,4 @@
+#include <cstddef>
 /*
  * (C) 2015-2024 see Authors.txt
  *
@@ -22,9 +23,8 @@
 #include <Psapi.h>
 #include "MemUsage.h"
 
-const size_t CMemUsage::GetUsage()
-{
-	size_t szMemUsage = m_szMemUsage;
+[[nodiscard]] const std::size_t CMemUsage::GetUsage() {
+	std::size_t szMemUsage{ static_cast<std::size_t>(m_szMemUsage) };
 	if (::InterlockedIncrement(&m_lRunCount) == 1) {
 
 		if (!EnoughTimePassed()) {
@@ -32,13 +32,13 @@ const size_t CMemUsage::GetUsage()
 			return szMemUsage;
 		}
 
-		PROCESS_MEMORY_COUNTERS pmc = { 0 };
-		if (GetProcessMemoryInfo(GetCurrentProcess(), &pmc, sizeof(pmc)) && pmc.WorkingSetSize > 0) {
+		PROCESS_MEMORY_COUNTERS pmc { 0 };
+		if (GetProcessMemoryInfo(::GetCurrentProcess(), &pmc, sizeof(pmc)) && (pmc.WorkingSetSize > 0)) {
 			m_szMemUsage = pmc.WorkingSetSize / MEGABYTE;
 
 		}
 
-		m_LastRun  = GetTickCount64();
+		m_LastRun  = ::GetTickCount64();
 		szMemUsage = m_szMemUsage;
 	}
 
@@ -47,8 +47,7 @@ const size_t CMemUsage::GetUsage()
 	return szMemUsage;
 }
 
-const bool CMemUsage::EnoughTimePassed()
-{
-	const ULONGLONG minElapsedMS = 1000;
-	return (GetTickCount64() - m_LastRun) >= minElapsedMS;
+[[nodiscard]] const bool CMemUsage::EnoughTimePassed() {
+	const ULONGLONG minElapsedMS{ 1000U };
+	return (::GetTickCount64() - m_LastRun) >= minElapsedMS;
 }

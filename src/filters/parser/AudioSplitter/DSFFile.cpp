@@ -19,23 +19,24 @@
  */
 
 #include "stdafx.h"
+#include <cstring>
+
 #include "DSFFile.h"
 
 //
 // CDSFFile
 //
 
-HRESULT CDSFFile::Open(CBaseSplitterFile* pFile, const int headerpos)
-{
+[[nodiscard]] HRESULT CDSFFile::Open(CBaseSplitterFile* const pFile, const int headerpos) {
 	m_pFile = pFile;
 	m_pFile->Seek(headerpos);
 
-	UINT32 type32 = 0;
-	UINT64 type64 = 0;
-	if (m_pFile->ByteRead(&type32, 4) != S_OK || type32 != FCC('DSD ')) {
+	UINT32 type32{ 0U };
+	UINT64 type64{ 0U };
+	if ((m_pFile->ByteRead(&type32, 4) != S_OK) || (type32 != FCC('DSD '))) {
 		return E_FAIL;
 	}
-	if (m_pFile->ByteRead(&type64, 8) != S_OK || type64 != 0x1C) {
+	if ((m_pFile->ByteRead(&type64, 8) != S_OK) || (type64 != 0x1C)) {
 		return E_FAIL;
 	}
 
@@ -45,9 +46,9 @@ HRESULT CDSFFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 	if (m_pFile->ByteRead(&type64, 8) != S_OK) {
 		return E_FAIL;
 	}
-	UINT64 id3pos = type64;
-	if (id3pos && m_pFile->IsRandomAccess()) {
-		__int64 pos = m_pFile->GetPos();
+	const UINT64 id3pos{ static_cast<UINT64>(type64) };
+	if (id3pos && (m_pFile->IsRandomAccess())) {
+		const __int64 pos{ static_cast<__int64>(m_pFile->GetPos()) };
 		m_pFile->Seek(id3pos);
 		ReadID3Tag(m_pFile->GetRemaining());
 
@@ -55,22 +56,22 @@ HRESULT CDSFFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 	}
 
 	type32 = 0;
-	if (m_pFile->ByteRead(&type32, 4) != S_OK || type32 != FCC('fmt ')) {
+	if ((m_pFile->ByteRead(&type32, 4) != S_OK) || (type32 != FCC('fmt '))) {
 		return E_FAIL;
 	}
 
 	type64 = 0;
-	if (m_pFile->ByteRead(&type64, 8) != S_OK || type64 != 0x34) {
+	if ((m_pFile->ByteRead(&type64, 8) != S_OK) || (type64 != 0x34)) {
 		return E_FAIL;
 	}
 
 	type32 = 0;
-	if (m_pFile->ByteRead(&type32, 4) != S_OK || type32 != 1) {
+	if ((m_pFile->ByteRead(&type32, 4) != S_OK) || (type32 != 1)) {
 		return E_FAIL;
 	}
 
 	type32 = 0;
-	if (m_pFile->ByteRead(&type32, 4) != S_OK || type32) {
+	if ((m_pFile->ByteRead(&type32, 4) != S_OK) || type32) {
 		return E_FAIL;
 	}
 
@@ -79,16 +80,16 @@ HRESULT CDSFFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 		return E_FAIL;
 	}
 
-	UINT32 channel_type = type32;
+	[[maybe_unused]] const UINT32 channel_type{ static_cast<UINT32>(type32) };
 
 	type32 = 0;
-	if (m_pFile->ByteRead(&type32, 4) != S_OK || type32 == 0) {
+	if ((m_pFile->ByteRead(&type32, 4) != S_OK) || (type32 == 0)) {
 		return E_FAIL;
 	}
 	m_channels = type32;
 
 	type32 = 0;
-	if (m_pFile->ByteRead(&type32, 4) != S_OK || type32 < 8) {
+	if ((m_pFile->ByteRead(&type32, 4) != S_OK) || (type32 < 8)) {
 		return E_FAIL;
 	}
 	m_samplerate = type32 / 8; // hack for ffmpeg decoder
@@ -99,7 +100,7 @@ HRESULT CDSFFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 		return E_FAIL;
 	}
 
-	UINT32 codec = type32;
+	const UINT32 codec{ static_cast<UINT32>(type32) };
 	switch(codec) {
 		case 1:
 			m_subtype = MEDIASUBTYPE_DSD1;
@@ -114,7 +115,7 @@ HRESULT CDSFFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 	m_pFile->Skip(8);
 
 	type32 = 0;
-	if (m_pFile->ByteRead(&type32, 4) != S_OK || type32 == 0 || type32 > INT_MAX / (UINT32)m_channels) {
+	if ((m_pFile->ByteRead(&type32, 4) != S_OK) || (type32 == 0) || (type32 > INT_MAX / static_cast<UINT32>(m_channels))) {
 		return E_FAIL;
 	}
 	m_block_size = type32 * m_channels;
@@ -123,7 +124,7 @@ HRESULT CDSFFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 	m_pFile->Skip(4);
 
 	type32 = 0;
-	if (m_pFile->ByteRead(&type32, 4) != S_OK || type32 != FCC('data')) {
+	if ((m_pFile->ByteRead(&type32, 4) != S_OK) || (type32 != FCC('data'))) {
 		return E_FAIL;
 	}
 
@@ -141,15 +142,14 @@ HRESULT CDSFFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 	return S_OK;
 }
 
-bool CDSFFile::SetMediaType(CMediaType& mt)
-{
+[[nodiscard]] bool CDSFFile::SetMediaType(CMediaType& mt) {
 	mt.majortype			= MEDIATYPE_Audio;
 	mt.formattype			= FORMAT_WaveFormatEx;
 	mt.subtype				= m_subtype;
 	mt.SetSampleSize(256000);
 
-	WAVEFORMATEX* wfe		= (WAVEFORMATEX*)mt.AllocFormatBuffer(sizeof(WAVEFORMATEX));
-	memset(wfe, 0, sizeof(WAVEFORMATEX));
+	WAVEFORMATEX* const wfe{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.AllocFormatBuffer(sizeof(WAVEFORMATEX))))) };
+	std::memset(wfe, 0, sizeof(WAVEFORMATEX));
 	//wfe->wFormatTag			= m_wFormatTag;
 	wfe->nChannels			= m_channels;
 	wfe->nSamplesPerSec		= m_samplerate;
@@ -160,36 +160,35 @@ bool CDSFFile::SetMediaType(CMediaType& mt)
 	return true;
 }
 
-REFERENCE_TIME CDSFFile::Seek(REFERENCE_TIME rt)
-{
-	if (rt <= 0) {
+[[nodiscard]] REFERENCE_TIME CDSFFile::Seek(const REFERENCE_TIME rt) {
+	REFERENCE_TIME seekTime{ rt };
+	if (seekTime <= 0) {
 		m_pFile->Seek(m_startpos);
 		return 0;
 	}
 
-	__int64 len = SCALE64(m_length, rt , m_rtduration);
+	__int64 len{ static_cast<__int64>(SCALE64(m_length, seekTime , m_rtduration)) };
 	len -= len % m_block_size;
 	m_pFile->Seek(m_startpos + len);
 
-	rt = 10000000i64 * len / m_nAvgBytesPerSec;
+	seekTime = 10000000i64 * len / m_nAvgBytesPerSec;
 
-	return rt;
+	return seekTime;
 }
 
-int CDSFFile::GetAudioFrame(CPacket* packet, REFERENCE_TIME rtStart)
-{
-	const __int64 start = m_pFile->GetPos();
+[[nodiscard]] int CDSFFile::GetAudioFrame(CPacket* const packet, const REFERENCE_TIME rtStart) {
+	const __int64 start{ static_cast<__int64>(m_pFile->GetPos()) };
 
 	if (start + m_block_size > m_endpos) {
 		return 0;
 	}
 
-	int size = (int)std::min((__int64)m_block_size, m_endpos - start);
-	if (!packet->SetCount(size) || m_pFile->ByteRead(packet->data(), size) != S_OK) {
+	const int size{ static_cast<int>(std::min(static_cast<__int64>(m_block_size), m_endpos - start)) };
+	if ((!packet->SetCount(size)) || (m_pFile->ByteRead(packet->data(), size) != S_OK)) {
 		return 0;
 	}
 
-	__int64 len = start - m_startpos;
+	const __int64 len{ static_cast<__int64>(start - m_startpos) };
 	packet->rtStart = SCALE64(m_rtduration, len, m_length);
 	packet->rtStop  = SCALE64(m_rtduration, (len + size), m_length);
 

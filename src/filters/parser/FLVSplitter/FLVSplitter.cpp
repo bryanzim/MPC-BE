@@ -20,6 +20,12 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cstdint>
+#include <cstddef>
+
 #include "FLVSplitter.h"
 #include "../BaseSplitter/TimecodeAnalyzer.h"
 #include "DSUtil/DSUtil.h"
@@ -94,8 +100,8 @@ const AMOVIESETUP_MEDIATYPE sudPinTypesIn[] = {
 };
 
 const AMOVIESETUP_PIN sudpPins[] = {
-	{(LPWSTR)L"Input", FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn), sudPinTypesIn},
-	{(LPWSTR)L"Output", FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, 0, nullptr}
+	{const_cast<LPWSTR>(L"Input"), FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn), sudPinTypesIn},
+	{const_cast<LPWSTR>(L"Output"), FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, 0, nullptr}
 };
 
 const AMOVIESETUP_FILTER sudFilter[] = {
@@ -108,13 +114,12 @@ CFactoryTemplate g_Templates[] = {
 	{sudFilter[1].strName, sudFilter[1].clsID, CreateInstance<CFLVSourceFilter>, nullptr, &sudFilter[1]},
 };
 
-int g_cTemplates = std::size(g_Templates);
+int g_cTemplates{ static_cast<int>(std::size(g_Templates)) };
 
-STDAPI DllRegisterServer()
-{
+STDAPI DllRegisterServer() {
 	DeleteRegKey(L"Media Type\\Extensions\\", L".flv");
 
-	const std::vector<LPCWSTR> chkbytes = {
+	const std::vector<LPCWSTR> chkbytes {
 		L"0,4,,464C5601",   // 'FLV\01'
 		L"0,4,,584C5646",   // 'XLVF'
 		L"0,5,,4B444B0000", // 'KDK\00\00'
@@ -124,8 +129,7 @@ STDAPI DllRegisterServer()
 	return AMovieDllRegisterServer2(TRUE);
 }
 
-STDAPI DllUnregisterServer()
-{
+STDAPI DllUnregisterServer() {
 	UnRegisterSourceFilter(MEDIASUBTYPE_FLV);
 
 	return AMovieDllRegisterServer2(FALSE);
@@ -141,26 +145,25 @@ CFilterApp theApp;
 // CFLVSplitterFilter
 //
 
-CFLVSplitterFilter::CFLVSplitterFilter(LPUNKNOWN pUnk, HRESULT* phr)
-	: CBaseSplitterFilter(L"CFLVSplitterFilter", pUnk, phr, __uuidof(this))
-	, m_DataOffset(0)
-	, m_SyncOffset(0)
-	, m_TimeStampOffset(0)
-	, m_DetectWrongTimeStamp(true)
+CFLVSplitterFilter::CFLVSplitterFilter(const LPUNKNOWN pUnk, HRESULT* const phr)
+	: CBaseSplitterFilter{L"CFLVSplitterFilter", pUnk, phr, __uuidof(this)}
+	, m_DataOffset{0}
+	, m_SyncOffset{0}
+	, m_TimeStampOffset{0}
+	, m_DetectWrongTimeStamp{true}
 {
 	m_nFlag |= SOURCE_SUPPORT_URL;
 	//memset(&meta, 0, sizeof(meta));
 }
 
-STDMETHODIMP CFLVSplitterFilter::QueryFilterInfo(FILTER_INFO* pInfo)
-{
+[[nodiscard]] STDMETHODIMP CFLVSplitterFilter::QueryFilterInfo(FILTER_INFO* const pInfo){
 	CheckPointer(pInfo, E_POINTER);
 	ValidateReadWritePtr(pInfo, sizeof(FILTER_INFO));
 
-	if (m_pName && m_pName[0]==L'M' && m_pName[1]==L'P' && m_pName[2]==L'C') {
-		(void)StringCchCopyW(pInfo->achName, NUMELMS(pInfo->achName), m_pName);
+	if (m_pName && (m_pName[0]==L'M') && (m_pName[1]==L'P') && (m_pName[2]==L'C')) {
+		static_cast<void>(StringCchCopyW(pInfo->achName, NUMELMS(pInfo->achName), m_pName));
 	} else {
-		wcscpy_s(pInfo->achName, FlvSourceName);
+		::wcscpy_s(pInfo->achName, FlvSourceName);
 	}
 	pInfo->pGraph = m_pGraph;
 	if (m_pGraph) {
@@ -170,8 +173,7 @@ STDMETHODIMP CFLVSplitterFilter::QueryFilterInfo(FILTER_INFO* pInfo)
 	return S_OK;
 }
 
-static double int64toDouble(__int64 value)
-{
+[[nodiscard]] static double int64toDouble(const __int64 value) {
 	union
 	{
 		__int64	i;
@@ -183,39 +185,38 @@ static double int64toDouble(__int64 value)
 	return intfloat64.f;
 }
 
-CString CFLVSplitterFilter::AMF0GetString(UINT64 end)
-{
-	char name[256] = {0};
+[[nodiscard]] CString CFLVSplitterFilter::AMF0GetString(const UINT64 end) {
+	std::array<char, 256U> name{};
 
-	SHORT length = m_pFile->BitRead(16);
-	if (UINT64(m_pFile->GetPos() + length) > end) {
+	SHORT length{ static_cast<SHORT>(m_pFile->BitRead(16)) };
+	if (static_cast<UINT64>(m_pFile->GetPos() + length) > end) {
 		return L"";
 	}
 
-	if (length > sizeof(name)) {
+	if (length > (sizeof(name[0]) * name.size())) {
 		m_pFile->Seek(m_pFile->GetPos() + length);
 		return L"";
 	}
 
-	m_pFile->ByteRead(name, length);
+	m_pFile->ByteRead(name.data(), length);
 
-	return UTF8orLocalToWStr(name);
+	return UTF8orLocalToWStr(name.data());
 }
 
-bool CFLVSplitterFilter::ParseAMF0(UINT64 end, const CString key, std::vector<AMF0> &AMF0Array)
+bool CFLVSplitterFilter::ParseAMF0(const UINT64 end, const CString key, std::vector<AMF0> &AMF0Array)
 {
-	if (UINT64(m_pFile->GetPos()) >= (end - 2)) {
+	if (static_cast<UINT64>(m_pFile->GetPos()) >= (end - 2)) {
 		return false;
 	}
 
 	AMF0 amf0;
 
-	AMF_DATA_TYPE amf_type = (AMF_DATA_TYPE)m_pFile->BitRead(8);
+	AMF_DATA_TYPE amf_type{ static_cast<AMF_DATA_TYPE>(m_pFile->BitRead(8)) };
 
 	switch (amf_type) {
 		case AMF_DATA_TYPE_NUMBER:
 			{
-				UINT64 value	= m_pFile->BitRead(64);
+				const UINT64 value{ static_cast<UINT64>(m_pFile->BitRead(64)) };
 
 				amf0.type		= amf_type;
 				amf0.name		= key;
@@ -224,7 +225,7 @@ bool CFLVSplitterFilter::ParseAMF0(UINT64 end, const CString key, std::vector<AM
 			break;
 		case AMF_DATA_TYPE_BOOL:
 			{
-				BYTE value		= m_pFile->BitRead(8);
+				const BYTE value{ static_cast<BYTE>(m_pFile->BitRead(8)) };
 
 				amf0.type		= amf_type;
 				amf0.name		= key;
@@ -240,24 +241,24 @@ bool CFLVSplitterFilter::ParseAMF0(UINT64 end, const CString key, std::vector<AM
 			break;
 		case AMF_DATA_TYPE_OBJECT:
 			{
-				if (key == KEYFRAMES_TAG && m_sps.empty()) {
+				if ((key == KEYFRAMES_TAG) && m_sps.empty()) {
 					std::vector<double> times;
 					std::vector<double> filepositions;
 
 					for (;;) {
-						CString name = AMF0GetString(end);
+						const CString name{ AMF0GetString(end) };
 						if (name.IsEmpty()) {
 							break;
 						}
-						BYTE value = m_pFile->BitRead(8);
+						const BYTE value{ static_cast<BYTE>(m_pFile->BitRead(8)) };
 						if (value != AMF_DATA_TYPE_ARRAY) {
 							break;
 						}
-						unsigned arraylen = m_pFile->BitRead(32);
+						const unsigned arraylen{ static_cast<unsigned>(m_pFile->BitRead(32)) };
 						if (arraylen >> 28) {
 							break;
 						}
-						std::vector<double>* array = nullptr;
+						std::vector<double>* array{ nullptr };
 
 						if (name == KEYFRAMES_BYTEOFFSET_TAG) {
 							array = &filepositions;
@@ -267,8 +268,8 @@ bool CFLVSplitterFilter::ParseAMF0(UINT64 end, const CString key, std::vector<AM
 							break;
 						}
 
-						for (unsigned i = 0; i < arraylen; i++) {
-							BYTE value = m_pFile->BitRead(8);
+						for (unsigned i{ 0U }; i < arraylen; ++i) {
+							const BYTE value{ static_cast<BYTE>(m_pFile->BitRead(8)) };
 							if (value != AMF_DATA_TYPE_NUMBER) {
 								break;
 							}
@@ -277,7 +278,7 @@ bool CFLVSplitterFilter::ParseAMF0(UINT64 end, const CString key, std::vector<AM
 					}
 
 					if (times.size() == filepositions.size()) {
-						for (size_t i = 0; i < times.size(); i++) {
+						for (std::size_t i{ 0U }; i < times.size(); ++i) {
 							m_sps.emplace_back(static_cast<REFERENCE_TIME>(times[i] * UNITS), static_cast<__int64>(filepositions[i] + m_SyncOffset));
 						}
 					}
@@ -292,7 +293,7 @@ bool CFLVSplitterFilter::ParseAMF0(UINT64 end, const CString key, std::vector<AM
 			{
 				m_pFile->BitRead(32);
 				for (;;) {
-					CString name = AMF0GetString(end);
+					const CString name{ AMF0GetString(end) };
 					if (name.IsEmpty()) {
 						return false;
 					}
@@ -305,8 +306,8 @@ bool CFLVSplitterFilter::ParseAMF0(UINT64 end, const CString key, std::vector<AM
 			}
 		case AMF_DATA_TYPE_ARRAY:
 			{
-				DWORD arraylen = m_pFile->BitRead(32);
-				for (DWORD i = 0; i < arraylen; i++) {
+				const DWORD arraylen{ static_cast<DWORD>(m_pFile->BitRead(32)) };
+				for (DWORD i{ 0U }; i < arraylen; ++i) {
 					if (ParseAMF0(end, L"", AMF0Array) == false) {
 						return false;
 					}
@@ -325,20 +326,20 @@ bool CFLVSplitterFilter::ParseAMF0(UINT64 end, const CString key, std::vector<AM
 	return true;
 }
 
-bool CFLVSplitterFilter::ReadTag(Tag& t, bool bCheckOnly/* = false*/)
+bool CFLVSplitterFilter::ReadTag(Tag& t, const bool bCheckOnly/* = false*/)
 {
-	if (!m_pFile->IsStreaming() && m_pFile->GetRemaining() < 15) {
+	if ((!m_pFile->IsStreaming()) && (m_pFile->GetRemaining() < 15)) {
 		return false;
 	}
 
-	t.PreviousTagSize	= (UINT32)m_pFile->BitRead(32);
-	t.TagType			= (BYTE)m_pFile->BitRead(8);
-	t.DataSize			= (UINT32)m_pFile->BitRead(24);
-	t.TimeStamp			= (UINT32)m_pFile->BitRead(24);
-	t.TimeStamp		   |= (UINT32)m_pFile->BitRead(8) << 24;
-	t.StreamID			= (UINT32)m_pFile->BitRead(24);
+	t.PreviousTagSize	= static_cast<UINT32>(m_pFile->BitRead(32));
+	t.TagType			= static_cast<BYTE>(m_pFile->BitRead(8));
+	t.DataSize			= static_cast<UINT32>(m_pFile->BitRead(24));
+	t.TimeStamp			= static_cast<UINT32>(m_pFile->BitRead(24));
+	t.TimeStamp		   |= static_cast<UINT32>(m_pFile->BitRead(8)) << 24;
+	t.StreamID			= static_cast<UINT32>(m_pFile->BitRead(24));
 
-	if (!bCheckOnly && m_DetectWrongTimeStamp && (t.TagType == FLV_AUDIODATA || t.TagType == FLV_VIDEODATA)) {
+	if (!bCheckOnly && m_DetectWrongTimeStamp && ((t.TagType == FLV_AUDIODATA) || (t.TagType == FLV_VIDEODATA))) {
 		if (t.TimeStamp > 0) {
 			m_TimeStampOffset = t.TimeStamp;
 		}
@@ -353,37 +354,35 @@ bool CFLVSplitterFilter::ReadTag(Tag& t, bool bCheckOnly/* = false*/)
 	return !m_pFile->IsStreaming() ? (m_pFile->GetRemaining() >= t.DataSize) : true;
 }
 
-bool CFLVSplitterFilter::ReadTag(AudioTag& at)
-{
-	if (!m_pFile->IsStreaming() && !m_pFile->GetRemaining()) {
+[[nodiscard]] bool CFLVSplitterFilter::ReadTag(AudioTag& at) {
+	if ((!m_pFile->IsStreaming()) && (!m_pFile->GetRemaining())) {
 		return false;
 	}
 
-	at.SoundFormat	= (BYTE)m_pFile->BitRead(4);
-	at.SoundRate	= (BYTE)m_pFile->BitRead(2);
-	at.SoundSize	= (BYTE)m_pFile->BitRead(1);
-	at.SoundType	= (BYTE)m_pFile->BitRead(1);
+	at.SoundFormat	= static_cast<BYTE>(m_pFile->BitRead(4));
+	at.SoundRate	= static_cast<BYTE>(m_pFile->BitRead(2));
+	at.SoundSize	= static_cast<BYTE>(m_pFile->BitRead(1));
+	at.SoundType	= static_cast<BYTE>(m_pFile->BitRead(1));
 
 	return true;
 }
 
-bool CFLVSplitterFilter::ReadTag(VideoTag& vt)
-{
-	if (!m_pFile->IsStreaming() && !m_pFile->GetRemaining()) {
+[[nodiscard]] bool CFLVSplitterFilter::ReadTag(VideoTag& vt) {
+	if ((!m_pFile->IsStreaming()) && (!m_pFile->GetRemaining())) {
 		return false;
 	}
 
-	vt.FrameType     = (BYTE)m_pFile->BitRead(4);
-	vt.CodecID       = (BYTE)m_pFile->BitRead(4);
-	vt.AVCPacketType = {};
-	vt.tsOffset      = {};
+	vt.FrameType     = static_cast<BYTE>(m_pFile->BitRead(4));
+	vt.CodecID       = static_cast<BYTE>(m_pFile->BitRead(4));
+	vt.AVCPacketType = std::remove_reference_t<decltype(vt.AVCPacketType)>{};
+	vt.tsOffset = std::remove_reference_t<decltype(vt.tsOffset)>{};
 	vt.ExHeader      = (vt.FrameType >> 3) & 1;
 
 	if (vt.ExHeader) {
 		vt.FrameType = vt.FrameType & 0x7;
 		vt.AVCPacketType = vt.CodecID; vt.CodecID = 0;
 
-		const auto CodecID = _byteswap_ulong(m_pFile->BitRead(32));
+		const auto CodecID{ _byteswap_ulong(m_pFile->BitRead(32)) };
 		switch (CodecID) {
 			case FCC('hvc1'): vt.CodecID = FLV_VIDEO_HEVC; break;
 			case FCC('av01'): vt.CodecID = FLV_VIDEO_AV1;  break;
@@ -391,20 +390,20 @@ bool CFLVSplitterFilter::ReadTag(VideoTag& vt)
 			case FCC('vvc1'): vt.CodecID = FLV_VIDEO_VVC;  break;
 		}
 
-		if ((vt.CodecID == FLV_VIDEO_HEVC || vt.CodecID == FLV_VIDEO_VVC) && vt.AVCPacketType == PacketType::CodedFrames) {
-			vt.tsOffset = (UINT32)m_pFile->BitRead(24);
+		if (((vt.CodecID == FLV_VIDEO_HEVC) || (vt.CodecID == FLV_VIDEO_VVC)) && (vt.AVCPacketType == PacketType::CodedFrames)) {
+			vt.tsOffset = static_cast<UINT32>(m_pFile->BitRead(24));
 			vt.tsOffset = (vt.tsOffset + 0xff800000) ^ 0xff800000;
 		}
 	}
 
 	if (IsAVCCodec(vt)) {
-		if (!m_pFile->IsStreaming() && m_pFile->GetRemaining() < 3) {
+		if ((!m_pFile->IsStreaming()) && (m_pFile->GetRemaining() < 3)) {
 			return false;
 		}
 
-		vt.AVCPacketType = (BYTE)m_pFile->BitRead(8);
+		vt.AVCPacketType = static_cast<BYTE>(m_pFile->BitRead(8));
 		if (vt.AVCPacketType == PacketType::CodedFrames) {
-			vt.tsOffset = (UINT32)m_pFile->BitRead(24);
+			vt.tsOffset = static_cast<UINT32>(m_pFile->BitRead(24));
 			vt.tsOffset = (vt.tsOffset + 0xff800000) ^ 0xff800000; // sign extension
 		} else {
 			m_pFile->BitRead(24);
@@ -415,10 +414,9 @@ bool CFLVSplitterFilter::ReadTag(VideoTag& vt)
 }
 
 #ifndef NOVIDEOTWEAK
-bool CFLVSplitterFilter::ReadTag(VideoTweak& vt)
-{
-	vt.x = (BYTE)m_pFile->BitRead(4);
-	vt.y = (BYTE)m_pFile->BitRead(4);
+[[nodiscard]] bool CFLVSplitterFilter::ReadTag(VideoTweak& vt) {
+	vt.x = static_cast<BYTE>(m_pFile->BitRead(4));
+	vt.y = static_cast<BYTE>(m_pFile->BitRead(4));
 
 	return true;
 }
@@ -426,26 +424,25 @@ bool CFLVSplitterFilter::ReadTag(VideoTweak& vt)
 
 #define RESYNC_BUFFER_SIZE (1 << 20)
 
-bool CFLVSplitterFilter::Sync(__int64& pos)
-{
-	static alignas(4) BYTE resync_buffer[2 * RESYNC_BUFFER_SIZE] = { 0 };
+[[nodiscard]] bool CFLVSplitterFilter::Sync(__int64& pos) {
+	alignas(4) static std::array<BYTE, 2 * RESYNC_BUFFER_SIZE> resync_buffer{};
 
 	m_pFile->Seek(pos);
 	if (m_pFile->IsURL()) {
-		for (UINT32 i = 0; m_pFile->GetRemaining() && SUCCEEDED(m_pFile->GetLastReadError()); i++) {
-			const int j  = i & (RESYNC_BUFFER_SIZE - 1);
-			const int j1 = j + RESYNC_BUFFER_SIZE;
+		for (UINT32 i{ 0U }; (m_pFile->GetRemaining()) && (SUCCEEDED(m_pFile->GetLastReadError())); ++i) {
+			const int j{ static_cast<int>(i & (RESYNC_BUFFER_SIZE - 1)) };
+			const int j1{ static_cast<int>(j + RESYNC_BUFFER_SIZE) };
 			resync_buffer[j ] =
 			resync_buffer[j1] = m_pFile->BitRead(8);
 
 			if (i > 22) {
-				UINT32 lsize2 = AV_RB32(resync_buffer + j1 - 4);
-				if (lsize2 >= 11 && lsize2 + 8LL < std::min(i, (UINT32)RESYNC_BUFFER_SIZE)) {
-					UINT32  size2 = AV_RB24(resync_buffer + j1 - lsize2 + 1 - 4);
-					UINT32 lsize1 = AV_RB32(resync_buffer + j1 - lsize2 - 8);
-					if (lsize1 >= 11 && lsize1 + 8LL + lsize2 < std::min(i, (UINT32)RESYNC_BUFFER_SIZE)) {
-						UINT32 size1 = AV_RB24(resync_buffer + j1 - lsize1 + 1 - lsize2 - 8);
-						if (size1 == lsize1 - 11 && size2  == lsize2 - 11) {
+				const UINT32 lsize2{ static_cast<UINT32>(AV_RB32(resync_buffer.data() + j1 - 4)) };
+				if ((lsize2 >= 11) && (lsize2 + 8LL < std::min(i, static_cast<UINT32>(RESYNC_BUFFER_SIZE)))) {
+					const UINT32 size2{ static_cast<UINT32>(AV_RB24(resync_buffer.data() + j1 - lsize2 + 1 - 4)) };
+					const UINT32 lsize1{ static_cast<UINT32>(AV_RB32(resync_buffer.data() + j1 - lsize2 - 8)) };
+					if ((lsize1 >= 11) && (lsize1 + 8LL + lsize2 < std::min(i, static_cast<UINT32>(RESYNC_BUFFER_SIZE)))) {
+						const UINT32 size1{ static_cast<UINT32>(AV_RB24(resync_buffer.data() + j1 - lsize1 + 1 - lsize2 - 8)) };
+						if ((size1 == lsize1 - 11) && (size2  == lsize2 - 11)) {
 							pos = pos + i - lsize1 - lsize2 - 8 - 4;
 							m_pFile->Seek(pos);
 							return true;
@@ -456,16 +453,16 @@ bool CFLVSplitterFilter::Sync(__int64& pos)
 		}
 	} else {
 		m_pFile->Seek(pos);
-		unsigned cnt = 0;
-		while (m_pFile->GetRemaining() >= 15 && SUCCEEDED(m_pFile->GetLastReadError())) {
-			__int64 limit = m_pFile->GetRemaining();
+		unsigned cnt{ 0U };
+		while ((m_pFile->GetRemaining() >= 15) && (SUCCEEDED(m_pFile->GetLastReadError()))) {
+			__int64 limit{ static_cast<__int64>(m_pFile->GetRemaining()) };
 			while (true) {
-				cnt++;
-				BYTE b = (BYTE)m_pFile->BitRead(8);
+				++cnt;
+				const BYTE b{ static_cast<BYTE>(m_pFile->BitRead(8)) };
 				if (IsValidTag(b)) {
 					break;
 				}
-				if (--limit < 15 || cnt > MEGABYTE) {
+				if ((--limit < 15) || (cnt > MEGABYTE)) {
 					return false;
 				}
 			}
@@ -475,7 +472,7 @@ bool CFLVSplitterFilter::Sync(__int64& pos)
 
 			Tag ct;
 			if (ReadTag(ct, true) && IsValidTag(ct.TagType)) {
-				__int64 next = m_pFile->GetPos() + ct.DataSize;
+				__int64 next{ static_cast<__int64>(m_pFile->GetPos() + ct.DataSize) };
 				if (next == m_pFile->GetAvailable() - 4) {
 					m_pFile->Seek(pos);
 					return true;
@@ -499,11 +496,10 @@ bool CFLVSplitterFilter::Sync(__int64& pos)
 	return false;
 }
 
-HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
-{
+[[nodiscard]] HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* const pAsyncReader){
 	CheckPointer(pAsyncReader, E_POINTER);
 
-	HRESULT hr = E_FAIL;
+	HRESULT hr{ static_cast<HRESULT>(E_FAIL) };
 
 	m_pFile.reset(DNew CBaseSplitterFileEx(pAsyncReader, hr, FM_FILE | FM_FILE_DL | FM_STREAM));
 	if (!m_pFile) {
@@ -518,15 +514,15 @@ HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 	m_rtNewStart = m_rtCurrent = 0;
 	m_rtNewStop = m_rtStop = m_rtDuration = 0;
 
-	UINT32 sync = m_pFile->BitRead(32);
-	if (sync != 'FLV\01' && sync != 'XLVF' && sync != 'KDK\00') {
+	UINT32 sync{ static_cast<UINT32>(m_pFile->BitRead(32)) };
+	if ((sync != 'FLV\01') && (sync != 'XLVF') && (sync != 'KDK\00')) {
 		return E_FAIL;
 	}
 
-	bool fTypeFlagsAudio = true;
-	bool fTypeFlagsVideo = true;
+	bool fTypeFlagsAudio{ true };
+	bool fTypeFlagsVideo{ true };
 
-	if (sync == 'KDK\00' && m_pFile->BitRead(8) == 0x00) {
+	if ((sync == 'KDK\00') && (m_pFile->BitRead(8) == 0x00)) {
 		m_SyncOffset = 0xE40000;
 		m_pFile->Seek(m_SyncOffset);
 		sync = m_pFile->BitRead(32);
@@ -537,9 +533,9 @@ HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 		m_pFile->BitRead(1);
 		EXECUTE_ASSERT(m_pFile->BitRead(1) == 0); // TypeFlagsReserved
 		m_pFile->BitRead(1);
-		m_DataOffset = (UINT32)m_pFile->BitRead(32) + m_SyncOffset;
+		m_DataOffset = static_cast<UINT32>(m_pFile->BitRead(32)) + m_SyncOffset;
 	} else if (sync == 'XLVF') {
-		__int64 sync_pos = 0x200000;
+		__int64 sync_pos{ 0x200000 };
 		if (Sync(sync_pos)) {
 			m_DataOffset = sync_pos;
 		} else {
@@ -553,27 +549,27 @@ HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 	m_pFile->Seek(m_DataOffset);
 
-	REFERENCE_TIME AvgTimePerFrame	= 0;
-	BOOL bAvgTimePerFrameSet		= FALSE;
+	REFERENCE_TIME AvgTimePerFrame{ 0 };
+	BOOL bAvgTimePerFrameSet{ static_cast<BOOL>(FALSE) };
 
-	REFERENCE_TIME metaDataDuration	= 0;
-	DWORD nSamplesPerSec			= 0;
-	int   metaHM_compatibility		= 0;
+	REFERENCE_TIME metaDataDuration{ 0 };
+	DWORD nSamplesPerSec{ 0U };
+	int   metaHM_compatibility{ 0 };
 
-	LONG vWidth   = 0;
-	LONG vHeight  = 0;
-	BYTE vCodecId = 0;
+	LONG vWidth{ 0 };
+	LONG vHeight{ 0 };
+	BYTE vCodecId{ 0U };
 
 	m_sps.clear();
 
-	BOOL bVideoMetadataExists = FALSE;
-	BOOL bAudioMetadataExists = FALSE;
-	BOOL bVideoFound          = FALSE;
-	BOOL bAudioFound          = FALSE;
+	BOOL bVideoMetadataExists{ static_cast<BOOL>(FALSE) };
+	BOOL bAudioMetadataExists{ static_cast<BOOL>(FALSE) };
+	BOOL bVideoFound{ static_cast<BOOL>(FALSE) };
+	BOOL bAudioFound{ static_cast<BOOL>(FALSE) };
 
-	auto CheckMetadataStreams = [&]() {
-		return (bVideoMetadataExists + bAudioMetadataExists) != (bVideoFound + bAudioFound) && m_pFile->GetPos() <= 10 * MEGABYTE;
-	};
+	auto CheckMetadataStreams { [&]() {
+		return ((bVideoMetadataExists + bAudioMetadataExists) != (bVideoFound + bAudioFound)) && (m_pFile->GetPos() <= 10 * MEGABYTE);
+	}};
 
 	CMediaType mt;
 	CMediaType mtAAC;
@@ -588,15 +584,15 @@ HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 	} metaData;
 
 	// read up to 180 tags (actual maximum was 168)
-	UINT i = 0;
-	while (((i++ <= 180 && (fTypeFlagsVideo || fTypeFlagsAudio)) || CheckMetadataStreams())
+	UINT i{ 0U };
+	while ((((i++ <= 180) && (fTypeFlagsVideo || fTypeFlagsAudio)) || CheckMetadataStreams())
 			&& ReadTag(t)
-			&& SUCCEEDED(m_pFile->GetLastReadError())) {
+			&& (SUCCEEDED(m_pFile->GetLastReadError()))) {
 		if (!t.DataSize) {
 			continue; // skip empty Tag
 		}
 
-		UINT64 next = m_pFile->GetPos() + t.DataSize;
+		const UINT64 next{ static_cast<UINT64>(m_pFile->GetPos() + t.DataSize) };
 
 		if (!IsValidTag(t.TagType)) {
 			m_pFile->Seek(next);
@@ -608,79 +604,79 @@ HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 		std::vector<CMediaType> mts;
 
 		if (t.TagType == FLV_SCRIPTDATA) {
-			BYTE type = m_pFile->BitRead(8);
-			SHORT length = m_pFile->BitRead(16);
-			if (type == AMF_DATA_TYPE_STRING && length <= 11) {
-				char name[11];
-				memset(name, 0, 11);
-				m_pFile->ByteRead(name, length);
-				if (!strncmp(name, "onTextData", length) || (!strncmp(name, "onMetaData", length))) {
+			const BYTE type{ static_cast<BYTE>(m_pFile->BitRead(8)) };
+			SHORT length{ static_cast<SHORT>(m_pFile->BitRead(16)) };
+			if ((type == AMF_DATA_TYPE_STRING) && (length <= 11)) {
+				std::array<char, 11U> name{};
+				std::memset(name.data(), 0, 11);
+				m_pFile->ByteRead(name.data(), length);
+				if (!std::strncmp(name.data(), "onTextData", length) || (!std::strncmp(name.data(), "onMetaData", length))) {
 					std::vector<AMF0> AMF0Array;
-					ParseAMF0(next, CString(name), AMF0Array);
+					ParseAMF0(next, CString(name.data()), AMF0Array);
 
-					for (size_t i = 0; i < AMF0Array.size(); i++) {
+					for (std::size_t i{ 0U }; i < AMF0Array.size(); ++i) {
 						if (AMF0Array[i].type == AMF_DATA_TYPE_NUMBER) {
 							if (AMF0Array[i].name == L"width") {
-								vWidth = (LONG)((double)AMF0Array[i]);
+								vWidth = static_cast<LONG>((static_cast<double>(AMF0Array[i])));
 							} else if (AMF0Array[i].name == L"height") {
-								vHeight = (LONG)((double)AMF0Array[i]);
+								vHeight = static_cast<LONG>((static_cast<double>(AMF0Array[i])));
 							} else if (AMF0Array[i].name == L"videocodecid") {
-								vCodecId = (BYTE)((double)AMF0Array[i]);
+								vCodecId = static_cast<BYTE>((static_cast<double>(AMF0Array[i])));
 								bVideoMetadataExists = TRUE;
 							} else if (AMF0Array[i].name == L"audiocodecid") {
 								bAudioMetadataExists = TRUE;
 							} else if (AMF0Array[i].name == L"duration") {
-								metaDataDuration = (REFERENCE_TIME)(UNITS * (double)AMF0Array[i]);
-							} else if (AMF0Array[i].name == L"framerate" || AMF0Array[i].name == L"videoframerate") {
-								double value = AMF0Array[i];
-								if (value > 0 && value < 120) {
-									AvgTimePerFrame		= (REFERENCE_TIME)(10000000.0 / value);
+								metaDataDuration = static_cast<REFERENCE_TIME>((UNITS * static_cast<double>(AMF0Array[i])));
+							} else if ((AMF0Array[i].name == L"framerate") || (AMF0Array[i].name == L"videoframerate")) {
+								const double value{ static_cast<double>(AMF0Array[i]) };
+								if ((value > 0) && (value < 120)) {
+									AvgTimePerFrame		= static_cast<REFERENCE_TIME>((10000000.0 / value));
 									bAvgTimePerFrameSet	= TRUE;
 								}
 							} else if (AMF0Array[i].name == L"audiosamplerate") {
-								double value = AMF0Array[i];
+								const double value{ static_cast<double>(AMF0Array[i]) };
 								if (value != 0) {
 									nSamplesPerSec = value;
 								}
 							}
 						} else if (AMF0Array[i].type == AMF_DATA_TYPE_STRING) {
 							if (AMF0Array[i].name == L"HM compatibility") {
-								metaHM_compatibility = (int)(_wtof(AMF0Array[i].value_s) * 10.0);
+								metaHM_compatibility = static_cast<int>((_wtof(AMF0Array[i].value_s) * 10.0));
 							} else if (AMF0Array[i].name == L"videocodecid") {
 								bVideoMetadataExists = TRUE;
 							} else if (AMF0Array[i].name == L"audiocodecid") {
 								bAudioMetadataExists = TRUE;
 							} else if (AMF0Array[i].name.CompareNoCase(L"title") == 0) {
-								metaData.title = AMF0Array[i];
+								metaData.title = AMF0Array[i].value_s;
 							} else if (AMF0Array[i].name.CompareNoCase(L"name") == 0) {
-								metaData.name = AMF0Array[i];
+								metaData.name = AMF0Array[i].value_s;
 							} else if (AMF0Array[i].name.CompareNoCase(L"album") == 0) {
-								metaData.album = AMF0Array[i];
+								metaData.album = AMF0Array[i].value_s;
 							} else if (AMF0Array[i].name.CompareNoCase(L"artist") == 0) {
-								metaData.artist = AMF0Array[i];
+								metaData.artist = AMF0Array[i].value_s;
 							} else if (AMF0Array[i].name.CompareNoCase(L"author") == 0) {
-								metaData.author = AMF0Array[i];
+								metaData.author = AMF0Array[i].value_s;
 							} else if (AMF0Array[i].name.CompareNoCase(L"comment") == 0) {
-								metaData.comment = AMF0Array[i];
+								metaData.comment = AMF0Array[i].value_s;
 							} else if (AMF0Array[i].name.CompareNoCase(L"date") == 0) {
-								metaData.date = AMF0Array[i];
+								metaData.date = AMF0Array[i].value_s;
 							}
 						} else if (AMF0Array[i].type == AMF_DATA_TYPE_BOOL) {
 							if (AMF0Array[i].name == L"hasVideo") {
-								bVideoMetadataExists = (bool)AMF0Array[i];
+								bVideoMetadataExists = static_cast<bool>(AMF0Array[i]);
 							} else if (AMF0Array[i].name == L"hasAudio") {
-								bAudioMetadataExists = (bool)AMF0Array[i];
+								bAudioMetadataExists = static_cast<bool>(AMF0Array[i]);
 							}
 						}
 					}
 				}
 			}
-		} else if (t.TagType == FLV_AUDIODATA && fTypeFlagsAudio) {
+		} else if ((t.TagType == FLV_AUDIODATA) && fTypeFlagsAudio) {
 			AudioTag at;
 			name = L"Audio";
 
 			if (ReadTag(at)) {
-				int dataSize = t.DataSize - 1;
+				const int dataSize{ static_cast<int>(t.DataSize - 1) };
 
 				if (bAudioMetadataExists) {
 					bAudioFound = TRUE;
@@ -690,8 +686,8 @@ HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 				mt.majortype			= MEDIATYPE_Audio;
 				mt.formattype			= FORMAT_WaveFormatEx;
-				WAVEFORMATEX* wfe		= (WAVEFORMATEX*)mt.AllocFormatBuffer(sizeof(WAVEFORMATEX));
-				memset(wfe, 0, sizeof(WAVEFORMATEX));
+				WAVEFORMATEX* wfe{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.AllocFormatBuffer(sizeof(WAVEFORMATEX))))) };
+				std::memset(wfe, 0, sizeof(WAVEFORMATEX));
 				wfe->nSamplesPerSec		= nSamplesPerSec ? nSamplesPerSec : 44100*(1<<at.SoundRate)/8;
 				wfe->wBitsPerSample		= 8 * (at.SoundSize + 1);
 				wfe->nChannels			= at.SoundType + 1;
@@ -737,7 +733,7 @@ HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 						name += L" Speex";
 						break;
 					case FLV_AUDIO_AAC: {
-						if (dataSize < 1 || m_pFile->BitRead(8) != 0) { // packet type 0 == aac header
+						if ((dataSize < 1) || (m_pFile->BitRead(8) != 0)) { // packet type 0 == aac header
 							fTypeFlagsAudio = true;
 							break;
 						}
@@ -747,25 +743,25 @@ HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 						mt.subtype = FOURCCMap(wfe->wFormatTag = WAVE_FORMAT_RAW_AAC1);
 						name += L" AAC";
 
-						__int64 configOffset = m_pFile->GetPos();
-						UINT32 configSize = dataSize - 1;
+						const __int64 configOffset{ static_cast<__int64>(m_pFile->GetPos()) };
+						const UINT32 configSize{ static_cast<UINT32>(dataSize - 1) };
 						if (configSize < 2) {
 							break;
 						}
 
 						// Might break depending on the AAC profile, see ff_mpeg4audio_get_config in ffmpeg's mpeg4audio.c
 						m_pFile->BitRead(5);
-						int nSampleRate = (int)m_pFile->BitRead(4);
-						int nChannels   = (int)m_pFile->BitRead(4);
-						if (nSampleRate > 12 || nChannels > 7) {
+						const int nSampleRate{ static_cast<int>(m_pFile->BitRead(4)) };
+						const int nChannels{ static_cast<int>(m_pFile->BitRead(4)) };
+						if ((nSampleRate > 12) || (nChannels > 7)) {
 							break;
 						}
 
-						static const int sampleRates[] = { 96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350, 0, 0, 0 };
-						static const int channels[] = { 0, 1, 2, 3, 4, 5, 6, 8 };
+						static const std::array<int, 16U> sampleRates{ 96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350, 0, 0, 0 };
+						static const std::array<int, 8U> channels{ 0, 1, 2, 3, 4, 5, 6, 8 };
 
-						wfe = (WAVEFORMATEX*)mt.AllocFormatBuffer(sizeof(WAVEFORMATEX) + configSize);
-						memset(wfe, 0, mt.FormatLength());
+						wfe = reinterpret_cast<WAVEFORMATEX*>(mt.AllocFormatBuffer(sizeof(WAVEFORMATEX) + configSize));
+						std::memset(wfe, 0, mt.FormatLength());
 						wfe->wFormatTag     = WAVE_FORMAT_RAW_AAC1;
 						wfe->nSamplesPerSec = sampleRates[nSampleRate];
 						wfe->wBitsPerSample = 16;
@@ -779,7 +775,7 @@ HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					}
 					case FLV_AUDIO_OPUS:
 						if (dataSize > 4 + 10) {
-							auto fourcc = m_pFile->BitRead(32);
+							const auto fourcc{ m_pFile->BitRead(32) };
 							if (fourcc == 'Opus') {
 								wfe->wFormatTag = WAVE_FORMAT_OPUS;
 								mt.subtype = MEDIASUBTYPE_OPUS;
@@ -789,10 +785,10 @@ HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 								wfe->nAvgBytesPerSec = 0;
 
 								wfe->cbSize = dataSize - 4;
-								wfe = (WAVEFORMATEX*)mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + wfe->cbSize);
+								wfe = reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.ReallocFormatBuffer(sizeof(WAVEFORMATEX) + wfe->cbSize))));
 								m_pFile->ByteRead((wfe + 1), wfe->cbSize);
 
-								wfe->nChannels = ((BYTE*)(wfe + 1))[9];
+								wfe->nChannels = (reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>((wfe + 1)))))[9];
 
 								name += L" Opus";
 							}
@@ -808,16 +804,16 @@ HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 				mt.SetSampleSize(wfe->wBitsPerSample * wfe->nChannels / 8);
 
-				if (at.SoundFormat == FLV_AUDIO_AAC && mt.subtype == GUID_NULL && mtAAC.subtype == GUID_NULL) {
+				if ((at.SoundFormat == FLV_AUDIO_AAC) && (mt.subtype == GUID_NULL) && (mtAAC.subtype == GUID_NULL)) {
 					mtAAC = mt;
-					WAVEFORMATEX* wfeAAC = (WAVEFORMATEX*)mtAAC.pbFormat;
+					WAVEFORMATEX* const wfeAAC{ reinterpret_cast<WAVEFORMATEX*>(mtAAC.pbFormat) };
 					mtAAC.subtype = FOURCCMap(wfeAAC->wFormatTag = WAVE_FORMAT_RAW_AAC1);
 				}
 			}
-		} else if (t.TagType == FLV_VIDEODATA && fTypeFlagsVideo) {
+		} else if ((t.TagType == FLV_VIDEODATA) && fTypeFlagsVideo) {
 			VideoTag vt;
-			if (ReadTag(vt) && vt.FrameType == FrameType::FrameKey) {
-				int dataSize = t.DataSize - 1;
+			if (ReadTag(vt) && (vt.FrameType == FrameType::FrameKey)) {
+				const int dataSize{ static_cast<int>(t.DataSize - 1) };
 
 				if (bVideoMetadataExists) {
 					bVideoFound = TRUE;
@@ -828,10 +824,10 @@ HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 				mt.majortype = MEDIATYPE_Video;
 				mt.formattype = FORMAT_VideoInfo;
-				VIDEOINFOHEADER* vih = (VIDEOINFOHEADER*)mt.AllocFormatBuffer(sizeof(VIDEOINFOHEADER));
-				memset(vih, 0, sizeof(VIDEOINFOHEADER));
+				VIDEOINFOHEADER* vih{ reinterpret_cast<VIDEOINFOHEADER*>(const_cast<void*>(static_cast<const void*>(mt.AllocFormatBuffer(sizeof(VIDEOINFOHEADER))))) };
+				std::memset(vih, 0, sizeof(VIDEOINFOHEADER));
 
-				BITMAPINFOHEADER* bih = &vih->bmiHeader;
+				BITMAPINFOHEADER* bih{ &vih->bmiHeader };
 
 				vih->AvgTimePerFrame = AvgTimePerFrame;
 
@@ -843,11 +839,11 @@ HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 						m_pFile->BitRead(13); // Version (5), TemporalReference (8)
 
-						switch (BYTE PictureSize = (BYTE)m_pFile->BitRead(3)) { // w00t
+						switch (BYTE PictureSize = static_cast<BYTE>(m_pFile->BitRead(3))) { // w00t
 							case 0:
 							case 1:
-								vih->bmiHeader.biWidth = (WORD)m_pFile->BitRead(8*(PictureSize+1));
-								vih->bmiHeader.biHeight = (WORD)m_pFile->BitRead(8*(PictureSize+1));
+								vih->bmiHeader.biWidth = static_cast<WORD>(m_pFile->BitRead(8*(PictureSize+1)));
+								vih->bmiHeader.biHeight = static_cast<WORD>(m_pFile->BitRead(8*(PictureSize+1)));
 								break;
 							case 2:
 							case 3:
@@ -868,7 +864,7 @@ HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 							vih->bmiHeader.biHeight = vHeight;
 						}
 
-						if (!vih->bmiHeader.biWidth || !vih->bmiHeader.biHeight) {
+						if ((!vih->bmiHeader.biWidth) || (!vih->bmiHeader.biHeight)) {
 							break;
 						}
 
@@ -879,16 +875,16 @@ HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					case FLV_VIDEO_SCREEN:
 					case FLV_VIDEO_SCREEN2: {
 						m_pFile->BitRead(4);
-						vih->bmiHeader.biWidth  = (LONG)m_pFile->BitRead(12);
+						vih->bmiHeader.biWidth  = static_cast<LONG>(m_pFile->BitRead(12));
 						m_pFile->BitRead(4);
-						vih->bmiHeader.biHeight = (LONG)m_pFile->BitRead(12);
+						vih->bmiHeader.biHeight = static_cast<LONG>(m_pFile->BitRead(12));
 
 						if (vWidth && vHeight) {
 							vih->bmiHeader.biWidth = vWidth;
 							vih->bmiHeader.biHeight = vHeight;
 						}
 
-						if (!vih->bmiHeader.biWidth || !vih->bmiHeader.biHeight) {
+						if ((!vih->bmiHeader.biWidth) || (!vih->bmiHeader.biHeight)) {
 							break;
 						}
 
@@ -920,29 +916,29 @@ HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 							break;
 						}
 						m_pFile->BitRead(6);
-						bool fSeparatedCoeff = !!m_pFile->BitRead(1);
+						const bool fSeparatedCoeff{ static_cast<bool>(!!m_pFile->BitRead(1)) };
 						m_pFile->BitRead(5);
-						int filterHeader = (int)m_pFile->BitRead(2);
+						const int filterHeader{ static_cast<int>(m_pFile->BitRead(2)) };
 						m_pFile->BitRead(1);
 						if (fSeparatedCoeff || !filterHeader) {
 							m_pFile->BitRead(16);
 						}
 
-						h = (int)m_pFile->BitRead(8) * 16;
-						w = (int)m_pFile->BitRead(8) * 16;
+						h = static_cast<int>(m_pFile->BitRead(8)) * 16;
+						w = static_cast<int>(m_pFile->BitRead(8)) * 16;
 
-						ary = (int)m_pFile->BitRead(8) * 16;
-						arx = (int)m_pFile->BitRead(8) * 16;
+						ary = static_cast<int>(m_pFile->BitRead(8)) * 16;
+						arx = static_cast<int>(m_pFile->BitRead(8)) * 16;
 
-						if (arx && arx != w || ary && ary != h) {
-							VIDEOINFOHEADER2* vih2		= (VIDEOINFOHEADER2*)mt.AllocFormatBuffer(sizeof(VIDEOINFOHEADER2));
-							memset(vih2, 0, sizeof(VIDEOINFOHEADER2));
+						if ((arx && (arx != w)) || (ary && (ary != h))) {
+							VIDEOINFOHEADER2* vih2{ reinterpret_cast<VIDEOINFOHEADER2*>(const_cast<void*>(static_cast<const void*>(mt.AllocFormatBuffer(sizeof(VIDEOINFOHEADER2))))) };
+							std::memset(vih2, 0, sizeof(VIDEOINFOHEADER2));
 							vih2->dwPictAspectRatioX	= arx;
 							vih2->dwPictAspectRatioY	= ary;
 							vih2->AvgTimePerFrame		= AvgTimePerFrame;
 							bih = &vih2->bmiHeader;
 							mt.formattype = FORMAT_VideoInfo2;
-							vih = (VIDEOINFOHEADER *)vih2;
+							vih = reinterpret_cast<VIDEOINFOHEADER *>(const_cast<void*>(static_cast<const void*>(vih2)));
 						}
 
 						bih->biWidth = w;
@@ -963,14 +959,14 @@ HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 						break;
 					}
 					case FLV_VIDEO_AVC: { // H.264
-						if (dataSize < 4 || vt.AVCPacketType != PacketType::SequenceStart) {
+						if ((dataSize < 4) || (vt.AVCPacketType != PacketType::SequenceStart)) {
 							fTypeFlagsVideo = true;
 							break;
 						}
 
-						UINT32 headerSize = dataSize - 4;
+						const UINT32 headerSize{ static_cast<UINT32>(dataSize - 4) };
 
-						BOOL bIsAVC = FALSE;
+						BOOL bIsAVC{ static_cast<BOOL>(FALSE) };
 						if (headerSize > 9) {
 							BYTE *headerData = DNew BYTE[headerSize];
 							m_pFile->ByteRead(headerData, headerSize);
@@ -978,7 +974,7 @@ HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 							vc_params_t params;
 							if (AVCParser::ParseSequenceParameterSet(headerData + 9, headerSize - 9, params)) {
 								BITMAPINFOHEADER pbmi;
-								memset(&pbmi, 0, sizeof(BITMAPINFOHEADER));
+								std::memset(&pbmi, 0, sizeof(BITMAPINFOHEADER));
 								pbmi.biSize			= sizeof(pbmi);
 								pbmi.biWidth		= params.width;
 								pbmi.biHeight		= params.height;
@@ -992,7 +988,7 @@ HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 									vih->AvgTimePerFrame = AvgTimePerFrame;
 								}
 
-								CSize aspect(params.width * params.sar.num, params.height * params.sar.den);
+								CSize aspect{params.width * params.sar.num, params.height * params.sar.den};
 								ReduceDim(aspect);
 								CreateMPEG2VIfromAVC(&mt, &pbmi, AvgTimePerFrame, aspect, headerData, headerSize);
 
@@ -1002,7 +998,7 @@ HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 							delete [] headerData;
 						}
 
-						if (!bIsAVC && vCodecId == vt.CodecID) {
+						if (!bIsAVC && (vCodecId == vt.CodecID)) {
 							bih->biSize			= sizeof(vih->bmiHeader);
 							bih->biWidth		= vWidth;
 							bih->biHeight		= vHeight;
@@ -1020,55 +1016,55 @@ HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					case FLV_VIDEO_HM62: { // HEVC HM6.2
 						// Source code is provided by Deng James from Strongene Ltd.
 						// check is avc header
-						if (dataSize < 4 || vt.AVCPacketType != PacketType::SequenceStart) {
+						if ((dataSize < 4) || (vt.AVCPacketType != PacketType::SequenceStart)) {
 							fTypeFlagsVideo = true;
 							break;
 						}
 
-						__int64 headerOffset = m_pFile->GetPos();
-						UINT32 headerSize = dataSize - 4;
-						BYTE * headerData = DNew BYTE[headerSize];
+						const __int64 headerOffset{ static_cast<__int64>(m_pFile->GetPos()) };
+						const UINT32 headerSize{ static_cast<UINT32>(dataSize - 4) };
+						BYTE * headerData{ DNew BYTE[headerSize] };
 						m_pFile->ByteRead(headerData, headerSize);
 						m_pFile->Seek(headerOffset + 9);
 
 						mt.formattype					= FORMAT_MPEG2Video;
-						MPEG2VIDEOINFO* vih				= (MPEG2VIDEOINFO*)mt.AllocFormatBuffer(FIELD_OFFSET(MPEG2VIDEOINFO, dwSequenceHeader) + headerSize);
-						memset(vih, 0, mt.FormatLength());
+						MPEG2VIDEOINFO* vih{ reinterpret_cast<MPEG2VIDEOINFO*>(mt.AllocFormatBuffer(FIELD_OFFSET(MPEG2VIDEOINFO, dwSequenceHeader) + headerSize)) };
+						std::memset(vih, 0, mt.FormatLength());
 						vih->hdr.bmiHeader.biSize		= sizeof(vih->hdr.bmiHeader);
 						vih->hdr.bmiHeader.biPlanes		= 1;
 						vih->hdr.bmiHeader.biBitCount	= 24;
 						vih->dwFlags					= (headerData[4] & 0x03) + 1; // nal length size
 
-						vih->dwProfile					= (BYTE)m_pFile->BitRead(8); // profile
+						vih->dwProfile					= static_cast<BYTE>(m_pFile->BitRead(8)); // profile
 						m_pFile->BitRead(8); // compatibility
-						vih->dwLevel					= (BYTE)m_pFile->BitRead(8); // level
+						vih->dwLevel					= static_cast<BYTE>(m_pFile->BitRead(8)); // level
 
 						// parse SPS
 						UINT ue;
-						ue = (UINT)m_pFile->UExpGolombRead(); // seq_parameter_set_id
-						ue = (UINT)m_pFile->UExpGolombRead(); // ???
-						ue = (UINT)m_pFile->BitRead(3); // max_tid_minus_1
+						ue = static_cast<UINT>(m_pFile->UExpGolombRead()); // seq_parameter_set_id
+						ue = static_cast<UINT>(m_pFile->UExpGolombRead()); // ???
+						ue = static_cast<UINT>(m_pFile->BitRead(3)); // max_tid_minus_1
 
-						UINT nWidth  = (UINT)m_pFile->UExpGolombRead(); // video width
-						UINT nHeight = (UINT)m_pFile->UExpGolombRead(); // video height
+						const UINT nWidth{ static_cast<UINT>(m_pFile->UExpGolombRead()) }; // video width
+						const UINT nHeight{ static_cast<UINT>(m_pFile->UExpGolombRead()) }; // video height
 
-						INT bit = (INT)m_pFile->BitRead(1);
+						INT bit{ static_cast<INT>(m_pFile->BitRead(1)) };
 						if(bit == 1) {
-							ue = (UINT)m_pFile->UExpGolombRead();
-							ue = (UINT)m_pFile->UExpGolombRead();
-							ue = (UINT)m_pFile->UExpGolombRead();
-							ue = (UINT)m_pFile->UExpGolombRead();
+							ue = static_cast<UINT>(m_pFile->UExpGolombRead());
+							ue = static_cast<UINT>(m_pFile->UExpGolombRead());
+							ue = static_cast<UINT>(m_pFile->UExpGolombRead());
+							ue = static_cast<UINT>(m_pFile->UExpGolombRead());
 						}
-						ue = (UINT)m_pFile->UExpGolombRead();
-						ue = (UINT)m_pFile->UExpGolombRead();
+						ue = static_cast<UINT>(m_pFile->UExpGolombRead());
+						ue = static_cast<UINT>(m_pFile->UExpGolombRead());
 
-						bit = (INT)m_pFile->BitRead(1);
-						bit = (INT)m_pFile->BitRead(1);
+						bit = static_cast<INT>(m_pFile->BitRead(1));
+						bit = static_cast<INT>(m_pFile->BitRead(1));
 
-						ue = (UINT)m_pFile->UExpGolombRead(); // log2_poc_minus_4
+						ue = static_cast<UINT>(m_pFile->UExpGolombRead()); // log2_poc_minus_4
 
 						// Fill media type
-						CSize aspect(nWidth, nHeight);
+						CSize aspect{static_cast<int>(nWidth), static_cast<int>(nHeight)};
 						ReduceDim(aspect);
 
 						vih->hdr.bmiHeader.biWidth		= nWidth;
@@ -1093,21 +1089,21 @@ HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					case FLV_VIDEO_HM91:   // HEVC HM9.1
 					case FLV_VIDEO_HM10:   // HEVC HM10.0
 					case FLV_VIDEO_HEVC: { // HEVC HM11.0 & HM12.0 & HEVC in Enhanced FLV
-						if (dataSize < 4 || vt.AVCPacketType != PacketType::SequenceStart) {
+						if ((dataSize < 4) || (vt.AVCPacketType != PacketType::SequenceStart)) {
 							fTypeFlagsVideo = true;
 							break;
 						}
 
-						UINT32 headerSize = dataSize - 4;
+						const UINT32 headerSize{ static_cast<UINT32>(dataSize - 4) };
 						std::unique_ptr<BYTE[]> headerData;
-						vc_params_t params = {};
+						vc_params_t params{};
 
 						if (headerSize) {
 							headerData = std::make_unique<BYTE[]>(headerSize);
 							m_pFile->ByteRead(headerData.get(), headerSize);
 
 							if (HEVCParser::ParseHEVCDecoderConfigurationRecord(headerData.get(), headerSize, params, true)) {
-								BITMAPINFOHEADER pbmi = { sizeof(pbmi) };
+								BITMAPINFOHEADER pbmi { sizeof(pbmi) };
 								pbmi.biWidth = params.width;
 								pbmi.biHeight = params.height;
 								pbmi.biCompression = FCC('HVC1');
@@ -1123,7 +1119,7 @@ HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 									}
 								}
 
-								CSize aspect(params.width * params.sar.num, params.height * params.sar.den);
+								CSize aspect{params.width * params.sar.num, params.height * params.sar.den};
 								ReduceDim(aspect);
 
 								mt.InitMediaType();
@@ -1134,7 +1130,7 @@ HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 							}
 						}
 
-						DWORD fourcc = MAKEFOURCC('H','E','V','C');
+						DWORD fourcc{ static_cast<DWORD>(MAKEFOURCC('H','E','V','C')) };
 						switch (vt.CodecID) {
 							case FLV_VIDEO_HM91:
 								fourcc = MAKEFOURCC('H','M','9','1');
@@ -1145,13 +1141,13 @@ HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 								metaHM_compatibility = 100;
 								break;
 							case FLV_VIDEO_HEVC:
-								if (metaHM_compatibility >= 90 && metaHM_compatibility < 100) {
+								if ((metaHM_compatibility >= 90) && (metaHM_compatibility < 100)) {
 									fourcc = MAKEFOURCC('H','M','9','1');
-								} else if (metaHM_compatibility >= 100 && metaHM_compatibility < 110) {
+								} else if ((metaHM_compatibility >= 100) && (metaHM_compatibility < 110)) {
 									fourcc = MAKEFOURCC('H','M','1','0');
-								} else if (metaHM_compatibility >= 110 && metaHM_compatibility < 120) {
+								} else if ((metaHM_compatibility >= 110) && (metaHM_compatibility < 120)) {
 									fourcc = MAKEFOURCC('H','M','1','1');
-								} else if (metaHM_compatibility >= 120 && metaHM_compatibility < 130) {
+								} else if ((metaHM_compatibility >= 120) && (metaHM_compatibility < 130)) {
 									fourcc = MAKEFOURCC('H','M','1','2');
 								}
 								break;
@@ -1162,13 +1158,13 @@ HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 							break;
 						}
 
-						CSize aspect(params.width, params.height);
+						CSize aspect{params.width, params.height};
 						ReduceDim(aspect);
 
 						// format type
 						mt.formattype					= FORMAT_MPEG2Video;
-						MPEG2VIDEOINFO* vih				= (MPEG2VIDEOINFO*)mt.AllocFormatBuffer(FIELD_OFFSET(MPEG2VIDEOINFO, dwSequenceHeader) + headerSize);
-						memset(vih, 0, mt.FormatLength());
+						MPEG2VIDEOINFO* vih{ reinterpret_cast<MPEG2VIDEOINFO*>(mt.AllocFormatBuffer(FIELD_OFFSET(MPEG2VIDEOINFO, dwSequenceHeader) + headerSize)) };
+						std::memset(vih, 0, mt.FormatLength());
 						vih->hdr.bmiHeader.biSize		= sizeof(vih->hdr.bmiHeader);
 						vih->hdr.bmiHeader.biPlanes		= 1;
 						vih->hdr.bmiHeader.biBitCount	= 24;
@@ -1198,12 +1194,12 @@ HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					}
 					case FLV_VIDEO_AV1:
 					{
-						if (dataSize < 4 || vt.AVCPacketType != PacketType::SequenceStart) {
+						if ((dataSize < 4) || (vt.AVCPacketType != PacketType::SequenceStart)) {
 							fTypeFlagsVideo = true;
 							break;
 						}
 
-						UINT32 headerSize = dataSize - 4;
+						const UINT32 headerSize{ static_cast<UINT32>(dataSize - 4) };
 						std::unique_ptr<BYTE[]> headerData;
 
 						if (headerSize) {
@@ -1212,8 +1208,8 @@ HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 							if (headerSize > 4) {
 								AV1Parser::AV1SequenceParameters seq_params;
-								std::vector<uint8_t> obu_sequence_header;
-								auto ret = AV1Parser::ParseOBU(headerData.get() + 4, headerSize - 4, seq_params, obu_sequence_header);
+								std::vector<std::uint8_t> obu_sequence_header;
+								[[maybe_unused]] auto ret{ AV1Parser::ParseOBU(headerData.get() + 4, headerSize - 4, seq_params, obu_sequence_header) };
 								// TODO - need samples
 							}
 						}
@@ -1232,8 +1228,8 @@ HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 							bih->biSizeImage = DIBSIZE(*bih);
 
 							if (headerSize) {
-								auto extra = reinterpret_cast<BYTE*>(vih + 1);
-								memcpy(extra, headerData.get(), headerSize);
+								const auto extra{ reinterpret_cast<BYTE*>(vih + 1) };
+								std::memcpy(extra, headerData.get(), headerSize);
 							}
 
 							mt.subtype = FOURCCMap(bih->biCompression = FCC('AV01'));
@@ -1247,12 +1243,12 @@ HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					}
 					case FLV_VIDEO_VP9:
 					{
-						if (dataSize < 4 || vt.AVCPacketType != PacketType::SequenceStart) {
+						if ((dataSize < 4) || (vt.AVCPacketType != PacketType::SequenceStart)) {
 							fTypeFlagsVideo = true;
 							break;
 						}
 
-						UINT32 headerSize = dataSize - 4;
+						const UINT32 headerSize{ static_cast<UINT32>(dataSize - 4) };
 						std::unique_ptr<BYTE[]> headerData;
 
 						if (headerSize == 8) {
@@ -1274,12 +1270,12 @@ HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 							bih->biSizeImage = DIBSIZE(*bih);
 
 							if (headerSize == 8) {
-								auto extra = reinterpret_cast<BYTE*>(vih + 1);
-								memcpy(extra, "vpcC", 4);
+								const auto extra{ reinterpret_cast<BYTE*>(vih + 1) };
+								std::memcpy(extra, "vpcC", 4);
 								// use code from LAV
 								AV_WB8(extra + 4, 1);  // version
 								AV_WB24(extra + 5, 0); // flags
-								memcpy(extra + 8, headerData.get(), headerSize);
+								std::memcpy(extra + 8, headerData.get(), headerSize);
 							}
 
 							mt.subtype = FOURCCMap(bih->biCompression = FCC('VP90'));
@@ -1293,12 +1289,12 @@ HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 					}
 					case FLV_VIDEO_VVC:
 						{
-							if (dataSize < 4 || vt.AVCPacketType != PacketType::SequenceStart) {
+							if ((dataSize < 4) || (vt.AVCPacketType != PacketType::SequenceStart)) {
 								fTypeFlagsVideo = true;
 								break;
 							}
 
-							UINT32 headerSize = dataSize - 4;
+							const UINT32 headerSize{ static_cast<UINT32>(dataSize - 4) };
 							std::unique_ptr<BYTE[]> headerData;
 
 							if (headerSize) {
@@ -1320,8 +1316,8 @@ HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 								bih->biSizeImage = DIBSIZE(*bih);
 
 								if (headerSize) {
-									auto extra = reinterpret_cast<BYTE*>(vih + 1);
-									memcpy(extra, headerData.get(), headerSize);
+									const auto extra{ reinterpret_cast<BYTE*>(vih + 1) };
+									std::memcpy(extra, headerData.get(), headerSize);
 								}
 
 								mt.subtype = FOURCCMap(bih->biCompression = FCC('VVC1'));
@@ -1338,13 +1334,13 @@ HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 				}
 
 				if (mt.subtype != GUID_NULL) {
-					REFERENCE_TIME rtAvgTimePerFrame = 1;
+					REFERENCE_TIME rtAvgTimePerFrame{ 1 };
 					ExtractAvgTimePerFrame(&mt, rtAvgTimePerFrame);
 
 					// calculate video fps
 					if (rtAvgTimePerFrame < 50000) {
-						const __int64 pos = m_pFile->GetPos();
-						__int64 sync_pos = m_DataOffset;
+						const __int64 pos{ static_cast<__int64>(m_pFile->GetPos()) };
+						__int64 sync_pos{ static_cast<__int64>(m_DataOffset) };
 						if (Sync(sync_pos)) {
 							std::vector<REFERENCE_TIME> timecodes;
 							timecodes.reserve(TimecodeAnalyzer::DefaultFrameNum);
@@ -1352,15 +1348,15 @@ HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 							Tag tag;
 							VideoTag vtag;
 
-							while (ReadTag(tag) && !CheckRequest(nullptr) && m_pFile->GetRemaining()) {
-								__int64 _next = m_pFile->GetPos() + tag.DataSize;
-								if ((tag.DataSize > 0) && (tag.TagType == FLV_VIDEODATA && ReadTag(vtag) && tag.TimeStamp > 0)) {
+							while (ReadTag(tag) && !CheckRequest(nullptr) && (m_pFile->GetRemaining())) {
+								__int64 _next{ static_cast<__int64>(m_pFile->GetPos() + tag.DataSize) };
+								if ((tag.DataSize > 0) && ((tag.TagType == FLV_VIDEODATA) && ReadTag(vtag) && (tag.TimeStamp > 0))) {
 									if (IsAVCCodec(vtag)) {
 										if (vtag.AVCPacketType != PacketType::CodedFrames) {
 											continue;
 										}
 										tag.TimeStamp += vtag.tsOffset;
-									} else if (vtag.CodecID == FLV_VIDEO_HEVC && vtag.AVCPacketType == PacketType::CodedFrames) {
+									} else if ((vtag.CodecID == FLV_VIDEO_HEVC) && (vtag.AVCPacketType == PacketType::CodedFrames)) {
 										tag.TimeStamp += vtag.tsOffset;
 									}
 
@@ -1382,13 +1378,13 @@ HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 							}
 
 							if (mt.formattype == FORMAT_MPEG2_VIDEO) {
-								((MPEG2VIDEOINFO*)mt.pbFormat)->hdr.AvgTimePerFrame = rtAvgTimePerFrame;
+								(reinterpret_cast<MPEG2VIDEOINFO*>(mt.pbFormat))->hdr.AvgTimePerFrame = rtAvgTimePerFrame;
 							} else if (mt.formattype == FORMAT_MPEGVideo) {
-								((MPEG1VIDEOINFO*)mt.pbFormat)->hdr.AvgTimePerFrame = rtAvgTimePerFrame;
+								(reinterpret_cast<MPEG1VIDEOINFO*>(mt.pbFormat))->hdr.AvgTimePerFrame = rtAvgTimePerFrame;
 							} else if (mt.formattype == FORMAT_VIDEOINFO2) {
-								((VIDEOINFOHEADER2*)mt.pbFormat)->AvgTimePerFrame   = rtAvgTimePerFrame;
+								(reinterpret_cast<VIDEOINFOHEADER2*>(mt.pbFormat))->AvgTimePerFrame   = rtAvgTimePerFrame;
 							} else if (mt.formattype == FORMAT_VideoInfo) {
-								((VIDEOINFOHEADER*)mt.pbFormat)->AvgTimePerFrame    = rtAvgTimePerFrame;
+								(reinterpret_cast<VIDEOINFOHEADER*>(mt.pbFormat))->AvgTimePerFrame    = rtAvgTimePerFrame;
 							}
 						}
 						m_pFile->Seek(pos);
@@ -1399,7 +1395,7 @@ HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 		if (mt.subtype != GUID_NULL) {
 			mts.push_back(mt);
-			std::unique_ptr<CBaseSplitterOutputPin> pPinOut(DNew CBaseSplitterOutputPin(mts, name, this, this, &hr));
+			std::unique_ptr<CBaseSplitterOutputPin> pPinOut{DNew CBaseSplitterOutputPin(mts, name, this, this, &hr)};
 			EXECUTE_ASSERT(SUCCEEDED(AddOutputPin(t.TagType, pPinOut)));
 		}
 
@@ -1409,7 +1405,7 @@ HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 	if (mtAAC.subtype != GUID_NULL) {
 		std::vector<CMediaType> mts;
 		mts.push_back(mtAAC);
-		std::unique_ptr<CBaseSplitterOutputPin> pPinOut(DNew CBaseSplitterOutputPin(mts, L"Audio AAC", this, this, &hr));
+		std::unique_ptr<CBaseSplitterOutputPin> pPinOut{DNew CBaseSplitterOutputPin(mts, L"Audio AAC", this, this, &hr)};
 		EXECUTE_ASSERT(SUCCEEDED(AddOutputPin(FLV_AUDIODATA, pPinOut)));
 	}
 
@@ -1442,33 +1438,33 @@ HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 	m_rtNewStop = m_rtStop = m_rtDuration;
 
 	// validating indexes
-	if (m_sps.size() > 1) {
-		const auto indexPos = m_sps[0].fp;
+	if (m_sps.size() > 1U) {
+		const auto indexPos{ m_sps[0].fp };
 		m_pFile->Seek(indexPos);
-		__int64 syncPos = indexPos;
-		if (!Sync(syncPos) || syncPos != indexPos - 4) {
+		__int64 syncPos{ static_cast<__int64>(indexPos) };
+		if (!Sync(syncPos) || (syncPos != indexPos - 4)) {
 			m_sps.clear();
 		}
 	}
 
 	if (m_pFile->IsRandomAccess()) {
-		__int64 pos = std::max((__int64)m_DataOffset, m_pFile->GetAvailable() - 256 * KILOBYTE);
+		__int64 pos{ static_cast<__int64>(std::max(static_cast<__int64>(m_DataOffset), m_pFile->GetAvailable() - 256 * KILOBYTE)) };
 
 		if (Sync(pos)) {
 			Tag t;
 			AudioTag at;
 			VideoTag vt;
 
-			while (ReadTag(t) && m_pFile->GetRemaining()) {
-				UINT64 next = m_pFile->GetPos() + t.DataSize;
+			while (ReadTag(t) && (m_pFile->GetRemaining())) {
+				const UINT64 next{ static_cast<UINT64>(m_pFile->GetPos() + t.DataSize) };
 
-				CBaseSplitterOutputPin* pOutPin = dynamic_cast<CBaseSplitterOutputPin*>(GetOutputPin(t.TagType));
+				CBaseSplitterOutputPin* const pOutPin{ dynamic_cast<CBaseSplitterOutputPin*>(GetOutputPin(t.TagType)) };
 				if (!pOutPin) {
 					m_pFile->Seek(next);
 					continue;
 				}
 
-				if ((t.TagType == FLV_AUDIODATA && ReadTag(at)) || (t.TagType == FLV_VIDEODATA && ReadTag(vt))) {
+				if (((t.TagType == FLV_AUDIODATA) && ReadTag(at)) || ((t.TagType == FLV_VIDEODATA) && ReadTag(vt))) {
 					m_rtDuration = std::max(m_rtDuration, 10000i64 * t.TimeStamp);
 				}
 
@@ -1481,12 +1477,11 @@ HRESULT CFLVSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 
 	m_pFile->Seek(m_DataOffset);
 
-	return m_pOutputs.size() > 0 ? S_OK : E_FAIL;
+	return m_pOutputs.size() > 0U ? S_OK : E_FAIL;
 }
 
-bool CFLVSplitterFilter::DemuxInit()
-{
-	SetThreadName((DWORD)-1, "CFLVSplitterFilter");
+[[nodiscard]] bool CFLVSplitterFilter::DemuxInit() {
+	SetThreadName(static_cast<DWORD>(-1), "CFLVSplitterFilter");
 
 	if (!m_pFile) {
 		return false;
@@ -1495,9 +1490,8 @@ bool CFLVSplitterFilter::DemuxInit()
 	return true;
 }
 
-void CFLVSplitterFilter::DemuxSeek(REFERENCE_TIME rt)
-{
-	if (m_pFile->IsStreaming() || m_rtDuration <= 0) {
+void CFLVSplitterFilter::DemuxSeek(const REFERENCE_TIME rt) {
+	if ((m_pFile->IsStreaming()) || (m_rtDuration <= 0)) {
 		return;
 	}
 
@@ -1506,12 +1500,12 @@ void CFLVSplitterFilter::DemuxSeek(REFERENCE_TIME rt)
 		return;
 	}
 
-	const BYTE masterTagType = GetOutputPin(FLV_VIDEODATA) ? FLV_VIDEODATA : FLV_AUDIODATA;
+	const BYTE masterTagType{ static_cast<BYTE>(GetOutputPin(FLV_VIDEODATA) ? FLV_VIDEODATA : FLV_AUDIODATA) };
 
-	__int64 estimPos = 0;
+	__int64 estimPos{ 0 };
 
-	if (m_sps.size() > 1 && rt <= m_sps.back().rt) {
-		const int i = range_bsearch(m_sps, rt);
+	if ((m_sps.size() > 1U) && (rt <= m_sps.back().rt)) {
+		const int i{ static_cast<int>(range_bsearch(m_sps, rt)) };
 		if (i >= 0) {
 			estimPos = m_sps[i].fp - 4;
 			m_pFile->Seek(estimPos);
@@ -1519,7 +1513,7 @@ void CFLVSplitterFilter::DemuxSeek(REFERENCE_TIME rt)
 		}
 	}
 
-	estimPos = m_DataOffset + (__int64)(double(m_pFile->GetLength() - m_DataOffset) * rt / m_rtDuration);
+	estimPos = m_DataOffset + static_cast<__int64>((static_cast<double>(m_pFile->GetLength() - m_DataOffset) * rt / m_rtDuration));
 
 	if (estimPos > m_pFile->GetAvailable()) {
 		return;
@@ -1539,16 +1533,16 @@ void CFLVSplitterFilter::DemuxSeek(REFERENCE_TIME rt)
 	}
 
 	while (true) {
-		__int64 bestPos  = 0;
-		while (ReadTag(t) && t.TimeStamp * 10000i64 <= rt) {
-			const __int64 cur  = m_pFile->GetPos() - 15;
-			const __int64 next = m_pFile->GetPos() + t.DataSize;
+		__int64 bestPos{ 0 };
+		while (ReadTag(t) && (t.TimeStamp * 10000i64 <= rt)) {
+			const __int64 cur{ static_cast<__int64>(m_pFile->GetPos() - 15) };
+			const __int64 next{ static_cast<__int64>(m_pFile->GetPos() + t.DataSize) };
 
 			if (t.TagType == masterTagType) {
 				AudioTag at;
 				VideoTag vt;
-				if ((t.TagType == FLV_AUDIODATA && ReadTag(at))
-						|| (t.TagType == FLV_VIDEODATA && ReadTag(vt) && vt.FrameType == FrameType::FrameKey)) {
+				if (((t.TagType == FLV_AUDIODATA) && ReadTag(at))
+						|| ((t.TagType == FLV_VIDEODATA) && ReadTag(vt) && (vt.FrameType == FrameType::FrameKey))) {
 					bestPos = cur;
 				}
 			}
@@ -1579,9 +1573,8 @@ void CFLVSplitterFilter::DemuxSeek(REFERENCE_TIME rt)
 	}
 }
 
-bool CFLVSplitterFilter::DemuxLoop()
-{
-	HRESULT hr = S_OK;
+[[nodiscard]] bool CFLVSplitterFilter::DemuxLoop() {
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 	std::unique_ptr<CPacket> p;
 
@@ -1590,7 +1583,7 @@ bool CFLVSplitterFilter::DemuxLoop()
 	VideoTag vt;
 
 	while (SUCCEEDED(hr) && !CheckRequest(nullptr)) {
-		if (!m_pFile->IsStreaming() && !m_pFile->GetRemaining()) {
+		if ((!m_pFile->IsStreaming()) && (!m_pFile->GetRemaining())) {
 			break;
 		}
 
@@ -1599,16 +1592,16 @@ bool CFLVSplitterFilter::DemuxLoop()
 		}
 
 		if (!ValidateTag(t)) {
-			__int64 pos = m_pFile->GetPos();
+			__int64 pos{ static_cast<__int64>(m_pFile->GetPos()) };
 			if (!Sync(pos)) {
 				break;
 			}
 			continue;
 		}
 
-		__int64 next = m_pFile->GetPos() + t.DataSize;
+		const __int64 next{ static_cast<__int64>(m_pFile->GetPos() + t.DataSize) };
 
-		if ((t.DataSize > 0) && (t.TagType == FLV_AUDIODATA && ReadTag(at) || t.TagType == FLV_VIDEODATA && ReadTag(vt))) {
+		if ((t.DataSize > 0) && (((t.TagType == FLV_AUDIODATA) && ReadTag(at)) || ((t.TagType == FLV_VIDEODATA) && ReadTag(vt)))) {
 			if (t.TagType == FLV_VIDEODATA) {
 				if (vt.FrameType == FrameType::FrameVideoInfoCmd) {
 					goto NextTag;
@@ -1623,7 +1616,7 @@ bool CFLVSplitterFilter::DemuxLoop()
 					}
 
 					t.TimeStamp += vt.tsOffset;
-				} else if ((vt.CodecID == FLV_VIDEO_HEVC || vt.CodecID == FLV_VIDEO_VVC) && vt.AVCPacketType == PacketType::CodedFrames) {
+				} else if (((vt.CodecID == FLV_VIDEO_HEVC) || (vt.CodecID == FLV_VIDEO_VVC)) && (vt.AVCPacketType == PacketType::CodedFrames)) {
 					t.TimeStamp += vt.tsOffset;
 				}
 			}
@@ -1640,7 +1633,7 @@ bool CFLVSplitterFilter::DemuxLoop()
 				}
 			}
 
-			__int64 dataSize = next - m_pFile->GetPos();
+			const __int64 dataSize{ static_cast<__int64>(next - m_pFile->GetPos()) };
 			if (dataSize <= 0) {
 				goto NextTag;
 			}
@@ -1651,7 +1644,7 @@ bool CFLVSplitterFilter::DemuxLoop()
 			p->rtStop		= p->rtStart + 1;
 			p->bSyncPoint	= t.TagType == FLV_VIDEODATA ? vt.FrameType == FrameType::FrameKey : TRUE;
 
-			p->resize((size_t)dataSize);
+			p->resize(static_cast<std::size_t>(dataSize));
 			if (S_OK != (hr = m_pFile->ByteRead(p->data(), p->size()))) {
 				return true;
 			}
@@ -1667,15 +1660,13 @@ NextTag:
 
 // IKeyFrameInfo
 
-STDMETHODIMP CFLVSplitterFilter::GetKeyFrameCount(UINT& nKFs)
-{
+[[nodiscard]] STDMETHODIMP CFLVSplitterFilter::GetKeyFrameCount(UINT& nKFs) {
 	CheckPointer(m_pFile, E_UNEXPECTED);
 	nKFs = m_sps.size();
 	return S_OK;
 }
 
-STDMETHODIMP CFLVSplitterFilter::GetKeyFrames(const GUID* pFormat, REFERENCE_TIME* pKFs, UINT& nKFs)
-{
+[[nodiscard]] STDMETHODIMP CFLVSplitterFilter::GetKeyFrames(const GUID* const pFormat, REFERENCE_TIME* const pKFs, UINT& nKFs){
 	CheckPointer(pFormat, E_POINTER);
 	CheckPointer(pKFs, E_POINTER);
 	CheckPointer(m_pFile, E_UNEXPECTED);
@@ -1684,7 +1675,7 @@ STDMETHODIMP CFLVSplitterFilter::GetKeyFrames(const GUID* pFormat, REFERENCE_TIM
 		return E_INVALIDARG;
 	}
 
-	for (nKFs = 0; nKFs < m_sps.size(); nKFs++) {
+	for (nKFs = 0; nKFs < m_sps.size(); ++nKFs) {
 		pKFs[nKFs] = m_sps[nKFs].rt;
 	}
 
@@ -1695,8 +1686,8 @@ STDMETHODIMP CFLVSplitterFilter::GetKeyFrames(const GUID* pFormat, REFERENCE_TIM
 // CFLVSourceFilter
 //
 
-CFLVSourceFilter::CFLVSourceFilter(LPUNKNOWN pUnk, HRESULT* phr)
-	: CFLVSplitterFilter(pUnk, phr)
+CFLVSourceFilter::CFLVSourceFilter(const LPUNKNOWN pUnk, HRESULT* const phr)
+	: CFLVSplitterFilter{pUnk, phr}
 {
 	m_clsid = __uuidof(this);
 	m_pInput.reset();

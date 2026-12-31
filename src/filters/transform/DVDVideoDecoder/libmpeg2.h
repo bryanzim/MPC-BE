@@ -23,6 +23,10 @@
 
 #pragma once
 
+#include <array>
+#include <cstdint>
+
+
 #include <stdint.h>
 
 #define MPEG2_VERSION(a,b,c) (((a)<<16)|((b)<<8)|(c))
@@ -47,17 +51,17 @@ struct mpeg2_sequence_t {
     unsigned int chroma_width, chroma_height;
     unsigned int byte_rate;
     unsigned int vbv_buffer_size;
-    uint32_t flags;
+    std::uint32_t flags;
 
     unsigned int picture_width, picture_height;
     unsigned int display_width, display_height;
     unsigned int pixel_width, pixel_height;
     unsigned int frame_period;
 
-    uint8_t profile_level_id;
-    uint8_t colour_primaries;
-    uint8_t transfer_characteristics;
-    uint8_t matrix_coefficients;
+    std::uint8_t profile_level_id;
+    std::uint8_t colour_primaries;
+    std::uint8_t transfer_characteristics;
+    std::uint8_t matrix_coefficients;
 
 	void finalize();
 };
@@ -66,13 +70,13 @@ struct mpeg2_sequence_t {
 #define GOP_FLAG_BROKEN_LINK 2
 #define GOP_FLAG_CLOSED_GOP 4
 
-typedef struct {
-    uint8_t hours;
-    uint8_t minutes;
-    uint8_t seconds;
-    uint8_t pictures;
-    uint32_t flags;
-} mpeg2_gop_t;
+struct mpeg2_gop_t  {
+    std::uint8_t hours;
+    std::uint8_t minutes;
+    std::uint8_t seconds;
+    std::uint8_t pictures;
+    std::uint32_t flags;
+};
 
 #define PIC_MASK_CODING_TYPE 7
 #define PIC_FLAG_CODING_TYPE_I 1
@@ -88,24 +92,25 @@ typedef struct {
 #define PIC_FLAG_REPEAT_FIRST_FIELD 256
 #define PIC_MASK_COMPOSITE_DISPLAY 0xfffff000
 
-typedef struct {
+struct mpeg2_picture_t  {
     unsigned int temporal_reference;
     unsigned int nb_fields;
-    uint32_t pts;
-    uint32_t flags;
-    struct {
+    std::uint32_t pts;
+    std::uint32_t flags;
+    struct display_offset_t {
 	int x, y;
-    } display_offset[3];
+    };
+    std::array<display_offset_t, 3U> display_offset{};
 	__int64 rtStart, rtStop;
 	bool fDiscontinuity, fDelivered;
-} mpeg2_picture_t;
+};
 
-typedef struct {
-    uint8_t* buf[3];
+struct mpeg2_fbuf_t  {
+    std::array<std::uint8_t*, 3U> buf{};
     void* id;
-} mpeg2_fbuf_t;
+};
 
-typedef enum {
+enum mpeg2_state_t {
     STATE_BUFFER = 0,
     STATE_SEQUENCE = 1,
     STATE_SEQUENCE_REPEATED = 2,
@@ -117,7 +122,7 @@ typedef enum {
     STATE_END = 8,
     STATE_INVALID = 9,
     STATE_PADDING = 10
-} mpeg2_state_t;
+};
 
 ////////////////////////////////////////////////////////////////////////////////////////////////
 ////////////////////////////////////////////////////////////////////////////////////////////////
@@ -151,8 +156,8 @@ typedef enum {
 ////////////////////////////////////////////////////////////////////////////////////////////////
 ////////////////////////////////////////////////////////////////////////////////////////////////
 
-typedef void mpeg2_mc_fct(uint8_t*, const uint8_t*, int, int);
-typedef struct {mpeg2_mc_fct* put[8]; mpeg2_mc_fct* avg[8];} mpeg2_mc_t;
+using mpeg2_mc_fct = void(std::uint8_t* dest, const std::uint8_t* ref, const int stride, const int height);
+struct mpeg2_mc_t  {std::array<mpeg2_mc_fct*, 8U> put{}; std::array<mpeg2_mc_fct*, 8U> avg{};};
 
 class CMpeg2Decoder
 {
@@ -162,75 +167,75 @@ public:
     /* predictors */
 
 	struct motion_t {
-		uint8_t* ref[2][3];
-		uint8_t** ref2[2];
-		int pmv[2][2];
-		int f_code[2];
+		std::array<std::array<std::uint8_t*, 3U>, 2U> ref{};
+		std::array<std::uint8_t**, 2U> ref2{};
+		std::array<std::array<int, 2U>, 2U> pmv{};
+		std::array<int, 2U> f_code{};
 	} m_b_motion, m_f_motion;
 
 private:
-	int get_macroblock_modes();
-	int get_quantizer_scale();
-	int get_motion_delta(const int f_code);
-	int bound_motion_vector(const int vector, const int f_code);
-	int get_dmv();
-	int get_coded_block_pattern();
-	int get_luma_dc_dct_diff();
-	int get_chroma_dc_dct_diff();
+	[[nodiscard]] int get_macroblock_modes();
+	[[nodiscard]] int get_quantizer_scale();
+	[[nodiscard]] int get_motion_delta(const int f_code);
+	[[nodiscard]] int bound_motion_vector(const int vector, const int f_code);
+	[[nodiscard]] int get_dmv();
+	[[nodiscard]] int get_coded_block_pattern();
+	[[nodiscard]] int get_luma_dc_dct_diff();
+	[[nodiscard]] int get_chroma_dc_dct_diff();
 
 	void get_intra_block_B14();
 	void get_intra_block_B15();
-	int get_non_intra_block();
+	[[nodiscard]] int get_non_intra_block();
 	void get_mpeg1_intra_block();
-	int get_mpeg1_non_intra_block();
-	void slice_intra_DCT(const int cc, uint8_t* dest, int stride);
-	void slice_non_intra_DCT(uint8_t* dest, int stride);
+	[[nodiscard]] int get_mpeg1_non_intra_block();
+	void slice_intra_DCT(const int cc, std::uint8_t* const dest, const int stride);
+	void slice_non_intra_DCT(std::uint8_t* const dest, const int stride);
 
-	void MOTION(mpeg2_mc_fct * const * const table, uint8_t** ref, int motion_x, int motion_y, unsigned int size, unsigned int y, unsigned int limit_y);
-	void MOTION_FIELD(mpeg2_mc_fct * const * const table, uint8_t** ref, int motion_x, int motion_y, int dest_field, int src_field, unsigned int op);
+	void MOTION(mpeg2_mc_fct * const * const table, std::uint8_t** const ref, int motion_x, int motion_y, const unsigned int size, const unsigned int y, const unsigned int limit_y);
+	void MOTION_FIELD(mpeg2_mc_fct * const * const table, std::uint8_t** const ref, int motion_x, int motion_y, const int dest_field, const int src_field, const unsigned int op);
 
-	void motion_mp1(motion_t* motion, mpeg2_mc_fct * const * const table);
-	void motion_fr_frame(motion_t* motion, mpeg2_mc_fct * const * const table);
-	void motion_fr_field(motion_t* motion, mpeg2_mc_fct * const * const table);
-	void motion_fr_dmv(motion_t* motion, mpeg2_mc_fct * const * const table);
-	void motion_reuse(motion_t* motion, mpeg2_mc_fct * const * const table);
-	void motion_zero(motion_t* motion, mpeg2_mc_fct * const * const table);
+	void motion_mp1(motion_t* const motion, mpeg2_mc_fct * const * table);
+	void motion_fr_frame(motion_t* const motion, mpeg2_mc_fct * const * table);
+	void motion_fr_field(motion_t* const motion, mpeg2_mc_fct * const * table);
+	void motion_fr_dmv(motion_t* const motion, mpeg2_mc_fct * const * const table);
+	void motion_reuse(motion_t* const motion, mpeg2_mc_fct * const * table);
+	void motion_zero(motion_t* const motion, mpeg2_mc_fct * const * const table);
 	void motion_fr_conceal();
-	void motion_fi_field(motion_t * motion, mpeg2_mc_fct * const * const table);
-	void motion_fi_16x8(motion_t* motion, mpeg2_mc_fct * const * const table);
-	void motion_fi_dmv(motion_t* motion, mpeg2_mc_fct * const * const table);
+	void motion_fi_field(motion_t * const motion, mpeg2_mc_fct * const * table);
+	void motion_fi_16x8(motion_t* const motion, mpeg2_mc_fct * const * table);
+	void motion_fi_dmv(motion_t* const motion, mpeg2_mc_fct * const * const table);
 	void motion_fi_conceal();
 
-	int slice_init(int code);
+	[[nodiscard]] int slice_init(int code);
 
 	static bool m_idct_initialized;
 	void (*m_idct_init)();
-	void (*m_idct_copy)(int16_t* block, uint8_t* dest, const int stride);
-	void (*m_idct_add)(const int last, int16_t* block, uint8_t* dest, const int stride);
+	void (*m_idct_copy)(std::int16_t* block, std::uint8_t* dest, const int stride);
+	void (*m_idct_add)(const int last, std::int16_t* block, std::uint8_t* dest, const int stride);
 	mpeg2_mc_t* m_mc;
 
 public:
-	CMpeg2Decoder();
+	explicit CMpeg2Decoder();
 	virtual ~CMpeg2Decoder();
 
-	void mpeg2_init_fbuf(uint8_t* current_fbuf[3], uint8_t* forward_fbuf[3], uint8_t* backward_fbuf[3]);
-	void mpeg2_slice(int code, const uint8_t* buffer);
+	void mpeg2_init_fbuf(std::uint8_t* const current_fbuf[3], std::uint8_t* const forward_fbuf[3], std::uint8_t* const backward_fbuf[3]);
+	void mpeg2_slice(const int code, const std::uint8_t* const buffer);
 
-	int16_t* m_DCTblock;
+	std::int16_t* m_DCTblock;
 
     /* bit parsing stuff */
-    uint32_t m_bitstream_buf;		/* current 32 bit working set */
+    std::uint32_t m_bitstream_buf;		/* current 32 bit working set */
     int m_bitstream_bits;			/* used bits in working set */
-    const uint8_t* m_bitstream_ptr;	/* buffer with stream data */
+    const std::uint8_t* m_bitstream_ptr;	/* buffer with stream data */
 
-    uint8_t* m_dest[3];
-    uint8_t* m_picture_dest[3];
+    std::array<std::uint8_t*, 3U> m_dest{};
+    std::array<std::uint8_t*, 3U> m_picture_dest{};
 
     int m_offset, m_stride, m_uv_stride;
     unsigned int m_limit_x, m_limit_y_16, m_limit_y_8, m_limit_y;
 
     /* predictor for DC coefficients in intra blocks */
-    int16_t m_dc_dct_pred[3];
+    std::array<std::int16_t, 3U> m_dc_dct_pred{};
 
     int m_quantizer_scale;	/* remove */
     int m_dmv_offset;		/* remove */
@@ -239,8 +244,8 @@ public:
     /* now non-slice-specific information */
 
     /* sequence header stuff */
-    uint8_t m_intra_quantizer_matrix[64];
-    uint8_t m_non_intra_quantizer_matrix[64];
+    std::array<std::uint8_t, 64U> m_intra_quantizer_matrix{};
+    std::array<std::uint8_t, 64U> m_non_intra_quantizer_matrix{};
 
     /* The width and height of the picture snapped to macroblock units */
     int m_width, m_height;
@@ -272,7 +277,7 @@ public:
     /* stuff derived from bitstream */
 
     /* pointer to the zigzag scan we're supposed to be using */
-    const uint8_t* m_scan;
+    const std::uint8_t* m_scan;
 
     int m_second_field;
 
@@ -282,7 +287,7 @@ public:
 class CMpeg2Info
 {
 public:
-	CMpeg2Info();
+	explicit CMpeg2Info();
 	virtual ~CMpeg2Info();
 
 	void Reset();
@@ -296,56 +301,56 @@ public:
     mpeg2_picture_t* m_display_picture_2nd;
     mpeg2_fbuf_t* m_display_fbuf;
     mpeg2_fbuf_t* m_discard_fbuf;
-    const uint8_t* m_user_data;
+    const std::uint8_t* m_user_data;
     int m_user_data_len;
 };
 
 class CMpeg2Dec
 {
-	int skip_chunk(int bytes);
-	int copy_chunk(int bytes);
+	[[nodiscard]] int skip_chunk(const int bytes);
+	[[nodiscard]] int copy_chunk(const int bytes);
 	mpeg2_state_t seek_chunk(), seek_header(), seek_sequence();
 
-	int sequence_ext();
-	int sequence_display_ext();
-	int quant_matrix_ext();
-	int copyright_ext();
-	int picture_display_ext();
-	int picture_coding_ext();
+	[[nodiscard]] int sequence_ext();
+	[[nodiscard]] int sequence_display_ext();
+	[[nodiscard]] int quant_matrix_ext();
+	[[nodiscard]] int copyright_ext();
+	[[nodiscard]] int picture_display_ext();
+	[[nodiscard]] int picture_coding_ext();
 
 public:
-	CMpeg2Dec();
+	explicit CMpeg2Dec();
 	virtual ~CMpeg2Dec();
 
 	void mpeg2_init();
 	void mpeg2_close();
 
-	void mpeg2_buffer(uint8_t* start, uint8_t* end);
-	int mpeg2_getpos();
-	mpeg2_state_t mpeg2_parse();
+	void mpeg2_buffer(std::uint8_t* const start, std::uint8_t* const end);
+	[[nodiscard]] int mpeg2_getpos();
+	[[nodiscard]] mpeg2_state_t mpeg2_parse();
 
-	void mpeg2_skip(int skip);
+	void mpeg2_skip(const int skip);
 	void mpeg2_slice_region(int start, int end);
 
-	void mpeg2_pts(uint32_t pts);
+	void mpeg2_pts(const std::uint32_t pts);
 
 	/* decode.c */
-	mpeg2_state_t mpeg2_seek_sequence();
-	mpeg2_state_t mpeg2_parse_header();
+	[[nodiscard]] mpeg2_state_t mpeg2_seek_sequence();
+	[[nodiscard]] mpeg2_state_t mpeg2_parse_header();
 
 	/* header.c */
 	void mpeg2_header_state_init();
-	int mpeg2_header_sequence();
-	int mpeg2_header_gop();
-	mpeg2_state_t mpeg2_header_picture_start();
-	int mpeg2_header_picture();
-	int mpeg2_header_extension();
-	int mpeg2_header_user_data();
+	[[nodiscard]] int mpeg2_header_sequence();
+	[[nodiscard]] int mpeg2_header_gop();
+	[[nodiscard]] mpeg2_state_t mpeg2_header_picture_start();
+	[[nodiscard]] int mpeg2_header_picture();
+	[[nodiscard]] int mpeg2_header_extension();
+	[[nodiscard]] int mpeg2_header_user_data();
 	void mpeg2_header_matrix_finalize();
 	void mpeg2_header_sequence_finalize();
-	mpeg2_state_t mpeg2_header_slice_start();
-	mpeg2_state_t mpeg2_header_end();
-	void mpeg2_set_fbuf(int coding_type);
+	[[nodiscard]] mpeg2_state_t mpeg2_header_slice_start();
+	[[nodiscard]] mpeg2_state_t mpeg2_header_end();
+	void mpeg2_set_fbuf(const int coding_type);
 
 	enum {BUFFER_SIZE = 1194 * 1024};
 
@@ -353,46 +358,46 @@ public:
 	CMpeg2Decoder m_decoder;
     CMpeg2Info m_info;
 
-    uint32_t m_shift;
+    std::uint32_t m_shift;
     int m_is_display_initialized;
 	mpeg2_state_t (CMpeg2Dec::* m_action)();
     mpeg2_state_t m_state;
-    uint32_t m_ext_state;
+    std::uint32_t m_ext_state;
 
     /* allocated in init - gcc has problems allocating such big structures */
-    uint8_t* m_chunk_buffer;
+    std::uint8_t* m_chunk_buffer;
     /* pointer to start of the current chunk */
-    uint8_t* m_chunk_start;
+    std::uint8_t* m_chunk_start;
     /* pointer to current position in chunk_buffer */
-    uint8_t* m_chunk_ptr;
+    std::uint8_t* m_chunk_ptr;
     /* last start code ? */
-    uint8_t m_code;
+    std::uint8_t m_code;
 
     /* PTS */
-    uint32_t m_pts_current, m_pts_previous;
+    std::uint32_t m_pts_current, m_pts_previous;
     int m_num_pts;
     int m_bytes_since_pts;
 
     bool m_first;
     int m_alloc_index;
-    uint8_t m_first_decode_slice;
-    uint8_t m_nb_decode_slices;
+    std::uint8_t m_first_decode_slice;
+    std::uint8_t m_nb_decode_slices;
 
     mpeg2_sequence_t m_new_sequence;
     mpeg2_sequence_t m_sequence;
     mpeg2_gop_t m_gop;
-    mpeg2_picture_t m_pictures[4];
+    std::array<mpeg2_picture_t, 4U> m_pictures{};
     mpeg2_picture_t* m_picture;
-    /*const*/ mpeg2_fbuf_t* m_fbuf[3];	/* 0: current fbuf, 1-2: prediction fbufs */
+    /*const*/ std::array<mpeg2_fbuf_t*, 3U> m_fbuf{};	/* 0: current fbuf, 1-2: prediction fbufs */
 
-	mpeg2_fbuf_t m_fbuf_alloc[3];
+	std::array<mpeg2_fbuf_t, 3U> m_fbuf_alloc{};
 
-    uint8_t* m_buf_start;
-    uint8_t* m_buf_end;
+    std::uint8_t* m_buf_start;
+    std::uint8_t* m_buf_end;
 
-    int16_t m_display_offset_x, m_display_offset_y;
+    std::int16_t m_display_offset_x, m_display_offset_y;
 
     int m_copy_matrix;
-    uint8_t m_intra_quantizer_matrix[64];
-    uint8_t m_non_intra_quantizer_matrix[64];
+    std::array<std::uint8_t, 64U> m_intra_quantizer_matrix{};
+    std::array<std::uint8_t, 64U> m_non_intra_quantizer_matrix{};
 };

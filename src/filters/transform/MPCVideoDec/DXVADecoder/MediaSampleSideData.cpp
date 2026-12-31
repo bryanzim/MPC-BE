@@ -18,10 +18,13 @@
 */
 
 #include "stdafx.h"
+#include <cstring>
+#include <cstddef>
+
 #include "MediaSampleSideData.h"
 
-CMediaSampleSideData::CMediaSampleSideData(LPCTSTR pName, CBaseAllocator *pAllocator, HRESULT *phr, LPBYTE pBuffer, LONG length)
-  : CMediaSample(pName, pAllocator, phr, pBuffer, length)
+CMediaSampleSideData::CMediaSampleSideData(const LPCTSTR pName, CBaseAllocator * const pAllocator, HRESULT * const phr, const LPBYTE pBuffer, const LONG length)
+  : CMediaSample{pName, pAllocator, phr, pBuffer, length}
 {
 }
 
@@ -30,13 +33,12 @@ CMediaSampleSideData::~CMediaSampleSideData()
   ReleaseSideData();
 }
 
-STDMETHODIMP CMediaSampleSideData::QueryInterface(REFIID riid, __deref_out void **ppv)
-{
+[[nodiscard]] STDMETHODIMP CMediaSampleSideData::QueryInterface(REFIID riid, __deref_out void ** const ppv){
   CheckPointer(ppv, E_POINTER);
   ValidateReadWritePtr(ppv, sizeof(PVOID));
 
   if (riid == __uuidof(IMediaSideData)) {
-    return GetInterface((IMediaSideData*) this, ppv);
+    return GetInterface(reinterpret_cast<IMediaSideData*>(const_cast<void*>(static_cast<const void*>(this))), ppv);
   }
   else {
     return __super::QueryInterface(riid, ppv);
@@ -52,7 +54,7 @@ STDMETHODIMP_(ULONG) CMediaSampleSideData::Release()
     m_cRef = 0;
   }
   else {
-    lRef = InterlockedDecrement(&m_cRef);
+    lRef = ::InterlockedDecrement(&m_cRef);
   }
   ASSERT(lRef >= 0);
 
@@ -60,9 +62,9 @@ STDMETHODIMP_(ULONG) CMediaSampleSideData::Release()
   if (lRef == 0) {
     /* Free all resources */
     if (m_dwFlags & Sample_TypeChanged) {
-      SetMediaType(NULL);
+      SetMediaType(nullptr);
     }
-    ASSERT(m_pMediaType == NULL);
+    ASSERT(m_pMediaType == nullptr);
     m_dwFlags = 0;
     m_dwTypeSpecificFlags = 0;
     m_dwStreamId = AM_STREAM_MEDIA;
@@ -73,39 +75,37 @@ STDMETHODIMP_(ULONG) CMediaSampleSideData::Release()
     // Our refcount is reliably 0 thus no-one will mess with us
     m_pAllocator->ReleaseBuffer(this);
   }
-  return (ULONG)lRef;
+  return static_cast<ULONG>(lRef);
 }
 
-void CMediaSampleSideData::ReleaseSideData()
-{
+void CMediaSampleSideData::ReleaseSideData() {
   CAutoLock Lock(&m_csSideData);
 
-  for (auto it = m_SideData.begin(); it != m_SideData.end(); it++)
+  for (auto it{ m_SideData.begin() }; it != m_SideData.end(); ++it)
   {
     SideDataEntry *sd = &(it->second);
-    _aligned_free(sd->pData);
+    ::_aligned_free(sd->pData);
   }
 
   m_SideData.clear();
 }
 
 // IMediaSideData
-STDMETHODIMP CMediaSampleSideData::SetSideData(GUID guidType, const BYTE *pData, size_t size)
-{
+[[nodiscard]] STDMETHODIMP CMediaSampleSideData::SetSideData(const GUID guidType, const BYTE * const pData, const std::size_t size){
   if (!pData || !size)
-    return E_POINTER;
+    { return E_POINTER; }
 
   CAutoLock Lock(&m_csSideData);
 
-  auto it = m_SideData.find(guidType);
+  const auto it{ m_SideData.find(guidType) };
   if (it != m_SideData.end())
   {
     SideDataEntry *sd = &(it->second);
-    BYTE *newData = (BYTE *)_aligned_realloc(sd->pData, size, 16);
+    BYTE *newData = reinterpret_cast<BYTE *>(const_cast<void*>(static_cast<const void*>(_aligned_realloc(sd->pData, size, 16))));
     if (newData) {
       sd->size = size;
       sd->pData = newData;
-      memcpy(newData, pData, size);
+      std::memcpy(newData, pData, size);
     }
     else
     {
@@ -115,10 +115,10 @@ STDMETHODIMP CMediaSampleSideData::SetSideData(GUID guidType, const BYTE *pData,
   else
   {
     SideDataEntry sd;
-    sd.pData = (BYTE *)_aligned_malloc(size, 16);
+    sd.pData = reinterpret_cast<BYTE *>(const_cast<void*>(static_cast<const void*>(::_aligned_malloc(size, 16))));
     if (sd.pData) {
       sd.size = size;
-      memcpy(sd.pData, pData, size);
+      std::memcpy(sd.pData, pData, size);
     }
     else
     {
@@ -131,14 +131,13 @@ STDMETHODIMP CMediaSampleSideData::SetSideData(GUID guidType, const BYTE *pData,
   return S_OK;
 }
 
-STDMETHODIMP CMediaSampleSideData::GetSideData(GUID guidType, const BYTE **pData, size_t *pSize)
-{
+[[nodiscard]] STDMETHODIMP CMediaSampleSideData::GetSideData(const GUID guidType, const BYTE ** const pData, std::size_t * const pSize) {
   if (!pData || !pSize)
-    return E_POINTER;
+    { return E_POINTER; }
 
   CAutoLock Lock(&m_csSideData);
 
-  auto it = m_SideData.find(guidType);
+  const auto it{ m_SideData.find(guidType) };
   if (it != m_SideData.end())
   {
     *pData = it->second.pData;

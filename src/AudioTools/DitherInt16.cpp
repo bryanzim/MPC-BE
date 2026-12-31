@@ -19,6 +19,8 @@
  */
 
 #include "stdafx.h"
+#include <cstdint>
+
 #include "AudioHelper.h"
 #include "DSUtil/SimpleBuffer.h"
 #include "DitherInt16.h"
@@ -36,20 +38,18 @@ CDitherInt16::CDitherInt16()
 	}
 }
 
-void CDitherInt16::Initialize()
-{
+void CDitherInt16::Initialize() {
 	m_simpleBuffer.SetSize(0);
 
 	m_previous.fill(0.0f);
-	unsigned seed = 12345;
+	unsigned seed{ 12345U };
 	for (auto& generator : m_generator) {
 		generator.seed(seed++);
 	}
 }
 
-void CDitherInt16::UpdateInput(const SampleFormat sf, const int chanels)
-{
-	if (sf != m_sf || chanels != m_chanels) {
+void CDitherInt16::UpdateInput(const SampleFormat sf, const int chanels) {
+	if ((sf != m_sf) || (chanels != m_chanels)) {
 		m_sf = sf;
 		m_chanels = chanels;
 
@@ -57,28 +57,26 @@ void CDitherInt16::UpdateInput(const SampleFormat sf, const int chanels)
 	}
 }
 
-void CDitherInt16::ProcessFloat(int16_t* pDst, const float* pSrc, const int samples)
-{
-	for (int frame = 0; frame < samples; frame++) {
-		for (int channel = 0; channel < m_chanels; channel++) {
-			float inputSample = pSrc[frame * m_chanels + channel] * (INT16_MAX - 1);
+void CDitherInt16::ProcessFloat(std::int16_t* const pDst, const float* const pSrc, const int samples) {
+	for (int frame{ 0 }; frame < samples; ++frame) {
+		for (int channel{ 0 }; channel < m_chanels; ++channel) {
+			const float inputSample{ static_cast<float>(pSrc[frame * m_chanels + channel] * (INT16_MAX - 1)) };
 
 			// High-pass TPDF, 2 LSB amplitude.
-			float r = m_distributor[channel](m_generator[channel]);
-			float noise = r - m_previous[channel];
+			const float r{ static_cast<float>(m_distributor[channel](m_generator[channel])) };
+			const float noise{ static_cast<float>(r - m_previous[channel]) };
 			m_previous[channel] = r;
 
-			float outputSample = std::clamp<float>(std::round(inputSample + noise), INT16_MIN, INT16_MAX);
-			pDst[frame * m_chanels + channel] = (int16_t)outputSample;
+			const float outputSample{ static_cast<float>(std::clamp<float>(std::round(inputSample + noise), INT16_MIN, INT16_MAX)) };
+			pDst[frame * m_chanels + channel] = static_cast<std::int16_t>(outputSample);
 		}
 	}
 }
 
-void CDitherInt16::Process(int16_t* pDst, const BYTE* pSrc, const int samples)
-{
+void CDitherInt16::Process(std::int16_t* const pDst, const BYTE* const pSrc, const int samples){
 	switch (m_sf) {
 	case SAMPLE_FMT_FLT:
-		ProcessFloat(pDst, (float*)pSrc, samples);
+		ProcessFloat(pDst, reinterpret_cast<float*>(const_cast<void*>(static_cast<const void*>(pSrc))), samples);
 		break;
 	case SAMPLE_FMT_S32:
 	case SAMPLE_FMT_DBL:

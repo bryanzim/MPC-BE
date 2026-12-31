@@ -27,7 +27,7 @@
 
 IMPLEMENT_DYNAMIC(CPPageColor, CPPageBase)
 CPPageColor::CPPageColor()
-	: CPPageBase(CPPageColor::IDD, CPPageColor::IDD)
+	: CPPageBase{CPPageColor::IDD, CPPageColor::IDD}
 {
 }
 
@@ -35,8 +35,7 @@ CPPageColor::~CPPageColor()
 {
 }
 
-void CPPageColor::DoDataExchange(CDataExchange* pDX)
-{
+void CPPageColor::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 
 	// Color control
@@ -63,8 +62,7 @@ END_MESSAGE_MAP()
 
 // CPPageColor message handlers
 
-BOOL CPPageColor::OnInitDialog()
-{
+[[nodiscard]] BOOL CPPageColor::OnInitDialog() {
 	__super::OnInitDialog();
 
 	SetCursor(m_hWnd, IDC_COMBO3, IDC_HAND);
@@ -72,7 +70,7 @@ BOOL CPPageColor::OnInitDialog()
 	SetCursor(m_hWnd, IDC_COMBO5, IDC_HAND);
 	CreateToolTip();
 
-	auto& rs = GetRenderersSettings();
+	auto& rs{ GetRenderersSettings() };
 
 	// Color control
 	m_iBrightness = rs.iBrightness;
@@ -135,12 +133,11 @@ BOOL CPPageColor::OnInitDialog()
 	return TRUE;
 }
 
-BOOL CPPageColor::OnSetActive()
-{
-	auto& rs = GetRenderersSettings();
+[[nodiscard]] BOOL CPPageColor::OnSetActive() {
+	auto& rs{ GetRenderersSettings() };
 
-	if (rs.iVideoRenderer == VIDRNDT_EVR_CP
-			&& (rs.ExtraSets.iSurfaceFormat == D3DFMT_A2R10G10B10 || rs.ExtraSets.iSurfaceFormat == D3DFMT_A16B16G16R16F)) {
+	if ((rs.iVideoRenderer == VIDRNDT_EVR_CP)
+			&& ((rs.ExtraSets.iSurfaceFormat == D3DFMT_A2R10G10B10) || (rs.ExtraSets.iSurfaceFormat == D3DFMT_A16B16G16R16F))) {
 		m_chkColorManagment.EnableWindow(TRUE);
 		GetDlgItem(IDC_STATIC5)->EnableWindow(TRUE);
 		UpdateColorManagment();
@@ -159,11 +156,10 @@ BOOL CPPageColor::OnSetActive()
 	return __super::OnSetActive();
 }
 
-BOOL CPPageColor::OnApply()
-{
+[[nodiscard]] BOOL CPPageColor::OnApply() {
 	UpdateData();
 
-	auto& rs = GetRenderersSettings();
+	auto& rs{ GetRenderersSettings() };
 
 	// Color control
 	rs.iBrightness = m_iBrightness;
@@ -182,8 +178,7 @@ BOOL CPPageColor::OnApply()
 	return __super::OnApply();
 }
 
-void CPPageColor::UpdateColorManagment()
-{
+void CPPageColor::UpdateColorManagment() {
 	if (m_chkColorManagment.GetCheck() == BST_CHECKED) {
 		m_cbCMInputType.EnableWindow(TRUE);
 		m_cbCMAmbientLight.EnableWindow(TRUE);
@@ -204,9 +199,8 @@ void CPPageColor::UpdateColorManagment()
 }
 
 
-void CPPageColor::OnHScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar)
-{
-	CMainFrame* pMainFrame = AfxGetMainFrame();
+void CPPageColor::OnHScroll(const UINT nSBCode, const UINT nPos, CScrollBar* const pScrollBar){
+	CMainFrame* const pMainFrame{ AfxGetMainFrame() };
 	UpdateData();
 
 	if (*pScrollBar == m_SliBrightness) {
@@ -253,16 +247,14 @@ void CPPageColor::OnHScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar)
 	__super::OnHScroll(nSBCode, nPos, pScrollBar);
 }
 
-void CPPageColor::OnColorManagmentCheck()
-{
+void CPPageColor::OnColorManagmentCheck() {
 	UpdateColorManagment();
 
 	SetModified();
 }
 
-void CPPageColor::OnBnClickedReset()
-{
-	CMainFrame* pMainFrame = AfxGetMainFrame();
+void CPPageColor::OnBnClickedReset() {
+	CMainFrame* const pMainFrame{ AfxGetMainFrame() };
 
 	// Color control
 	pMainFrame->m_ColorControl.GetDefaultValues(m_iBrightness, m_iContrast, m_iHue, m_iSaturation);
@@ -291,9 +283,8 @@ void CPPageColor::OnBnClickedReset()
 	SetModified();
 }
 
-void CPPageColor::OnCancel()
-{
-	auto& rs = GetRenderersSettings();
+void CPPageColor::OnCancel() {
+	auto& rs{ GetRenderersSettings() };
 
 	AfxGetMainFrame()->SetColorControl(ProcAmp_All, rs.iBrightness, rs.iContrast, rs.iHue, rs.iSaturation);
 

@@ -28,15 +28,15 @@
 
 IMPLEMENT_DYNAMIC(CSaveTextFileDialog, CSaveFileDialog)
 CSaveTextFileDialog::CSaveTextFileDialog(
-	UINT e,
-	LPCWSTR lpszDefExt, LPCWSTR lpszFileName,
-	LPCWSTR lpszFilter, CWnd* pParentWnd)
-	: CSaveFileDialog(lpszDefExt, lpszFileName,
+	const UINT e,
+	const LPCWSTR lpszDefExt, const LPCWSTR lpszFileName,
+	const LPCWSTR lpszFilter, CWnd* const pParentWnd)
+	: CSaveFileDialog{lpszDefExt, lpszFileName,
 				  OFN_EXPLORER | OFN_ENABLESIZING | OFN_HIDEREADONLY | OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR,
-				  lpszFilter, pParentWnd)
-	, m_e(e)
+				  lpszFilter, pParentWnd}
+	, m_e{e}
 {
-	IFileDialogCustomize* pfdc = GetIFileDialogCustomize();
+	IFileDialogCustomize* pfdc{ GetIFileDialogCustomize() };
 	if (pfdc) {
 		pfdc->StartVisualGroup(IDS_TEXTFILE_ENC, ResStr(IDS_TEXTFILE_ENC));
 		pfdc->AddComboBox(IDC_COMBO1);
@@ -44,7 +44,7 @@ CSaveTextFileDialog::CSaveTextFileDialog(
 		pfdc->AddControlItem(IDC_COMBO1, CP_UTF16LE, L"Unicode 16-LE");
 		pfdc->AddControlItem(IDC_COMBO1, CP_UTF16BE, L"Unicode 16-BE");
 		pfdc->AddControlItem(IDC_COMBO1, CP_ASCII,   L"ANSI");
-		if (m_e != CP_UTF8 && m_e != CP_UTF16LE && m_e != CP_UTF16BE && m_e != CP_ASCII) {
+		if ((m_e != CP_UTF8) && (m_e != CP_UTF16LE) && (m_e != CP_UTF16BE) && (m_e != CP_ASCII)) {
 			m_e = CP_UTF8;
 		}
 		pfdc->SetSelectedControlItem(IDC_COMBO1, m_e);
@@ -55,9 +55,8 @@ CSaveTextFileDialog::CSaveTextFileDialog(
 	}
 }
 
-BOOL CSaveTextFileDialog::OnFileNameOK()
-{
-	IFileDialogCustomize* pfdc = GetIFileDialogCustomize();
+[[nodiscard]] BOOL CSaveTextFileDialog::OnFileNameOK() {
+	IFileDialogCustomize* const pfdc{ GetIFileDialogCustomize() };
 	if (pfdc) {
 		DWORD result;
 		pfdc->GetSelectedControlItem(IDC_COMBO1, &result);
@@ -74,14 +73,14 @@ BOOL CSaveTextFileDialog::OnFileNameOK()
 
 IMPLEMENT_DYNAMIC(CSaveSubtitleFileDialog, CSaveTextFileDialog)
 CSaveSubtitleFileDialog::CSaveSubtitleFileDialog(
-	UINT e,
-	LPCWSTR lpszDefExt, LPCWSTR lpszFileName,
-	LPCWSTR lpszFilter, CWnd* pParentWnd,
-	BOOL bSaveExternalStyleFile)
-	: CSaveTextFileDialog(e, lpszDefExt, lpszFileName, lpszFilter, pParentWnd)
-	, m_bSaveExternalStyleFile(bSaveExternalStyleFile)
+	const UINT e,
+	const LPCWSTR lpszDefExt, const LPCWSTR lpszFileName,
+	const LPCWSTR lpszFilter, CWnd* const pParentWnd,
+	const BOOL bSaveExternalStyleFile)
+	: CSaveTextFileDialog{e, lpszDefExt, lpszFileName, lpszFilter, pParentWnd}
+	, m_bSaveExternalStyleFile{bSaveExternalStyleFile}
 {
-	IFileDialogCustomize* pfdc = GetIFileDialogCustomize();
+	IFileDialogCustomize* pfdc{ GetIFileDialogCustomize() };
 	if (pfdc) {
 		pfdc->AddCheckButton(IDC_CHECK1, ResStr(IDS_SUB_SAVE_EXTERNAL_STYLE_FILE), m_bSaveExternalStyleFile);
 
@@ -89,9 +88,8 @@ CSaveSubtitleFileDialog::CSaveSubtitleFileDialog(
 	}
 }
 
-BOOL CSaveSubtitleFileDialog::OnFileNameOK()
-{
-	IFileDialogCustomize* pfdc = GetIFileDialogCustomize();
+[[nodiscard]] BOOL CSaveSubtitleFileDialog::OnFileNameOK() {
+	IFileDialogCustomize* const pfdc{ GetIFileDialogCustomize() };
 	if (pfdc) {
 		pfdc->GetCheckButtonState(IDC_CHECK1, &m_bSaveExternalStyleFile);
 

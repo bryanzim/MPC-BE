@@ -23,8 +23,7 @@
 #include "SelectMediaType.h"
 #include "controls/DarkTheme.h"
 
-CString GetMediaTypeName(const GUID& guid)
-{
+[[nodiscard]] CString GetMediaTypeName(const GUID& guid) {
 	if (guid == GUID_NULL) {
 		return L"Any type";
 	} else {
@@ -35,9 +34,9 @@ CString GetMediaTypeName(const GUID& guid)
 // CSelectMediaType dialog
 
 IMPLEMENT_DYNAMIC(CSelectMediaType, CCmdUIDialog)
-CSelectMediaType::CSelectMediaType(const std::vector<GUID>& guids, GUID guid, CWnd* pParent)
-	: CCmdUIDialog(CSelectMediaType::IDD, pParent)
-	, m_guids(guids), m_guid(guid)
+CSelectMediaType::CSelectMediaType(const std::vector<GUID>& guids, const GUID guid, CWnd* const pParent)
+	: CCmdUIDialog{CSelectMediaType::IDD, pParent}
+	, m_guids{guids}, m_guid{guid}
 {
 	m_guidstr = CStringFromGUID(guid);
 }
@@ -46,8 +45,7 @@ CSelectMediaType::~CSelectMediaType()
 {
 }
 
-void CSelectMediaType::DoDataExchange(CDataExchange* pDX)
-{
+void CSelectMediaType::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 
 	DDX_CBString(pDX, IDC_COMBO1, m_guidstr);
@@ -61,8 +59,7 @@ END_MESSAGE_MAP()
 
 // CSelectMediaType message handlers
 
-BOOL CSelectMediaType::OnInitDialog()
-{
+[[nodiscard]] BOOL CSelectMediaType::OnInitDialog() {
 	CCmdUIDialog::OnInitDialog();
 
 	for (const auto& guid : m_guids) {
@@ -74,31 +71,28 @@ BOOL CSelectMediaType::OnInitDialog()
 	return TRUE;
 }
 
-void CSelectMediaType::OnCbnEditchangeCombo1()
-{
+void CSelectMediaType::OnCbnEditchangeCombo1() {
 	UpdateData();
 
-	int i = m_guidsctrl.FindStringExact(0, m_guidstr);
+	const int i{ static_cast<int>(m_guidsctrl.FindStringExact(0, m_guidstr)) };
 
 	if (i >= 0) {
-		DWORD sel = m_guidsctrl.GetEditSel();
+		const DWORD sel{ static_cast<DWORD>(m_guidsctrl.GetEditSel()) };
 		m_guidsctrl.SetCurSel(i);
 		m_guidsctrl.SetEditSel(sel,sel);
 	}
 }
 
-void CSelectMediaType::OnUpdateOK(CCmdUI* pCmdUI)
-{
+void CSelectMediaType::OnUpdateOK(CCmdUI* const pCmdUI) {
 	UpdateData();
 
-	pCmdUI->Enable(!m_guidstr.IsEmpty() && (m_guidsctrl.GetCurSel() >= 0 || GUIDFromCString(m_guidstr) != GUID_NULL));
+	pCmdUI->Enable(!m_guidstr.IsEmpty() && ((m_guidsctrl.GetCurSel() >= 0) || (GUIDFromCString(m_guidstr) != GUID_NULL)));
 }
 
-void CSelectMediaType::OnOK()
-{
+void CSelectMediaType::OnOK() {
 	UpdateData();
 
-	int i = m_guidsctrl.GetCurSel();
+	const int i{ static_cast<int>(m_guidsctrl.GetCurSel()) };
 
 	m_guid = i >= 0 ? m_guids[i] : GUIDFromCString(m_guidstr);
 

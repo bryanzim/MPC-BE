@@ -42,14 +42,13 @@ CHScrollListBox::~CHScrollListBox()
 {
 }
 
-void CHScrollListBox::PreSubclassWindow()
-{
+void CHScrollListBox::PreSubclassWindow() {
 	CListBox::PreSubclassWindow();
 
 #ifdef _DEBUG
 	// NOTE: this list box is designed to work as a single column, system-drawn
 	//		 list box. The asserts below will ensure of that.
-	DWORD dwStyle = GetStyle();
+	const DWORD dwStyle{ static_cast<DWORD>(GetStyle()) };
 	ASSERT((dwStyle & LBS_MULTICOLUMN) == 0);
 	ASSERT((dwStyle & LBS_OWNERDRAWFIXED) == 0);
 	ASSERT((dwStyle & LBS_OWNERDRAWVARIABLE) == 0);
@@ -58,21 +57,20 @@ void CHScrollListBox::PreSubclassWindow()
 
 // CHScrollListBox message handlers
 
-int CHScrollListBox::GetTextLen(LPCWSTR lpszText)
-{
+[[nodiscard]] int CHScrollListBox::GetTextLen(const LPCWSTR lpszText) {
 	ASSERT(AfxIsValidString(lpszText));
 
-	CDC *pDC = GetDC();
+	CDC* const pDC{ GetDC() };
 	ASSERT(pDC);
 
 	CSize size;
-	CFont* pOldFont = pDC->SelectObject(GetFont());
+	CFont* const pOldFont{ pDC->SelectObject(GetFont()) };
 	if ((GetStyle() & LBS_USETABSTOPS) == 0) {
-		size = pDC->GetTextExtent(lpszText, (int) wcslen(lpszText));
+		size = pDC->GetTextExtent(lpszText, static_cast<int>(std::wcslen(lpszText)));
 		size.cx += 3;
 	} else {
 		// Expand tabs as well
-		size = pDC->GetTabbedTextExtentW(lpszText, (int) wcslen(lpszText), 0, nullptr);
+		size = pDC->GetTabbedTextExtentW(lpszText, static_cast<int>(std::wcslen(lpszText)), 0, nullptr);
 		size.cx += 2;
 	}
 	pDC->SelectObject(pOldFont);
@@ -81,19 +79,18 @@ int CHScrollListBox::GetTextLen(LPCWSTR lpszText)
 	return size.cx;
 }
 
-void CHScrollListBox::ResetHExtent()
-{
+void CHScrollListBox::ResetHExtent() {
 	if (GetCount() == 0) {
 		SetHorizontalExtent(0);
 		return;
 	}
 
 	CWaitCursor cwc;
-	int iMaxHExtent = 0;
-	for (int i = 0; i < GetCount(); i++) {
+	int iMaxHExtent{ 0 };
+	for (int i{ 0 }; i < GetCount(); ++i) {
 		CString csText;
 		GetText(i, csText);
-		int iExt = GetTextLen(csText);
+		const int iExt{ static_cast<int>(GetTextLen(csText)) };
 		if (iExt > iMaxHExtent) {
 			iMaxHExtent = iExt;
 		}
@@ -101,9 +98,8 @@ void CHScrollListBox::ResetHExtent()
 	SetHorizontalExtent(iMaxHExtent);
 }
 
-void CHScrollListBox::SetNewHExtent(LPCWSTR lpszNewString)
-{
-	int iExt = GetTextLen(lpszNewString);
+void CHScrollListBox::SetNewHExtent(const LPCWSTR lpszNewString) {
+	const int iExt{ static_cast<int>(GetTextLen(lpszNewString)) };
 	if (iExt > GetHorizontalExtent()) {
 		SetHorizontalExtent(iExt);
 	}
@@ -111,31 +107,31 @@ void CHScrollListBox::SetNewHExtent(LPCWSTR lpszNewString)
 
 // OnAddString: wParam - none, lParam - string, returns - int
 
-LRESULT CHScrollListBox::OnAddString(WPARAM /*wParam*/, LPARAM lParam)
+[[nodiscard]] LRESULT CHScrollListBox::OnAddString([[maybe_unused]] const WPARAM wParam, const LPARAM lParam)
 {
-	LRESULT lResult = Default();
+	const LRESULT lResult{ Default() };
 	if (!((lResult == LB_ERR) || (lResult == LB_ERRSPACE))) {
-		SetNewHExtent((LPCWSTR) lParam);
+		SetNewHExtent(reinterpret_cast<LPCWSTR>(lParam));
 	}
 	return lResult;
 }
 
 // OnInsertString: wParam - index, lParam - string, returns - int
 
-LRESULT CHScrollListBox::OnInsertString(WPARAM /*wParam*/, LPARAM lParam)
+[[nodiscard]] LRESULT CHScrollListBox::OnInsertString([[maybe_unused]] const WPARAM wParam, const LPARAM lParam)
 {
-	LRESULT lResult = Default();
+	const LRESULT lResult{ Default() };
 	if (!((lResult == LB_ERR) || (lResult == LB_ERRSPACE))) {
-		SetNewHExtent((LPCWSTR) lParam);
+		SetNewHExtent(reinterpret_cast<LPCWSTR>(lParam));
 	}
 	return lResult;
 }
 
 // OnDeleteString: wParam - index, lParam - none, returns - int
 
-LRESULT CHScrollListBox::OnDeleteString(WPARAM /*wParam*/, LPARAM /*lParam*/)
+[[nodiscard]] LRESULT CHScrollListBox::OnDeleteString([[maybe_unused]] const WPARAM wParam, [[maybe_unused]] const LPARAM lParam)
 {
-	LRESULT lResult = Default();
+	const LRESULT lResult{ Default() };
 	if (!((lResult == LB_ERR) || (lResult == LB_ERRSPACE))) {
 		ResetHExtent();
 	}
@@ -144,9 +140,9 @@ LRESULT CHScrollListBox::OnDeleteString(WPARAM /*wParam*/, LPARAM /*lParam*/)
 
 // OnDir: wParam - attr, lParam - wildcard, returns - int
 
-LRESULT CHScrollListBox::OnDir(WPARAM /*wParam*/, LPARAM /*lParam*/)
+[[nodiscard]] LRESULT CHScrollListBox::OnDir([[maybe_unused]] const WPARAM wParam, [[maybe_unused]] const LPARAM lParam)
 {
-	LRESULT lResult = Default();
+	const LRESULT lResult{ Default() };
 	if (!((lResult == LB_ERR) || (lResult == LB_ERRSPACE))) {
 		ResetHExtent();
 	}
@@ -155,9 +151,9 @@ LRESULT CHScrollListBox::OnDir(WPARAM /*wParam*/, LPARAM /*lParam*/)
 
 // OnResetContent: wParam - none, lParam - none, returns - int
 
-LRESULT CHScrollListBox::OnResetContent(WPARAM /*wParam*/, LPARAM /*lParam*/)
+[[nodiscard]] LRESULT CHScrollListBox::OnResetContent([[maybe_unused]] const WPARAM wParam, [[maybe_unused]] const LPARAM lParam)
 {
-	LRESULT lResult = Default();
+	const LRESULT lResult{ Default() };
 	SetHorizontalExtent(0);
 	return lResult;
 }

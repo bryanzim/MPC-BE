@@ -54,15 +54,15 @@ enum class CheckUserChoiceHashResult {
  *
  * @return Result of the check, see CheckUserChoiceHashResult
  */
-CheckUserChoiceHashResult CheckUserChoiceHash(const wchar_t* aExt,
-                                              const wchar_t* aUserSid);
+[[nodiscard]] CheckUserChoiceHashResult CheckUserChoiceHash(const wchar_t* const aExt,
+                                              const wchar_t* const aUserSid);
 
 /*
  * Get the registry path for the given association, file extension or protocol.
  *
  * @return The path, or nullptr on failure.
  */
-std::unique_ptr<wchar_t[]> GetAssociationKeyPath(const wchar_t* aExt);
+std::unique_ptr<wchar_t[]> GetAssociationKeyPath(const wchar_t* const aExt);
 
 /*
  * Get the current user's SID
@@ -82,10 +82,10 @@ std::unique_ptr<wchar_t[]> GetCurrentUserStringSid();
  *
  * @return UserChoice Hash, nullptr on failure.
  */
-std::unique_ptr<wchar_t[]> GenerateUserChoiceHash(const wchar_t* aExt,
-                                                     const wchar_t* aUserSid,
-                                                     const wchar_t* aProgId,
-                                                     SYSTEMTIME aTimestamp);
+std::unique_ptr<wchar_t[]> GenerateUserChoiceHash(const wchar_t* const aExt,
+                                                     const wchar_t* const aUserSid,
+                                                     const wchar_t* const aProgId,
+                                                     const SYSTEMTIME aTimestamp);
 
 /*
  * Build a ProgID from a base and AUMI
@@ -95,15 +95,15 @@ std::unique_ptr<wchar_t[]> GenerateUserChoiceHash(const wchar_t* aExt,
  *
  * @return Formatted ProgID.
  */
-std::unique_ptr<wchar_t[]> FormatProgID(const wchar_t* aProgIDBase,
-                                           const wchar_t* aAumi);
+std::unique_ptr<wchar_t[]> FormatProgID(const wchar_t* const aProgIDBase,
+                                           const wchar_t* const aAumi);
 
 /*
  * Check that the given ProgID exists in HKCR
  *
  * @return true if it could be opened for reading, false otherwise.
  */
-bool CheckProgIDExists(const wchar_t* aProgID);
+[[nodiscard]] bool CheckProgIDExists(const wchar_t* const aProgID);
 
 } // namespace UserChoice
 

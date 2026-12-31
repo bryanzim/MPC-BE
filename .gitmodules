@@ -10,12 +10,64 @@
 [submodule "src/ExtLib/nv-codec-headers"]
 	path = src/ExtLib/nv-codec-headers
 	url = https://github.com/FFmpeg/nv-codec-headers.git
-[submodule "src/ExtLib/rapidjson"]
-	path = src/ExtLib/rapidjson
-	url = https://github.com/Tencent/rapidjson.git
 [submodule "distrib/MPC_components"]
 	path = distrib/MPC_components
 	url = https://github.com/Aleksoid1978/MPC_components
 [submodule "src/ExtLib/vvdec/vvdec"]
 	path = src/ExtLib/vvdec/vvdec
 	url = https://github.com/fraunhoferhhi/vvdec.git
+[submodule "src/Subtitles/compact_enc_det"]
+	path = src/Subtitles/compact_enc_det
+	url = https://github.com/google/compact_enc_det.git
+[submodule "src/ExtLib/zlib"]
+	path = src/ExtLib/zlib
+	url = https://github.com/madler/zlib.git
+[submodule "src/ExtLib/libpng"]
+	path = src/ExtLib/libpng
+	url = https://github.com/pnggroup/libpng.git
+[submodule "src/ExtLib/libflac"]
+	path = src/ExtLib/libflac
+	url = https://github.com/xiph/flac.git
+[submodule "src/ExtLib/lcms2"]
+	path = src/ExtLib/lcms2
+	url = https://github.com/mm2/Little-CMS.git
+[submodule "src/ExtLib/speex"]
+	path = src/ExtLib/speex
+	url = https://github.com/xiph/speex.git
+[submodule "src/ExtLib/soxr"]
+	path = src/ExtLib/soxr
+	url = https://github.com/chirlu/soxr.git
+[submodule "src/ExtLib/MediaInfo"]
+	path = src/ExtLib/MediaInfo
+	url = https://github.com/MediaArea/MediaInfoLib.git
+[submodule "src/ExtLib/ZenLib"]
+	path = src/ExtLib/ZenLib
+	url = https://github.com/MediaArea/ZenLib.git
+[submodule "src/ExtLib/Bento4"]
+	path = src/ExtLib/Bento4
+	url = https://github.com/axiomatic-systems/Bento4.git
+[submodule "src/ExtLib/uavs3d"]
+	path = src/ExtLib/uavs3d
+	url = https://github.com/uavs3/uavs3d.git
+[submodule "src/ExtLib/dav1d"]
+	path = src/ExtLib/dav1d
+	url = https://github.com/videolan/dav1d.git
+[submodule "src/ExtLib/fdk-aac"]
+	path = src/ExtLib/fdk-aac
+	url = https://github.com/mstorsjo/fdk-aac.git
+[submodule "src/ExtLib/mfx_dispatch"]
+	path = src/ExtLib/mfx_dispatch
+	url = https://github.com/lu-zero/mfx_dispatch.git
+[submodule "src/ExtLib/ui/ResizableLib"]
+	path = src/ExtLib/ui/ResizableLib
+	url = https://github.com/ppescher/resizablelib.git
+[submodule "src/ExtLib/libdivide"]
+	path = src/ExtLib/libdivide
+	url = https://github.com/ridiculousfish/libdivide.git
+[submodule "src/ExtLib/simdjson"]
+	path = src/ExtLib/simdjson
+	url = https://github.com/simdjson/simdjson.git
+[submodule "src/ExtLib/ffmpeg"]
+	path = src/ExtLib/ffmpeg
+	url = https://github.com/bryanzim/FFmpeg.git
+	branch = master

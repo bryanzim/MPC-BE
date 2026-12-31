@@ -20,6 +20,8 @@
 
 #pragma once
 
+#include <array>
+
 #include "PPageBase.h"
 
 // CPPageYoutube dialog
@@ -46,7 +48,7 @@ private:
 	CEdit m_edTorrServerAddress;
 	CEdit m_edUserAgent;
 
-	static constexpr LPCWSTR m_langcodes[] = {
+	static constexpr std::array<LPCWSTR, 28U> m_langcodes{
 		L"en",
 		L"ru",
 		L"ar",
@@ -78,16 +80,16 @@ private:
 	};
 
 public:
-	CPPageYoutube();
+	explicit CPPageYoutube();
 	virtual ~CPPageYoutube();
 
 	enum { IDD = IDD_PPAGEYOUTUBE };
-	static CStringW GetDefaultLanguageCode();
+	[[nodiscard]] static CStringW GetDefaultLanguageCode();
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL OnInitDialog();
-	virtual BOOL OnApply();
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL OnInitDialog();
+	[[nodiscard]] virtual BOOL OnApply();
 
 	DECLARE_MESSAGE_MAP()
 

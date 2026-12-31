@@ -20,6 +20,12 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cstdint>
+#include <cstddef>
+
 #include <regex>
 #include "ShoutcastSource.h"
 #include "DSUtil/SimpleBuffer.h"
@@ -28,8 +34,7 @@
 #include <wmcodecdsp.h>
 #include <moreuuids.h>
 
-#define RAPIDJSON_SSE2
-#include <ExtLib/rapidjson/include/rapidjson/document.h>
+#include "DSUtil/jsonHelper.h"
 
 #define MAXFRAMESIZE	((144 * 320000 / 8000) + 1)
 #define BUFFERS			2
@@ -59,15 +64,13 @@ CFactoryTemplate g_Templates[] = {
 	{sudFilter[0].strName, sudFilter[0].clsID, CreateInstance<CShoutcastSource>, nullptr, &sudFilter[0]}
 };
 
-int g_cTemplates = std::size(g_Templates);
+int g_cTemplates{ static_cast<int>(std::size(g_Templates)) };
 
-STDAPI DllRegisterServer()
-{
+STDAPI DllRegisterServer() {
 	return AMovieDllRegisterServer2(TRUE);
 }
 
-STDAPI DllUnregisterServer()
-{
+STDAPI DllUnregisterServer() {
 	return AMovieDllRegisterServer2(FALSE);
 }
 
@@ -76,7 +79,7 @@ STDAPI DllUnregisterServer()
 class CShoutcastSourceApp : public CFilterApp
 {
 public:
-	BOOL InitInstance() {
+	[[nodiscard]] BOOL InitInstance() {
 		if (!__super::InitInstance()) {
 			return FALSE;
 		}
@@ -104,8 +107,8 @@ CShoutcastSourceApp theApp;
 // CShoutcastSource
 //
 
-CShoutcastSource::CShoutcastSource(LPUNKNOWN lpunk, HRESULT* phr)
-	: CSource(L"CShoutcastSource", lpunk, __uuidof(this))
+CShoutcastSource::CShoutcastSource(const LPUNKNOWN lpunk, [[maybe_unused]] HRESULT* const phr)
+	: CSource{L"CShoutcastSource", lpunk, __uuidof(this)}
 {
 #ifndef REGISTER_FILTER
 	AfxSocketInit();
@@ -116,8 +119,7 @@ CShoutcastSource::~CShoutcastSource()
 {
 }
 
-STDMETHODIMP CShoutcastSource::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CShoutcastSource::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	CheckPointer(ppv, E_POINTER);
 
 	return
@@ -131,13 +133,12 @@ STDMETHODIMP CShoutcastSource::NonDelegatingQueryInterface(REFIID riid, void** p
 
 // IFileSourceFilter
 
-STDMETHODIMP CShoutcastSource::Load(LPCOLESTR pszFileName, const AM_MEDIA_TYPE* pmt)
-{
+[[nodiscard]] STDMETHODIMP CShoutcastSource::Load(const LPCOLESTR pszFileName, [[maybe_unused]] const AM_MEDIA_TYPE* const pmt) {
 	if (GetPinCount() > 0) {
 		return VFW_E_ALREADY_CONNECTED;
 	}
 
-	HRESULT hr = E_OUTOFMEMORY;
+	HRESULT hr{ static_cast<HRESULT>(E_OUTOFMEMORY) };
 
 	if (!(DNew CShoutcastStream(pszFileName, this, m_codePage, &hr)) || FAILED(hr)) {
 		return hr;
@@ -148,29 +149,26 @@ STDMETHODIMP CShoutcastSource::Load(LPCOLESTR pszFileName, const AM_MEDIA_TYPE* 
 	return S_OK;
 }
 
-STDMETHODIMP CShoutcastSource::GetCurFile(LPOLESTR* ppszFileName, AM_MEDIA_TYPE* pmt)
-{
+[[nodiscard]] STDMETHODIMP CShoutcastSource::GetCurFile(LPOLESTR* const ppszFileName, [[maybe_unused]] AM_MEDIA_TYPE* const pmt){
 	CheckPointer(ppszFileName, E_POINTER);
 
-	size_t nCount = m_fn.GetLength() + 1;
-	*ppszFileName = (LPOLESTR)CoTaskMemAlloc(nCount * sizeof(WCHAR));
+	const std::size_t nCount{ static_cast<std::size_t>(m_fn.GetLength() + 1) };
+	*ppszFileName = reinterpret_cast<LPOLESTR>(const_cast<void*>(static_cast<const void*>(::CoTaskMemAlloc(nCount * sizeof(WCHAR)))));
 	CheckPointer(*ppszFileName, E_OUTOFMEMORY);
 
-	wcscpy_s(*ppszFileName, nCount, m_fn);
+	::wcscpy_s(*ppszFileName, nCount, m_fn);
 	return S_OK;
 }
 
 // IAMFilterMiscFlags
 
-ULONG CShoutcastSource::GetMiscFlags()
-{
+[[nodiscard]] ULONG CShoutcastSource::GetMiscFlags() {
 	return AM_FILTER_MISC_FLAGS_IS_SOURCE;
 }
 
 // IAMOpenProgress
 
-STDMETHODIMP CShoutcastSource::QueryProgress(LONGLONG* pllTotal, LONGLONG* pllCurrent)
-{
+[[nodiscard]] STDMETHODIMP CShoutcastSource::QueryProgress(LONGLONG* const pllTotal, LONGLONG* const pllCurrent){
 	if (m_iPins == 1) {
 		if (pllTotal) {
 			*pllTotal = 100;
@@ -184,15 +182,13 @@ STDMETHODIMP CShoutcastSource::QueryProgress(LONGLONG* pllTotal, LONGLONG* pllCu
 	return E_UNEXPECTED;
 }
 
-STDMETHODIMP CShoutcastSource::AbortOperation()
-{
+[[nodiscard]] STDMETHODIMP CShoutcastSource::AbortOperation() {
 	return E_NOTIMPL;
 }
 
 // IAMMediaContent
 
-STDMETHODIMP CShoutcastSource::get_Title(BSTR* pbstrTitle)
-{
+[[nodiscard]] STDMETHODIMP CShoutcastSource::get_Title(BSTR* const pbstrTitle){
 	CheckPointer(pbstrTitle, E_POINTER);
 
 	if (m_iPins == 1) {
@@ -203,8 +199,7 @@ STDMETHODIMP CShoutcastSource::get_Title(BSTR* pbstrTitle)
 	return E_UNEXPECTED;
 }
 
-STDMETHODIMP CShoutcastSource::get_Description(BSTR* pbstrDescription)
-{
+[[nodiscard]] STDMETHODIMP CShoutcastSource::get_Description(BSTR* const pbstrDescription){
 	CheckPointer(pbstrDescription, E_POINTER);
 
 	if (m_iPins == 1) {
@@ -215,8 +210,7 @@ STDMETHODIMP CShoutcastSource::get_Description(BSTR* pbstrDescription)
 	return E_UNEXPECTED;
 }
 
-STDMETHODIMP CShoutcastSource::get_BaseURL(BSTR* pbstrBaseURL)
-{
+[[nodiscard]] STDMETHODIMP CShoutcastSource::get_BaseURL(BSTR* const pbstrBaseURL){
 	CheckPointer(pbstrBaseURL, E_POINTER);
 
 	if (m_iPins == 1) {
@@ -227,11 +221,10 @@ STDMETHODIMP CShoutcastSource::get_BaseURL(BSTR* pbstrBaseURL)
 	return E_UNEXPECTED;
 }
 
-STDMETHODIMP CShoutcastSource::QueryFilterInfo(FILTER_INFO* pInfo)
-{
+[[nodiscard]] STDMETHODIMP CShoutcastSource::QueryFilterInfo(FILTER_INFO* const pInfo){
 	CheckPointer(pInfo, E_POINTER);
 	ValidateReadWritePtr(pInfo, sizeof(FILTER_INFO));
-	wcscpy_s(pInfo->achName, ShoutcastSourceName);
+	::wcscpy_s(pInfo->achName, ShoutcastSourceName);
 	pInfo->pGraph = m_pGraph;
 	if (m_pGraph) {
 		m_pGraph->AddRef();
@@ -240,9 +233,8 @@ STDMETHODIMP CShoutcastSource::QueryFilterInfo(FILTER_INFO* pInfo)
 	return S_OK;
 }
 
-STDMETHODIMP CShoutcastSource::Flt_SetInt(LPCSTR field, int value)
-{
-	if (strcmp(field, "codePage") == 0) {
+[[nodiscard]] STDMETHODIMP CShoutcastSource::Flt_SetInt(const LPCSTR field, const int value) {
+	if (std::strcmp(field, "codePage") == 0) {
 		CAutoLock cAutoLock(pStateLock());
 		m_codePage = value;
 	}
@@ -252,19 +244,19 @@ STDMETHODIMP CShoutcastSource::Flt_SetInt(LPCSTR field, int value)
 
 // CShoutcastStream
 
-CShoutcastStream::CShoutcastStream(const WCHAR* wfn, CShoutcastSource* pParent, const UINT codePage, HRESULT* phr)
-	: CSourceStream(L"ShoutcastStream", phr, pParent, L"Output")
+CShoutcastStream::CShoutcastStream(const WCHAR* const wfn, CShoutcastSource* const pParent, const UINT codePage, HRESULT* const phr)
+	: CSourceStream{L"ShoutcastStream", phr, pParent, L"Output"}
 {
 	ASSERT(phr);
 
 	*phr = S_OK;
 
-	CStringW fn(wfn);
+	CStringW fn{wfn};
 	if (fn.Find(L"://") < 0) {
 		fn = L"http://" + fn;
 	}
 
-	int redirectTry = 0;
+	int redirectTry{ 0 };
 redirect:
 
 	if (!m_urlParser.Parse(fn.GetString())) {
@@ -282,15 +274,15 @@ redirect:
 
 	CStringW redirectUrl;
 	if (!m_socket.Connect(m_urlParser, redirectUrl)) {
-		int nError = GetLastError();
+		const int nError{ static_cast<int>(::GetLastError()) };
 		if (nError == WSAEINTR) {
 			DLog(L"CShoutcastStream(): failed connect for TimeOut!");
 		}
 
 		m_socket.Close();
 
-		if (!redirectUrl.IsEmpty() && redirectTry < 5) {
-			redirectTry++;
+		if (!redirectUrl.IsEmpty() && (redirectTry < 5)) {
+			++redirectTry;
 			if (redirectUrl[1] == '/') {
 				fn += redirectUrl;
 			}
@@ -318,14 +310,12 @@ CShoutcastStream::~CShoutcastStream()
 	m_socket.Close();
 }
 
-void CShoutcastStream::EmptyBuffer()
-{
+void CShoutcastStream::EmptyBuffer() {
 	CAutoLock cAutoLock(&m_queue);
 	m_queue.clear();
 }
 
-LONGLONG CShoutcastStream::GetBufferFullness()
-{
+[[nodiscard]] LONGLONG CShoutcastStream::GetBufferFullness() {
 	CAutoLock cAutoLock(&m_queue);
 	if (!m_bBuffering) {
 		return 100;
@@ -333,12 +323,11 @@ LONGLONG CShoutcastStream::GetBufferFullness()
 	if (m_queue.empty()) {
 		return 0;
 	}
-	LONGLONG ret = 100i64*(m_queue.GetDuration()) / AVGBUFFERLENGTH;
+	const LONGLONG ret{ static_cast<LONGLONG>(100i64*(m_queue.GetDuration()) / AVGBUFFERLENGTH) };
 	return std::min(ret, 100LL);
 }
 
-CStringW CShoutcastStream::GetTitle()
-{
+[[nodiscard]] CStringW CShoutcastStream::GetTitle() {
 	CAutoLock cAutoLock(&m_queue);
 	if (m_StreamTitle.GetLength()) {
 		return m_StreamTitle;
@@ -346,24 +335,21 @@ CStringW CShoutcastStream::GetTitle()
 	return m_StationName;
 }
 
-CStringW CShoutcastStream::GetDescription()
-{
+[[nodiscard]] CStringW CShoutcastStream::GetDescription() {
 	CAutoLock cAutoLock(&m_queue);
 	return m_Description;
 }
 
-CStringW CShoutcastStream::GetBaseURL()
-{
+[[nodiscard]] CStringW CShoutcastStream::GetBaseURL() {
 	CAutoLock cAutoLock(&m_queue);
 	return m_StationUrl;
 }
 
-HRESULT CShoutcastStream::DecideBufferSize(IMemAllocator* pAlloc, ALLOCATOR_PROPERTIES* pProperties)
-{
+[[nodiscard]] HRESULT CShoutcastStream::DecideBufferSize(IMemAllocator* const pAlloc, ALLOCATOR_PROPERTIES* const pProperties){
 	ASSERT(pAlloc);
 	ASSERT(pProperties);
 
-	HRESULT hr = S_OK;
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 	pProperties->cBuffers = BUFFERS;
 	pProperties->cbBuffer = MAXFRAMESIZE;
@@ -381,12 +367,11 @@ HRESULT CShoutcastStream::DecideBufferSize(IMemAllocator* pAlloc, ALLOCATOR_PROP
 	return hr;
 }
 
-HRESULT CShoutcastStream::FillBuffer(IMediaSample* pSample)
-{
+[[nodiscard]] HRESULT CShoutcastStream::FillBuffer(IMediaSample* const pSample){
 	HRESULT hr;
 
-	BYTE* pData = nullptr;
-	if (FAILED(hr = pSample->GetPointer(&pData)) || !pData) {
+	BYTE* pData{ nullptr };
+	if ((FAILED(hr = pSample->GetPointer(&pData))) || !pData) {
 		return S_FALSE;
 	}
 
@@ -407,7 +392,7 @@ HRESULT CShoutcastStream::FillBuffer(IMediaSample* pSample)
 				return S_FALSE;
 			}
 
-			Sleep(50);
+			::Sleep(50);
 
 			CAutoLock cAutoLock(&m_queue);
 			if (m_queue.GetDuration() > AVGBUFFERLENGTH) {
@@ -430,10 +415,10 @@ HRESULT CShoutcastStream::FillBuffer(IMediaSample* pSample)
 		CAutoLock cAutoLock(&m_queue);
 		ASSERT(!m_queue.empty());
 		if (!m_queue.empty()) {
-			std::unique_ptr<CShoutCastPacket> p = std::move(m_queue.front());
+			std::unique_ptr<CShoutCastPacket> p{ std::move(m_queue.front()) };
 			m_queue.pop_front();
-			long len = std::min(pSample->GetSize(), (long)p->size);
-			memcpy(pData, p->data.get(), len);
+			const long len{ static_cast<long>(std::min(pSample->GetSize(), static_cast<long>(p->size))) };
+			std::memcpy(pData, p->data.get(), len);
 			pSample->SetActualDataLength(len);
 			pSample->SetTime(&p->rtStart, &p->rtStop);
 			m_StreamTitle = p->title;
@@ -445,8 +430,7 @@ HRESULT CShoutcastStream::FillBuffer(IMediaSample* pSample)
 	return S_OK;
 }
 
-HRESULT CShoutcastStream::GetMediaType(int iPosition, CMediaType* pmt)
-{
+[[nodiscard]] HRESULT CShoutcastStream::GetMediaType(const int iPosition, CMediaType* const pmt) {
 	CAutoLock cAutoLock(m_pFilter->pStateLock());
 
 	if (iPosition < 0) {
@@ -461,10 +445,10 @@ HRESULT CShoutcastStream::GetMediaType(int iPosition, CMediaType* pmt)
 		pmt->SetSubtype(&MEDIASUBTYPE_MP3);
 		pmt->SetFormatType(&FORMAT_WaveFormatEx);
 
-		WAVEFORMATEX* wfe		= (WAVEFORMATEX*)pmt->AllocFormatBuffer(sizeof(WAVEFORMATEX));
-		memset(wfe, 0, sizeof(WAVEFORMATEX));
-		wfe->wFormatTag			= (WORD)MEDIASUBTYPE_MP3.Data1;
-		wfe->nChannels			= (WORD)m_socket.m_channels;
+		WAVEFORMATEX* const wfe{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(pmt->AllocFormatBuffer(sizeof(WAVEFORMATEX))))) };
+		std::memset(wfe, 0, sizeof(WAVEFORMATEX));
+		wfe->wFormatTag			= static_cast<WORD>(MEDIASUBTYPE_MP3.Data1);
+		wfe->nChannels			= static_cast<WORD>(m_socket.m_channels);
 		wfe->nSamplesPerSec		= m_socket.m_samplerate;
 		wfe->nAvgBytesPerSec	= m_socket.m_bitrate / 8;
 		wfe->nBlockAlign		= 1;
@@ -474,16 +458,16 @@ HRESULT CShoutcastStream::GetMediaType(int iPosition, CMediaType* pmt)
 		pmt->SetSubtype(&MEDIASUBTYPE_RAW_AAC1);
 		pmt->SetFormatType(&FORMAT_WaveFormatEx);
 
-		WAVEFORMATEX* wfe		= (WAVEFORMATEX*)DNew BYTE[sizeof(WAVEFORMATEX) + 5];
-		memset(wfe, 0, sizeof(WAVEFORMATEX) + 5);
+		WAVEFORMATEX* const wfe{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(DNew BYTE[sizeof(WAVEFORMATEX) + 5]))) };
+		std::memset(wfe, 0, sizeof(WAVEFORMATEX) + 5);
 		wfe->wFormatTag			= WAVE_FORMAT_RAW_AAC1;
-		wfe->nChannels			= (WORD)m_socket.m_channels;
+		wfe->nChannels			= static_cast<WORD>(m_socket.m_channels);
 		wfe->nSamplesPerSec		= m_socket.m_samplerate;
 		wfe->nBlockAlign		= m_socket.m_framesize;
 		wfe->nAvgBytesPerSec	= m_socket.m_bitrate / 8;
-		wfe->cbSize				= MakeAACInitData((BYTE*)(wfe + 1), m_socket.m_aacprofile, wfe->nSamplesPerSec, wfe->nChannels);
+		wfe->cbSize				= MakeAACInitData(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>((wfe + 1)))), m_socket.m_aacprofile, wfe->nSamplesPerSec, wfe->nChannels);
 
-		pmt->SetFormat((BYTE*)wfe, sizeof(WAVEFORMATEX) + wfe->cbSize);
+		pmt->SetFormat(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(wfe))), sizeof(WAVEFORMATEX) + wfe->cbSize);
 
 		delete [] wfe;
 	} else {
@@ -493,35 +477,32 @@ HRESULT CShoutcastStream::GetMediaType(int iPosition, CMediaType* pmt)
 	return S_OK;
 }
 
-HRESULT CShoutcastStream::CheckMediaType(const CMediaType* pmt)
-{
-	if (pmt->majortype == MEDIATYPE_Audio
-			&& ((pmt->subtype == MEDIASUBTYPE_MP3 && m_socket.m_format == AUDIO_MPEG) ||
-				(pmt->subtype == MEDIASUBTYPE_RAW_AAC1 && m_socket.m_format == AUDIO_AAC))
-			&& pmt->formattype == FORMAT_WaveFormatEx) {
+[[nodiscard]] HRESULT CShoutcastStream::CheckMediaType(const CMediaType* const pmt) {
+	if ((pmt->majortype == MEDIATYPE_Audio)
+			&& (((pmt->subtype == MEDIASUBTYPE_MP3) && (m_socket.m_format == AUDIO_MPEG)) ||
+				((pmt->subtype == MEDIASUBTYPE_RAW_AAC1) && (m_socket.m_format == AUDIO_AAC)))
+			&& (pmt->formattype == FORMAT_WaveFormatEx)) {
 		return S_OK;
 	}
 
 	return E_INVALIDARG;
 }
 
-static UINT SocketThreadProc(LPVOID pParam)
-{
+[[nodiscard]] static UINT SocketThreadProc(const LPVOID pParam) {
 	return (static_cast<CShoutcastStream*>(pParam))->SocketThreadProc();
 }
 
-UINT CShoutcastStream::SocketThreadProc()
-{
+[[nodiscard]] UINT CShoutcastStream::SocketThreadProc() {
 	m_bExitThread = false;
 
-	SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
+	::SetThreadPriority(::GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
 
 	AfxSocketInit();
 
 	CShoutcastSocket soc;
 
-	const int nSize = std::max((int)m_socket.m_metaint, MAXFRAMESIZE);
-	std::unique_ptr<BYTE[]> pData(new(std::nothrow) BYTE[nSize]);
+	const int nSize{ static_cast<int>(std::max(static_cast<int>(m_socket.m_metaint), MAXFRAMESIZE)) };
+	const std::unique_ptr<BYTE[]> pData{new(std::nothrow) BYTE[nSize]};
 
 	if (!pData || !soc.Create()) {
 		return 1;
@@ -543,20 +524,20 @@ UINT CShoutcastStream::SocketThreadProc()
 	m_StationUrl  = soc.m_url;
 	m_Description = soc.m_description;
 
-	int64_t total_samples = 0;
+	std::int64_t total_samples{ 0 };
 	CSimpleBuffer<BYTE> buffer;
-	size_t bufdatalen = 0;
+	std::size_t bufdatalen{ 0U };
 
 	while (!m_bExitThread) {
 		{
-			if (m_queue.GetDuration() > MAXBUFFERLENGTH || m_queue.size() >= 500) {
+			if ((m_queue.GetDuration() > MAXBUFFERLENGTH) || (m_queue.size() >= 500U)) {
 				// Buffer is full
-				Sleep(100);
+				::Sleep(100);
 				continue;
 			}
 		}
 
-		int len = soc.Receive(pData.get(), nSize);
+		int len{ static_cast<int>(soc.Receive(pData.get(), nSize)) };
 		if (len == 0) {
 			break;
 		}
@@ -573,21 +554,21 @@ UINT CShoutcastStream::SocketThreadProc()
 			}
 		}
 
-		if (m_socket.m_format != AUDIO_MPEG && m_socket.m_format != AUDIO_AAC) {
+		if ((m_socket.m_format != AUDIO_MPEG) && (m_socket.m_format != AUDIO_AAC)) {
 			continue; // Hmm.
 		}
 
 		buffer.ExtendSizeNoDiscard(bufdatalen + len);
-		memcpy(buffer.Data() + bufdatalen, pData.get(), (size_t)len);
+		std::memcpy(buffer.Data() + bufdatalen, pData.get(), static_cast<std::size_t>(len));
 		bufdatalen += len;
 
-		BYTE* pos = buffer.Data();
-		const BYTE* end = pos + bufdatalen;
+		BYTE* pos{ buffer.Data() };
+		const BYTE* const end{ pos + bufdatalen };
 
 		if (m_socket.m_format == AUDIO_MPEG) {
 			for(;;) {
-				while (pos + 2 <= end && ((GETU16(pos) & MPA_SYNCWORD) != MPA_SYNCWORD)) {
-					pos++;
+				while ((pos + 2 <= end) && ((GETU16(pos) & MPA_SYNCWORD) != MPA_SYNCWORD)) {
+					++pos;
 				}
 
 				if (pos + MPA_HEADER_SIZE > end) {
@@ -595,9 +576,9 @@ UINT CShoutcastStream::SocketThreadProc()
 				}
 
 				audioframe_t aframe;
-				int size = ParseMPAHeader(pos, &aframe);
+				const int size{ static_cast<int>(ParseMPAHeader(pos, &aframe)) };
 				if (size == 0) {
-					pos++;
+					++pos;
 					continue;
 				}
 				if (pos + size > end) {
@@ -606,14 +587,14 @@ UINT CShoutcastStream::SocketThreadProc()
 
 				if (pos + size + MPA_HEADER_SIZE <= end) {
 					// additional check of the next packet
-					int size2 = ParseMPAHeader(pos + size);
+					const int size2{ static_cast<int>(ParseMPAHeader(pos + size)) };
 					if (size2 == 0) {
-						pos++;
+						++pos;
 						continue;
 					}
 				}
 
-				std::unique_ptr<CShoutCastPacket> p2(DNew CShoutCastPacket(pos, size));
+				std::unique_ptr<CShoutCastPacket> p2{DNew CShoutCastPacket(pos, size)};
 
 				p2->rtStart = 10000000i64 * total_samples / aframe.samplerate;
 				total_samples += aframe.samples;
@@ -631,8 +612,8 @@ UINT CShoutcastStream::SocketThreadProc()
 		}
 		else if (m_socket.m_format == AUDIO_AAC) {
 			for(;;) {
-				while (pos + 2 <= end && ((GETU16(pos) & AAC_ADTS_SYNCWORD) != AAC_ADTS_SYNCWORD)) {
-					pos++;
+				while ((pos + 2 <= end) && ((GETU16(pos) & AAC_ADTS_SYNCWORD) != AAC_ADTS_SYNCWORD)) {
+					++pos;
 				}
 
 				if (pos + ADTS_HEADER_SIZE > end) {
@@ -640,9 +621,9 @@ UINT CShoutcastStream::SocketThreadProc()
 				}
 
 				audioframe_t aframe;
-				int size = ParseADTSAACHeader(pos, &aframe);
+				const int size{ static_cast<int>(ParseADTSAACHeader(pos, &aframe)) };
 				if (size == 0) {
-					pos++;
+					++pos;
 					continue;
 				}
 				if (pos + size > end) {
@@ -651,14 +632,14 @@ UINT CShoutcastStream::SocketThreadProc()
 
 				if (pos + size + ADTS_HEADER_SIZE <= end) {
 					// additional check of the next packet
-					int size2 = ParseADTSAACHeader(pos + size);
+					const int size2{ static_cast<int>(ParseADTSAACHeader(pos + size)) };
 					if (size2 == 0) {
-						pos++;
+						++pos;
 						continue;
 					}
 				}
 
-				std::unique_ptr<CShoutCastPacket> p2(DNew CShoutCastPacket(pos + aframe.param1, size - aframe.param1));
+				std::unique_ptr<CShoutCastPacket> p2{DNew CShoutCastPacket(pos + aframe.param1, size - aframe.param1)};
 
 				p2->rtStart = 10000000i64 * total_samples / aframe.samplerate;
 				total_samples += aframe.samples;
@@ -677,7 +658,7 @@ UINT CShoutcastStream::SocketThreadProc()
 
 		if (pos > buffer.Data()) {
 			bufdatalen = end - pos;
-			memmove(buffer.Data(), pos, bufdatalen);
+			std::memmove(buffer.Data(), pos, bufdatalen);
 		}
 	}
 
@@ -689,46 +670,42 @@ UINT CShoutcastStream::SocketThreadProc()
 	return 0;
 }
 
-HRESULT CShoutcastStream::OnThreadCreate()
-{
+[[nodiscard]] HRESULT CShoutcastStream::OnThreadCreate() {
 	EmptyBuffer();
 
 	m_bExitThread = true;
 	m_hSocketThread = AfxBeginThread(::SocketThreadProc, this)->m_hThread;
 
 	while (m_bExitThread) {
-		Sleep(10);
+		::Sleep(10);
 	}
 
 	return S_OK;
 }
 
-HRESULT CShoutcastStream::OnThreadDestroy()
-{
+[[nodiscard]] HRESULT CShoutcastStream::OnThreadDestroy() {
 	EmptyBuffer();
 
 	m_bExitThread = true;
 	m_socket.CancelBlockingCall();
-	WaitForSingleObject(m_hSocketThread, INFINITE);
+	::WaitForSingleObject(m_hSocketThread, INFINITE);
 
 	return S_OK;
 }
 
-HRESULT CShoutcastStream::Inactive()
-{
+[[nodiscard]] HRESULT CShoutcastStream::Inactive() {
 	m_bExitThread = true;
 	return __super::Inactive();
 }
 
-HRESULT CShoutcastStream::SetName(LPCWSTR pName)
-{
+[[nodiscard]] HRESULT CShoutcastStream::SetName(const LPCWSTR pName) {
 	CheckPointer(pName, E_POINTER);
 
 	delete[] m_pName;
 
-	const size_t len = wcslen(pName) + 1;
+	const std::size_t len{ static_cast<std::size_t>(std::wcslen(pName) + 1) };
 	m_pName = DNew WCHAR[len];
-	wcscpy_s(m_pName, len, pName);
+	::wcscpy_s(m_pName, len, pName);
 
 	return S_OK;
 }
@@ -740,17 +717,18 @@ void CShoutcastStream::CShoutcastSocket::SetCodePage(const UINT codePage)
 	m_codepage = codePage;
 }
 
-int CShoutcastStream::CShoutcastSocket::Receive(void* lpBuf, int nBufLen, int nFlags)
+int CShoutcastStream::CShoutcastSocket::Receive(void* const lpBuf, const int nBufLen, const int nFlags)
 {
+	int bufLen{ nBufLen };
 	if (nFlags & MSG_PEEK) {
-		return __super::Receive(lpBuf, nBufLen, nFlags);
+		return __super::Receive(lpBuf, bufLen, nFlags);
 	}
 
-	if (m_metaint > 0 && m_nBytesRead + nBufLen > m_metaint) {
-		nBufLen = m_metaint - m_nBytesRead;
+	if ((m_metaint > 0) && (m_nBytesRead + bufLen > m_metaint)) {
+		bufLen = m_metaint - m_nBytesRead;
 	}
 
-	int len = __super::Receive(lpBuf, nBufLen, nFlags);
+	int len{ static_cast<int>(__super::Receive(lpBuf, bufLen, nFlags)) };
 	if (len <= 0) {
 		return len;
 	}
@@ -758,19 +736,20 @@ int CShoutcastStream::CShoutcastSocket::Receive(void* lpBuf, int nBufLen, int nF
 	if ((m_nBytesRead += len) == m_metaint) {
 		m_nBytesRead = 0;
 
-		static BYTE buff[255*16], b = 0;
-		memset(buff, 0, sizeof(buff));
-		if (1 == __super::Receive(&b, 1) && b && b*16 == __super::Receive(buff, b*16)) {
-			int len = decode_html_entities_utf8((char*)buff, nullptr);
+		static std::array<BYTE, 255U * 16U> buff{};
+		BYTE b{ 0U };
+		buff.fill(0);
+		if ((1 == __super::Receive(&b, 1)) && b && (b*16 == __super::Receive(buff.data(), b*16))) {
+			[[maybe_unused]] const int len{ static_cast<int>(decode_html_entities_utf8(reinterpret_cast<char*>(const_cast<void*>(static_cast<const void*>(buff.data()))), nullptr)) };
 
-			const CStringW str = UTF8orLocalToWStr((LPCSTR)buff, m_codepage);
+			const CStringW str{ UTF8orLocalToWStr(reinterpret_cast<LPCSTR>(const_cast<void*>(static_cast<const void*>(buff.data()))), m_codepage) };
 
 			DLog(L"CShoutcastStream(): Metainfo: %s", str);
 
-			int i = str.Find(L"StreamTitle='");
+			int i{ static_cast<int>(str.Find(L"StreamTitle='")) };
 			if (i >= 0) {
 				i += 13;
-				int j = str.Find(L"';", i);
+				int j{ static_cast<int>(str.Find(L"';", i)) };
 				if (!j) {
 					j = str.ReverseFind('\'');
 				}
@@ -778,24 +757,14 @@ int CShoutcastStream::CShoutcastSocket::Receive(void* lpBuf, int nBufLen, int nF
 					m_title = str.Mid(i, j - i);
 
 					// special code for 101.ru - it's use json format in MetaInfo
-					if (!m_title.IsEmpty() && m_title.GetAt(0) == L'{') {
-						CStringW tmp(m_title);
-						const auto pos = tmp.ReverseFind(L'}');
+					if (!m_title.IsEmpty() && (m_title.GetAt(0) == L'{')) {
+						CStringW tmp{m_title};
+						const auto pos{ tmp.ReverseFind(L'}') };
 						if (pos > 0) {
 							tmp.Delete(pos + 1, tmp.GetLength() - pos);
 
-							rapidjson::GenericDocument<rapidjson::UTF16<>> d;
-							if (!d.Parse(tmp.GetString()).HasParseError()) {
-								if (d.HasMember(L"t") && d[L"t"].IsString()) {
-									m_title = d[L"t"].GetString();
-								}
-								else if (d.HasMember(L"title") && d[L"title"].IsString()) {
-									m_title = d[L"title"].GetString();
-								}
-								else if (d.HasMember(L"status")) {
-									m_title.Empty();
-								}
-							}
+							ApplyIcyJsonTitle(tmp);
+							m_title = tmp;
 						}
 					}
 				}
@@ -818,24 +787,24 @@ int CShoutcastStream::CShoutcastSocket::Receive(void* lpBuf, int nBufLen, int nF
 			*/
 		}
 	} else if (m_metaint > 0) {
-		char* p = (char*)lpBuf;
-		char* p0 = p;
-		char* pend = p + len - 13;
-		for (; p < pend; p++) {
-			if (strncmp(p, "StreamTitle='", 13)) {
+		char* p{ reinterpret_cast<char*>(const_cast<void*>(static_cast<const void*>(lpBuf))) };
+		char* const p0{ p };
+		char* const pend{ p + len - 13 };
+		for (; p < pend; ++p) {
+			if (std::strncmp(p, "StreamTitle='", 13)) {
 				continue;
 			}
 
 			DLog(L"CShoutcastStream(): !!!!!!!!!StreamTitle found inside mp3 data!!!!!!!!! offset=%Id", p - p0);
 			DLog(L"resyncing...");
 			while (p-- > p0) {
-				if ((BYTE)*p >= 0x20) {
+				if (static_cast<BYTE>(*p) >= 0x20) {
 					continue;
 				}
 
 				DLog(L"CShoutcastStream(): found possible length byte: %d, skipping %d bytes", *p, 1 + *p*16);
 				p += 1 + *p*16;
-				len = (int)(p0 + len - p);
+				len = static_cast<int>((p0 + len - p));
 				DLog(L"CShoutcastStream(): returning the remaining bytes in the packet: %d", len);
 				if (len <= 0) {
 					DLog(L"CShoutcastStream(): nothing to return, reading a bit more in");
@@ -843,14 +812,14 @@ int CShoutcastStream::CShoutcastSocket::Receive(void* lpBuf, int nBufLen, int nF
 						__super::Receive(lpBuf, -len, nFlags);
 					}
 
-					int len = __super::Receive(lpBuf, nBufLen, nFlags);
+					const int len{ static_cast<int>(__super::Receive(lpBuf, nBufLen, nFlags)) };
 					if (len <= 0) {
 						return len;
 					}
 				}
 
 				m_nBytesRead = len;
-				memcpy(lpBuf, p, len);
+				std::memcpy(lpBuf, p, len);
 
 				break;
 			}
@@ -873,17 +842,17 @@ bool CShoutcastStream::CShoutcastSocket::Connect(const CUrlParser& urlParser, CS
 		return false;
 	}
 
-	bool fOK = false;
-	bool fTryAgain = false;
-	int metaint = 0;
-	int ContentLength = 0;
+	bool fOK{ false };
+	bool fTryAgain{ false };
+	int metaint{ 0 };
+	int ContentLength{ 0 };
 
 	do {
 		m_nBytesRead = 0;
 		m_metaint = metaint = 0;
 		m_bitrate = 0;
 
-		CStringA hdr = GetHeader();
+		const CStringA hdr{ GetHeader() };
 		DLog(L"CShoutcastSocket::Connect() - HTTP hdr:\n%hs", hdr);
 
 		std::list<CStringA> sl;
@@ -891,14 +860,14 @@ bool CShoutcastStream::CShoutcastSocket::Connect(const CUrlParser& urlParser, CS
 		for (auto& hdrline : sl) {
 
 			CStringA param, value;
-			int k = hdrline.Find(':');
-			if (k > 0 && k + 1 < hdrline.GetLength()) {
+			const int k{ static_cast<int>(hdrline.Find(':')) };
+			if ((k > 0) && (k + 1 < hdrline.GetLength())) {
 				param = hdrline.Left(k).Trim().MakeLower();
 				value = hdrline.Mid(k + 1).Trim();
 			}
 
 			hdrline.MakeLower();
-			if (hdrline.Find("200 ok") > 0 && (hdrline.Find("icy") == 0 || hdrline.Find("http/") == 0)) {
+			if ((hdrline.Find("200 ok") > 0) && ((hdrline.Find("icy") == 0) || (hdrline.Find("http/") == 0))) {
 				fOK = true;
 			}
 			else if (param == "content-type") {
@@ -907,7 +876,7 @@ bool CShoutcastStream::CShoutcastSocket::Connect(const CUrlParser& urlParser, CS
 					m_format = AUDIO_MPEG;
 					DLog(L"CShoutcastSocket::Connect() - detected MPEG Audio format");
 				}
-				else if (value == "audio/aac" || value == "audio/aacp") {
+				else if ((value == "audio/aac") || (value == "audio/aacp")) {
 					m_format = AUDIO_AAC;
 					DLog(L"CShoutcastSocket::Connect() - detected AAC Audio format");
 				}
@@ -929,22 +898,22 @@ bool CShoutcastStream::CShoutcastSocket::Connect(const CUrlParser& urlParser, CS
 				}
 			}
 			else if (param == "content-length") {
-				ContentLength = atoi(value);
+				ContentLength = std::atoi(value);
 			}
 			else if (param == "location") {
 				redirectUrl = value;
 			}
 			else if (param == "content-disposition") {
-				int pos = value.Find("filename=");
+				const int pos{ static_cast<int>(value.Find("filename=")) };
 				if (pos >= 0) {
 					redirectUrl = L"/" + CStringW(value.Mid(pos + 9).Trim());
 				}
 			}
 			else if (param == "icy-br") {
-				m_bitrate = atoi(value) * 1000;
+				m_bitrate = std::atoi(value) * 1000;
 			}
 			else if (param == "icy-metaint") {
-				metaint = atoi(value);
+				metaint = std::atoi(value);
 			}
 			else if (param == "icy-name") {
 				m_title = UTF8orLocalToWStr(value, m_codepage);
@@ -957,7 +926,7 @@ bool CShoutcastStream::CShoutcastSocket::Connect(const CUrlParser& urlParser, CS
 			}
 		}
 
-		if (!fOK && GetLastError() == WSAECONNRESET && !fTryAgain) {
+		if (!fOK && (::GetLastError() == WSAECONNRESET) && !fTryAgain) {
 			SendRequest();
 			fTryAgain = true;
 		} else {
@@ -965,39 +934,39 @@ bool CShoutcastStream::CShoutcastSocket::Connect(const CUrlParser& urlParser, CS
 		}
 	} while (fTryAgain);
 
-	if (!fOK || (m_bitrate == 0 && metaint == 0 && m_title.IsEmpty())) {
-		if (ContentLength && m_format >= AUDIO_PLS) {
-			char* buf = DNew char[ContentLength + 1];
+	if (!fOK || ((m_bitrate == 0) && (metaint == 0) && m_title.IsEmpty())) {
+		if (ContentLength && (m_format >= AUDIO_PLS)) {
+			char* buf{ DNew char[ContentLength + 1] };
 
-			if (ContentLength == Receive((void*)buf, ContentLength)) {
+			if (ContentLength == Receive(reinterpret_cast<void*>(const_cast<void*>(static_cast<const void*>(buf))), ContentLength)) {
 				buf[ContentLength] = 0;
 
 				if (m_format == AUDIO_PLS) {
-					const char* reg_esp = "File\\d[ \\t]*=[ \\t]*\"*(http\\://[^\\n\"]+)";
+					const char* const reg_esp{ "File\\d[ \\t]*=[ \\t]*\"*(http\\://[^\\n\"]+)" };
 					std::regex rgx(reg_esp/*, std::regex_constants::icase*/);
 					std::cmatch match;
 
-					if (std::regex_search(buf, match, rgx) && match.size() == 2) {
+					if (std::regex_search(buf, match, rgx) && (match.size() == 2U)) {
 						redirectUrl = CStringW(match[1].first, match[1].length());
 						redirectUrl.Trim();
 					}
 				}
 				else if (m_format == AUDIO_M3U) {
-					const char* reg_esp = "(^|\\n)(http\\://[^\\n]+)";
+					const char* const reg_esp{ "(^|\\n)(http\\://[^\\n]+)" };
 					std::regex rgx(reg_esp);
 					std::cmatch match;
 
-					if (std::regex_search(buf, match, rgx) && match.size() == 3) {
+					if (std::regex_search(buf, match, rgx) && (match.size() == 3U)) {
 						redirectUrl = CStringW(match[2].first, match[2].length());
 						redirectUrl.Trim();
 					}
 				}
 				else if (m_format == AUDIO_XSPF) {
-					const char* reg_esp = "<location>(http\\://[^<]+)</location>";
+					const char* const reg_esp{ "<location>(http\\://[^<]+)</location>" };
 					std::regex rgx(reg_esp);
 					std::cmatch match;
 
-					if (std::regex_search(buf, match, rgx) && match.size() == 2) {
+					if (std::regex_search(buf, match, rgx) && (match.size() == 2U)) {
 						redirectUrl = CStringW(match[1].first, match[1].length());
 						redirectUrl.Trim();
 					}
@@ -1020,21 +989,21 @@ bool CShoutcastStream::CShoutcastSocket::FindSync()
 {
 	m_nBytesRead = 0;
 
-	if (m_format == AUDIO_NONE || m_format >= AUDIO_PLS) {
+	if ((m_format == AUDIO_NONE) || (m_format >= AUDIO_PLS)) {
 		return false; // not supported
 	}
 
-	m_samplerate = (DWORD)-1;
-	m_channels = (DWORD)-1;
+	m_samplerate = static_cast<DWORD>(-1);
+	m_channels = static_cast<DWORD>(-1);
 
-	BYTE buff[10];
+	std::array<BYTE, 10U> buff{};
 	BYTE b;
 
 	if (m_format == AUDIO_MPEG) {
-		for (int i = MAXFRAMESIZE; i > 0; i--, Receive(&b, 1)) {
-			if (4 == Receive(buff, 4, MSG_PEEK) && ParseMPAHeader(buff)) {
+		for (int i{ static_cast<int>(MAXFRAMESIZE) }; i > 0; --i, Receive(&b, 1)) {
+			if ((4 == Receive(buff.data(), 4, MSG_PEEK)) && ParseMPAHeader(buff.data())) {
 				audioframe_t aframe;
-				m_framesize = ParseMPAHeader(buff, &aframe);
+				m_framesize = ParseMPAHeader(buff.data(), &aframe);
 				m_samplerate	= aframe.samplerate;
 				m_channels		= aframe.channels;
 				if (aframe.param1 > 1) {
@@ -1045,10 +1014,10 @@ bool CShoutcastStream::CShoutcastSocket::FindSync()
 			}
 		}
 	} else if (m_format == AUDIO_AAC) {
-		for (int i = MAXFRAMESIZE; i > 0; i--, Receive(&b, 1)) {
-			if (9 == Receive(buff, 9, MSG_PEEK) && ParseADTSAACHeader(buff)) {
+		for (int i{ static_cast<int>(MAXFRAMESIZE) }; i > 0; --i, Receive(&b, 1)) {
+			if ((9 == Receive(buff.data(), 9, MSG_PEEK)) && ParseADTSAACHeader(buff.data())) {
 				audioframe_t aframe;
-				m_framesize		= ParseADTSAACHeader(buff, &aframe);
+				m_framesize		= ParseADTSAACHeader(buff.data(), &aframe);
 				m_samplerate	= aframe.samplerate;
 				m_channels		= aframe.channels;
 				m_aacprofile	= aframe.param2;

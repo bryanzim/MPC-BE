@@ -20,6 +20,11 @@
 
 #pragma once
 
+#include <cstring>
+#include <cstdint>
+#include <cstddef>
+
+
 #include "pixconv_sse2_templates.h"
 
 //
@@ -27,18 +32,18 @@
 //
 
 // destination must be aligned to 32
-inline void convert_yuv420_nv12(const uint8_t* const src[4], const ptrdiff_t srcStride[4], uint8_t* dst[], int width, int height, const ptrdiff_t dstStride[])
+inline void convert_yuv420_nv12(const std::uint8_t* const src[4], const std::ptrdiff_t srcStride[4], std::uint8_t* const dst[], const int width, const int height, const std::ptrdiff_t dstStride[])
 {
-    const ptrdiff_t inLumaStride = srcStride[0];
-    const ptrdiff_t inChromaStride = srcStride[1];
+    const std::ptrdiff_t inLumaStride{ static_cast<std::ptrdiff_t>(srcStride[0]) };
+    const std::ptrdiff_t inChromaStride{ static_cast<std::ptrdiff_t>(srcStride[1]) };
 
-    const ptrdiff_t outLumaStride = dstStride[0];
-    const ptrdiff_t outChromaStride = dstStride[1];
+    const std::ptrdiff_t outLumaStride{ static_cast<std::ptrdiff_t>(dstStride[0]) };
+    const std::ptrdiff_t outChromaStride{ static_cast<std::ptrdiff_t>(dstStride[1]) };
 
-    const ptrdiff_t chromaWidth = (width + 1) >> 1;
-    const ptrdiff_t chromaHeight = height >> 1;
+    const std::ptrdiff_t chromaWidth{ static_cast<std::ptrdiff_t>((width + 1) >> 1) };
+    const std::ptrdiff_t chromaHeight{ static_cast<std::ptrdiff_t>(height >> 1) };
 
-    ptrdiff_t line, i;
+    std::ptrdiff_t line, i;
     __m128i xmm0, xmm1, xmm2, xmm3, xmm4;
 
     _mm_sfence();
@@ -46,7 +51,7 @@ inline void convert_yuv420_nv12(const uint8_t* const src[4], const ptrdiff_t src
     // Y
     if (outLumaStride == inLumaStride)
     {
-        memcpy(dst[0], src[0], outLumaStride * height);
+        std::memcpy(dst[0], src[0], outLumaStride * height);
     }
     else
     {
@@ -59,9 +64,9 @@ inline void convert_yuv420_nv12(const uint8_t* const src[4], const ptrdiff_t src
     // U/V
     for (line = 0; line < chromaHeight; ++line)
     {
-        const uint8_t *const u = src[1] + line * inChromaStride;
-        const uint8_t *const v = src[2] + line * inChromaStride;
-        uint8_t *const d = dst[1] + line * outChromaStride;
+        const std::uint8_t *const u = src[1] + line * inChromaStride;
+        const std::uint8_t *const v = src[2] + line * inChromaStride;
+        std::uint8_t *const d = dst[1] + line * outChromaStride;
 
         for (i = 0; i < (chromaWidth - 31); i += 32)
         {

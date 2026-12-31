@@ -32,14 +32,14 @@ class CSaveImageDialog : public CSaveFileDialog
 public:
 	CSaveImageDialog(
 		const int quality, const int levelPNG, const bool bSnapShotSubtitles, const bool bSubtitlesEnabled,
-		LPCWSTR lpszDefExt, LPCWSTR lpszFileName,
-		LPCWSTR lpszFilter, CWnd* pParentWnd);
+		const LPCWSTR lpszDefExt, const LPCWSTR lpszFileName,
+		const LPCWSTR lpszFilter, CWnd* const pParentWnd);
 	~CSaveImageDialog() = default;
 
 protected:
-	virtual BOOL OnInitDialog() override;
-	virtual BOOL OnFileNameOK() override;
-	virtual void OnTypeChange() override;
+	[[nodiscard]] virtual BOOL OnInitDialog()override;
+	[[nodiscard]] virtual BOOL OnFileNameOK()override;
+	virtual void OnTypeChange()override;
 
 public:
 	int  m_JpegQuality;
@@ -57,13 +57,13 @@ public:
 	CSaveThumbnailsDialog(
 		const int rows, const int cols, const int width,
 		const int quality, const int levelPNG,
-		const bool bSnapShotSubtitles, bool bSubtitlesEnabled,
-		LPCWSTR lpszDefExt, LPCWSTR lpszFileName,
-		LPCWSTR lpszFilter, CWnd* pParentWnd);
+		const bool bSnapShotSubtitles, const bool bSubtitlesEnabled,
+		const LPCWSTR lpszDefExt, const LPCWSTR lpszFileName,
+		const LPCWSTR lpszFilter, CWnd* const pParentWnd);
 	~CSaveThumbnailsDialog() = default;
 
 protected:
-	virtual BOOL OnFileNameOK() override;
+	[[nodiscard]] virtual BOOL OnFileNameOK()override;
 
 public:
 	int m_rows;

@@ -40,6 +40,11 @@
   */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cstddef>
+
 #include <windows.h>
 #include <sddl.h>      // for ConvertSidToStringSidW
 #include <wincrypt.h>  // for CryptoAPI base64
@@ -59,36 +64,36 @@ std::unique_ptr<wchar_t[]> GetCurrentUserStringSid() {
                           &rawProcessToken)) {
     return nullptr;
   }
-  std::unique_ptr <HANDLE, std::function<void(HANDLE*)>> processToken(&rawProcessToken,
+  std::unique_ptr <HANDLE, std::function<void(HANDLE*)>> processToken{&rawProcessToken,
       [](HANDLE* handle) {
-          CloseHandle(*handle);
-      });
+          ::CloseHandle(*handle);
+      }};
 
-  DWORD userSize = 0;
+  DWORD userSize{ 0U };
   if (!(!::GetTokenInformation(rawProcessToken, TokenUser, nullptr, 0,
                                &userSize) &&
-        GetLastError() == ERROR_INSUFFICIENT_BUFFER)) {
+        (::GetLastError() == ERROR_INSUFFICIENT_BUFFER))) {
     return nullptr;
   }
 
-  auto userBytes = std::make_unique<unsigned char[]>(userSize);
+  const auto userBytes{ std::make_unique<unsigned char[]>(userSize) };
   if (!::GetTokenInformation(rawProcessToken, TokenUser, userBytes.get(),
                              userSize, &userSize)) {
     return nullptr;
   }
 
-  wchar_t* rawSid = nullptr;
+  wchar_t* rawSid{ nullptr };
   if (!::ConvertSidToStringSidW(
           reinterpret_cast<PTOKEN_USER>(userBytes.get())->User.Sid, &rawSid)) {
     return nullptr;
   }
-  std::unique_ptr<wchar_t, decltype(&LocalFree)> sid(rawSid, &LocalFree);
+  const std::unique_ptr<wchar_t, decltype(&LocalFree)> sid{rawSid, &LocalFree};
 
   // Copy instead of passing std::unique_ptr<wchar_t, LocalFreeDeleter> back to
   // the caller.
-  int sidLen = ::lstrlenW(sid.get()) + 1;
-  auto outSid = std::make_unique<wchar_t[]>(sidLen);
-  memcpy(outSid.get(), sid.get(), sidLen * sizeof(wchar_t));
+  const int sidLen{ static_cast<int>(::lstrlenW(sid.get()) + 1) };
+  auto outSid{ std::make_unique<wchar_t[]>(sidLen) };
+  std::memcpy(outSid.get(), sid.get(), sidLen * sizeof(wchar_t));
 
   return outSid;
 }
@@ -108,15 +113,16 @@ std::unique_ptr<wchar_t[]> GetCurrentUserStringSid() {
  * ends with the exe path. The changelog of SetUserFTA suggests the algorithm
  * changed in 1703, so there may be two versions: before 1703, and 1703 to now.
  */
-static std::unique_ptr<wchar_t[]> FormatUserChoiceString(const wchar_t* aExt,
-                                                   const wchar_t* aUserSid,
-                                                   const wchar_t* aProgId,
-                                                   SYSTEMTIME aTimestamp) {
-  aTimestamp.wSecond = 0;
-  aTimestamp.wMilliseconds = 0;
+static std::unique_ptr<wchar_t[]> FormatUserChoiceString(const wchar_t* const aExt,
+                                                   const wchar_t* const aUserSid,
+                                                   const wchar_t* const aProgId,
+                                                   const SYSTEMTIME aTimestamp) {
+  SYSTEMTIME timestamp{ aTimestamp };
+  timestamp.wSecond = 0;
+  timestamp.wMilliseconds = 0;
 
-  FILETIME fileTime = {0};
-  if (!::SystemTimeToFileTime(&aTimestamp, &fileTime)) {
+  FILETIME fileTime {0};
+  if (!::SystemTimeToFileTime(&timestamp, &fileTime)) {
     return nullptr;
   }
 
@@ -126,22 +132,22 @@ static std::unique_ptr<wchar_t[]> FormatUserChoiceString(const wchar_t* aExt,
   // version. There isn't any known way of deriving it, so we assume this
   // constant value. If we are wrong, we will not be able to generate correct
   // UserChoice hashes.
-  const wchar_t* userExperience =
+  const wchar_t* const userExperience {
       L"User Choice set via Windows User Experience "
-      L"{D18B6DD5-6124-4341-9318-804003BAFA0B}";
+      L"{D18B6DD5-6124-4341-9318-804003BAFA0B}"};
 
-  const wchar_t* userChoiceFmt =
+  const wchar_t* const userChoiceFmt {
       L"%s%s%s"
       L"%08lx"
       L"%08lx"
-      L"%s";
-  int userChoiceLen = _scwprintf(userChoiceFmt, aExt, aUserSid, aProgId,
+      L"%s"};
+  int userChoiceLen { _scwprintf(userChoiceFmt, aExt, aUserSid, aProgId,
                                  fileTime.dwHighDateTime,
-                                 fileTime.dwLowDateTime, userExperience);
+                                 fileTime.dwLowDateTime, userExperience)};
   userChoiceLen += 1;  // _scwprintf does not include the terminator
 
-  auto userChoice = std::make_unique<wchar_t[]>(userChoiceLen);
-  _snwprintf_s(userChoice.get(), userChoiceLen, _TRUNCATE, userChoiceFmt, aExt,
+  auto userChoice{ std::make_unique<wchar_t[]>(userChoiceLen) };
+  ::_snwprintf_s(userChoice.get(), userChoiceLen, _TRUNCATE, userChoiceFmt, aExt,
                aUserSid, aProgId, fileTime.dwHighDateTime,
                fileTime.dwLowDateTime, userExperience);
 
@@ -151,15 +157,15 @@ static std::unique_ptr<wchar_t[]> FormatUserChoiceString(const wchar_t* aExt,
 }
 
 // @return The MD5 hash of the input, nullptr on failure.
-static std::unique_ptr<DWORD[]> CNG_MD5(const unsigned char* bytes, ULONG bytesLen) {
-  constexpr ULONG MD5_BYTES = 16;
-  constexpr ULONG MD5_DWORDS = MD5_BYTES / sizeof(DWORD);
+static std::unique_ptr<DWORD[]> CNG_MD5(const unsigned char* const bytes, const ULONG bytesLen) {
+  constexpr ULONG MD5_BYTES{ 16U };
+  constexpr ULONG MD5_DWORDS{ static_cast<ULONG>(MD5_BYTES / sizeof(DWORD)) };
   std::unique_ptr<DWORD[]> hash;
 
-  BCRYPT_ALG_HANDLE hAlg = nullptr;
+  BCRYPT_ALG_HANDLE hAlg{ nullptr };
   if (NT_SUCCESS(::BCryptOpenAlgorithmProvider(&hAlg, BCRYPT_MD5_ALGORITHM,
                                                nullptr, 0))) {
-    BCRYPT_HASH_HANDLE hHash = nullptr;
+    BCRYPT_HASH_HANDLE hHash{ nullptr };
     // As of Windows 7 the hash handle will manage its own object buffer when
     // pbHashObject is nullptr and cbHashObject is 0.
     if (NT_SUCCESS(
@@ -183,15 +189,15 @@ static std::unique_ptr<DWORD[]> CNG_MD5(const unsigned char* bytes, ULONG bytesL
 }
 
 // @return The input bytes encoded as base64, nullptr on failure.
-static std::unique_ptr<wchar_t[]> CryptoAPI_Base64Encode(const unsigned char* bytes,
-                                                   DWORD bytesLen) {
-  DWORD base64Len = 0;
+static std::unique_ptr<wchar_t[]> CryptoAPI_Base64Encode(const unsigned char* const bytes,
+                                                   const DWORD bytesLen) {
+  DWORD base64Len{ 0U };
   if (!::CryptBinaryToStringW(bytes, bytesLen,
                               CRYPT_STRING_BASE64 | CRYPT_STRING_NOCRLF,
                               nullptr, &base64Len)) {
     return nullptr;
   }
-  auto base64 = std::make_unique<wchar_t[]>(base64Len);
+  auto base64{ std::make_unique<wchar_t[]>(base64Len) };
   if (!::CryptBinaryToStringW(bytes, bytesLen,
                               CRYPT_STRING_BASE64 | CRYPT_STRING_NOCRLF,
                               base64.get(), &base64Len)) {
@@ -201,7 +207,7 @@ static std::unique_ptr<wchar_t[]> CryptoAPI_Base64Encode(const unsigned char* by
   return base64;
 }
 
-static inline DWORD WordSwap(DWORD v) { return (v >> 16) | (v << 16); }
+[[nodiscard]] static constexpr DWORD WordSwap(const DWORD v) { return (v >> 16) | (v << 16); }
 
 /*
  * Generate the UserChoice Hash.
@@ -214,14 +220,14 @@ static inline DWORD WordSwap(DWORD v) { return (v >> 16) | (v << 16); }
  *
  * @return The base64-encoded hash, or nullptr on failure.
  */
-static std::unique_ptr<wchar_t[]> HashString(const wchar_t* inputString) {
-  auto inputBytes = reinterpret_cast<const unsigned char*>(inputString);
-  int inputByteCount = (::lstrlenW(inputString) + 1) * sizeof(wchar_t);
+static std::unique_ptr<wchar_t[]> HashString(const wchar_t* const inputString) {
+  auto inputBytes{ reinterpret_cast<const unsigned char*>(inputString) };
+  const int inputByteCount{ static_cast<int>((::lstrlenW(inputString) + 1) * sizeof(wchar_t)) };
 
-  constexpr size_t DWORDS_PER_BLOCK = 2;
-  constexpr size_t BLOCK_SIZE = sizeof(DWORD) * DWORDS_PER_BLOCK;
+  constexpr std::size_t DWORDS_PER_BLOCK{ 2U };
+  constexpr std::size_t BLOCK_SIZE{ static_cast<std::size_t>(sizeof(DWORD) * DWORDS_PER_BLOCK) };
   // Incomplete blocks are ignored.
-  int blockCount = inputByteCount / BLOCK_SIZE;
+  const int blockCount{ static_cast<int>(inputByteCount / BLOCK_SIZE) };
 
   if (blockCount == 0) {
     return nullptr;
@@ -229,7 +235,7 @@ static std::unique_ptr<wchar_t[]> HashString(const wchar_t* inputString) {
 
   // Compute an MD5 hash. md5[0] and md5[1] will be used as constant multipliers
   // in the scramble below.
-  auto md5 = CNG_MD5(inputBytes, inputByteCount);
+  const auto md5{ CNG_MD5(inputBytes, inputByteCount) };
   if (!md5) {
     return nullptr;
   }
@@ -238,27 +244,27 @@ static std::unique_ptr<wchar_t[]> HashString(const wchar_t* inputString) {
   // hash after every DWORD is added.
 
   // Constant multipliers for the scramble, one set for each DWORD in a block.
-  const DWORD C0s[DWORDS_PER_BLOCK][5] = {
-      {md5[0] | 1, 0xCF98B111uL, 0x87085B9FuL, 0x12CEB96DuL, 0x257E1D83uL},
-      {md5[1] | 1, 0xA27416F5uL, 0xD38396FFuL, 0x7C932B89uL, 0xBFA49F69uL}};
-  const DWORD C1s[DWORDS_PER_BLOCK][5] = {
-      {md5[0] | 1, 0xEF0569FBuL, 0x689B6B9FuL, 0x79F8A395uL, 0xC3EFEA97uL},
-      {md5[1] | 1, 0xC31713DBuL, 0xDDCD1F0FuL, 0x59C3AF2DuL, 0x35BD1EC9uL}};
+  const std::array<std::array<DWORD, 5U>, DWORDS_PER_BLOCK> C0s{{
+      {{md5[0] | 1, 0xCF98B111uL, 0x87085B9FuL, 0x12CEB96DuL, 0x257E1D83uL}},
+      {{md5[1] | 1, 0xA27416F5uL, 0xD38396FFuL, 0x7C932B89uL, 0xBFA49F69uL}}}};
+  const std::array<std::array<DWORD, 5U>, DWORDS_PER_BLOCK> C1s{{
+      {{md5[0] | 1, 0xEF0569FBuL, 0x689B6B9FuL, 0x79F8A395uL, 0xC3EFEA97uL}},
+      {{md5[1] | 1, 0xC31713DBuL, 0xDDCD1F0FuL, 0x59C3AF2DuL, 0x35BD1EC9uL}}}};
 
   // The checksums.
-  DWORD h0 = 0;
-  DWORD h1 = 0;
+  DWORD h0{ 0U };
+  DWORD h1{ 0U };
   // Accumulated total of the checksum after each DWORD.
-  DWORD h0Acc = 0;
-  DWORD h1Acc = 0;
+  DWORD h0Acc{ 0U };
+  DWORD h1Acc{ 0U };
 
-  for (int i = 0; i < blockCount; ++i) {
-    for (int j = 0; j < DWORDS_PER_BLOCK; ++j) {
-      const DWORD* C0 = C0s[j];
-      const DWORD* C1 = C1s[j];
+  for (int i{ 0 }; i < blockCount; ++i) {
+    for (int j{ 0 }; j < DWORDS_PER_BLOCK; ++j) {
+      const DWORD* const C0{ C0s[j].data() };
+      const DWORD* const C1{ C1s[j].data() };
 
       DWORD input;
-      memcpy(&input, &inputBytes[(i * DWORDS_PER_BLOCK + j) * sizeof(DWORD)],
+      std::memcpy(&input, &inputBytes[(i * DWORDS_PER_BLOCK + j) * sizeof(DWORD)],
              sizeof(DWORD));
 
       h0 += input;
@@ -279,13 +285,13 @@ static std::unique_ptr<wchar_t[]> HashString(const wchar_t* inputString) {
     }
   }
 
-  DWORD hash[2] = {h0 ^ h1, h0Acc ^ h1Acc};
+  const std::array<DWORD, 2U> hash{h0 ^ h1, h0Acc ^ h1Acc};
 
-  return CryptoAPI_Base64Encode(reinterpret_cast<const unsigned char*>(hash),
-                                sizeof(hash));
+  return CryptoAPI_Base64Encode(reinterpret_cast<const unsigned char*>(hash.data()),
+                                (sizeof(hash[0]) * hash.size()));
 }
 
-std::unique_ptr<wchar_t[]> GetAssociationKeyPath(const wchar_t* aExt) {
+std::unique_ptr<wchar_t[]> GetAssociationKeyPath(const wchar_t* const aExt) {
   const wchar_t* keyPathFmt;
   if (aExt[0] == L'.') {
     keyPathFmt =
@@ -296,20 +302,20 @@ std::unique_ptr<wchar_t[]> GetAssociationKeyPath(const wchar_t* aExt) {
         L"UrlAssociations\\%s";
   }
 
-  int keyPathLen = _scwprintf(keyPathFmt, aExt);
+  int keyPathLen{ static_cast<int>(_scwprintf(keyPathFmt, aExt)) };
   keyPathLen += 1;  // _scwprintf does not include the terminator
 
-  auto keyPath = std::make_unique<wchar_t[]>(keyPathLen);
-  _snwprintf_s(keyPath.get(), keyPathLen, _TRUNCATE, keyPathFmt, aExt);
+  auto keyPath{ std::make_unique<wchar_t[]>(keyPathLen) };
+  ::_snwprintf_s(keyPath.get(), keyPathLen, _TRUNCATE, keyPathFmt, aExt);
 
   return keyPath;
 }
 
-std::unique_ptr<wchar_t[]> GenerateUserChoiceHash(const wchar_t* aExt,
-                                            const wchar_t* aUserSid,
-                                            const wchar_t* aProgId,
-                                            SYSTEMTIME aTimestamp) {
-  auto userChoice = FormatUserChoiceString(aExt, aUserSid, aProgId, aTimestamp);
+std::unique_ptr<wchar_t[]> GenerateUserChoiceHash(const wchar_t* const aExt,
+                                            const wchar_t* const aUserSid,
+                                            const wchar_t* const aProgId,
+                                            const SYSTEMTIME aTimestamp) {
+  const auto userChoice{ FormatUserChoiceString(aExt, aUserSid, aProgId, aTimestamp) };
   if (!userChoice) {
     return nullptr;
   }
@@ -323,9 +329,9 @@ std::unique_ptr<wchar_t[]> GenerateUserChoiceHash(const wchar_t* aExt,
  * owned by someone else, then this check will fail; this is ok because we would
  * likely not want to replace that other user's key anyway.
  */
-CheckUserChoiceHashResult CheckUserChoiceHash(const wchar_t* aExt,
-                                              const wchar_t* aUserSid) {
-  auto keyPath = GetAssociationKeyPath(aExt);
+[[nodiscard]] CheckUserChoiceHashResult CheckUserChoiceHash(const wchar_t* const aExt,
+                                              const wchar_t* const aUserSid){
+  const auto keyPath{ GetAssociationKeyPath(aExt) };
   if (!keyPath) {
     return CheckUserChoiceHashResult::ERR_OTHER;
   }
@@ -335,10 +341,10 @@ CheckUserChoiceHashResult CheckUserChoiceHash(const wchar_t* aExt,
                       &rawAssocKey) != ERROR_SUCCESS) {
     return CheckUserChoiceHashResult::ERR_OTHER;
   }
-  std::unique_ptr<HKEY, std::function<void(HKEY*)>> assocKeyHolder(&rawAssocKey,
+  std::unique_ptr<HKEY, std::function<void(HKEY*)>> assocKeyHolder{&rawAssocKey,
       [](HKEY* key) {
           ::RegCloseKey(*key);
-      });
+      }};
 
   FILETIME lastWriteFileTime;
   {
@@ -347,10 +353,10 @@ CheckUserChoiceHashResult CheckUserChoiceHash(const wchar_t* aExt,
                         &rawUserChoiceKey) != ERROR_SUCCESS) {
       return CheckUserChoiceHashResult::ERR_OTHER;
     }
-    std::unique_ptr<HKEY, std::function<void(HKEY*)>> userChoiceKeyHolder(&rawUserChoiceKey,
+    std::unique_ptr<HKEY, std::function<void(HKEY*)>> userChoiceKeyHolder{&rawUserChoiceKey,
         [](HKEY* key) {
             ::RegCloseKey(*key);
-        });
+        }};
 
     if (::RegQueryInfoKeyW(rawUserChoiceKey, nullptr, nullptr, nullptr,
                            nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
@@ -365,14 +371,14 @@ CheckUserChoiceHashResult CheckUserChoiceHash(const wchar_t* aExt,
   }
 
   // Read ProgId
-  DWORD dataSizeBytes = 0;
+  DWORD dataSizeBytes{ 0U };
   if (::RegGetValueW(rawAssocKey, L"UserChoice", L"ProgId", RRF_RT_REG_SZ,
                      nullptr, nullptr, &dataSizeBytes) != ERROR_SUCCESS) {
     return CheckUserChoiceHashResult::ERR_OTHER;
   }
   // +1 in case dataSizeBytes was odd, +1 to ensure termination
-  DWORD dataSizeChars = (dataSizeBytes / sizeof(wchar_t)) + 2;
-  auto progId = std::make_unique<wchar_t[]>(dataSizeChars);
+  DWORD dataSizeChars{ static_cast<DWORD>((dataSizeBytes / sizeof(wchar_t)) + 2) };
+  const auto progId{ std::make_unique<wchar_t[]>(dataSizeChars) };
   if (::RegGetValueW(rawAssocKey, L"UserChoice", L"ProgId", RRF_RT_REG_SZ,
                      nullptr, progId.get(), &dataSizeBytes) != ERROR_SUCCESS) {
     return CheckUserChoiceHashResult::ERR_OTHER;
@@ -385,15 +391,15 @@ CheckUserChoiceHashResult CheckUserChoiceHash(const wchar_t* aExt,
     return CheckUserChoiceHashResult::ERR_OTHER;
   }
   dataSizeChars = (dataSizeBytes / sizeof(wchar_t)) + 2;
-  auto storedHash = std::make_unique<wchar_t[]>(dataSizeChars);
+  const auto storedHash{ std::make_unique<wchar_t[]>(dataSizeChars) };
   if (::RegGetValueW(rawAssocKey, L"UserChoice", L"Hash", RRF_RT_REG_SZ,
                      nullptr, storedHash.get(),
                      &dataSizeBytes) != ERROR_SUCCESS) {
     return CheckUserChoiceHashResult::ERR_OTHER;
   }
 
-  auto computedHash =
-      GenerateUserChoiceHash(aExt, aUserSid, progId.get(), lastWriteSystemTime);
+  const auto computedHash {
+      GenerateUserChoiceHash(aExt, aUserSid, progId.get(), lastWriteSystemTime)};
   if (!computedHash) {
     return CheckUserChoiceHashResult::ERR_OTHER;
   }
@@ -406,20 +412,20 @@ CheckUserChoiceHashResult CheckUserChoiceHash(const wchar_t* aExt,
   return CheckUserChoiceHashResult::OK_V1;
 }
 
-std::unique_ptr<wchar_t[]> FormatProgID(const wchar_t* aProgIDBase,
-                                  const wchar_t* aAumi) {
-  const wchar_t* progIDFmt = L"%s-%s";
-  int progIDLen = _scwprintf(progIDFmt, aProgIDBase, aAumi);
+std::unique_ptr<wchar_t[]> FormatProgID(const wchar_t* const aProgIDBase,
+                                  const wchar_t* const aAumi) {
+  const wchar_t* const progIDFmt{ L"%s-%s" };
+  int progIDLen{ static_cast<int>(_scwprintf(progIDFmt, aProgIDBase, aAumi)) };
   progIDLen += 1;  // _scwprintf does not include the terminator
 
-  auto progID = std::make_unique<wchar_t[]>(progIDLen);
-  _snwprintf_s(progID.get(), progIDLen, _TRUNCATE, progIDFmt, aProgIDBase,
+  auto progID{ std::make_unique<wchar_t[]>(progIDLen) };
+  ::_snwprintf_s(progID.get(), progIDLen, _TRUNCATE, progIDFmt, aProgIDBase,
                aAumi);
 
   return progID;
 }
 
-bool CheckProgIDExists(const wchar_t* aProgID) {
+[[nodiscard]] bool CheckProgIDExists(const wchar_t* const aProgID){
   HKEY key;
   if (::RegOpenKeyExW(HKEY_CLASSES_ROOT, aProgID, 0, KEY_READ, &key) !=
       ERROR_SUCCESS) {

@@ -20,6 +20,9 @@
  */
 
 #include "stdafx.h"
+#include <cstring>
+#include <cstddef>
+
 #include <clsids.h>
 #include <moreuuids.h>
 #include "filters/switcher/AudioSwitcher/StreamSwitcher.h" // for IStreamSwitcherInputPin
@@ -30,20 +33,20 @@
 // CBaseSplitterOutputPin
 //
 
-CBaseSplitterOutputPin::CBaseSplitterOutputPin(std::vector<CMediaType>& mts, LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr)
-	: CBaseOutputPin(L"CBaseSplitterOutputPin", pFilter, pLock, phr, GetMediaTypeDesc(mts, pName, pFilter))
-	, m_pSplitter(static_cast<CBaseSplitterFilter*>(m_pFilter))
+CBaseSplitterOutputPin::CBaseSplitterOutputPin(std::vector<CMediaType>& mts, const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr)
+	: CBaseOutputPin{L"CBaseSplitterOutputPin", pFilter, pLock, phr, GetMediaTypeDesc(mts, pName, pFilter)}
+	, m_pSplitter{static_cast<CBaseSplitterFilter*>(m_pFilter)}
 {
 	m_mts = mts;
-	memset(&m_brs, 0, sizeof(m_brs));
+	std::memset(&m_brs, 0, sizeof(m_brs));
 	m_brs.rtLastDeliverTime = INVALID_TIME;
 }
 
-CBaseSplitterOutputPin::CBaseSplitterOutputPin(LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr)
-	: CBaseOutputPin(L"CBaseSplitterOutputPin", pFilter, pLock, phr, pName)
-	, m_pSplitter(static_cast<CBaseSplitterFilter*>(m_pFilter))
+CBaseSplitterOutputPin::CBaseSplitterOutputPin(const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr)
+	: CBaseOutputPin{L"CBaseSplitterOutputPin", pFilter, pLock, phr, pName}
+	, m_pSplitter{static_cast<CBaseSplitterFilter*>(m_pFilter)}
 {
-	memset(&m_brs, 0, sizeof(m_brs));
+	std::memset(&m_brs, 0, sizeof(m_brs));
 	m_brs.rtLastDeliverTime = INVALID_TIME;
 }
 
@@ -51,8 +54,7 @@ CBaseSplitterOutputPin::~CBaseSplitterOutputPin()
 {
 }
 
-STDMETHODIMP CBaseSplitterOutputPin::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterOutputPin::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	CheckPointer(ppv, E_POINTER);
 
 	return
@@ -64,32 +66,30 @@ STDMETHODIMP CBaseSplitterOutputPin::NonDelegatingQueryInterface(REFIID riid, vo
 		__super::NonDelegatingQueryInterface(riid, ppv);
 }
 
-HRESULT CBaseSplitterOutputPin::SetName(LPCWSTR pName)
-{
+[[nodiscard]] HRESULT CBaseSplitterOutputPin::SetName(const LPCWSTR pName) {
 	CheckPointer(pName, E_POINTER);
 
 	if (m_pName) {
 		delete[] m_pName;
 	}
-	const size_t len = wcslen(pName) + 1;
+	const std::size_t len{ static_cast<std::size_t>(std::wcslen(pName) + 1) };
 	m_pName = DNew WCHAR[len];
-	wcscpy_s(m_pName, len, pName);
+	::wcscpy_s(m_pName, len, pName);
 
 	return S_OK;
 }
 
-HRESULT CBaseSplitterOutputPin::DecideBufferSize(IMemAllocator* pAlloc, ALLOCATOR_PROPERTIES* pProperties)
-{
+[[nodiscard]] HRESULT CBaseSplitterOutputPin::DecideBufferSize(IMemAllocator* const pAlloc, ALLOCATOR_PROPERTIES* const pProperties){
 	ASSERT(pAlloc);
 	ASSERT(pProperties);
 
-	HRESULT hr = NOERROR;
+	HRESULT hr{ static_cast<HRESULT>(NOERROR) };
 
 	pProperties->cBuffers = std::max(1L, pProperties->cBuffers);
 	pProperties->cbBuffer = std::max(1uL, m_mt.lSampleSize);
 
 	// TODO: is this still needed ?
-	if (m_mt.subtype == MEDIASUBTYPE_Vorbis && m_mt.formattype == FORMAT_VorbisFormat) {
+	if ((m_mt.subtype == MEDIASUBTYPE_Vorbis) && (m_mt.formattype == FORMAT_VorbisFormat)) {
 		// oh great, the oggds vorbis decoder assumes there will be two at least, stupid thing...
 		pProperties->cBuffers = std::max(pProperties->cBuffers, 2L);
 	}
@@ -107,9 +107,8 @@ HRESULT CBaseSplitterOutputPin::DecideBufferSize(IMemAllocator* pAlloc, ALLOCATO
 	return NOERROR;
 }
 
-HRESULT CBaseSplitterOutputPin::CheckMediaType(const CMediaType* pmt)
-{
-	for (size_t i = 0; i < m_mts.size(); i++) {
+[[nodiscard]] HRESULT CBaseSplitterOutputPin::CheckMediaType(const CMediaType* const pmt) {
+	for (std::size_t i{ 0U }; i < m_mts.size(); ++i) {
 		if (*pmt == m_mts[i]) {
 			return S_OK;
 		}
@@ -118,14 +117,13 @@ HRESULT CBaseSplitterOutputPin::CheckMediaType(const CMediaType* pmt)
 	return E_INVALIDARG;
 }
 
-HRESULT CBaseSplitterOutputPin::GetMediaType(int iPosition, CMediaType* pmt)
-{
+[[nodiscard]] HRESULT CBaseSplitterOutputPin::GetMediaType(const int iPosition, CMediaType* const pmt) {
 	CAutoLock cAutoLock(m_pLock);
 
 	if (iPosition < 0) {
 		return E_INVALIDARG;
 	}
-	if ((size_t)iPosition >= m_mts.size()) {
+	if (static_cast<std::size_t>(iPosition) >= m_mts.size()) {
 		return VFW_S_NO_MORE_ITEMS;
 	}
 
@@ -136,8 +134,7 @@ HRESULT CBaseSplitterOutputPin::GetMediaType(int iPosition, CMediaType* pmt)
 
 //
 
-HRESULT CBaseSplitterOutputPin::Active()
-{
+[[nodiscard]] HRESULT CBaseSplitterOutputPin::Active() {
 	CAutoLock cAutoLock(m_pLock);
 
 	if (m_Connected) {
@@ -147,8 +144,7 @@ HRESULT CBaseSplitterOutputPin::Active()
 	return __super::Active();
 }
 
-HRESULT CBaseSplitterOutputPin::Inactive()
-{
+[[nodiscard]] HRESULT CBaseSplitterOutputPin::Inactive() {
 	CAutoLock cAutoLock(m_pLock);
 
 	if (ThreadExists()) {
@@ -158,26 +154,24 @@ HRESULT CBaseSplitterOutputPin::Inactive()
 	return __super::Inactive();
 }
 
-HRESULT CBaseSplitterOutputPin::DeliverBeginFlush()
-{
+[[nodiscard]] HRESULT CBaseSplitterOutputPin::DeliverBeginFlush() {
 	m_eEndFlush.Reset();
 	m_fFlushed = false;
 	m_fFlushing = true;
 	m_hrDeliver = S_FALSE;
 	m_queue.RemoveAll();
-	HRESULT hr = IsConnected() ? GetConnected()->BeginFlush() : S_OK;
+	const HRESULT hr{ static_cast<HRESULT>(IsConnected() ? GetConnected()->BeginFlush() : S_OK) };
 	if (S_OK != hr) {
 		m_eEndFlush.Set();
 	}
 	return hr;
 }
 
-HRESULT CBaseSplitterOutputPin::DeliverEndFlush()
-{
+[[nodiscard]] HRESULT CBaseSplitterOutputPin::DeliverEndFlush() {
 	if (!ThreadExists()) {
 		return S_FALSE;
 	}
-	HRESULT hr = IsConnected() ? GetConnected()->EndFlush() : S_OK;
+	const HRESULT hr{ static_cast<HRESULT>(IsConnected() ? GetConnected()->EndFlush() : S_OK) };
 	m_hrDeliver = S_OK;
 	m_fFlushing = false;
 	m_fFlushed = true;
@@ -185,8 +179,7 @@ HRESULT CBaseSplitterOutputPin::DeliverEndFlush()
 	return hr;
 }
 
-HRESULT CBaseSplitterOutputPin::DeliverNewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate)
-{
+[[nodiscard]] HRESULT CBaseSplitterOutputPin::DeliverNewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate) {
 	m_brs.rtLastDeliverTime = INVALID_TIME;
 
 	m_rtPrev = INVALID_TIME;
@@ -198,11 +191,11 @@ HRESULT CBaseSplitterOutputPin::DeliverNewSegment(REFERENCE_TIME tStart, REFEREN
 	if (!ThreadExists()) {
 		return S_FALSE;
 	}
-	if (m_pSplitter->m_iQueueDuration >= QUEUE_DURATION_MIN && m_pSplitter->m_iQueueDuration <= QUEUE_DURATION_MAX) {
+	if ((m_pSplitter->m_iQueueDuration >= QUEUE_DURATION_MIN) && (m_pSplitter->m_iQueueDuration <= QUEUE_DURATION_MAX)) {
 		m_maxQueueDuration = m_pSplitter->m_iQueueDuration * 10000;
 		m_maxQueueCount = m_pSplitter->m_iQueueDuration * 12 / 10;
 	}
-	HRESULT hr = __super::DeliverNewSegment(tStart, tStop, dRate);
+	const HRESULT hr{ static_cast<HRESULT>(__super::DeliverNewSegment(tStart, tStop, dRate)) };
 	if (S_OK != hr) {
 		return hr;
 	}
@@ -210,18 +203,15 @@ HRESULT CBaseSplitterOutputPin::DeliverNewSegment(REFERENCE_TIME tStart, REFEREN
 	return hr;
 }
 
-size_t CBaseSplitterOutputPin::QueueCount()
-{
+[[nodiscard]] std::size_t CBaseSplitterOutputPin::QueueCount() const {
 	return m_queue.GetCount();
 }
 
-size_t CBaseSplitterOutputPin::QueueSize()
-{
+[[nodiscard]] std::size_t CBaseSplitterOutputPin::QueueSize() const {
 	return m_queue.GetSize();
 }
 
-HRESULT CBaseSplitterOutputPin::QueueEndOfStream()
-{
+[[nodiscard]] HRESULT CBaseSplitterOutputPin::QueueEndOfStream() {
 	return QueuePacket(std::unique_ptr<CPacket>()); // nullptr means EndOfStream
 }
 
@@ -234,16 +224,16 @@ HRESULT CBaseSplitterOutputPin::QueuePacket(std::unique_ptr<CPacket> p)
 	CBaseSplitterFilter *pSplitter = static_cast<CBaseSplitterFilter*>(m_pFilter);
 
 	while (S_OK == m_hrDeliver) {
-		const auto count = m_queue.GetCount();
-		const auto duration = m_queue.GetDuration();
+		const auto count{ m_queue.GetCount() };
+		const auto duration{ m_queue.GetDuration() };
 
-		if (duration < m_maxQueueDuration && count < m_maxQueueCount // the buffer is not full
-				|| duration < 60*10000000 && count < 60*1200 && pSplitter->IsSomePinDrying() // some pins should not be empty, but to a certain limit
+		if ((((duration < m_maxQueueDuration) && (count < m_maxQueueCount))) // the buffer is not full
+				|| (((duration < 60*10000000) && (count < 60*1200) && (pSplitter->IsSomePinDrying()))) // some pins should not be empty, but to a certain limit
 				) {
 			break;
 		}
 
-		Sleep(10);
+		::Sleep(10);
 	}
 
 	if (S_OK == m_hrDeliver) {
@@ -253,18 +243,16 @@ HRESULT CBaseSplitterOutputPin::QueuePacket(std::unique_ptr<CPacket> p)
 	return m_hrDeliver;
 }
 
-bool CBaseSplitterOutputPin::IsDiscontinuous()
-{
+[[nodiscard]] bool CBaseSplitterOutputPin::IsDiscontinuous() const {
 	return CMediaTypeEx(m_mt).ValidateSubtitle();
 }
 
-bool CBaseSplitterOutputPin::IsActive()
-{
-	CComPtr<IPin> pPin = this;
+[[nodiscard]] bool CBaseSplitterOutputPin::IsActive() {
+	CComPtr<IPin> pPin{ this };
 	do {
 		CComPtr<IPin> pPinTo;
 		CComQIPtr<IStreamSwitcherInputPin> pSSIP;
-		if (S_OK == pPin->ConnectedTo(&pPinTo) && (pSSIP = pPinTo) && !pSSIP->IsActive()) {
+		if ((S_OK == pPin->ConnectedTo(&pPinTo)) && (pSSIP = pPinTo) && (!pSSIP->IsActive())) {
 			return false;
 		}
 		pPin = GetFirstPin(GetFilterFromPin(pPinTo), PINDIR_OUTPUT);
@@ -273,19 +261,18 @@ bool CBaseSplitterOutputPin::IsActive()
 	return true;
 }
 
-DWORD CBaseSplitterOutputPin::ThreadProc()
-{
-	SetThreadName((DWORD)-1, "CBaseSplitterOutputPin");
+[[nodiscard]] DWORD CBaseSplitterOutputPin::ThreadProc() {
+	SetThreadName(static_cast<DWORD>(-1), "CBaseSplitterOutputPin");
 	m_hrDeliver = S_OK;
 	m_fFlushing = m_fFlushed = false;
 	m_eEndFlush.Set();
 
 	// fix for Microsoft DTV-DVD Video Decoder - video freeze after STOP/PLAY
-	bool iHaaliRenderConnect = false;
-	CComPtr<IPin> pPinTo = this, pTmp;
-	while (pPinTo && SUCCEEDED(pPinTo->ConnectedTo(&pTmp)) && (pPinTo = pTmp)) {
+	bool iHaaliRenderConnect{ false };
+	CComPtr<IPin> pPinTo{ this }, pTmp;
+	while (pPinTo && (SUCCEEDED(pPinTo->ConnectedTo(&pTmp))) && (pPinTo = pTmp)) {
 		pTmp = nullptr;
-		CComPtr<IBaseFilter> pBF = GetFilterFromPin(pPinTo);
+		const CComPtr<IBaseFilter> pBF{ GetFilterFromPin(pPinTo) };
 		if (GetCLSID(pBF) == CLSID_DXR) { // Haali Renderer
 			iHaaliRenderConnect = true;
 			break;
@@ -298,7 +285,7 @@ DWORD CBaseSplitterOutputPin::ThreadProc()
 	}
 
 	for (;;) {
-		Sleep(1);
+		::Sleep(1);
 
 		DWORD cmd;
 		if (CheckRequest(&cmd)) {
@@ -309,25 +296,25 @@ DWORD CBaseSplitterOutputPin::ThreadProc()
 			return 0;
 		}
 
-		size_t cnt = 0;
+		std::size_t cnt{ 0U };
 		do {
 			std::unique_ptr<CPacket> p;
 			m_queue.RemoveSafe(p, cnt);
 
-			if (S_OK == m_hrDeliver && cnt > 0) {
+			if ((S_OK == m_hrDeliver) && (cnt > 0)) {
 				ASSERT(!m_fFlushing);
 
 				m_fFlushed = false;
 
 				// flushing can still start here, to release a blocked deliver call
 
-				HRESULT hr = p
+				const HRESULT hr { p
 							 ? DeliverPacket(std::move(p))
-							 : DeliverEndOfStream();
+							 : DeliverEndOfStream()};
 
 				m_eEndFlush.Wait(); // .. so we have to wait until it is done
 
-				if (hr != S_OK && !m_fFlushed) { // and only report the error in m_hrDeliver if we didn't flush the stream
+				if ((hr != S_OK) && !m_fFlushed) { // and only report the error in m_hrDeliver if we didn't flush the stream
 					// CAutoLock cAutoLock(&m_csQueueLock);
 					m_hrDeliver = hr;
 					break;
@@ -342,14 +329,14 @@ HRESULT CBaseSplitterOutputPin::DeliverPacket(std::unique_ptr<CPacket> p)
 {
 	HRESULT hr;
 
-	long nBytes = (long)p->size();
+	const long nBytes{ static_cast<long>(p->size()) };
 
 	if (nBytes == 0) {
 		return S_OK;
 	}
 
-	if (p->rtStart != INVALID_TIME && (m_pSplitter->GetFlag() & PACKET_PTS_DISCONTINUITY)) {
-		if (m_rtPrev == INVALID_TIME && m_pSplitter->m_rtOffset == INVALID_TIME) {
+	if ((p->rtStart != INVALID_TIME) && (m_pSplitter->GetFlag() & PACKET_PTS_DISCONTINUITY)) {
+		if ((m_rtPrev == INVALID_TIME) && (m_pSplitter->m_rtOffset == INVALID_TIME)) {
 			m_rtPrev = 0;
 			m_pSplitter->m_rtOffset = 0;
 		}
@@ -357,8 +344,8 @@ HRESULT CBaseSplitterOutputPin::DeliverPacket(std::unique_ptr<CPacket> p)
 		// Filter invalid PTS value (if too different from previous packet)
 		if (!IsDiscontinuous()) {
 			if (m_rtPrev != INVALID_TIME) {
-				const REFERENCE_TIME rt = p->rtStart + m_pSplitter->m_rtOffset;
-				if (llabs(rt - m_rtPrev) > MAX_PTS_SHIFT) {
+				const REFERENCE_TIME rt{ p->rtStart + m_pSplitter->m_rtOffset };
+				if (std::llabs(rt - m_rtPrev) > MAX_PTS_SHIFT) {
 					m_pSplitter->m_rtOffset += m_rtPrev - rt;
 					DLog(L"CBaseSplitterOutputPin::DeliverPacket() : [%u] packet discontinuity detected, adjusting offset to %I64d", p->TrackNumber, m_pSplitter->m_rtOffset);
 				}
@@ -380,20 +367,20 @@ HRESULT CBaseSplitterOutputPin::DeliverPacket(std::unique_ptr<CPacket> p)
 		}
 
 		if (m_brs.rtLastDeliverTime + 10000000 < p->rtStart) {
-			REFERENCE_TIME rtDiff = p->rtStart - m_brs.rtLastDeliverTime;
+			const REFERENCE_TIME rtDiff{ p->rtStart - m_brs.rtLastDeliverTime };
 
 			double secs, bits;
 
-			secs = (double)rtDiff / 10000000;
+			secs = static_cast<double>(rtDiff) / 10000000;
 			bits = 8.0 * m_brs.nBytesSinceLastDeliverTime;
-			m_brs.nCurrentBitRate = (DWORD)(bits / secs);
+			m_brs.nCurrentBitRate = static_cast<DWORD>((bits / secs));
 
 			m_brs.rtTotalTimeDelivered += rtDiff;
 			m_brs.nTotalBytesDelivered += m_brs.nBytesSinceLastDeliverTime;
 
-			secs = (double)m_brs.rtTotalTimeDelivered / 10000000;
+			secs = static_cast<double>(m_brs.rtTotalTimeDelivered) / 10000000;
 			bits = 8.0 * m_brs.nTotalBytesDelivered;
-			m_brs.nAverageBitRate = (DWORD)(bits / secs);
+			m_brs.nAverageBitRate = static_cast<DWORD>((bits / secs));
 
 			m_brs.rtLastDeliverTime = p->rtStart;
 			m_brs.nBytesSinceLastDeliverTime = 0;
@@ -405,10 +392,10 @@ HRESULT CBaseSplitterOutputPin::DeliverPacket(std::unique_ptr<CPacket> p)
 			*/
 		}
 
-		double dRate = 1.0;
+		double dRate{ 1.0 };
 		if (SUCCEEDED(m_pSplitter->GetRate(&dRate))) {
-			p->rtStart = (REFERENCE_TIME)((double)p->rtStart / dRate);
-			p->rtStop = (REFERENCE_TIME)((double)p->rtStop / dRate);
+			p->rtStart = static_cast<REFERENCE_TIME>((static_cast<double>(p->rtStart) / dRate));
+			p->rtStop = static_cast<REFERENCE_TIME>((static_cast<double>(p->rtStop) / dRate));
 		}
 	}
 
@@ -459,22 +446,22 @@ HRESULT CBaseSplitterOutputPin::DeliverPacket(std::unique_ptr<CPacket> p)
 			m_mts.emplace_back(*p->pmt);
 		}
 
-		bool fTimeValid = p->rtStart != INVALID_TIME;
+		const bool fTimeValid{ static_cast<bool>(p->rtStart != INVALID_TIME) };
 
 #if defined(DEBUG_OR_LOG) && 0
 		DLog(L"[%u]: d%d s%d p%d, b=%d, [%20I64d - %20I64d]",
 			  p->TrackNumber,
-			  p->bDiscontinuity, p->bSyncPoint, fTimeValid && p->rtStart < 0,
+			  p->bDiscontinuity, p->bSyncPoint, fTimeValid && (p->rtStart < 0),
 			  nBytes, p->rtStart, p->rtStop);
 #endif
 
 		ASSERT(!p->bSyncPoint || fTimeValid);
 
-		BYTE* pData = nullptr;
-		if (S_OK != (hr = pSample->GetPointer(&pData)) || !pData) {
+		BYTE* pData{ nullptr };
+		if ((S_OK != (hr = pSample->GetPointer(&pData))) || !pData) {
 			break;
 		}
-		memcpy(pData, p->data(), nBytes);
+		std::memcpy(pData, p->data(), nBytes);
 		if (S_OK != (hr = pSample->SetActualDataLength(nBytes))) {
 			break;
 		}
@@ -490,7 +477,7 @@ HRESULT CBaseSplitterOutputPin::DeliverPacket(std::unique_ptr<CPacket> p)
 		if (S_OK != (hr = pSample->SetSyncPoint(p->bSyncPoint))) {
 			break;
 		}
-		if (S_OK != (hr = pSample->SetPreroll(fTimeValid && p->rtStart < 0))) {
+		if (S_OK != (hr = pSample->SetPreroll(fTimeValid && (p->rtStart < 0)))) {
 			break;
 		}
 		if (S_OK != (hr = Deliver(pSample))) {
@@ -501,17 +488,16 @@ HRESULT CBaseSplitterOutputPin::DeliverPacket(std::unique_ptr<CPacket> p)
 	return hr;
 }
 
-void CBaseSplitterOutputPin::MakeISCRHappy()
-{
-	CComPtr<IPin> pPinTo = this, pTmp;
-	while (pPinTo && SUCCEEDED(pPinTo->ConnectedTo(&pTmp)) && (pPinTo = pTmp)) {
+void CBaseSplitterOutputPin::MakeISCRHappy() {
+	CComPtr<IPin> pPinTo{ this }, pTmp;
+	while (pPinTo && (SUCCEEDED(pPinTo->ConnectedTo(&pTmp))) && (pPinTo = pTmp)) {
 		pTmp = nullptr;
 
-		CComPtr<IBaseFilter> pBF = GetFilterFromPin(pPinTo);
+		const CComPtr<IBaseFilter> pBF{ GetFilterFromPin(pPinTo) };
 
 		if (GetCLSID(pBF) == GUIDFromCString(L"{48025243-2D39-11CE-875D-00608CB78066}")) { // ISCR
-			std::unique_ptr<CPacket> p(DNew CPacket());
-			p->TrackNumber = (DWORD)-1;
+			std::unique_ptr<CPacket> p{DNew CPacket()};
+			p->TrackNumber = static_cast<DWORD>(-1);
 			p->rtStart = -1;
 			p->rtStop = 0;
 			p->bSyncPoint = FALSE;
@@ -524,99 +510,80 @@ void CBaseSplitterOutputPin::MakeISCRHappy()
 	}
 }
 
-HRESULT CBaseSplitterOutputPin::GetDeliveryBuffer(IMediaSample** ppSample, REFERENCE_TIME* pStartTime, REFERENCE_TIME* pEndTime, DWORD dwFlags)
-{
+[[nodiscard]] HRESULT CBaseSplitterOutputPin::GetDeliveryBuffer(IMediaSample** const ppSample, REFERENCE_TIME* const pStartTime, REFERENCE_TIME* const pEndTime, const DWORD dwFlags){
 	return __super::GetDeliveryBuffer(ppSample, pStartTime, pEndTime, dwFlags);
 }
 
-HRESULT CBaseSplitterOutputPin::Deliver(IMediaSample* pSample)
-{
+[[nodiscard]] HRESULT CBaseSplitterOutputPin::Deliver(IMediaSample* const pSample){
 	return __super::Deliver(pSample);
 }
 
 // IMediaSeeking
 
-STDMETHODIMP CBaseSplitterOutputPin::GetCapabilities(DWORD* pCapabilities)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterOutputPin::GetCapabilities(DWORD* const pCapabilities){
 	return m_pSplitter->GetCapabilities(pCapabilities);
 }
 
-STDMETHODIMP CBaseSplitterOutputPin::CheckCapabilities(DWORD* pCapabilities)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterOutputPin::CheckCapabilities(DWORD* const pCapabilities){
 	return m_pSplitter->CheckCapabilities(pCapabilities);
 }
 
-STDMETHODIMP CBaseSplitterOutputPin::IsFormatSupported(const GUID* pFormat)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterOutputPin::IsFormatSupported(const GUID* const pFormat){
 	return m_pSplitter->IsFormatSupported(pFormat);
 }
 
-STDMETHODIMP CBaseSplitterOutputPin::QueryPreferredFormat(GUID* pFormat)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterOutputPin::QueryPreferredFormat(GUID* const pFormat){
 	return m_pSplitter->QueryPreferredFormat(pFormat);
 }
 
-STDMETHODIMP CBaseSplitterOutputPin::GetTimeFormat(GUID* pFormat)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterOutputPin::GetTimeFormat(GUID* const pFormat){
 	return m_pSplitter->GetTimeFormat(pFormat);
 }
 
-STDMETHODIMP CBaseSplitterOutputPin::IsUsingTimeFormat(const GUID* pFormat)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterOutputPin::IsUsingTimeFormat(const GUID* const pFormat){
 	return m_pSplitter->IsUsingTimeFormat(pFormat);
 }
 
-STDMETHODIMP CBaseSplitterOutputPin::SetTimeFormat(const GUID* pFormat)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterOutputPin::SetTimeFormat(const GUID* const pFormat){
 	return m_pSplitter->SetTimeFormat(pFormat);
 }
 
-STDMETHODIMP CBaseSplitterOutputPin::GetDuration(LONGLONG* pDuration)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterOutputPin::GetDuration(LONGLONG* const pDuration){
 	return m_pSplitter->GetDuration(pDuration);
 }
 
-STDMETHODIMP CBaseSplitterOutputPin::GetStopPosition(LONGLONG* pStop)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterOutputPin::GetStopPosition(LONGLONG* const pStop){
 	return m_pSplitter->GetStopPosition(pStop);
 }
 
-STDMETHODIMP CBaseSplitterOutputPin::GetCurrentPosition(LONGLONG* pCurrent)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterOutputPin::GetCurrentPosition(LONGLONG* const pCurrent){
 	return m_pSplitter->GetCurrentPosition(pCurrent);
 }
 
-STDMETHODIMP CBaseSplitterOutputPin::ConvertTimeFormat(LONGLONG* pTarget, const GUID* pTargetFormat, LONGLONG Source, const GUID* pSourceFormat)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterOutputPin::ConvertTimeFormat(LONGLONG* const pTarget, const GUID* const pTargetFormat, const LONGLONG Source, const GUID* const pSourceFormat){
 	return m_pSplitter->ConvertTimeFormat(pTarget, pTargetFormat, Source, pSourceFormat);
 }
 
-STDMETHODIMP CBaseSplitterOutputPin::SetPositions(LONGLONG* pCurrent, DWORD dwCurrentFlags, LONGLONG* pStop, DWORD dwStopFlags)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterOutputPin::SetPositions(LONGLONG* const pCurrent, const DWORD dwCurrentFlags, LONGLONG* const pStop, const DWORD dwStopFlags){
 	return m_pSplitter->SetPositionsInternal(this, pCurrent, dwCurrentFlags, pStop, dwStopFlags);
 }
 
-STDMETHODIMP CBaseSplitterOutputPin::GetPositions(LONGLONG* pCurrent, LONGLONG* pStop)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterOutputPin::GetPositions(LONGLONG* const pCurrent, LONGLONG* const pStop){
 	return m_pSplitter->GetPositions(pCurrent, pStop);
 }
 
-STDMETHODIMP CBaseSplitterOutputPin::GetAvailable(LONGLONG* pEarliest, LONGLONG* pLatest)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterOutputPin::GetAvailable(LONGLONG* const pEarliest, LONGLONG* const pLatest){
 	return m_pSplitter->GetAvailable(pEarliest, pLatest);
 }
 
-STDMETHODIMP CBaseSplitterOutputPin::SetRate(double dRate)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterOutputPin::SetRate(const double dRate) {
 	return m_pSplitter->SetRate(dRate);
 }
 
-STDMETHODIMP CBaseSplitterOutputPin::GetRate(double* pdRate)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterOutputPin::GetRate(double* const pdRate){
 	return m_pSplitter->GetRate(pdRate);
 }
 
-STDMETHODIMP CBaseSplitterOutputPin::GetPreroll(LONGLONG* pllPreroll)
-{
+[[nodiscard]] STDMETHODIMP CBaseSplitterOutputPin::GetPreroll(LONGLONG* const pllPreroll){
 	return m_pSplitter->GetPreroll(pllPreroll);
 }

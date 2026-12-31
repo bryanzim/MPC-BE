@@ -33,21 +33,20 @@
 
 //IMPLEMENT_DYNAMIC(COpenDlg, CResizableDialog)
 
-COpenDlg::COpenDlg(CWnd* pParent /*=nullptr*/)
-	: CResizableDialog(COpenDlg::IDD, pParent)
+COpenDlg::COpenDlg(CWnd* const pParent /*=nullptr*/)
+	: CResizableDialog{COpenDlg::IDD, pParent}
 {
-	m_hIcon = (HICON)LoadImageW(AfxGetInstanceHandle(), MAKEINTRESOURCEW(IDR_MAINFRAME), IMAGE_ICON, 0, 0, LR_DEFAULTSIZE);
+	m_hIcon = reinterpret_cast<HICON>(const_cast<void*>(static_cast<const void*>(LoadImageW(AfxGetInstanceHandle(), MAKEINTRESOURCEW(IDR_MAINFRAME), IMAGE_ICON, 0, 0, LR_DEFAULTSIZE))));
 }
 
 COpenDlg::~COpenDlg()
 {
 	if (m_hIcon) {
-		DestroyIcon(m_hIcon);
+		::DestroyIcon(m_hIcon);
 	}
 }
 
-void COpenDlg::DoDataExchange(CDataExchange* pDX)
-{
+void COpenDlg::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 
 	DDX_Check(pDX, IDC_CHECK2, m_bPasteClipboardURL);
@@ -70,11 +69,10 @@ END_MESSAGE_MAP()
 
 // COpenDlg message handlers
 
-BOOL COpenDlg::OnInitDialog()
-{
+[[nodiscard]] BOOL COpenDlg::OnInitDialog() {
 	__super::OnInitDialog();
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	m_bPasteClipboardURL = s.bPasteClipboardURL;
 	UpdateData(FALSE);
@@ -97,21 +95,21 @@ BOOL COpenDlg::OnInitDialog()
 		CorrectComboListWidth(m_mrucombo);
 		CorrectComboListWidth(m_mrucombo2);
 
-		if (m_mrucombo.GetCount() > 0) {
+		if (m_mrucombo.GetCount() > 0U) {
 			m_mrucombo.SetCurSel(0);
 		}
 	}
 
 	if (m_bPasteClipboardURL && ::IsClipboardFormatAvailable(CF_UNICODETEXT) && ::OpenClipboard(m_hWnd)) {
-		if (HGLOBAL hglb = ::GetClipboardData(CF_UNICODETEXT)) {
-			if (LPCWSTR pText = (LPCWSTR)::GlobalLock(hglb)) {
+		if (HGLOBAL hglb{ ::GetClipboardData(CF_UNICODETEXT) }) {
+			if (LPCWSTR pText{ static_cast<LPCWSTR>(::GlobalLock(hglb)) }) {
 				if (AfxIsValidString(pText) && ::PathIsURLW(pText)) {
 					m_mrucombo.SetWindowTextW(pText);
 				}
-				GlobalUnlock(hglb);
+				::GlobalUnlock(hglb);
 			}
 		}
-		CloseClipboard();
+		::CloseClipboard();
 	}
 
 	m_fns.clear();
@@ -139,7 +137,7 @@ BOOL COpenDlg::OnInitDialog()
 	SetMaxTrackSize({ 1000, r.Height() });
 
 	if (m_hIcon != nullptr) {
-		CStatic *pStat = (CStatic*)GetDlgItem(IDC_MAINFRAME_ICON);
+		CStatic *pStat = reinterpret_cast<CStatic*>(const_cast<void*>(static_cast<const void*>(GetDlgItem(IDC_MAINFRAME_ICON))));
 		pStat->SetIcon(m_hIcon);
 	}
 
@@ -148,17 +146,16 @@ BOOL COpenDlg::OnInitDialog()
 	return TRUE;
 }
 
-void COpenDlg::OnBnClickedBrowsebutton()
-{
+void COpenDlg::OnBnClickedBrowsebutton() {
 	UpdateData();
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	CString filter;
 	std::vector<CString> mask;
 	s.m_Formats.GetFilter(filter, mask);
 
-	DWORD dwFlags = OFN_EXPLORER|OFN_ENABLESIZING|OFN_HIDEREADONLY|OFN_ALLOWMULTISELECT|OFN_ENABLEINCLUDENOTIFY|OFN_NOCHANGEDIR;
+	DWORD dwFlags{ static_cast<DWORD>(OFN_EXPLORER|OFN_ENABLESIZING|OFN_HIDEREADONLY|OFN_ALLOWMULTISELECT|OFN_ENABLEINCLUDENOTIFY|OFN_NOCHANGEDIR) };
 
 	if (!s.bKeepHistory) {
 		dwFlags |= OFN_DONTADDTORECENT;
@@ -173,10 +170,10 @@ void COpenDlg::OnBnClickedBrowsebutton()
 	m_fns.clear();
 	fd.GetFilePaths(m_fns);
 
-	if (m_fns.size() > 1
-			|| m_fns.size() == 1
-			&& (m_fns.front()[m_fns.front().GetLength()-1] == '\\'
-				|| m_fns.front()[m_fns.front().GetLength()-1] == '*')) {
+	if ((m_fns.size() > 1U)
+			|| ((m_fns.size() == 1U)
+			&& ((m_fns.front()[m_fns.front().GetLength()-1] == '\\')
+				|| (m_fns.front()[m_fns.front().GetLength()-1] == '*')))) {
 		m_bMultipleFiles = true;
 		EndDialog(IDOK);
 		return;
@@ -185,17 +182,16 @@ void COpenDlg::OnBnClickedBrowsebutton()
 	m_mrucombo.SetWindowTextW(fd.GetPathName());
 }
 
-void COpenDlg::OnBnClickedBrowsebutton2()
-{
+void COpenDlg::OnBnClickedBrowsebutton2() {
 	UpdateData();
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	CString filter;
 	std::vector<CString> mask;
 	s.m_Formats.GetAudioFilter(filter, mask);
 
-	DWORD dwFlags = OFN_EXPLORER|OFN_ENABLESIZING|OFN_HIDEREADONLY|OFN_ALLOWMULTISELECT|OFN_ENABLEINCLUDENOTIFY|OFN_NOCHANGEDIR;
+	DWORD dwFlags{ static_cast<DWORD>(OFN_EXPLORER|OFN_ENABLESIZING|OFN_HIDEREADONLY|OFN_ALLOWMULTISELECT|OFN_ENABLEINCLUDENOTIFY|OFN_NOCHANGEDIR) };
 
 	if (!s.bKeepHistory) {
 		dwFlags |= OFN_DONTADDTORECENT;
@@ -210,12 +206,11 @@ void COpenDlg::OnBnClickedBrowsebutton2()
 	std::list<CString> dubfns;
 	fd.GetFilePaths(dubfns);
 
-	const CString path = Implode(dubfns, L'|');
+	const CString path{ Implode(dubfns, L'|') };
 	m_mrucombo2.SetWindowTextW(path.GetString());
 }
 
-void COpenDlg::OnBnClickedOk()
-{
+void COpenDlg::OnBnClickedOk() {
 	UpdateData();
 
 	CleanPath(m_path);
@@ -242,15 +237,13 @@ void COpenDlg::OnBnClickedOk()
 	OnOK();
 }
 
-void COpenDlg::OnUpdateDub(CCmdUI* pCmdUI)
-{
+void COpenDlg::OnUpdateDub(CCmdUI* const pCmdUI) {
 	UpdateData();
 
 	pCmdUI->Enable(AfxGetAppSettings().GetFileEngine(m_path) == DirectShow);
 }
 
-void COpenDlg::OnUpdateOk(CCmdUI* pCmdUI)
-{
+void COpenDlg::OnUpdateOk(CCmdUI* const pCmdUI) {
 	UpdateData();
 
 	pCmdUI->Enable(!CString(m_path).Trim().IsEmpty() || !CString(m_path2).Trim().IsEmpty());

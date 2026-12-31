@@ -34,19 +34,19 @@ private:
 	BOOL m_bESC; // To indicate whether ESC key was pressed
 
 public:
-	CInPlaceWinHotkey(int iItem, int iSubItem, CString sInitText);
+	CInPlaceWinHotkey(const int iItem, const int iSubItem, const CString sInitText);
 	virtual ~CInPlaceWinHotkey();
 
 protected:
-	virtual BOOL PreTranslateMessage(MSG* pMsg);
+	[[nodiscard]] virtual BOOL PreTranslateMessage(MSG* const pMsg);
 
 	DECLARE_MESSAGE_MAP()
 
 public:
-	afx_msg void OnKillFocus(CWnd* pNewWnd);
+	afx_msg void OnKillFocus(CWnd* const pNewWnd);
 	afx_msg void OnNcDestroy();
-	afx_msg void OnChar(UINT nChar, UINT nRepCnt, UINT nFlags);
-	afx_msg int OnCreate(LPCREATESTRUCT lpCreateStruct);
+	afx_msg void OnChar(const UINT nChar, const UINT nRepCnt, const UINT nFlags);
+	afx_msg int OnCreate(const LPCREATESTRUCT lpCreateStruct);
 };
 
 class CInPlaceEdit : public CEdit
@@ -58,32 +58,32 @@ protected:
 	BOOL m_bESC; // To indicate whether ESC key was pressed
 
 public:
-	CInPlaceEdit(int iItem, int iSubItem, CString sInitText);
+	CInPlaceEdit(const int iItem, const int iSubItem, const CString sInitText);
 	virtual ~CInPlaceEdit();
 
 protected:
-	virtual BOOL PreTranslateMessage(MSG* pMsg);
+	[[nodiscard]] virtual BOOL PreTranslateMessage(MSG* const pMsg);
 
 	DECLARE_MESSAGE_MAP()
 
 public:
-	afx_msg void OnKillFocus(CWnd* pNewWnd);
+	afx_msg void OnKillFocus(CWnd* const pNewWnd);
 	afx_msg void OnNcDestroy();
-	afx_msg void OnChar(UINT nChar, UINT nRepCnt, UINT nFlags);
-	afx_msg int OnCreate(LPCREATESTRUCT lpCreateStruct);
+	afx_msg void OnChar(const UINT nChar, const UINT nRepCnt, const UINT nFlags);
+	afx_msg int OnCreate(const LPCREATESTRUCT lpCreateStruct);
 };
 
 class CInPlaceFloatEdit : public CInPlaceEdit
 {
 public:
-	CInPlaceFloatEdit(int iItem, int iSubItem, CString sInitText);
+	CInPlaceFloatEdit(const int iItem, const int iSubItem, const CString sInitText);
 	virtual ~CInPlaceFloatEdit();
 
 protected:
 	DECLARE_MESSAGE_MAP()
 
 public:
-	afx_msg void OnChar(UINT nChar, UINT nRepCnt, UINT nFlags);
+	afx_msg void OnChar(const UINT nChar, const UINT nRepCnt, const UINT nFlags);
 };
 
 class CInPlaceComboBox : public CComboBox
@@ -96,21 +96,21 @@ private:
 	BOOL m_bESC; // To indicate whether ESC key was pressed
 
 public:
-	CInPlaceComboBox(int iItem, int iSubItem, std::list<CString>& plstItems, int nSel);
+	CInPlaceComboBox(const int iItem, const int iSubItem, const std::list<CString>& plstItems, const int nSel);
 	virtual ~CInPlaceComboBox();
 
 protected:
-	virtual BOOL PreTranslateMessage(MSG* pMsg);
+	[[nodiscard]] virtual BOOL PreTranslateMessage(MSG* const pMsg);
 
 	DECLARE_MESSAGE_MAP()
 
 public:
-	afx_msg void OnKillFocus(CWnd* pNewWnd);
+	afx_msg void OnKillFocus(CWnd* const pNewWnd);
 	afx_msg void OnNcDestroy();
-	afx_msg void OnChar(UINT nChar, UINT nRepCnt, UINT nFlags);
-	afx_msg int OnCreate(LPCREATESTRUCT lpCreateStruct);
+	afx_msg void OnChar(const UINT nChar, const UINT nRepCnt, const UINT nFlags);
+	afx_msg int OnCreate(const LPCREATESTRUCT lpCreateStruct);
 	afx_msg void OnCloseup();
-	afx_msg HBRUSH OnCtlColor(CDC* pDC, CWnd* pWnd, UINT nCtlColor);
+	afx_msg HBRUSH OnCtlColor(CDC* const pDC, CWnd* const pWnd, const UINT nCtlColor);
 };
 
 class CInPlaceListBox : public CListBox
@@ -123,19 +123,19 @@ private:
 	BOOL m_bESC; // To indicate whether ESC key was pressed
 
 public:
-	CInPlaceListBox(int iItem, int iSubItem, std::list<CString>& plstItems, int nSel);
+	CInPlaceListBox(const int iItem, const int iSubItem, const std::list<CString>& plstItems, const int nSel);
 	virtual ~CInPlaceListBox();
 
 protected:
-	virtual BOOL PreTranslateMessage(MSG* pMsg);
+	[[nodiscard]] virtual BOOL PreTranslateMessage(MSG* const pMsg);
 
 	DECLARE_MESSAGE_MAP()
 
 public:
-	afx_msg void OnKillFocus(CWnd* pNewWnd);
+	afx_msg void OnKillFocus(CWnd* const pNewWnd);
 	afx_msg void OnNcDestroy();
-	afx_msg void OnChar(UINT nChar, UINT nRepCnt, UINT nFlags);
-	afx_msg int OnCreate(LPCREATESTRUCT lpCreateStruct);
+	afx_msg void OnChar(const UINT nChar, const UINT nRepCnt, const UINT nFlags);
+	afx_msg int OnCreate(const LPCREATESTRUCT lpCreateStruct);
 };
 
 // CPlayerListCtrl
@@ -145,65 +145,65 @@ class CPlayerListCtrl : public CListCtrl
 	DECLARE_DYNAMIC(CPlayerListCtrl)
 
 private:
-	int m_nItemClicked = -1;
-	int m_nSubItemClicked = -1;
+	int m_nItemClicked{ -1 };
+	int m_nSubItemClicked{ -1 };
 	int m_tStartEditingDelay;
-	UINT_PTR m_nTimerID = 0;
+	UINT_PTR m_nTimerID{ 0 };
 
-	bool PrepareInPlaceControl(int nRow, int nCol, CRect& rect);
+	[[nodiscard]] bool PrepareInPlaceControl(const int nRow, const int nCol, CRect& rect);
 
 public:
-	CPlayerListCtrl(int tStartEditingDelay = 500);
+	explicit CPlayerListCtrl(const int tStartEditingDelay = 500);
 	virtual ~CPlayerListCtrl();
 
-	int HitTestEx(CPoint& point, int* col) const;
-	CImageList* CreateDragImageEx(LPPOINT lpPoint);
+	[[nodiscard]] int HitTestEx(CPoint& point, int* const col) const;
+	[[nodiscard]] CImageList* CreateDragImageEx(const LPPOINT lpPoint);
 
-	int GetBottomIndex() const;
+	[[nodiscard]] int GetBottomIndex() const;
 
-	CWinHotkeyCtrl* ShowInPlaceWinHotkey(int nItem, int nCol);
-	CEdit* ShowInPlaceEdit(int nItem, int nCol);
-	CEdit* ShowInPlaceFloatEdit(int nItem, int nCol);
-	CComboBox* ShowInPlaceComboBox(int nItem, int nCol, std::list<CString>& lstItems, int nSel, bool bShowDropDown=false);
-	CListBox* ShowInPlaceListBox(int nItem, int nCol, std::list<CString>& lstItems, int nSel);
+	[[nodiscard]] CWinHotkeyCtrl* ShowInPlaceWinHotkey(const int nItem, const int nCol);
+	[[nodiscard]] CEdit* ShowInPlaceEdit(const int nItem, const int nCol);
+	[[nodiscard]] CEdit* ShowInPlaceFloatEdit(const int nItem, const int nCol);
+	CComboBox* ShowInPlaceComboBox(const int nItem, const int nCol, const std::list<CString>& lstItems, const int nSel, const bool bShowDropDown=false);
+	CListBox* ShowInPlaceListBox(const int nItem, const int nCol, const std::list<CString>& lstItems, const int nSel);
 
-	bool m_fInPlaceDirty = false;
+	bool m_fInPlaceDirty{ false };
 
 	// "Locked" keeps the control enabled (so the dark theme keeps painting it, instead of
 	// the ugly light native disabled rendering) while blocking all user interaction, so it
 	// behaves like a disabled list. Used by the dark Fullscreen page.
-	void SetLocked(bool bLocked) { m_bLocked = bLocked; }
-	bool IsLocked() const { return m_bLocked; }
+	void SetLocked(const bool bLocked) noexcept { m_bLocked = bLocked; }
+	[[nodiscard]] constexpr bool IsLocked() const noexcept { return m_bLocked; }
 
 protected:
-	bool m_bLocked = false;
+	bool m_bLocked{ false };
 
-	virtual BOOL PreTranslateMessage(MSG* pMsg);
+	[[nodiscard]] virtual BOOL PreTranslateMessage(MSG* const pMsg);
 	virtual void PreSubclassWindow();
-	virtual INT_PTR OnToolHitTest(CPoint point, TOOLINFO* pTI) const;
-	virtual ULONG GetGestureStatus(CPoint) { return 0; };
+	[[nodiscard]] virtual INT_PTR OnToolHitTest(const CPoint point, TOOLINFO* const pTI) const;
+	[[nodiscard]] virtual ULONG GetGestureStatus([[maybe_unused]] const CPoint point) { return 0; };
 
 	DECLARE_MESSAGE_MAP()
 
 public:
-	afx_msg void OnVScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar);
-	afx_msg void OnHScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar);
-	afx_msg void OnLButtonDown(UINT nFlags, CPoint point);
-	afx_msg BOOL OnMouseWheel(UINT nFlags, short zDelta, CPoint pt);
-	afx_msg void OnTimer(UINT_PTR nIDEvent);
-	afx_msg void OnLButtonDblClk(UINT nFlags, CPoint point);
-	afx_msg void OnLvnMarqueeBegin(NMHDR* pNMHDR, LRESULT* pResult);
-	afx_msg void OnLvnInsertitem(NMHDR* pNMHDR, LRESULT* pResult);
-	afx_msg void OnLvnDeleteitem(NMHDR* pNMHDR, LRESULT* pResult);
+	afx_msg void OnVScroll(const UINT nSBCode, const UINT nPos, CScrollBar* const pScrollBar);
+	afx_msg void OnHScroll(const UINT nSBCode, const UINT nPos, CScrollBar* const pScrollBar);
+	afx_msg void OnLButtonDown(const UINT nFlags, const CPoint point);
+	afx_msg BOOL OnMouseWheel(const UINT nFlags, const short zDelta, const CPoint pt);
+	afx_msg void OnTimer(const UINT_PTR nIDEvent);
+	afx_msg void OnLButtonDblClk(const UINT nFlags, const CPoint point);
+	afx_msg void OnLvnMarqueeBegin(NMHDR* const pNMHDR, LRESULT* const pResult);
+	afx_msg void OnLvnInsertitem(NMHDR* const pNMHDR, LRESULT* const pResult);
+	afx_msg void OnLvnDeleteitem(NMHDR* const pNMHDR, LRESULT* const pResult);
 	afx_msg void OnEnChangeEdit1();
 	afx_msg void OnEnChangeWinHotkey1();
 	afx_msg void OnCbnDropdownCombo1();
 	afx_msg void OnCbnSelendokCombo1();
 	afx_msg void OnLbnSelChangeList1();
-	afx_msg BOOL OnHdnItemchanging(UINT id, NMHDR* pNMHDR, LRESULT* pResult);
-	afx_msg BOOL OnToolTipNotify(UINT id, NMHDR* pNMHDR, LRESULT* pResult);
-	afx_msg HBRUSH OnCtlColor(CDC* pDC, CWnd* pWnd, UINT nCtlColor);
+	afx_msg BOOL OnHdnItemchanging(const UINT id, NMHDR* const pNMHDR, LRESULT* const pResult);
+	afx_msg BOOL OnToolTipNotify(const UINT id, NMHDR* const pNMHDR, LRESULT* const pResult);
+	afx_msg HBRUSH OnCtlColor(CDC* const pDC, CWnd* const pWnd, const UINT nCtlColor);
 
-	int InsertColumn(_In_ int nCol, _In_z_ LPCWSTR lpszColumnHeading,
-		_In_ int nFormat = LVCFMT_LEFT, _In_ int nWidth = -1, _In_ int nSubItem = -1, _In_ int nMinWidth = 20);
+	[[nodiscard]] int InsertColumn(_In_ int nCol, const _In_z_ LPCWSTR lpszColumnHeading,
+		const _In_ int nFormat = LVCFMT_LEFT, const _In_ int nWidth = -1, const _In_ int nSubItem = -1, const _In_ int nMinWidth = 20);
 };

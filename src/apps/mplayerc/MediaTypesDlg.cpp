@@ -28,9 +28,9 @@
 // CMediaTypesDlg dialog
 
 //IMPLEMENT_DYNAMIC(CMediaTypesDlg, CResizableDialog)
-CMediaTypesDlg::CMediaTypesDlg(IGraphBuilderDeadEnd* pGBDE, CWnd* pParent /*=nullptr*/)
-	: CResizableDialog(CMediaTypesDlg::IDD, pParent)
-	, m_pGBDE(pGBDE)
+CMediaTypesDlg::CMediaTypesDlg(IGraphBuilderDeadEnd* const pGBDE, CWnd* const pParent /*=nullptr*/)
+	: CResizableDialog{CMediaTypesDlg::IDD, pParent}
+	, m_pGBDE{pGBDE}
 {
 }
 
@@ -38,8 +38,7 @@ CMediaTypesDlg::~CMediaTypesDlg()
 {
 }
 
-void CMediaTypesDlg::DoDataExchange(CDataExchange* pDX)
-{
+void CMediaTypesDlg::DoDataExchange(CDataExchange* const pDX){
 	CResizableDialog::DoDataExchange(pDX);
 
 	DDX_Control(pDX, IDC_COMBO1, m_pins);
@@ -52,8 +51,7 @@ END_MESSAGE_MAP()
 
 // CMediaTypesDlg message handlers
 
-BOOL CMediaTypesDlg::OnInitDialog()
-{
+[[nodiscard]] BOOL CMediaTypesDlg::OnInitDialog() {
 	DLog("CMediaTypesDlg::OnInitDialog()");
 
 	__super::OnInitDialog();
@@ -61,7 +59,7 @@ BOOL CMediaTypesDlg::OnInitDialog()
 	std::list<CStringW> path;
 	std::list<CMediaType> mts;
 
-	for (int i = 0; S_OK == m_pGBDE->GetDeadEnd(i, path, mts); i++) {
+	for (int i{ 0 }; S_OK == m_pGBDE->GetDeadEnd(i, path, mts); ++i) {
 		if (path.size()) {
 			AddStringData(m_pins, path.back(), i);
 		}
@@ -76,19 +74,18 @@ BOOL CMediaTypesDlg::OnInitDialog()
 	AddAnchor(IDC_EDIT1, TOP_LEFT, BOTTOM_RIGHT);
 	AddAnchor(IDOK, BOTTOM_RIGHT);
 
-	SetMinTrackSize(CSize(300, 200));
+	SetMinTrackSize(CSize{300, 200});
 
 	DarkTheme::ThemeDialog(GetSafeHwnd());
 
 	return TRUE;
 }
 
-void CMediaTypesDlg::OnCbnSelchangeCombo1()
-{
+void CMediaTypesDlg::OnCbnSelchangeCombo1() {
 	m_report.SetWindowTextW(L"");
 	CString reportStr;
 
-	int i = m_pins.GetCurSel();
+	const int i{ static_cast<int>(m_pins.GetCurSel()) };
 	if (i < 0) {
 		return;
 	}
@@ -96,7 +93,7 @@ void CMediaTypesDlg::OnCbnSelchangeCombo1()
 	std::list<CStringW> paths;
 	std::list<CMediaType> mts;
 
-	if (FAILED(m_pGBDE->GetDeadEnd(i, paths, mts)) || paths.empty()) {
+	if ((FAILED(m_pGBDE->GetDeadEnd(i, paths, mts))) || paths.empty()) {
 		return;
 	}
 
@@ -105,13 +102,13 @@ void CMediaTypesDlg::OnCbnSelchangeCombo1()
 	}
 	reportStr.Append(L"\r\n");
 
-	auto it = mts.begin();
+	auto it{ mts.begin() };
 
-	for (int j = 0; it != mts.end(); j++) {
+	for (int j{ 0 }; it != mts.end(); ++j) {
 		reportStr.AppendFormat(L"Media Type %d:\r\n", j);
 		reportStr.Append(L"--------------------------\r\n");
 
-		auto& mt = *it++;
+		auto& mt{ *it++ };
 		std::list<CString> sl;
 		CMediaTypeEx(mt).Dump(sl);
 		for (const auto& line : sl) {

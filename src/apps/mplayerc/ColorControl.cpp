@@ -19,6 +19,8 @@
  */
 
 #include "stdafx.h"
+#include <cmath>
+
 #include "ColorControl.h"
 
 __inline DXVA2_Fixed32 IntToFixed(__in const int _int_, __in const SHORT divisor = 1)
@@ -31,26 +33,25 @@ __inline DXVA2_Fixed32 IntToFixed(__in const int _int_, __in const SHORT divisor
 
 __inline int FixedToInt(__in const DXVA2_Fixed32 _fixed_, __in const SHORT factor = 1)
 {
-	return (int)_fixed_.Value * factor + ((int)_fixed_.Fraction * factor + 0x8000) / 0x10000;
+	return static_cast<int>(_fixed_.Value) * factor + (static_cast<int>(_fixed_.Fraction) * factor + 0x8000) / 0x10000;
 }
 
 // CColorControl
 
 CColorControl::CColorControl()
-	: m_VMR9ColorBri({sizeof(VMR9ProcAmpControlRange), ProcAmpControl9_Brightness, -100, 100, 0, 1    })
-	, m_VMR9ColorCon({sizeof(VMR9ProcAmpControlRange), ProcAmpControl9_Contrast,      0,   2, 1, 0.01f})
-	, m_VMR9ColorHue({sizeof(VMR9ProcAmpControlRange), ProcAmpControl9_Hue,        -180, 180, 0, 1    })
-	, m_VMR9ColorSat({sizeof(VMR9ProcAmpControlRange), ProcAmpControl9_Saturation,    0,   2, 1, 0.01f})
-	, m_EVRColorBri({DXVA2FloatToFixed(-100), DXVA2FloatToFixed(100), DXVA2FloatToFixed(0), DXVA2FloatToFixed(1    )})
-	, m_EVRColorCon({DXVA2FloatToFixed(   0), DXVA2FloatToFixed(  2), DXVA2FloatToFixed(1), DXVA2FloatToFixed(0.01f)})
-	, m_EVRColorHue({DXVA2FloatToFixed(-180), DXVA2FloatToFixed(180), DXVA2FloatToFixed(0), DXVA2FloatToFixed(1    )})
-	, m_EVRColorSat({DXVA2FloatToFixed(   0), DXVA2FloatToFixed(  2), DXVA2FloatToFixed(1), DXVA2FloatToFixed(0.01f)})
-	, m_VMR9Used(false)
+	: m_VMR9ColorBri{sizeof(VMR9ProcAmpControlRange), ProcAmpControl9_Brightness, -100, 100, 0, 1    }
+	, m_VMR9ColorCon{sizeof(VMR9ProcAmpControlRange), ProcAmpControl9_Contrast,      0,   2, 1, 0.01f}
+	, m_VMR9ColorHue{sizeof(VMR9ProcAmpControlRange), ProcAmpControl9_Hue,        -180, 180, 0, 1    }
+	, m_VMR9ColorSat{sizeof(VMR9ProcAmpControlRange), ProcAmpControl9_Saturation,    0,   2, 1, 0.01f}
+	, m_EVRColorBri{DXVA2FloatToFixed(-100), DXVA2FloatToFixed(100), DXVA2FloatToFixed(0), DXVA2FloatToFixed(1    )}
+	, m_EVRColorCon{DXVA2FloatToFixed(   0), DXVA2FloatToFixed(  2), DXVA2FloatToFixed(1), DXVA2FloatToFixed(0.01f)}
+	, m_EVRColorHue{DXVA2FloatToFixed(-180), DXVA2FloatToFixed(180), DXVA2FloatToFixed(0), DXVA2FloatToFixed(1    )}
+	, m_EVRColorSat{DXVA2FloatToFixed(   0), DXVA2FloatToFixed(  2), DXVA2FloatToFixed(1), DXVA2FloatToFixed(0.01f)}
+	, m_VMR9Used{false}
 {
 }
 
-VMR9ProcAmpControlRange* CColorControl::GetVMR9ColorControl(ControlType nFlag)
-{
+[[nodiscard]] VMR9ProcAmpControlRange* CColorControl::GetVMR9ColorControl(const ControlType nFlag) {
 	switch (nFlag) {
 	case ProcAmp_Brightness:
 		return &m_VMR9ColorBri;
@@ -64,8 +65,7 @@ VMR9ProcAmpControlRange* CColorControl::GetVMR9ColorControl(ControlType nFlag)
 	return nullptr;
 }
 
-DXVA2_ValueRange* CColorControl::GetEVRColorControl(ControlType nFlag)
-{
+[[nodiscard]] DXVA2_ValueRange* CColorControl::GetEVRColorControl(const ControlType nFlag) {
 	switch (nFlag) {
 	case ProcAmp_Brightness:
 		return &m_EVRColorBri;
@@ -79,18 +79,16 @@ DXVA2_ValueRange* CColorControl::GetEVRColorControl(ControlType nFlag)
 	return nullptr;
 }
 
-void CColorControl::EnableVMR9ColorControl()
-{
+void CColorControl::EnableVMR9ColorControl() {
 	// fix nvidia min contrast bug
-	if (*(int*)&m_VMR9ColorCon.MinValue == 1036830720) {
+	if (*reinterpret_cast<int*>(const_cast<void*>(static_cast<const void*>(&m_VMR9ColorCon.MinValue))) == 1036830720) {
 		m_VMR9ColorCon.MinValue = 0.11f;
 	}
 
 	m_VMR9Used = true;
 }
 
-void CColorControl::EnableEVRColorControl()
-{
+void CColorControl::EnableEVRColorControl() {
 	// fix nvidia min contrast bug
 	if (m_EVRColorCon.MinValue.ll == 6553) {
 		m_EVRColorCon.MinValue = DXVA2FloatToFixed(0.11f);
@@ -99,21 +97,19 @@ void CColorControl::EnableEVRColorControl()
 	m_VMR9Used = false;
 }
 
-VMR9ProcAmpControl CColorControl::GetVMR9ProcAmpControl(DWORD flags, int brightness, int contrast, int hue, int saturation)
-{
+[[nodiscard]] VMR9ProcAmpControl CColorControl::GetVMR9ProcAmpControl(const DWORD flags, const int brightness, const int contrast, const int hue, const int saturation) const {
 	VMR9ProcAmpControl procAmpControl;
 	procAmpControl.dwSize     = sizeof(VMR9ProcAmpControl);
 	procAmpControl.dwFlags    = flags;
-	procAmpControl.Brightness = std::clamp((float)brightness,               m_VMR9ColorBri.MinValue, m_VMR9ColorBri.MaxValue);
-	procAmpControl.Contrast   = std::clamp((float)(contrast + 100) / 100,   m_VMR9ColorCon.MinValue, m_VMR9ColorCon.MaxValue);
-	procAmpControl.Hue        = std::clamp((float)hue,                      m_VMR9ColorHue.MinValue, m_VMR9ColorHue.MaxValue);
-	procAmpControl.Saturation = std::clamp((float)(saturation + 100) / 100, m_VMR9ColorSat.MinValue, m_VMR9ColorSat.MaxValue);
+	procAmpControl.Brightness = std::clamp(static_cast<float>(brightness),               m_VMR9ColorBri.MinValue, m_VMR9ColorBri.MaxValue);
+	procAmpControl.Contrast   = std::clamp(static_cast<float>((contrast + 100))/ 100,   m_VMR9ColorCon.MinValue, m_VMR9ColorCon.MaxValue);
+	procAmpControl.Hue        = std::clamp(static_cast<float>(hue),                      m_VMR9ColorHue.MinValue, m_VMR9ColorHue.MaxValue);
+	procAmpControl.Saturation = std::clamp(static_cast<float>((saturation + 100))/ 100, m_VMR9ColorSat.MinValue, m_VMR9ColorSat.MaxValue);
 
 	return procAmpControl;
 }
 
-DXVA2_ProcAmpValues CColorControl::GetEVRProcAmpValues(int brightness, int contrast, int hue, int saturation)
-{
+[[nodiscard]] DXVA2_ProcAmpValues CColorControl::GetEVRProcAmpValues(const int brightness, const int contrast, const int hue, const int saturation) const {
 	DXVA2_ProcAmpValues procAmpValues;
 	procAmpValues.Brightness.ll = std::clamp(IntToFixed(brightness).ll,            m_EVRColorBri.MinValue.ll, m_EVRColorBri.MaxValue.ll);
 	procAmpValues.Contrast.ll   = std::clamp(IntToFixed(contrast + 100, 100).ll,   m_EVRColorCon.MinValue.ll, m_EVRColorCon.MaxValue.ll);
@@ -123,13 +119,12 @@ DXVA2_ProcAmpValues CColorControl::GetEVRProcAmpValues(int brightness, int contr
 	return procAmpValues;
 }
 
-void CColorControl::GetDefaultValues(int& brightness, int& contrast, int& hue, int& saturation)
-{
+void CColorControl::GetDefaultValues(int& brightness, int& contrast, int& hue, int& saturation) const {
 	if (m_VMR9Used) {
-		brightness = (int)floor(m_VMR9ColorBri.DefaultValue + 0.5);
-		contrast   = (int)floor(m_VMR9ColorCon.DefaultValue * 100 + 0.5) - 100;
-		hue		   = (int)floor(m_VMR9ColorHue.DefaultValue + 0.5);
-		saturation = (int)floor(m_VMR9ColorSat.DefaultValue * 100 + 0.5) - 100;
+		brightness = static_cast<int>(std::floor(m_VMR9ColorBri.DefaultValue + 0.5));
+		contrast   = static_cast<int>(std::floor(m_VMR9ColorCon.DefaultValue * 100 + 0.5)) - 100;
+		hue		   = static_cast<int>(std::floor(m_VMR9ColorHue.DefaultValue + 0.5));
+		saturation = static_cast<int>(std::floor(m_VMR9ColorSat.DefaultValue * 100 + 0.5)) - 100;
 
 	}
 	else {

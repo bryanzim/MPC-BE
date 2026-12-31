@@ -1,3 +1,5 @@
+#include <cmath>
+
 #ifndef FFMPEG_LINK_FIX_H
 #define FFMPEG_LINK_FIX_H
 
@@ -11,7 +13,7 @@ void *__imp__aligned_free    = _aligned_free;
 void *__imp__sopen  = _sopen;
 void *__imp__wsopen = _wsopen;
 #ifdef _M_IX86
-extern "C" float _acosf(float x) {
+extern "C" float _acosf(const float x) {
 	// hack to avoid error "unresolved external symbol" when linking
 	return std::acos(x);
 }

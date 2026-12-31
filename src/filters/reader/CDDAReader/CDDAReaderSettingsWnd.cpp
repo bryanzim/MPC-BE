@@ -41,23 +41,21 @@ bool CCDDAReaderSettingsWnd::OnConnect(const std::list<CComQIPtr<IUnknown, &IID_
 	return false;
 }
 
-void CCDDAReaderSettingsWnd::OnDisconnect()
-{
+void CCDDAReaderSettingsWnd::OnDisconnect() {
 	m_pMSF.Release();
 }
 
-bool CCDDAReaderSettingsWnd::OnActivate()
-{
-	DWORD dwStyle = WS_VISIBLE | WS_CHILD | WS_TABSTOP;
-	CPoint p(10, 10);
+[[nodiscard]] bool CCDDAReaderSettingsWnd::OnActivate() {
+	const DWORD dwStyle{ static_cast<DWORD>(WS_VISIBLE | WS_CHILD | WS_TABSTOP) };
+	const CPoint p{10, 10};
 
-	m_cbReadTextInfo.Create (ResStr(IDS_CDDAREADER_READ_TEXT_INFO), dwStyle|BS_AUTOCHECKBOX|BS_LEFTTEXT, CRect(p, CSize(ScaleX(270), m_fontheight)), this, IDC_STATIC);
+	m_cbReadTextInfo.Create (ResStr(IDS_CDDAREADER_READ_TEXT_INFO), dwStyle|BS_AUTOCHECKBOX|BS_LEFTTEXT, CRect{p, CSize{ScaleX(270), m_fontheight}}, this, IDC_STATIC);
 
 	if (m_pMSF) {
 		m_cbReadTextInfo.SetCheck(m_pMSF->GetReadTextInfo());
 	}
 
-	for (CWnd* pWnd = GetWindow(GW_CHILD); pWnd; pWnd = pWnd->GetNextWindow()) {
+	for (CWnd* pWnd{ GetWindow(GW_CHILD) }; pWnd; pWnd = pWnd->GetNextWindow()) {
 		pWnd->SetFont(&m_font, FALSE);
 	}
 
@@ -67,12 +65,10 @@ bool CCDDAReaderSettingsWnd::OnActivate()
 	return true;
 }
 
-void CCDDAReaderSettingsWnd::OnDeactivate()
-{
+void CCDDAReaderSettingsWnd::OnDeactivate() {
 }
 
-bool CCDDAReaderSettingsWnd::OnApply()
-{
+[[nodiscard]] bool CCDDAReaderSettingsWnd::OnApply() {
 	OnDeactivate();
 
 	if (m_pMSF) {

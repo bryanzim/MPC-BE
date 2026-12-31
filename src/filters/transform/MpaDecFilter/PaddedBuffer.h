@@ -20,22 +20,27 @@
 
 #pragma once
 
+#include <cstring>
+#include <cstdint>
+#include <cstddef>
+
+
 #include <mpc_defines.h>
 
 // A dynamic buffer with a guaranteed padded block at the end and no member initialization.
 class CPaddedBuffer
 {
 private:
-	uint8_t* m_data = nullptr;
-	size_t   m_size = 0;
-	size_t   m_capacity = 0;
-	const size_t m_padsize;
-	const size_t m_alignment;
+	std::uint8_t* m_data{ nullptr };
+	std::size_t   m_size{ 0U };
+	std::size_t   m_capacity{ 0U };
+	const std::size_t m_padsize;
+	const std::size_t m_alignment;
 
 public:
-	CPaddedBuffer(size_t padsize, size_t alignment = 16)
-		: m_padsize(padsize)
-		, m_alignment(alignment)
+	explicit CPaddedBuffer(const std::size_t padsize, const std::size_t alignment = 16U)
+		: m_padsize{padsize}
+		, m_alignment{alignment}
 	{
 	}
 	~CPaddedBuffer()
@@ -44,16 +49,15 @@ public:
 	}
 
 private:
-	bool Reallocate(const size_t size)
-	{
-		size_t capacity = size + m_padsize;
+	[[nodiscard]] bool Reallocate(const std::size_t size) {
+		std::size_t capacity{ static_cast<std::size_t>(size + m_padsize) };
 		capacity = ALIGN(capacity, 256);
 
 		if (capacity <= m_capacity) {
 			return true;
 		}
 
-		uint8_t* ptr = (uint8_t*)_aligned_realloc(m_data, capacity, m_alignment);
+		std::uint8_t* const ptr{ reinterpret_cast<std::uint8_t*>(const_cast<void*>(static_cast<const void*>(_aligned_realloc(m_data, capacity, m_alignment)))) };
 		if (ptr) {
 			m_data = ptr;
 			m_capacity = capacity;
@@ -64,54 +68,52 @@ private:
 	}
 
 public:
-	uint8_t* Data()
-	{
+	[[nodiscard]] std::uint8_t* Data() {
 		return m_data;
 	}
 
-	size_t Size()
-	{
+	[[nodiscard]] const std::uint8_t* Data() const {
+		return m_data;
+	}
+
+	[[nodiscard]] constexpr std::size_t Size() const noexcept {
 		return m_size;
 	}
 
-	bool Resize(const size_t size)
-	{
-		bool ok = Reallocate(size);
+	[[nodiscard]] bool Resize(const std::size_t size) {
+		const bool ok{ static_cast<bool>(Reallocate(size)) };
 		if (ok) {
 			m_size = size;
-			memset(m_data + m_size, 0, m_padsize);
+			std::memset(m_data + m_size, 0, m_padsize);
 		}
 
 		return ok;
 	}
 
-	void Clear()
-	{
-		_aligned_free(m_data);
+	void Clear() {
+		::_aligned_free(m_data);
 		m_data = nullptr;
 		m_size = 0;
 		m_capacity = 0;
 	}
 
-	bool Append(uint8_t* p, const size_t count)
-	{
-		const size_t newsize = m_size + count;
-		bool ok = Reallocate(newsize);
+	[[nodiscard]] bool Append(std::uint8_t* const p, const std::size_t count){
+		const std::size_t newsize{ static_cast<std::size_t>(m_size + count) };
+		const bool ok{ static_cast<bool>(Reallocate(newsize)) };
 		if (ok) {
-			memcpy(m_data + m_size, p, count);
+			std::memcpy(m_data + m_size, p, count);
 			m_size = newsize;
-			memset(m_data + m_size, 0, m_padsize);
+			std::memset(m_data + m_size, 0, m_padsize);
 		}
 		return ok;
 	}
 
-	void RemoveHead(const size_t count)
-	{
+	void RemoveHead(const std::size_t count) {
 		if (count < m_size) {
-			const size_t newsize = m_size - count;
-			memmove(m_data, m_data + count, newsize);
+			const std::size_t newsize{ static_cast<std::size_t>(m_size - count) };
+			std::memmove(m_data, m_data + count, newsize);
 			m_size = newsize;
-			memset(m_data + m_size, 0, m_padsize);
+			std::memset(m_data + m_size, 0, m_padsize);
 		}
 		else {
 			m_size = 0;

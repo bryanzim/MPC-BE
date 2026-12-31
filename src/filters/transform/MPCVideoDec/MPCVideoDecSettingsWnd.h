@@ -20,6 +20,8 @@
 
 #pragma once
 
+#include <array>
+
 #include "filters/filters/InternalPropertyPage.h"
 #include "IMPCVideoDec.h"
 #include "resource.h"
@@ -75,7 +77,7 @@ class __declspec(uuid("D5AA0389-D274-48e1-BF50-ACB05A56DDE0"))
 
 	CButton		m_grpHwAcceleration;
 	CStatic		m_txtHWCodec;
-	CButton		m_cbHWCodec[HWCodec_count];
+	std::array<CButton, HWCodec_count> m_cbHWCodec;
 	CStatic		m_txtHWDecoder;
 	CComboBox	m_cbHWDecoder;
 	CStatic		m_txtHWAdapter;
@@ -103,7 +105,7 @@ class __declspec(uuid("D5AA0389-D274-48e1-BF50-ACB05A56DDE0"))
 	CStatic     m_txt422;
 	CStatic     m_txt444;
 	CStatic     m_txtRGB;
-	CButton     m_cbFormat[PixFmt_count];
+	std::array<CButton, PixFmt_count> m_cbFormat;
 	CButton     m_chSwConvertToRGB;
 	CStatic     m_txtSwRGBLevels;
 	CComboBox   m_cbSwRGBLevels;
@@ -112,29 +114,29 @@ class __declspec(uuid("D5AA0389-D274-48e1-BF50-ACB05A56DDE0"))
 	CEdit		m_txtVersion;
 
 	struct MPC_ADAPTER_DESC {
-		WCHAR Description[128];
+		std::array<WCHAR, 128U> Description{};
 		UINT VendorId;
 		UINT DeviceId;
 	};
 	std::vector<MPC_ADAPTER_DESC>m_D3D11Adapters;
-	int m_iD3D11Adapter = 0;
+	int m_iD3D11Adapter{ 0 };
 
-	const UINT_PTR m_nTimerID = 1;
+	const UINT_PTR m_nTimerID{ 1 };
 
-	void		UpdateStatusInfo();
+	void UpdateStatusInfo();
 
 public:
-	CMPCVideoDecSettingsWnd() = default;
+	explicit CMPCVideoDecSettingsWnd() = default;
 	~CMPCVideoDecSettingsWnd() = default;
 
 	bool OnConnect(const std::list<CComQIPtr<IUnknown, &IID_IUnknown>>& pUnks) override;
 	void OnDisconnect();
-	bool OnActivate();
+	[[nodiscard]] bool OnActivate();
 	void OnDeactivate();
-	bool OnApply();
+	[[nodiscard]] bool OnApply();
 
-	static LPCWSTR GetWindowTitle() { return MAKEINTRESOURCEW(IDS_FILTER_SETTINGS_CAPTION); }
-	static CSize GetWindowSize() { return CSize(660, 384); }
+	[[nodiscard]] static LPCWSTR GetWindowTitle() { return MAKEINTRESOURCEW(IDS_FILTER_SETTINGS_CAPTION); }
+	[[nodiscard]] static CSize GetWindowSize() { return CSize{660, 384}; }
 
 	DECLARE_MESSAGE_MAP()
 
@@ -143,8 +145,8 @@ public:
 	afx_msg void OnBnClickedRGB32();
 	afx_msg void OnBnClickedConvertToRGB();
 	afx_msg void OnBnClickedReset();
-	afx_msg BOOL OnToolTipNotify(UINT id, NMHDR * pNMHDR, LRESULT * pResult);
-	afx_msg void OnTimer(UINT_PTR nIDEvent);
+	afx_msg BOOL OnToolTipNotify(const UINT id, NMHDR * const pNMHDR, LRESULT * const pResult);
+	afx_msg void OnTimer(const UINT_PTR nIDEvent);
 };
 
 #ifdef REGISTER_FILTER
@@ -158,17 +160,17 @@ class __declspec(uuid("3C395D46-8B0F-440d-B962-2F4A97355453"))
 	CImageList		m_onoff;
 
 public:
-	CMPCVideoDecCodecWnd() = default;
+	explicit CMPCVideoDecCodecWnd() = default;
 	~CMPCVideoDecCodecWnd() = default;
 
 	bool OnConnect(const std::list<CComQIPtr<IUnknown, &IID_IUnknown>>& pUnks) override;
 	void OnDisconnect();
-	bool OnActivate();
+	[[nodiscard]] bool OnActivate();
 	void OnDeactivate();
-	bool OnApply();
+	[[nodiscard]] bool OnApply();
 
-	static LPCWSTR GetWindowTitle() { return L"Codecs";    }
-	static CSize GetWindowSize()    { return CSize(340, 290); }
+	[[nodiscard]] constexpr static LPCWSTR GetWindowTitle() noexcept { return L"Codecs";    }
+	[[nodiscard]] static CSize GetWindowSize() { return CSize{340, 290}; }
 
 	DECLARE_MESSAGE_MAP()
 };

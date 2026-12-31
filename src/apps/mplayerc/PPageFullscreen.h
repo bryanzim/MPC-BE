@@ -41,18 +41,18 @@ private:
 	};
 	std::vector<monitor_t> m_monitors;
 
-	BOOL m_bLaunchFullScreen = FALSE;
+	BOOL m_bLaunchFullScreen{ static_cast<BOOL>(FALSE) };
 
-	BOOL m_bEnableAutoMode = FALSE;
-	BOOL m_bBeforePlayback = FALSE; // change display mode before starting playback
-	BOOL m_bSetDefault     = FALSE;
+	BOOL m_bEnableAutoMode{ static_cast<BOOL>(FALSE) };
+	BOOL m_bBeforePlayback{ static_cast<BOOL>(FALSE) }; // change display mode before starting playback
+	BOOL m_bSetDefault{ static_cast<BOOL>(FALSE) };
 
-	CAppSettings::t_fullScreenModes m_fullScreenModes = {};
+	CAppSettings::t_fullScreenModes m_fullScreenModes{};
 	CString m_strFullScreenMonitor;
 	CString m_strFullScreenMonitorID;
 
 	CPlayerListCtrl m_list;
-	int m_listLocked = -1; // -1 = unset, 0/1 = current locked state
+	int m_listLocked{ -1 }; // -1 = unset, 0/1 = current locked state
 	enum {
 		COL_Z,
 		COL_VFR_F,
@@ -60,57 +60,57 @@ private:
 		COL_SRR
 	};
 
-	int m_iMonitorType = 0;
+	int m_iMonitorType{ 0 };
 	CComboBox m_iMonitorTypeCtrl;
 
-	BOOL m_bShowBarsWhenFullScreen    = FALSE;
-	BOOL m_bExitFullScreenAtTheEnd    = FALSE;
-	BOOL m_bExitFullScreenAtFocusLost = FALSE;
+	BOOL m_bShowBarsWhenFullScreen{ static_cast<BOOL>(FALSE) };
+	BOOL m_bExitFullScreenAtTheEnd{ static_cast<BOOL>(FALSE) };
+	BOOL m_bExitFullScreenAtFocusLost{ static_cast<BOOL>(FALSE) };
 	CIntEdit m_edtTimeOut;
 	CSpinButtonCtrl m_nTimeOutCtrl;
 	CIntEdit m_edDMChangeDelay;
 	CSpinButtonCtrl m_spnDMChangeDelay;
 
-	BOOL m_bRestoreResAfterExit = TRUE;
+	BOOL m_bRestoreResAfterExit{ static_cast<BOOL>(TRUE) };
 
 	void ReindexList();
-	void GetCurDispModeString(CString& strMode);
+	void GetCurDispModeString(CString& strMode) const;
 	void ModesUpdate();
 	void UpdateListLockState();
 public:
-	CPPageFullscreen();
+	explicit CPPageFullscreen();
 	~CPPageFullscreen() = default;
 
 	enum { IDD = IDD_PPAGEFULLSCREEN };
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL OnInitDialog();
-	virtual BOOL OnApply();
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL OnInitDialog();
+	[[nodiscard]] virtual BOOL OnApply();
 
 	DECLARE_MESSAGE_MAP()
 
 public:
-	afx_msg void OnUpdateFullscreenRes(CCmdUI* pCmdUI);
-	afx_msg void OnUpdateFullscreenList(CCmdUI* pCmdUI);
-	afx_msg void OnBeginlabeleditList(NMHDR* pNMHDR, LRESULT* pResult);
-	afx_msg void OnDolabeleditList(NMHDR* pNMHDR, LRESULT* pResult);
-	afx_msg void OnEndlabeleditList(NMHDR* pNMHDR, LRESULT* pResult);
-	afx_msg void OnCustomdrawList(NMHDR* pNMHDR, LRESULT* pResult);
+	afx_msg void OnUpdateFullscreenRes(CCmdUI* const pCmdUI);
+	afx_msg void OnUpdateFullscreenList(CCmdUI* const pCmdUI);
+	afx_msg void OnBeginlabeleditList(NMHDR* const pNMHDR, LRESULT* const pResult);
+	afx_msg void OnDolabeleditList(NMHDR* const pNMHDR, LRESULT* const pResult);
+	afx_msg void OnEndlabeleditList(NMHDR* const pNMHDR, LRESULT* const pResult);
+	afx_msg void OnCustomdrawList(NMHDR* const pNMHDR, LRESULT* const pResult);
 	afx_msg void OnCheckChangeList();
 
-	afx_msg void OnUpdateShowBarsWhenFullScreen(CCmdUI* pCmdUI);
-	afx_msg void OnUpdateShowBarsWhenFullScreenTimeOut(CCmdUI* pCmdUI);
-	afx_msg void OnUpdateStatic1(CCmdUI* pCmdUI);
-	afx_msg void OnUpdateStatic2(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateShowBarsWhenFullScreen(CCmdUI* const pCmdUI);
+	afx_msg void OnUpdateShowBarsWhenFullScreenTimeOut(CCmdUI* const pCmdUI);
+	afx_msg void OnUpdateStatic1(CCmdUI* const pCmdUI);
+	afx_msg void OnUpdateStatic2(CCmdUI* const pCmdUI);
 
 	afx_msg void OnUpdateFullScrCombo();
-	afx_msg void OnUpdateTimeout(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateTimeout(CCmdUI* const pCmdUI);
 	afx_msg void OnRemove();
-	afx_msg void OnUpdateRemove(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateRemove(CCmdUI* const pCmdUI);
 	afx_msg void OnAdd();
 	afx_msg void OnMoveUp();
 	afx_msg void OnMoveDown();
-	afx_msg void OnUpdateUp(CCmdUI* pCmdUI);
-	afx_msg void OnUpdateDown(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateUp(CCmdUI* const pCmdUI);
+	afx_msg void OnUpdateDown(CCmdUI* const pCmdUI);
 };

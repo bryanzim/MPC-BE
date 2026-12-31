@@ -20,12 +20,14 @@
 
 #pragma once
 
+#include <array>
+
 #include <afxwin.h>
 #include <afxcmn.h>
 #include "filters/transform/BufferFilter/BufferFilter.h"
 #include "controls/FloatEdit.h"
 #include "DVBChannel.h"
-#include <ExtLib/ui/ResizableLib/ResizableDialog.h>
+#include <ExtLib/compat/ResizableLib/ResizableDialog.h>
 #include "PlayerBar.h"
 #include "controls/DarkTheme.h"
 
@@ -37,15 +39,15 @@ class CPlayerNavigationDialog : public CResizableDialog
 {
 
 public:
-	CPlayerNavigationDialog();
+	explicit CPlayerNavigationDialog();
 	virtual ~CPlayerNavigationDialog();
 
-	BOOL Create(CWnd* pParent = nullptr);
+	[[nodiscard]] BOOL Create(CWnd* const pParent = nullptr);
 	void UpdateElementList();
-	void UpdatePos(int nID);
-	void SetupAudioSwitcherSubMenu(CDVBChannel* Channel = nullptr);
-	int p_nItems[MAX_CHANNELS_ALLOWED];
-	DVBStreamInfo m_audios[DVB_MAX_AUDIO];
+	void UpdatePos(const int nID);
+	void SetupAudioSwitcherSubMenu(CDVBChannel* const Channel = nullptr);
+	std::array<int, MAX_CHANNELS_ALLOWED> p_nItems{};
+	std::array<DVBStreamInfo, DVB_MAX_AUDIO> m_audios;
 	bool m_bTVStations;
 
 	// Dialog Data
@@ -60,9 +62,9 @@ public:
 	//CMenu m_subtitles, m_audios;
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL PreTranslateMessage(MSG* pMsg);
-	virtual BOOL OnInitDialog();
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL PreTranslateMessage(MSG* const pMsg);
+	[[nodiscard]] virtual BOOL OnInitDialog();
 
 	DECLARE_MESSAGE_MAP()
 
@@ -83,23 +85,23 @@ class CPlayerNavigationBar : public CPlayerBar
 
 public:
 	CWnd* m_pParent;
-	CPlayerNavigationBar();
+	explicit CPlayerNavigationBar();
 	virtual ~CPlayerNavigationBar();
-	BOOL Create(CWnd* pParentWnd, UINT defDockBarID);
+	[[nodiscard]] BOOL Create(CWnd* const pParentWnd, const UINT defDockBarID);
 	virtual void ReloadTranslatableResources();
-	void RefreshDarkTheme() override { __super::RefreshDarkTheme(); DarkTheme::RefreshDialog(m_navdlg.GetSafeHwnd()); }
+	void RefreshDarkTheme()override   { __super::RefreshDarkTheme(); DarkTheme::RefreshDialog(m_navdlg.GetSafeHwnd()); }
 
-	void ShowControls(CWnd* pMainfrm, bool bShow);
+	void ShowControls(CWnd* const pMainfrm, const bool bShow);
 
 public:
 	CPlayerNavigationDialog m_navdlg;
 
 protected:
-	virtual BOOL PreTranslateMessage(MSG* pMsg);
+	[[nodiscard]] virtual BOOL PreTranslateMessage(MSG* const pMsg);
 
 	DECLARE_MESSAGE_MAP()
 
 public:
-	afx_msg void OnSize(UINT nType, int cx, int cy);
-	afx_msg void OnNcLButtonUp(UINT nHitTest, CPoint point);
+	afx_msg void OnSize(const UINT nType, const int cx, const int cy);
+	afx_msg void OnNcLButtonUp(const UINT nHitTest, const CPoint point);
 };

@@ -39,13 +39,13 @@ class CMatroskaMuxerInputPin : public CBaseInputPin
 	REFERENCE_TIME m_rtLastStart, m_rtLastStop;
 
 public:
-	CMatroskaMuxerInputPin(LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr);
+	CMatroskaMuxerInputPin(const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr);
 	virtual ~CMatroskaMuxerInputPin();
 
 	DECLARE_IUNKNOWN;
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
-	MatroskaWriter::TrackEntry* GetTrackEntry() { return m_pTE.get(); }
+	[[nodiscard]] MatroskaWriter::TrackEntry* GetTrackEntry() const { return m_pTE.get(); }
 
 	REFERENCE_TIME m_rtDur;
 
@@ -53,34 +53,34 @@ public:
 	std::list<std::unique_ptr<MatroskaWriter::BlockGroup>> m_blocks;
 	bool m_fEndOfStreamReceived;
 
-	HRESULT CheckMediaType(const CMediaType* pmt);
-	HRESULT BreakConnect();
-	HRESULT CompleteConnect(IPin* pPin);
+	[[nodiscard]] HRESULT CheckMediaType(const CMediaType* const pmt);
+	[[nodiscard]] HRESULT BreakConnect();
+	[[nodiscard]] HRESULT CompleteConnect(IPin* const pPin);
 	HRESULT Active(), Inactive();
 
-	STDMETHODIMP NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate);
-	STDMETHODIMP BeginFlush();
-	STDMETHODIMP EndFlush();
+	[[nodiscard]] STDMETHODIMP NewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate);
+	[[nodiscard]] STDMETHODIMP BeginFlush();
+	[[nodiscard]] STDMETHODIMP EndFlush();
 
-	STDMETHODIMP Receive(IMediaSample* pSample);
-	STDMETHODIMP EndOfStream();
+	[[nodiscard]] STDMETHODIMP Receive(IMediaSample* const pSample);
+	[[nodiscard]] STDMETHODIMP EndOfStream();
 };
 
 class CMatroskaMuxerOutputPin : public CBaseOutputPin
 {
 public:
-	CMatroskaMuxerOutputPin(LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr);
+	CMatroskaMuxerOutputPin(const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr);
 	virtual ~CMatroskaMuxerOutputPin();
 
 	DECLARE_IUNKNOWN;
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
-	HRESULT DecideBufferSize(IMemAllocator* pAlloc, ALLOCATOR_PROPERTIES* pProperties);
+	[[nodiscard]] HRESULT DecideBufferSize(IMemAllocator* const pAlloc, ALLOCATOR_PROPERTIES* const pProperties);
 
-	HRESULT CheckMediaType(const CMediaType* pmt);
-	HRESULT GetMediaType(int iPosition, CMediaType* pmt);
+	[[nodiscard]] HRESULT CheckMediaType(const CMediaType* const pmt);
+	[[nodiscard]] HRESULT GetMediaType(const int iPosition, CMediaType* const pmt);
 
-	STDMETHODIMP Notify(IBaseFilter* pSender, Quality q);
+	[[nodiscard]] STDMETHODIMP Notify(IBaseFilter* const pSender, const Quality q);
 };
 
 interface __declspec(uuid("38E2D43D-915D-493C-B373-888DB16EE3DC"))
@@ -108,24 +108,24 @@ protected:
 	bool m_fNegative, m_fPositive;
 
 	enum { CMD_EXIT, CMD_RUN };
-	DWORD ThreadProc();
+	[[nodiscard]] DWORD ThreadProc();
 
 public:
-	CMatroskaMuxerFilter(LPUNKNOWN pUnk, HRESULT* phr);
+	CMatroskaMuxerFilter(const LPUNKNOWN pUnk, HRESULT* const phr);
 	virtual ~CMatroskaMuxerFilter();
 
 	DECLARE_IUNKNOWN;
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
 	void AddInput();
-	UINT GetTrackNumber(const CBasePin* pPin);
+	[[nodiscard]] UINT GetTrackNumber(const CBasePin* const pPin) const;
 
-	int GetPinCount();
-	CBasePin* GetPin(int n);
+	[[nodiscard]] int GetPinCount();
+	[[nodiscard]] CBasePin* GetPin(const int n);
 
-	STDMETHODIMP Stop();
-	STDMETHODIMP Pause();
-	STDMETHODIMP Run(REFERENCE_TIME tStart);
+	[[nodiscard]] STDMETHODIMP Stop();
+	[[nodiscard]] STDMETHODIMP Pause();
+	[[nodiscard]] STDMETHODIMP Run(const REFERENCE_TIME tStart);
 
 	// IAMFilterMiscFlags
 
@@ -133,27 +133,27 @@ public:
 
 	// IMediaSeeking
 
-	STDMETHODIMP GetCapabilities(DWORD* pCapabilities);
-	STDMETHODIMP CheckCapabilities(DWORD* pCapabilities);
-	STDMETHODIMP IsFormatSupported(const GUID* pFormat);
-	STDMETHODIMP QueryPreferredFormat(GUID* pFormat);
-	STDMETHODIMP GetTimeFormat(GUID* pFormat);
-	STDMETHODIMP IsUsingTimeFormat(const GUID* pFormat);
-	STDMETHODIMP SetTimeFormat(const GUID* pFormat);
-	STDMETHODIMP GetDuration(LONGLONG* pDuration);
-	STDMETHODIMP GetStopPosition(LONGLONG* pStop);
-	STDMETHODIMP GetCurrentPosition(LONGLONG* pCurrent);
-	STDMETHODIMP ConvertTimeFormat(LONGLONG* pTarget, const GUID* pTargetFormat,
-								   LONGLONG Source, const GUID* pSourceFormat);
-	STDMETHODIMP SetPositions(LONGLONG* pCurrent, DWORD dwCurrentFlags,
-							  LONGLONG* pStop, DWORD dwStopFlags);
-	STDMETHODIMP GetPositions(LONGLONG* pCurrent, LONGLONG* pStop);
-	STDMETHODIMP GetAvailable(LONGLONG* pEarliest, LONGLONG* pLatest);
-	STDMETHODIMP SetRate(double dRate);
-	STDMETHODIMP GetRate(double* pdRate);
-	STDMETHODIMP GetPreroll(LONGLONG* pllPreroll);
+	[[nodiscard]] STDMETHODIMP GetCapabilities(DWORD* const pCapabilities);
+	[[nodiscard]] STDMETHODIMP CheckCapabilities(DWORD* const pCapabilities);
+	[[nodiscard]] STDMETHODIMP IsFormatSupported(const GUID* const pFormat);
+	[[nodiscard]] STDMETHODIMP QueryPreferredFormat(GUID* const pFormat);
+	[[nodiscard]] STDMETHODIMP GetTimeFormat(GUID* const pFormat);
+	[[nodiscard]] STDMETHODIMP IsUsingTimeFormat(const GUID* const pFormat);
+	[[nodiscard]] STDMETHODIMP SetTimeFormat(const GUID* const pFormat);
+	[[nodiscard]] STDMETHODIMP GetDuration(LONGLONG* const pDuration);
+	[[nodiscard]] STDMETHODIMP GetStopPosition(LONGLONG* const pStop);
+	[[nodiscard]] STDMETHODIMP GetCurrentPosition(LONGLONG* const pCurrent);
+	[[nodiscard]] STDMETHODIMP ConvertTimeFormat(LONGLONG* const pTarget, const GUID* const pTargetFormat,
+								   const LONGLONG Source, const GUID* const pSourceFormat);
+	[[nodiscard]] STDMETHODIMP SetPositions(LONGLONG* const pCurrent, const DWORD dwCurrentFlags,
+							  LONGLONG* const pStop, const DWORD dwStopFlags);
+	[[nodiscard]] STDMETHODIMP GetPositions(LONGLONG* const pCurrent, LONGLONG* const pStop);
+	[[nodiscard]] STDMETHODIMP GetAvailable(LONGLONG* const pEarliest, LONGLONG* const pLatest);
+	[[nodiscard]] STDMETHODIMP SetRate(const double dRate);
+	[[nodiscard]] STDMETHODIMP GetRate(double* const pdRate);
+	[[nodiscard]] STDMETHODIMP GetPreroll(LONGLONG* const pllPreroll);
 
 	// IMatroskaMuxer
 
-	STDMETHODIMP CorrectTimeOffset(bool fNegative, bool fPositive);
+	[[nodiscard]] STDMETHODIMP CorrectTimeOffset(const bool fNegative, const bool fPositive);
 };

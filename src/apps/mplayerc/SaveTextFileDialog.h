@@ -36,18 +36,18 @@ private:
 	UINT m_e;
 
 public:
-	CSaveTextFileDialog(
-		UINT e,
-		LPCWSTR lpszDefExt = nullptr, LPCWSTR lpszFileName = nullptr,
-		LPCWSTR lpszFilter = nullptr, CWnd* pParentWnd = nullptr);
+	explicit CSaveTextFileDialog(
+		const UINT e,
+		const LPCWSTR lpszDefExt = nullptr, const LPCWSTR lpszFileName = nullptr,
+		const LPCWSTR lpszFilter = nullptr, CWnd* const pParentWnd = nullptr);
 	~CSaveTextFileDialog() = default;
 
 	CComboBox m_encoding;
 
-	UINT GetEncoding() { return m_e; }
+	[[nodiscard]] const constexpr UINT GetEncoding() const noexcept { return m_e; }
 
 protected:
-	virtual BOOL OnFileNameOK();
+	[[nodiscard]] virtual BOOL OnFileNameOK();
 };
 
 //
@@ -61,14 +61,14 @@ class CSaveSubtitleFileDialog : public CSaveTextFileDialog
 	DECLARE_DYNAMIC(CSaveSubtitleFileDialog)
 
 public:
-	CSaveSubtitleFileDialog(
-		UINT e,
-		LPCWSTR lpszDefExt = nullptr, LPCWSTR lpszFileName = nullptr,
-		LPCWSTR lpszFilter = nullptr, CWnd* pParentWnd = nullptr,
-		BOOL bSaveExternalStyleFile = FALSE);
+	explicit CSaveSubtitleFileDialog(
+		const UINT e,
+		const LPCWSTR lpszDefExt = nullptr, const LPCWSTR lpszFileName = nullptr,
+		const LPCWSTR lpszFilter = nullptr, CWnd* const pParentWnd = nullptr,
+		const BOOL bSaveExternalStyleFile = FALSE);
 
-	BOOL GetSaveExternalStyleFile() const { return m_bSaveExternalStyleFile; }
+	[[nodiscard]] constexpr BOOL GetSaveExternalStyleFile() const noexcept { return m_bSaveExternalStyleFile; }
 
 protected:
-	virtual BOOL OnFileNameOK();
+	[[nodiscard]] virtual BOOL OnFileNameOK();
 };

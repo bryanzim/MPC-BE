@@ -45,9 +45,8 @@ BEGIN_MESSAGE_MAP(CEditWithButton_Base, CEdit)
 	ON_MESSAGE(EM_SETREADONLY, OnSetReadOnly)
 END_MESSAGE_MAP()
 
-CRect CEditWithButton_Base::GetButtonRect(const CRect& rectWindow) const
-{
-	CRect rectButton(rectWindow);
+[[nodiscard]] CRect CEditWithButton_Base::GetButtonRect(const CRect& rectWindow) const   {
+	CRect rectButton{rectWindow};
 	rectButton.top += m_TopBorder;
 	rectButton.bottom -= m_BottomBorder;
 	rectButton.right -= m_RightBorder;
@@ -55,25 +54,24 @@ CRect CEditWithButton_Base::GetButtonRect(const CRect& rectWindow) const
 
 	// take into account any scrollbars in the edit control
 	if (rectButton.right > rectButton.left)
-		rectButton.OffsetRect(m_RightBorder - m_LeftBorder, 0);
+		{ rectButton.OffsetRect(m_RightBorder - m_LeftBorder, 0); }
 
 	return rectButton;
 }
 
-int CEditWithButton_Base::GetButtonThemeState() const
-{
+[[nodiscard]] int CEditWithButton_Base::GetButtonThemeState() const   {
 	if (GetStyle() & (ES_READONLY | WS_DISABLED))
-		return PBS_DISABLED;
+		{ return PBS_DISABLED; }
 	else if (m_IsButtonPressed)
-		return PBS_PRESSED;
+		{ return PBS_PRESSED; }
 	else if (m_IsButtonHot)
-		return PBS_HOT;
+		{ return PBS_HOT; }
 	else
-		return PBS_NORMAL;
+		{ return PBS_NORMAL; }
 }
 
-void CEditWithButton_Base::DrawButton(CRect rectButton)
-{
+void CEditWithButton_Base::DrawButton(const CRect rectButton) {
+	CRect buttonRect{ rectButton };
 	CWindowDC dc(this);
 
 	// Dark theme: this NC-area button is fully owner-drawn (not a real BUTTON control), so the dark
@@ -82,64 +80,63 @@ void CEditWithButton_Base::DrawButton(CRect rectButton)
 	// dark instead — matching the owner-drawn dialog buttons — then let DrawButtonContent paint the
 	// caption light (its non-themed path uses the DC's text colour).
 	if (DarkTheme::IsActive()) {
-		const int st = GetButtonThemeState();
-		const bool disabled = (st == PBS_DISABLED);
-		const bool pressed  = (st == PBS_PRESSED);
-		const bool hot      = (st == PBS_HOT);
-		dc.FillSolidRect(rectButton, DarkTheme::ButtonFaceColor(disabled, pressed, hot));
-		CBrush brBorder(DarkTheme::CtrlBorderColor());
-		dc.FrameRect(rectButton, &brBorder);
+		const int st{ static_cast<int>(GetButtonThemeState()) };
+		const bool disabled{ static_cast<bool>((st == PBS_DISABLED)) };
+		const bool pressed{ static_cast<bool>((st == PBS_PRESSED)) };
+		const bool hot{ static_cast<bool>((st == PBS_HOT)) };
+		dc.FillSolidRect(buttonRect, DarkTheme::ButtonFaceColor(disabled, pressed, hot));
+		CBrush brBorder{DarkTheme::CtrlBorderColor()};
+		dc.FrameRect(buttonRect, &brBorder);
 		if (pressed) {
-			rectButton.OffsetRect(1, 1); // "push" the caption slightly
+			buttonRect.OffsetRect(1, 1); // "push" the caption slightly
 		}
 		dc.SetTextColor(disabled ? RGB(120, 125, 130) : DarkTheme::TextColor());
-		DrawButtonContent(dc, rectButton, nullptr);
+		DrawButtonContent(dc, buttonRect, nullptr);
 		return;
 	}
 
-	HTHEME hButtonTheme = OpenThemeData(m_hWnd, L"Button");
+	const HTHEME hButtonTheme{ OpenThemeData(m_hWnd, L"Button") };
 
 	if (hButtonTheme)
 	{
-		int ButtonState = GetButtonThemeState();
+		const int ButtonState{ static_cast<int>(GetButtonThemeState()) };
 
 		// If necessary, first fill with the edit control's background color.
 		if (IsThemeBackgroundPartiallyTransparent(hButtonTheme, BP_PUSHBUTTON, ButtonState))
 		{
-			HTHEME hEditTheme = OpenThemeDataEx(m_hWnd, L"Edit", OTD_NONCLIENT);
+			const HTHEME hEditTheme{ OpenThemeDataEx(m_hWnd, L"Edit", OTD_NONCLIENT) };
 
-			COLORREF BgColor = GetThemeSysColor(hEditTheme, (GetStyle() & (ES_READONLY | WS_DISABLED)) ? COLOR_3DFACE : COLOR_WINDOW);
-			dc.FillSolidRect(rectButton, BgColor);
+			const COLORREF BgColor{ static_cast<COLORREF>(GetThemeSysColor(hEditTheme, (GetStyle() & (ES_READONLY | WS_DISABLED)) ? COLOR_3DFACE : COLOR_WINDOW)) };
+			dc.FillSolidRect(buttonRect, BgColor);
 
 			CloseThemeData(hEditTheme);
 		}
 
-		DrawThemeBackground(hButtonTheme, dc, BP_PUSHBUTTON, ButtonState, rectButton, nullptr);
+		DrawThemeBackground(hButtonTheme, dc, BP_PUSHBUTTON, ButtonState, buttonRect, nullptr);
 
-		DrawButtonContent(dc, rectButton, hButtonTheme);
+		DrawButtonContent(dc, buttonRect, hButtonTheme);
 
 		CloseThemeData(hButtonTheme);
 	}
 	else
 	{
-		UINT uState = DFCS_BUTTONPUSH;
+		UINT uState{ static_cast<UINT>(DFCS_BUTTONPUSH) };
 		if (GetStyle() & (ES_READONLY | WS_DISABLED))
-			uState |= DFCS_INACTIVE;
+			{ uState |= DFCS_INACTIVE; }
 		else if (m_IsButtonPressed)
-			uState |= DFCS_PUSHED;
-		dc.DrawFrameControl(rectButton, DFC_BUTTON, uState);
+			{ uState |= DFCS_PUSHED; }
+		dc.DrawFrameControl(buttonRect, DFC_BUTTON, uState);
 
 		// If the button is in a pressed state, then contents should move slightly as part of the "push" effect.
 		if (m_IsButtonPressed)
-			rectButton.OffsetRect(1, 1);
+			{ buttonRect.OffsetRect(1, 1); }
 
-		DrawButtonContent(dc, rectButton, nullptr);
+		DrawButtonContent(dc, buttonRect, nullptr);
 	}
 }
 
-void CEditWithButton_Base::OnNcCalcSize(BOOL bCalcValidRects, NCCALCSIZE_PARAMS* lpncsp)
-{
-	CRect rectOld = lpncsp->rgrc[0];
+void CEditWithButton_Base::OnNcCalcSize(const BOOL bCalcValidRects, NCCALCSIZE_PARAMS* const lpncsp){
+	const CRect rectOld{ lpncsp->rgrc[0] };
 
 	// Let the default processing setup space of the usual screen elements (borders, etc)
 	CEdit::OnNcCalcSize(bCalcValidRects, lpncsp);
@@ -156,8 +153,7 @@ void CEditWithButton_Base::OnNcCalcSize(BOOL bCalcValidRects, NCCALCSIZE_PARAMS*
 	lpncsp->rgrc[0].right -= m_ButtonWidth;
 }
 
-void CEditWithButton_Base::OnNcPaint()
-{
+void CEditWithButton_Base::OnNcPaint() {
 	// Allow default processing
 	CEdit::OnNcPaint();
 
@@ -166,18 +162,17 @@ void CEditWithButton_Base::OnNcPaint()
 	// Adjust coords to start at 0,0
 	rectWindow.OffsetRect(-rectWindow.TopLeft());
 
-	CRect rectButton = GetButtonRect(rectWindow);
+	const CRect rectButton{ GetButtonRect(rectWindow) };
 
 	DrawButton(rectButton);
 }
 
-void CEditWithButton_Base::OnNcLButtonDown(UINT nHitTest, CPoint point)
-{
+void CEditWithButton_Base::OnNcLButtonDown(const UINT nHitTest, const CPoint point) {
 	if (!(GetStyle() & (ES_READONLY | WS_DISABLED)))
 	{
 		CRect rectWindow;
 		GetWindowRect(rectWindow);
-		CRect rectButton = GetButtonRect(rectWindow);
+		const CRect rectButton{ GetButtonRect(rectWindow) };
 
 		if (rectButton.PtInRect(point))
 		{
@@ -194,35 +189,33 @@ void CEditWithButton_Base::OnNcLButtonDown(UINT nHitTest, CPoint point)
 	CEdit::OnNcLButtonDown(nHitTest, point);
 }
 
-void CEditWithButton_Base::OnMouseMove(UINT nFlags, CPoint point)
-{
+void CEditWithButton_Base::OnMouseMove(const UINT nFlags, CPoint point) {
 	if (m_IsMouseActive)
 	{
 		ClientToScreen(&point);
 
 		CRect rectWindow;
 		GetWindowRect(rectWindow);
-		CRect rectButton = GetButtonRect(rectWindow);
+		const CRect rectButton{ GetButtonRect(rectWindow) };
 
-		bool OldState = m_IsButtonPressed;
+		const bool OldState{ static_cast<bool>(m_IsButtonPressed) };
 
 		m_IsButtonPressed = rectButton.PtInRect(point) != FALSE;
 
 		// If the button state has changed, redraw it to reflect the change
 		if (OldState != m_IsButtonPressed)
-			SetWindowPos(nullptr, 0, 0, 0, 0, SWP_DRAWFRAME | SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER);
+			{ SetWindowPos(nullptr, 0, 0, 0, 0, SWP_DRAWFRAME | SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER); }
 	}
 
 	CEdit::OnMouseMove(nFlags, point);
 }
 
-void CEditWithButton_Base::OnNcMouseMove(UINT nHitTest, CPoint point)
-{
+void CEditWithButton_Base::OnNcMouseMove(const UINT nHitTest, const CPoint point) {
 	CRect rectWindow;
 	GetWindowRect(rectWindow);
-	CRect rectButton = GetButtonRect(rectWindow);
+	const CRect rectButton{ GetButtonRect(rectWindow) };
 
-	bool OldState = m_IsButtonHot;
+	const bool OldState{ static_cast<bool>(m_IsButtonHot) };
 	m_IsButtonHot = rectButton.PtInRect(point) != FALSE;
 
 	// If the button state has changed, redraw it to reflect the change
@@ -245,14 +238,13 @@ void CEditWithButton_Base::OnNcMouseMove(UINT nHitTest, CPoint point)
 	CEdit::OnNcMouseMove(nHitTest, point);
 }
 
-void CEditWithButton_Base::OnNcMouseLeave()
-{
+void CEditWithButton_Base::OnNcMouseLeave() {
 	CPoint point;
-	GetCursorPos(&point);
+	::GetCursorPos(&point);
 
 	CRect rectWindow;
 	GetWindowRect(rectWindow);
-	CRect rectButton = GetButtonRect(rectWindow);
+	const CRect rectButton{ GetButtonRect(rectWindow) };
 
 	// We may get this message either when the mouse actually leaves the client area
 	// or when the user clicks the mouse on the button. So we must check whether or
@@ -267,8 +259,7 @@ void CEditWithButton_Base::OnNcMouseLeave()
 	CEdit::OnNcMouseLeave();
 }
 
-void CEditWithButton_Base::OnLButtonUp(UINT nFlags, CPoint point)
-{
+void CEditWithButton_Base::OnLButtonUp(const UINT nFlags, CPoint point) {
 	if (m_IsMouseActive)
 	{
 		ReleaseCapture();
@@ -277,7 +268,7 @@ void CEditWithButton_Base::OnLButtonUp(UINT nFlags, CPoint point)
 
 		CRect rectWindow;
 		GetWindowRect(rectWindow);
-		CRect rectButton = GetButtonRect(rectWindow);
+		const CRect rectButton{ GetButtonRect(rectWindow) };
 
 		// Reset the button to a "normal" state.
 		m_IsButtonHot = false;
@@ -289,42 +280,38 @@ void CEditWithButton_Base::OnLButtonUp(UINT nFlags, CPoint point)
 
 		// Run the on-click logic if appropriate.
 		if (rectButton.PtInRect(point))
-			OnLeftClick();
+			{ OnLeftClick(); }
 	}
 
 	CEdit::OnLButtonUp(nFlags, point);
 }
 
-LRESULT CEditWithButton_Base::OnNcHitTest(CPoint point)
-{
+[[nodiscard]] LRESULT CEditWithButton_Base::OnNcHitTest(const CPoint point) {
 	CRect rectWindow;
 	GetWindowRect(rectWindow);
-	CRect rectButton = GetButtonRect(rectWindow);
+	const CRect rectButton{ GetButtonRect(rectWindow) };
 
 	if (rectButton.PtInRect(point))
-		return HTBORDER;
+		{ return HTBORDER; }
 
 	return CEdit::OnNcHitTest(point);
 }
 
-void CEditWithButton_Base::PreSubclassWindow()
-{
+void CEditWithButton_Base::PreSubclassWindow() {
 	CEdit::PreSubclassWindow();
 
 	// Because our WindowProc is not yet in place, we need to post a message
 	PostMessageW(WM_EDITWITHBUTTON_RECALCNCSIZE);
 }
 
-LRESULT CEditWithButton_Base::OnRecalcNcSize(WPARAM wParam, LPARAM lParam)
-{
+[[nodiscard]] LRESULT CEditWithButton_Base::OnRecalcNcSize([[maybe_unused]] const WPARAM wParam, [[maybe_unused]] const LPARAM lParam) {
 	// Prompt a WM_NCCALCSIZE to be issued
 	SetWindowPos(nullptr, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER);
 
 	return 0;
 }
 
-void CEditWithButton_Base::OnEnable(BOOL bEnable)
-{
+void CEditWithButton_Base::OnEnable(const BOOL bEnable) {
 	// Let all the default handling happen.
 	CEdit::OnEnable(bEnable);
 
@@ -332,10 +319,9 @@ void CEditWithButton_Base::OnEnable(BOOL bEnable)
 	SetWindowPos(nullptr, 0, 0, 0, 0, SWP_DRAWFRAME | SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER);
 }
 
-LRESULT CEditWithButton_Base::OnSetReadOnly(WPARAM wParam, LPARAM lParam)
-{
+[[nodiscard]] LRESULT CEditWithButton_Base::OnSetReadOnly(const WPARAM wParam, const LPARAM lParam) {
 	// Let all the default handling happen.
-	LRESULT r = DefWindowProcW(EM_SETREADONLY, wParam, lParam);
+	const LRESULT r{ DefWindowProcW(EM_SETREADONLY, wParam, lParam) };
 
 	// Prompt the button area to redraw.
 	SetWindowPos(nullptr, 0, 0, 0, 0, SWP_DRAWFRAME | SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER);
@@ -343,35 +329,31 @@ LRESULT CEditWithButton_Base::OnSetReadOnly(WPARAM wParam, LPARAM lParam)
 	return r;
 }
 
-void CEditWithButton_Base::OnLeftClick()
-{
+void CEditWithButton_Base::OnLeftClick() {
 	PostMessageW(EDIT_BUTTON_LEFTCLICKED);
 }
 
 // CEditWithButton
 
-CEditWithButton::CEditWithButton(LPCTSTR pszButtonText)
-	: m_ButtonText(pszButtonText)
+CEditWithButton::CEditWithButton(const LPCTSTR pszButtonText)
+	: m_ButtonText{pszButtonText}
 {
 }
 
-CString CEditWithButton::GetButtonText() const
-{
+[[nodiscard]] CString CEditWithButton::GetButtonText() const   {
 	return m_ButtonText;
 }
 
-void CEditWithButton::SetButtonText(LPCTSTR buttonText)
-{
+void CEditWithButton::SetButtonText(const LPCTSTR buttonText) {
 	m_ButtonText = buttonText;
 
 	// If this is a live window, then prompt the button area to redraw.
 	if (IsWindow(m_hWnd))
-		SetWindowPos(nullptr, 0, 0, 0, 0, SWP_DRAWFRAME | SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER);
+		{ SetWindowPos(nullptr, 0, 0, 0, 0, SWP_DRAWFRAME | SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER); }
 }
 
-void CEditWithButton::DrawButtonContent(CDC& dc, CRect rectButton, HTHEME hButtonTheme)
-{
-	CFont* pOldFont = dc.SelectObject(GetFont());
+void CEditWithButton::DrawButtonContent(CDC& dc, const CRect rectButton, const HTHEME hButtonTheme) {
+	CFont* const pOldFont{ dc.SelectObject(GetFont()) };
 
 	if (hButtonTheme)
 	{
@@ -382,18 +364,18 @@ void CEditWithButton::DrawButtonContent(CDC& dc, CRect rectButton, HTHEME hButto
 	else
 	{
 		if (GetStyle() & (ES_READONLY | WS_DISABLED))
-			dc.SetTextColor(GetSysColor(COLOR_GRAYTEXT));
+			{ dc.SetTextColor(::GetSysColor(COLOR_GRAYTEXT)); }
 
 		dc.SetBkMode(TRANSPARENT);
+		CRect drawRect{ rectButton };
 		dc.DrawText(m_ButtonText, m_ButtonText.GetLength(),
-					rectButton, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+					drawRect, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 	}
 
 	dc.SelectObject(pOldFont);
 }
 
-int CEditWithButton::CalculateButtonWidth()
-{
+[[nodiscard]] int CEditWithButton::CalculateButtonWidth() {
 	CWindowDC dc(this);
 
 	return dc.GetTextExtent(' ' + m_ButtonText + ' ').cx;

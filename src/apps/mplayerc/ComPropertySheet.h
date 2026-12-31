@@ -26,7 +26,7 @@
 
 
 interface IComPropertyPageDirty {
-	virtual void OnSetDirty(bool fDirty) PURE;
+	virtual void OnSetDirty(const bool fDirty) PURE;
 };
 
 // CComPropertySheet
@@ -42,22 +42,22 @@ class CComPropertySheet : public CPropertySheet, public IComPropertyPageDirty
 	CDarkTabCtrl m_dark_tab; // owner-drawn dark tab, attached in OnInitDialog when the dark theme is on
 
 public:
-	CComPropertySheet(UINT nIDCaption, CWnd* pParentWnd = nullptr, UINT iSelectPage = 0);
-	CComPropertySheet(LPCWSTR pszCaption, CWnd* pParentWnd = nullptr, UINT iSelectPage = 0);
+	explicit CComPropertySheet(const UINT nIDCaption, CWnd* const pParentWnd = nullptr, const UINT iSelectPage = 0U);
+	explicit CComPropertySheet(const LPCWSTR pszCaption, CWnd* const pParentWnd = nullptr, const UINT iSelectPage = 0U);
 	virtual ~CComPropertySheet();
 
-	int AddPages(ISpecifyPropertyPages* pSPP);
-	bool AddPage(IPropertyPage* pPage, IUnknown* pUnk);
+	[[nodiscard]] int AddPages(ISpecifyPropertyPages* const pSPP);
+	[[nodiscard]] bool AddPage(IPropertyPage* const pPage, IUnknown* const pUnk);
 
-	void OnActivated(CPropertyPage* pPage);
+	void OnActivated(CPropertyPage* const pPage);
 
-	void OnSetDirty(bool fDirty) {
-		if (CPropertyPage* p = GetActivePage()) {
+	void OnSetDirty(const bool fDirty) {
+		if (CPropertyPage* p{ GetActivePage() }) {
 			p->SetModified(fDirty);
 		}
 	}
 
-	virtual BOOL OnInitDialog();
+	[[nodiscard]] virtual BOOL OnInitDialog();
 
 protected:
 	DECLARE_MESSAGE_MAP()

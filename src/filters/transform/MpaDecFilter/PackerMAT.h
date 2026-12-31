@@ -8,6 +8,9 @@
 
 #pragma once
 
+#include <cstdint>
+
+
 #include <functional>
 #include <stdint.h>
 #include <vector>
@@ -21,14 +24,14 @@ enum class Type
 class CPackerMAT
 {
 public:
-  using Callback_t = std::function<void(uint8_t*)>;
+  using Callback_t = std::function<void(std::uint8_t*)>;
 
-  CPackerMAT();
+  explicit CPackerMAT();
   ~CPackerMAT() = default;
 
   void SetCallback(Callback_t&& callback);
 
-  void PackTrueHD(const uint8_t* data, int size, bool syncFrame);
+  void PackTrueHD(const std::uint8_t* const data, const int size, const bool syncFrame);
 
   void Clear();
 
@@ -47,26 +50,26 @@ private:
     int ratebits;
 
     // input timing of previous audio unit used to calculate padding bytes
-    uint16_t prevFrametime;
+    std::uint16_t prevFrametime;
     bool prevFrametimeValid;
 
-    uint32_t matFramesize; // size in bytes of current MAT frame
-    uint32_t prevMatFramesize; // size in bytes of previous MAT frame
+    std::uint32_t matFramesize; // size in bytes of current MAT frame
+    std::uint32_t prevMatFramesize; // size in bytes of previous MAT frame
 
-    uint32_t padding; // padding bytes pending to write
+    std::uint32_t padding; // padding bytes pending to write
   };
 
   void WriteHeader();
   void WritePadding();
-  void AppendData(const uint8_t* data, int size, Type type);
-  uint32_t GetCount() const { return m_bufferCount; }
-  int FillDataBuffer(const uint8_t* data, int size, Type type);
+  void AppendData(const std::uint8_t* const data, const int size, const Type type);
+  [[nodiscard]] constexpr std::uint32_t GetCount() const noexcept { return m_bufferCount; }
+  [[nodiscard]] int FillDataBuffer(const std::uint8_t* const data, const int size, const Type type);
   void FlushPacket();
 
   MATState m_state{};
 
-  uint32_t m_bufferCount{0};
-  std::vector<uint8_t> m_buffer;
+  std::uint32_t m_bufferCount{0U};
+  std::vector<std::uint8_t> m_buffer;
 
   Callback_t m_callback;
 };

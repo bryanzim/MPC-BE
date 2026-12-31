@@ -20,6 +20,8 @@
  */
 
 #include "stdafx.h"
+#include <cstring>
+
 #include "ExtLib/BaseClasses/streams.h"
 #include <aviriff.h>
 #include "WavDest.h"
@@ -36,8 +38,8 @@ const AMOVIESETUP_MEDIATYPE sudPinTypesOut[] = {
 };
 
 const AMOVIESETUP_PIN sudpPins[] = {
-	{(LPWSTR)L"Input", FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn), sudPinTypesIn},
-	{(LPWSTR)L"Output", FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesOut), sudPinTypesOut}
+	{const_cast<LPWSTR>(L"Input"), FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn), sudPinTypesIn},
+	{const_cast<LPWSTR>(L"Output"), FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesOut), sudPinTypesOut}
 };
 
 const AMOVIESETUP_FILTER sudFilter[] = {
@@ -48,15 +50,13 @@ CFactoryTemplate g_Templates[] = {
 	{L"WavDest", &__uuidof(CWavDestFilter), CreateInstance<CWavDestFilter>, nullptr, &sudFilter[0]}
 };
 
-int g_cTemplates = std::size(g_Templates);
+int g_cTemplates{ static_cast<int>(std::size(g_Templates)) };
 
-STDAPI DllRegisterServer()
-{
+STDAPI DllRegisterServer() {
 	return AMovieDllRegisterServer2(TRUE);
 }
 
-STDAPI DllUnregisterServer()
-{
+STDAPI DllUnregisterServer() {
 	return AMovieDllRegisterServer2(FALSE);
 }
 
@@ -70,10 +70,10 @@ CFilterApp theApp;
 // CWavDestFilter
 //
 
-CWavDestFilter::CWavDestFilter(LPUNKNOWN pUnk, HRESULT* phr)
-	: CTransformFilter(L"WavDest filter", pUnk, __uuidof(this))
+CWavDestFilter::CWavDestFilter(const LPUNKNOWN pUnk, HRESULT* const phr)
+	: CTransformFilter{L"WavDest filter", pUnk, __uuidof(this)}
 {
-	if (CWavDestOutputPin* pOut = DNew CWavDestOutputPin(this, phr)) {
+	if (CWavDestOutputPin* pOut{ DNew CWavDestOutputPin(this, phr) }) {
 		if (SUCCEEDED(*phr)) {
 			m_pOutput = pOut;
 		} else {
@@ -84,7 +84,7 @@ CWavDestFilter::CWavDestFilter(LPUNKNOWN pUnk, HRESULT* phr)
 		return;
 	}
 
-	if (CTransformInputPin* pIn = DNew CTransformInputPin(L"Transform input pin", this, phr, L"In")) {
+	if (CTransformInputPin* pIn{ DNew CTransformInputPin(L"Transform input pin", this, phr, L"In") }) {
 		if (SUCCEEDED(*phr)) {
 			m_pInput = pIn;
 		} else {
@@ -100,15 +100,13 @@ CWavDestFilter::~CWavDestFilter()
 {
 }
 
-HRESULT CWavDestFilter::CheckTransform(const CMediaType* mtIn, const CMediaType* mtOut)
-{
+[[nodiscard]] HRESULT CWavDestFilter::CheckTransform(const CMediaType* const mtIn, [[maybe_unused]] const CMediaType* const mtOut){
 	return CheckInputType(mtIn);
 }
 
-HRESULT CWavDestFilter::Receive(IMediaSample* pSample)
-{
-	ULONG cbOld = m_cbWavData;
-	HRESULT hr = CTransformFilter::Receive(pSample);
+[[nodiscard]] HRESULT CWavDestFilter::Receive(IMediaSample* const pSample){
+	const ULONG cbOld{ static_cast<ULONG>(m_cbWavData) };
+	const HRESULT hr{ static_cast<HRESULT>(CTransformFilter::Receive(pSample)) };
 
 	// don't update the count if Deliver() downstream fails.
 	if (hr != S_OK) {
@@ -118,17 +116,16 @@ HRESULT CWavDestFilter::Receive(IMediaSample* pSample)
 	return hr;
 }
 
-HRESULT CWavDestFilter::Transform(IMediaSample* pIn, IMediaSample* pOut)
-{
+[[nodiscard]] HRESULT CWavDestFilter::Transform(IMediaSample* const pIn, IMediaSample* const pOut){
 	REFERENCE_TIME rtStart, rtEnd;
 
-	HRESULT hr = Copy(pIn, pOut);
+	const HRESULT hr{ static_cast<HRESULT>(Copy(pIn, pOut)) };
 	if (FAILED(hr)) {
 		return hr;
 	}
 
 	// Prepare it for writing
-	LONG lActual = pOut->GetActualDataLength();
+	const LONG lActual{ static_cast<LONG>(pOut->GetActualDataLength()) };
 
 	if (m_cbWavData + m_cbHeader + lActual < m_cbWavData + m_cbHeader) { // overflow
 		return E_FAIL;
@@ -143,24 +140,23 @@ HRESULT CWavDestFilter::Transform(IMediaSample* pIn, IMediaSample* pOut)
 	return S_OK;
 }
 
-HRESULT CWavDestFilter::Copy(IMediaSample* pSource, IMediaSample* pDest) const
-{
+[[nodiscard]] HRESULT CWavDestFilter::Copy(IMediaSample* const pSource, IMediaSample* const pDest) const   {
 	BYTE* pSourceBuffer, * pDestBuffer;
-	long lSourceSize = pSource->GetActualDataLength();
+	const long lSourceSize{ static_cast<long>(pSource->GetActualDataLength()) };
 
 #ifdef _DEBUG
-	long lDestSize = pDest->GetSize();
+	const long lDestSize{ static_cast<long>(pDest->GetSize()) };
 	ASSERT(lDestSize >= lSourceSize);
 #endif
 
-	if (FAILED(pSource->GetPointer(&pSourceBuffer)) || !pSourceBuffer) {
+	if ((FAILED(pSource->GetPointer(&pSourceBuffer))) || !pSourceBuffer) {
 		return E_FAIL;
 	}
-	if (FAILED(pDest->GetPointer(&pDestBuffer)) || !pDestBuffer) {
+	if ((FAILED(pDest->GetPointer(&pDestBuffer))) || !pDestBuffer) {
 		return E_FAIL;
 	}
 
-	memcpy((PVOID)pDestBuffer, (PVOID)pSourceBuffer, lSourceSize);
+	std::memcpy(reinterpret_cast<PVOID>(pDestBuffer), reinterpret_cast<PVOID>(const_cast<void*>(static_cast<const void*>(pSourceBuffer))), lSourceSize);
 
 	// Copy the sample times
 
@@ -176,26 +172,24 @@ HRESULT CWavDestFilter::Copy(IMediaSample* pSource, IMediaSample* pDest) const
 
 	// Copy the media type
 	AM_MEDIA_TYPE* pMediaType;
-	if (SUCCEEDED(pSource->GetMediaType(&pMediaType)) && pMediaType) {
+	if ((SUCCEEDED(pSource->GetMediaType(&pMediaType))) && pMediaType) {
 		pDest->SetMediaType(pMediaType);
 		DeleteMediaType(pMediaType);
 	}
 
 	// Copy the actual data length
-	long lDataLength = pSource->GetActualDataLength();
+	const long lDataLength{ static_cast<long>(pSource->GetActualDataLength()) };
 	pDest->SetActualDataLength(lDataLength);
 
 	return NOERROR;
 }
 
-HRESULT CWavDestFilter::CheckInputType(const CMediaType* mtIn)
-{
+[[nodiscard]] HRESULT CWavDestFilter::CheckInputType(const CMediaType* const mtIn) {
 	return mtIn->formattype == FORMAT_WaveFormatEx ? S_OK : S_FALSE;
 }
 
-HRESULT CWavDestFilter::GetMediaType(int iPosition, CMediaType* pMediaType)
-{
-	ASSERT(iPosition == 0 || iPosition == 1);
+[[nodiscard]] HRESULT CWavDestFilter::GetMediaType(const int iPosition, CMediaType* const pMediaType) {
+	ASSERT((iPosition == 0) || (iPosition == 1));
 
 	if (iPosition == 0) {
 		pMediaType->SetType(&MEDIATYPE_Stream);
@@ -206,8 +200,7 @@ HRESULT CWavDestFilter::GetMediaType(int iPosition, CMediaType* pMediaType)
 	return VFW_S_NO_MORE_ITEMS;
 }
 
-HRESULT CWavDestFilter::DecideBufferSize(IMemAllocator* pAlloc, ALLOCATOR_PROPERTIES* pProperties)
-{
+[[nodiscard]] HRESULT CWavDestFilter::DecideBufferSize(IMemAllocator* const pAlloc, ALLOCATOR_PROPERTIES* const pProperties){
 	if (m_pInput->IsConnected() == FALSE) {
 		return E_UNEXPECTED;
 	}
@@ -215,15 +208,15 @@ HRESULT CWavDestFilter::DecideBufferSize(IMemAllocator* pAlloc, ALLOCATOR_PROPER
 	ASSERT(pAlloc);
 	ASSERT(pProperties);
 
-	HRESULT hr = NOERROR;
+	HRESULT hr{ static_cast<HRESULT>(NOERROR) };
 
 	pProperties->cBuffers = 1;
 	pProperties->cbAlign = 1;
 
 	CComPtr<IMemAllocator> pInAlloc;
 	ALLOCATOR_PROPERTIES InProps;
-	if (SUCCEEDED(hr = m_pInput->GetAllocator(&pInAlloc))
-			&& SUCCEEDED(hr = pInAlloc->GetProperties(&InProps))) {
+	if ((SUCCEEDED(hr = m_pInput->GetAllocator(&pInAlloc)))
+			&& (SUCCEEDED(hr = pInAlloc->GetProperties(&InProps)))) {
 		pProperties->cbBuffer = InProps.cbBuffer;
 	} else {
 		return hr;
@@ -238,8 +231,8 @@ HRESULT CWavDestFilter::DecideBufferSize(IMemAllocator* pAlloc, ALLOCATOR_PROPER
 
 	ASSERT(Actual.cBuffers == 1);
 
-	if (pProperties->cBuffers > Actual.cBuffers
-			|| pProperties->cbBuffer > Actual.cbBuffer) {
+	if ((pProperties->cBuffers > Actual.cBuffers)
+			|| (pProperties->cbBuffer > Actual.cbBuffer)) {
 		return E_FAIL;
 	}
 
@@ -254,8 +247,7 @@ HRESULT CWavDestFilter::DecideBufferSize(IMemAllocator* pAlloc, ALLOCATOR_PROPER
 // 0056872C
 //
 
-HRESULT CWavDestFilter::StartStreaming()
-{
+[[nodiscard]] HRESULT CWavDestFilter::StartStreaming() {
 	// leave space for the header
 	m_cbHeader = sizeof(RIFFLIST) +
 				 sizeof(RIFFCHUNK) +
@@ -267,33 +259,32 @@ HRESULT CWavDestFilter::StartStreaming()
 	return S_OK;
 }
 
-HRESULT CWavDestFilter::StopStreaming()
-{
+[[nodiscard]] HRESULT CWavDestFilter::StopStreaming() {
 	IStream* pStream;
 	if (m_pOutput->IsConnected() == FALSE) {
 		return E_FAIL;
 	}
 
-	IPin* pDwnstrmInputPin = m_pOutput->GetConnected();
+	IPin* const pDwnstrmInputPin{ m_pOutput->GetConnected() };
 
 	if (!pDwnstrmInputPin) {
 		return E_FAIL;
 	}
 
-	HRESULT hr = ((IMemInputPin*) pDwnstrmInputPin)->QueryInterface(IID_PPV_ARGS(&pStream));
+	HRESULT hr{ static_cast<HRESULT>((reinterpret_cast<IMemInputPin*>(const_cast<void*>(static_cast<const void*>(pDwnstrmInputPin))))->QueryInterface(IID_PPV_ARGS(&pStream))) };
 	if (SUCCEEDED(hr)) {
-		auto pb = std::make_unique<BYTE[]>(m_cbHeader);
+		const auto pb{ std::make_unique<BYTE[]>(m_cbHeader) };
 
-		RIFFLIST* pRiffWave = (RIFFLIST*)pb.get();
-		RIFFCHUNK* pRiffFmt = (RIFFCHUNK*)(pRiffWave + 1);
-		RIFFCHUNK* pRiffData = (RIFFCHUNK*)(((BYTE*)(pRiffFmt + 1)) + m_pInput->CurrentMediaType().FormatLength());
+		RIFFLIST* const pRiffWave{ reinterpret_cast<RIFFLIST*>(const_cast<void*>(static_cast<const void*>(pb.get()))) };
+		RIFFCHUNK* const pRiffFmt{ reinterpret_cast<RIFFCHUNK*>(const_cast<void*>(static_cast<const void*>((pRiffWave + 1)))) };
+		RIFFCHUNK* const pRiffData{ reinterpret_cast<RIFFCHUNK*>(const_cast<void*>(static_cast<const void*>(((reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>((pRiffFmt + 1))))) + m_pInput->CurrentMediaType().FormatLength())))) };
 
 		pRiffData->fcc = FCC('data');
 		pRiffData->cb = m_cbWavData;
 
 		pRiffFmt->fcc = FCC('fmt ');
 		pRiffFmt->cb = m_pInput->CurrentMediaType().FormatLength();
-		memcpy(pRiffFmt + 1, m_pInput->CurrentMediaType().Format(), pRiffFmt->cb);
+		std::memcpy(pRiffFmt + 1, m_pInput->CurrentMediaType().Format(), pRiffFmt->cb);
 
 		pRiffWave->fcc = FCC('RIFF');
 		pRiffWave->cb = m_cbWavData + m_cbHeader - sizeof(RIFFCHUNK);
@@ -312,19 +303,17 @@ HRESULT CWavDestFilter::StopStreaming()
 	return hr;
 }
 
-CWavDestOutputPin::CWavDestOutputPin(CTransformFilter* pFilter, HRESULT* phr)
-	: CTransformOutputPin(L"WavDest output pin", pFilter, phr, L"Out")
+CWavDestOutputPin::CWavDestOutputPin(CTransformFilter* const pFilter, HRESULT* const phr)
+	: CTransformOutputPin{L"WavDest output pin", pFilter, phr, L"Out"}
 {
 }
 
-STDMETHODIMP CWavDestOutputPin::EnumMediaTypes(IEnumMediaTypes** ppEnum)
-{
+[[nodiscard]] STDMETHODIMP CWavDestOutputPin::EnumMediaTypes(IEnumMediaTypes** const ppEnum){
 	return CBaseOutputPin::EnumMediaTypes(ppEnum);
 }
 
-HRESULT CWavDestOutputPin::CheckMediaType(const CMediaType* pmt)
-{
-	if (pmt->majortype == MEDIATYPE_Stream && pmt->subtype == MEDIASUBTYPE_WAVE) {
+[[nodiscard]] HRESULT CWavDestOutputPin::CheckMediaType(const CMediaType* const pmt) {
+	if ((pmt->majortype == MEDIATYPE_Stream) && (pmt->subtype == MEDIASUBTYPE_WAVE)) {
 		return S_OK;
 	} else {
 		return S_FALSE;

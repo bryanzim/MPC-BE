@@ -27,16 +27,16 @@ class CFocusThread : public CWinThread
 	DECLARE_DYNCREATE(CFocusThread)
 
 private:
-	HWND m_hWnd = nullptr;
-	HANDLE m_hEvtInit = nullptr;
+	HWND m_hWnd{ nullptr };
+	HANDLE m_hEvtInit{ nullptr };
 
 protected:
-	CFocusThread(void); // protected constructor used by dynamic creation
+	explicit CFocusThread(void); // protected constructor used by dynamic creation
 	~CFocusThread(void);
 
 public:
-	virtual BOOL InitInstance();
-	virtual int ExitInstance();
+	[[nodiscard]] virtual BOOL InitInstance();
+	[[nodiscard]] virtual int ExitInstance();
 
-	HWND GetFocusWindow();
+	[[nodiscard]] HWND GetFocusWindow() const;
 };

@@ -20,6 +20,9 @@
  */
 
 #include "stdafx.h"
+#include <array>
+#include <cstring>
+
 #include <wmcodecdsp.h>
 #include <moreuuids.h>
 #include "AVI2AC3Filter.h"
@@ -37,8 +40,8 @@ const AMOVIESETUP_MEDIATYPE sudPinTypesOut[] = {
 };
 
 const AMOVIESETUP_PIN sudpPins[] = {
-	{(LPWSTR)L"Input", FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn), sudPinTypesIn},
-	{(LPWSTR)L"Output", FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesOut), sudPinTypesOut}
+	{const_cast<LPWSTR>(L"Input"), FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn), sudPinTypesIn},
+	{const_cast<LPWSTR>(L"Output"), FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesOut), sudPinTypesOut}
 };
 
 const AMOVIESETUP_FILTER sudFilter[] = {
@@ -49,15 +52,13 @@ CFactoryTemplate g_Templates[] = {
 	{sudFilter[0].strName, sudFilter[0].clsID, CreateInstance<CAVI2AC3Filter>, nullptr, &sudFilter[0]}
 };
 
-int g_cTemplates = std::size(g_Templates);
+int g_cTemplates{ static_cast<int>(std::size(g_Templates)) };
 
-STDAPI DllRegisterServer()
-{
+STDAPI DllRegisterServer() {
 	return AMovieDllRegisterServer2(TRUE);
 }
 
-STDAPI DllUnregisterServer()
-{
+STDAPI DllUnregisterServer() {
 	return AMovieDllRegisterServer2(FALSE);
 }
 
@@ -71,8 +72,8 @@ CFilterApp theApp;
 // CAVI2AC3Filter
 //
 
-CAVI2AC3Filter::CAVI2AC3Filter(LPUNKNOWN lpunk, HRESULT* phr)
-	: CTransformFilter(L"CAVI2AC3Filter", lpunk, __uuidof(this))
+CAVI2AC3Filter::CAVI2AC3Filter(const LPUNKNOWN lpunk, HRESULT* const phr)
+	: CTransformFilter{L"CAVI2AC3Filter", lpunk, __uuidof(this)}
 {
 	if (phr) {
 		*phr = S_OK;
@@ -83,28 +84,27 @@ CAVI2AC3Filter::~CAVI2AC3Filter()
 {
 }
 
-HRESULT CAVI2AC3Filter::Transform(IMediaSample* pSample, IMediaSample* pOutSample)
-{
+[[nodiscard]] HRESULT CAVI2AC3Filter::Transform(IMediaSample* const pSample, IMediaSample* const pOutSample){
 	HRESULT hr;
 
-	BYTE* pIn = nullptr;
+	BYTE* pIn{ nullptr };
 	if (FAILED(hr = pSample->GetPointer(&pIn))) {
 		return hr;
 	}
-	BYTE* pInOrg = pIn;
+	BYTE* const pInOrg{ pIn };
 
-	long len = pSample->GetActualDataLength();
+	long len{ static_cast<long>(pSample->GetActualDataLength()) };
 	if (len <= 0) {
 		return S_FALSE;
 	}
 
-	BYTE* pOut = nullptr;
+	BYTE* pOut{ nullptr };
 	if (FAILED(hr = pOutSample->GetPointer(&pOut))) {
 		return hr;
 	}
-	BYTE* pOutOrg = pOut;
+	BYTE* const pOutOrg{ pOut };
 
-	int size = pOutSample->GetSize();
+	const int size{ static_cast<int>(pOutSample->GetSize()) };
 
 	if ((CheckAC3(&m_pInput->CurrentMediaType()) || CheckDTS(&m_pInput->CurrentMediaType()))
 			&& (CheckWAVEAC3(&m_pOutput->CurrentMediaType()) || CheckWAVEDTS(&m_pOutput->CurrentMediaType()))) {
@@ -122,21 +122,21 @@ HRESULT CAVI2AC3Filter::Transform(IMediaSample* pSample, IMediaSample* pOutSampl
 			return E_FAIL;
 		}
 
-		memcpy(pOut, pIn, len);
+		std::memcpy(pOut, pIn, len);
 		pOut += len;
 	} else if ((CheckWAVEAC3(&m_pInput->CurrentMediaType()) || CheckWAVEDTS(&m_pInput->CurrentMediaType()))
 			   && (CheckAC3(&m_pOutput->CurrentMediaType()) || CheckDTS(&m_pOutput->CurrentMediaType()))) {
-		if ((m_pOutput->CurrentMediaType().majortype == MEDIATYPE_DVD_ENCRYPTED_PACK
-				|| m_pOutput->CurrentMediaType().majortype == MEDIATYPE_MPEG2_PES)
-				&& (len + 12 + 3) >= 0x10000) { // damn, this can happen if the interleave time is too big
-			REFERENCE_TIME rtStart = 0, rtStop = 1;
-			bool fHasTime = (S_OK == pSample->GetTime(&rtStart, &rtStop));
+		if (((m_pOutput->CurrentMediaType().majortype == MEDIATYPE_DVD_ENCRYPTED_PACK)
+				|| (m_pOutput->CurrentMediaType().majortype == MEDIATYPE_MPEG2_PES))
+				&& ((len + 12 + 3) >= 0x10000)) { // damn, this can happen if the interleave time is too big
+			REFERENCE_TIME rtStart{ 0 }, rtStop{ 1 };
+			const bool fHasTime{ static_cast<bool>((S_OK == pSample->GetTime(&rtStart, &rtStop))) };
 
-			bool fDiscontinuity = (S_OK == pOutSample->IsDiscontinuity());
+			bool fDiscontinuity{ static_cast<bool>((S_OK == pOutSample->IsDiscontinuity())) };
 
-			int pos = 0;
+			int pos{ 0 };
 			while (pos < len) {
-				int curlen = std::min(len - pos, 2013L);
+				const int curlen{ static_cast<int>(std::min(len - pos, 2013L)) };
 				pos += 2013;
 
 				CComPtr<IMediaSample> pOutSample;
@@ -154,29 +154,29 @@ HRESULT CAVI2AC3Filter::Transform(IMediaSample* pSample, IMediaSample* pOutSampl
 					pOutSample->SetDiscontinuity(FALSE);
 				}
 
-				BYTE* pOut = nullptr;
+				BYTE* pOut{ nullptr };
 				if (FAILED(hr = pOutSample->GetPointer(&pOut))) {
 					return hr;
 				}
-				BYTE* pOutOrg = pOut;
+				BYTE* const pOutOrg{ pOut };
 
-				int size = pOutSample->GetSize();
+				const int size{ static_cast<int>(pOutSample->GetSize()) };
 
-				const GUID* majortype = &m_pOutput->CurrentMediaType().majortype;
-				const GUID* subtype = &m_pOutput->CurrentMediaType().subtype;
+				const GUID* majortype{ &m_pOutput->CurrentMediaType().majortype };
+				const GUID* const subtype{ &m_pOutput->CurrentMediaType().subtype };
 
 				if (*majortype == MEDIATYPE_DVD_ENCRYPTED_PACK) {
 					if (size < curlen + 32 + 3) {
 						return E_FAIL;
 					}
 
-					BYTE PESHeader[] = {
+					std::array<BYTE, 18U> PESHeader{
 						0x00,0x00,0x01,0xBA,			// PES id
 						0x44,0x00,0x04,0x00,0x04,0x01,	// SCR (0)
 						0x01,0x89,0xC3,0xF8,			// mux rate (1260000 bytes/sec, 22bits), marker (2bits), reserved (~0, 5bits), stuffing (0, 3bits)
 					};
 
-					memcpy(pOut, &PESHeader, sizeof(PESHeader));
+					std::memcpy(pOut, PESHeader.data(), sizeof(PESHeader));
 					pOut += sizeof(PESHeader);
 
 					majortype = &MEDIATYPE_MPEG2_PES;
@@ -187,7 +187,7 @@ HRESULT CAVI2AC3Filter::Transform(IMediaSample* pSample, IMediaSample* pOutSampl
 						return E_FAIL;
 					}
 
-					BYTE Private1Header[] = {
+					std::array<BYTE, 25U> Private1Header{
 						0x00,0x00,0x01,0xBD,			// private stream 1 id
 						0x07,0xEC,						// packet length (TODO: modify it later)
 						0x81,0x80,						// marker, original, PTS - flags
@@ -198,7 +198,7 @@ HRESULT CAVI2AC3Filter::Transform(IMediaSample* pSample, IMediaSample* pOutSampl
 						0x01,0x00,0x01,					// no idea about the first byte, the sencond+third seem to show the ac3/dts header sync offset plus one (dvd2avi doesn't output it to the ac3/dts file so we have to put it back)
 					};
 
-					int packetlen = curlen + 12 + 3;
+					const int packetlen{ static_cast<int>(curlen + 12 + 3) };
 					ASSERT(packetlen <= 0xffff);
 					Private1Header[4] = (packetlen>>8)&0xff;
 					Private1Header[5] = packetlen&0xff;
@@ -208,18 +208,18 @@ HRESULT CAVI2AC3Filter::Transform(IMediaSample* pSample, IMediaSample* pOutSampl
 					}
 
 					if (*subtype == MEDIASUBTYPE_DOLBY_AC3) {
-						for (int i = 0; i < curlen; i++) {
+						for (int i{ 0 }; i < curlen; ++i) {
 							if (GETU32(&pIn[i]) == 0x770B) {
-								i++;
+								++i;
 								Private1Header[19] = (i>>8)&0xff;
 								Private1Header[20] = i&0xff;
 								break;
 							}
 						}
 					} else if (*subtype == MEDIASUBTYPE_DTS) {
-						for (int i = 0; i < curlen; i++) {
+						for (int i{ 0 }; i < curlen; ++i) {
 							if (GETU32(&pIn[i]) == 0x0180FE7F) {
-								i++;
+								++i;
 								Private1Header[19] = (i>>8)&0xff;
 								Private1Header[20] = i&0xff;
 								break;
@@ -227,7 +227,7 @@ HRESULT CAVI2AC3Filter::Transform(IMediaSample* pSample, IMediaSample* pOutSampl
 						}
 					}
 
-					memcpy(pOut, &Private1Header, sizeof(Private1Header));
+					std::memcpy(pOut, Private1Header.data(), sizeof(Private1Header));
 					pOut += sizeof(Private1Header);
 
 					majortype = &MEDIATYPE_Audio;
@@ -237,7 +237,7 @@ HRESULT CAVI2AC3Filter::Transform(IMediaSample* pSample, IMediaSample* pOutSampl
 					if (size < curlen) {
 						return E_FAIL;
 					}
-					memcpy(pOut, pIn, curlen);
+					std::memcpy(pOut, pIn, curlen);
 					pIn += curlen;
 					pOut += curlen;
 				}
@@ -249,21 +249,21 @@ HRESULT CAVI2AC3Filter::Transform(IMediaSample* pSample, IMediaSample* pOutSampl
 
 			return S_FALSE;
 		} else { // phew, we can do the easier way
-			const GUID* majortype = &m_pOutput->CurrentMediaType().majortype;
-			const GUID* subtype = &m_pOutput->CurrentMediaType().subtype;
+			const GUID* majortype{ &m_pOutput->CurrentMediaType().majortype };
+			const GUID* const subtype{ &m_pOutput->CurrentMediaType().subtype };
 
 			if (*majortype == MEDIATYPE_DVD_ENCRYPTED_PACK) {
 				if (size < len + 32 + 3) {
 					return E_FAIL;
 				}
 
-				BYTE PESHeader[] = {
+				std::array<BYTE, 18U> PESHeader{
 					0x00,0x00,0x01,0xBA,			// PES id
 					0x44,0x00,0x04,0x00,0x04,0x01,	// SCR (0)
 					0x01,0x89,0xC3,0xF8,			// mux rate (1260000 bytes/sec, 22bits), marker (2bits), reserved (~0, 5bits), stuffing (0, 3bits)
 				};
 
-				memcpy(pOut, &PESHeader, sizeof(PESHeader));
+				std::memcpy(pOut, PESHeader.data(), sizeof(PESHeader));
 				pOut += sizeof(PESHeader);
 
 				majortype = &MEDIATYPE_MPEG2_PES;
@@ -274,7 +274,7 @@ HRESULT CAVI2AC3Filter::Transform(IMediaSample* pSample, IMediaSample* pOutSampl
 					return E_FAIL;
 				}
 
-				BYTE Private1Header[] = {
+				std::array<BYTE, 25U> Private1Header{
 					0x00,0x00,0x01,0xBD,			// private stream 1 id
 					0x07,0xEC,						// packet length (TODO: modify it later)
 					0x81,0x80,						// marker, original, PTS - flags
@@ -285,7 +285,7 @@ HRESULT CAVI2AC3Filter::Transform(IMediaSample* pSample, IMediaSample* pOutSampl
 					0x01,0x00,0x01,					// no idea about the first byte, the sencond+third seem to show the ac3/dts header sync offset plus one (dvd2avi doesn't output it to the ac3/dts file so we have to put it back)
 				};
 
-				int packetlen = len + 12 + 3;
+				const int packetlen{ static_cast<int>(len + 12 + 3) };
 				ASSERT(packetlen <= 0xffff);
 				Private1Header[4] = (packetlen>>8)&0xff;
 				Private1Header[5] = packetlen&0xff;
@@ -294,7 +294,7 @@ HRESULT CAVI2AC3Filter::Transform(IMediaSample* pSample, IMediaSample* pOutSampl
 					Private1Header[17] += 8;
 				}
 
-				memcpy(pOut, &Private1Header, sizeof(Private1Header));
+				std::memcpy(pOut, Private1Header.data(), sizeof(Private1Header));
 				pOut += sizeof(Private1Header);
 
 				majortype = &MEDIATYPE_Audio;
@@ -305,7 +305,7 @@ HRESULT CAVI2AC3Filter::Transform(IMediaSample* pSample, IMediaSample* pOutSampl
 					return E_FAIL;
 				}
 
-				memcpy(pOut, pIn, len);
+				std::memcpy(pOut, pIn, len);
 				pIn += len;
 				pOut += len;
 			}
@@ -319,60 +319,53 @@ HRESULT CAVI2AC3Filter::Transform(IMediaSample* pSample, IMediaSample* pOutSampl
 	return S_OK;
 }
 
-bool CAVI2AC3Filter::CheckAC3(const CMediaType* pmt)
-{
-	return (pmt->majortype == MEDIATYPE_Audio
-			|| pmt->majortype == MEDIATYPE_MPEG2_PES
-			|| pmt->majortype == MEDIATYPE_DVD_ENCRYPTED_PACK)
-		   && pmt->subtype == MEDIASUBTYPE_DOLBY_AC3;
+[[nodiscard]] bool CAVI2AC3Filter::CheckAC3(const CMediaType* const pmt) {
+	return ((pmt->majortype == MEDIATYPE_Audio)
+			|| (pmt->majortype == MEDIATYPE_MPEG2_PES)
+			|| (pmt->majortype == MEDIATYPE_DVD_ENCRYPTED_PACK))
+		   && (pmt->subtype == MEDIASUBTYPE_DOLBY_AC3);
 }
 
-bool CAVI2AC3Filter::CheckDTS(const CMediaType* pmt)
-{
-	return (pmt->majortype == MEDIATYPE_Audio
-			|| pmt->majortype == MEDIATYPE_MPEG2_PES
-			|| pmt->majortype == MEDIATYPE_DVD_ENCRYPTED_PACK)
-		   && pmt->subtype == MEDIASUBTYPE_DTS;
+[[nodiscard]] bool CAVI2AC3Filter::CheckDTS(const CMediaType* const pmt) {
+	return ((pmt->majortype == MEDIATYPE_Audio)
+			|| (pmt->majortype == MEDIATYPE_MPEG2_PES)
+			|| (pmt->majortype == MEDIATYPE_DVD_ENCRYPTED_PACK))
+		   && (pmt->subtype == MEDIASUBTYPE_DTS);
 }
 
-bool CAVI2AC3Filter::CheckWAVEAC3(const CMediaType* pmt)
-{
-	return pmt->majortype == MEDIATYPE_Audio
-		   && pmt->subtype == MEDIASUBTYPE_WAVE_DOLBY_AC3
-		   && pmt->formattype == FORMAT_WaveFormatEx
-		   && ((WAVEFORMATEX*)pmt->pbFormat)->wFormatTag == WAVE_FORMAT_DOLBY_AC3;
+[[nodiscard]] bool CAVI2AC3Filter::CheckWAVEAC3(const CMediaType* const pmt) {
+	return (pmt->majortype == MEDIATYPE_Audio)
+		   && (pmt->subtype == MEDIASUBTYPE_WAVE_DOLBY_AC3)
+		   && (pmt->formattype == FORMAT_WaveFormatEx)
+		   && ((reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(pmt->pbFormat))))->wFormatTag == WAVE_FORMAT_DOLBY_AC3);
 }
 
-bool CAVI2AC3Filter::CheckWAVEDTS(const CMediaType* pmt)
-{
-	return pmt->majortype == MEDIATYPE_Audio
-		   && pmt->subtype == MEDIASUBTYPE_DTS2
-		   && pmt->formattype == FORMAT_WaveFormatEx
-		   && ((WAVEFORMATEX*)pmt->pbFormat)->wFormatTag == WAVE_FORMAT_DTS2;
+[[nodiscard]] bool CAVI2AC3Filter::CheckWAVEDTS(const CMediaType* const pmt) {
+	return (pmt->majortype == MEDIATYPE_Audio)
+		   && (pmt->subtype == MEDIASUBTYPE_DTS2)
+		   && (pmt->formattype == FORMAT_WaveFormatEx)
+		   && ((reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(pmt->pbFormat))))->wFormatTag == WAVE_FORMAT_DTS2);
 }
 
-HRESULT CAVI2AC3Filter::CheckInputType(const CMediaType* mtIn)
-{
-	bool fWaveFormatEx = !!(mtIn->formattype == FORMAT_WaveFormatEx);
+[[nodiscard]] HRESULT CAVI2AC3Filter::CheckInputType(const CMediaType* const mtIn){
+	const bool fWaveFormatEx{ static_cast<bool>(!!(mtIn->formattype == FORMAT_WaveFormatEx)) };
 
-	return CheckAC3(mtIn) && fWaveFormatEx || CheckDTS(mtIn) && fWaveFormatEx
+	return (CheckAC3(mtIn) && fWaveFormatEx) || (CheckDTS(mtIn) && fWaveFormatEx)
 		   || CheckWAVEAC3(mtIn) || CheckWAVEDTS(mtIn)
 		   ? S_OK
 		   : VFW_E_TYPE_NOT_ACCEPTED;
 }
 
-HRESULT CAVI2AC3Filter::CheckTransform(const CMediaType* mtIn, const CMediaType* mtOut)
-{
-	return CheckAC3(mtIn) && CheckWAVEAC3(mtOut)
-		   || CheckWAVEAC3(mtIn) && CheckAC3(mtOut)
-		   || CheckDTS(mtIn) && CheckWAVEDTS(mtOut)
-		   || CheckWAVEDTS(mtIn) && CheckDTS(mtOut)
+[[nodiscard]] HRESULT CAVI2AC3Filter::CheckTransform(const CMediaType* const mtIn, const CMediaType* const mtOut){
+	return (CheckAC3(mtIn) && CheckWAVEAC3(mtOut))
+		   || (CheckWAVEAC3(mtIn) && CheckAC3(mtOut))
+		   || (CheckDTS(mtIn) && CheckWAVEDTS(mtOut))
+		   || (CheckWAVEDTS(mtIn) && CheckDTS(mtOut))
 		   ? S_OK
 		   : VFW_E_TYPE_NOT_ACCEPTED;
 }
 
-HRESULT CAVI2AC3Filter::DecideBufferSize(IMemAllocator* pAllocator, ALLOCATOR_PROPERTIES* pProperties)
-{
+[[nodiscard]] HRESULT CAVI2AC3Filter::DecideBufferSize(IMemAllocator* const pAllocator, ALLOCATOR_PROPERTIES* const pProperties){
 	if (m_pInput->IsConnected() == FALSE) {
 		return E_UNEXPECTED;
 	}
@@ -396,22 +389,20 @@ HRESULT CAVI2AC3Filter::DecideBufferSize(IMemAllocator* pAllocator, ALLOCATOR_PR
 		return hr;
 	}
 
-	return(pProperties->cBuffers > Actual.cBuffers || pProperties->cbBuffer > Actual.cbBuffer
+	return((pProperties->cBuffers > Actual.cBuffers) || (pProperties->cbBuffer > Actual.cbBuffer)
 		   ? E_FAIL
 		   : NOERROR);
 }
 
-HRESULT CAVI2AC3Filter::GetMediaType(int iPosition, CMediaType* pMediaType)
-{
+[[nodiscard]] HRESULT CAVI2AC3Filter::GetMediaType(const int iPosition, CMediaType* const pMediaType) {
 	if (m_pInput->IsConnected() == FALSE) {
 		return E_UNEXPECTED;
 	}
 
-	const GUID& majortype = m_pInput->CurrentMediaType().majortype;
-	const GUID& subtype = m_pInput->CurrentMediaType().subtype;
-	UNREFERENCED_PARAMETER(majortype);
+	[[maybe_unused]] const GUID& majortype{ m_pInput->CurrentMediaType().majortype };
+	const GUID& subtype{ m_pInput->CurrentMediaType().subtype };
 
-	if (CheckAC3(&m_pInput->CurrentMediaType()) || CheckDTS(&m_pInput->CurrentMediaType())) {
+	if ((CheckAC3(&m_pInput->CurrentMediaType())) || (CheckDTS(&m_pInput->CurrentMediaType()))) {
 		if (iPosition < 0) {
 			return E_INVALIDARG;
 		}
@@ -422,12 +413,12 @@ HRESULT CAVI2AC3Filter::GetMediaType(int iPosition, CMediaType* pMediaType)
 		pMediaType->majortype = MEDIATYPE_Audio;
 
 		pMediaType->formattype = FORMAT_WaveFormatEx;
-		WAVEFORMATEX* wfe = (WAVEFORMATEX*)pMediaType->AllocFormatBuffer(sizeof(WAVEFORMATEX));
-		memset(wfe, 0, sizeof(WAVEFORMATEX));
+		WAVEFORMATEX* const wfe{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(pMediaType->AllocFormatBuffer(sizeof(WAVEFORMATEX))))) };
+		std::memset(wfe, 0, sizeof(WAVEFORMATEX));
 		wfe->cbSize = sizeof(WAVEFORMATEX);
-		wfe->nAvgBytesPerSec = ((WAVEFORMATEX*)m_pInput->CurrentMediaType().pbFormat)->nAvgBytesPerSec;
-		wfe->nSamplesPerSec = ((WAVEFORMATEX*)m_pInput->CurrentMediaType().pbFormat)->nSamplesPerSec;
-		wfe->wBitsPerSample = ((WAVEFORMATEX*)m_pInput->CurrentMediaType().pbFormat)->wBitsPerSample;
+		wfe->nAvgBytesPerSec = (reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(m_pInput->CurrentMediaType().pbFormat))))->nAvgBytesPerSec;
+		wfe->nSamplesPerSec = (reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(m_pInput->CurrentMediaType().pbFormat))))->nSamplesPerSec;
+		wfe->wBitsPerSample = (reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(m_pInput->CurrentMediaType().pbFormat))))->wBitsPerSample;
 		wfe->nChannels = 2;
 		wfe->nBlockAlign = 1;
 
@@ -440,7 +431,7 @@ HRESULT CAVI2AC3Filter::GetMediaType(int iPosition, CMediaType* pMediaType)
 		} else {
 			return E_INVALIDARG;
 		}
-	} else if (CheckWAVEAC3(&m_pInput->CurrentMediaType()) || CheckWAVEDTS(&m_pInput->CurrentMediaType())) {
+	} else if ((CheckWAVEAC3(&m_pInput->CurrentMediaType())) || (CheckWAVEDTS(&m_pInput->CurrentMediaType()))) {
 		if (iPosition < 0) {
 			return E_INVALIDARG;
 		}
@@ -452,8 +443,8 @@ HRESULT CAVI2AC3Filter::GetMediaType(int iPosition, CMediaType* pMediaType)
 			pMediaType->subtype = MEDIASUBTYPE_DOLBY_AC3;
 
 			pMediaType->formattype = FORMAT_WaveFormatEx;
-			DOLBYAC3WAVEFORMAT* wfe = (DOLBYAC3WAVEFORMAT*)pMediaType->AllocFormatBuffer(sizeof(DOLBYAC3WAVEFORMAT));
-			memset(wfe, 0, sizeof(DOLBYAC3WAVEFORMAT));
+			DOLBYAC3WAVEFORMAT* const wfe{ reinterpret_cast<DOLBYAC3WAVEFORMAT*>(const_cast<void*>(static_cast<const void*>(pMediaType->AllocFormatBuffer(sizeof(DOLBYAC3WAVEFORMAT))))) };
+			std::memset(wfe, 0, sizeof(DOLBYAC3WAVEFORMAT));
 			// unfortunately we can't tell what we are going to get in transform,
 			// so we just set the most common values and hope that the ac3 decoder
 			// is flexible enough (it is usually :) to find out these from the bitstream
@@ -466,8 +457,8 @@ HRESULT CAVI2AC3Filter::GetMediaType(int iPosition, CMediaType* pMediaType)
 			pMediaType->subtype = MEDIASUBTYPE_DTS;
 
 			pMediaType->formattype = FORMAT_WaveFormatEx;
-			WAVEFORMATEX* wfe = (WAVEFORMATEX*)pMediaType->AllocFormatBuffer(sizeof(WAVEFORMATEX));
-			memset(wfe, 0, sizeof(WAVEFORMATEX));
+			WAVEFORMATEX* const wfe{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(pMediaType->AllocFormatBuffer(sizeof(WAVEFORMATEX))))) };
+			std::memset(wfe, 0, sizeof(WAVEFORMATEX));
 			// same case as with ac3, but this time we don't even know the structure
 			wfe->cbSize = sizeof(WAVEFORMATEX);
 			wfe->wFormatTag = WAVE_FORMAT_PCM;

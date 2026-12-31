@@ -30,8 +30,8 @@ namespace Youtube
 		CString        title;
 		CString        content;
 		CString        fname;
-		SYSTEMTIME     dtime    = { 0 };
-		REFERENCE_TIME duration = 0;
+		SYSTEMTIME     dtime    { 0 };
+		REFERENCE_TIME duration{ 0 };
 		CString        thumbnailUrl;
 		CString        userAgent;
 		std::vector<Chapters> chaptersList;
@@ -49,10 +49,10 @@ namespace Youtube
 		}
 	};
 
-	bool CheckYtVideoURL(CString url);
-	bool CheckYtPlaylistURL(CString url);
+	[[nodiscard]] bool CheckYtVideoURL(const CString url);
+	[[nodiscard]] bool CheckYtPlaylistURL(const CString url);
 
-	bool Parse_Playlist(CString url, CFileItemList& youtubePlaylist, int& idx_CurrentPlay);
+	[[nodiscard]] bool Parse_Playlist(const CString url, CFileItemList& youtubePlaylist, int& idx_CurrentPlay);
 
-	bool ParseMetadata(CString url, YoutubeFields& y_fields);
+	[[nodiscard]] bool ParseMetadata(const CString url, YoutubeFields& y_fields);
 }

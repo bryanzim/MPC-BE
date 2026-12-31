@@ -28,26 +28,26 @@
 CMPCSocket::CMPCSocket()
 {
 	CRegKey key;
-	ULONG len			= MAX_PATH;
-	DWORD ProxyEnable	= 0;
+	ULONG len{ static_cast<ULONG>(MAX_PATH) };
+	DWORD ProxyEnable{ 0U };
 	if (ERROR_SUCCESS == key.Open(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings", KEY_READ)) {
-		if (ERROR_SUCCESS == key.QueryDWORDValue(L"ProxyEnable", ProxyEnable) && ProxyEnable
-				&& ERROR_SUCCESS == key.QueryStringValue(L"ProxyServer", m_sProxyServer.GetBufferSetLength(MAX_PATH), &len)) {
+		if ((ERROR_SUCCESS == key.QueryDWORDValue(L"ProxyEnable", ProxyEnable)) && ProxyEnable
+				&& (ERROR_SUCCESS == key.QueryStringValue(L"ProxyServer", m_sProxyServer.GetBufferSetLength(MAX_PATH), &len))) {
 			m_sProxyServer.ReleaseBufferSetLength(len);
 
 			std::list<CStringW> sl;
 			m_sProxyServer = Explode(m_sProxyServer, sl, L';');
 			for (const auto& item : sl) {
 				std::list<CStringW> sl2;
-				if (!Explode(item, sl2, L'=', 2).CompareNoCase(L"http") && sl2.size() == 2) {
+				if (!Explode(item, sl2, L'=', 2).CompareNoCase(L"http") && (sl2.size() == 2U)) {
 					m_sProxyServer = sl2.back();
 					break;
 				}
 			}
 
 			m_sProxyServer = Explode(m_sProxyServer, sl, L':');
-			if (sl.size() > 1) {
-				m_nProxyPort = wcstol(sl.back(), nullptr, 10);
+			if (sl.size() > 1U) {
+				m_nProxyPort = std::wcstol(sl.back(), nullptr, 10);
 			}
 
 			m_bProxyEnable = (ProxyEnable && !m_sProxyServer.IsEmpty() && m_nProxyPort);
@@ -94,8 +94,8 @@ BOOL CMPCSocket::Connect(const CUrlParser& urlParser, const BOOL bConnectOnly/* 
 		KillTimeOut();
 	}
 
-	CStringA host = CStringA(urlParser.GetHostName());
-	CStringA path = CStringA(urlParser.GetUrlPath()) + CStringA(urlParser.GetExtraInfo());
+	const CStringA host{ CStringA(urlParser.GetHostName()) };
+	CStringA path{ CStringA(urlParser.GetUrlPath()) + CStringA(urlParser.GetExtraInfo()) };
 
 	if (m_bProxyEnable) {
 		path = urlParser.GetUrl();
@@ -129,12 +129,11 @@ BOOL CMPCSocket::Connect(const CUrlParser& urlParser, const BOOL bConnectOnly/* 
 	return TRUE;
 }
 
-BOOL CMPCSocket::OnMessagePending()
-{
+[[nodiscard]] BOOL CMPCSocket::OnMessagePending() {
 	MSG msg;
 
 	if (::PeekMessageW(&msg, nullptr, WM_TIMER, WM_TIMER, PM_REMOVE)) {
-		if (msg.wParam == (UINT) m_nTimerID) {
+		if (msg.wParam == static_cast<UINT>(m_nTimerID)) {
 			DLog(L"CMPCSocket::OnMessagePending(WM_TIMER) PASSED!");
 			// Remove the message and call CancelBlockingCall.
 			::PeekMessageW(&msg, nullptr, WM_TIMER, WM_TIMER, PM_REMOVE);
@@ -147,34 +146,30 @@ BOOL CMPCSocket::OnMessagePending()
 	return __super::OnMessagePending();
 }
 
-void CMPCSocket::SetTimeOut(const UINT uConnectTimeOut, const UINT uReceiveTimeOut)
-{
+void CMPCSocket::SetTimeOut(const UINT uConnectTimeOut, const UINT uReceiveTimeOut) {
 	m_uConnectTimeOut = uConnectTimeOut;
 	m_uReceiveTimeOut = uReceiveTimeOut;
 }
 
-BOOL CMPCSocket::SetTimeOut(const UINT uTimeOut)
-{
+[[nodiscard]] BOOL CMPCSocket::SetTimeOut(const UINT uTimeOut) {
 	m_nTimerID = SetTimer(nullptr, 0, uTimeOut, nullptr);
 	return (m_nTimerID != 0);
 }
 
-BOOL CMPCSocket::KillTimeOut()
-{
+[[nodiscard]] BOOL CMPCSocket::KillTimeOut() {
 	return KillTimer(nullptr, m_nTimerID);
 }
 
-BOOL CMPCSocket::SendRequest()
-{
+[[nodiscard]] BOOL CMPCSocket::SendRequest() {
 	if (m_uReceiveTimeOut) {
 		SetTimeOut(m_uReceiveTimeOut);
 	}
 
-	BOOL ret = (Send((LPCSTR)m_RequestHdr, m_RequestHdr.GetLength()) == m_RequestHdr.GetLength());
+	const BOOL ret{ static_cast<BOOL>((Send(static_cast<LPCSTR>(m_RequestHdr), m_RequestHdr.GetLength()) == m_RequestHdr.GetLength())) };
 
 	m_Hdr.Empty();
 	if (ret) {
-		while (m_Hdr.Find("\r\n\r\n") == -1 && m_Hdr.GetLength() < 4096) {
+		while ((m_Hdr.Find("\r\n\r\n") == -1) && (m_Hdr.GetLength() < 4096)) {
 			CStringA str;
 			str.ReleaseBuffer(Receive(str.GetBuffer(1), 1)); // SOCKET_ERROR == -1, also suitable for ReleaseBuffer
 			if (str.IsEmpty()) {
@@ -193,8 +188,7 @@ BOOL CMPCSocket::SendRequest()
 	return ret;
 }
 
-void CMPCSocket::SetProxy(const CStringW& ProxyServer, const DWORD ProxyPort)
-{
+void CMPCSocket::SetProxy(const CStringW& ProxyServer, const DWORD ProxyPort) {
 	if (!ProxyServer.IsEmpty() && ProxyPort) {
 		m_bProxyEnable	= TRUE;
 		m_sProxyServer	= ProxyServer;
@@ -202,17 +196,14 @@ void CMPCSocket::SetProxy(const CStringW& ProxyServer, const DWORD ProxyPort)
 	}
 }
 
-void CMPCSocket::SetUserAgent(const CStringA& UserAgent)
-{
+void CMPCSocket::SetUserAgent(const CStringA& UserAgent) {
 	m_sUserAgent = UserAgent;
 }
 
-void CMPCSocket::AddHeaderParams(const CStringA& sHeaderParam)
-{
+void CMPCSocket::AddHeaderParams(const CStringA& sHeaderParam) {
 	m_AddHeaderParams.push_back(sHeaderParam);
 }
 
-void CMPCSocket::ClearHeaderParams()
-{
+void CMPCSocket::ClearHeaderParams() {
 	m_AddHeaderParams.clear();
 }

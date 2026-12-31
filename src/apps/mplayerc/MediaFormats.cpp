@@ -1,4 +1,4 @@
-/*
+﻿/*
  * (C) 2003-2006 Gabest
  * (C) 2006-2024 see Authors.txt
  *
@@ -28,25 +28,25 @@
 //
 
 CMediaFormatCategory::CMediaFormatCategory()
-	: m_filetype(TVideo)
+	: m_filetype{TVideo}
 {
 }
 
 CMediaFormatCategory::CMediaFormatCategory(const CString& label, const CString& description, std::list<CString>& exts, const filetype_t& filetype, const CString& specreqnote)
-	: m_label(label)
-	, m_description(description)
-	, m_specreqnote(specreqnote)
-	, m_filetype(filetype)
-	, m_exts(exts)
-	, m_backupexts(exts)
+	: m_label{label}
+	, m_description{description}
+	, m_specreqnote{specreqnote}
+	, m_filetype{filetype}
+	, m_exts{exts}
+	, m_backupexts{exts}
 {
 }
 
 CMediaFormatCategory::CMediaFormatCategory(const CString& label, const CString& description, const CString& exts, const filetype_t& filetype, const CString& specreqnote)
-	: m_label(label)
-	, m_description(description)
-	, m_specreqnote(specreqnote)
-	, m_filetype(filetype)
+	: m_label{label}
+	, m_description{description}
+	, m_specreqnote{specreqnote}
+	, m_filetype{filetype}
 {
 	ExplodeMin(exts, m_exts, ' ');
 
@@ -61,12 +61,11 @@ CMediaFormatCategory::~CMediaFormatCategory()
 {
 }
 
-void CMediaFormatCategory::UpdateData(const bool& bSave)
-{
+void CMediaFormatCategory::UpdateData(const bool& bSave) {
 	if (bSave) {
 		AfxGetProfile().WriteString(IDS_R_FILEFORMATS, m_label, GetExts());
 	} else {
-		CString exts = GetExts();
+		CString exts{ GetExts() };
 		AfxGetProfile().ReadString(IDS_R_FILEFORMATS, m_label, exts);
 		SetExts(exts);
 	}
@@ -91,8 +90,7 @@ CMediaFormatCategory& CMediaFormatCategory::operator = (const CMediaFormatCatego
 	return *this;
 }
 
-void CMediaFormatCategory::RestoreDefaultExts()
-{
+void CMediaFormatCategory::RestoreDefaultExts() {
 	m_exts = m_backupexts;
 }
 
@@ -101,14 +99,13 @@ void CMediaFormatCategory::SetExts(std::list<CString>& exts)
 	m_exts = exts;
 }
 
-void CMediaFormatCategory::SetExts(const CString& exts)
-{
+void CMediaFormatCategory::SetExts(const CString& exts) {
 	m_exts.clear();
 	ExplodeMin(exts, m_exts, ' ');
 
-	for (auto it = m_exts.begin(); it != m_exts.end();) {
-		auto cur = it++;
-		CString& ext = *cur;
+	for (auto it{ m_exts.begin() }; it != m_exts.end();) {
+		const auto cur{ ++it };
+		CString& ext{ *cur };
 		ext.TrimLeft('.');
 
 		if (ext.FindOneOf(L".\\/:*?\"<>|") >= 0) {
@@ -117,8 +114,7 @@ void CMediaFormatCategory::SetExts(const CString& exts)
 	}
 }
 
-CString CMediaFormatCategory::GetFilter() const
-{
+[[nodiscard]] CString CMediaFormatCategory::GetFilter() const   {
 	CString filter;
 
 	for (const auto& ext : m_exts) {
@@ -129,13 +125,11 @@ CString CMediaFormatCategory::GetFilter() const
 	return filter;
 }
 
-CString CMediaFormatCategory::GetExts() const
-{
+[[nodiscard]] CString CMediaFormatCategory::GetExts() const   {
 	return Implode(m_exts, ' ');
 }
 
-CString CMediaFormatCategory::GetExtsWithPeriod() const
-{
+[[nodiscard]] CString CMediaFormatCategory::GetExtsWithPeriod() const   {
 	CString exts;
 
 	for (const auto& ext : m_exts) {
@@ -146,8 +140,7 @@ CString CMediaFormatCategory::GetExtsWithPeriod() const
 	return exts;
 }
 
-CString CMediaFormatCategory::GetBackupExts() const
-{
+[[nodiscard]] CString CMediaFormatCategory::GetBackupExts() const   {
 	return Implode(m_backupexts, ' ');
 }
 
@@ -155,8 +148,7 @@ CString CMediaFormatCategory::GetBackupExts() const
 // CMediaFormats
 //
 
-void CMediaFormats::UpdateData(const bool bSave)
-{
+void CMediaFormats::UpdateData(const bool bSave) {
 	if (bSave) {
 		AfxGetProfile().DeleteSection(IDS_R_FILEFORMATS);
 	} else {
@@ -230,25 +222,39 @@ void CMediaFormats::UpdateData(const bool bSave)
 	}
 }
 
-bool CMediaFormats::FindExt(const CString& ext)
-{
-	return (FindMediaByExt(ext) != nullptr);
+[[nodiscard]] bool CMediaFormats::FindExt(const CString& ext) const {
+	CString trimmed{ ext };
+	trimmed.TrimLeft('.');
+	if (trimmed.IsEmpty()) {
+		return false;
+	}
+
+	return std::find_if(cbegin(), cend(), [&trimmed](const CMediaFormatCategory& mfc) {
+		return mfc.FindExt(trimmed);
+	}) != cend();
 }
 
-bool CMediaFormats::FindAudioExt(const CString& ext)
-{
-	CMediaFormatCategory* pmfc = FindMediaByExt(ext);
-	return (pmfc && pmfc->GetFileType() == TAudio);
+[[nodiscard]] bool CMediaFormats::FindAudioExt(const CString& ext) const {
+	CString trimmed{ ext };
+	trimmed.TrimLeft('.');
+	if (trimmed.IsEmpty()) {
+		return false;
+	}
+
+	const auto it{ std::find_if(cbegin(), cend(), [&trimmed](const CMediaFormatCategory& mfc) {
+		return mfc.FindExt(trimmed);
+	}) };
+	return (it != cend()) && (it->GetFileType() == TAudio);
 }
 
-CMediaFormatCategory* CMediaFormats::FindMediaByExt(CString ext)
-{
-	ext.TrimLeft('.');
+[[nodiscard]] const CMediaFormatCategory* CMediaFormats::FindMediaByExt(const CString ext) const {
+	CString extValue{ ext };
+	extValue.TrimLeft('.');
 
-	if (!ext.IsEmpty()) {
-		const auto it = std::find_if(begin(), end(), [&ext](const CMediaFormatCategory& mfc){
-			return mfc.FindExt(ext);
-		});
+	if (!extValue.IsEmpty()) {
+		const auto it { std::find_if(begin(), end(), [&extValue](const CMediaFormatCategory& mfc){
+			return mfc.FindExt(extValue);
+		})};
 		if (it != cend()) {
 			return &(*it);
 		}
@@ -257,11 +263,11 @@ CMediaFormatCategory* CMediaFormats::FindMediaByExt(CString ext)
 	return nullptr;
 }
 
-void CMediaFormats::GetFilter(CString& filter, std::vector<CString>& mask)
+void CMediaFormats::GetFilter(CString& filter, std::vector<CString>& mask) const
 {
 	CString strTemp;
 
-	bool bExplorerShowsFileExts = false;
+	bool bExplorerShowsFileExts{ false };
 	CRegKey key;
 	if (ERROR_SUCCESS == key.Open(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", KEY_READ)) {
 		DWORD dw;
@@ -334,11 +340,11 @@ void CMediaFormats::GetFilter(CString& filter, std::vector<CString>& mask)
 	filter += L'|';
 }
 
-void CMediaFormats::GetAudioFilter(CString& filter, std::vector<CString>& mask)
+void CMediaFormats::GetAudioFilter(CString& filter, std::vector<CString>& mask) const
 {
 	CString strTemp;
 
-	bool bExplorerShowsFileExts = false;
+	bool bExplorerShowsFileExts{ false };
 	CRegKey key;
 	if (ERROR_SUCCESS == key.Open(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", KEY_READ)) {
 		DWORD dw;

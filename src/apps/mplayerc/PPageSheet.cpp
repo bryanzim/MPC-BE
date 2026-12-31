@@ -29,12 +29,13 @@
 
 IMPLEMENT_DYNAMIC(CPPageSheet, CTreePropSheet)
 
-CPPageSheet::CPPageSheet(LPCWSTR pszCaption, CWnd* pParentWnd, UINT idPage)
-	: CTreePropSheet(pszCaption, pParentWnd, 0)
+CPPageSheet::CPPageSheet(const LPCWSTR pszCaption, CWnd* const pParentWnd, const UINT idPage)
+	: CTreePropSheet{pszCaption, pParentWnd, 0}
 {
-	int nWidth = 210;
+	UINT pageId{ idPage };
+	int nWidth{ 210 };
 
-	if (CDPI* pDpi = dynamic_cast<CDPI*>(AfxGetMainWnd())) {
+	if (CDPI* pDpi{ dynamic_cast<CDPI*>(AfxGetMainWnd()) }) {
 		nWidth = pDpi->ScaleX(nWidth);
 	} else {
 		// this panel can be created without the main window.
@@ -76,13 +77,13 @@ CPPageSheet::CPPageSheet(LPCWSTR pszCaption, CWnd* pParentWnd, UINT idPage)
 
 	SetTreeViewMode(TRUE, TRUE, FALSE);
 
-	if (!idPage) {
-		idPage = AfxGetAppSettings().nLastUsedPage;
+	if (!pageId) {
+		pageId = AfxGetAppSettings().nLastUsedPage;
 	}
 
-	if (idPage) {
-		for (int i = 0; i < GetPageCount(); i++) {
-			if (GetPage(i)->m_pPSP->pszTemplate == MAKEINTRESOURCEW(idPage)) {
+	if (pageId) {
+		for (int i{ 0 }; i < GetPageCount(); ++i) {
+			if (GetPage(i)->m_pPSP->pszTemplate == MAKEINTRESOURCEW(pageId)) {
 				SetActivePage(i);
 
 				break;
@@ -95,8 +96,7 @@ CPPageSheet::~CPPageSheet()
 {
 }
 
-CTreeCtrl* CPPageSheet::CreatePageTreeObject()
-{
+[[nodiscard]] CTreeCtrl* CPPageSheet::CreatePageTreeObject() {
 	return DNew CTreePropSheetTreeCtrl();
 }
 
@@ -106,8 +106,7 @@ BEGIN_MESSAGE_MAP(CPPageSheet, CTreePropSheet)
 	ON_WM_ERASEBKGND()
 END_MESSAGE_MAP()
 
-BOOL CPPageSheet::OnInitDialog()
-{
+[[nodiscard]] BOOL CPPageSheet::OnInitDialog() {
 	// Tell the TreePropSheet page frame which palette to use before it paints.
 	TreePropSheet::CPropPageFrameDefault::s_bDarkMode = DarkTheme::IsActive();
 	TreePropSheet::CPropPageFrameDefault::s_clrFace   = DarkTheme::FaceColor();
@@ -116,10 +115,10 @@ BOOL CPPageSheet::OnInitDialog()
 	// Enable per-process dark mode before the standard controls are created.
 	DarkTheme::AllowDarkModeForApp();
 
-	BOOL bResult = __super::OnInitDialog();
+	const BOOL bResult{ static_cast<BOOL>(__super::OnInitDialog()) };
 
-	if (CTreeCtrl* pTree = GetPageTreeControl()) {
-		for (HTREEITEM node = pTree->GetRootItem(); node; node = pTree->GetNextSiblingItem(node)) {
+	if (CTreeCtrl* pTree{ GetPageTreeControl() }) {
+		for (HTREEITEM node{ pTree->GetRootItem() }; node; node = pTree->GetNextSiblingItem(node)) {
 			pTree->Expand(node, TVE_EXPAND);
 		}
 	}
@@ -132,7 +131,7 @@ BOOL CPPageSheet::OnInitDialog()
 		DarkTheme::EnableForWindow(GetSafeHwnd());
 		DarkTheme::ApplyThemeToChildren(GetSafeHwnd());
 
-		if (CTreeCtrl* pTree = GetPageTreeControl()) {
+		if (CTreeCtrl* pTree{ GetPageTreeControl() }) {
 			pTree->SetBkColor(DarkTheme::FaceColor());
 			pTree->SetTextColor(DarkTheme::TextColor());
 			// Double-buffer the nav tree so it doesn't flicker during the live slider re-tint.
@@ -143,19 +142,17 @@ BOOL CPPageSheet::OnInitDialog()
 	return bResult;
 }
 
-HBRUSH CPPageSheet::OnCtlColor(CDC* pDC, CWnd* pWnd, UINT nCtlColor)
-{
-	HBRUSH hbr = __super::OnCtlColor(pDC, pWnd, nCtlColor);
+[[nodiscard]] HBRUSH CPPageSheet::OnCtlColor(CDC* const pDC, CWnd* const pWnd, const UINT nCtlColor){
+	const HBRUSH hbr{ __super::OnCtlColor(pDC, pWnd, nCtlColor) };
 
-	if (HBRUSH hbrDark = DarkTheme::OnCtlColor(pDC, nCtlColor)) {
+	if (HBRUSH hbrDark{ DarkTheme::OnCtlColor(pDC, nCtlColor) }) {
 		return hbrDark;
 	}
 
 	return hbr;
 }
 
-BOOL CPPageSheet::OnEraseBkgnd(CDC* pDC)
-{
+[[nodiscard]] BOOL CPPageSheet::OnEraseBkgnd(CDC* const pDC){
 	if (DarkTheme::IsActive()) {
 		CRect rc;
 		GetClientRect(rc);
@@ -166,7 +163,7 @@ BOOL CPPageSheet::OnEraseBkgnd(CDC* pDC)
 	return __super::OnEraseBkgnd(pDC);
 }
 
-void CPPageSheet::OnContextMenu(CWnd* /*pWnd*/, CPoint /*point*/)
+void CPPageSheet::OnContextMenu([[maybe_unused]] CWnd* const pWnd, [[maybe_unused]] const CPoint point)
 {
 }
 
@@ -186,8 +183,7 @@ END_MESSAGE_MAP()
 
 // CTreePropSheetTreeCtrl message handlers
 
-BOOL CTreePropSheetTreeCtrl::PreCreateWindow(CREATESTRUCT& cs)
-{
+[[nodiscard]] BOOL CTreePropSheetTreeCtrl::PreCreateWindow(CREATESTRUCT& cs) {
 	cs.dwExStyle |= WS_EX_CLIENTEDGE;
 	//cs.style &= ~TVS_LINESATROOT;
 

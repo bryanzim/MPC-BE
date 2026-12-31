@@ -20,28 +20,31 @@
 
 #pragma once
 
+#include <cstdint>
+
+
 #include "AudioFile.h"
 
 class CMPC7File : public CAudioFile
 {
 	struct mpc_frame_t {
-		uint64_t pos    = 0;
-		uint32_t size   = 0;
-		uint8_t curbits = 0;
+		std::uint64_t pos{ 0U };
+		std::uint32_t size{ 0U };
+		std::uint8_t curbits{ 0U };
 	};
 	std::vector<mpc_frame_t> m_frames;
 
-	uint32_t m_frames_cnt = 0;
-	uint32_t m_currentframe = 0;
+	std::uint32_t m_frames_cnt{ 0U };
+	std::uint32_t m_currentframe{ 0U };
 
 public:
-	CMPC7File();
+	explicit CMPC7File();
 	~CMPC7File();
 
-	void SetProperties(IBaseFilter* pBF) override;
+	void SetProperties(IBaseFilter* const pBF)override;
 
-	HRESULT Open(CBaseSplitterFile* pFile, const int headerpos) override;
-	REFERENCE_TIME Seek(REFERENCE_TIME rt) override;
-	int GetAudioFrame(CPacket* packet, REFERENCE_TIME rtStart) override;
-	LPCWSTR GetName() const override { return L"MusePack 7"; };
+	[[nodiscard]] HRESULT Open(CBaseSplitterFile* const pFile, const int headerpos)override;
+	[[nodiscard]] REFERENCE_TIME Seek(const REFERENCE_TIME rt)override;
+	[[nodiscard]] int GetAudioFrame(CPacket* const packet, const REFERENCE_TIME rtStart)override;
+	[[nodiscard]] LPCWSTR GetName() const override   { return L"MusePack 7"; };
 };

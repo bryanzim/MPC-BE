@@ -37,26 +37,26 @@ protected :
 	// OnWindowPosChanged continuously; re-running EnableForWindow (which calls the heavy
 	// RefreshImmersiveColorPolicyState + DwmSetWindowAttribute) on every move floods the DWM and
 	// smears the window. Track the frame so we theme it once per float, not once per move.
-	HWND m_hThemedMiniFrame = nullptr;
+	HWND m_hThemedMiniFrame{ nullptr };
 
 public:
-	CPlayerBar();
+	explicit CPlayerBar();
 	virtual ~CPlayerBar();
 
-	BOOL Create(LPCWSTR lpszWindowName, CWnd* pParentWnd, UINT nID, UINT defDockBarID, CString const& strSettingName);
+	[[nodiscard]] BOOL Create(const LPCWSTR lpszWindowName, CWnd* const pParentWnd, const UINT nID, const UINT defDockBarID, const CString& strSettingName);
 
 	virtual void ReloadTranslatableResources() PURE;
 
-	virtual void LoadState(CFrameWnd *pParent);
+	virtual void LoadState(CFrameWnd * const pParent);
 	virtual void SaveState();
 
-	afx_msg void OnWindowPosChanged(WINDOWPOS* lpwndpos);
-	virtual CSize CalcFixedLayout(BOOL bStretch, BOOL bHorz) override;
+	afx_msg void OnWindowPosChanged(WINDOWPOS* const lpwndpos);
+	[[nodiscard]] virtual CSize CalcFixedLayout(const BOOL bStretch, const BOOL bHorz)override;
 
 	// The base returns 0 (black) — only the playlist bar used to override this, so every other
 	// docking bar (Shader Editor, Capture, Navigation, Subresync) painted its dark frame / gripper /
 	// close button pure black. Provide the themed colour here so all CPlayerBar-derived bars match.
-	COLORREF ColorThemeRGB(const int iR, const int iG, const int iB) const override;
+	[[nodiscard]] COLORREF ColorThemeRGB(const int iR, const int iG, const int iB) const override;
 
 	// Re-applies or strips the dark theme on whatever the bar hosts (its dialog / list) when the
 	// dialogs option is toggled at runtime. The bars are created once at startup, so a dialog themed
@@ -65,5 +65,5 @@ public:
 	virtual void RefreshDarkTheme();
 
 private:
-	void ThemeMiniFrame(bool bForce);
+	void ThemeMiniFrame(const bool bForce);
 };

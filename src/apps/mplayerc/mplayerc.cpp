@@ -20,6 +20,11 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cstddef>
+
 #include <thread>
 #include "AboutDlg.h"
 #include "CmdLineHelpDlg.h"
@@ -42,13 +47,13 @@
 
 extern "C" {
 	// hack to avoid error "unresolved external symbol" when linking
-	int mingw_app_type = 1;
+	int mingw_app_type{ 1 };
 }
 
 #define MPC_HISTORY_FILENAME "history.mpc_lst"
 #define MPC_FAVORITES_FILENAME "favorites.mpc_lst"
 
-const LanguageResource CMPlayerCApp::languageResources[] = {
+const std::array<LanguageResource, 31U> CMPlayerCApp::languageResources{{
 	{ID_LANGUAGE_ARABIC,				1025,	L"Arabic",					L"ar",	L"ara"},
 	{ID_LANGUAGE_ARMENIAN,				1067,	L"Armenian",				L"hy",	L"arm"},
 	{ID_LANGUAGE_BASQUE,				1069,	L"Basque",					L"eu",	L"baq"},
@@ -80,23 +85,25 @@ const LanguageResource CMPlayerCApp::languageResources[] = {
 	{ID_LANGUAGE_TURKISH,				1055,	L"Turkish",					L"tr",	L"tur"},
 	{ID_LANGUAGE_UKRAINIAN,				1058,	L"Ukrainian",				L"ua",	L"ukr"},
 	{ID_LANGUAGE_VIETNAMESE,			1066,	L"Vietnamese",				L"vi",	L"vie"},
-};
+}};
 // LANGIDs: https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/available-language-packs-for-windows
 
-const size_t CMPlayerCApp::languageResourcesCount = std::size(CMPlayerCApp::languageResources);
+const std::size_t CMPlayerCApp::languageResourcesCount = std::size(CMPlayerCApp::languageResources);
 
-typedef struct _PEB_FREE_BLOCK // Size = 8
+struct _PEB_FREE_BLOCK // Size = 8
 {
 	struct _PEB_FREE_BLOCK *Next;
 	ULONG Size;
-} PEB_FREE_BLOCK, *PPEB_FREE_BLOCK;
+};
+using PEB_FREE_BLOCK = _PEB_FREE_BLOCK;
+using PPEB_FREE_BLOCK = PEB_FREE_BLOCK*;
 
-typedef void (*PPEBLOCKROUTINE)(PVOID);
+using PPEBLOCKROUTINE = void (*)(PVOID);
 
 // PEB (Process Environment Block) data structure (FS:[0x30])
 // Located at addr. 0x7FFDF000
 
-typedef struct _PEB_NT // Size = 0x1E8
+struct _PEB_NT // Size = 0x1E8
 {
 	BOOLEAN				InheritedAddressSpace;			//000
 	BOOLEAN				ReadImageFileExecOptions;		//001
@@ -155,7 +162,9 @@ typedef struct _PEB_NT // Size = 0x1E8
 	ULONG				SessionId;						//1D4
 	void *				AppCompatInfo;					//1D8
 	UNICODE_STRING		CSDVersion;						//1DC
-} PEB_NT, *PPEB_NT;
+};
+using PEB_NT = _PEB_NT;
+using PPEB_NT = PEB_NT*;
 
 /////////////////////////////////////////////////////////////////////////////
 // CMPlayerCApp
@@ -172,23 +181,22 @@ END_MESSAGE_MAP()
 // CMPlayerCApp construction
 
 CMPlayerCApp::CMPlayerCApp()
-	: GetRemoteControlCode(GetRemoteControlCodeMicrosoft)
+	: GetRemoteControlCode{GetRemoteControlCodeMicrosoft}
 {
 }
 
 CMPlayerCApp::~CMPlayerCApp()
 {
 	if (m_hNTDLL) {
-		FreeLibrary(m_hNTDLL);
+		::FreeLibrary(m_hNTDLL);
 	}
 
 	// Wait for any pending I/O operations to be canceled
-	while (WAIT_IO_COMPLETION == SleepEx(0, TRUE));
+	while (WAIT_IO_COMPLETION == ::SleepEx(0, TRUE));
 }
 
-BOOL CMPlayerCApp::OnIdle(LONG lCount)
-{
-	BOOL ret = __super::OnIdle(lCount);
+[[nodiscard]] BOOL CMPlayerCApp::OnIdle(const LONG lCount) {
+	const BOOL ret{ static_cast<BOOL>(__super::OnIdle(lCount)) };
 	if (!ret) {
 		m_Profile.Flush(false);
 	}
@@ -196,14 +204,13 @@ BOOL CMPlayerCApp::OnIdle(LONG lCount)
 	return ret;
 }
 
-bool CMPlayerCApp::ClearSettings()
-{
+[[nodiscard]] bool CMPlayerCApp::ClearSettings() {
 	// We want the other instances to be closed before resetting the settings.
-	HWND hWnd = FindWindowW(MPC_WND_CLASS_NAMEW, nullptr);
+	HWND hWnd{ FindWindowW(MPC_WND_CLASS_NAMEW, nullptr) };
 	while (hWnd) {
-		Sleep(500);
+		::Sleep(500);
 		hWnd = FindWindowW(MPC_WND_CLASS_NAMEW, nullptr);
-		if (hWnd && MessageBoxW(nullptr, ResStr(IDS_RESET_SETTINGS_MUTEX), ResStr(IDS_RESET_SETTINGS), MB_ICONEXCLAMATION | MB_RETRYCANCEL) == IDCANCEL) {
+		if (hWnd && (MessageBoxW(nullptr, ResStr(IDS_RESET_SETTINGS_MUTEX), ResStr(IDS_RESET_SETTINGS), MB_ICONEXCLAMATION | MB_RETRYCANCEL) == IDCANCEL)) {
 			return false;
 		}
 	}
@@ -214,12 +221,12 @@ bool CMPlayerCApp::ClearSettings()
 }
 
 void CMPlayerCApp::ShowCmdlnSwitches() const
-{
+  {
 	CString s;
 
 	if (m_s.nCLSwitches & CLSW_UNRECOGNIZEDSWITCH) {
 		std::list<CString> sl;
-		for (int i = 0; i < __argc; i++) {
+		for (int i{ 0 }; i < __argc; ++i) {
 			sl.emplace_back(__wargv[i]);
 		}
 		s += ResStr(IDS_UNKNOWN_SWITCH) + Implode(sl, ' ') + L"\n\n";
@@ -235,19 +242,18 @@ void CMPlayerCApp::ShowCmdlnSwitches() const
 
 CMPlayerCApp theApp;
 
-HWND g_hWnd = nullptr;
+HWND g_hWnd{ nullptr };
 
-bool CMPlayerCApp::GetAppSavePath(CString& path)
-{
+[[nodiscard]] bool CMPlayerCApp::GetAppSavePath(CString& path) const {
 	path.Empty();
 
 	if (m_Profile.GetSettingsLocation() == SETS_PROGRAMDIR) { // If settings ini file found, store stuff in the same folder as the exe file
 		path = GetProgramDir();
 	} else {
-		PWSTR pathRoamingAppData = nullptr;
-		HRESULT hr = SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &pathRoamingAppData);
+		PWSTR pathRoamingAppData{ nullptr };
+		const HRESULT hr{ static_cast<HRESULT>(::SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &pathRoamingAppData)) };
 		path = CStringW(pathRoamingAppData) + L"\\MPC-BE\\";
-		CoTaskMemFree(pathRoamingAppData);
+		::CoTaskMemFree(pathRoamingAppData);
 
 		if (FAILED(hr)) {
 			return false;
@@ -257,13 +263,12 @@ bool CMPlayerCApp::GetAppSavePath(CString& path)
 	return true;
 }
 
-bool CMPlayerCApp::ChangeSettingsLocation(const SettingsLocation newSetLocation)
-{
+[[nodiscard]] bool CMPlayerCApp::ChangeSettingsLocation(const SettingsLocation newSetLocation) {
 	CString oldpath;
 	AfxGetMyApp()->GetAppSavePath(oldpath);
-	bool needFilesMove = (m_Profile.GetSettingsLocation() == SETS_PROGRAMDIR) != (newSetLocation == SETS_PROGRAMDIR);
+	const bool needFilesMove{ static_cast<bool>((m_Profile.GetSettingsLocation() == SETS_PROGRAMDIR) != (newSetLocation == SETS_PROGRAMDIR)) };
 
-	bool success = m_Profile.StoreSettingsTo(newSetLocation);
+	const bool success{ static_cast<bool>(m_Profile.StoreSettingsTo(newSetLocation)) };
 	if (!success) {
 		return false;
 	}
@@ -275,15 +280,15 @@ bool CMPlayerCApp::ChangeSettingsLocation(const SettingsLocation newSetLocation)
 	m_s.SaveSettings();
 
 	if (needFilesMove) {
-		HRESULT hr = S_OK;
+		HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
-		const CStringW oldHistoryPath(oldpath + MPC_HISTORY_FILENAME);
-		const CStringW oldFavoritesPath(oldpath + MPC_FAVORITES_FILENAME);
+		const CStringW oldHistoryPath{oldpath + MPC_HISTORY_FILENAME};
+		const CStringW oldFavoritesPath{oldpath + MPC_FAVORITES_FILENAME};
 
 		CString newpath;
 		AfxGetMyApp()->GetAppSavePath(newpath); // call it after saving the settings
 
-		if (newSetLocation != SETS_PROGRAMDIR && !::PathFileExistsW(newpath)) {
+		if ((newSetLocation != SETS_PROGRAMDIR) && !::PathFileExistsW(newpath)) {
 			EXECUTE_ASSERT(::CreateDirectoryW(newpath, nullptr));
 		}
 
@@ -292,24 +297,24 @@ bool CMPlayerCApp::ChangeSettingsLocation(const SettingsLocation newSetLocation)
 
 		if (::PathFileExistsW(oldHistoryPath)) {
 			// moving history file
-			hr = FileOperation(oldHistoryPath, newpath, nullptr, FO_MOVE, FOF_NO_UI);
+			hr = ShellFileOperation(oldHistoryPath, newpath, nullptr, FO_MOVE, FOF_NO_UI);
 			if (FAILED(hr)) {
 				MessageBoxW(nullptr, L"Moving History file failed", ResStr(IDS_AG_ERROR), MB_OK);
 			}
 		}
 		if (::PathFileExistsW(oldFavoritesPath)) {
 			// moving favorites file
-			hr = FileOperation(oldFavoritesPath, newpath, nullptr, FO_MOVE, FOF_NO_UI);
+			hr = ShellFileOperation(oldFavoritesPath, newpath, nullptr, FO_MOVE, FOF_NO_UI);
 			if (FAILED(hr)) {
 				MessageBoxW(nullptr, L"Moving Favorites file failed", ResStr(IDS_AG_ERROR), MB_OK);
 			}
 		}
 
 		// moving shader files
-		CStringW oldFolderPath = oldpath + L"Shaders";
+		CStringW oldFolderPath{ oldpath + L"Shaders" };
 		if (::PathFileExistsW(oldFolderPath)) {
 			// use IFileOperation::MoveItem, because MoveFile/MoveFileEx will fail on directory moves when the destination is on a different volume.
-			hr = FileOperation(oldFolderPath, newpath, nullptr, FO_MOVE, FOF_NO_UI);
+			hr = ShellFileOperation(oldFolderPath, newpath, nullptr, FO_MOVE, FOF_NO_UI);
 			if (FAILED(hr)) {
 				MessageBoxW(nullptr, L"Moving shader files failed", ResStr(IDS_AG_ERROR), MB_OK);
 			}
@@ -318,7 +323,7 @@ bool CMPlayerCApp::ChangeSettingsLocation(const SettingsLocation newSetLocation)
 		oldFolderPath = oldpath + L"Shaders11";
 		if (::PathFileExistsW(oldFolderPath)) {
 			// use IFileOperation::MoveItem, because MoveFile/MoveFileEx will fail on directory moves when the destination is on a different volume.
-			hr = FileOperation(oldFolderPath, newpath, nullptr, FO_MOVE, FOF_NO_UI);
+			hr = ShellFileOperation(oldFolderPath, newpath, nullptr, FO_MOVE, FOF_NO_UI);
 			if (FAILED(hr)) {
 				MessageBoxW(nullptr, L"Moving shader 11 files failed", ResStr(IDS_AG_ERROR), MB_OK);
 			}
@@ -328,42 +333,46 @@ bool CMPlayerCApp::ChangeSettingsLocation(const SettingsLocation newSetLocation)
 	return true;
 }
 
-static const CString GetHiveName(HKEY hive)
-{
-	switch ((ULONG_PTR)hive) {
-	case (ULONG_PTR)HKEY_CLASSES_ROOT:
+[[nodiscard]] static const CString GetHiveName(const HKEY hive) {
+	if (hive == HKEY_CLASSES_ROOT) {
 		return L"HKEY_CLASSES_ROOT";
-	case (ULONG_PTR)HKEY_CURRENT_USER:
-		return L"HKEY_CURRENT_USER";
-	case (ULONG_PTR)HKEY_LOCAL_MACHINE:
-		return L"HKEY_LOCAL_MACHINE";
-	case (ULONG_PTR)HKEY_USERS:
-		return L"HKEY_USERS";
-	case (ULONG_PTR)HKEY_PERFORMANCE_DATA:
-		return L"HKEY_PERFORMANCE_DATA";
-	case (ULONG_PTR)HKEY_CURRENT_CONFIG:
-		return L"HKEY_CURRENT_CONFIG";
-	case (ULONG_PTR)HKEY_DYN_DATA:
-		return L"HKEY_DYN_DATA";
-	case (ULONG_PTR)HKEY_PERFORMANCE_TEXT:
-		return L"HKEY_PERFORMANCE_TEXT";
-	case (ULONG_PTR)HKEY_PERFORMANCE_NLSTEXT:
-		return L"HKEY_PERFORMANCE_NLSTEXT";
-	default:
-		return L"";
 	}
+	if (hive == HKEY_CURRENT_USER) {
+		return L"HKEY_CURRENT_USER";
+	}
+	if (hive == HKEY_LOCAL_MACHINE) {
+		return L"HKEY_LOCAL_MACHINE";
+	}
+	if (hive == HKEY_USERS) {
+		return L"HKEY_USERS";
+	}
+	if (hive == HKEY_PERFORMANCE_DATA) {
+		return L"HKEY_PERFORMANCE_DATA";
+	}
+	if (hive == HKEY_CURRENT_CONFIG) {
+		return L"HKEY_CURRENT_CONFIG";
+	}
+	if (hive == HKEY_DYN_DATA) {
+		return L"HKEY_DYN_DATA";
+	}
+	if (hive == HKEY_PERFORMANCE_TEXT) {
+		return L"HKEY_PERFORMANCE_TEXT";
+	}
+	if (hive == HKEY_PERFORMANCE_NLSTEXT) {
+		return L"HKEY_PERFORMANCE_NLSTEXT";
+	}
+	return L"";
 }
 
-static bool ExportRegistryKey(CStdioFile& file, HKEY hKeyRoot, CString keyName)
-{
-	HKEY hKey = nullptr;
-	if (RegOpenKeyExW(hKeyRoot, keyName, 0, KEY_READ, &hKey) != ERROR_SUCCESS) {
+[[nodiscard]] static bool ExportRegistryKey(CStdioFile& file, const HKEY hKeyRoot, const CString keyName) {
+	HKEY hKey{ nullptr };
+	if (::RegOpenKeyExW(hKeyRoot, keyName, 0, KEY_READ, &hKey) != ERROR_SUCCESS) {
 		return false;
 	}
 
-	DWORD subKeysCount = 0, maxSubKeyLen = 0;
-	DWORD valuesCount = 0, maxValueNameLen = 0, maxValueDataLen = 0;
-	if (RegQueryInfoKeyW(hKey, nullptr, nullptr, nullptr, &subKeysCount, &maxSubKeyLen, nullptr, &valuesCount, &maxValueNameLen, &maxValueDataLen, nullptr, nullptr) != ERROR_SUCCESS) {
+	DWORD subKeysCount{ 0U }, maxSubKeyLen{ 0U };
+	DWORD valuesCount{ 0U }, maxValueNameLen{ 0U }, maxValueDataLen{ 0U };
+	if (::RegQueryInfoKeyW(hKey, nullptr, nullptr, nullptr, &subKeysCount, &maxSubKeyLen, nullptr, &valuesCount, &maxValueNameLen, &maxValueDataLen, nullptr, nullptr) != ERROR_SUCCESS) {
 		return false;
 	}
 	maxSubKeyLen += 1;
@@ -376,13 +385,13 @@ static bool ExportRegistryKey(CStdioFile& file, HKEY hKeyRoot, CString keyName)
 
 	CString valueName;
 	DWORD valueNameLen, valueDataLen, type;
-	BYTE* data = DNew BYTE[maxValueDataLen];
+	BYTE* const data{ DNew BYTE[maxValueDataLen] };
 
-	for (DWORD indexValue = 0; indexValue < valuesCount; indexValue++) {
+	for (DWORD indexValue{ 0U }; indexValue < valuesCount; ++indexValue) {
 		valueNameLen = maxValueNameLen;
 		valueDataLen = maxValueDataLen;
 
-		if (RegEnumValueW(hKey, indexValue, valueName.GetBuffer(maxValueNameLen), &valueNameLen, nullptr, &type, data, &valueDataLen) != ERROR_SUCCESS) {
+		if (::RegEnumValueW(hKey, indexValue, valueName.GetBuffer(maxValueNameLen), &valueNameLen, nullptr, &type, data, &valueDataLen) != ERROR_SUCCESS) {
 			delete [] data;
 			return false;
 		}
@@ -390,7 +399,7 @@ static bool ExportRegistryKey(CStdioFile& file, HKEY hKeyRoot, CString keyName)
 		switch (type) {
 			case REG_SZ:
 				{
-					CString str((WCHAR*)data);
+					CString str{reinterpret_cast<WCHAR*>(const_cast<void*>(static_cast<const void*>(data)))};
 					str.Replace(L"\\", L"\\\\");
 					str.Replace(L"\"", L"\\\"");
 					buffer.Format(L"\"%s\"=\"%s\"\n", valueName, str);
@@ -401,14 +410,14 @@ static bool ExportRegistryKey(CStdioFile& file, HKEY hKeyRoot, CString keyName)
 			case REG_QWORD:
 				buffer.Format(L"\"%s\"=hex%s:%02x", valueName, type == REG_QWORD ? L"(b)" : L"", data[0]);
 				file.WriteString(buffer);
-				for (DWORD i = 1; i < valueDataLen; i++) {
+				for (DWORD i{ 1U }; i < valueDataLen; ++i) {
 					buffer.Format(L",%02x", data[i]);
 					file.WriteString(buffer);
 				}
 				file.WriteString(L"\n");
 				break;
 			case REG_DWORD:
-				buffer.Format(L"\"%s\"=dword:%08x\n", valueName, *((DWORD*)data));
+				buffer.Format(L"\"%s\"=dword:%08x\n", valueName, *(reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>(data)))));
 				file.WriteString(buffer);
 				break;
 			default:
@@ -430,10 +439,10 @@ static bool ExportRegistryKey(CStdioFile& file, HKEY hKeyRoot, CString keyName)
 	CString subKeyName;
 	DWORD subKeyLen;
 
-	for (DWORD indexSubKey = 0; indexSubKey < subKeysCount; indexSubKey++) {
+	for (DWORD indexSubKey{ 0U }; indexSubKey < subKeysCount; ++indexSubKey) {
 		subKeyLen = maxSubKeyLen;
 
-		if (RegEnumKeyExW(hKey, indexSubKey, subKeyName.GetBuffer(maxSubKeyLen), &subKeyLen, nullptr, nullptr, nullptr, nullptr) != ERROR_SUCCESS) {
+		if (::RegEnumKeyExW(hKey, indexSubKey, subKeyName.GetBuffer(maxSubKeyLen), &subKeyLen, nullptr, nullptr, nullptr, nullptr) != ERROR_SUCCESS) {
 			return false;
 		}
 
@@ -444,16 +453,15 @@ static bool ExportRegistryKey(CStdioFile& file, HKEY hKeyRoot, CString keyName)
 		}
 	}
 
-	RegCloseKey(hKey);
+	::RegCloseKey(hKey);
 
 	return true;
 }
 
-void CMPlayerCApp::ExportSettings()
-{
-	const SettingsLocation setsLocation = m_Profile.GetSettingsLocation();
+void CMPlayerCApp::ExportSettings() {
+	const SettingsLocation setsLocation{ m_Profile.GetSettingsLocation() };
 
-	CString ext = (setsLocation == SETS_REGISTRY) ? L"reg" : L"ini";
+	const CString ext{ (setsLocation == SETS_REGISTRY) ? L"reg" : L"ini" };
 	CString ext_list;
 	ext_list.Format(L"Export files (*.%s)|*.%s|", ext, ext);
 
@@ -469,21 +477,21 @@ void CMPlayerCApp::ExportSettings()
 	);
 
 	if (fileSaveDialog.DoModal() == IDOK) {
-		CString savePath = fileSaveDialog.GetPathName();
+		CString savePath{ fileSaveDialog.GetPathName() };
 		if (ext.CompareNoCase(fileSaveDialog.GetFileExt()) != 0) {
 			savePath.Append(L"." + ext);
 		}
 
-		auto& s = AfxGetAppSettings();
-		const int nLastUsedPage = s.nLastUsedPage;
+		auto& s{ AfxGetAppSettings() };
+		const int nLastUsedPage{ static_cast<int>(s.nLastUsedPage) };
 		s.nLastUsedPage = 0;
 
-		bool success = false;
+		bool success{ false };
 		s.SaveSettings();
 
 		if (setsLocation == SETS_REGISTRY) {
 			FILE* fStream;
-			errno_t error = _wfopen_s(&fStream, savePath, L"wt,ccs=UNICODE");
+			const errno_t error{ ::_wfopen_s(&fStream, savePath, L"wt,ccs=UNICODE") };
 			CStdioFile file(fStream);
 			file.WriteString(L"Windows Registry Editor Version 5.00\n\n");
 
@@ -492,7 +500,7 @@ void CMPlayerCApp::ExportSettings()
 			file.Close();
 		}
 		else {
-			success = !!CopyFileW(m_Profile.GetIniPath(), savePath, FALSE);
+			success = !!::CopyFileW(m_Profile.GetIniPath(), savePath, FALSE);
 		}
 
 		s.nLastUsedPage = nLastUsedPage;
@@ -505,22 +513,20 @@ void CMPlayerCApp::ExportSettings()
 	}
 }
 
-void CMPlayerCApp::PreProcessCommandLine()
-{
+void CMPlayerCApp::PreProcessCommandLine() {
 	m_cmdln.clear();
 
-	for (int i = 1; i < __argc; i++) {
+	for (int i{ 1 }; i < __argc; ++i) {
 		m_cmdln.emplace_back(CString(__wargv[i]).Trim(L" \""));
 	}
 }
 
-BOOL CMPlayerCApp::SendCommandLine(HWND hWnd)
-{
+[[nodiscard]] BOOL CMPlayerCApp::SendCommandLine(const HWND hWnd) {
 	if (m_cmdln.empty()) {
 		return FALSE;
 	}
 
-	size_t bufflen = sizeof(DWORD);
+	std::size_t bufflen{ static_cast<std::size_t>(sizeof(DWORD)) };
 
 	for (const auto& item : m_cmdln) {
 		bufflen += (item.GetLength() + 1) * sizeof(WCHAR);
@@ -531,14 +537,14 @@ BOOL CMPlayerCApp::SendCommandLine(HWND hWnd)
 		return FALSE;
 	}
 
-	BYTE* p = buff.data();
+	BYTE* p{ buff.data() };
 
-	*(DWORD*)p = m_cmdln.size();
+	*reinterpret_cast<DWORD*>(const_cast<void*>(static_cast<const void*>(p))) = m_cmdln.size();
 	p += sizeof(DWORD);
 
 	for (const auto& item : m_cmdln) {
-		const size_t len = (item.GetLength() + 1) * sizeof(WCHAR);
-		memcpy(p, item, len);
+		const std::size_t len{ static_cast<std::size_t>((item.GetLength() + 1) * sizeof(WCHAR)) };
+		std::memcpy(p, item, len);
 		p += len;
 	}
 
@@ -546,7 +552,7 @@ BOOL CMPlayerCApp::SendCommandLine(HWND hWnd)
 	cds.dwData = 0x6ABE51;
 	cds.cbData = bufflen;
 	cds.lpData = buff.data();
-	return SendMessageW(hWnd, WM_COPYDATA, (WPARAM)nullptr, (LPARAM)&cds);
+	return SendMessageW(hWnd, WM_COPYDATA, static_cast<WPARAM>(0), reinterpret_cast<LPARAM>(&cds));
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -557,7 +563,7 @@ BOOL (__stdcall * Real_IsDebuggerPresent)() = IsDebuggerPresent;
 BOOL WINAPI Mine_IsDebuggerPresent()
 {
 #ifdef _DEBUG
-	static int count = 0;
+	static int count{ 0 };
 	DLogIf((count++) == 0, L"Someone calls IsDebuggerPresent!");
 #endif
 	return FALSE;
@@ -565,38 +571,38 @@ BOOL WINAPI Mine_IsDebuggerPresent()
 
 // This hook prevents the program from reporting that a debugger is attached
 NTSTATUS(WINAPI* Real_NtQueryInformationProcess)(HANDLE, PROCESSINFOCLASS, PVOID, ULONG, PULONG) = nullptr;
-NTSTATUS WINAPI Mine_NtQueryInformationProcess(HANDLE ProcessHandle, PROCESSINFOCLASS ProcessInformationClass, PVOID ProcessInformation, ULONG ProcessInformationLength, PULONG ReturnLength)
+NTSTATUS WINAPI Mine_NtQueryInformationProcess(const HANDLE ProcessHandle, const PROCESSINFOCLASS ProcessInformationClass, const PVOID ProcessInformation, const ULONG ProcessInformationLength, const PULONG ReturnLength)
 {
 	NTSTATUS nRet;
 
 	nRet = Real_NtQueryInformationProcess(ProcessHandle, ProcessInformationClass, ProcessInformation, ProcessInformationLength, ReturnLength);
 
 	if (ProcessInformationClass == ProcessBasicInformation) {
-		PROCESS_BASIC_INFORMATION* pbi = (PROCESS_BASIC_INFORMATION*)ProcessInformation;
-		PEB_NT* pPEB = (PEB_NT*)pbi->PebBaseAddress;
+		PROCESS_BASIC_INFORMATION* const pbi{ reinterpret_cast<PROCESS_BASIC_INFORMATION*>(const_cast<void*>(static_cast<const void*>(ProcessInformation))) };
+		PEB_NT* const pPEB{ reinterpret_cast<PEB_NT*>(const_cast<void*>(static_cast<const void*>(pbi->PebBaseAddress))) };
 		PEB_NT PEB;
 
 		ReadProcessMemory(ProcessHandle, pPEB, &PEB, sizeof(PEB), nullptr);
 		PEB.BeingDebugged = 0;
 		WriteProcessMemory(ProcessHandle, pPEB, &PEB, sizeof(PEB), nullptr);
 	} else if (ProcessInformationClass == 7) { // ProcessDebugPort
-		BOOL* pDebugPort = (BOOL*)ProcessInformation;
+		BOOL* pDebugPort{ reinterpret_cast<BOOL*>(const_cast<void*>(static_cast<const void*>(ProcessInformation))) };
 		*pDebugPort = FALSE;
 	}
 
 	return nRet;
 }
 
-LONG WINAPI Mine_ChangeDisplaySettingsEx(LONG ret, DWORD dwFlags, LPVOID lParam)
+LONG WINAPI Mine_ChangeDisplaySettingsEx(const LONG ret, const DWORD dwFlags, const LPVOID lParam)
 {
 	if (dwFlags & CDS_VIDEOPARAMETERS) {
-		VIDEOPARAMETERS* vp = (VIDEOPARAMETERS*)lParam;
+		VIDEOPARAMETERS* const vp{ reinterpret_cast<VIDEOPARAMETERS*>(lParam) };
 
-		if (vp->Guid == GUIDFromCString(L"{02C62061-1097-11d1-920F-00A024DF156E}")
+		if ((vp->Guid == GUIDFromCString(L"{02C62061-1097-11d1-920F-00A024DF156E}"))
 				&& (vp->dwFlags&VP_FLAGS_COPYPROTECT)) {
 			if (vp->dwCommand == VP_COMMAND_GET) {
 				if ((vp->dwTVStandard&VP_TV_STANDARD_WIN_VGA)
-						&& vp->dwTVStandard != VP_TV_STANDARD_WIN_VGA) {
+						&& (vp->dwTVStandard != VP_TV_STANDARD_WIN_VGA)) {
 					DLog(L"Ooops, tv-out enabled? macrovision checks suck...");
 					vp->dwTVStandard = VP_TV_STANDARD_WIN_VGA;
 				}
@@ -613,39 +619,38 @@ LONG WINAPI Mine_ChangeDisplaySettingsEx(LONG ret, DWORD dwFlags, LPVOID lParam)
 // These two hooks prevent the program from requesting Macrovision checks
 LONG (__stdcall * Real_ChangeDisplaySettingsExA)(LPCSTR, LPDEVMODEA, HWND, DWORD, LPVOID) = ChangeDisplaySettingsExA;
 LONG (__stdcall * Real_ChangeDisplaySettingsExW)(LPCWSTR, LPDEVMODEW, HWND, DWORD, LPVOID) = ChangeDisplaySettingsExW;
-LONG WINAPI Mine_ChangeDisplaySettingsExA(LPCSTR lpszDeviceName, LPDEVMODEA lpDevMode, HWND hwnd, DWORD dwFlags, LPVOID lParam)
+LONG WINAPI Mine_ChangeDisplaySettingsExA(const LPCSTR lpszDeviceName, const LPDEVMODEA lpDevMode, const HWND hwnd, const DWORD dwFlags, const LPVOID lParam)
 {
 	return Mine_ChangeDisplaySettingsEx(Real_ChangeDisplaySettingsExA(lpszDeviceName, lpDevMode, hwnd, dwFlags, lParam), dwFlags, lParam);
 }
 
-LONG WINAPI Mine_ChangeDisplaySettingsExW(LPCWSTR lpszDeviceName, LPDEVMODEW lpDevMode, HWND hwnd, DWORD dwFlags, LPVOID lParam)
+LONG WINAPI Mine_ChangeDisplaySettingsExW(const LPCWSTR lpszDeviceName, const LPDEVMODEW lpDevMode, const HWND hwnd, const DWORD dwFlags, const LPVOID lParam)
 {
 	return Mine_ChangeDisplaySettingsEx(Real_ChangeDisplaySettingsExW(lpszDeviceName, lpDevMode, hwnd, dwFlags, lParam), dwFlags, lParam);
 }
 
 // This hook forces files to open even if they are currently being written
 HANDLE (__stdcall * Real_CreateFileA)(LPCSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE) = CreateFileA;
-HANDLE WINAPI Mine_CreateFileA(LPCSTR p1, DWORD p2, DWORD p3, LPSECURITY_ATTRIBUTES p4, DWORD p5, DWORD p6, HANDLE p7)
+HANDLE WINAPI Mine_CreateFileA(const LPCSTR p1, const DWORD p2, DWORD p3, const LPSECURITY_ATTRIBUTES p4, const DWORD p5, const DWORD p6, const HANDLE p7)
 {
 	p3 |= FILE_SHARE_WRITE;
 
 	return Real_CreateFileA(p1, p2, p3, p4, p5, p6, p7);
 }
 
-BOOL CreateFakeVideoTS(LPCWSTR strIFOPath, LPWSTR strFakeFile, size_t nFakeFileSize)
-{
-	BOOL  bRet = FALSE;
-	WCHAR szTempPath[MAX_PATH];
-	WCHAR strFileName[_MAX_FNAME];
-	WCHAR strExt[_MAX_EXT];
+[[nodiscard]] BOOL CreateFakeVideoTS(const LPCWSTR strIFOPath, const LPWSTR strFakeFile, const std::size_t nFakeFileSize) {
+	BOOL  bRet{ static_cast<BOOL>(FALSE) };
+	std::array<WCHAR, MAX_PATH> szTempPath{};
+	std::array<WCHAR, _MAX_FNAME> strFileName{};
+	std::array<WCHAR, _MAX_EXT> strExt{};
 	CIfo  Ifo;
 
-	if (!GetTempPathW(MAX_PATH, szTempPath)) {
+	if (!::GetTempPathW(MAX_PATH, szTempPath.data())) {
 		return FALSE;
 	}
 
-	_wsplitpath_s(strIFOPath, nullptr, 0, nullptr, 0, strFileName, std::size(strFileName), strExt, std::size(strExt));
-	_snwprintf_s(strFakeFile, nFakeFileSize, _TRUNCATE, L"%sMPC%s%s", szTempPath, strFileName, strExt);
+	::_wsplitpath_s(strIFOPath, nullptr, 0, nullptr, 0, strFileName.data(), std::size(strFileName), strExt.data(), std::size(strExt));
+	::_snwprintf_s(strFakeFile, nFakeFileSize, _TRUNCATE, L"%sMPC%s%s", szTempPath.data(), strFileName.data(), strExt.data());
 
 	if (Ifo.OpenFile(strIFOPath) && Ifo.RemoveUOPs() && Ifo.SaveFile(strFakeFile)) {
 		bRet = TRUE;
@@ -657,21 +662,21 @@ BOOL CreateFakeVideoTS(LPCWSTR strIFOPath, LPWSTR strFakeFile, size_t nFakeFileS
 // This hook forces files to open even if they are currently being written and hijacks
 // IFO file opening so that a modified IFO with no forbidden operations is opened instead.
 HANDLE (__stdcall * Real_CreateFileW)(LPCWSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE) = CreateFileW;
-HANDLE WINAPI Mine_CreateFileW(LPCWSTR p1, DWORD p2, DWORD p3, LPSECURITY_ATTRIBUTES p4, DWORD p5, DWORD p6, HANDLE p7)
+HANDLE WINAPI Mine_CreateFileW(const LPCWSTR p1, const DWORD p2, DWORD p3, const LPSECURITY_ATTRIBUTES p4, const DWORD p5, const DWORD p6, const HANDLE p7)
 {
-	HANDLE hFile = INVALID_HANDLE_VALUE;
-	size_t nLen = wcslen(p1);
+	HANDLE hFile{ INVALID_HANDLE_VALUE };
+	const std::size_t nLen{ static_cast<std::size_t>(std::wcslen(p1)) };
 
 	p3 |= FILE_SHARE_WRITE;
 
-	if (nLen >= 4 && _wcsicmp(p1 + nLen - 4, L".ifo") == 0) {
-		WCHAR strFakeFile[MAX_PATH];
-		if (CreateFakeVideoTS(p1, strFakeFile, std::size(strFakeFile))) {
-			hFile = Real_CreateFileW(strFakeFile, p2, p3, p4, p5, p6, p7);
+	if ((nLen >= 4) && (_wcsicmp(p1 + nLen - 4, L".ifo") == 0)) {
+		std::array<WCHAR, MAX_PATH> strFakeFile{};
+		if (CreateFakeVideoTS(p1, strFakeFile.data(), std::size(strFakeFile))) {
+			hFile = Real_CreateFileW(strFakeFile.data(), p2, p3, p4, p5, p6, p7);
 
 			if (hFile != INVALID_HANDLE_VALUE) {
-				CAppSettings& s = AfxGetAppSettings();
-				CString tmpFile = CString(strFakeFile).MakeUpper();
+				CAppSettings& s{ AfxGetAppSettings() };
+				const CString tmpFile{ CString(strFakeFile.data()).MakeUpper() };
 
 				if (std::find(s.slTMPFilesList.cbegin(), s.slTMPFilesList.cend(), tmpFile) == s.slTMPFilesList.cend()) {
 					s.slTMPFilesList.emplace_back(tmpFile);
@@ -689,22 +694,22 @@ HANDLE WINAPI Mine_CreateFileW(LPCWSTR p1, DWORD p2, DWORD p3, LPSECURITY_ATTRIB
 
 // This hooks disables the DVD version check
 BOOL (__stdcall * Real_DeviceIoControl)(HANDLE, DWORD, LPVOID, DWORD, LPVOID, DWORD, LPDWORD, LPOVERLAPPED) = DeviceIoControl;
-BOOL WINAPI Mine_DeviceIoControl(HANDLE hDevice, DWORD dwIoControlCode, LPVOID lpInBuffer, DWORD nInBufferSize, LPVOID lpOutBuffer, DWORD nOutBufferSize, LPDWORD lpBytesReturned, LPOVERLAPPED lpOverlapped)
+BOOL WINAPI Mine_DeviceIoControl(const HANDLE hDevice, const DWORD dwIoControlCode, const LPVOID lpInBuffer, const DWORD nInBufferSize, const LPVOID lpOutBuffer, const DWORD nOutBufferSize, const LPDWORD lpBytesReturned, const LPOVERLAPPED lpOverlapped)
 {
-	BOOL ret = Real_DeviceIoControl(hDevice, dwIoControlCode, lpInBuffer, nInBufferSize, lpOutBuffer, nOutBufferSize, lpBytesReturned, lpOverlapped);
-	if (IOCTL_DVD_GET_REGION == dwIoControlCode && lpOutBuffer && nOutBufferSize == sizeof(DVD_REGION)) {
-		DVD_REGION* pDVDRegion = (DVD_REGION*)lpOutBuffer;
+	BOOL ret{ static_cast<BOOL>(Real_DeviceIoControl(hDevice, dwIoControlCode, lpInBuffer, nInBufferSize, lpOutBuffer, nOutBufferSize, lpBytesReturned, lpOverlapped)) };
+	if ((IOCTL_DVD_GET_REGION == dwIoControlCode) && lpOutBuffer && (nOutBufferSize == sizeof(DVD_REGION))) {
+		DVD_REGION* pDVDRegion{ reinterpret_cast<DVD_REGION*>(const_cast<void*>(static_cast<const void*>(lpOutBuffer))) };
 
 		if (pDVDRegion->RegionData > 0) {
-			UCHAR disc_regions = ~pDVDRegion->RegionData;
+			const UCHAR disc_regions{ static_cast<UCHAR>(~pDVDRegion->RegionData) };
 			if ((disc_regions & pDVDRegion->SystemRegion) == 0) {
-				if      (disc_regions & 1)   pDVDRegion->SystemRegion = 1;
-				else if (disc_regions & 2)   pDVDRegion->SystemRegion = 2;
-				else if (disc_regions & 4)   pDVDRegion->SystemRegion = 4;
-				else if (disc_regions & 8)   pDVDRegion->SystemRegion = 8;
-				else if (disc_regions & 16)  pDVDRegion->SystemRegion = 16;
-				else if (disc_regions & 32)  pDVDRegion->SystemRegion = 32;
-				else if (disc_regions & 128) pDVDRegion->SystemRegion = 128;
+				if      (disc_regions & 1)   { pDVDRegion->SystemRegion = 1; }
+				else if (disc_regions & 2)   { pDVDRegion->SystemRegion = 2; }
+				else if (disc_regions & 4)   { pDVDRegion->SystemRegion = 4; }
+				else if (disc_regions & 8)   { pDVDRegion->SystemRegion = 8; }
+				else if (disc_regions & 16)  { pDVDRegion->SystemRegion = 16; }
+				else if (disc_regions & 32)  { pDVDRegion->SystemRegion = 32; }
+				else if (disc_regions & 128) { pDVDRegion->SystemRegion = 128; }
 				ret = true;
 			}
 		} else if (pDVDRegion->SystemRegion == 0) {
@@ -717,7 +722,7 @@ BOOL WINAPI Mine_DeviceIoControl(HANDLE hDevice, DWORD dwIoControlCode, LPVOID l
 }
 
 MMRESULT (__stdcall * Real_mixerSetControlDetails)(HMIXEROBJ, LPMIXERCONTROLDETAILS, DWORD) = mixerSetControlDetails;
-MMRESULT WINAPI Mine_mixerSetControlDetails(HMIXEROBJ hmxobj, LPMIXERCONTROLDETAILS pmxcd, DWORD fdwDetails)
+MMRESULT WINAPI Mine_mixerSetControlDetails(const HMIXEROBJ hmxobj, const LPMIXERCONTROLDETAILS pmxcd, const DWORD fdwDetails)
 {
 	if (fdwDetails == (MIXER_OBJECTF_HMIXER | MIXER_SETCONTROLDETAILSF_VALUE)) {
 		return MMSYSERR_NOERROR;    // don't touch the mixer, kthx
@@ -725,32 +730,30 @@ MMRESULT WINAPI Mine_mixerSetControlDetails(HMIXEROBJ hmxobj, LPMIXERCONTROLDETA
 	return Real_mixerSetControlDetails(hmxobj, pmxcd, fdwDetails);
 }
 
-static BOOL SetHeapOptions()
-{
-	HMODULE hLib = LoadLibraryW(L"kernel32.dll");
+[[nodiscard]] static BOOL SetHeapOptions() {
+	const HMODULE hLib{ ::LoadLibraryW(L"kernel32.dll") };
 	if (hLib == nullptr) {
 		return FALSE;
 	}
 
-	typedef BOOL (WINAPI *HSI)(HANDLE, HEAP_INFORMATION_CLASS, PVOID, SIZE_T);
-	HSI pHsi = (HSI)GetProcAddress(hLib,"HeapSetInformation");
+	using HSI = BOOL (WINAPI *)(HANDLE, HEAP_INFORMATION_CLASS, PVOID, SIZE_T);
+	const HSI pHsi{ reinterpret_cast<HSI>(::GetProcAddress(hLib,"HeapSetInformation")) };
 	if (!pHsi) {
-		FreeLibrary(hLib);
+		::FreeLibrary(hLib);
 		return FALSE;
 	}
 
 #ifndef HeapEnableTerminationOnCorruption
-	#define HeapEnableTerminationOnCorruption (HEAP_INFORMATION_CLASS)1
+	#define HeapEnableTerminationOnCorruption static_cast<HEAP_INFORMATION_CLASS>(1)
 #endif
 
-	const BOOL fRet = (pHsi)(nullptr, HeapEnableTerminationOnCorruption, nullptr, 0);
-	FreeLibrary(hLib);
+	const BOOL fRet{ static_cast<BOOL>(pHsi(nullptr, HeapEnableTerminationOnCorruption, nullptr, 0)) };
+	::FreeLibrary(hLib);
 
 	return fRet;
 }
 
-BOOL CMPlayerCApp::InitInstance()
-{
+[[nodiscard]] BOOL CMPlayerCApp::InitInstance() {
 #ifdef _DEBUG
 	DbgSetModuleLevel(LOG_TRACE, DWORD_MAX);
 	DbgSetModuleLevel(LOG_ERROR, DWORD_MAX);
@@ -763,30 +766,30 @@ BOOL CMPlayerCApp::InitInstance()
 	if (SetHeapOptions()) {
 		DLog(L"Terminate on corruption enabled");
 	} else {
-		DLog(L"Terminate on corruption error = %u", GetLastError());
+		DLog(L"Terminate on corruption error = %u", ::GetLastError());
 	}
 
 	DetourRestoreAfterWith();
 	DetourTransactionBegin();
-	DetourUpdateThread(GetCurrentThread());
+	DetourUpdateThread(::GetCurrentThread());
 
-	DetourAttach(&(PVOID&)Real_IsDebuggerPresent, (PVOID)Mine_IsDebuggerPresent);
-	DetourAttach(&(PVOID&)Real_ChangeDisplaySettingsExA, (PVOID)Mine_ChangeDisplaySettingsExA);
-	DetourAttach(&(PVOID&)Real_ChangeDisplaySettingsExW, (PVOID)Mine_ChangeDisplaySettingsExW);
-	DetourAttach(&(PVOID&)Real_CreateFileA, (PVOID)Mine_CreateFileA);
-	DetourAttach(&(PVOID&)Real_CreateFileW, (PVOID)Mine_CreateFileW);
-	DetourAttach(&(PVOID&)Real_mixerSetControlDetails, (PVOID)Mine_mixerSetControlDetails);
-	DetourAttach(&(PVOID&)Real_DeviceIoControl, (PVOID)Mine_DeviceIoControl);
+	DetourAttach(&const_cast<PVOID&>(reinterpret_cast<const PVOID&>(Real_IsDebuggerPresent)), reinterpret_cast<PVOID>(const_cast<void*>(static_cast<const void*>(Mine_IsDebuggerPresent))));
+	DetourAttach(&const_cast<PVOID&>(reinterpret_cast<const PVOID&>(Real_ChangeDisplaySettingsExA)), reinterpret_cast<PVOID>(const_cast<void*>(static_cast<const void*>(Mine_ChangeDisplaySettingsExA))));
+	DetourAttach(&const_cast<PVOID&>(reinterpret_cast<const PVOID&>(Real_ChangeDisplaySettingsExW)), reinterpret_cast<PVOID>(const_cast<void*>(static_cast<const void*>(Mine_ChangeDisplaySettingsExW))));
+	DetourAttach(&const_cast<PVOID&>(reinterpret_cast<const PVOID&>(Real_CreateFileA)), reinterpret_cast<PVOID>(const_cast<void*>(static_cast<const void*>(Mine_CreateFileA))));
+	DetourAttach(&const_cast<PVOID&>(reinterpret_cast<const PVOID&>(Real_CreateFileW)), reinterpret_cast<PVOID>(const_cast<void*>(static_cast<const void*>(Mine_CreateFileW))));
+	DetourAttach(&const_cast<PVOID&>(reinterpret_cast<const PVOID&>(Real_mixerSetControlDetails)), reinterpret_cast<PVOID>(const_cast<void*>(static_cast<const void*>(Mine_mixerSetControlDetails))));
+	DetourAttach(&const_cast<PVOID&>(reinterpret_cast<const PVOID&>(Real_DeviceIoControl)), reinterpret_cast<PVOID>(const_cast<void*>(static_cast<const void*>(Mine_DeviceIoControl))));
 
-	m_hNTDLL = LoadLibraryW(L"ntdll.dll");
+	m_hNTDLL = ::LoadLibraryW(L"ntdll.dll");
 
 #if 0
 #ifndef _DEBUG // Disable NtQueryInformationProcess in debug (prevent VS debugger to stop on crash address)
 	if (m_hNTDLL) {
-		Real_NtQueryInformationProcess = (decltype(Real_NtQueryInformationProcess))GetProcAddress (m_hNTDLL, "NtQueryInformationProcess");
+		Real_NtQueryInformationProcess = (decltype(Real_NtQueryInformationProcess))::GetProcAddress (m_hNTDLL, "NtQueryInformationProcess");
 
 		if (Real_NtQueryInformationProcess) {
-			DetourAttach(&(PVOID&)Real_NtQueryInformationProcess, (PVOID)Mine_NtQueryInformationProcess);
+			DetourAttach(&const_cast<PVOID&>(reinterpret_cast<const PVOID&>(Real_NtQueryInformationProcess)), reinterpret_cast<PVOID>(const_cast<void*>(static_cast<const void*>(Mine_NtQueryInformationProcess))));
 		}
 	}
 #endif
@@ -794,7 +797,7 @@ BOOL CMPlayerCApp::InitInstance()
 
 	CFilterMapper2::Init();
 
-	const LONG lError = DetourTransactionCommit();
+	[[maybe_unused]] const LONG lError{ static_cast<LONG>(DetourTransactionCommit()) };
 	ASSERT (lError == NOERROR);
 
 	HRESULT hr;
@@ -804,7 +807,7 @@ BOOL CMPlayerCApp::InitInstance()
 	}
 
 	WNDCLASS wndcls;
-	memset(&wndcls, 0, sizeof(WNDCLASS));
+	std::memset(&wndcls, 0, sizeof(WNDCLASS));
 	wndcls.style = CS_DBLCLKS | CS_HREDRAW | CS_VREDRAW;
 	wndcls.lpfnWndProc = ::DefWindowProcW;
 	wndcls.hInstance = AfxGetInstanceHandle();
@@ -851,24 +854,24 @@ BOOL CMPlayerCApp::InitInstance()
 
 			CPPageFormats::RegisterApp();
 
-			const bool bIs64 = SysVersion::IsW64();
+			const bool bIs64{ static_cast<bool>(SysVersion::IsW64()) };
 			CPPageFormats::UnRegisterShellExt(ShellExt);
 			if (bIs64) {
 				CPPageFormats::UnRegisterShellExt(ShellExt64);
 			}
 
-			CMediaFormats& mf = m_s.m_Formats;
+			CMediaFormats& mf{ m_s.m_Formats };
 			mf.UpdateData(false);
 
 			for (auto& mfc : mf) {
-				filetype_t filetype = mfc.GetFileType();
+				filetype_t filetype{ mfc.GetFileType() };
 
-				if ((m_s.nCLSwitches & CLSW_REGEXTVID) && filetype == TVideo
-						|| (m_s.nCLSwitches & CLSW_REGEXTAUD) && filetype == TAudio
-						|| (m_s.nCLSwitches & CLSW_REGEXTPL) && filetype == TPlaylist) {
-					int j = 0;
-					CString str = mfc.GetExtsWithPeriod();
-					for (CString ext = str.Tokenize(L" ", j); !ext.IsEmpty(); ext = str.Tokenize(L" ", j)) {
+				if (((m_s.nCLSwitches & CLSW_REGEXTVID) && (filetype == TVideo))
+						|| ((m_s.nCLSwitches & CLSW_REGEXTAUD) && (filetype == TAudio))
+						|| ((m_s.nCLSwitches & CLSW_REGEXTPL) && (filetype == TPlaylist))) {
+					int j{ 0 };
+					const CString str{ mfc.GetExtsWithPeriod() };
+					for (CString ext{ str.Tokenize(L" ", j) }; !ext.IsEmpty(); ext = str.Tokenize(L" ", j)) {
 						CPPageFormats::RegisterExt(ext, mfc.GetDescription(), filetype);
 					}
 				}
@@ -897,13 +900,13 @@ BOOL CMPlayerCApp::InitInstance()
 				CPPageFormats::UnRegisterShellExt(ShellExt64);
 			}
 
-			CMediaFormats& mf = m_s.m_Formats;
+			CMediaFormats& mf{ m_s.m_Formats };
 			mf.UpdateData(false);
 
 			for (auto& mfc : mf) {
-				int j = 0;
-				const CString str = mfc.GetExtsWithPeriod();
-				for (CString ext = str.Tokenize(L" ", j); !ext.IsEmpty(); ext = str.Tokenize(L" ", j)) {
+				int j{ 0 };
+				const CString str{ mfc.GetExtsWithPeriod() };
+				for (CString ext{ str.Tokenize(L" ", j) }; !ext.IsEmpty(); ext = str.Tokenize(L" ", j)) {
 					CPPageFormats::UnRegisterExt(ext);
 				}
 			}
@@ -944,20 +947,20 @@ BOOL CMPlayerCApp::InitInstance()
 
 	m_mutexOneInstance.Create(nullptr, TRUE, MPC_WND_CLASS_NAMEW);
 
-	if (GetLastError() == ERROR_ALREADY_EXISTS
+	if ((::GetLastError() == ERROR_ALREADY_EXISTS)
 			&& !(m_s.nCLSwitches & CLSW_NEW)
 			&& (m_s.nCLSwitches & CLSW_ADD ||
-				(m_s.GetMultiInst() == 1 && !m_cmdln.empty()) ||
-				m_s.GetMultiInst() == 0)) {
+				((m_s.GetMultiInst() == 1) && !m_cmdln.empty()) ||
+				(m_s.GetMultiInst() == 0))) {
 
-		const DWORD result = WaitForSingleObject(m_mutexOneInstance.m_h, 5000);
-		if (result == WAIT_OBJECT_0 || result == WAIT_ABANDONED) {
-			const HWND hWnd = ::FindWindowW(MPC_WND_CLASS_NAMEW, nullptr);
+		const DWORD result{ static_cast<DWORD>(::WaitForSingleObject(m_mutexOneInstance.m_h, 5000)) };
+		if ((result == WAIT_OBJECT_0) || (result == WAIT_ABANDONED)) {
+			const HWND hWnd{ ::FindWindowW(MPC_WND_CLASS_NAMEW, nullptr) };
 			if (hWnd) {
 				SendMessageW(hWnd, WM_RESTORE, 0, 0);
-				DWORD dwProcessId = 0;
-				if (GetWindowThreadProcessId(hWnd, &dwProcessId) && dwProcessId) {
-					VERIFY(AllowSetForegroundWindow(dwProcessId));
+				DWORD dwProcessId{ 0U };
+				if (::GetWindowThreadProcessId(hWnd, &dwProcessId) && dwProcessId) {
+					VERIFY(::AllowSetForegroundWindow(dwProcessId));
 				} else {
 					ASSERT(FALSE);
 				}
@@ -966,10 +969,10 @@ BOOL CMPlayerCApp::InitInstance()
 					ShowWindow(hWnd, SW_RESTORE);
 				}
 
-				BOOL bDataIsSent = TRUE;
+				BOOL bDataIsSent{ static_cast<BOOL>(TRUE) };
 
-				std::thread sendThread = std::thread([this, hWnd] { SendCommandLine(hWnd); });
-				if (WaitForSingleObject(sendThread.native_handle(), 5000) == WAIT_TIMEOUT) { // 5 seconds should be enough to send data
+				std::thread sendThread { std::thread([this, hWnd] { SendCommandLine(hWnd); }) };
+				if (::WaitForSingleObject(sendThread.native_handle(), 5000) == WAIT_TIMEOUT) { // 5 seconds should be enough to send data
 					bDataIsSent = FALSE;
 					sendThread.detach();
 				}
@@ -1000,13 +1003,13 @@ BOOL CMPlayerCApp::InitInstance()
 	if (m_Profile.GetSettingsLocation() != SETS_PROGRAMDIR) {
 		CRegKey key;
 		if (ERROR_SUCCESS == key.Create(HKEY_LOCAL_MACHINE, L"Software\\MPC-BE")) {
-			CString path = GetProgramPath();
+			const CString path{ GetProgramPath() };
 			key.SetStringValue(L"ExePath", path);
 		}
 
 		// checking for the existence of the Shader and Shaders11 folders
-		BOOL bShaderDirExists = ::PathFileExistsW(appSavePath + L"Shaders");
-		BOOL bShader11DirExists = ::PathFileExistsW(appSavePath + L"Shaders11");
+		const BOOL bShaderDirExists{ static_cast<BOOL>(::PathFileExistsW(appSavePath + L"Shaders")) };
+		const BOOL bShader11DirExists{ static_cast<BOOL>(::PathFileExistsW(appSavePath + L"Shaders11")) };
 
 		// restore shaders if the shader folders is missing only, existing folders do not overwrite
 		if (!bShaderDirExists || !bShader11DirExists) {
@@ -1014,13 +1017,13 @@ BOOL CMPlayerCApp::InitInstance()
 				EXECUTE_ASSERT(::CreateDirectoryW(appSavePath, nullptr));
 			}
 
-			PWSTR pathProgramData = nullptr;
-			SHGetKnownFolderPath(FOLDERID_ProgramData, 0, nullptr, &pathProgramData);
-			CString appStorage = CStringW(pathProgramData) + L"\\MPC-BE\\";
-			CoTaskMemFree(pathProgramData);
+			PWSTR pathProgramData{ nullptr };
+			::SHGetKnownFolderPath(FOLDERID_ProgramData, 0, nullptr, &pathProgramData);
+			const CString appStorage{ CStringW(pathProgramData) + L"\\MPC-BE\\" };
+			::CoTaskMemFree(pathProgramData);
 
 			if (!bShaderDirExists) {
-				hr = FileOperation(appStorage + L"Shaders", appSavePath, nullptr, FO_COPY, FOF_NO_UI);
+				hr = ShellFileOperation(appStorage + L"Shaders", appSavePath, nullptr, FO_COPY, FOF_NO_UI);
 				if (SUCCEEDED(hr)) {
 					DLog(L"CMPlayerCApp::InitInstance(): default Shaders folder restored");
 				} else {
@@ -1029,7 +1032,7 @@ BOOL CMPlayerCApp::InitInstance()
 			}
 
 			if (!bShader11DirExists) {
-				hr = FileOperation(appStorage + L"Shaders11", appSavePath, nullptr, FO_COPY, FOF_NO_UI);
+				hr = ShellFileOperation(appStorage + L"Shaders11", appSavePath, nullptr, FO_COPY, FOF_NO_UI);
 				if (SUCCEEDED(hr)) {
 					DLog(L"CMPlayerCApp::InitInstance(): default Shaders11 folder restored");
 				} else {
@@ -1041,7 +1044,7 @@ BOOL CMPlayerCApp::InitInstance()
 
 	m_HistoryFile.SetFilename(appSavePath + MPC_HISTORY_FILENAME);
 	{
-		unsigned n = m_HistoryFile.GetSessionsCount();
+		const unsigned n{ static_cast<unsigned>(m_HistoryFile.GetSessionsCount()) };
 		if (m_s.nHistoryEntriesMax < n) {
 			m_s.nHistoryEntriesMax = std::clamp(RoundUp(n, 100), 100u, 900u);
 		}
@@ -1051,7 +1054,7 @@ BOOL CMPlayerCApp::InitInstance()
 
 	AfxEnableControlContainer();
 
-	CMainFrame* pFrame = DNew CMainFrame;
+	CMainFrame* const pFrame{ DNew CMainFrame };
 	m_pMainWnd = pFrame;
 	if (!pFrame->LoadFrame(IDR_MAINFRAME, WS_OVERLAPPEDWINDOW | FWS_ADDTOTITLE, nullptr, nullptr)) {
 		AfxMessageBox(L"CMainFrame::LoadFrame failed!");
@@ -1059,9 +1062,9 @@ BOOL CMPlayerCApp::InitInstance()
 	}
 	pFrame->RestoreControlBars();
 
-	const auto ptLastWindowPos = m_s.ptLastWindowPos;
-	const auto szLastWindowSize = m_s.szLastWindowSize;
-	const auto nLastWindowType = m_s.nLastWindowType;
+	const auto ptLastWindowPos{ m_s.ptLastWindowPos };
+	const auto szLastWindowSize{ m_s.szLastWindowSize };
+	const auto nLastWindowType{ m_s.nLastWindowType };
 
 	pFrame->SetDefaultWindowRect((m_s.nCLSwitches & CLSW_MONITOR) ? m_s.iMonitor : 0, !SysVersion::IsWin10orLater());
 	pFrame->SetDefaultFullscreenState();
@@ -1097,13 +1100,13 @@ BOOL CMPlayerCApp::InitInstance()
 
 	// set HIGH I/O Priority for better playback perfomance
 	if (m_hNTDLL) {
-		typedef NTSTATUS (WINAPI *FUNC_NTSETINFORMATIONPROCESS)(HANDLE, ULONG, PVOID, ULONG);
-		FUNC_NTSETINFORMATIONPROCESS NtSetInformationProcess = (FUNC_NTSETINFORMATIONPROCESS)GetProcAddress(m_hNTDLL, "NtSetInformationProcess");
+		using FUNC_NTSETINFORMATIONPROCESS = NTSTATUS (WINAPI *)(HANDLE, ULONG, PVOID, ULONG);
+		const FUNC_NTSETINFORMATIONPROCESS NtSetInformationProcess{ reinterpret_cast<FUNC_NTSETINFORMATIONPROCESS>(::GetProcAddress(m_hNTDLL, "NtSetInformationProcess")) };
 
 		if (NtSetInformationProcess && SetPrivilege(SE_INC_BASE_PRIORITY_NAME)) {
-			ULONG IoPriority = 3;
-			ULONG ProcessIoPriority = 0x21;
-			NTSTATUS NtStatus = NtSetInformationProcess(GetCurrentProcess(), ProcessIoPriority, &IoPriority, sizeof(ULONG));
+			ULONG IoPriority{ 3U };
+			const ULONG ProcessIoPriority{ 0x21U };
+			[[maybe_unused]] NTSTATUS NtStatus{ NtSetInformationProcess(::GetCurrentProcess(), ProcessIoPriority, &IoPriority, sizeof(ULONG)) };
 			DLog(L"Set I/O Priority - %d", NtStatus);
 		}
 	}
@@ -1113,18 +1116,17 @@ BOOL CMPlayerCApp::InitInstance()
 	return TRUE;
 }
 
-UINT CMPlayerCApp::GetRemoteControlCodeMicrosoft(UINT nInputcode, HRAWINPUT hRawInput)
-{
-	UINT	dwSize		= 0;
-	BYTE*	pRawBuffer	= nullptr;
-	UINT	nMceCmd		= 0;
+[[nodiscard]] UINT CMPlayerCApp::GetRemoteControlCodeMicrosoft([[maybe_unused]] const UINT nInputcode, const HRAWINPUT hRawInput) {
+	UINT dwSize{ 0U };
+	BYTE* pRawBuffer{ nullptr };
+	UINT nMceCmd{ 0U };
 
 	// Support for MCE remote control
 	GetRawInputData(hRawInput, RID_INPUT, nullptr, &dwSize, sizeof(RAWINPUTHEADER));
 	if (dwSize > 0) {
 		pRawBuffer = DNew BYTE[dwSize];
 		if (GetRawInputData(hRawInput, RID_INPUT, pRawBuffer, &dwSize, sizeof(RAWINPUTHEADER)) != -1) {
-			RAWINPUT*	raw = (RAWINPUT*) pRawBuffer;
+			RAWINPUT* const raw{ reinterpret_cast<RAWINPUT*>(const_cast<void*>(static_cast<const void*>(pRawBuffer))) };
 			if (raw->header.dwType == RIM_TYPEHID) {
 				nMceCmd = 0x10000 + (raw->data.hid.bRawData[1] | raw->data.hid.bRawData[2] << 8);
 			}
@@ -1135,20 +1137,19 @@ UINT CMPlayerCApp::GetRemoteControlCodeMicrosoft(UINT nInputcode, HRAWINPUT hRaw
 	return nMceCmd;
 }
 
-UINT CMPlayerCApp::GetRemoteControlCodeSRM7500(UINT nInputcode, HRAWINPUT hRawInput)
-{
-	UINT	dwSize		= 0;
-	BYTE*	pRawBuffer	= nullptr;
-	UINT	nMceCmd		= 0;
+[[nodiscard]] UINT CMPlayerCApp::GetRemoteControlCodeSRM7500([[maybe_unused]] const UINT nInputcode, const HRAWINPUT hRawInput) {
+	UINT dwSize{ 0U };
+	BYTE* pRawBuffer{ nullptr };
+	UINT nMceCmd{ 0U };
 
 	GetRawInputData(hRawInput, RID_INPUT, nullptr, &dwSize, sizeof(RAWINPUTHEADER));
 	if (dwSize > 21) {
 		pRawBuffer = DNew BYTE[dwSize];
 		if (GetRawInputData(hRawInput, RID_INPUT, pRawBuffer, &dwSize, sizeof(RAWINPUTHEADER)) != -1) {
-			RAWINPUT*	raw = (RAWINPUT*) pRawBuffer;
+			RAWINPUT* const raw{ reinterpret_cast<RAWINPUT*>(const_cast<void*>(static_cast<const void*>(pRawBuffer))) };
 
 			// data.hid.bRawData[21] set to one when key is pressed
-			if (raw->header.dwType == RIM_TYPEHID && raw->data.hid.bRawData[21] == 1) {
+			if ((raw->header.dwType == RIM_TYPEHID) && (raw->data.hid.bRawData[21] == 1)) {
 				// data.hid.bRawData[21] has keycode
 				switch (raw->data.hid.bRawData[20]) {
 					case 0x0033 :
@@ -1190,43 +1191,42 @@ UINT CMPlayerCApp::GetRemoteControlCodeSRM7500(UINT nInputcode, HRAWINPUT hRawIn
 	return nMceCmd;
 }
 
-void CMPlayerCApp::RegisterHotkeys()
-{
-	UINT nInputDeviceCount = 0, nErrCode;
+void CMPlayerCApp::RegisterHotkeys() {
+	UINT nInputDeviceCount{ 0U }, nErrCode;
 	RID_DEVICE_INFO deviceInfo;
-	RAWINPUTDEVICE MCEInputDevice[] = {
+	std::array<RAWINPUTDEVICE, 3U> MCEInputDevice{{
 		// usUsagePage  usUsage  dwFlags  hwndTarget
 		{  0xFFBC,      0x88,    0,       nullptr},
 		{  0x000C,      0x01,    0,       nullptr},
 		{  0x000C,      0x80,    0,       nullptr}
-	};
+	}};
 
 	// Register MCE Remote Control raw input
-	for (unsigned int i=0; i<std::size(MCEInputDevice); i++) {
+	for (unsigned int i{ 0U }; i<std::size(MCEInputDevice); ++i) {
 		MCEInputDevice[i].hwndTarget = m_pMainWnd->m_hWnd;
 	}
 
 	// Get the size of the device list
 	nErrCode = GetRawInputDeviceList(nullptr, &nInputDeviceCount, sizeof(RAWINPUTDEVICELIST));
-	if (nErrCode == UINT(-1) || !nInputDeviceCount) {
-		ASSERT(nErrCode != UINT(-1));
+	if ((nErrCode == static_cast<UINT>(-1)) || !nInputDeviceCount) {
+		ASSERT(nErrCode != static_cast<UINT>(-1));
 		return;
 	}
 
-	auto inputDeviceList = std::make_unique<RAWINPUTDEVICELIST[]>(nInputDeviceCount);
+	const auto inputDeviceList{ std::make_unique<RAWINPUTDEVICELIST[]>(nInputDeviceCount) };
 
 	nErrCode = GetRawInputDeviceList(inputDeviceList.get(), &nInputDeviceCount, sizeof(RAWINPUTDEVICELIST));
-	if (nErrCode == UINT(-1)) {
+	if (nErrCode == static_cast<UINT>(-1)) {
 		ASSERT(FALSE);
 		return;
 	}
 
-	for (UINT i=0; i<nInputDeviceCount; i++) {
-		UINT nTemp = deviceInfo.cbSize = sizeof(deviceInfo);
+	for (UINT i{ 0U }; i<nInputDeviceCount; ++i) {
+		UINT nTemp{ static_cast<UINT>(deviceInfo.cbSize = sizeof(deviceInfo)) };
 
 		if (GetRawInputDeviceInfoW(inputDeviceList[i].hDevice, RIDI_DEVICEINFO, &deviceInfo, &nTemp) > 0) {
-			if (deviceInfo.hid.dwVendorId == 0x00000471 &&  // Philips HID vendor id
-				deviceInfo.hid.dwProductId == 0x00000617) { // IEEE802.15.4 RF Dongle (SRM 7500)
+			if ((deviceInfo.hid.dwVendorId == 0x00000471) &&  (// Philips HID vendor id
+				deviceInfo.hid.dwProductId == 0x00000617)) { // IEEE802.15.4 RF Dongle (SRM 7500)
 				MCEInputDevice[0].usUsagePage = deviceInfo.hid.usUsagePage;
 				MCEInputDevice[0].usUsage = deviceInfo.hid.usUsage;
 				GetRemoteControlCode = GetRemoteControlCodeSRM7500;
@@ -1234,33 +1234,31 @@ void CMPlayerCApp::RegisterHotkeys()
 		}
 	}
 
-	RegisterRawInputDevices(MCEInputDevice, std::size(MCEInputDevice), sizeof(RAWINPUTDEVICE));
+	RegisterRawInputDevices(MCEInputDevice.data(), std::size(MCEInputDevice), sizeof(RAWINPUTDEVICE));
 
 	if (m_s.bGlobalMedia) {
 		for (const auto& wc : m_s.wmcmds) {
 			if (wc.appcmd != 0) {
-				UINT vkappcmd = GetVKFromAppCommand(wc.appcmd);
+				const UINT vkappcmd{ static_cast<UINT>(GetVKFromAppCommand(wc.appcmd)) };
 				if (vkappcmd > 0) {
-					RegisterHotKey(m_pMainWnd->m_hWnd, wc.appcmd, 0, vkappcmd);
+					::RegisterHotKey(m_pMainWnd->m_hWnd, wc.appcmd, 0, vkappcmd);
 				}
 			}
 		}
 	}
 }
 
-void CMPlayerCApp::UnregisterHotkeys()
-{
+void CMPlayerCApp::UnregisterHotkeys() {
 	if (m_s.bGlobalMedia) {
 		for (const auto& wc : m_s.wmcmds) {
 			if (wc.appcmd != 0) {
-				UnregisterHotKey(m_pMainWnd->m_hWnd, wc.appcmd);
+				::UnregisterHotKey(m_pMainWnd->m_hWnd, wc.appcmd);
 			}
 		}
 	}
 }
 
-UINT CMPlayerCApp::GetVKFromAppCommand(UINT nAppCommand)
-{
+[[nodiscard]] UINT CMPlayerCApp::GetVKFromAppCommand(const UINT nAppCommand) const {
 	switch (nAppCommand) {
 		case APPCOMMAND_BROWSER_BACKWARD:    return VK_BROWSER_BACK;
 		case APPCOMMAND_BROWSER_FORWARD:     return VK_BROWSER_FORWARD;
@@ -1285,11 +1283,10 @@ UINT CMPlayerCApp::GetVKFromAppCommand(UINT nAppCommand)
 	return 0;
 }
 
-int CMPlayerCApp::ExitInstance()
-{
+[[nodiscard]] int CMPlayerCApp::ExitInstance() {
 	if (m_s.bResetSettings) {
 		ClearSettings();
-		ShellExecuteW(nullptr, L"open", GetProgramPath(), nullptr, nullptr, SW_SHOWNORMAL);
+		::ShellExecuteW(nullptr, L"open", GetProgramPath(), nullptr, nullptr, SW_SHOWNORMAL);
 	} else {
 		if (m_bRunAdmin) {
 			m_s.SaveFormats();
@@ -1307,14 +1304,12 @@ int CMPlayerCApp::ExitInstance()
 // CMPlayerCApp message handlers
 // App command to run the dialog
 
-void CMPlayerCApp::OnAppAbout()
-{
+void CMPlayerCApp::OnAppAbout() {
 	CAboutDlg aboutDlg;
 	aboutDlg.DoModal();
 }
 
-void CMPlayerCApp::OnFileExit()
-{
+void CMPlayerCApp::OnFileExit() {
 	OnAppExit();
 }
 
@@ -1324,23 +1319,21 @@ CRemoteCtrlClient::CRemoteCtrlClient()
 {
 }
 
-void CRemoteCtrlClient::SetHWND(HWND hWnd)
-{
+void CRemoteCtrlClient::SetHWND(const HWND hWnd) {
 	CAutoLock cAutoLock(&m_csLock);
 
 	m_pWnd = CWnd::FromHandle(hWnd);
 }
 
-void CRemoteCtrlClient::Connect(CString addr)
-{
+void CRemoteCtrlClient::Connect(const CString addr) {
 	CAutoLock cAutoLock(&m_csLock);
 
-	if (m_nStatus == CONNECTING && m_addr == addr) {
+	if ((m_nStatus == CONNECTING) && (m_addr == addr)) {
 		DLog(L"CRemoteCtrlClient (Connect): already connecting to %s", addr);
 		return;
 	}
 
-	if (m_nStatus == CONNECTED && m_addr == addr) {
+	if ((m_nStatus == CONNECTED) && (m_addr == addr)) {
 		DLog(L"CRemoteCtrlClient (Connect): already connected to %s", addr);
 		return;
 	}
@@ -1353,24 +1346,22 @@ void CRemoteCtrlClient::Connect(CString addr)
 
 	Create();
 
-	CString ip = addr.Left(addr.Find(':')+1).TrimRight(':');
-	int port = wcstol(addr.Mid(addr.Find(':')+1), nullptr, 10);
+	const CString ip{ addr.Left(addr.Find(':')+1).TrimRight(':') };
+	const int port{ static_cast<int>(std::wcstol(addr.Mid(addr.Find(':')+1), nullptr, 10)) };
 
 	__super::Connect(ip, port);
 
 	m_addr = addr;
 }
 
-void CRemoteCtrlClient::DisConnect()
-{
+void CRemoteCtrlClient::DisConnect() {
 	CAutoLock cAutoLock(&m_csLock);
 
 	ShutDown(2);
 	Close();
 }
 
-void CRemoteCtrlClient::OnConnect(int nErrorCode)
-{
+void CRemoteCtrlClient::OnConnect(const int nErrorCode) {
 	CAutoLock cAutoLock(&m_csLock);
 
 	m_nStatus = (nErrorCode == 0 ? CONNECTED : DISCONNECTED);
@@ -1378,11 +1369,10 @@ void CRemoteCtrlClient::OnConnect(int nErrorCode)
 	DLog(L"CRemoteCtrlClient (OnConnect): %d", nErrorCode);
 }
 
-void CRemoteCtrlClient::OnClose(int nErrorCode)
-{
+void CRemoteCtrlClient::OnClose(const int nErrorCode) {
 	CAutoLock cAutoLock(&m_csLock);
 
-	if (m_hSocket != INVALID_SOCKET && m_nStatus == CONNECTED) {
+	if ((m_hSocket != INVALID_SOCKET) && (m_nStatus == CONNECTED)) {
 		DLog(L"CRemoteCtrlClient (OnClose): connection lost");
 	}
 
@@ -1391,14 +1381,13 @@ void CRemoteCtrlClient::OnClose(int nErrorCode)
 	DLog(L"CRemoteCtrlClient (OnClose): %d", nErrorCode);
 }
 
-void CRemoteCtrlClient::OnReceive(int nErrorCode)
-{
-	if (nErrorCode != 0 || !m_pWnd) {
+void CRemoteCtrlClient::OnReceive(const int nErrorCode) {
+	if ((nErrorCode != 0) || !m_pWnd) {
 		return;
 	}
 
 	CStringA str;
-	int ret = Receive(str.GetBuffer(256), 255, 0);
+	const int ret{ static_cast<int>(Receive(str.GetBuffer(256), 255, 0)) };
 	if (ret <= 0) {
 		return;
 	}
@@ -1411,21 +1400,21 @@ void CRemoteCtrlClient::OnReceive(int nErrorCode)
 	__super::OnReceive(nErrorCode);
 }
 
-void CRemoteCtrlClient::ExecuteCommand(CStringA cmd, int repcnt)
-{
-	cmd.Trim();
-	if (cmd.IsEmpty()) {
+void CRemoteCtrlClient::ExecuteCommand(const CStringA cmd, const int repcnt) {
+	CStringA cmdValue{ cmd };
+	cmdValue.Trim();
+	if (cmdValue.IsEmpty()) {
 		return;
 	}
-	cmd.Replace(' ', '_');
+	cmdValue.Replace(' ', '_');
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	for (const auto& wc : s.wmcmds) {
-		CStringA name = TToA(wc.GetName());
+		CStringA name{ TToA(wc.GetName()) };
 		name.Replace(' ', '_');
-		if ((repcnt == 0 && wc.rmrepcnt == 0 || wc.rmrepcnt > 0 && (repcnt%wc.rmrepcnt) == 0)
-				&& (!name.CompareNoCase(cmd) || !wc.rmcmd.CompareNoCase(cmd) || wc.cmd == (WORD)strtol(cmd, nullptr, 10))) {
+		if ((((repcnt == 0) && (wc.rmrepcnt == 0)) || ((wc.rmrepcnt > 0) && ((repcnt%wc.rmrepcnt) == 0)))
+				&& (!name.CompareNoCase(cmdValue) || !wc.rmcmd.CompareNoCase(cmdValue) || (wc.cmd == static_cast<WORD>(std::strtol(cmdValue, nullptr, 10))))) {
 			CAutoLock cAutoLock(&m_csLock);
 			DLog(L"CRemoteCtrlClient (calling command): %s", wc.GetName());
 			m_pWnd->SendMessageW(WM_COMMAND, wc.cmd);
@@ -1440,28 +1429,26 @@ CWinLircClient::CWinLircClient()
 {
 }
 
-void CWinLircClient::OnCommand(CStringA str)
-{
+void CWinLircClient::OnCommand(const CStringA str) {
 	DLog(L"CWinLircClient (OnCommand): %s", CString(str));
 
-	int i = 0, j = 0, repcnt = 0;
-	for (CStringA token = str.Tokenize(" ", i);
+	int i{ 0 }, j{ 0 }, repcnt{ 0 };
+	for (CStringA token{ str.Tokenize(" ", i) };
 			!token.IsEmpty();
-			token = str.Tokenize(" ", i), j++) {
+			token = str.Tokenize(" ", i), ++j) {
 		if (j == 1) {
-			repcnt = strtol(token, nullptr, 16);
+			repcnt = std::strtol(token, nullptr, 16);
 		} else if (j == 2) {
 			ExecuteCommand(token, repcnt);
 		}
 	}
 }
 
-void CMPlayerCApp::OnHelpShowcommandlineswitches()
-{
+void CMPlayerCApp::OnHelpShowcommandlineswitches() {
 	ShowCmdlnSwitches();
 }
 
-LRESULT CALLBACK RTLWindowsLayoutCbtFilterHook(int code, WPARAM wParam, LPARAM lParam)
+LRESULT CALLBACK RTLWindowsLayoutCbtFilterHook(const int code, const WPARAM wParam, const LPARAM lParam)
 {
 	if (code == HCBT_CREATEWND)
 	{
@@ -1470,7 +1457,7 @@ LRESULT CALLBACK RTLWindowsLayoutCbtFilterHook(int code, WPARAM wParam, LPARAM l
 		//if ((lpcs->style & WS_CHILD) == 0)
 		//	lpcs->dwExStyle |= WS_EX_LAYOUTRTL;	// doesn't seem to have any effect, but shouldn't hurt
 
-		HWND hWnd = (HWND)wParam;
+		const HWND hWnd{ reinterpret_cast<HWND>(wParam) };
 		if ((GetWindowLongPtrW(hWnd, GWL_STYLE) & WS_CHILD) == 0) {
 			SetWindowLongPtrW(hWnd, GWL_EXSTYLE, GetWindowLongPtrW(hWnd, GWL_EXSTYLE) | WS_EX_LAYOUTRTL);
 		}
@@ -1478,11 +1465,10 @@ LRESULT CALLBACK RTLWindowsLayoutCbtFilterHook(int code, WPARAM wParam, LPARAM l
 	return CallNextHookEx(nullptr, code, wParam, lParam);
 }
 
-CString CMPlayerCApp::GetSatelliteDll(int nLanguage)
-{
-	CString path = GetProgramDir();
+[[nodiscard]] CString CMPlayerCApp::GetSatelliteDll(const int nLanguage) {
+	CString path{ GetProgramDir() };
 
-	if (nLanguage < 0 || nLanguage >= languageResourcesCount || languageResources[nLanguage].resourceID == ID_LANGUAGE_ENGLISH) {
+	if ((nLanguage < 0) || (nLanguage >= languageResourcesCount) || (languageResources[nLanguage].resourceID == ID_LANGUAGE_ENGLISH)) {
 		path.Empty();
 	} else {
 		path.AppendFormat(L"Lang\\mpcresources.%s.dll", languageResources[nLanguage].strcode);
@@ -1491,9 +1477,8 @@ CString CMPlayerCApp::GetSatelliteDll(int nLanguage)
 	return path;
 }
 
-int CMPlayerCApp::GetLanguageIndex(UINT resID)
-{
-	for (size_t i = 0; i < languageResourcesCount; i++) {
+[[nodiscard]] int CMPlayerCApp::GetLanguageIndex(const UINT resID) {
+	for (std::size_t i{ 0U }; i < languageResourcesCount; ++i) {
 		if (resID == languageResources[i].resourceID) {
 			return i;
 		}
@@ -1501,9 +1486,8 @@ int CMPlayerCApp::GetLanguageIndex(UINT resID)
 	return -1;
 }
 
-int CMPlayerCApp::GetLanguageIndex(CString langcode)
-{
-	for (size_t i = 0; i < languageResourcesCount; i++) {
+[[nodiscard]] int CMPlayerCApp::GetLanguageIndex(const CString langcode) {
+	for (std::size_t i{ 0U }; i < languageResourcesCount; ++i) {
 		if (langcode == languageResources[i].strcode) {
 			return i;
 		}
@@ -1511,28 +1495,27 @@ int CMPlayerCApp::GetLanguageIndex(CString langcode)
 	return -1;
 }
 
-int CMPlayerCApp::GetDefLanguage()
-{
-	const LANGID userlangID = GetUserDefaultUILanguage();
-	for (size_t i = 0; i < languageResourcesCount; i++) {
+[[nodiscard]] int CMPlayerCApp::GetDefLanguage() {
+	const LANGID userlangID{ ::GetUserDefaultUILanguage() };
+	for (std::size_t i{ 0U }; i < languageResourcesCount; ++i) {
 		if (userlangID == languageResources[i].localeID) {
-			return (int)i;
+			return static_cast<int>(i);
 		}
 	}
 	return GetLanguageIndex(ID_LANGUAGE_ENGLISH);
 }
 
-void CMPlayerCApp::SetLanguage(int nLanguage, bool bSave/* = true*/)
+void CMPlayerCApp::SetLanguage(const int nLanguage, const bool bSave/* = true*/)
 {
-	CAppSettings& s = AfxGetAppSettings();
-	HMODULE hMod    = nullptr;
+	CAppSettings& s{ AfxGetAppSettings() };
+	HMODULE hMod{ nullptr };
 
-	const CString strSatellite = GetSatelliteDll(nLanguage);
+	const CString strSatellite{ GetSatelliteDll(nLanguage) };
 	if (!strSatellite.IsEmpty()) {
-		const FileVersion::Ver SatVersion = FileVersion::GetVer(strSatellite);
+		const FileVersion::Ver SatVersion{ FileVersion::GetVer(strSatellite) };
 		if (SatVersion.value != 0) {
 			if (SatVersion.value == FileVersion::Ver(MPC_VERSION_FULL_NUM).value) {
-				hMod = LoadLibraryW(strSatellite);
+				hMod = ::LoadLibraryW(strSatellite);
 				if (bSave) {
 					s.iLanguage = nLanguage;
 				}
@@ -1545,7 +1528,7 @@ void CMPlayerCApp::SetLanguage(int nLanguage, bool bSave/* = true*/)
 					L"MPC-BE", MB_OK);
 			}
 		}
-	} else if (bSave && nLanguage == GetLanguageIndex(ID_LANGUAGE_ENGLISH)) {
+	} else if (bSave && (nLanguage == GetLanguageIndex(ID_LANGUAGE_ENGLISH))) {
 		s.iLanguage = nLanguage;
 	}
 
@@ -1560,22 +1543,21 @@ void CMPlayerCApp::SetLanguage(int nLanguage, bool bSave/* = true*/)
 	else if (nLanguage == GetLanguageIndex(ID_LANGUAGE_HEBREW)) {
 		// Hebrew needs the RTL flag.
 		SetProcessDefaultLayout(LAYOUT_RTL);
-		SetWindowsHookExW(WH_CBT, RTLWindowsLayoutCbtFilterHook, nullptr, GetCurrentThreadId());
+		SetWindowsHookExW(WH_CBT, RTLWindowsLayoutCbtFilterHook, nullptr, ::GetCurrentThreadId());
 	}
 
 	// Free the old resource if it was a dll
 	if (AfxGetResourceHandle() != AfxGetApp()->m_hInstance) {
-		FreeLibrary(AfxGetResourceHandle());
+		::FreeLibrary(AfxGetResourceHandle());
 	}
 
 	// Set the new resource
 	AfxSetResourceHandle(hMod);
 }
 
-void CMPlayerCApp::RunAsAdministrator(LPCWSTR strCommand, LPCWSTR strArgs, bool bWaitProcess)
-{
+void CMPlayerCApp::RunAsAdministrator(const LPCWSTR strCommand, const LPCWSTR strArgs, const bool bWaitProcess) {
 	SHELLEXECUTEINFOW execinfo;
-	memset(&execinfo, 0, sizeof(execinfo));
+	std::memset(&execinfo, 0, sizeof(execinfo));
 	execinfo.lpFile			= strCommand;
 	execinfo.cbSize			= sizeof(execinfo);
 	execinfo.lpVerb			= L"runas";
@@ -1586,12 +1568,11 @@ void CMPlayerCApp::RunAsAdministrator(LPCWSTR strCommand, LPCWSTR strArgs, bool 
 	ShellExecuteExW(&execinfo);
 
 	if (bWaitProcess) {
-		WaitForSingleObject(execinfo.hProcess, INFINITE);
+		::WaitForSingleObject(execinfo.hProcess, INFINITE);
 	}
 }
 
-CRenderersSettings& GetRenderersSettings()
-{
+[[nodiscard]] CRenderersSettings& GetRenderersSettings() {
 	return AfxGetAppSettings().m_VRSettings;
 }
 
@@ -1601,21 +1582,21 @@ CRenderersSettings& GetRenderersSettings()
 
 using CreateFile2_t = HANDLE(WINAPI*)(LPCWSTR, DWORD, DWORD, DWORD, LPCREATEFILE2_EXTENDED_PARAMETERS);
 
-static HANDLE WINAPI CreateFile2_Wrapper(LPCWSTR lpFileName, DWORD dwDesiredAccess, DWORD dwShareMode,
-										 DWORD dwCreationDisposition, LPCREATEFILE2_EXTENDED_PARAMETERS pCreateExParams)
+static HANDLE WINAPI CreateFile2_Wrapper(const LPCWSTR lpFileName, const DWORD dwDesiredAccess, const DWORD dwShareMode,
+										 const DWORD dwCreationDisposition, const LPCREATEFILE2_EXTENDED_PARAMETERS pCreateExParams)
 {
-	static CreateFile2_t realCreateFile2 = reinterpret_cast<CreateFile2_t>(GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "CreateFile2"));
+	static CreateFile2_t realCreateFile2{ reinterpret_cast<CreateFile2_t>(::GetProcAddress(::GetModuleHandleW(L"kernel32.dll"), "CreateFile2")) };
 	if (realCreateFile2) {
 		return realCreateFile2(lpFileName, dwDesiredAccess, dwShareMode,
 							   dwCreationDisposition, pCreateExParams);
 	} else {
-		DWORD dwFlagsAndAttributes = 0;
-		LPSECURITY_ATTRIBUTES lpSecurityAttributes = nullptr;
-		HANDLE hTemplateFile = nullptr;
+		DWORD dwFlagsAndAttributes{ 0U };
+		LPSECURITY_ATTRIBUTES lpSecurityAttributes{ nullptr };
+		HANDLE hTemplateFile{ nullptr };
 
 		if (pCreateExParams) {
 			if (pCreateExParams->dwSize < sizeof(*pCreateExParams)) {
-				SetLastError(ERROR_INVALID_PARAMETER);
+				::SetLastError(ERROR_INVALID_PARAMETER);
 				return INVALID_HANDLE_VALUE;
 			}
 
@@ -1629,9 +1610,9 @@ static HANDLE WINAPI CreateFile2_Wrapper(LPCWSTR lpFileName, DWORD dwDesiredAcce
 			hTemplateFile = pCreateExParams->hTemplateFile;
 		}
 
-		return CreateFileW(lpFileName, dwDesiredAccess, dwShareMode, lpSecurityAttributes, dwCreationDisposition, dwFlagsAndAttributes, hTemplateFile);
+		return ::CreateFileW(lpFileName, dwDesiredAccess, dwShareMode, lpSecurityAttributes, dwCreationDisposition, dwFlagsAndAttributes, hTemplateFile);
 	}
 }
 
-extern "C" CreateFile2_t __imp_CreateFile2 = &CreateFile2_Wrapper;
+extern "C" CreateFile2_t __imp_CreateFile2 { &CreateFile2_Wrapper };
 #endif

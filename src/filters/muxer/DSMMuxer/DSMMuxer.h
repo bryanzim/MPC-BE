@@ -44,23 +44,23 @@ class __declspec(uuid("C6590B76-587E-4082-9125-680D0693A97B"))
 	std::list<SyncPoint> m_sps;
 	std::list<IndexedSyncPoint> m_isps;
 	REFERENCE_TIME m_rtPrevSyncPoint;
-	void IndexSyncPoint(const MuxerPacket* p, __int64 fp);
+	void IndexSyncPoint(const MuxerPacket* const p, const __int64 fp);
 
-	void MuxPacketHeader(IBitStream* pBS, dsmp_t type, UINT64 len);
-	void MuxFileInfo(IBitStream* pBS);
-	void MuxStreamInfo(IBitStream* pBS, CBaseMuxerInputPin* pPin);
+	void MuxPacketHeader(IBitStream* const pBS, const dsmp_t type, const UINT64 len);
+	void MuxFileInfo(IBitStream* const pBS);
+	void MuxStreamInfo(IBitStream* const pBS, CBaseMuxerInputPin* const pPin);
 
 protected:
 	void MuxInit();
 
-	void MuxHeader(IBitStream* pBS);
-	void MuxPacket(IBitStream* pBS, const MuxerPacket* pPacket);
-	void MuxFooter(IBitStream* pBS);
+	void MuxHeader(IBitStream* const pBS);
+	void MuxPacket(IBitStream* const pBS, const MuxerPacket* const pPacket);
+	void MuxFooter(IBitStream* const pBS);
 
 public:
-	CDSMMuxerFilter(LPUNKNOWN pUnk, HRESULT* phr, bool fAutoChap = true, bool fAutoRes = true);
+	CDSMMuxerFilter(const LPUNKNOWN pUnk, HRESULT* const phr, const bool fAutoChap = true, const bool fAutoRes = true);
 	virtual ~CDSMMuxerFilter();
 
 	DECLARE_IUNKNOWN;
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 };

@@ -21,6 +21,10 @@
 
 #pragma once
 
+#include <array>
+#include <cstddef>
+
+
 #include <atlcoll.h>
 #include "VobSubImage.h"
 #include "SubPic/SubPicProviderImpl.h"
@@ -28,24 +32,24 @@
 #define VOBSUBIDXVER 7
 
 #define ReadBEb(var)              \
-	f.Read(&((BYTE*)&var)[0], 1);
+	f.Read(&(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&var))))[0], 1);
 
 #define ReadBEw(var)              \
-	f.Read(&((BYTE*)&var)[1], 1); \
-	f.Read(&((BYTE*)&var)[0], 1);
+	f.Read(&(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&var))))[1], 1); \
+	f.Read(&(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&var))))[0], 1);
 
 #define ReadBEdw(var)             \
-	f.Read(&((BYTE*)&var)[3], 1); \
-	f.Read(&((BYTE*)&var)[2], 1); \
-	f.Read(&((BYTE*)&var)[1], 1); \
-	f.Read(&((BYTE*)&var)[0], 1);
+	f.Read(&(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&var))))[3], 1); \
+	f.Read(&(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&var))))[2], 1); \
+	f.Read(&(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&var))))[1], 1); \
+	f.Read(&(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&var))))[0], 1);
 
-extern CString FindLangFromId(WORD id);
+[[nodiscard]] extern CString FindLangFromId(const WORD id);
 
 class CVobSubSettings
 {
 protected:
-	HRESULT Render(SubPicDesc& spd, RECT& bbox);
+	[[nodiscard]] HRESULT Render(SubPicDesc& spd, RECT& bbox);
 
 public:
 	CSize m_size;
@@ -61,20 +65,21 @@ public:
 	bool m_bOnlyShowForcedSubs;
 	bool m_bCustomPal;
 	int m_tridx;
-	RGBQUAD m_orgpal[16], m_cuspal[4];
+	std::array<RGBQUAD, 16U> m_orgpal{};
+	std::array<RGBQUAD, 4U> m_cuspal{};
 
 	CVobSubImage m_img;
 
-	CVobSubSettings() { InitSettings(); }
+	explicit CVobSubSettings() { InitSettings(); }
 	void InitSettings();
 
-	bool GetCustomPal(RGBQUAD* cuspal, int& tridx);
-	void SetCustomPal(const RGBQUAD* cuspal, int tridx);
+	[[nodiscard]] bool GetCustomPal(RGBQUAD* const cuspal, int& tridx) const;
+	void SetCustomPal(const RGBQUAD* const cuspal, const int tridx);
 
-	void GetDestrect(CRect& r); // destrect of m_img, considering the current alignment mode
-	void GetDestrect(CRect& r, int w, int h); // this will scale it to the frame size of (w, h)
+	void GetDestrect(CRect& r) const; // destrect of m_img, considering the current alignment mode
+	void GetDestrect(CRect& r, const int w, const int h) const; // this will scale it to the frame size of (w, h)
 
-	void SetAlignment(bool bAlign, int x, int y, int hor = 1, int ver = 1);
+	void SetAlignment(const bool bAlign, const int x, const int y, const int hor = 1, const int ver = 1);
 };
 
 class __declspec(uuid("998D4C9A-460F-4de6-BDCD-35AB24F94ADF"))
@@ -82,19 +87,19 @@ class __declspec(uuid("998D4C9A-460F-4de6-BDCD-35AB24F94ADF"))
 {
 public:
 	struct SubPos {
-		__int64 filepos       = 0i64;
-		__int64 start         = 0i64;
-		__int64 stop          = 0i64;
-		bool bForced          = false;
-		bool bAnimated        = false;
-		char vobid            = 0;
-		char cellid           = 0;
-		__int64 celltimestamp = 0i64;
-		bool bValid           = false;
+		__int64 filepos{ static_cast<__int64>(0i64) };
+		__int64 start{ static_cast<__int64>(0i64) };
+		__int64 stop{ static_cast<__int64>(0i64) };
+		bool bForced{ false };
+		bool bAnimated{ false };
+		char vobid{ 0 };
+		char cellid{ 0 };
+		__int64 celltimestamp{ static_cast<__int64>(0i64) };
+		bool bValid{ false };
 	};
 
 	struct SubLang {
-		int id = 0;
+		int id{ 0 };
 		CString name, alt;
 		std::vector<SubPos> subpos;
 	};
@@ -102,30 +107,30 @@ protected:
 	CString m_title;
 
 	void TrimExtension(CString& fn);
-	bool ReadIdx(CString fn, int& ver), ReadSub(CString fn), ReadRar(CString fn), ReadIfo(CString fn);
-	bool WriteIdx(CString fn), WriteSub(CString fn);
+	bool ReadIdx(const CString fn, int& ver), ReadSub(const CString fn), ReadRar(const CString fn), ReadIfo(const CString fn);
+	bool WriteIdx(const CString fn), WriteSub(const CString fn);
 
 	CMemFile m_sub;
 
-	BYTE* GetPacket(size_t idx, int& packetsize, int& datasize, int nLang = -1);
-	const SubPos* GetFrameInfo(size_t idx, int iLang = -1) const;
-	bool GetFrame(size_t idx, int iLang = -1, REFERENCE_TIME rt = -1);
-	bool GetFrameByTimeStamp(__int64 time);
-	int GetFrameIdxByTimeStamp(__int64 time);
+	[[nodiscard]] BYTE* GetPacket(const std::size_t idx, int& packetsize, int& datasize, const int nLang = -1);
+	[[nodiscard]] const SubPos* GetFrameInfo(const std::size_t idx, const int iLang = -1) const;
+	[[nodiscard]] bool GetFrame(const std::size_t idx, const int iLang = -1, const REFERENCE_TIME rt = -1);
+	[[nodiscard]] bool GetFrameByTimeStamp(const __int64 time);
+	[[nodiscard]] int GetFrameIdxByTimeStamp(const __int64 time) const;
 
-	bool SaveVobSub(CString fn);
-	bool SaveWinSubMux(CString fn);
-	bool SaveScenarist(CString fn);
-	bool SaveMaestro(CString fn);
+	[[nodiscard]] bool SaveVobSub(const CString fn);
+	[[nodiscard]] bool SaveWinSubMux(const CString fn);
+	[[nodiscard]] bool SaveScenarist(const CString fn);
+	[[nodiscard]] bool SaveMaestro(const CString fn);
 
 public:
 	int m_nLang;
-	SubLang m_langs[32];
+	std::array<SubLang, 32U> m_langs;
 
-	CVobSubFile(CCritSec* pLock);
+	explicit CVobSubFile(CCritSec* const pLock);
 	virtual ~CVobSubFile();
 
-	bool Copy(CVobSubFile& vsf);
+	[[nodiscard]] bool Copy(CVobSubFile& vsf);
 
 	enum SubFormat {
 		None,
@@ -135,34 +140,34 @@ public:
 		Maestro
 	};
 
-	bool Open(CString fn);
-	bool Save(CString fn, SubFormat sf = VobSub);
+	[[nodiscard]] bool Open(const CString fn);
+	[[nodiscard]] bool Save(const CString fn, const SubFormat sf = VobSub);
 	void Close();
 
-	CString GetTitle() { return m_title; }
+	[[nodiscard]] CString GetTitle() const { return m_title; }
 
 	DECLARE_IUNKNOWN
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
 	// ISubPicProvider
-	STDMETHODIMP_(POSITION) GetStartPosition(REFERENCE_TIME rt, double fps, bool CleanOld = false);
-	STDMETHODIMP_(POSITION) GetNext(POSITION pos);
-	STDMETHODIMP_(REFERENCE_TIME) GetStart(POSITION pos, double fps);
-	STDMETHODIMP_(REFERENCE_TIME) GetStop(POSITION pos, double fps);
-	STDMETHODIMP_(bool) IsAnimated(POSITION pos);
-	STDMETHODIMP Render(SubPicDesc& spd, REFERENCE_TIME rt, double fps, RECT& bbox);
+	STDMETHODIMP_(POSITION) GetStartPosition(const REFERENCE_TIME rt, const double fps, const bool CleanOld = false);
+	STDMETHODIMP_(POSITION) GetNext(const POSITION pos);
+	STDMETHODIMP_(REFERENCE_TIME) GetStart(const POSITION pos, const double fps);
+	STDMETHODIMP_(REFERENCE_TIME) GetStop(const POSITION pos, const double fps);
+	STDMETHODIMP_(bool) IsAnimated(const POSITION pos);
+	[[nodiscard]] STDMETHODIMP Render(SubPicDesc& spd, const REFERENCE_TIME rt, const double fps, RECT& bbox);
 
 	STDMETHODIMP_(SUBTITLE_TYPE) GetType() { return ST_VOBSUB; };
 
 	// IPersist
-	STDMETHODIMP GetClassID(CLSID* pClassID);
+	[[nodiscard]] STDMETHODIMP GetClassID(CLSID* const pClassID);
 
 	// ISubStream
 	STDMETHODIMP_(int) GetStreamCount();
-	STDMETHODIMP GetStreamInfo(int i, WCHAR** ppName, LCID* pLCID);
+	[[nodiscard]] STDMETHODIMP GetStreamInfo(const int i, WCHAR** const ppName, LCID* const pLCID);
 	STDMETHODIMP_(int) GetStream();
-	STDMETHODIMP SetStream(int iStream);
-	STDMETHODIMP Reload();
+	[[nodiscard]] STDMETHODIMP SetStream(const int iStream);
+	[[nodiscard]] STDMETHODIMP Reload();
 };
 
 class __declspec(uuid("D7FBFB45-2D13-494F-9B3D-FFC9557D5C45"))
@@ -180,34 +185,34 @@ class __declspec(uuid("D7FBFB45-2D13-494F-9B3D-FFC9557D5C45"))
 	CAutoPtrList<SubPic> m_subpics;
 
 public:
-	CVobSubStream(CCritSec* pLock);
+	explicit CVobSubStream(CCritSec* const pLock);
 	virtual ~CVobSubStream();
 
-	void Open(CString name, BYTE* pData, int len);
+	void Open(const CString name, BYTE* const pData, const int len);
 
-	void Add(REFERENCE_TIME tStart, REFERENCE_TIME tStop, BYTE* pData, int len);
+	void Add(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, BYTE* const pData, const int len);
 	void RemoveAll();
 
 	DECLARE_IUNKNOWN
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
 	// ISubPicProvider
-	STDMETHODIMP_(POSITION) GetStartPosition(REFERENCE_TIME rt, double fps, bool CleanOld = false);
-	STDMETHODIMP_(POSITION) GetNext(POSITION pos);
-	STDMETHODIMP_(REFERENCE_TIME) GetStart(POSITION pos, double fps);
-	STDMETHODIMP_(REFERENCE_TIME) GetStop(POSITION pos, double fps);
-	STDMETHODIMP_(bool) IsAnimated(POSITION pos);
-	STDMETHODIMP Render(SubPicDesc& spd, REFERENCE_TIME rt, double fps, RECT& bbox);
+	STDMETHODIMP_(POSITION) GetStartPosition(const REFERENCE_TIME rt, const double fps, const bool CleanOld = false);
+	STDMETHODIMP_(POSITION) GetNext(const POSITION pos);
+	STDMETHODIMP_(REFERENCE_TIME) GetStart(const POSITION pos, const double fps);
+	STDMETHODIMP_(REFERENCE_TIME) GetStop(const POSITION pos, const double fps);
+	STDMETHODIMP_(bool) IsAnimated(const POSITION pos);
+	[[nodiscard]] STDMETHODIMP Render(SubPicDesc& spd, const REFERENCE_TIME rt, const double fps, RECT& bbox);
 
 	STDMETHODIMP_(SUBTITLE_TYPE) GetType() { return ST_VOBSUB; };
 
 	// IPersist
-	STDMETHODIMP GetClassID(CLSID* pClassID);
+	[[nodiscard]] STDMETHODIMP GetClassID(CLSID* const pClassID);
 
 	// ISubStream
 	STDMETHODIMP_(int) GetStreamCount();
-	STDMETHODIMP GetStreamInfo(int i, WCHAR** ppName, LCID* pLCID);
+	[[nodiscard]] STDMETHODIMP GetStreamInfo(const int i, WCHAR** const ppName, LCID* const pLCID);
 	STDMETHODIMP_(int) GetStream();
-	STDMETHODIMP SetStream(int iStream);
-	STDMETHODIMP Reload() { return E_NOTIMPL; }
+	[[nodiscard]] STDMETHODIMP SetStream(const int iStream);
+	[[nodiscard]] STDMETHODIMP Reload() { return E_NOTIMPL; }
 };

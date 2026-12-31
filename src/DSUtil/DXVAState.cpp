@@ -19,16 +19,19 @@
  */
 
 #include "stdafx.h"
+#include <array>
 #include "DXVAState.h"
 #include "apps/mplayerc/mpc_messages.h"
 #include "DSUtil.h"
 #include <dxva2api.h>
 #include <dxva2_guids.h>
 
-static const struct {
+static const struct s_dxva2_vld_decoders_t {
 	const GUID* Guid;
 	const WCHAR* Description;
-} s_dxva2_vld_decoders[] = {
+};
+
+static const std::array<s_dxva2_vld_decoders_t, 38U> s_dxva2_vld_decoders{{
 	// MPEG1
 	{&DXVA2_ModeMPEG1_VLD,							L"MPEG-1"},
 	// MPEG2
@@ -79,10 +82,9 @@ static const struct {
 	{&DXVA2_HEVC_VLD_Main444_Intel,					L"HEVC 444 8-bit Intel"},
 	{&DXVA2_HEVC_VLD_Main444_10_Intel,				L"HEVC 444 10-bit Intel"},
 	{&DXVA2_HEVC_VLD_Main444_12_Intel,				L"HEVC 444 12-bit Intel"},
-};
+}};
 
-CStringW GetDXVAModeString(const GUID& guidDecoder)
-{
+[[nodiscard]] CStringW GetDXVAModeString(const GUID& guidDecoder) {
 	if (guidDecoder == GUID_NULL) {
 		return L"Not using DXVA";
 	}
@@ -96,9 +98,8 @@ CStringW GetDXVAModeString(const GUID& guidDecoder)
 	return CStringFromGUID(guidDecoder);
 }
 
-CStringW GetDXVAModeStringAndName(const GUID& guidDecoder)
-{
-	CStringW str = CStringFromGUID(guidDecoder) + L" ";
+[[nodiscard]] CStringW GetDXVAModeStringAndName(const GUID& guidDecoder) {
+	CStringW str{ CStringFromGUID(guidDecoder) + L" " };
 
 	if (guidDecoder == GUID_NULL) {
 		str.Append(L"Not using DXVA");
@@ -117,23 +118,21 @@ CStringW GetDXVAModeStringAndName(const GUID& guidDecoder)
 }
 
 namespace DXVAState {
-	BOOL m_bDXVActive      = FALSE;
-	GUID m_guidDXVADecoder = GUID_NULL;
+	BOOL m_bDXVActive{ static_cast<BOOL>(FALSE) };
+	GUID m_guidDXVADecoder{ GUID_NULL };
 
-	CString m_sDXVADecoderDescription = L"Software";
+	CString m_sDXVADecoderDescription{ L"Software" };
 	CString m_sDXVADecoderShortDescription;
 
-	static void OnChangeState()
-	{
-		if (const auto app = AfxGetApp()) {
-			if (const auto wnd = app->GetMainWnd()) {
+	static void OnChangeState() {
+		if (const auto app{ AfxGetApp() }) {
+			if (const auto wnd{ app->GetMainWnd() }) {
 				::PostMessageW(wnd->GetSafeHwnd(), WM_DXVASTATE_CHANGE, 0, 0);
 			}
 		}
 	}
 
-	void ClearState()
-	{
+	void ClearState() {
 		if (m_bDXVActive) {
 			m_bDXVActive      = FALSE;
 			m_guidDXVADecoder = GUID_NULL;
@@ -145,9 +144,9 @@ namespace DXVAState {
 		}
 	}
 
-	void SetActiveState(const GUID& guidDXVADecoder, LPCWSTR customDescription/* = nullptr*/)
+	void SetActiveState(const GUID& guidDXVADecoder, const LPCWSTR customDescription/* = nullptr*/)
 	{
-		const bool bChangeState = (m_bDXVActive == FALSE);
+		const bool bChangeState{ static_cast<bool>((m_bDXVActive == FALSE)) };
 		m_bDXVActive = TRUE;
 
 		if (customDescription) {
@@ -170,23 +169,19 @@ namespace DXVAState {
 		}
 	}
 
-	const BOOL GetState()
-	{
+	[[nodiscard]] const BOOL GetState() noexcept {
 		return m_bDXVActive;
 	}
 
-	LPCWSTR GetDescription()
-	{
+	[[nodiscard]] LPCWSTR GetDescription() noexcept {
 		return m_sDXVADecoderDescription.GetString();
 	}
 
-	LPCWSTR GetShortDescription()
-	{
+	[[nodiscard]] LPCWSTR GetShortDescription() noexcept {
 		return m_sDXVADecoderShortDescription.GetString();
 	}
 
-	const GUID GetDecoderGUID()
-	{
+	[[nodiscard]] const GUID GetDecoderGUID() noexcept {
 		return m_guidDXVADecoder;
 	}
 }

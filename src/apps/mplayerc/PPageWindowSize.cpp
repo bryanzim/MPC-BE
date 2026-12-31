@@ -26,7 +26,7 @@
 
 IMPLEMENT_DYNAMIC(CPPageWindowSize, CPPageBase)
 CPPageWindowSize::CPPageWindowSize()
-	: CPPageBase(CPPageWindowSize::IDD, CPPageWindowSize::IDD)
+	: CPPageBase{CPPageWindowSize::IDD, CPPageWindowSize::IDD}
 {
 }
 
@@ -34,8 +34,7 @@ CPPageWindowSize::~CPPageWindowSize()
 {
 }
 
-void CPPageWindowSize::DoDataExchange(CDataExchange* pDX)
-{
+void CPPageWindowSize::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 
 	DDX_Radio(pDX, IDC_RADIO1, m_nRadioStartup);
@@ -55,11 +54,10 @@ void CPPageWindowSize::DoDataExchange(CDataExchange* pDX)
 	DDX_Control(pDX, IDC_CHECK4, m_chkSnapToDesktopEdges);
 }
 
-BOOL CPPageWindowSize::OnInitDialog()
-{
+[[nodiscard]] BOOL CPPageWindowSize::OnInitDialog() {
 	__super::OnInitDialog();
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	m_nRadioStartup = s.nStartupWindowMode;
 	m_iWindowWidth  = s.szSpecifiedWndSize.cx;
@@ -97,17 +95,16 @@ BOOL CPPageWindowSize::OnInitDialog()
 	return TRUE;
 }
 
-BOOL CPPageWindowSize::OnApply()
-{
+[[nodiscard]] BOOL CPPageWindowSize::OnApply() {
 	UpdateData();
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	s.nStartupWindowMode    = m_nRadioStartup;
 	s.szSpecifiedWndSize.cx = m_iWindowWidth;
 	s.szSpecifiedWndSize.cy = m_iWindowHeigth;
 
-	if (m_nRadioPlayback == PLAYBACKWND_FITSCREEN && m_chkFitLargerOnly.GetCheck()) {
+	if ((m_nRadioPlayback == PLAYBACKWND_FITSCREEN) && m_chkFitLargerOnly.GetCheck()) {
 		s.nPlaybackWindowMode = PLAYBACKWND_FITSCREENLARGER;
 	} else {
 		s.nPlaybackWindowMode = m_nRadioPlayback;
@@ -132,8 +129,7 @@ END_MESSAGE_MAP()
 
 // CPPageWindowSize message handlers
 
-void CPPageWindowSize::OnRadioStartupClicked(UINT nID)
-{
+void CPPageWindowSize::OnRadioStartupClicked(const UINT nID) {
 	if (nID != m_nRadioStartup + IDC_RADIO1) {
 		UpdateData();
 		SetModified();
@@ -150,8 +146,7 @@ void CPPageWindowSize::OnRadioStartupClicked(UINT nID)
 	}
 }
 
-void CPPageWindowSize::OnRadioPlaybackClicked(UINT nID)
-{
+void CPPageWindowSize::OnRadioPlaybackClicked(const UINT nID) {
 	if (nID != m_nRadioPlayback + IDC_RADIO5) {
 		UpdateData();
 		SetModified();
@@ -174,8 +169,7 @@ void CPPageWindowSize::OnRadioPlaybackClicked(UINT nID)
 	}
 }
 
-void CPPageWindowSize::OnBtnCurrentSizeClicked()
-{
+void CPPageWindowSize::OnBtnCurrentSizeClicked() {
 	CRect rect;
 	AfxGetMainFrame()->GetWindowRect(&rect);
 	m_iWindowWidth = rect.Width();

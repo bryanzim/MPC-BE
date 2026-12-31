@@ -23,7 +23,7 @@
 
 IMPLEMENT_DYNCREATE(CFocusThread, CWinThread)
 
-LRESULT CALLBACK FocusWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
+LRESULT CALLBACK FocusWndProc(const HWND hwnd, const UINT msg, const WPARAM wp, const LPARAM lp)
 {
 	if (msg == WM_NCACTIVATE) {
 		if (wp) {
@@ -49,24 +49,23 @@ CFocusThread::CFocusThread()
 	wndclass.lpszMenuName = nullptr;
 	wndclass.lpszClassName = L"D3DFocusClass";
 
-	if (!RegisterClassW(&wndclass)) {
+	if (!::RegisterClassW(&wndclass)) {
 		DLog(L"CFocusThread::CFocusThread() : Registering focus window failed");
 	}
 
-	m_hEvtInit = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+	m_hEvtInit = ::CreateEventW(nullptr, TRUE, FALSE, nullptr);
 }
 
 CFocusThread::~CFocusThread()
 {
 	SAFE_CLOSE_HANDLE(m_hEvtInit);
-	UnregisterClassW(L"D3DFocusClass", nullptr);
+	::UnregisterClassW(L"D3DFocusClass", nullptr);
 }
 
-BOOL CFocusThread::InitInstance()
-{
-	SetThreadName((DWORD)-1, "FocusThread");
+[[nodiscard]] BOOL CFocusThread::InitInstance() {
+	SetThreadName(static_cast<DWORD>(-1), "FocusThread");
 	m_hWnd = CreateWindowExW(0L, L"D3DFocusClass", L"D3D Focus Window", WS_OVERLAPPED, 0, 0, 0, 0, nullptr, nullptr, nullptr, nullptr);
-	SetEvent(m_hEvtInit);
+	::SetEvent(m_hEvtInit);
 	if (!m_hWnd) {
 		DLog(L"CFocusThread::InitInstance() : Creating focus window failed");
 		return FALSE;
@@ -74,8 +73,7 @@ BOOL CFocusThread::InitInstance()
 	return TRUE;
 }
 
-int CFocusThread::ExitInstance()
-{
+[[nodiscard]] int CFocusThread::ExitInstance() {
 	if (m_hWnd) {
 		DestroyWindow(m_hWnd);
 		m_hWnd = nullptr;
@@ -83,10 +81,9 @@ int CFocusThread::ExitInstance()
 	return __super::ExitInstance();
 }
 
-HWND CFocusThread::GetFocusWindow()
-{
+[[nodiscard]] HWND CFocusThread::GetFocusWindow() const {
 	if (!m_hWnd) {
-		WaitForSingleObject(m_hEvtInit, 10000);
+		::WaitForSingleObject(m_hEvtInit, 10000);
 	}
 	return m_hWnd;
 }

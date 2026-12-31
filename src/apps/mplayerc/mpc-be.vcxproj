@@ -62,7 +62,7 @@
       <ImageHasSafeExceptionHandlers>false</ImageHasSafeExceptionHandlers>
     </Link>
     <ClCompile>
-      <AdditionalIncludeDirectories>$(ProjectDir);$(SolutionDir)include;$(SolutionDir)src;$(SolutionDir)src\ExtLib\MediaInfo;$(SolutionDir)src\ExtLib\ZenLib;$(SolutionDir)src\ExtLib\mfx_dispatch\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir);$(SolutionDir)include;$(SolutionDir)src;$(SolutionDir)src\ExtLib\MediaInfo\Source;$(SolutionDir)src\ExtLib\ZenLib\Source;$(SolutionDir)src\ExtLib\mfx_dispatch;$(SolutionDir)src\ExtLib\mfx_dispatch\mfx;$(SolutionDir)src\ExtLib\Bento4\Source\C++\Core;$(SolutionDir)src\ExtLib\Bento4\Source\C++\MetaData;$(SolutionDir)src\ExtLib\compat\Bento4;$(SolutionDir)src\ExtLib\config;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>stdafx.h</PrecompiledHeaderFile>
     </ClCompile>
@@ -335,7 +335,7 @@
     <ClInclude Include="PPageSubtitles.h" />
     <ClInclude Include="PPageSync.h" />
     <ClInclude Include="PPageWebServer.h" />
-    <ClInclude Include="rapidjsonHelper.h" />
+    <ClInclude Include="..\..\DSUtil\jsonHelper.h" />
     <ClInclude Include="RegFilterChooserDlg.h" />
     <ClInclude Include="FileItem.h" />
     <ClInclude Include="SaveFFmpegDialog.h" />
@@ -465,7 +465,7 @@
     <ProjectReference Include="$(SolutionDir)src\ExtLib\libbs2b\libbs2b.vcxproj">
       <Project>{c868fda0-2a56-4274-8c34-ac4751da7bed}</Project>
     </ProjectReference>
-    <ProjectReference Include="$(SolutionDir)src\ExtLib\soxr\soxr.vcxproj">
+    <ProjectReference Include="$(SolutionDir)src\ExtLib\soxr.vcxproj">
       <Project>{88240767-4b7a-49e9-9e83-2f9e283d4f26}</Project>
     </ProjectReference>
     <ProjectReference Include="$(SolutionDir)src\ExtLib\ui\coolsb\coolsb.vcxproj">
@@ -480,7 +480,7 @@
     <ProjectReference Include="$(SolutionDir)src\DSUtil\DSUtil.vcxproj">
       <Project>{fc70988b-1ae5-4381-866d-4f405e28ac42}</Project>
     </ProjectReference>
-    <ProjectReference Include="$(SolutionDir)src\ExtLib\Bento4\Bento4.vcxproj">
+    <ProjectReference Include="$(SolutionDir)src\ExtLib\Bento4.vcxproj">
       <Project>{40177920-a66c-4647-b119-332a10224c83}</Project>
     </ProjectReference>
     <ProjectReference Include="$(SolutionDir)src\filters\parser\RawVideoSplitter\RawVideoSplitter.vcxproj">
@@ -606,7 +606,7 @@
     <ProjectReference Include="$(SolutionDir)src\filters\transform\MpaDecFilter\MpaDecFilter.vcxproj">
       <Project>{4421516d-10a6-41c1-adf3-099573bbb0c6}</Project>
     </ProjectReference>
-    <ProjectReference Include="$(SolutionDir)src\ExtLib\ffmpeg\ffmpeg.vcxproj">
+    <ProjectReference Include="$(SolutionDir)src\ExtLib\ffmpeg.vcxproj">
       <Project>{438286b7-a9f4-411d-bcc5-948c40e37d8f}</Project>
     </ProjectReference>
     <ProjectReference Include="$(SolutionDir)src\filters\transform\MPCVideoDec\MPCVideoDec.vcxproj">
@@ -621,22 +621,25 @@
     <ProjectReference Include="$(SolutionDir)src\Subtitles\Subtitles.vcxproj">
       <Project>{5e56335f-0fb1-4eea-b240-d8dc5e0608e4}</Project>
     </ProjectReference>
-    <ProjectReference Include="$(SolutionDir)src\ExtLib\lcms2\lcms2.vcxproj">
+    <ProjectReference Include="$(SolutionDir)src\ExtLib\lcms2.vcxproj">
       <Project>{acf5c64b-78aa-4730-91a2-24f4910fbad9}</Project>
     </ProjectReference>
-    <ProjectReference Include="$(SolutionDir)src\ExtLib\libflac\libflac.vcxproj">
+    <ProjectReference Include="$(SolutionDir)src\ExtLib\libflac.vcxproj">
       <Project>{4cefbc84-c215-11db-8314-0800200c9a66}</Project>
     </ProjectReference>
-    <ProjectReference Include="$(SolutionDir)src\ExtLib\libpng\libpng.vcxproj">
+    <ProjectReference Include="$(SolutionDir)src\ExtLib\libpng.vcxproj">
       <Project>{fc8080d1-603c-45ec-bcfa-7172e2f3d989}</Project>
     </ProjectReference>
-    <ProjectReference Include="$(SolutionDir)src\ExtLib\MediaInfo\MediaInfo.vcxproj">
+    <ProjectReference Include="$(SolutionDir)src\ExtLib\MediaInfo.vcxproj">
       <Project>{20e0f8d6-213c-460b-b361-9c725cb375c7}</Project>
     </ProjectReference>
-    <ProjectReference Include="$(SolutionDir)src\ExtLib\ZenLib\ZenLib.vcxproj">
+    <ProjectReference Include="$(SolutionDir)src\ExtLib\ZenLib.vcxproj">
       <Project>{0da1da7d-f393-4e7c-a7ce-cb5c6a67bc94}</Project>
     </ProjectReference>
-    <ProjectReference Include="$(SolutionDir)src\ExtLib\zlib\zlib.vcxproj">
+    <ProjectReference Include="$(SolutionDir)src\ExtLib\simdjson.vcxproj">
+      <Project>{b4e8c2a1-7d59-4f03-9c16-8a2e5d70f4b1}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(SolutionDir)src\ExtLib\zlib.vcxproj">
       <Project>{2fcd4b66-9cf9-4c8f-bc70-37cd20002d49}</Project>
     </ProjectReference>
     <ProjectReference Include="$(SolutionDir)src\ExtLib\ui\CmdUI\CmdUI.vcxproj">
@@ -645,7 +648,7 @@
     <ProjectReference Include="$(SolutionDir)src\ExtLib\ui\LCDUI\LCDUI.vcxproj">
       <Project>{476b97b4-f079-4a44-af89-52ca30c35e28}</Project>
     </ProjectReference>
-    <ProjectReference Include="$(SolutionDir)src\ExtLib\ui\ResizableLib\ResizableLib.vcxproj">
+    <ProjectReference Include="$(SolutionDir)src\ExtLib\ui\ResizableLib.vcxproj">
       <Project>{4cc7ae86-3e0a-430a-bff4-bf00204cafb0}</Project>
     </ProjectReference>
     <ProjectReference Include="$(SolutionDir)src\ExtLib\ui\sizecbar\sizecbar.vcxproj">
@@ -654,7 +657,7 @@
     <ProjectReference Include="$(SolutionDir)src\ExtLib\ui\TreePropSheet\TreePropSheet.vcxproj">
       <Project>{ab494732-ef6d-44d0-bcf8-80ff04858d10}</Project>
     </ProjectReference>
-    <ProjectReference Include="$(SolutionDir)src\ExtLib\speex\speex.vcxproj">
+    <ProjectReference Include="$(SolutionDir)src\ExtLib\speex.vcxproj">
       <Project>{f4c233d1-297b-4b6b-bd63-a7d38f88aa83}</Project>
     </ProjectReference>
   </ItemGroup>

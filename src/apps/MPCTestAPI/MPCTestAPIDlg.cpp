@@ -19,6 +19,10 @@
  */
 
 #include "stdafx.h"
+#include <array>
+#include <cstring>
+#include <cstddef>
+
 #include "MPCTestAPI.h"
 #include "MPCTestAPIDlg.h"
 #include <algorithm>
@@ -30,10 +34,10 @@ struct MPCCommandInfo {
 	LPCWSTR desc;
 };
 
-static const MPCCommandInfo s_UnknownCmd = {(MPCAPI_COMMAND)0, L"CMD_UNKNOWN", L""};
+static const MPCCommandInfo s_UnknownCmd {static_cast<MPCAPI_COMMAND>(0), L"CMD_UNKNOWN", L""};
 
 #define ADD_CMD(ID, DESC) {ID, L#ID, DESC},
-static const MPCCommandInfo s_ReceivedCmds[] = {
+static const std::array<MPCCommandInfo, 12U> s_ReceivedCmds{{
 	ADD_CMD(CMD_CONNECT,            L"")
 	ADD_CMD(CMD_STATE,              L"")
 	ADD_CMD(CMD_PLAYMODE,           L"")
@@ -46,9 +50,9 @@ static const MPCCommandInfo s_ReceivedCmds[] = {
 	ADD_CMD(CMD_NOTIFYENDOFSTREAM,  L"")
 	ADD_CMD(CMD_VERSION,            L"")
 	ADD_CMD(CMD_DISCONNECT,         L"")
-};
+}};
 
-static const MPCCommandInfo s_SentCmds[] = {
+static const std::array<MPCCommandInfo, 33U> s_SentCmds{{
 	ADD_CMD(CMD_OPENFILE,           L"Open file")
 	ADD_CMD(CMD_OPENFILE_DUB,       L"Open file with dub")
 	ADD_CMD(CMD_STOP,               L"Stop")
@@ -82,12 +86,11 @@ static const MPCCommandInfo s_SentCmds[] = {
 	ADD_CMD(CMD_CLOSEAPP,           L"")
 	ADD_CMD(CMD_SETSPEED,           L"")
 	ADD_CMD(CMD_OSDSHOWMESSAGE,     L"")
-};
+}};
 #undef ADD_CMD
 
-const MPCCommandInfo& GetMPCCommandInfo(MPCAPI_COMMAND nCmd)
-{
-	if (nCmd >> 16 == 0x5000) {
+[[nodiscard]] const MPCCommandInfo& GetMPCCommandInfo(const MPCAPI_COMMAND nCmd) {
+	if ((nCmd >> 16) == 0x5000) {
 		for (const auto& cmdinfo : s_ReceivedCmds) {
 			if (cmdinfo.id == nCmd) {
 				return cmdinfo;
@@ -95,7 +98,7 @@ const MPCCommandInfo& GetMPCCommandInfo(MPCAPI_COMMAND nCmd)
 		}
 	}
 
-	if (nCmd >> 16 == 0xA000) {
+	if ((nCmd >> 16) == 0xA000) {
 		for (const auto& cmdinfo : s_SentCmds) {
 			if (cmdinfo.id == nCmd) {
 				return cmdinfo;
@@ -106,13 +109,11 @@ const MPCCommandInfo& GetMPCCommandInfo(MPCAPI_COMMAND nCmd)
 	return s_UnknownCmd;
 }
 
-inline void AddStringData(CComboBox& ComboBox, LPCTSTR str, DWORD_PTR data)
-{
+inline void AddStringData(CComboBox& ComboBox, const LPCTSTR str, const DWORD_PTR data) {
 	ComboBox.SetItemData(ComboBox.AddString(str), data);
 }
 
-inline DWORD_PTR GetCurItemData(CComboBox& ComboBox)
-{
+[[nodiscard]] inline DWORD_PTR GetCurItemData(CComboBox& ComboBox) {
 	return ComboBox.GetItemData(ComboBox.GetCurSel());
 }
 
@@ -121,7 +122,7 @@ inline DWORD_PTR GetCurItemData(CComboBox& ComboBox)
 class CAboutDlg : public CDialog
 {
 public:
-	CAboutDlg();
+	explicit CAboutDlg();
 
 	// Dialog Data
 	//{{AFX_DATA(CAboutDlg)
@@ -131,7 +132,7 @@ public:
 	// ClassWizard generated virtual function overrides
 	//{{AFX_VIRTUAL(CAboutDlg)
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
+	virtual void DoDataExchange(CDataExchange* const pDX);
 	//}}AFX_VIRTUAL
 
 	// Implementation
@@ -142,15 +143,14 @@ protected:
 };
 
 
-CAboutDlg::CAboutDlg() : CDialog(CAboutDlg::IDD)
+CAboutDlg::CAboutDlg() : CDialog{CAboutDlg::IDD}
 {
 	//{{AFX_DATA_INIT(CAboutDlg)
 	//}}AFX_DATA_INIT
 }
 
 
-void CAboutDlg::DoDataExchange(CDataExchange* pDX)
-{
+void CAboutDlg::DoDataExchange(CDataExchange* const pDX){
 	CDialog::DoDataExchange(pDX);
 	//{{AFX_DATA_MAP(CAboutDlg)
 	//}}AFX_DATA_MAP
@@ -164,10 +164,10 @@ END_MESSAGE_MAP()
 
 // CRegisterCopyDataDlg dialog
 
-CRegisterCopyDataDlg::CRegisterCopyDataDlg(CWnd* pParent)
-	: CDialog(CRegisterCopyDataDlg::IDD, pParent)
-	, m_hWndMPC(nullptr)
-	, m_RemoteWindow(nullptr)
+CRegisterCopyDataDlg::CRegisterCopyDataDlg(CWnd* const pParent)
+	: CDialog{CRegisterCopyDataDlg::IDD, pParent}
+	, m_hWndMPC{nullptr}
+	, m_RemoteWindow{nullptr}
 {
 	//{{AFX_DATA_INIT(CRegisterCopyDataDlg)
 	// NOTE: the ClassWizard will add member initialization here
@@ -177,8 +177,7 @@ CRegisterCopyDataDlg::CRegisterCopyDataDlg(CWnd* pParent)
 }
 
 
-void CRegisterCopyDataDlg::DoDataExchange(CDataExchange* pDX)
-{
+void CRegisterCopyDataDlg::DoDataExchange(CDataExchange* const pDX){
 	CDialog::DoDataExchange(pDX);
 	//{{AFX_DATA_MAP(CRegisterCopyDataDlg)
 	// NOTE: the ClassWizard will add DDX and DDV calls here
@@ -203,24 +202,23 @@ END_MESSAGE_MAP()
 
 // CRegisterCopyDataDlg message handlers
 
-BOOL CRegisterCopyDataDlg::OnInitDialog()
-{
+[[nodiscard]] BOOL CRegisterCopyDataDlg::OnInitDialog() {
 	CDialog::OnInitDialog();
 
 	{ // set programm dir as current dir 
 		CString progpath;
-		DWORD bufsize = MAX_PATH;
-		DWORD len = 0;
+		DWORD bufsize{ static_cast<DWORD>(MAX_PATH) };
+		DWORD len{ 0U };
 		do {
-			len = GetModuleFileNameW(nullptr, progpath.GetBuffer(bufsize), bufsize);
+			len = ::GetModuleFileNameW(nullptr, progpath.GetBuffer(bufsize), bufsize);
 			if (len >= bufsize) {
 				bufsize *= 2;
 				continue;
 			}
 		} while (0);
-		PathRemoveFileSpecW(progpath.GetBuffer());
+		::PathRemoveFileSpecW(progpath.GetBuffer());
 		progpath.ReleaseBuffer();
-		SetCurrentDirectoryW(progpath);
+		::SetCurrentDirectoryW(progpath);
 	}
 
 	// Add "About..." menu item to system menu.
@@ -229,7 +227,7 @@ BOOL CRegisterCopyDataDlg::OnInitDialog()
 	ASSERT((IDM_ABOUTBOX & 0xFFF0) == IDM_ABOUTBOX);
 	ASSERT(IDM_ABOUTBOX < 0xF000);
 
-	CMenu* pSysMenu = GetSystemMenu(FALSE);
+	CMenu* const pSysMenu{ GetSystemMenu(FALSE) };
 	if (pSysMenu != nullptr) {
 		CString strAboutMenu;
 		strAboutMenu.LoadStringW(IDS_ABOUTBOX);
@@ -275,15 +273,15 @@ BOOL CRegisterCopyDataDlg::OnInitDialog()
 		}
 	}
 
-	m_txtHWnd.Format(L"%u", (unsigned)(size_t)GetSafeHwnd());
+	m_txtHWnd.Format(L"%u", static_cast<unsigned>(reinterpret_cast<std::size_t>(GetSafeHwnd())));
 
 	UpdateData(FALSE);
 
 	return TRUE;  // return TRUE unless you set the focus to a control
 }
 
-void CRegisterCopyDataDlg::OnSysCommand(UINT nID, LPARAM lParam)
-{
+
+void CRegisterCopyDataDlg::OnSysCommand(const UINT nID, const LPARAM lParam) {
 	if ((nID & 0xFFF0) == IDM_ABOUTBOX) {
 		CAboutDlg dlgAbout;
 		dlgAbout.DoModal();
@@ -296,20 +294,19 @@ void CRegisterCopyDataDlg::OnSysCommand(UINT nID, LPARAM lParam)
 //  to draw the icon.  For MFC applications using the document/view model,
 //  this is automatically done for you by the framework.
 
-void CRegisterCopyDataDlg::OnPaint()
-{
+void CRegisterCopyDataDlg::OnPaint() {
 	if (IsIconic()) {
 		CPaintDC dc(this); // device context for painting
 
-		SendMessageW(WM_ICONERASEBKGND, (WPARAM)dc.GetSafeHdc(), 0);
+		SendMessageW(WM_ICONERASEBKGND, reinterpret_cast<WPARAM>(dc.GetSafeHdc()), 0);
 
 		// Center icon in client rectangle
-		int cxIcon = GetSystemMetrics(SM_CXICON);
-		int cyIcon = GetSystemMetrics(SM_CYICON);
+		const int cxIcon{ static_cast<int>(::GetSystemMetrics(SM_CXICON)) };
+		const int cyIcon{ static_cast<int>(::GetSystemMetrics(SM_CYICON)) };
 		CRect rect;
 		GetClientRect(&rect);
-		int x = (rect.Width() - cxIcon + 1) / 2;
-		int y = (rect.Height() - cyIcon + 1) / 2;
+		const int x{ static_cast<int>((rect.Width() - cxIcon + 1) / 2) };
+		const int y{ static_cast<int>((rect.Height() - cyIcon + 1) / 2) };
 
 		// Draw the icon
 		dc.DrawIcon(x, y, m_hIcon);
@@ -321,13 +318,11 @@ void CRegisterCopyDataDlg::OnPaint()
 // The system calls this to obtain the cursor to display while the user drags
 //  the minimized window.
 
-HCURSOR CRegisterCopyDataDlg::OnQueryDragIcon()
-{
-	return (HCURSOR) m_hIcon;
+[[nodiscard]] HCURSOR CRegisterCopyDataDlg::OnQueryDragIcon() {
+	return reinterpret_cast<HCURSOR>(const_cast<void*>(static_cast<const void*>(m_hIcon)));
 }
 
-void CRegisterCopyDataDlg::OnButtonFindwindow()
-{
+void CRegisterCopyDataDlg::OnButtonFindwindow() {
 	CString				strExec;
 	STARTUPINFOW		StartupInfo;
 	PROCESS_INFORMATION	ProcessInfo;
@@ -335,18 +330,17 @@ void CRegisterCopyDataDlg::OnButtonFindwindow()
 	strExec.Format(L"%s /slave %d", m_strMPCPath.GetString(), GetSafeHwnd());
 	UpdateData(TRUE);
 
-	memset(&StartupInfo, 0, sizeof(StartupInfo));
+	std::memset(&StartupInfo, 0, sizeof(StartupInfo));
 	StartupInfo.cb = sizeof(StartupInfo);
-	GetStartupInfoW(&StartupInfo);
-	if (CreateProcessW(nullptr, (LPWSTR)(LPCWSTR)strExec, nullptr, nullptr, FALSE, 0, nullptr, nullptr, &StartupInfo, &ProcessInfo)) {
-		CloseHandle(ProcessInfo.hProcess);
-		CloseHandle(ProcessInfo.hThread);
+	::GetStartupInfoW(&StartupInfo);
+	if (::CreateProcessW(nullptr, const_cast<LPWSTR>(static_cast<LPCWSTR>(strExec)), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &StartupInfo, &ProcessInfo)) {
+		::CloseHandle(ProcessInfo.hProcess);
+		::CloseHandle(ProcessInfo.hThread);
 	}
 }
 
-void CRegisterCopyDataDlg::SendData(MPCAPI_COMMAND nCmd, LPCWSTR strCommand)
-{
-	if (m_hWndMPC) {
+void CRegisterCopyDataDlg::SendData(const MPCAPI_COMMAND nCmd, const LPCWSTR strCommand) {
+	if (m_hWndMPC != nullptr) {
 		COPYDATASTRUCT MyCDS;
 
 		MyCDS.dwData = nCmd;
@@ -354,40 +348,38 @@ void CRegisterCopyDataDlg::SendData(MPCAPI_COMMAND nCmd, LPCWSTR strCommand)
 			MPC_OSDDATA osddata;
 			osddata.nMsgPos = 1;
 			osddata.nDurationMS = 3000;
-			size_t len = std::min(wcslen(strCommand), _countof(osddata.strMsg)-1) * sizeof(WCHAR);
-			memset(osddata.strMsg, 0, sizeof(osddata.strMsg));
-			memcpy(osddata.strMsg, strCommand, len);
+			const std::size_t len{ static_cast<std::size_t>(std::min(std::wcslen(strCommand), _countof(osddata.strMsg) - 1U) * sizeof(WCHAR)) };
+			std::memset(osddata.strMsg, 0, sizeof(osddata.strMsg));
+			std::memcpy(osddata.strMsg, strCommand, len);
 
 			MyCDS.cbData = sizeof(osddata);
-			MyCDS.lpData = (LPVOID)&osddata;
+			MyCDS.lpData = reinterpret_cast<LPVOID>(const_cast<void*>(static_cast<const void*>(&osddata)));
 		}
 		else {
-			MyCDS.cbData = (DWORD)(wcslen(strCommand) + 1) * sizeof(WCHAR);
-			MyCDS.lpData = (LPVOID)strCommand;
+			MyCDS.cbData = static_cast<DWORD>((std::wcslen(strCommand) + 1))* sizeof(WCHAR);
+			MyCDS.lpData = reinterpret_cast<LPVOID>(const_cast<void*>(static_cast<const void*>(strCommand)));
 		}
 
-		::SendMessageW(m_hWndMPC, WM_COPYDATA, (WPARAM)GetSafeHwnd(), (LPARAM)&MyCDS);
+		::SendMessageW(m_hWndMPC, WM_COPYDATA, reinterpret_cast<WPARAM>(GetSafeHwnd()), reinterpret_cast<LPARAM>(&MyCDS));
 	}
 }
 
-BOOL CRegisterCopyDataDlg::OnCopyData(CWnd* pWnd, COPYDATASTRUCT* pCopyDataStruct)
-{
+[[nodiscard]] BOOL CRegisterCopyDataDlg::OnCopyData([[maybe_unused]] CWnd* const pWnd, COPYDATASTRUCT* const pCopyDataStruct) {
 	CString strMsg;
 
 	if (pCopyDataStruct->dwData == CMD_CONNECT) {
-		m_hWndMPC = (HWND)IntToPtr(_wtoi((LPCWSTR)pCopyDataStruct->lpData));
+		m_hWndMPC = reinterpret_cast<HWND>(const_cast<void*>(static_cast<const void*>(IntToPtr(::_wtoi(reinterpret_cast<LPCWSTR>(const_cast<void*>(static_cast<const void*>(pCopyDataStruct->lpData))))))));
 	}
 
-	strMsg.Format(L"%s : %s", GetMPCCommandInfo((MPCAPI_COMMAND)pCopyDataStruct->dwData).name, (LPCWSTR)pCopyDataStruct->lpData);
+	strMsg.Format(L"%s : %s", GetMPCCommandInfo(static_cast<MPCAPI_COMMAND>(pCopyDataStruct->dwData)).name, reinterpret_cast<LPCWSTR>(const_cast<void*>(static_cast<const void*>(pCopyDataStruct->lpData))));
 	m_listBox.InsertString(0, strMsg);
 	return CDialog::OnCopyData(pWnd, pCopyDataStruct);
 }
 
-void CRegisterCopyDataDlg::OnBnClickedButtonSendcommand()
-{
+void CRegisterCopyDataDlg::OnBnClickedButtonSendcommand() {
 	UpdateData(TRUE);
 
-	auto cmdInfo = GetMPCCommandInfo((MPCAPI_COMMAND)GetCurItemData(m_cbCommand));
+	const auto cmdInfo{ GetMPCCommandInfo(static_cast<MPCAPI_COMMAND>(GetCurItemData(m_cbCommand))) };
 
 	switch (cmdInfo.id) {
 		case CMD_OPENFILE:

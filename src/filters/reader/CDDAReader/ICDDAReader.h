@@ -25,6 +25,6 @@ ICDDAReaderFilter :
 public IUnknown {
 	STDMETHOD(Apply()) PURE;
 
-	STDMETHOD(SetReadTextInfo(BOOL nValue)) PURE;
+	STDMETHOD(SetReadTextInfo(const BOOL nValue)) PURE;
 	STDMETHOD_(BOOL, GetReadTextInfo()) PURE;
 };

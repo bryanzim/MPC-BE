@@ -23,7 +23,7 @@
 
 #include <afxcmn.h>
 #include <afxwin.h>
-#include <ExtLib/ui/ResizableLib/ResizableDialog.h>
+#include <ExtLib/compat/ResizableLib/ResizableDialog.h>
 #include "controls/DarkTabCtrl.h"
 
 // CFavoriteOrganizeDlg dialog
@@ -36,10 +36,10 @@ class CFavoriteOrganizeDlg : public CResizableDialog
 	std::list<SessionInfo> m_FavDVDs;
 
 public:
-	CFavoriteOrganizeDlg(CWnd* pParent = nullptr);
+	explicit CFavoriteOrganizeDlg(CWnd* const pParent = nullptr);
 	virtual ~CFavoriteOrganizeDlg();
 
-	virtual BOOL PreTranslateMessage(MSG* pMsg);
+	[[nodiscard]] virtual BOOL PreTranslateMessage(MSG* const pMsg);
 
 	enum { IDD = IDD_FAVORGANIZE };
 
@@ -47,32 +47,32 @@ public:
 	CListCtrl m_list;
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL OnInitDialog();
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL OnInitDialog();
 
 	void SetupList();
 	void SaveList();
 	void UpdateColumnsSizes();
-	void MoveItem(int nItem, int offset);
-	void PlayFavorite(int nItem);
+	void MoveItem(const int nItem, const int offset);
+	void PlayFavorite(const int nItem);
 
 	DECLARE_MESSAGE_MAP()
 public:
-	afx_msg void OnTcnSelChangeTab1(NMHDR *pNMHDR, LRESULT *pResult);
-	afx_msg void OnDrawItem(int nIDCtl, LPDRAWITEMSTRUCT lpDrawItemStruct);
+	afx_msg void OnTcnSelChangeTab1(NMHDR * const pNMHDR, LRESULT * const pResult);
+	afx_msg void OnDrawItem(const int nIDCtl, const LPDRAWITEMSTRUCT lpDrawItemStruct);
 	afx_msg void OnEditBnClicked();
-	afx_msg void OnUpdateEditBn(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateEditBn(CCmdUI* const pCmdUI);
 	afx_msg void OnDeleteBnClicked();
-	afx_msg void OnUpdateDeleteBn(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateDeleteBn(CCmdUI* const pCmdUI);
 	afx_msg void OnUpBnClicked();
-	afx_msg void OnUpdateUpBn(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateUpBn(CCmdUI* const pCmdUI);
 	afx_msg void OnDownBnClicked();
-	afx_msg void OnUpdateDownBn(CCmdUI* pCmdUI);
-	afx_msg void OnTcnSelChangingTab1(NMHDR *pNMHDR, LRESULT *pResult);
+	afx_msg void OnUpdateDownBn(CCmdUI* const pCmdUI);
+	afx_msg void OnTcnSelChangingTab1(NMHDR * const pNMHDR, LRESULT * const pResult);
 	afx_msg void OnBnClickedOk();
-	afx_msg void OnLvnEndLabelEditList2(NMHDR *pNMHDR, LRESULT *pResult);
-	afx_msg void OnPlayFavorite(NMHDR *pNMHDR, LRESULT *pResult);
-	afx_msg void OnKeyPressed(NMHDR* pNMHDR, LRESULT* pResult);
-	afx_msg void OnSize(UINT nType, int cx, int cy);
-	afx_msg void OnLvnGetInfoTipList(NMHDR* pNMHDR, LRESULT* pResult);
+	afx_msg void OnLvnEndLabelEditList2(NMHDR * const pNMHDR, LRESULT * const pResult);
+	afx_msg void OnPlayFavorite(NMHDR * const pNMHDR, LRESULT * const pResult);
+	afx_msg void OnKeyPressed(NMHDR* const pNMHDR, LRESULT* const pResult);
+	afx_msg void OnSize(const UINT nType, const int cx, const int cy);
+	afx_msg void OnLvnGetInfoTipList(NMHDR* const pNMHDR, LRESULT* const pResult);
 };

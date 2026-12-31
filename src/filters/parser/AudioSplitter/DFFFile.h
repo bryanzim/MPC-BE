@@ -29,28 +29,28 @@ class CDFFFile : public CAudioFile
 		UINT64 size;
 	};
 
-	__int64 m_length	= 0;
-	int m_block_size	= 0;
-	int m_max_blocksize	= 0;
+	__int64 m_length{ 0 };
+	int m_block_size{ 0 };
+	int m_max_blocksize{ 0 };
 
-	CID3Tag* m_ID3Tag	= nullptr;
+	CID3Tag* m_ID3Tag{ nullptr };
 
-	bool ReadDFFChunk(dffchunk_t& chunk);
-	bool parse_dsd_prop(__int64 eof);
-	bool parse_dsd_diin(__int64 eof);
-	bool parse_dsd_dst(__int64 eof);
+	[[nodiscard]] bool ReadDFFChunk(dffchunk_t& chunk);
+	[[nodiscard]] bool parse_dsd_prop(const __int64 eof);
+	[[nodiscard]] bool parse_dsd_diin(const __int64 eof);
+	[[nodiscard]] bool parse_dsd_dst(const __int64 eof);
 
 public:
-	CDFFFile();
+	explicit CDFFFile();
 	~CDFFFile();
 
-	bool SetMediaType(CMediaType& mt) override;
-	void SetProperties(IBaseFilter* pBF) override;
+	[[nodiscard]] bool SetMediaType(CMediaType& mt)override;
+	void SetProperties(IBaseFilter* const pBF)override;
 
-	HRESULT Open(CBaseSplitterFile* pFile, const int headerpos) override;
-	REFERENCE_TIME Seek(REFERENCE_TIME rt) override;
-	int GetAudioFrame(CPacket* packet, REFERENCE_TIME rtStart) override;
-	LPCWSTR GetName() const override { return m_subtype == MEDIASUBTYPE_DSDM ? L"DSD-IFF" : L"DST-IFF"; };
+	[[nodiscard]] HRESULT Open(CBaseSplitterFile* const pFile, const int headerpos)override;
+	[[nodiscard]] REFERENCE_TIME Seek(const REFERENCE_TIME rt)override;
+	[[nodiscard]] int GetAudioFrame(CPacket* const packet, const REFERENCE_TIME rtStart)override;
+	[[nodiscard]] LPCWSTR GetName() const override   { return m_subtype == MEDIASUBTYPE_DSDM ? L"DSD-IFF" : L"DST-IFF"; };
 
 protected:
 	std::map<DWORD, CStringA> m_info;

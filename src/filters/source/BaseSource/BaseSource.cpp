@@ -20,6 +20,8 @@
  */
 
 #include "stdafx.h"
+#include <cstddef>
+
 #include "BaseSource.h"
 
 //
@@ -30,9 +32,9 @@
 // CBaseStream
 //
 
-CBaseStream::CBaseStream(LPCWSTR name, CSource* pParent, HRESULT* phr)
-	: CSourceStream(name, phr, pParent, L"Output")
-	, CSourceSeeking(name, (IPin*)this, phr, &m_cSharedState)
+CBaseStream::CBaseStream(const LPCWSTR name, CSource* const pParent, HRESULT* const phr)
+	: CSourceStream{name, phr, pParent, L"Output"}
+	, CSourceSeeking{name, reinterpret_cast<IPin*>(const_cast<void*>(static_cast<const void*>(this))), phr, &m_cSharedState}
 {
 	CAutoLock cAutoLock(&m_cSharedState);
 
@@ -45,16 +47,14 @@ CBaseStream::~CBaseStream()
 	CAutoLock cAutoLock(&m_cSharedState);
 }
 
-STDMETHODIMP CBaseStream::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CBaseStream::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	CheckPointer(ppv, E_POINTER);
 
 	return (riid == IID_IMediaSeeking) ? CSourceSeeking::NonDelegatingQueryInterface(riid, ppv)
 		   : CSourceStream::NonDelegatingQueryInterface(riid, ppv);
 }
 
-void CBaseStream::UpdateFromSeek()
-{
+void CBaseStream::UpdateFromSeek() {
 	if (ThreadExists()) {
 		// next time around the loop, the worker thread will
 		// pick up the position change.
@@ -76,8 +76,7 @@ void CBaseStream::UpdateFromSeek()
 	}
 }
 
-HRESULT CBaseStream::SetRate(double dRate)
-{
+[[nodiscard]] HRESULT CBaseStream::SetRate(const double dRate) {
 	if (dRate <= 0) {
 		return E_INVALIDARG;
 	}
@@ -92,14 +91,12 @@ HRESULT CBaseStream::SetRate(double dRate)
 	return S_OK;
 }
 
-HRESULT CBaseStream::OnThreadStartPlay()
-{
+[[nodiscard]] HRESULT CBaseStream::OnThreadStartPlay() {
 	m_bDiscontinuity = TRUE;
 	return DeliverNewSegment(m_rtStart, m_rtStop, m_dRateSeeking);
 }
 
-HRESULT CBaseStream::ChangeStart()
-{
+[[nodiscard]] HRESULT CBaseStream::ChangeStart() {
 	{
 		CAutoLock lock(CSourceSeeking::m_pLock);
 		m_rtSampleTime = 0;
@@ -111,8 +108,7 @@ HRESULT CBaseStream::ChangeStart()
 	return S_OK;
 }
 
-HRESULT CBaseStream::ChangeStop()
-{
+[[nodiscard]] HRESULT CBaseStream::ChangeStop() {
 	{
 		CAutoLock lock(CSourceSeeking::m_pLock);
 		if (m_rtPosition < m_rtStop) {
@@ -126,8 +122,7 @@ HRESULT CBaseStream::ChangeStop()
 	return S_OK;
 }
 
-HRESULT CBaseStream::OnThreadCreate()
-{
+[[nodiscard]] HRESULT CBaseStream::OnThreadCreate() {
 	CAutoLock cAutoLockShared(&m_cSharedState);
 
 	m_rtSampleTime = 0;
@@ -136,8 +131,7 @@ HRESULT CBaseStream::OnThreadCreate()
 	return CSourceStream::OnThreadCreate();
 }
 
-HRESULT CBaseStream::FillBuffer(IMediaSample* pSample)
-{
+[[nodiscard]] HRESULT CBaseStream::FillBuffer(IMediaSample* const pSample){
 	HRESULT hr;
 
 	{
@@ -147,14 +141,14 @@ HRESULT CBaseStream::FillBuffer(IMediaSample* pSample)
 			return S_FALSE;
 		}
 
-		BYTE* pOut = nullptr;
-		if (FAILED(hr = pSample->GetPointer(&pOut)) || !pOut) {
+		BYTE* pOut{ nullptr };
+		if ((FAILED(hr = pSample->GetPointer(&pOut))) || !pOut) {
 			return S_FALSE;
 		}
 
-		int nFrame = (int)(m_rtPosition / m_AvgTimePerFrame);
+		const int nFrame{ static_cast<int>((m_rtPosition / m_AvgTimePerFrame)) };
 
-		long len = pSample->GetSize();
+		long len{ static_cast<long>(pSample->GetSize()) };
 
 		hr = FillBuffer(pSample, nFrame, pOut, len);
 		if (hr != S_OK) {
@@ -183,21 +177,19 @@ HRESULT CBaseStream::FillBuffer(IMediaSample* pSample)
 	return S_OK;
 }
 
-STDMETHODIMP CBaseStream::Notify(IBaseFilter* pSender, Quality q)
-{
+[[nodiscard]] STDMETHODIMP CBaseStream::Notify([[maybe_unused]] IBaseFilter* const pSender, [[maybe_unused]] const Quality q) {
 	return E_NOTIMPL;
 }
 
-HRESULT CBaseStream::SetName(LPCWSTR pName)
-{
+[[nodiscard]] HRESULT CBaseStream::SetName(const LPCWSTR pName) {
 	CheckPointer(pName, E_POINTER);
 
 	if (m_pName) {
 		delete[] m_pName;
 	}
-	const size_t len = wcslen(pName) + 1;
+	const std::size_t len{ static_cast<std::size_t>(std::wcslen(pName) + 1) };
 	m_pName = DNew WCHAR[len];
-	wcscpy_s(m_pName, len, pName);
+	::wcscpy_s(m_pName, len, pName);
 
 	return S_OK;
 }

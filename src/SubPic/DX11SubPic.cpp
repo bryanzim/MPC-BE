@@ -18,6 +18,10 @@
  */
 
 #include "stdafx.h"
+#include <array>
+#include <cstring>
+#include <cstdint>
+
 #include "mpc_defines.h"
 #include "DSUtil/Utils.h"
 #include "DX11SubPic.h"
@@ -31,18 +35,18 @@ struct VERTEX {
 };
 
 #if _DEBUG & ENABLE_DUMP_SUBPIC
-static HRESULT SaveToBMP(BYTE* src, const UINT src_pitch, const UINT width, const UINT height, const UINT bitdepth, const wchar_t* filename)
-{
-	if (!src || !filename) {
+[[nodiscard]] static HRESULT SaveToBMP(BYTE* const src, const UINT src_pitch, const UINT width, const UINT height, const UINT bitdepth, const wchar_t* const filename){
+	BYTE* srcPtr{ src };
+	if (!srcPtr || !filename) {
 		return E_POINTER;
 	}
 
-	if (!src_pitch || !width || !height || bitdepth != 32) {
+	if (!src_pitch || !width || !height || (bitdepth != 32)) {
 		return E_ABORT;
 	}
 
-	const UINT dst_pitch = width * bitdepth / 8;
-	const UINT len = dst_pitch * height;
+	const UINT dst_pitch{ static_cast<UINT>(width * bitdepth / 8) };
+	const UINT len{ static_cast<UINT>(dst_pitch * height) };
 	ASSERT(dst_pitch <= src_pitch);
 
 	BITMAPFILEHEADER bfh;
@@ -51,10 +55,10 @@ static HRESULT SaveToBMP(BYTE* src, const UINT src_pitch, const UINT width, cons
 	bfh.bfSize      = bfh.bfOffBits + len;
 	bfh.bfReserved1 = bfh.bfReserved2 = 0;
 
-	BITMAPINFOHEADER bih = {};
+	BITMAPINFOHEADER bih{};
 	bih.biSize      = sizeof(BITMAPINFOHEADER);
 	bih.biWidth     = width;
-	bih.biHeight    = -(LONG)height;
+	bih.biHeight    = -static_cast<LONG>(height);
 	bih.biBitCount  = bitdepth;
 	bih.biPlanes    = 1;
 	bih.biSizeImage = DIBSIZE(bih);
@@ -62,20 +66,20 @@ static HRESULT SaveToBMP(BYTE* src, const UINT src_pitch, const UINT width, cons
 	ASSERT(len == bih.biSizeImage);
 
 	FILE* fp;
-	if (_wfopen_s(&fp, filename, L"wb") == 0 && fp) {
-		fwrite(&bfh, sizeof(bfh), 1, fp);
-		fwrite(&bih, sizeof(bih), 1, fp);
+	if ((::_wfopen_s(&fp, filename, L"wb") == 0) && fp) {
+		std::fwrite(&bfh, sizeof(bfh), 1, fp);
+		std::fwrite(&bih, sizeof(bih), 1, fp);
 
 		if (dst_pitch == src_pitch) {
-			fwrite(src, len, 1, fp);
+			std::fwrite(srcPtr, len, 1, fp);
 		}
 		else if (dst_pitch < src_pitch) {
-			for (UINT y = 0; y < height; ++y) {
-				fwrite(src, dst_pitch, 1, fp);
-				src += src_pitch;
+			for (UINT y{ 0U }; y < height; ++y) {
+				std::fwrite(srcPtr, dst_pitch, 1, fp);
+				srcPtr += src_pitch;
 			}
 		}
-		fclose(fp);
+		std::fclose(fp);
 
 		return S_OK;
 	}
@@ -83,16 +87,15 @@ static HRESULT SaveToBMP(BYTE* src, const UINT src_pitch, const UINT width, cons
 	return E_FAIL;
 }
 
-static HRESULT DumpTexture2D(ID3D11DeviceContext* pDeviceContext, ID3D11Texture2D* pTexture2D, const wchar_t* filename)
-{
+[[nodiscard]] static HRESULT DumpTexture2D(ID3D11DeviceContext* const pDeviceContext, ID3D11Texture2D* const pTexture2D, const wchar_t* const filename){
 	D3D11_TEXTURE2D_DESC desc;
 	pTexture2D->GetDesc(&desc);
 
-	if (desc.Format != DXGI_FORMAT_B8G8R8X8_UNORM && desc.Format != DXGI_FORMAT_B8G8R8A8_UNORM) {
+	if ((desc.Format != DXGI_FORMAT_B8G8R8X8_UNORM) && (desc.Format != DXGI_FORMAT_B8G8R8A8_UNORM)) {
 		return E_INVALIDARG;
 	}
 
-	HRESULT hr = S_OK;
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 	CComPtr<ID3D11Texture2D> pTexture2DShared;
 
 	if (desc.CPUAccessFlags & D3D11_CPU_ACCESS_READ) {
@@ -121,11 +124,11 @@ static HRESULT DumpTexture2D(ID3D11DeviceContext* pDeviceContext, ID3D11Texture2
 	}
 
 	if (SUCCEEDED(hr)) {
-		D3D11_MAPPED_SUBRESOURCE mappedResource = {};
+		D3D11_MAPPED_SUBRESOURCE mappedResource{};
 		hr = pDeviceContext->Map(pTexture2DShared, 0, D3D11_MAP_READ, 0, &mappedResource);
 
 		if (SUCCEEDED(hr)) {
-			hr = SaveToBMP((BYTE*)mappedResource.pData, mappedResource.RowPitch, desc.Width, desc.Height, 32, filename);
+			hr = SaveToBMP(reinterpret_cast<BYTE*>(mappedResource.pData), mappedResource.RowPitch, desc.Width, desc.Height, 32, filename);
 
 			pDeviceContext->Unmap(pTexture2DShared, 0);
 		}
@@ -139,9 +142,9 @@ static HRESULT DumpTexture2D(ID3D11DeviceContext* pDeviceContext, ID3D11Texture2
 // CDX11SubPic
 //
 
-CDX11SubPic::CDX11SubPic(MemPic_t&& pMemPic, CDX11SubPicAllocator *pAllocator)
-	: m_MemPic(std::move(pMemPic))
-	, m_pAllocator(pAllocator)
+CDX11SubPic::CDX11SubPic(MemPic_t&& pMemPic, CDX11SubPicAllocator *const pAllocator)
+	: m_MemPic{std::move(pMemPic)}
+	, m_pAllocator{pAllocator}
 {
 	m_maxsize.SetSize(m_MemPic.w, m_MemPic.h);
 	m_rcDirty.SetRect(0, 0, m_maxsize.cx, m_maxsize.cy);
@@ -152,7 +155,7 @@ CDX11SubPic::~CDX11SubPic()
 	CAutoLock Lock(&CDX11SubPicAllocator::ms_SurfaceQueueLock);
 	// Add surface to cache
 	if (m_pAllocator) {
-		for (auto it = m_pAllocator->m_AllocatedSurfaces.begin(), end = m_pAllocator->m_AllocatedSurfaces.end(); it != end; ++it) {
+		for (auto it{ m_pAllocator->m_AllocatedSurfaces.begin() }, end{ m_pAllocator->m_AllocatedSurfaces.end() }; it != end; ++it) {
 			if (*it == this) {
 				m_pAllocator->m_AllocatedSurfaces.erase(it);
 				break;
@@ -169,8 +172,7 @@ STDMETHODIMP_(void*) CDX11SubPic::GetObject()
 	return reinterpret_cast<void*>(&m_MemPic);
 }
 
-STDMETHODIMP CDX11SubPic::GetDesc(SubPicDesc& spd)
-{
+[[nodiscard]] STDMETHODIMP CDX11SubPic::GetDesc(SubPicDesc& spd) {
 	spd.type    = 0;
 	spd.w       = m_size.cx;
 	spd.h       = m_size.cy;
@@ -182,9 +184,8 @@ STDMETHODIMP CDX11SubPic::GetDesc(SubPicDesc& spd)
 	return S_OK;
 }
 
-STDMETHODIMP CDX11SubPic::CopyTo(ISubPic* pSubPic)
-{
-	HRESULT hr = __super::CopyTo(pSubPic);
+[[nodiscard]] STDMETHODIMP CDX11SubPic::CopyTo(ISubPic* const pSubPic){
+	const HRESULT hr{ static_cast<HRESULT>(__super::CopyTo(pSubPic)) };
 	if (FAILED(hr)) {
 		return hr;
 	}
@@ -193,22 +194,22 @@ STDMETHODIMP CDX11SubPic::CopyTo(ISubPic* pSubPic)
 		return S_FALSE;
 	}
 
-	auto pDstMemPic = reinterpret_cast<MemPic_t*>(pSubPic->GetObject());
+	const auto pDstMemPic{ reinterpret_cast<MemPic_t*>(pSubPic->GetObject()) };
 
-	CRect copyRect(m_rcDirty);
+	CRect copyRect{m_rcDirty};
 	copyRect.InflateRect(1, 1);
-	RECT subpicRect = { 0, 0, std::min(pDstMemPic->w, m_MemPic.w), std::min(pDstMemPic->h, m_MemPic.h) };
+	RECT subpicRect { 0, 0, std::min(pDstMemPic->w, m_MemPic.w), std::min(pDstMemPic->h, m_MemPic.h) };
 	if (!copyRect.IntersectRect(copyRect, &subpicRect)) {
 		return S_FALSE;
 	}
 
-	const UINT copyW_bytes = copyRect.Width() * 4;
-	UINT copyH = copyRect.Height();
-	auto src = m_MemPic.data.get() + m_MemPic.w * copyRect.top + copyRect.left;
-	auto dst = pDstMemPic->data.get() + pDstMemPic->w * copyRect.top + copyRect.left;
+	const UINT copyW_bytes{ static_cast<UINT>(copyRect.Width() * 4) };
+	UINT copyH{ static_cast<UINT>(copyRect.Height()) };
+	auto src{ m_MemPic.data.get() + m_MemPic.w * copyRect.top + copyRect.left };
+	auto dst{ pDstMemPic->data.get() + pDstMemPic->w * copyRect.top + copyRect.left };
 
 	while (copyH--) {
-		memcpy(dst, src, copyW_bytes);
+		std::memcpy(dst, src, copyW_bytes);
 		src += m_MemPic.w;
 		dst += pDstMemPic->w;
 	}
@@ -216,23 +217,22 @@ STDMETHODIMP CDX11SubPic::CopyTo(ISubPic* pSubPic)
 	return S_OK;
 }
 
-STDMETHODIMP CDX11SubPic::ClearDirtyRect()
-{
+[[nodiscard]] STDMETHODIMP CDX11SubPic::ClearDirtyRect() {
 	if (m_rcDirty.IsRectEmpty()) {
 		return S_FALSE;
 	}
 
 	m_rcDirty.InflateRect(1, 1);
 #ifdef _WIN64
-	const LONG a = 16 / sizeof(uint32_t) - 1;
+	const LONG a{ static_cast<LONG>(16 / sizeof(std::uint32_t) - 1) };
 	m_rcDirty.left &= ~a;
 	m_rcDirty.right = (m_rcDirty.right + a) & ~a;
 #endif
-	m_rcDirty.IntersectRect(m_rcDirty, CRect(0, 0, m_MemPic.w, m_MemPic.h));
+	m_rcDirty.IntersectRect(m_rcDirty, CRect{0, 0, static_cast<int>(m_MemPic.w), static_cast<int>(m_MemPic.h)});
 
-	uint32_t* ptr = m_MemPic.data.get() + m_MemPic.w * m_rcDirty.top + m_rcDirty.left;
-	const UINT dirtyW = m_rcDirty.Width();
-	UINT dirtyH = m_rcDirty.Height();
+	std::uint32_t* ptr{ m_MemPic.data.get() + m_MemPic.w * m_rcDirty.top + m_rcDirty.left };
+	const UINT dirtyW{ static_cast<UINT>(m_rcDirty.Width()) };
+	UINT dirtyH{ static_cast<UINT>(m_rcDirty.Height()) };
 
 	while (dirtyH-- > 0) {
 		fill_u32(ptr, m_bInvAlpha ? 0x00000000 : 0xFF000000, dirtyW);
@@ -244,8 +244,7 @@ STDMETHODIMP CDX11SubPic::ClearDirtyRect()
 	return S_OK;
 }
 
-STDMETHODIMP CDX11SubPic::Lock(SubPicDesc& spd)
-{
+[[nodiscard]] STDMETHODIMP CDX11SubPic::Lock(SubPicDesc& spd) {
 	if (!m_MemPic.data) {
 		return E_FAIL;
 	}
@@ -255,31 +254,29 @@ STDMETHODIMP CDX11SubPic::Lock(SubPicDesc& spd)
 	spd.h       = m_size.cy;
 	spd.bpp     = 32;
 	spd.pitch   = m_MemPic.w * 4;
-	spd.bits    = (BYTE*)m_MemPic.data.get();
+	spd.bits    = reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(m_MemPic.data.get())));
 	spd.vidrect = m_vidrect;
 
 	return S_OK;
 }
 
-STDMETHODIMP CDX11SubPic::Unlock(RECT* pDirtyRect)
-{
+[[nodiscard]] STDMETHODIMP CDX11SubPic::Unlock(RECT* const pDirtyRect){
 	if (pDirtyRect) {
-		m_rcDirty.IntersectRect(pDirtyRect, CRect(0, 0, m_size.cx, m_size.cy));
+		m_rcDirty.IntersectRect(pDirtyRect, CRect{0, 0, m_size.cx, m_size.cy});
 	} else {
-		m_rcDirty = CRect(CPoint(0, 0), m_size);
+		m_rcDirty = CRect{CPoint{0, 0}, m_size};
 	}
 
 	return S_OK;
 }
 
-STDMETHODIMP CDX11SubPic::AlphaBlt(RECT* pSrc, RECT* pDst, SubPicDesc* pTarget)
-{
+[[nodiscard]] STDMETHODIMP CDX11SubPic::AlphaBlt(RECT* const pSrc, RECT* const pDst, SubPicDesc* const pTarget){
 	ASSERT(pTarget == nullptr);
 
 	if (!pSrc || !pDst) {
 		return E_POINTER;
 	}
-	CRect rSrc(*pSrc), rDst(*pDst);
+	CRect rSrc{*pSrc}, rDst{*pDst};
 
 	return m_pAllocator->Render(m_MemPic, m_rcDirty, rSrc, rDst);
 }
@@ -293,10 +290,10 @@ STDMETHODIMP_(bool) CDX11SubPic::IsNeedAlloc()
 // CDX11SubPicAllocator
 //
 
-CDX11SubPicAllocator::CDX11SubPicAllocator(ID3D11Device* pDevice, SIZE maxsize)
-	: CSubPicAllocatorImpl(maxsize, true)
-	, m_pDevice(pDevice)
-	, m_maxsize(maxsize)
+CDX11SubPicAllocator::CDX11SubPicAllocator(ID3D11Device* const pDevice, const SIZE maxsize)
+	: CSubPicAllocatorImpl{maxsize, true}
+	, m_pDevice{pDevice}
+	, m_maxsize{maxsize}
 {
 	CreateBlendState();
 	CreateOtherStates();
@@ -308,15 +305,13 @@ CDX11SubPicAllocator::~CDX11SubPicAllocator()
 	ClearCache();
 }
 
-void CDX11SubPicAllocator::GetStats(int& _nFree, int& _nAlloc)
-{
+void CDX11SubPicAllocator::GetStats(int& _nFree, int& _nAlloc) {
 	CAutoLock Lock(&ms_SurfaceQueueLock);
-	_nFree = (int)m_FreeSurfaces.size();
-	_nAlloc = (int)m_AllocatedSurfaces.size();
+	_nFree = static_cast<int>(m_FreeSurfaces.size());
+	_nAlloc = static_cast<int>(m_AllocatedSurfaces.size());
 }
 
-void CDX11SubPicAllocator::ClearCache()
-{
+void CDX11SubPicAllocator::ClearCache() {
 	// Clear the allocator of any remaining subpics
 	CAutoLock Lock(&ms_SurfaceQueueLock);
 	for (auto& pSubPic : m_AllocatedSurfaces) {
@@ -331,16 +326,15 @@ void CDX11SubPicAllocator::ClearCache()
 
 // ISubPicAllocator
 
-STDMETHODIMP CDX11SubPicAllocator::ChangeDevice(IUnknown* pDev)
-{
+[[nodiscard]] STDMETHODIMP CDX11SubPicAllocator::ChangeDevice(IUnknown* const pDev){
 	ClearCache();
-	CComQIPtr<ID3D11Device> pDevice = pDev;
+	const CComQIPtr<ID3D11Device> pDevice{ pDev };
 	if (!pDevice) {
 		return E_NOINTERFACE;
 	}
 
 	CAutoLock cAutoLock(this);
-	HRESULT hr = S_FALSE;
+	HRESULT hr{ static_cast<HRESULT>(S_FALSE) };
 	if (m_pDevice != pDevice) {
 		ReleaseAllStates();
 		ClearCache();
@@ -355,23 +349,22 @@ STDMETHODIMP CDX11SubPicAllocator::ChangeDevice(IUnknown* pDev)
 	return hr;
 }
 
-STDMETHODIMP CDX11SubPicAllocator::SetMaxTextureSize(SIZE MaxTextureSize)
-{
+[[nodiscard]] STDMETHODIMP CDX11SubPicAllocator::SetMaxTextureSize(const SIZE MaxTextureSize) {
 	CAutoLock cAutoLock(this);
 	if (m_maxsize != MaxTextureSize) {
-		if (m_maxsize.cx < MaxTextureSize.cx || m_maxsize.cy < MaxTextureSize.cy) {
+		if ((m_maxsize.cx < MaxTextureSize.cx) || (m_maxsize.cy < MaxTextureSize.cy)) {
 			ClearCache();
 		}
 		m_maxsize = MaxTextureSize;
 	}
 
 	SetCurSize(MaxTextureSize);
-	SetCurVidRect(CRect(POINT{0,0}, MaxTextureSize));
+	SetCurVidRect(CRect{POINT{0,0}, MaxTextureSize});
 
 	return S_OK;
 }
 
-STDMETHODIMP_(void) CDX11SubPicAllocator::SetInverseAlpha(bool bInverted)
+STDMETHODIMP_(void) CDX11SubPicAllocator::SetInverseAlpha(const bool bInverted)
 {
 	if (m_bInvAlpha != bInverted) {
 		m_bInvAlpha = bInverted;
@@ -380,12 +373,11 @@ STDMETHODIMP_(void) CDX11SubPicAllocator::SetInverseAlpha(bool bInverted)
 	}
 }
 
-HRESULT CDX11SubPicAllocator::CreateOutputTex()
-{
-	bool bDynamicTex = false;
+[[nodiscard]] HRESULT CDX11SubPicAllocator::CreateOutputTex() {
+	bool bDynamicTex{ false };
 
 	CComPtr<IDXGIDevice> pDxgiDevice;
-	HRESULT hr = m_pDevice->QueryInterface(IID_PPV_ARGS(&pDxgiDevice));
+	HRESULT hr{ static_cast<HRESULT>(m_pDevice->QueryInterface(IID_PPV_ARGS(&pDxgiDevice))) };
 	if (SUCCEEDED(hr)) {
 		CComPtr<IDXGIAdapter> pDxgiAdapter;
 		hr = pDxgiDevice->GetAdapter(&pDxgiAdapter);
@@ -401,7 +393,7 @@ HRESULT CDX11SubPicAllocator::CreateOutputTex()
 		}
 	}
 
-	D3D11_TEXTURE2D_DESC texDesc = {};
+	D3D11_TEXTURE2D_DESC texDesc{};
 	if (bDynamicTex) {
 		texDesc.Usage = D3D11_USAGE_DYNAMIC;
 		texDesc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
@@ -437,9 +429,8 @@ HRESULT CDX11SubPicAllocator::CreateOutputTex()
 	return hr;
 }
 
-void CDX11SubPicAllocator::CreateBlendState()
-{
-	D3D11_BLEND_DESC bdesc = {};
+void CDX11SubPicAllocator::CreateBlendState() {
+	D3D11_BLEND_DESC bdesc{};
 	bdesc.RenderTarget[0].BlendEnable = TRUE;
 	bdesc.RenderTarget[0].SrcBlend = D3D11_BLEND_ONE;
 	bdesc.RenderTarget[0].DestBlend = m_bInvAlpha ? D3D11_BLEND_INV_SRC_ALPHA : D3D11_BLEND_SRC_ALPHA;
@@ -451,12 +442,11 @@ void CDX11SubPicAllocator::CreateBlendState()
 	EXECUTE_ASSERT(S_OK == m_pDevice->CreateBlendState(&bdesc, &m_pAlphaBlendState));
 }
 
-void CDX11SubPicAllocator::CreateOtherStates()
-{
-	D3D11_BUFFER_DESC BufferDesc = { sizeof(VERTEX) * 4, D3D11_USAGE_DYNAMIC, D3D11_BIND_VERTEX_BUFFER, D3D11_CPU_ACCESS_WRITE, 0, 0 };
+void CDX11SubPicAllocator::CreateOtherStates() {
+	D3D11_BUFFER_DESC BufferDesc { sizeof(VERTEX) * 4, D3D11_USAGE_DYNAMIC, D3D11_BIND_VERTEX_BUFFER, D3D11_CPU_ACCESS_WRITE, 0, 0 };
 	EXECUTE_ASSERT(S_OK == m_pDevice->CreateBuffer(&BufferDesc, nullptr, &m_pVertexBuffer));
 
-	D3D11_SAMPLER_DESC SampDesc = {};
+	D3D11_SAMPLER_DESC SampDesc{};
 	SampDesc.Filter = D3D11_FILTER_MIN_MAG_MIP_POINT;
 	SampDesc.AddressU = D3D11_TEXTURE_ADDRESS_CLAMP;
 	SampDesc.AddressV = D3D11_TEXTURE_ADDRESS_CLAMP;
@@ -470,17 +460,15 @@ void CDX11SubPicAllocator::CreateOtherStates()
 	EXECUTE_ASSERT(S_OK == m_pDevice->CreateSamplerState(&SampDesc, &m_pSamplerLinear));
 }
 
-void CDX11SubPicAllocator::ReleaseAllStates()
-{
+void CDX11SubPicAllocator::ReleaseAllStates() {
 	m_pAlphaBlendState.Release();
 	m_pVertexBuffer.Release();
 	m_pSamplerPoint.Release();
 	m_pSamplerLinear.Release();
 }
 
-HRESULT CDX11SubPicAllocator::Render(const MemPic_t& memPic, const CRect& dirtyRect, const CRect& srcRect, const CRect& dstRect)
-{
-	HRESULT hr = S_OK;
+[[nodiscard]] HRESULT CDX11SubPicAllocator::Render(const MemPic_t& memPic, const CRect& dirtyRect, const CRect& srcRect, const CRect& dstRect) {
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 	if (!m_pOutputTexture) {
 		hr = CreateOutputTex();
@@ -489,32 +477,32 @@ HRESULT CDX11SubPicAllocator::Render(const MemPic_t& memPic, const CRect& dirtyR
 		}
 	}
 
-	bool stretching = (srcRect.Size() != dstRect.Size());
+	const bool stretching{ static_cast<bool>((srcRect.Size() != dstRect.Size())) };
 
-	CRect copyRect(dirtyRect);
+	CRect copyRect{dirtyRect};
 	if (stretching) {
 		copyRect.InflateRect(1, 1);
-		RECT subpicRect = { 0, 0, memPic.w, memPic.h };
+		RECT subpicRect { 0, 0, memPic.w, memPic.h };
 		EXECUTE_ASSERT(copyRect.IntersectRect(copyRect, &subpicRect));
 	}
 
 	CComPtr<ID3D11DeviceContext> pDeviceContext;
 	m_pDevice->GetImmediateContext(&pDeviceContext);
 
-	D3D11_TEXTURE2D_DESC texDesc = {};
+	D3D11_TEXTURE2D_DESC texDesc{};
 	m_pOutputTexture->GetDesc(&texDesc);
 
-	uint32_t* src = memPic.data.get() + memPic.w * copyRect.top + copyRect.left;
+	std::uint32_t* src{ memPic.data.get() + memPic.w * copyRect.top + copyRect.left };
 	if (texDesc.Usage == D3D11_USAGE_DYNAMIC) {
 		// workaround for an Intel driver bug where frequent UpdateSubresource calls caused high memory consumption
 		D3D11_MAPPED_SUBRESOURCE mr;
 		hr = pDeviceContext->Map(m_pOutputTexture, 0, D3D11_MAP_WRITE_DISCARD, 0, &mr);
 		if (SUCCEEDED(hr)) {
-			BYTE* dst = (BYTE*)mr.pData + mr.RowPitch * copyRect.top + (copyRect.left * 4);
-			const UINT copyW_bytes = copyRect.Width() * 4;
-			UINT copyH = copyRect.Height();
+			BYTE* dst{ reinterpret_cast<BYTE*>(mr.pData) + mr.RowPitch * copyRect.top + (copyRect.left * 4) };
+			const UINT copyW_bytes{ static_cast<UINT>(copyRect.Width() * 4) };
+			UINT copyH{ static_cast<UINT>(copyRect.Height()) };
 			while (copyH-- > 0) {
-				memcpy(dst, src, copyW_bytes);
+				std::memcpy(dst, src, copyW_bytes);
 				src += memPic.w;
 				dst += mr.RowPitch;
 			}
@@ -522,34 +510,34 @@ HRESULT CDX11SubPicAllocator::Render(const MemPic_t& memPic, const CRect& dirtyR
 		}
 	}
 	else {
-		D3D11_BOX dstBox = { copyRect.left, copyRect.top, 0, copyRect.right, copyRect.bottom, 1 };
+		D3D11_BOX dstBox { copyRect.left, copyRect.top, 0, copyRect.right, copyRect.bottom, 1 };
 		pDeviceContext->UpdateSubresource(m_pOutputTexture, 0, &dstBox, src, memPic.w * 4, 0);
 	}
 
-	const float src_dx = 1.0f / texDesc.Width;
-	const float src_dy = 1.0f / texDesc.Height;
-	const float src_l = src_dx * srcRect.left;
-	const float src_r = src_dx * srcRect.right;
-	const float src_t = src_dy * srcRect.top;
-	const float src_b = src_dy * srcRect.bottom;
+	const float src_dx{ static_cast<float>(1.0f / texDesc.Width) };
+	const float src_dy{ static_cast<float>(1.0f / texDesc.Height) };
+	const float src_l{ static_cast<float>(src_dx * srcRect.left) };
+	const float src_r{ static_cast<float>(src_dx * srcRect.right) };
+	const float src_t{ static_cast<float>(src_dy * srcRect.top) };
+	const float src_b{ static_cast<float>(src_dy * srcRect.bottom) };
 
-	const POINT points[4] = {
+	const std::array<POINT, 4U> points{{
 		{ -1, -1 },
 		{ -1, +1 },
 		{ +1, -1 },
 		{ +1, +1 }
-	};
+	}};
 
-	const VERTEX Vertices[4] = {
+	const std::array<VERTEX, 4U> Vertices{{
 		// Vertices for drawing whole texture
 		// 2 ___4
 		//  |\ |
 		// 1|_\|3
-		{ {(float)points[0].x, (float)points[0].y, 0}, {src_l, src_b} },
-		{ {(float)points[1].x, (float)points[1].y, 0}, {src_l, src_t} },
-		{ {(float)points[2].x, (float)points[2].y, 0}, {src_r, src_b} },
-		{ {(float)points[3].x, (float)points[3].y, 0}, {src_r, src_t} },
-	};
+		{ {static_cast<float>(points[0].x), static_cast<float>(points[0].y), 0}, {src_l, src_b} },
+		{ {static_cast<float>(points[1].x), static_cast<float>(points[1].y), 0}, {src_l, src_t} },
+		{ {static_cast<float>(points[2].x), static_cast<float>(points[2].y), 0}, {src_r, src_b} },
+		{ {static_cast<float>(points[3].x), static_cast<float>(points[3].y), 0}, {src_r, src_t} },
+	}};
 
 	D3D11_MAPPED_SUBRESOURCE mr;
 	hr = pDeviceContext->Map(m_pVertexBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &mr);
@@ -557,11 +545,11 @@ HRESULT CDX11SubPicAllocator::Render(const MemPic_t& memPic, const CRect& dirtyR
 		return hr;
 	}
 
-	memcpy(mr.pData, &Vertices, sizeof(Vertices));
+	std::memcpy(mr.pData, Vertices.data(), sizeof(Vertices));
 	pDeviceContext->Unmap(m_pVertexBuffer, 0);
 
-	UINT Stride = sizeof(VERTEX);
-	UINT Offset = 0;
+	UINT Stride{ static_cast<UINT>(sizeof(VERTEX)) };
+	UINT Offset{ 0U };
 	pDeviceContext->IASetVertexBuffers(0, 1, &m_pVertexBuffer.p, &Stride, &Offset);
 	pDeviceContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
 
@@ -583,7 +571,7 @@ HRESULT CDX11SubPicAllocator::Render(const MemPic_t& memPic, const CRect& dirtyR
 
 #if _DEBUG & ENABLE_DUMP_SUBPIC
 	{
-		static int counter = 0;
+		static int counter{ 0 };
 		CStringW filepath;
 		filepath.Format(L"C:\\Temp\\subpictex%04d.bmp", counter++);
 		DumpTexture2D(pDeviceContext, m_pOutputTexture, filepath);
@@ -595,8 +583,7 @@ HRESULT CDX11SubPicAllocator::Render(const MemPic_t& memPic, const CRect& dirtyR
 
 // ISubPicAllocatorImpl
 
-bool CDX11SubPicAllocator::Alloc(bool fStatic, ISubPic** ppSubPic)
-{
+[[nodiscard]] bool CDX11SubPicAllocator::Alloc(const bool fStatic, ISubPic** const ppSubPic) {
 	if (!ppSubPic) {
 		return false;
 	}
@@ -616,11 +603,11 @@ bool CDX11SubPicAllocator::Alloc(bool fStatic, ISubPic** ppSubPic)
 	}
 
 	if (!pMemPic.data) {
-		pMemPic.w = ALIGN(m_maxsize.cx, 16/sizeof(uint32_t));
+		pMemPic.w = ALIGN(m_maxsize.cx, 16/sizeof(std::uint32_t));
 		pMemPic.h = m_maxsize.cy;
 
-		const UINT picSize = pMemPic.w * pMemPic.h;
-		auto data = new(std::nothrow) uint32_t[picSize];
+		const UINT picSize{ static_cast<UINT>(pMemPic.w * pMemPic.h) };
+		const auto data{ new(std::nothrow) std::uint32_t[picSize] };
 		if (!data) {
 			return false;
 		}
@@ -638,7 +625,7 @@ bool CDX11SubPicAllocator::Alloc(bool fStatic, ISubPic** ppSubPic)
 
 	if (!fStatic) {
 		CAutoLock cAutoLock(&ms_SurfaceQueueLock);
-		m_AllocatedSurfaces.push_front((CDX11SubPic*)*ppSubPic);
+		m_AllocatedSurfaces.push_front(reinterpret_cast<CDX11SubPic*>(const_cast<void*>(static_cast<const void*>(*ppSubPic))));
 	}
 
 	return true;

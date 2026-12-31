@@ -19,6 +19,8 @@
  */
 
 #include "stdafx.h"
+#include <cstdint>
+
 #include "DSUtil/Filehandle.h"
 #include "DSUtil/text.h"
 #include "PlayerYtDlp.h"
@@ -26,44 +28,43 @@
 
 #define bufsize (2ul * KILOBYTE)
 
-static bool RunYtDlp(LPCWSTR ydl_path, LPCWSTR yt_args, LPCWSTR url, CStringA& buf_out)
-{
+[[nodiscard]] static bool RunYtDlp(const LPCWSTR ydl_path, const LPCWSTR yt_args, const LPCWSTR url, CStringA& buf_out) {
 	HANDLE hStdout_r, hStdout_w;
 	HANDLE hStderr_r, hStderr_w;
 
-	SECURITY_ATTRIBUTES sec_attrib = { sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE };
+	SECURITY_ATTRIBUTES sec_attrib { sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE };
 	if (!CreatePipe(&hStdout_r, &hStdout_w, &sec_attrib, bufsize)) {
 		return false;
 	}
 	if (!CreatePipe(&hStderr_r, &hStderr_w, &sec_attrib, bufsize)) {
-		CloseHandle(hStdout_r);
-		CloseHandle(hStdout_w);
+		::CloseHandle(hStdout_r);
+		::CloseHandle(hStdout_w);
 		return false;
 	}
 
-	STARTUPINFOW startup_info = {};
+	STARTUPINFOW startup_info{};
 	startup_info.cb = sizeof(STARTUPINFO);
 	startup_info.hStdOutput = hStdout_w;
 	startup_info.hStdError = hStderr_w;
 	startup_info.wShowWindow = SW_HIDE;
 	startup_info.dwFlags = STARTF_USESTDHANDLES | STARTF_USESHOWWINDOW;
 
-	PROCESS_INFORMATION proc_info = {};
+	PROCESS_INFORMATION proc_info{};
 	CStringW args;
 	args.Format(LR"("%s" %s --no-check-certificates "%s")", ydl_path, yt_args, url);
 
-	const BOOL bSuccess = CreateProcessW(
+	const BOOL bSuccess { CreateProcessW(
 		nullptr, args.GetBuffer(), nullptr, nullptr, TRUE, 0,
 		nullptr, nullptr, &startup_info, &proc_info
-	);
-	CloseHandle(hStdout_w);
-	CloseHandle(hStderr_w);
+	)};
+	::CloseHandle(hStdout_w);
+	::CloseHandle(hStderr_w);
 
 	if (!bSuccess) {
-		CloseHandle(proc_info.hProcess);
-		CloseHandle(proc_info.hThread);
-		CloseHandle(hStdout_r);
-		CloseHandle(hStderr_r);
+		::CloseHandle(proc_info.hProcess);
+		::CloseHandle(proc_info.hThread);
+		::CloseHandle(hStdout_r);
+		::CloseHandle(hStderr_r);
 		return false;
 	}
 
@@ -74,31 +75,31 @@ static bool RunYtDlp(LPCWSTR ydl_path, LPCWSTR yt_args, LPCWSTR url, CStringA& b
 
 	if (hStdout_r) {
 		stdout_thread = std::thread([&]() {
-			char buffer[bufsize] = { 0 };
-			DWORD dwBytesRead = 0;
-			while (ReadFile(hStdout_r, buffer, bufsize, &dwBytesRead, nullptr)) {
+			std::array<char, bufsize> buffer{};
+			DWORD dwBytesRead{ 0U };
+			while (::ReadFile(hStdout_r, buffer.data(), bufsize, &dwBytesRead, nullptr)) {
 				if (!dwBytesRead) {
 					break;
 				}
-				buf_out.Append(buffer, dwBytesRead);
+				buf_out.Append(buffer.data(), dwBytesRead);
 			}
 			});
 	}
 
 	if (hStderr_r) {
 		stderr_thread = std::thread([&]() {
-			char buffer[bufsize] = { 0 };
-			DWORD dwBytesRead = 0;
-			while (ReadFile(hStderr_r, buffer, bufsize, &dwBytesRead, nullptr)) {
+			std::array<char, bufsize> buffer{};
+			DWORD dwBytesRead{ 0U };
+			while (::ReadFile(hStderr_r, buffer.data(), bufsize, &dwBytesRead, nullptr)) {
 				if (!dwBytesRead) {
 					break;
 				}
-				buf_err.Append(buffer, dwBytesRead);
+				buf_err.Append(buffer.data(), dwBytesRead);
 			}
 			});
 	}
 
-	WaitForSingleObject(proc_info.hProcess, INFINITE);
+	::WaitForSingleObject(proc_info.hProcess, INFINITE);
 
 	if (stdout_thread.joinable()) {
 		stdout_thread.join();
@@ -108,16 +109,16 @@ static bool RunYtDlp(LPCWSTR ydl_path, LPCWSTR yt_args, LPCWSTR url, CStringA& b
 	}
 
 	DWORD exitcode;
-	GetExitCodeProcess(proc_info.hProcess, &exitcode);
+	::GetExitCodeProcess(proc_info.hProcess, &exitcode);
 
-	CloseHandle(proc_info.hProcess);
-	CloseHandle(proc_info.hThread);
-	CloseHandle(hStdout_r);
-	CloseHandle(hStderr_r);
+	::CloseHandle(proc_info.hProcess);
+	::CloseHandle(proc_info.hThread);
+	::CloseHandle(hStdout_r);
+	::CloseHandle(hStderr_r);
 
 	if (exitcode) {
 		if (buf_err.Find("Unsupported URL:") == -1) {
-			const CStringW ydl_fname = GetFileName(ydl_path);
+			const CStringW ydl_fname{ GetFileName(ydl_path) };
 			MessageBoxW(AfxGetApp()->GetMainWnd()->m_hWnd, CStringW(buf_err), ydl_fname, MB_ICONERROR | MB_OK);
 		}
 		return false;
@@ -126,8 +127,7 @@ static bool RunYtDlp(LPCWSTR ydl_path, LPCWSTR yt_args, LPCWSTR url, CStringA& b
 	return buf_out.GetLength() > 0;
 }
 
-static int vformat_cmp(const YT_DLP::yt_vformat_t& a, const YT_DLP::yt_vformat_t& b)
-{
+[[nodiscard]] static int vformat_cmp(const YT_DLP::yt_vformat_t& a, const YT_DLP::yt_vformat_t& b) {
 	if (a.protocol < b.protocol) {
 		return -1;
 	}
@@ -173,8 +173,7 @@ static int vformat_cmp(const YT_DLP::yt_vformat_t& a, const YT_DLP::yt_vformat_t
 	return 0;
 }
 
-static int aformat_cmp(const YT_DLP::yt_aformat_t& a, const YT_DLP::yt_aformat_t& b)
-{
+[[nodiscard]] static int aformat_cmp(const YT_DLP::yt_aformat_t& a, const YT_DLP::yt_aformat_t& b) {
 	if (a.protocol < b.protocol) {
 		return -1;
 	}
@@ -205,37 +204,34 @@ static int aformat_cmp(const YT_DLP::yt_aformat_t& a, const YT_DLP::yt_aformat_t
 	return 0;
 }
 
-static bool IsVideoFormat(const rapidjson::Value& format)
-{
+[[nodiscard]] static bool IsVideoFormat(const JsonNode& format) {
 	CStringA value_str;
-	if (getJsonValue(format, "vcodec", value_str) && value_str != "none") {
+	if (getJsonValue(format, "vcodec", value_str) && (value_str != "none")) {
 		return true;
 	}
-	if (getJsonValue(format, "video_ext", value_str) && value_str != "none") {
+	if (getJsonValue(format, "video_ext", value_str) && (value_str != "none")) {
 		return true;
 	}
 	return false;
 }
 
-static bool FormatHasAudio(const rapidjson::Value& format)
-{
+[[nodiscard]] static bool FormatHasAudio(const JsonNode& format) {
 	CStringA value_str;
-	if (getJsonValue(format, "acodec", value_str) && value_str != "none") {
+	if (getJsonValue(format, "acodec", value_str) && (value_str != "none")) {
 		return true;
 	}
-	if (getJsonValue(format, "audio_ext", value_str) && value_str != "none") {
+	if (getJsonValue(format, "audio_ext", value_str) && (value_str != "none")) {
 		return true;
 	}
 	return false;
 }
 
-static YT_DLP::yt_acodec_type GetAudioCodec(const rapidjson::Value& format)
-{
-	YT_DLP::yt_acodec_type acodec = YT_DLP::acodec_none;
+[[nodiscard]] static YT_DLP::yt_acodec_type GetAudioCodec(const JsonNode& format) {
+	YT_DLP::yt_acodec_type acodec{ YT_DLP::acodec_none };
 
 	CStringA value_str;
 
-	if (getJsonValue(format, "acodec", value_str) && value_str != "none") {
+	if (getJsonValue(format, "acodec", value_str) && (value_str != "none")) {
 		if (StartsWith(value_str, "mp4a")) {
 			acodec = YT_DLP::acodec_aac;
 		}
@@ -246,16 +242,15 @@ static YT_DLP::yt_acodec_type GetAudioCodec(const rapidjson::Value& format)
 			acodec = YT_DLP::acodec_unknoun;
 		}
 	}
-	else if (getJsonValue(format, "audio_ext", value_str) && value_str != "none") {
+	else if (getJsonValue(format, "audio_ext", value_str) && (value_str != "none")) {
 		acodec = YT_DLP::acodec_unknoun;
 	}
 
 	return acodec;
 }
 
-static void SetVFormatDesc(YT_DLP::yt_vformat_t& v)
-{
-	auto& desc = v.desc;
+static void SetVFormatDesc(YT_DLP::yt_vformat_t& v) {
+	auto& desc{ v.desc };
 
 	switch (v.protocol) {
 	case YT_DLP::protocol_dash:
@@ -316,16 +311,15 @@ static void SetVFormatDesc(YT_DLP::yt_vformat_t& v)
 	//	desc.AppendFormat(L"%.0f kbit/s ", v.bitrate);
 	//}
 
-	if (v.audio != YT_DLP::acodec_none && v.language.GetLength()) {
+	if ((v.audio != YT_DLP::acodec_none) && v.language.GetLength()) {
 		desc.Append(CStringW(v.language));
 	}
 
 	desc.TrimRight(' ');
 }
 
-static void SetAFormatDesc(YT_DLP::yt_aformat_t& a)
-{
-	auto& desc = a.desc;
+static void SetAFormatDesc(YT_DLP::yt_aformat_t& a) {
+	auto& desc{ a.desc };
 
 	switch (a.protocol) {
 	case YT_DLP::protocol_dash:
@@ -370,11 +364,11 @@ static void SetAFormatDesc(YT_DLP::yt_aformat_t& a)
 // YT_DLP
 //
 
-LPCWSTR YT_DLP::CheckVideoURL(CStringW url)
-{
-	url.MakeLower();
+[[nodiscard]] LPCWSTR YT_DLP::CheckVideoURL(const CStringW url) {
+	CStringW urlValue{ url };
+	urlValue.MakeLower();
 
-	LPCWSTR s = url.GetString();
+	LPCWSTR s{ urlValue.GetString() };
 	StartsWithStep(s, L"https://");
 	StartsWithStep(s, L"www.");
 
@@ -411,11 +405,11 @@ LPCWSTR YT_DLP::CheckVideoURL(CStringW url)
 	return nullptr;
 }
 
-bool YT_DLP::CheckNonYtPlaylistURL(CString url)
-{
-	url.MakeLower();
+[[nodiscard]] bool YT_DLP::CheckNonYtPlaylistURL(const CString url) {
+	CString urlValue{ url };
+	urlValue.MakeLower();
 
-	LPCWSTR s = url.GetString();
+	LPCWSTR s{ urlValue.GetString() };
 	StartsWithStep(s, L"https://");
 	StartsWithStep(s, L"www.");
 
@@ -432,13 +426,12 @@ bool YT_DLP::CheckNonYtPlaylistURL(CString url)
 	return false;
 }
 
-bool YT_DLP::Parse_Playlist(const CStringW& pls_url, CFileItemList& playlist, int& idx_CurrentPlay)
-{
+[[nodiscard]] bool YT_DLP::Parse_Playlist(const CStringW& pls_url, CFileItemList& playlist, int& idx_CurrentPlay) {
 	// get a copy of the settings
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
-	const CStringW ydl_path = GetFullExePath(s.strYdlExePath, true);
+	const CStringW ydl_path{ GetFullExePath(s.strYdlExePath, true) };
 	if (ydl_path.IsEmpty()) {
 		return false;
 	}
@@ -446,19 +439,19 @@ bool YT_DLP::Parse_Playlist(const CStringW& pls_url, CFileItemList& playlist, in
 	// run yt-dlp.exe
 
 	CStringA buf_out;
-	bool ok = RunYtDlp(ydl_path, L"--flat-playlist --dump-single-json", pls_url, buf_out);
+	const bool ok{ static_cast<bool>(RunYtDlp(ydl_path, L"--flat-playlist --dump-single-json", pls_url, buf_out)) };
 	if (!ok) {
 		return false;
 	}
 
 	// processing a JSON file
 
-	rapidjson::Document doc;
+	JsonDocument doc;
 	if (doc.Parse(buf_out.GetString(), buf_out.GetLength()).HasParseError()) {
 		return false;
 	}
 
-	auto entries = GetJsonArray(doc, "entries");
+	const auto entries{ GetJsonArray(doc, "entries") };
 	if (!entries) {
 		return false;
 	}
@@ -476,14 +469,14 @@ bool YT_DLP::Parse_Playlist(const CStringW& pls_url, CFileItemList& playlist, in
 			CStringW id;
 			if (getJsonValue(entry, "id", id)) {
 				if (pls_url.Find(id) > 0) {
-					idx_CurrentPlay = (int)playlist.size();
+					idx_CurrentPlay = static_cast<int>(playlist.size());
 				}
 			}
 		}
 
 		CStringW title;
 		getJsonValue(entry, "title", title);
-		int duration = 0;
+		int duration{ 0 };
 		getJsonValue(entry, "duration", duration);
 
 		playlist.emplace_back(url, title, UNITS * duration);
@@ -499,19 +492,18 @@ bool YT_DLP::Parse_Playlist(const CStringW& pls_url, CFileItemList& playlist, in
 	return false;
 }
 
-bool YT_DLP::GetFormats(const rapidjson::Document& doc)
-{
-	auto formats = GetJsonArray(doc, "formats");
+[[nodiscard]] bool YT_DLP::GetFormats(const JsonDocument& doc) {
+	const auto formats{ GetJsonArray(doc, "formats") };
 	if (!formats) {
 		return false;
 	}
 
 	CStringA value_str;
-	int   value_int = 0;
-	float value_float = 0.0f;
+	int value_int{ 0 };
+	[[maybe_unused]] const float value_float{ 0.0f };
 
-	bool hls_vcodec_defined = false;
-	bool hls_acodec_defined = false;
+	bool hls_vcodec_defined{ false };
+	bool hls_acodec_defined{ false };
 
 	std::vector<yt_vformat_t> hlsVideoFormats;
 	std::vector<yt_aformat_t> hlsAudioFormats;
@@ -521,7 +513,7 @@ bool YT_DLP::GetFormats(const rapidjson::Document& doc)
 
 		CStringA format_id;
 		CStringW url;
-		yt_protocol_type protocol = protocol_unknoun;
+		yt_protocol_type protocol{ protocol_unknoun };
 
 		if (!getJsonValue(format, "format_id", format_id)) {
 			ASSERT(0);
@@ -564,12 +556,12 @@ bool YT_DLP::GetFormats(const rapidjson::Document& doc)
 		if (IsVideoFormat(format)) {
 			// Ignore subsequent formats with the same URL (rutube.ru)
 			if (protocol == protocol_hls) {
-				auto it = std::find_if(hlsVideoFormats.cbegin(), hlsVideoFormats.cend(), [&](const auto& e) { return e.url == url; });
+				auto it { std::find_if(hlsVideoFormats.cbegin(), hlsVideoFormats.cend(), [&](const auto& e) { return e.url == url; }) };
 				if (it != hlsVideoFormats.cend()) {
 					continue;
 				}
 			} else {
-				auto it = std::find_if(mVideoFormats.cbegin(), mVideoFormats.cend(), [&](const auto& e) { return e.url == url; });
+				auto it { std::find_if(mVideoFormats.cbegin(), mVideoFormats.cend(), [&](const auto& e) { return e.url == url; }) };
 				if (it != mVideoFormats.cend()) {
 					continue;
 				}
@@ -585,26 +577,26 @@ bool YT_DLP::GetFormats(const rapidjson::Document& doc)
 			vformat.url = url;
 
 			if (getJsonValue(format, "vcodec", value_str)) {
-				if (StartsWith(value_str, "avc1") || value_str == "h264") {
+				if (StartsWith(value_str, "avc1") || (value_str == "h264")) {
 					vformat.codec = vcodec_h264;
 				}
-				else if (StartsWith(value_str, "vp09") || value_str == "vp9") {
+				else if (StartsWith(value_str, "vp09") || (value_str == "vp9")) {
 					vformat.codec = vcodec_vp9;
 				}
 				else if (StartsWith(value_str, "av01")) {
 					vformat.codec = vcodec_av1;
 				}
 
-				if (vformat.codec >= 0 && vformat.protocol == protocol_hls) {
+				if ((vformat.codec >= 0) && (vformat.protocol == protocol_hls)) {
 					hls_vcodec_defined  = true;
 				}
 			}
 
-			if (getJsonValue(format, "fps", value_int) && value_int > 0) {
+			if (getJsonValue(format, "fps", value_int) && (value_int > 0)) {
 				vformat.fps = value_int;
 			}
 
-			if (getJsonValue(format, "dynamic_range", value_str) && value_str != "SDR") {
+			if (getJsonValue(format, "dynamic_range", value_str) && (value_str != "SDR")) {
 				vformat.hdr = true;
 			}
 
@@ -637,7 +629,7 @@ bool YT_DLP::GetFormats(const rapidjson::Document& doc)
 			aformat.url = url;
 
 			aformat.codec = GetAudioCodec(format);
-			if (aformat.codec >= 0 && aformat.protocol == protocol_hls) {
+			if ((aformat.codec >= 0) && (aformat.protocol == protocol_hls)) {
 				hls_acodec_defined  = true;
 			}
 
@@ -660,8 +652,8 @@ bool YT_DLP::GetFormats(const rapidjson::Document& doc)
 		}
 	}
 
-	const bool useHLS = (mVideoFormats.empty() && mAudioFormats.empty())
-		|| (mVideoFormats.empty() && hlsVideoFormats.size());
+	const bool useHLS { (mVideoFormats.empty() && mAudioFormats.empty())
+		|| (mVideoFormats.empty() && hlsVideoFormats.size())};
 
 	if (useHLS) {
 		// If some codecs are identified, then remove formats with unknown codecs.
@@ -679,14 +671,13 @@ bool YT_DLP::GetFormats(const rapidjson::Document& doc)
 	return mVideoFormats.size() || mAudioFormats.size();
 }
 
-void YT_DLP::FilterAudioFormats(const CStringA& audioLang)
-{
-	bool lang_found = false;
-	int  lang_preference = 0;
+void YT_DLP::FilterAudioFormats(const CStringA& audioLang) {
+	bool lang_found{ false };
+	int  lang_preference{ 0 };
 	CStringA lang_preferred;
 
 	for (const auto& afmt : mAudioFormats) {
-		if (!lang_found && afmt.language == audioLang) {
+		if (!lang_found && (afmt.language == audioLang)) {
 			lang_found = true;
 		}
 		if (afmt.language_preference > lang_preference) {
@@ -700,7 +691,7 @@ void YT_DLP::FilterAudioFormats(const CStringA& audioLang)
 	}
 	else if (audioLang.GetLength() == 2) {
 		for (const auto& afmt : mAudioFormats) {
-			if (afmt.language.GetLength() > 3 && StartsWith(afmt.language, audioLang) && afmt.language[2] == '-') {
+			if ((afmt.language.GetLength() > 3) && StartsWith(afmt.language, audioLang) && (afmt.language[2] == '-')) {
 				lang_preferred = afmt.language;
 				break;
 			}
@@ -712,20 +703,19 @@ void YT_DLP::FilterAudioFormats(const CStringA& audioLang)
 	}
 }
 
-void YT_DLP::SetFormatDesc()
-{
-	int count = 0;
-	yt_protocol_type protocol = protocol_unknoun;
-	yt_vcodec_type vcodec = vcodec_none;
-	yt_acodec_type acodec = acodec_none;
+void YT_DLP::SetFormatDesc() {
+	int count{ 0 };
+	yt_protocol_type protocol{ protocol_unknoun };
+	yt_vcodec_type vcodec{ vcodec_none };
+	yt_acodec_type acodec{ acodec_none };
 
 	for (auto& fmt : mVideoFormats) {
 		switch (fmt.protocol) {
-		case protocol_http: mHttpVideoCount++; break;
-		case protocol_dash: mDashVideoCount++; break;
+		case protocol_http: ++mHttpVideoCount; break;
+		case protocol_dash: ++mDashVideoCount; break;
 		}
 
-		if (protocol != fmt.protocol || vcodec != fmt.codec) {
+		if ((protocol != fmt.protocol) || (vcodec != fmt.codec)) {
 			if (count > 0) {
 				fmt.menuflags = MF_SEPARATOR;
 			}
@@ -733,11 +723,11 @@ void YT_DLP::SetFormatDesc()
 			vcodec = fmt.codec;
 		}
 		SetVFormatDesc(fmt);
-		count++;
+		++count;
 	}
 
 	for (auto& fmt : mAudioFormats) {
-		if (protocol != fmt.protocol || acodec != fmt.codec) {
+		if ((protocol != fmt.protocol) || (acodec != fmt.codec)) {
 			if (count > 0) {
 				fmt.menuflags = MF_SEPARATOR;
 			}
@@ -745,20 +735,19 @@ void YT_DLP::SetFormatDesc()
 			acodec = fmt.codec;
 		}
 		SetAFormatDesc(fmt);
-		count++;
+		++count;
 	}
 }
 
-void YT_DLP::SetSubtitles(const rapidjson::Document& doc)
-{
-	if (auto requested_subtitles = GetJsonObject(doc, "requested_subtitles")) {
-		for (const auto& subtitle : requested_subtitles->GetObj()) {
+void YT_DLP::SetSubtitles(const JsonDocument& doc) {
+	if (auto requested_subtitles{ GetJsonObject(doc, "requested_subtitles") }) {
+		for (const JsonMember& subtitle : requested_subtitles->GetObj()) {
 			yt_sub_t sub;
 			sub.language = subtitle.name.GetString();
 			if (sub.language.IsEmpty()) {
 				continue;
 			}
-			if (!getJsonValue(subtitle.value, "ext", sub.ext) || sub.ext != "vtt") {
+			if (!getJsonValue(subtitle.value, "ext", sub.ext) || (sub.ext != "vtt")) {
 				continue;
 			}
 			if (!getJsonValue(subtitle.value, "url", sub.url) || sub.url.IsEmpty()) {
@@ -771,21 +760,20 @@ void YT_DLP::SetSubtitles(const rapidjson::Document& doc)
 	}
 }
 
-void YT_DLP::SetInfo(const rapidjson::Document& doc)
-{
+void YT_DLP::SetInfo(const JsonDocument& doc) {
 	getJsonValue(doc, "title", mTitle);
 
 	getJsonValue(doc, "uploader", mAuthor);
 
 	getJsonValue(doc, "description", mDescription);
-	if (mDescription.Find('\n') && mDescription.Find(L"\r\n") == -1) {
+	if (mDescription.Find('\n') && (mDescription.Find(L"\r\n") == -1)) {
 		mDescription.Replace(L"\n", L"\r\n");
 	}
 
 	CStringA upload_date;
 	if (getJsonValue(doc, "upload_date", upload_date)) {
 		WORD y, m, d;
-		if (sscanf_s(upload_date.GetString(), "%04hu%02hu%02hu", &y, &m, &d) == 3) {
+		if (::sscanf_s(upload_date.GetString(), "%04hu%02hu%02hu", &y, &m, &d) == 3) {
 			mTime.wYear = y;
 			mTime.wMonth = m;
 			mTime.wDay = d;
@@ -793,24 +781,24 @@ void YT_DLP::SetInfo(const rapidjson::Document& doc)
 	}
 
 	// chapters
-	if (auto _chapters = GetJsonArray(doc, "chapters")) {
+	if (auto _chapters{ GetJsonArray(doc, "chapters") }) {
 		for (const auto& chapter : _chapters->GetArray()) {
-			float start_time = 0.0f;
+			float start_time{ 0.0f };
 			CStringW title;
 			if (getJsonValue(chapter, "title", title) && getJsonValue(chapter, "start_time", start_time)) {
-				mChapters.emplace_back(title, REFERENCE_TIME(start_time * UNITS));
+				mChapters.emplace_back(title, static_cast<REFERENCE_TIME>(start_time * UNITS));
 			}
 		}
 	}
 
 	// thumbnails
-	if (auto thumbnails = GetJsonArray(doc, "thumbnails")) {
+	if (auto thumbnails{ GetJsonArray(doc, "thumbnails") }) {
 		CStringA thumbnailUrl;
-		int maxHeight = 0;
+		int maxHeight{ 0 };
 
 		for (const auto& elem : thumbnails->GetArray()) {
-			int height = 0;
-			if ((getJsonValue(elem, "height", height) && height > maxHeight) || thumbnailUrl.IsEmpty()) {
+			int height{ 0 };
+			if ((getJsonValue(elem, "height", height) && (height > maxHeight)) || thumbnailUrl.IsEmpty()) {
 				if (getJsonValue(elem, "url", thumbnailUrl)) {
 					maxHeight = height;
 				}
@@ -823,7 +811,7 @@ void YT_DLP::SetInfo(const rapidjson::Document& doc)
 	}
 
 	// user-agent
-	if (auto http_headers = GetJsonObject(doc, "http_headers")) {
+	if (auto http_headers{ GetJsonObject(doc, "http_headers") }) {
 		getJsonValue(*http_headers, "User-Agent", mUserAgent);
 		DLogIf(mUserAgent.GetLength(), L"User-Agent: %s", mUserAgent.GetString());
 	}
@@ -833,14 +821,13 @@ void YT_DLP::SetInfo(const rapidjson::Document& doc)
 	mIsLive = (liveStatus == "is_live");
 }
 
-UINT YT_DLP::GetVideo(
+[[nodiscard]] UINT YT_DLP::GetVideo(
 	const yt_protocol_type protocol,
 	const yt_vcodec_type vcodec,
 	const int maxHeight,
 	const bool bHighFps,
 	const bool bHDR,
-	const bool bHighBitrate)
-{
+	const bool bHighBitrate) const {
 	if (mVideoFormats.empty()) {
 		return UINT_MAX;
 	}
@@ -848,8 +835,8 @@ UINT YT_DLP::GetVideo(
 	// mVideoFormats must be sorted
 
 	// select protocol
-	UINT start = 0;
-	UINT end = 0;
+	UINT start{ 0U };
+	UINT end{ 0U };
 
 	switch (protocol) {
 	case protocol_http:
@@ -873,11 +860,11 @@ UINT YT_DLP::GetVideo(
 	}
 
 	// select codec
-	for (UINT i = start + 1; i < end; i++) {
-		auto& prev = mVideoFormats[i - 1];
-		auto& fmt = mVideoFormats[i];
+	for (UINT i{ static_cast<UINT>(start + 1) }; i < end; ++i) {
+		const auto& prev{ mVideoFormats[i - 1] };
+		const auto& fmt{ mVideoFormats[i] };
 
-		if (prev.codec <= vcodec && fmt.codec > vcodec) {
+		if ((prev.codec <= vcodec) && (fmt.codec > vcodec)) {
 			end = i;
 			break;
 		}
@@ -887,24 +874,24 @@ UINT YT_DLP::GetVideo(
 	}
 
 	// select height, HDR, fps, and bitrate
-	UINT idx = start;
+	UINT idx{ static_cast<UINT>(start) };
 
-	for (UINT i = start + 1; i < end; i++) {
-		auto& sel = mVideoFormats[idx];
-		auto& fmt = mVideoFormats[i];
+	for (UINT i{ static_cast<UINT>(start + 1) }; i < end; ++i) {
+		const auto& sel{ mVideoFormats[idx] };
+		const auto& fmt{ mVideoFormats[i] };
 
-		if (sel.height <= maxHeight && fmt.height < sel.height) {
+		if ((sel.height <= maxHeight) && (fmt.height < sel.height)) {
 			break;
 		}
 
 		if (fmt.height == sel.height) {
-			if (bHighFps && sel.fps > fmt.fps) {
+			if (bHighFps && (sel.fps > fmt.fps)) {
 				break;
 			}
-			if (bHDR && sel.hdr > fmt.hdr) {
+			if (bHDR && (sel.hdr > fmt.hdr)) {
 				break;
 			}
-			if (bHighBitrate && sel.bitrate > fmt.bitrate) {
+			if (bHighBitrate && (sel.bitrate > fmt.bitrate)) {
 				break;
 			}
 		}
@@ -915,38 +902,37 @@ UINT YT_DLP::GetVideo(
 	return idx;
 }
 
-UINT YT_DLP::GetAudio(const yt_protocol_type protocol, yt_acodec_type acodec, const bool bHighBitrate)
-{
+[[nodiscard]] UINT YT_DLP::GetAudio(const yt_protocol_type protocol, const yt_acodec_type acodec, const bool bHighBitrate) const {
+	yt_acodec_type codec{ acodec };
 	if (mAudioFormats.empty()) {
 		return UINT_MAX;
 	}
 
 	// mAudioFormats must be sorted
 
-	auto it = std::find_if(mAudioFormats.cbegin(), mAudioFormats.cend(), [&](const auto& e) { return e.protocol == protocol; });
+	auto it { std::find_if(mAudioFormats.cbegin(), mAudioFormats.cend(), [&](const auto& e) { return e.protocol == protocol; }) };
 	if (it == mAudioFormats.cend()) {
 		// Do not select audio with a protocol different from video, because it does not work.
 		return UINT_MAX;
 	}
 
-	auto it_acodec = std::find_if(it, mAudioFormats.cend(), [&](const auto& e) { return e.protocol == protocol && e.codec == acodec; });
+	auto it_acodec { std::find_if(it, mAudioFormats.cend(), [&](const auto& e) { return (e.protocol == protocol) && (e.codec == codec); }) };
 	if (it_acodec != mAudioFormats.cend()) {
 		it = it_acodec;
 	} else {
-		acodec = it->codec;
+		codec = it->codec;
 	}
 
 	if (!bHighBitrate) {
 		// choose medium bitrate
-		auto it_end = std::find_if(it, mAudioFormats.cend(), [&](const auto& e) { return e.protocol == protocol && e.codec == acodec; });
+		auto it_end { std::find_if(it, mAudioFormats.cend(), [&](const auto& e) { return (e.protocol == protocol) && (e.codec == codec); }) };
 		it += std::distance(it, it_end) / 2;
 	}
 
-	return (UINT)std::distance(mAudioFormats.cbegin(), it);
+	return static_cast<UINT>(std::distance(mAudioFormats.cbegin(), it));
 }
 
-bool YT_DLP::SelectStreams()
-{
+[[nodiscard]] bool YT_DLP::SelectStreams() {
 	if (GetFormatsCount() == 0) {
 		return false;
 	}
@@ -956,29 +942,29 @@ bool YT_DLP::SelectStreams()
 
 	// get a copy of the settings
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
-	const yt_vcodec_type vcodec       = (yt_vcodec_type)s.iYdlVcodec;
-	const yt_acodec_type acodec       = (yt_acodec_type)s.iYdlAcodec;
-	const int            maxHeight    = s.iYdlMaxHeight;
-	const bool           bHighFps     = s.bYdlHighFps;
-	const bool           bHDR         = s.bYdlHDR;
-	const bool           bHighBitrate = s.bYdlHighBitrate;
+	const yt_vcodec_type vcodec{ static_cast<yt_vcodec_type>(s.iYdlVcodec) };
+	const yt_acodec_type acodec{ static_cast<yt_acodec_type>(s.iYdlAcodec) };
+	const int maxHeight{ static_cast<int>(s.iYdlMaxHeight) };
+	const bool bHighFps{ static_cast<bool>(s.bYdlHighFps) };
+	const bool bHDR{ static_cast<bool>(s.bYdlHDR) };
+	const bool bHighBitrate{ static_cast<bool>(s.bYdlHighBitrate) };
 
 	// select video
-	if (mVideoFormats.size() && maxHeight > 0) {
+	if (mVideoFormats.size() && (maxHeight > 0)) {
 
-		UINT idx_http = GetVideo(protocol_http, vcodec, maxHeight, bHighFps, bHDR, bHighBitrate);
-		UINT idx_dash = GetVideo(protocol_dash, vcodec, maxHeight, bHighFps, bHDR, bHighBitrate);
+		const UINT idx_http{ static_cast<UINT>(GetVideo(protocol_http, vcodec, maxHeight, bHighFps, bHDR, bHighBitrate)) };
+		const UINT idx_dash{ static_cast<UINT>(GetVideo(protocol_dash, vcodec, maxHeight, bHighFps, bHDR, bHighBitrate)) };
 
-		if (idx_http < mVideoFormats.size() && idx_dash < mVideoFormats.size()) {
-			auto vfmt_http = mVideoFormats[idx_http];
-			auto vfmt_dash = mVideoFormats[idx_dash];
+		if ((idx_http < mVideoFormats.size()) && (idx_dash < mVideoFormats.size())) {
+			const auto vfmt_http{ mVideoFormats[idx_http] };
+			const auto vfmt_dash{ mVideoFormats[idx_dash] };
 
-			if (vfmt_http.codec == vcodec && vfmt_dash.codec != vcodec) {
+			if ((vfmt_http.codec == vcodec) && (vfmt_dash.codec != vcodec)) {
 				mIdxVideo = idx_http;
 			}
-			else if (vfmt_dash.codec == vcodec && vfmt_http.codec != vcodec) {
+			else if ((vfmt_dash.codec == vcodec) && (vfmt_http.codec != vcodec)) {
 				mIdxVideo = idx_dash;
 			}
 			else {
@@ -1036,17 +1022,16 @@ bool YT_DLP::SelectStreams()
 		DLogIf(mIdxAudio < mAudioFormats.size(), L"YT_DLP: selected audio - '%hs' - %s", mAudioFormats[mIdxAudio].id, mAudioFormats[mIdxAudio].desc);
 	}
 
-	return mIdxVideo < mVideoFormats.size() || mIdxAudio < mAudioFormats.size();
+	return (mIdxVideo < mVideoFormats.size()) || (mIdxAudio < mAudioFormats.size());
 }
 
 ///////////////////////////////////////////////////////////
 
-void YT_DLP::Clear()
-{
+void YT_DLP::Clear() {
 	mAuthor.Empty();
 	mTitle.Empty();
 	mDescription.Empty();
-	mTime = {};
+	mTime = std::remove_reference_t<decltype(mTime)>{};
 	mDuration = 0;
 	mIsLive = false;
 	mUserAgent.Empty();
@@ -1064,16 +1049,15 @@ void YT_DLP::Clear()
 	mDashVideoCount = 0;
 }
 
-bool YT_DLP::Parse_URL(const CStringW& url)
-{
+[[nodiscard]] bool YT_DLP::Parse_URL(const CStringW& url) {
 	Clear();
 
 	// get a copy of the settings
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
-	const CStringA audioLang(s.strYdlAudioLang);
-	const CStringW ydl_path = GetFullExePath(s.strYdlExePath, true);
+	const CStringA audioLang{s.strYdlAudioLang};
+	const CStringW ydl_path{ GetFullExePath(s.strYdlExePath, true) };
 	if (ydl_path.IsEmpty()) {
 		return false;
 	}
@@ -1081,15 +1065,15 @@ bool YT_DLP::Parse_URL(const CStringW& url)
 	// run yt-dlp.exe
 
 	CStringA buf_out;
-	bool ok = RunYtDlp(ydl_path, L"-j -I1 --all-subs --sub-format vtt", url, buf_out);
+	bool ok{ static_cast<bool>(RunYtDlp(ydl_path, L"-j -I1 --all-subs --sub-format vtt", url, buf_out)) };
 	if (!ok) {
 		return false;
 	}
 
 	// processing a JSON file
 
-	rapidjson::Document doc;
-	const int k = buf_out.Find("\n{\"", 64); // check presence of second JSON root element and ignore it
+	JsonDocument doc;
+	const int k{ static_cast<int>(buf_out.Find("\n{\"", 64)) }; // check presence of second JSON root element and ignore it
 	if (doc.Parse(buf_out.GetString(), k > 0 ? k : buf_out.GetLength()).HasParseError()) {
 		return false;
 	}
@@ -1124,14 +1108,13 @@ bool YT_DLP::Parse_URL(const CStringW& url)
 	return ok;
 }
 
-bool YT_DLP::ChangeFormats(UINT index)
-{
+[[nodiscard]] bool YT_DLP::ChangeFormats(const UINT index) {
 	if (index < mVideoFormats.size()) {
 		mIdxVideo = index;
 		if (mVideoFormats[mIdxVideo].audio == acodec_none) {
-			CAppSettings& s = AfxGetAppSettings();
-			const yt_acodec_type acodec = (yt_acodec_type)s.iYdlAcodec;
-			const bool bHighBitrate = s.bYdlHighBitrate;
+			CAppSettings& s{ AfxGetAppSettings() };
+			const yt_acodec_type acodec{ static_cast<yt_acodec_type>(s.iYdlAcodec) };
+			const bool bHighBitrate{ static_cast<bool>(s.bYdlHighBitrate) };
 			mIdxAudio = GetAudio(mVideoFormats[mIdxVideo].protocol, acodec, bHighBitrate);
 		} else {
 			mIdxAudio = UINT_MAX;
@@ -1147,8 +1130,7 @@ bool YT_DLP::ChangeFormats(UINT index)
 	return false;
 }
 
-bool YT_DLP::FillOFD(OpenFileData& ofd) const
-{
+[[nodiscard]] bool YT_DLP::FillOFD(OpenFileData& ofd) const   {
 	ofd.fi.Clear();
 	ofd.auds.clear();
 	ofd.subs.clear();
@@ -1162,9 +1144,9 @@ bool YT_DLP::FillOFD(OpenFileData& ofd) const
 		}
 	}
 	if (mIdxAudio < mAudioFormats.size()) {
-		const auto& audio = mAudioFormats[mIdxAudio];
+		const auto& audio{ mAudioFormats[mIdxAudio] };
 		if (ofd.fi.Valid()) {
-			ofd.auds.emplace_back(audio.url, (CStringW)audio.id, audio.language);
+			ofd.auds.emplace_back(audio.url, static_cast<CStringW>(audio.id), audio.language);
 		}
 		else {
 			// audio only
@@ -1176,8 +1158,7 @@ bool YT_DLP::FillOFD(OpenFileData& ofd) const
 	return ofd.fi.Valid();
 }
 
-bool YT_DLP::DownloadThumbnail()
-{
+[[nodiscard]] bool YT_DLP::DownloadThumbnail() {
 	if (mThumbnail.url.IsEmpty()) {
 		return false;
 	}
@@ -1188,11 +1169,11 @@ bool YT_DLP::DownloadThumbnail()
 
 	CHTTPAsync HTTPAsync;
 	if (SUCCEEDED(HTTPAsync.Connect(mThumbnail.url, http::connectTimeout))) {
-		const auto contentLength = HTTPAsync.GetLenght();
+		const auto contentLength{ HTTPAsync.GetLenght() };
 		if (contentLength) {
 			mThumbnail.data.SetSize(contentLength);
-			DWORD dwSizeRead = 0;
-			if (S_OK != HTTPAsync.Read((PBYTE)mThumbnail.data.Data(), contentLength, dwSizeRead, http::readTimeout) || dwSizeRead != contentLength) {
+			DWORD dwSizeRead{ 0U };
+			if ((S_OK != HTTPAsync.Read(reinterpret_cast<PBYTE>(const_cast<void*>(static_cast<const void*>(mThumbnail.data.Data()))), contentLength, dwSizeRead, http::readTimeout)) || (dwSizeRead != contentLength)) {
 				mThumbnail.data.SetSize(0);
 			}
 		}
@@ -1213,13 +1194,13 @@ bool YT_DLP::DownloadThumbnail()
 	}
 
 	if (mThumbnail.data.Bytes() > 16) {
-		if (mThumbnail.data[0] == 0xFF && mThumbnail.data[1] == 0xD8 && mThumbnail.data[2] == 0xFF) {
+		if ((mThumbnail.data[0] == 0xFF) && (mThumbnail.data[1] == 0xD8) && (mThumbnail.data[2] == 0xFF)) {
 			mThumbnail.ext = "jpg";
 			return true;
 		}
 
-		uint32_t* d = (uint32_t*)mThumbnail.data.Data();
-		if (d[0] == FCC('RIFF') && d[2] == FCC('WEBP') && (d[3] & 0xFFFFFF00) == FCC('VP8\0')) {
+		std::uint32_t* const d{ reinterpret_cast<std::uint32_t*>(const_cast<void*>(static_cast<const void*>(mThumbnail.data.Data()))) };
+		if ((d[0] == FCC('RIFF')) && (d[2] == FCC('WEBP')) && ((d[3] & 0xFFFFFF00) == FCC('VP8\0'))) {
 			mThumbnail.ext = "webp";
 			return true;
 		}
@@ -1232,39 +1213,37 @@ bool YT_DLP::DownloadThumbnail()
 	return false;
 }
 
-UINT YT_DLP::GetFormatsCount() const
-{
+[[nodiscard]] UINT YT_DLP::GetFormatsCount() const   {
 	return mVideoFormats.size() + mAudioFormats.size();
 }
 
-LPCWSTR YT_DLP::GetFormatDesc(UINT index, UINT& menuflags) const
-{
-	if (index < mVideoFormats.size()) {
-		menuflags = mVideoFormats[index].menuflags;
-		return mVideoFormats[index].desc;
+[[nodiscard]] LPCWSTR YT_DLP::GetFormatDesc(const UINT index, UINT& menuflags) const   {
+	UINT formatIndex{ index };
+	if (formatIndex < mVideoFormats.size()) {
+		menuflags = mVideoFormats[formatIndex].menuflags;
+		return mVideoFormats[formatIndex].desc;
 	}
-	else if (index < mVideoFormats.size() + mAudioFormats.size()) {
-		index -= mVideoFormats.size();
-		menuflags = mAudioFormats[index].menuflags;
-		return mAudioFormats[index].desc;
-	}
-	return nullptr;
-}
-
-LPCWSTR YT_DLP::GetMainStreamUrl(UINT index) const
-{
-	if (index < mVideoFormats.size()) {
-		return mVideoFormats[index].url;
-	}
-	else if (index < mVideoFormats.size() + mAudioFormats.size()) {
-		index -= mVideoFormats.size();
-		return mAudioFormats[index].url;
+	else if (formatIndex < mVideoFormats.size() + mAudioFormats.size()) {
+		formatIndex -= static_cast<UINT>(mVideoFormats.size());
+		menuflags = mAudioFormats[formatIndex].menuflags;
+		return mAudioFormats[formatIndex].desc;
 	}
 	return nullptr;
 }
 
-CStringW YT_DLP::GetFilename() const
-{
+[[nodiscard]] LPCWSTR YT_DLP::GetMainStreamUrl(const UINT index) const   {
+	UINT formatIndex{ index };
+	if (formatIndex < mVideoFormats.size()) {
+		return mVideoFormats[formatIndex].url;
+	}
+	else if (formatIndex < mVideoFormats.size() + mAudioFormats.size()) {
+		formatIndex -= static_cast<UINT>(mVideoFormats.size());
+		return mAudioFormats[formatIndex].url;
+	}
+	return nullptr;
+}
+
+[[nodiscard]] CStringW YT_DLP::GetFilename() const   {
 	CStringW filename;
 
 	if (mTitle.GetLength()) {
@@ -1275,29 +1254,28 @@ CStringW YT_DLP::GetFilename() const
 	}
 
 	if (mIdxVideo < mVideoFormats.size()) {
-		const auto& vfmt = mVideoFormats[mIdxVideo];
+		const auto& vfmt{ mVideoFormats[mIdxVideo] };
 		filename.AppendFormat(L".%dp.%hs", vfmt.height, vfmt.ext);
 	}
 	else if (mIdxAudio < mAudioFormats.size()) {
-		const auto& afmt = mAudioFormats[mIdxAudio];
+		const auto& afmt{ mAudioFormats[mIdxAudio] };
 		filename.AppendFormat(L".audio.%hs", afmt.ext);
 	}
 
 	return filename;
 }
 
-UINT YT_DLP::GetFilesCount() const
-{
-	UINT count = 0;
+[[nodiscard]] UINT YT_DLP::GetFilesCount() const   {
+	UINT count{ 0U };
 
 	if (mIdxVideo < mVideoFormats.size()) {
-		count++;
+		++count;
 	}
 	if (mIdxAudio < mAudioFormats.size()) {
-		count++;
+		++count;
 		if (count == 1) { // audio only
 			if (mThumbnail.data.Bytes()) {
-				count++;
+				++count;
 			}
 		}
 	}
@@ -1306,16 +1284,14 @@ UINT YT_DLP::GetFilesCount() const
 	return count;
 }
 
-const YT_DLP::yt_vformat_t* YT_DLP::GetVFormat() const
-{
+[[nodiscard]] const YT_DLP::yt_vformat_t* YT_DLP::GetVFormat() const   {
 	if (mIdxVideo < mVideoFormats.size()) {
 		return &mVideoFormats[mIdxVideo];
 	}
 	return nullptr;
 }
 
-const YT_DLP::yt_aformat_t* YT_DLP::GetAFormat() const
-{
+[[nodiscard]] const YT_DLP::yt_aformat_t* YT_DLP::GetAFormat() const   {
 	if (mIdxAudio < mAudioFormats.size()) {
 		return &mAudioFormats[mIdxAudio];
 	}
@@ -1327,8 +1303,7 @@ const std::vector<YT_DLP::yt_sub_t>& YT_DLP::GetSubtitles() const
 	return mSubtitles;
 }
 
-const YT_DLP::yt_thumb_t* YT_DLP::GetThumbnail() const
-{
+[[nodiscard]] const YT_DLP::yt_thumb_t* YT_DLP::GetThumbnail() const   {
 	if (mThumbnail.data.Bytes()) {
 		return &mThumbnail;
 	}

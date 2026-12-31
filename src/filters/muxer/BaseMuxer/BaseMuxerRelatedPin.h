@@ -33,11 +33,11 @@ class CBaseMuxerRelatedPin : public IBaseMuxerRelatedPin
 	CBasePin* m_pRelatedPin; // should not hold a reference because it would be circular
 
 public:
-	CBaseMuxerRelatedPin();
+	explicit CBaseMuxerRelatedPin();
 	virtual ~CBaseMuxerRelatedPin();
 
 	// IBaseMuxerRelatedPin
 
-	STDMETHODIMP SetRelatedPin(CBasePin* pPin);
+	[[nodiscard]] STDMETHODIMP SetRelatedPin(CBasePin* const pPin);
 	STDMETHODIMP_(CBasePin*) GetRelatedPin();
 };

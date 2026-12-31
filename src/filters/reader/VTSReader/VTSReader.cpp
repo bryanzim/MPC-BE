@@ -20,6 +20,11 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cstddef>
+
 #include "filters/transform/DeCSSFilter/IfoFile.h"
 #include "VTSReader.h"
 #include "DSUtil/DSUtil.h"
@@ -36,7 +41,7 @@ const AMOVIESETUP_MEDIATYPE sudPinTypesOut[] = {
 };
 
 const AMOVIESETUP_PIN sudOpPin[] = {
-	{(LPWSTR)L"Output", FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesOut), sudPinTypesOut}
+	{const_cast<LPWSTR>(L"Output"), FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesOut), sudPinTypesOut}
 };
 
 const AMOVIESETUP_FILTER sudFilter[] = {
@@ -47,10 +52,9 @@ CFactoryTemplate g_Templates[] = {
 	{sudFilter[0].strName, sudFilter[0].clsID, CreateInstance<CVTSReader>, nullptr, &sudFilter[0]}
 };
 
-int g_cTemplates = std::size(g_Templates);
+int g_cTemplates{ static_cast<int>(std::size(g_Templates)) };
 
-STDAPI DllRegisterServer()
-{
+STDAPI DllRegisterServer() {
 	SetRegKeyValue(
 		L"Media Type\\{e436eb83-524f-11ce-9f53-0020af0ba770}", L"{773EAEDE-D5EE-4fce-9C8F-C4F53D0A2F73}",
 		L"0", L"0,12,,445644564944454F2D565453"); // "DVDVIDEO-VTS"
@@ -66,8 +70,7 @@ STDAPI DllRegisterServer()
 	return AMovieDllRegisterServer2(TRUE);
 }
 
-STDAPI DllUnregisterServer()
-{
+STDAPI DllUnregisterServer() {
 	DeleteRegKey(L"Media Type\\{e436eb83-524f-11ce-9f53-0020af0ba770}", L"{773EAEDE-D5EE-4fce-9C8F-C4F53D0A2F73}");
 
 	return AMovieDllRegisterServer2(FALSE);
@@ -87,9 +90,9 @@ CFilterApp theApp;
 // CVTSReader
 //
 
-CVTSReader::CVTSReader(IUnknown* pUnk, HRESULT* phr)
-	: CAsyncReader(L"CVTSReader", pUnk, &m_stream, phr, __uuidof(this))
-	, m_bEnableTitleSelection(false)
+CVTSReader::CVTSReader(IUnknown* const pUnk, HRESULT* const phr)
+	: CAsyncReader{L"CVTSReader", pUnk, &m_stream, phr, __uuidof(this)}
+	, m_bEnableTitleSelection{false}
 {
 	if (phr) {
 		*phr = S_OK;
@@ -115,8 +118,7 @@ CVTSReader::~CVTSReader()
 {
 }
 
-STDMETHODIMP CVTSReader::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CVTSReader::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	CheckPointer(ppv, E_POINTER);
 
 	return
@@ -129,12 +131,11 @@ STDMETHODIMP CVTSReader::NonDelegatingQueryInterface(REFIID riid, void** ppv)
 		__super::NonDelegatingQueryInterface(riid, ppv);
 }
 
-STDMETHODIMP CVTSReader::QueryFilterInfo(FILTER_INFO* pInfo)
-{
+[[nodiscard]] STDMETHODIMP CVTSReader::QueryFilterInfo(FILTER_INFO* const pInfo){
 	CheckPointer(pInfo, E_POINTER);
 	ValidateReadWritePtr(pInfo, sizeof(FILTER_INFO));
 
-	wcscpy_s(pInfo->achName, VTSReaderName);
+	::wcscpy_s(pInfo->achName, VTSReaderName);
 	pInfo->pGraph = m_pGraph;
 	if (m_pGraph) {
 		m_pGraph->AddRef();
@@ -145,14 +146,13 @@ STDMETHODIMP CVTSReader::QueryFilterInfo(FILTER_INFO* pInfo)
 
 // IFileSourceFilter
 
-STDMETHODIMP CVTSReader::Load(LPCOLESTR pszFileName, const AM_MEDIA_TYPE* pmt)
-{
+[[nodiscard]] STDMETHODIMP CVTSReader::Load(const LPCOLESTR pszFileName, [[maybe_unused]] const AM_MEDIA_TYPE* const pmt) {
 	if (!m_stream.Load(pszFileName, m_bEnableTitleSelection)) {
 		return E_FAIL;
 	}
 
 	ChapRemoveAll();
-	for (size_t i = 0; i < m_stream.GetChaptersCount(); i++) {
+	for (std::size_t i{ 0U }; i < m_stream.GetChaptersCount(); ++i) {
 		CStringW chap;
 		chap.Format(ResStr(IDS_AG_CHAPTER), i + 1);
 		ChapAppend(m_stream.GetChapterTime(i), chap);
@@ -168,40 +168,37 @@ STDMETHODIMP CVTSReader::Load(LPCOLESTR pszFileName, const AM_MEDIA_TYPE* pmt)
 	return S_OK;
 }
 
-STDMETHODIMP CVTSReader::GetCurFile(LPOLESTR* ppszFileName, AM_MEDIA_TYPE* pmt)
-{
+[[nodiscard]] STDMETHODIMP CVTSReader::GetCurFile(LPOLESTR* const ppszFileName, [[maybe_unused]] AM_MEDIA_TYPE* const pmt){
 	CheckPointer(ppszFileName, E_POINTER);
 
-	size_t nCount = m_fn.GetLength() + 1;
-	*ppszFileName = (LPOLESTR)CoTaskMemAlloc(nCount * sizeof(WCHAR));
+	const std::size_t nCount{ static_cast<std::size_t>(m_fn.GetLength() + 1) };
+	*ppszFileName = reinterpret_cast<LPOLESTR>(const_cast<void*>(static_cast<const void*>(::CoTaskMemAlloc(nCount * sizeof(WCHAR)))));
 	CheckPointer(*ppszFileName, E_OUTOFMEMORY);
 
-	wcscpy_s(*ppszFileName, nCount, m_fn);
+	::wcscpy_s(*ppszFileName, nCount, m_fn);
 	return S_OK;
 }
 
 // ITrackInfo
 
-STDMETHODIMP_(BSTR) CVTSReader::GetTrackName(UINT aTrackIdx)
+STDMETHODIMP_(BSTR) CVTSReader::GetTrackName(const UINT aTrackIdx)
 {
 	return m_stream.GetTrackName(aTrackIdx); // return stream's language
 }
 
 // ISpecifyPropertyPages2
 
-STDMETHODIMP CVTSReader::GetPages(CAUUID* pPages)
-{
+[[nodiscard]] STDMETHODIMP CVTSReader::GetPages(CAUUID* const pPages){
 	CheckPointer(pPages, E_POINTER);
 
 	pPages->cElems = 1;
-	pPages->pElems = (GUID*)CoTaskMemAlloc(sizeof(GUID) * pPages->cElems);
+	pPages->pElems = reinterpret_cast<GUID*>(const_cast<void*>(static_cast<const void*>(::CoTaskMemAlloc(sizeof(GUID) * pPages->cElems))));
 	pPages->pElems[0] = __uuidof(CVTSReaderSettingsWnd);
 
 	return S_OK;
 }
 
-STDMETHODIMP CVTSReader::CreatePage(const GUID& guid, IPropertyPage** ppPage)
-{
+[[nodiscard]] STDMETHODIMP CVTSReader::CreatePage(const GUID& guid, IPropertyPage** const ppPage){
 	CheckPointer(ppPage, E_POINTER);
 
 	if (*ppPage != nullptr) {
@@ -219,8 +216,7 @@ STDMETHODIMP CVTSReader::CreatePage(const GUID& guid, IPropertyPage** ppPage)
 
 // IVTSReader
 
-STDMETHODIMP CVTSReader::Apply()
-{
+[[nodiscard]] STDMETHODIMP CVTSReader::Apply() {
 #ifdef REGISTER_FILTER
 	CRegKey key;
 	if (ERROR_SUCCESS == key.Create(HKEY_CURRENT_USER, OPT_REGKEY_VTSReader)) {
@@ -233,8 +229,7 @@ STDMETHODIMP CVTSReader::Apply()
 	return S_OK;
 }
 
-STDMETHODIMP CVTSReader::SetEnableTitleSelection(BOOL nValue)
-{
+[[nodiscard]] STDMETHODIMP CVTSReader::SetEnableTitleSelection(const BOOL nValue) {
 	CAutoLock cAutoLock(&m_csProps);
 	m_bEnableTitleSelection = !!nValue;
 	return S_OK;
@@ -259,7 +254,7 @@ STDMETHODIMP_(fraction_t) CVTSReader::GetAspectRatio()
 
 // CVTSStream
 
-CVTSStream::CVTSStream() : m_off(0)
+CVTSStream::CVTSStream() : m_off{0}
 {
 	m_ifo.reset(DNew CIfoFile());
 	m_vob.reset(DNew CVobFile());
@@ -269,36 +264,33 @@ CVTSStream::~CVTSStream()
 {
 }
 
-bool CVTSStream::Load(const WCHAR* fnw, bool bEnableTitleSelection)
-{
+[[nodiscard]] bool CVTSStream::Load(const WCHAR* const fnw, [[maybe_unused]] const bool bEnableTitleSelection){
 	// TODO bEnableTitleSelection
 	return (m_ifo && m_vob && m_ifo->OpenIFO(fnw, 0) && m_ifo->OpenVOB(m_vob.get()));
 }
 
-HRESULT CVTSStream::SetPointer(LONGLONG llPos)
-{
-	m_off = (int)(llPos & 2047);
-	int lba = (int)(llPos / 2048);
+[[nodiscard]] HRESULT CVTSStream::SetPointer(const LONGLONG llPos) {
+	m_off = static_cast<int>((llPos & 2047));
+	const int lba{ static_cast<int>((llPos / 2048)) };
 
 	return lba == m_vob->Seek(lba) ? S_OK : S_FALSE;
 }
 
-HRESULT CVTSStream::Read(PBYTE pbBuffer, DWORD dwBytesToRead, BOOL bAlign, LPDWORD pdwBytesRead)
-{
+[[nodiscard]] HRESULT CVTSStream::Read(const PBYTE pbBuffer, const DWORD dwBytesToRead, [[maybe_unused]] const BOOL bAlign, LPDWORD const pdwBytesRead) {
 	CAutoLock lck(&m_csLock);
 
-	DWORD len = dwBytesToRead;
-	BYTE* ptr = pbBuffer;
+	DWORD len{ static_cast<DWORD>(dwBytesToRead) };
+	BYTE* ptr{ pbBuffer };
 
 	while (len > 0) {
-		BYTE buff[2048];
-		if (!m_vob->Read(buff)) {
+		std::array<BYTE, 2048U> buff{};
+		if (!m_vob->Read(buff.data())) {
 			break;
 		}
 
-		int size = std::min(2048 - m_off, (int)std::min(len, 2048uL));
+		const int size{ static_cast<int>(std::min(2048 - m_off, static_cast<int>(std::min(len, 2048uL)))) };
 
-		memcpy(ptr, &buff[m_off], size);
+		std::memcpy(ptr, &buff[m_off], size);
 
 		m_off = (m_off + size) & 2047;
 
@@ -317,51 +309,42 @@ HRESULT CVTSStream::Read(PBYTE pbBuffer, DWORD dwBytesToRead, BOOL bAlign, LPDWO
 	return S_OK;
 }
 
-LONGLONG CVTSStream::Size(LONGLONG* pSizeAvailable)
-{
-	LONGLONG len = 2048i64 * m_vob->GetLength();
+[[nodiscard]] LONGLONG CVTSStream::Size(LONGLONG* const pSizeAvailable) {
+	const LONGLONG len{ static_cast<LONGLONG>(2048i64 * m_vob->GetLength()) };
 	if (pSizeAvailable) {
 		*pSizeAvailable = len;
 	}
 	return(len);
 }
 
-DWORD CVTSStream::Alignment()
-{
+[[nodiscard]] DWORD CVTSStream::Alignment() {
 	return 1;
 }
 
-void CVTSStream::Lock()
-{
+void CVTSStream::Lock() {
 	m_csLock.Lock();
 }
 
-void CVTSStream::Unlock()
-{
+void CVTSStream::Unlock() {
 	m_csLock.Unlock();
 }
 
-BSTR CVTSStream::GetTrackName(UINT aTrackIdx)
-{
+[[nodiscard]] BSTR CVTSStream::GetTrackName(const UINT aTrackIdx) const {
 	return m_ifo->GetTrackName(aTrackIdx);
 }
 
-UINT CVTSStream::GetChaptersCount()
-{
+[[nodiscard]] UINT CVTSStream::GetChaptersCount() const {
 	return m_ifo->GetChaptersCount();
 }
 
-REFERENCE_TIME CVTSStream::GetChapterTime(UINT ChapterNumber)
-{
+[[nodiscard]] REFERENCE_TIME CVTSStream::GetChapterTime(const UINT ChapterNumber) const {
 	return m_ifo->GetChapterTime(ChapterNumber);
 }
 
-REFERENCE_TIME CVTSStream::GetDuration()
-{
+[[nodiscard]] REFERENCE_TIME CVTSStream::GetDuration() const {
 	return m_ifo->GetDuration();
 }
 
-fraction_t CVTSStream::GetAspectRatio()
-{
+[[nodiscard]] fraction_t CVTSStream::GetAspectRatio() const {
 	return m_ifo->GetAspectRatio();
 }

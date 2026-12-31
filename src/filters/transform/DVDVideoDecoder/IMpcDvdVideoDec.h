@@ -31,26 +31,26 @@ enum ditype : int {
 interface __declspec(uuid("0ABEAA65-0317-47B9-AE1D-D9EA905AFD25"))
 IMpcDvdVideoDec :
 public IUnknown {
-	STDMETHOD(SetDeinterlaceMethod(ditype di)) PURE;
+	STDMETHOD(SetDeinterlaceMethod(const ditype di)) PURE;
 	STDMETHOD_(ditype, GetDeinterlaceMethod()) PURE;
 	// Brightness: -255.0 to 255.0, default 0.0
 	// Contrast: 0.0 to 10.0, default 1.0
 	// Hue: -180.0 to +180.0, default 0.0
 	// Saturation: 0.0 to 10.0, default 1.0
 
-	STDMETHOD(SetBrightness(int brightness)) PURE;
-	STDMETHOD(SetContrast(int contrast)) PURE;
-	STDMETHOD(SetHue(int hue)) PURE;
-	STDMETHOD(SetSaturation(int saturation)) PURE;
+	STDMETHOD(SetBrightness(const int brightness)) PURE;
+	STDMETHOD(SetContrast(const int contrast)) PURE;
+	STDMETHOD(SetHue(const int hue)) PURE;
+	STDMETHOD(SetSaturation(const int saturation)) PURE;
 	STDMETHOD_(int, GetBrightness()) PURE;
 	STDMETHOD_(int, GetContrast()) PURE;
 	STDMETHOD_(int, GetHue()) PURE;
 	STDMETHOD_(int, GetSaturation()) PURE;
 
-	STDMETHOD(EnableForcedSubtitles(bool fEnable)) PURE;
+	STDMETHOD(EnableForcedSubtitles(const bool fEnable)) PURE;
 	STDMETHOD_(bool, IsForcedSubtitlesEnabled()) PURE;
 
-	STDMETHOD(EnableInterlaced(bool fEnable)) PURE;
+	STDMETHOD(EnableInterlaced(const bool fEnable)) PURE;
 	STDMETHOD_(bool, IsInterlacedEnabled()) PURE;
 
 	STDMETHOD(Apply()) PURE;

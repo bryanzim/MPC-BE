@@ -20,6 +20,7 @@
  */
 
 #include "stdafx.h"
+#include <array>
 #include "MainFrm.h"
 #include "PPageSubRend.h"
 
@@ -28,7 +29,7 @@
 
 IMPLEMENT_DYNAMIC(CPPageSubRend, CPPageBase)
 CPPageSubRend::CPPageSubRend()
-	: CPPageBase(CPPageSubRend::IDD, CPPageSubRend::IDD)
+	: CPPageBase{CPPageSubRend::IDD, CPPageSubRend::IDD}
 {
 }
 
@@ -36,8 +37,7 @@ CPPageSubRend::~CPPageSubRend()
 {
 }
 
-void CPPageSubRend::DoDataExchange(CDataExchange* pDX)
-{
+void CPPageSubRend::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 
 	DDX_Check(pDX, IDC_CHECK3, m_fOverridePlacement);
@@ -73,8 +73,9 @@ END_MESSAGE_MAP()
 static struct MAX_TEX_RES {
 	const int width;
 	const LPCWSTR name;
-}
-s_maxTexRes[] = {
+};
+
+static std::array<MAX_TEX_RES, 9U> s_maxTexRes{{
 	{   0, L"Desktop" },
 	{2560, L"2560x1440"},
 	{1920, L"1920x1080"},
@@ -84,11 +85,10 @@ s_maxTexRes[] = {
 	{ 800, L"800x600"  },
 	{ 640, L"640x480"  },
 	{ 512, L"512x384"  },
-};
+}};
 
-int TexWidth2Index(int w)
-{
-	for (int i = 0; i < (int)std::size(s_maxTexRes); i++) {
+[[nodiscard]] int TexWidth2Index(const int w) {
+	for (int i{ 0 }; i < static_cast<int>(std::size(s_maxTexRes)); ++i) {
 		if (s_maxTexRes[i].width == w) {
 			return i;
 		}
@@ -97,8 +97,7 @@ int TexWidth2Index(int w)
 	return 4; // default 1280x720
 }
 
-int TexIndex2Width(unsigned i)
-{
+[[nodiscard]] int TexIndex2Width(const unsigned i) {
 	if (i < std::size(s_maxTexRes)) {
 		return s_maxTexRes[i].width;
 	}
@@ -106,13 +105,12 @@ int TexIndex2Width(unsigned i)
 	return 1280; // default 1280x720
 }
 
-BOOL CPPageSubRend::OnInitDialog()
-{
+[[nodiscard]] BOOL CPPageSubRend::OnInitDialog() {
 	__super::OnInitDialog();
 
 	SetCursor(m_hWnd, IDC_COMBO1, IDC_HAND);
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	m_fOverridePlacement = s.fOverridePlacement;
 	m_edtHorPos = s.nHorPos;
@@ -123,7 +121,7 @@ BOOL CPPageSubRend::OnInitDialog()
 	m_nVerPosCtrl.SetRange(-10, 110);
 	m_nSPCSize = s.m_VRSettings.SubpicSets.nCount;
 	m_nSPCSizeCtrl.SetRange(RS_SPCSIZE_MIN, RS_SPCSIZE_MAX);
-	for (unsigned i = 0; i < std::size(s_maxTexRes); i++) {
+	for (unsigned i{ 0U }; i < std::size(s_maxTexRes); ++i) {
 		m_spmaxres.AddString(s_maxTexRes[i].name);
 	}
 	m_spmaxres.SetCurSel(TexWidth2Index(s.m_VRSettings.SubpicSets.iMaxTexWidth));
@@ -140,20 +138,19 @@ BOOL CPPageSubRend::OnInitDialog()
 	return TRUE;
 }
 
-BOOL CPPageSubRend::OnApply()
-{
+[[nodiscard]] BOOL CPPageSubRend::OnApply() {
 	UpdateData();
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
-	if (s.fOverridePlacement != !!m_fOverridePlacement
-			|| s.nHorPos != m_edtHorPos
-			|| s.nVerPos != m_edtVerPos
-			|| s.m_VRSettings.SubpicSets.nCount != m_nSPCSize
-			|| s.nSubDelayInterval != m_nSubDelayInterval
-			|| s.m_VRSettings.SubpicSets.iMaxTexWidth != TexIndex2Width(m_spmaxres.GetCurSel())
-			|| s.m_VRSettings.SubpicSets.bAllowDrop != !!m_bbSPAllowDropSubPic
-			|| s.m_VRSettings.SubpicSets.bAnimationWhenBuffering != !!m_bSPCAllowAnimationWhenBuffering) {
+	if ((s.fOverridePlacement != !!m_fOverridePlacement)
+			|| (s.nHorPos != m_edtHorPos)
+			|| (s.nVerPos != m_edtVerPos)
+			|| (s.m_VRSettings.SubpicSets.nCount != m_nSPCSize)
+			|| (s.nSubDelayInterval != m_nSubDelayInterval)
+			|| (s.m_VRSettings.SubpicSets.iMaxTexWidth != TexIndex2Width(m_spmaxres.GetCurSel()))
+			|| (s.m_VRSettings.SubpicSets.bAllowDrop != !!m_bbSPAllowDropSubPic)
+			|| (s.m_VRSettings.SubpicSets.bAnimationWhenBuffering != !!m_bSPCAllowAnimationWhenBuffering)) {
 		s.fOverridePlacement = !!m_fOverridePlacement;
 		s.nHorPos = m_edtHorPos;
 		s.nVerPos = m_edtVerPos;
@@ -171,22 +168,19 @@ BOOL CPPageSubRend::OnApply()
 	return __super::OnApply();
 }
 
-void CPPageSubRend::OnUpdatePosOverride(CCmdUI* pCmdUI)
-{
+void CPPageSubRend::OnUpdatePosOverride(CCmdUI* const pCmdUI) {
 	UpdateData();
 
 	pCmdUI->Enable(m_fOverridePlacement);
 }
 
-void CPPageSubRend::OnUpdateAllowDropSubPic(CCmdUI* pCmdUI)
-{
+void CPPageSubRend::OnUpdateAllowDropSubPic(CCmdUI* const pCmdUI) {
 	UpdateData();
 
 	pCmdUI->Enable(m_nSPCSize);
 }
 
-void CPPageSubRend::OnSubDelayInterval()
-{
+void CPPageSubRend::OnSubDelayInterval() {
 	// If incorrect number, revert modifications
 
 	if (!UpdateData()) {

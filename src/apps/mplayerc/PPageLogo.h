@@ -29,28 +29,28 @@ class CPPageLogo : public CPPageBase
 
 private:
 	std::vector<UINT> m_logoids;
-	int m_logoidpos = 0;
-	int m_intext    = 0;
+	int m_logoidpos{ 0 };
+	int m_intext{ 0 };
 	CString m_logofn;
 	CStatic m_logopreview;
 	CString m_author;
 
 public:
-	CPPageLogo();
+	explicit CPPageLogo();
 	virtual ~CPPageLogo();
 
 	enum { IDD = IDD_PPAGELOGO };
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL OnInitDialog();
-	virtual BOOL OnApply();
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL OnInitDialog();
+	[[nodiscard]] virtual BOOL OnApply();
 	void GetDataFromRes();
 
 	DECLARE_MESSAGE_MAP()
 public:
 	afx_msg void OnBnClickedRadio1();
 	afx_msg void OnBnClickedRadio2();
-	afx_msg void OnDeltaposSpin1(NMHDR *pNMHDR, LRESULT *pResult);
+	afx_msg void OnDeltaposSpin1(NMHDR * const pNMHDR, LRESULT * const pResult);
 	afx_msg void OnBnClickedButton2();
 };

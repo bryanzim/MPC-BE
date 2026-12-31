@@ -20,6 +20,12 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cmath>
+#include <cstdint>
+
 #include <ks.h>
 #include <ksmedia.h>
 #include "libmpeg2.h"
@@ -66,8 +72,8 @@ const AMOVIESETUP_MEDIATYPE sudPinTypesOut[] = {
 };
 
 const AMOVIESETUP_PIN sudpPins[] = {
-	{(LPWSTR)L"Input", FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn), sudPinTypesIn},
-	{(LPWSTR)L"Output", FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesOut), sudPinTypesOut}
+	{const_cast<LPWSTR>(L"Input"), FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn), sudPinTypesIn},
+	{const_cast<LPWSTR>(L"Output"), FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesOut), sudPinTypesOut}
 };
 
 const AMOVIESETUP_FILTER sudFilter[] = {
@@ -79,15 +85,13 @@ CFactoryTemplate g_Templates[] = {
 	{L"CMpeg2DecPropertyPage", &__uuidof(CMpeg2DecSettingsWnd), CreateInstance<CInternalPropertyPageTempl<CMpeg2DecSettingsWnd> >},
 };
 
-int g_cTemplates = std::size(g_Templates);
+int g_cTemplates{ static_cast<int>(std::size(g_Templates)) };
 
-STDAPI DllRegisterServer()
-{
+STDAPI DllRegisterServer() {
 	return AMovieDllRegisterServer2(TRUE);
 }
 
-STDAPI DllUnregisterServer()
-{
+STDAPI DllUnregisterServer() {
 	return AMovieDllRegisterServer2(FALSE);
 }
 
@@ -116,21 +120,21 @@ LONG (__stdcall * Real_ChangeDisplaySettingsExW)(LPCWSTR a0,
 BOOL WINAPI Mine_IsDebuggerPresent()
 {
 #ifdef _DEBUG
-	static int count = 0;
+	static int count{ 0 };
 	DLogIf((count++) == 0, L"Someone calls IsDebuggerPresent!");
 #endif
 	return FALSE;
 }
 
-LONG WINAPI Mine_ChangeDisplaySettingsEx(LONG ret, DWORD dwFlags, LPVOID lParam)
+LONG WINAPI Mine_ChangeDisplaySettingsEx(const LONG ret, const DWORD dwFlags, const LPVOID lParam)
 {
 	if (dwFlags & CDS_VIDEOPARAMETERS) {
-		VIDEOPARAMETERS* vp = (VIDEOPARAMETERS*)lParam;
+		VIDEOPARAMETERS* const vp{ reinterpret_cast<VIDEOPARAMETERS*>(lParam) };
 
-		if (vp->Guid == GUIDFromCString(L"{02C62061-1097-11d1-920F-00A024DF156E}")
+		if ((vp->Guid == GUIDFromCString(L"{02C62061-1097-11d1-920F-00A024DF156E}"))
 				&& (vp->dwFlags & VP_FLAGS_COPYPROTECT)) {
 			if (vp->dwCommand == VP_COMMAND_GET) {
-				if ((vp->dwTVStandard & VP_TV_STANDARD_WIN_VGA) && vp->dwTVStandard != VP_TV_STANDARD_WIN_VGA) {
+				if ((vp->dwTVStandard & VP_TV_STANDARD_WIN_VGA) && (vp->dwTVStandard != VP_TV_STANDARD_WIN_VGA)) {
 					DLog(L"Ooops, tv-out enabled? macrovision checks suck...");
 					vp->dwTVStandard = VP_TV_STANDARD_WIN_VGA;
 				}
@@ -143,11 +147,11 @@ LONG WINAPI Mine_ChangeDisplaySettingsEx(LONG ret, DWORD dwFlags, LPVOID lParam)
 
 	return ret;
 }
-LONG WINAPI Mine_ChangeDisplaySettingsExA(LPCSTR lpszDeviceName, LPDEVMODEA lpDevMode, HWND hwnd, DWORD dwFlags, LPVOID lParam)
+LONG WINAPI Mine_ChangeDisplaySettingsExA(const LPCSTR lpszDeviceName, const LPDEVMODEA lpDevMode, const HWND hwnd, const DWORD dwFlags, const LPVOID lParam)
 {
 	return Mine_ChangeDisplaySettingsEx(Real_ChangeDisplaySettingsExA(lpszDeviceName, lpDevMode, hwnd, dwFlags, lParam), dwFlags, lParam);
 }
-LONG WINAPI Mine_ChangeDisplaySettingsExW(LPCWSTR lpszDeviceName, LPDEVMODEW lpDevMode, HWND hwnd, DWORD dwFlags, LPVOID lParam)
+LONG WINAPI Mine_ChangeDisplaySettingsExW(const LPCWSTR lpszDeviceName, const LPDEVMODEW lpDevMode, const HWND hwnd, const DWORD dwFlags, const LPVOID lParam)
 {
 	return Mine_ChangeDisplaySettingsEx(Real_ChangeDisplaySettingsExW(lpszDeviceName, lpDevMode, hwnd, dwFlags, lParam), dwFlags, lParam);
 }
@@ -159,7 +163,7 @@ LONG WINAPI Mine_ChangeDisplaySettingsExW(LPCWSTR lpszDeviceName, LPDEVMODEW lpD
 class CMpeg2DecFilterApp : public CFilterApp
 {
 public:
-	BOOL InitInstance() {
+	[[nodiscard]] BOOL InitInstance() {
 		long lError;
 
 		if (!__super::InitInstance()) {
@@ -168,11 +172,11 @@ public:
 
 		DetourRestoreAfterWith();
 		DetourTransactionBegin();
-		DetourUpdateThread(GetCurrentThread());
+		DetourUpdateThread(::GetCurrentThread());
 
-		DetourAttach(&(PVOID&)Real_IsDebuggerPresent, (PVOID)Mine_IsDebuggerPresent);
-		DetourAttach(&(PVOID&)Real_ChangeDisplaySettingsExA, (PVOID)Mine_ChangeDisplaySettingsExA);
-		DetourAttach(&(PVOID&)Real_ChangeDisplaySettingsExW, (PVOID)Mine_ChangeDisplaySettingsExW);
+		DetourAttach(&const_cast<PVOID&>(reinterpret_cast<const PVOID&>(Real_IsDebuggerPresent)), reinterpret_cast<PVOID>(const_cast<void*>(static_cast<const void*>(Mine_IsDebuggerPresent))));
+		DetourAttach(&const_cast<PVOID&>(reinterpret_cast<const PVOID&>(Real_ChangeDisplaySettingsExA)), reinterpret_cast<PVOID>(const_cast<void*>(static_cast<const void*>(Mine_ChangeDisplaySettingsExA))));
+		DetourAttach(&const_cast<PVOID&>(reinterpret_cast<const PVOID&>(Real_ChangeDisplaySettingsExW)), reinterpret_cast<PVOID>(const_cast<void*>(static_cast<const void*>(Mine_ChangeDisplaySettingsExW))));
 
 		lError = DetourTransactionCommit();
 		ASSERT(lError == NOERROR);
@@ -189,30 +193,28 @@ CMpeg2DecFilterApp theApp;
 
 #endif
 
-static void CalcBrCont(BYTE* YTbl, int bright, int cont)
-{
-	int Cont = cont * 512 / 100;
-	int Bright = bright;
+static void CalcBrCont(BYTE* const YTbl, const int bright, const int cont) {
+	const int Cont{ static_cast<int>(cont * 512 / 100) };
+	const int Bright{ static_cast<int>(bright) };
 
-	for (int i = 0; i < 256; i++) {
-		int y = ((Cont * (i - 16)) >> 9) + Bright + 16;
+	for (int i{ 0 }; i < 256; ++i) {
+		const int y{ static_cast<int>(((Cont * (i - 16)) >> 9) + Bright + 16) };
 		YTbl[i] = std::clamp(y, 0, 255);
 		//YTbl[i] = std::clamp(y, 16, 235);
 	}
 }
 
-static void CalcHueSat(BYTE* UTbl, BYTE* VTbl, int hue, float sat)
-{
-	int Sat = sat * 512 / 100;
-	double Hue = hue * 3.1415926 / 180.0;
-	int Sin = (int)(sin(Hue) * 4096);
-	int Cos = (int)(cos(Hue) * 4096);
+static void CalcHueSat(BYTE* const UTbl, BYTE* const VTbl, const int hue, const float sat) {
+	const int Sat{ static_cast<int>(sat * 512 / 100) };
+	const double Hue{ static_cast<double>(hue * 3.1415926 / 180.0) };
+	const int Sin{ static_cast<int>((std::sin(Hue) * 4096)) };
+	const int Cos{ static_cast<int>((std::cos(Hue) * 4096)) };
 
-	for (int y = 0; y < 256; y++) {
-		for (int x = 0; x < 256; x++) {
-			int u = x - 128;
-			int v = y - 128;
-			int ux = (u * Cos + v * Sin) >> 12;
+	for (int y{ 0 }; y < 256; ++y) {
+		for (int x{ 0 }; x < 256; ++x) {
+			int u{ static_cast<int>(x - 128) };
+			int v{ static_cast<int>(y - 128) };
+			const int ux{ static_cast<int>((u * Cos + v * Sin) >> 12) };
 			v = (v * Cos - u * Sin) >> 12;
 			u = ((ux * Sat) >> 9) + 128;
 			v = ((v * Sat) >> 9) + 128;
@@ -227,9 +229,9 @@ static void CalcHueSat(BYTE* UTbl, BYTE* VTbl, int hue, float sat)
 class CMpeg2DecControlThread : public CAMThread
 {
 public:
-	CMpeg2DecControlThread(CMpeg2DecFilter *pMpeg2DecFilter)
-		: CAMThread()
-		, m_pMpeg2DecFilter(pMpeg2DecFilter)
+	explicit CMpeg2DecControlThread(CMpeg2DecFilter * const pMpeg2DecFilter)
+		: CAMThread{}
+		, m_pMpeg2DecFilter{pMpeg2DecFilter}
 	{
 		Create();
 	}
@@ -240,17 +242,17 @@ public:
 	}
 
 protected:
-	DWORD ThreadProc() {
-		SetThreadName((DWORD)-1, "CMpeg2DecFilter Control Thread");
+	[[nodiscard]] DWORD ThreadProc() {
+		SetThreadName(static_cast<DWORD>(-1), "CMpeg2DecFilter Control Thread");
 		while (TRUE) {
-			DWORD cmd = GetRequest();
+			const DWORD cmd{ static_cast<DWORD>(GetRequest()) };
 			switch (cmd) {
 			case CMpeg2DecFilter::CNTRL_EXIT:
 				Reply(S_OK);
 				return 0;
 			case CMpeg2DecFilter::CNTRL_REDRAW:
 				Reply(S_OK);
-				if (m_pMpeg2DecFilter->IsGraphRunning() && m_pMpeg2DecFilter->IsNeedDeliverToRenderer()) {
+				if ((m_pMpeg2DecFilter->IsGraphRunning()) && (m_pMpeg2DecFilter->IsNeedDeliverToRenderer())) {
 					m_pMpeg2DecFilter->DeliverToRenderer();
 					if (m_pMpeg2DecFilter->IsInterlaced()) {
 						m_pMpeg2DecFilter->DeliverToRenderer(); // TODO ???
@@ -271,8 +273,8 @@ private:
 // CMpeg2DecFilter
 //
 
-CMpeg2DecFilter::CMpeg2DecFilter(LPUNKNOWN lpunk, HRESULT* phr)
-	: CBaseVideoFilter(L"CMpeg2DecFilter", lpunk, phr, __uuidof(this), 1)
+CMpeg2DecFilter::CMpeg2DecFilter(const LPUNKNOWN lpunk, HRESULT* const phr)
+	: CBaseVideoFilter{L"CMpeg2DecFilter", lpunk, phr, __uuidof(this), 1}
 {
 	if (FAILED(*phr)) {
 		return;
@@ -323,19 +325,19 @@ CMpeg2DecFilter::CMpeg2DecFilter(LPUNKNOWN lpunk, HRESULT* phr)
 	if (ERROR_SUCCESS == key.Open(HKEY_CURRENT_USER, OPT_REGKEY_MPEGDec, KEY_READ)) {
 		DWORD dw;
 		if (ERROR_SUCCESS == key.QueryDWORDValue(OPT_DeintMethod, dw)) {
-			m_ditype = discard((ditype)dw, DIAuto, DIAuto, DIBob);
+			m_ditype = discard(static_cast<ditype>(dw), DIAuto, DIAuto, DIBob);
 		}
 		if (ERROR_SUCCESS == key.QueryDWORDValue(OPT_Brightness, dw)) {
-			m_bright = discard((int)dw, 0, -128, 128);
+			m_bright = discard(static_cast<int>(dw), 0, -128, 128);
 		}
 		if (ERROR_SUCCESS == key.QueryDWORDValue(OPT_Contrast, dw)) {
-			m_cont = discard((int)dw, 100, 0, 200);
+			m_cont = discard(static_cast<int>(dw), 100, 0, 200);
 		}
 		if (ERROR_SUCCESS == key.QueryDWORDValue(OPT_Hue, dw)) {
-			m_hue = discard((int)dw, 0, -180, 180);
+			m_hue = discard(static_cast<int>(dw), 0, -180, 180);
 		}
 		if (ERROR_SUCCESS == key.QueryDWORDValue(OPT_Saturation, dw)) {
-			m_sat = discard((int)dw, 0, 0, 200);
+			m_sat = discard(static_cast<int>(dw), 0, 0, 200);
 		}
 		if (ERROR_SUCCESS == key.QueryDWORDValue(OPT_ForcedSubs, dw)) {
 			m_fForcedSubs = !!dw;
@@ -345,8 +347,8 @@ CMpeg2DecFilter::CMpeg2DecFilter(LPUNKNOWN lpunk, HRESULT* phr)
 		}
 	}
 #else
-	CProfile& profile = AfxGetProfile();
-	profile.ReadInt(OPT_SECTION_MPEGDec, OPT_DeintMethod, *(int*)&m_ditype, DIAuto, DIBob);
+	CProfile& profile{ AfxGetProfile() };
+	profile.ReadInt(OPT_SECTION_MPEGDec, OPT_DeintMethod, *reinterpret_cast<int*>(const_cast<void*>(static_cast<const void*>(&m_ditype))), DIAuto, DIBob);
 	profile.ReadInt(OPT_SECTION_MPEGDec, OPT_Brightness, m_bright, -128, 128);
 	profile.ReadInt(OPT_SECTION_MPEGDec, OPT_Contrast, m_cont, 0, 200);
 	profile.ReadInt(OPT_SECTION_MPEGDec, OPT_Hue, m_hue, -180, 180);
@@ -355,8 +357,8 @@ CMpeg2DecFilter::CMpeg2DecFilter(LPUNKNOWN lpunk, HRESULT* phr)
 	profile.ReadBool(OPT_SECTION_MPEGDec, OPT_Interlaced, m_fInterlaced);
 #endif
 
-	CalcBrCont(m_YTbl, m_bright, m_cont);
-	CalcHueSat(m_UTbl, m_VTbl, m_hue, m_sat);
+	CalcBrCont(m_YTbl.data(), m_bright, m_cont);
+	CalcHueSat(m_UTbl.data(), m_VTbl.data(), m_hue, m_sat);
 }
 
 CMpeg2DecFilter::~CMpeg2DecFilter()
@@ -366,8 +368,7 @@ CMpeg2DecFilter::~CMpeg2DecFilter()
 	SAFE_DELETE(m_pClosedCaptionOutput);
 }
 
-STDMETHODIMP CMpeg2DecFilter::Apply()
-{
+[[nodiscard]] STDMETHODIMP CMpeg2DecFilter::Apply() {
 #ifdef REGISTER_FILTER
 	CRegKey key;
 	if (ERROR_SUCCESS == key.Create(HKEY_CURRENT_USER, OPT_REGKEY_MPEGDec)) {
@@ -380,7 +381,7 @@ STDMETHODIMP CMpeg2DecFilter::Apply()
 		key.SetDWORDValue(OPT_Interlaced, m_fInterlaced);
 	}
 #else
-	CProfile& profile = AfxGetProfile();
+	CProfile& profile{ AfxGetProfile() };
 	profile.WriteInt(OPT_SECTION_MPEGDec, OPT_DeintMethod, m_ditype);
 	profile.WriteInt(OPT_SECTION_MPEGDec, OPT_Brightness, m_bright);
 	profile.WriteInt(OPT_SECTION_MPEGDec, OPT_Contrast, m_cont);
@@ -393,16 +394,14 @@ STDMETHODIMP CMpeg2DecFilter::Apply()
 	return S_OK;
 }
 
-void CMpeg2DecFilter::GetOutputSize(int& w, int& h, int& arx, int& ary)
-{
-	if (m_dec && m_dec->m_info.m_sequence) {
+void CMpeg2DecFilter::GetOutputSize(int& w, int& h, [[maybe_unused]] int& arx, [[maybe_unused]] int& ary) const {
+	if (m_dec && (m_dec->m_info.m_sequence)) {
 		w = m_dec->m_info.m_sequence->picture_width;
 		h = m_dec->m_info.m_sequence->picture_height;
 	}
 }
 
-STDMETHODIMP CMpeg2DecFilter::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CMpeg2DecFilter::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	return
 		QI(IMpcDvdVideoDec)
 		QI(ISpecifyPropertyPages)
@@ -410,13 +409,11 @@ STDMETHODIMP CMpeg2DecFilter::NonDelegatingQueryInterface(REFIID riid, void** pp
 		__super::NonDelegatingQueryInterface(riid, ppv);
 }
 
-int CMpeg2DecFilter::GetPinCount()
-{
+[[nodiscard]] int CMpeg2DecFilter::GetPinCount() {
 	return 4;
 }
 
-CBasePin* CMpeg2DecFilter::GetPin(int n)
-{
+[[nodiscard]] CBasePin* CMpeg2DecFilter::GetPin(const int n) {
 	switch (n) {
 		case 0:
 			return m_pInput;
@@ -430,68 +427,62 @@ CBasePin* CMpeg2DecFilter::GetPin(int n)
 	return nullptr;
 }
 
-HRESULT CMpeg2DecFilter::EndOfStream()
-{
+[[nodiscard]] HRESULT CMpeg2DecFilter::EndOfStream() {
 	CAutoLock cAutoLock(&m_csReceive);
 	m_pClosedCaptionOutput->EndOfStream();
 	return __super::EndOfStream();
 }
 
-HRESULT CMpeg2DecFilter::BeginFlush()
-{
+[[nodiscard]] HRESULT CMpeg2DecFilter::BeginFlush() {
 	m_pClosedCaptionOutput->DeliverBeginFlush();
 	return __super::BeginFlush();
 }
 
-HRESULT CMpeg2DecFilter::EndFlush()
-{
+[[nodiscard]] HRESULT CMpeg2DecFilter::EndFlush() {
 	m_pClosedCaptionOutput->DeliverEndFlush();
 	return __super::EndFlush();
 }
 
-HRESULT CMpeg2DecFilter::NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate)
-{
+[[nodiscard]] HRESULT CMpeg2DecFilter::NewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate) {
 	CAutoLock cAutoLock(&m_csReceive);
 	m_pClosedCaptionOutput->DeliverNewSegment(tStart, tStop, dRate);
 	m_fDropFrames = false;
 	return __super::NewSegment(tStart, tStop, dRate);
 }
 
-static VFormatDesc DefaultFormats[] = {
+static std::array<VFormatDesc, 3U> DefaultFormats{
 	VFormat_NV12,
 	VFormat_YV12,
 	VFormat_YUY2,
 };
 
-void CMpeg2DecFilter::GetOutputFormats(int& nNumber, VFormatDesc** ppFormats)
-{
+void CMpeg2DecFilter::GetOutputFormats(int& nNumber, VFormatDesc** const ppFormats) {
 	nNumber    = std::size(DefaultFormats);
-	*ppFormats = DefaultFormats;
+	*ppFormats = DefaultFormats.data();
 }
 
-void CMpeg2DecFilter::InputTypeChanged()
-{
+void CMpeg2DecFilter::InputTypeChanged() {
 	CAutoLock cAutoLock(&m_csReceive);
 
 	DLog(L"ResetMpeg2Decoder()");
 
-	for (unsigned i = 0; i < std::size(m_dec->m_pictures); i++) {
+	for (unsigned i{ 0U }; i < std::size(m_dec->m_pictures); ++i) {
 		m_dec->m_pictures[i].rtStart = m_dec->m_pictures[i].rtStop = INVALID_TIME+1;
 		m_dec->m_pictures[i].fDelivered = false;
 		m_dec->m_pictures[i].flags &= ~PIC_MASK_CODING_TYPE;
 	}
 
-	const CMediaType& mt = m_pInput->CurrentMediaType();
+	const CMediaType& mt{ m_pInput->CurrentMediaType() };
 
-	BYTE* pSequenceHeader = nullptr;
-	DWORD cbSequenceHeader = 0;
+	BYTE* pSequenceHeader{ nullptr };
+	DWORD cbSequenceHeader{ 0U };
 
 	if (mt.formattype == FORMAT_MPEGVideo) {
-		pSequenceHeader = ((MPEG1VIDEOINFO*)mt.Format())->bSequenceHeader;
-		cbSequenceHeader = ((MPEG1VIDEOINFO*)mt.Format())->cbSequenceHeader;
+		pSequenceHeader = (reinterpret_cast<MPEG1VIDEOINFO*>(const_cast<void*>(static_cast<const void*>(mt.Format()))))->bSequenceHeader;
+		cbSequenceHeader = (reinterpret_cast<MPEG1VIDEOINFO*>(const_cast<void*>(static_cast<const void*>(mt.Format()))))->cbSequenceHeader;
 	} else if (mt.formattype == FORMAT_MPEG2_VIDEO) {
-		MPEG2VIDEOINFO* m2vi = (MPEG2VIDEOINFO*)mt.Format();
-		pSequenceHeader = (BYTE*)m2vi->dwSequenceHeader;
+		MPEG2VIDEOINFO* const m2vi{ reinterpret_cast<MPEG2VIDEOINFO*>(const_cast<void*>(static_cast<const void*>(mt.Format()))) };
+		pSequenceHeader = reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(m2vi->dwSequenceHeader)));
 		cbSequenceHeader = m2vi->cbSequenceHeader;
 		m_dxvaExtFormat.value = m2vi->hdr.dwControlFlags;
 	}
@@ -507,14 +498,13 @@ void CMpeg2DecFilter::InputTypeChanged()
 	m_fb.flags = 0;
 }
 
-void CMpeg2DecFilter::SetDeinterlaceMethod()
-{
+void CMpeg2DecFilter::SetDeinterlaceMethod() {
 	ASSERT(m_dec->m_info.m_sequence);
 	ASSERT(m_dec->m_info.m_display_picture);
 
-	const uint32_t seqflags = m_dec->m_info.m_sequence->flags;
-	const uint32_t oldflags = m_fb.flags;
-	const uint32_t newflags = m_dec->m_info.m_display_picture->flags;
+	const std::uint32_t seqflags{ static_cast<std::uint32_t>(m_dec->m_info.m_sequence->flags) };
+	const std::uint32_t oldflags{ static_cast<std::uint32_t>(m_fb.flags) };
+	const std::uint32_t newflags{ static_cast<std::uint32_t>(m_dec->m_info.m_display_picture->flags) };
 
 	if (!(seqflags & SEQ_FLAG_PROGRESSIVE_SEQUENCE)
 			&& !(oldflags & PIC_FLAG_REPEAT_FIRST_FIELD)
@@ -552,15 +542,14 @@ void CMpeg2DecFilter::SetDeinterlaceMethod()
 	m_fb.flags = newflags;
 }
 
-void CMpeg2DecFilter::SetTypeSpecificFlags(IMediaSample* pMS)
-{
-	if (CComQIPtr<IMediaSample2> pMS2 = pMS) {
+void CMpeg2DecFilter::SetTypeSpecificFlags(IMediaSample* const pMS) {
+	if (CComQIPtr<IMediaSample2> pMS2{ pMS }) {
 		AM_SAMPLE2_PROPERTIES props;
-		if (SUCCEEDED(pMS2->GetProperties(sizeof(props), (BYTE*)&props))) {
+		if (SUCCEEDED(pMS2->GetProperties(sizeof(props), reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&props)))))) {
 			props.dwTypeSpecificFlags &= ~0x7f;
 
 			if (m_fInterlaced) {
-				if (m_dec->m_info.m_sequence->flags & SEQ_FLAG_PROGRESSIVE_SEQUENCE || m_fFilm || m_fb.flags & PIC_FLAG_PROGRESSIVE_FRAME) {
+				if ((m_dec->m_info.m_sequence->flags & SEQ_FLAG_PROGRESSIVE_SEQUENCE) || m_fFilm || m_fb.flags & PIC_FLAG_PROGRESSIVE_FRAME) {
 					props.dwTypeSpecificFlags |= AM_VIDEO_FLAG_WEAVE;
 				}
 			} else {
@@ -584,20 +573,19 @@ void CMpeg2DecFilter::SetTypeSpecificFlags(IMediaSample* pMS)
 				props.dwTypeSpecificFlags |= AM_VIDEO_FLAG_B_SAMPLE;
 			}
 
-			pMS2->SetProperties(sizeof(props), (BYTE*)&props);
+			pMS2->SetProperties(sizeof(props), reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&props))));
 		}
 	}
 }
 
-HRESULT CMpeg2DecFilter::Transform(IMediaSample* pIn)
-{
-	BYTE* pDataIn = nullptr;
-	HRESULT hr = pIn->GetPointer(&pDataIn);
+[[nodiscard]] HRESULT CMpeg2DecFilter::Transform(IMediaSample* const pIn) {
+	BYTE* pDataIn{ nullptr };
+	HRESULT hr{ static_cast<HRESULT>(pIn->GetPointer(&pDataIn)) };
 	if (FAILED(hr)) {
 		return hr;
 	}
 
-	long len = pIn->GetActualDataLength();
+	long len{ static_cast<long>(pIn->GetActualDataLength()) };
 
 	(static_cast<CDeCSSInputPin*>(m_pInput))->StripPacket(pDataIn, len);
 
@@ -605,23 +593,23 @@ HRESULT CMpeg2DecFilter::Transform(IMediaSample* pIn)
 		InputTypeChanged();
 	}
 
-	REFERENCE_TIME rtStart = INVALID_TIME, rtStop = INVALID_TIME;
+	REFERENCE_TIME rtStart{ INVALID_TIME }, rtStop{ INVALID_TIME };
 	hr = pIn->GetTime(&rtStart, &rtStop);
 	if (FAILED(hr)) {
 		rtStart = rtStop = INVALID_TIME;
 	}
 
-	int nInvalidBufferCount = 0;
+	int nInvalidBufferCount{ 0 };
 	while (len >= 0) {
-		mpeg2_state_t state = m_dec->mpeg2_parse();
+		mpeg2_state_t state{ m_dec->mpeg2_parse() };
 
-		if (state == STATE_BUFFER || state == STATE_INVALID) {
-			nInvalidBufferCount++;
+		if ((state == STATE_BUFFER) || (state == STATE_INVALID)) {
+			++nInvalidBufferCount;
 		} else {
 			nInvalidBufferCount = 0;
 		}
 
-		if (nInvalidBufferCount == 3 && m_dec->m_decoder.m_mpeg1) {
+		if ((nInvalidBufferCount == 3) && (m_dec->m_decoder.m_mpeg1)) {
 			DLog(L"CMpeg2DecFilter::Transform() : flush decoder");
 			InputTypeChanged();
 			return S_OK;
@@ -645,31 +633,31 @@ HRESULT CMpeg2DecFilter::Transform(IMediaSample* pIn)
 			case STATE_SEQUENCE:
 				m_AvgTimePerFrame = m_dec->m_info.m_sequence->frame_period
 									? 10i64 * m_dec->m_info.m_sequence->frame_period / 27
-									: ((VIDEOINFOHEADER*)m_pInput->CurrentMediaType().Format())->AvgTimePerFrame;
+									: (reinterpret_cast<VIDEOINFOHEADER*>(const_cast<void*>(static_cast<const void*>(m_pInput->CurrentMediaType().Format()))))->AvgTimePerFrame;
 				break;
 			case STATE_PICTURE:
 				m_dec->m_picture->rtStart = rtStart;
 				rtStart = INVALID_TIME;
 				m_dec->m_picture->fDelivered = false;
-				m_dec->mpeg2_skip(m_fDropFrames && (m_dec->m_picture->flags & PIC_MASK_CODING_TYPE) == PIC_FLAG_CODING_TYPE_B);
+				m_dec->mpeg2_skip(m_fDropFrames && ((m_dec->m_picture->flags & PIC_MASK_CODING_TYPE) == PIC_FLAG_CODING_TYPE_B));
 				break;
 			case STATE_SLICE:
 			case STATE_END: {
-					mpeg2_picture_t* picture = m_dec->m_info.m_display_picture;
-					mpeg2_fbuf_t* fbuf = m_dec->m_info.m_display_fbuf;
+					mpeg2_picture_t* const picture{ m_dec->m_info.m_display_picture };
+					mpeg2_fbuf_t* const fbuf{ m_dec->m_info.m_display_fbuf };
 
-					if (picture && !(picture->flags & PIC_FLAG_SKIP) && fbuf) {
+					if (picture && (!(picture->flags & PIC_FLAG_SKIP)) && fbuf) {
 						ASSERT(!picture->fDelivered);
 
 						picture->fDelivered = true;
 
 						// frame buffer
 
-						int w = m_dec->m_info.m_sequence->picture_width;
-						int h = m_dec->m_info.m_sequence->picture_height;
-						int pitch = (m_dec->m_info.m_sequence->width + 31) & ~31;
+						const int w{ static_cast<int>(m_dec->m_info.m_sequence->picture_width) };
+						const int h{ static_cast<int>(m_dec->m_info.m_sequence->picture_height) };
+						const int pitch{ static_cast<int>((m_dec->m_info.m_sequence->width + 31) & ~31) };
 
-						if (m_fb.w != w || m_fb.h != h || m_fb.pitch != pitch) {
+						if ((m_fb.w != w) || (m_fb.h != h) || (m_fb.pitch != pitch)) {
 							m_fb.Alloc(w, h, pitch);
 						}
 
@@ -698,24 +686,23 @@ HRESULT CMpeg2DecFilter::Transform(IMediaSample* pIn)
 	return S_OK;
 }
 
-HRESULT CMpeg2DecFilter::Deliver()
-{
-	HRESULT hr = S_OK;
+[[nodiscard]] HRESULT CMpeg2DecFilter::Deliver() {
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
-	mpeg2_fbuf_t* fbuf = m_dec->m_info.m_display_fbuf;
+	mpeg2_fbuf_t* const fbuf{ m_dec->m_info.m_display_fbuf };
 	if (!fbuf) {
 		return S_FALSE;
 	}
 
-	int w = m_fb.w;
-	int h = m_fb.h;
-	int spitch = m_dec->m_info.m_sequence->width; // TODO (..+7)&~7; ?
-	int dpitch = m_fb.pitch;
+	const int w{ static_cast<int>(m_fb.w) };
+	const int h{ static_cast<int>(m_fb.h) };
+	const int spitch{ static_cast<int>(m_dec->m_info.m_sequence->width) }; // TODO (..+7)&~7; ?
+	const int dpitch{ static_cast<int>(m_fb.pitch) };
 
-	REFERENCE_TIME rtStart = m_fb.rtStart;
-	REFERENCE_TIME rtStop = m_fb.rtStop;
+	const REFERENCE_TIME rtStart{ m_fb.rtStart };
+	const REFERENCE_TIME rtStop{ m_fb.rtStop };
 
-	bool tff = !!(m_fb.flags & PIC_FLAG_TOP_FIELD_FIRST);
+	const bool tff{ static_cast<bool>(!!(m_fb.flags & PIC_FLAG_TOP_FIELD_FIRST)) };
 
 	// deinterlace
 	if (m_fb.di == DIWeave) {
@@ -767,42 +754,41 @@ HRESULT CMpeg2DecFilter::Deliver()
 	return S_OK;
 }
 
-HRESULT CMpeg2DecFilter::DeliverToRenderer()
-{
+[[nodiscard]] HRESULT CMpeg2DecFilter::DeliverToRenderer() {
 	if ((m_fb.flags & PIC_MASK_CODING_TYPE) == PIC_FLAG_CODING_TYPE_I) {
 		m_fWaitForKeyFrame = false;
 	}
 
-	if (m_fb.rtStart < 0 || m_fWaitForKeyFrame) {
+	if ((m_fb.rtStart < 0) || m_fWaitForKeyFrame) {
 		return S_OK;
 	}
 
 	CComPtr<IMediaSample> pOut;
-	BYTE* pDataOut = nullptr;
-	HRESULT hr = GetDeliveryBuffer(m_fb.w, m_fb.h, &pOut, m_AvgTimePerFrame, &m_dxvaExtFormat);
-	if (FAILED(hr) || FAILED(hr = pOut->GetPointer(&pDataOut))) {
+	BYTE* pDataOut{ nullptr };
+	HRESULT hr{ static_cast<HRESULT>(GetDeliveryBuffer(m_fb.w, m_fb.h, &pOut, m_AvgTimePerFrame, &m_dxvaExtFormat)) };
+	if (FAILED(hr) || (FAILED(hr = pOut->GetPointer(&pDataOut)))) {
 		return hr;
 	}
 
 	if (m_fb.h == 1088) {
-		memset(m_fb.buf[0] + m_fb.w*(m_fb.h-8),   0xff, m_fb.pitch*8);
-		memset(m_fb.buf[1] + m_fb.w*(m_fb.h-8)/4, 0x80, m_fb.pitch*8/4);
-		memset(m_fb.buf[2] + m_fb.w*(m_fb.h-8)/4, 0x80, m_fb.pitch*8/4);
+		std::memset(m_fb.buf[0] + m_fb.w*(m_fb.h-8),   0xff, m_fb.pitch*8);
+		std::memset(m_fb.buf[1] + m_fb.w*(m_fb.h-8)/4, 0x80, m_fb.pitch*8/4);
+		std::memset(m_fb.buf[2] + m_fb.w*(m_fb.h-8)/4, 0x80, m_fb.pitch*8/4);
 	}
 
-	BYTE** buf = &m_fb.buf[0];
+	BYTE** buf{ m_fb.buf.data() };
 
 	if (m_pSubpicInput->HasAnythingToRender(m_fb.rtStart)) {
 		CopyPlane(m_fb.h,   m_fb.buf2[0], m_fb.pitch,   m_fb.buf[0], m_fb.pitch);
 		CopyPlane(m_fb.h/2, m_fb.buf2[1], m_fb.pitch/2, m_fb.buf[1], m_fb.pitch/2);
 		CopyPlane(m_fb.h/2, m_fb.buf2[2], m_fb.pitch/2, m_fb.buf[2], m_fb.pitch/2);
 
-		buf = &m_fb.buf2[0];
+		buf = m_fb.buf2.data();
 
 		m_pSubpicInput->RenderSubpics(m_fb.rtStart, buf, m_fb.pitch, m_fb.h);
 	}
 
-	auto pBihOut = GetBitmapInfoHeader(&m_pOutput->CurrentMediaType());
+	const auto pBihOut{ GetBitmapInfoHeader(&m_pOutput->CurrentMediaType()) };
 
 	switch (pBihOut->biCompression) {
 	case FCC('NV12'):
@@ -812,12 +798,12 @@ HRESULT CMpeg2DecFilter::DeliverToRenderer()
 		CopyYUV420PSwapUV(m_fb.h, pDataOut, pBihOut->biWidth, buf, m_fb.pitch);
 		break;
 	case FCC('YUY2'):
-		const bool interlaced = !(m_fb.flags & PIC_FLAG_PROGRESSIVE_FRAME);
+		const bool interlaced{ static_cast<bool>(!(m_fb.flags & PIC_FLAG_PROGRESSIVE_FRAME)) };
 		ConvertYUV420PtoYUY2(m_fb.h, pDataOut, pBihOut->biWidth * 2, buf, m_fb.pitch, interlaced);
 		break;
 	}
 
-	if (CMpeg2DecInputPin* pPin = dynamic_cast<CMpeg2DecInputPin*>(m_pInput)) {
+	if (CMpeg2DecInputPin* pPin{ dynamic_cast<CMpeg2DecInputPin*>(m_pInput) }) {
 		CAutoLock cAutoLock(&pPin->m_csRateLock);
 
 		if (m_rate.Rate != pPin->m_ratechange.Rate) {
@@ -826,8 +812,8 @@ HRESULT CMpeg2DecFilter::DeliverToRenderer()
 		}
 	}
 
-	REFERENCE_TIME rtStart = m_fb.rtStart;
-	REFERENCE_TIME rtStop = m_fb.rtStop;
+	REFERENCE_TIME rtStart{ m_fb.rtStart };
+	REFERENCE_TIME rtStop{ m_fb.rtStop };
 
 	rtStart = m_rate.StartTime + (rtStart - m_rate.StartTime) * m_rate.Rate / 10000;
 	rtStop = m_rate.StartTime + (rtStop - m_rate.StartTime) * m_rate.Rate / 10000;
@@ -842,32 +828,31 @@ HRESULT CMpeg2DecFilter::DeliverToRenderer()
 	return hr;
 }
 
-HRESULT CMpeg2DecFilter::CheckConnect(PIN_DIRECTION dir, IPin* pPin)
-{
+[[nodiscard]] HRESULT CMpeg2DecFilter::CheckConnect(const PIN_DIRECTION dir, IPin* const pPin){
 	if (dir == PINDIR_OUTPUT) {
 		if (GetCLSID(m_pInput->GetConnected()) == CLSID_DVDNavigator) {
 			// one of these needed for dynamic format changes
 
-			CLSID clsid = GetCLSID(pPin);
+			const CLSID clsid{ GetCLSID(pPin) };
 
-			DWORD ver = 0;
-			if (CComQIPtr<IFilterVersion> pFV = GetFilterFromPin(pPin)) {
+			DWORD ver{ 0U };
+			if (CComQIPtr<IFilterVersion> pFV{ GetFilterFromPin(pPin) }) {
 				ver = pFV->GetFilterVersion();
 			}
 
-			if (clsid != CLSID_OverlayMixer
+			if (((clsid != CLSID_OverlayMixer))
 					/*&& clsid != CLSID_OverlayMixer2*/
-					&& clsid != CLSID_VideoMixingRenderer
-					&& clsid != CLSID_VideoMixingRenderer9
-					&& clsid != CLSID_EnhancedVideoRenderer
-					&& clsid != GUIDFromCString(L"{04FE9017-F873-410E-871E-AB91661A4EF7}") // ffdshow Video Decoder
-					&& clsid != CLSID_ffdshowRawVideoFilter
-					&& (clsid != CLSID_VSFilter || ver < 0x0234) // dvobsub
-					&& (clsid != CLSID_VSFilter_autoloading || ver < 0x0234) // dvobsub auto
-					&& clsid != CLSID_madVR
-					&& clsid != CLSID_DXR // Haali's video renderer
-					&& clsid != CLSID_MPCVR
-					&& clsid != CLSID_FrankyRenderer) {
+					&& (clsid != CLSID_VideoMixingRenderer)
+					&& (clsid != CLSID_VideoMixingRenderer9)
+					&& (clsid != CLSID_EnhancedVideoRenderer)
+					&& ((clsid != GUIDFromCString(L"{04FE9017-F873-410E-871E-AB91661A4EF7}"))) // ffdshow Video Decoder
+					&& (clsid != CLSID_ffdshowRawVideoFilter)
+					&& ((((clsid != CLSID_VSFilter) || (ver < 0x0234)))) // dvobsub
+					&& ((((clsid != CLSID_VSFilter_autoloading) || (ver < 0x0234)))) // dvobsub auto
+					&& (clsid != CLSID_madVR)
+					&& ((clsid != CLSID_DXR)) // Haali's video renderer
+					&& (clsid != CLSID_MPCVR)
+					&& (clsid != CLSID_FrankyRenderer)) {
 				return E_FAIL;
 			}
 		}
@@ -876,19 +861,18 @@ HRESULT CMpeg2DecFilter::CheckConnect(PIN_DIRECTION dir, IPin* pPin)
 	return __super::CheckConnect(dir, pPin);
 }
 
-HRESULT CMpeg2DecFilter::CheckInputType(const CMediaType* mtIn)
-{
-	if (mtIn->formattype == FORMAT_MPEG2_VIDEO && mtIn->pbFormat) {
-		MPEG2VIDEOINFO* vih = (MPEG2VIDEOINFO*)mtIn->pbFormat;
-		if (vih->cbSequenceHeader > 0 && (vih->dwSequenceHeader[0] & 0x00ffffff) != 0x00010000) {
+[[nodiscard]] HRESULT CMpeg2DecFilter::CheckInputType(const CMediaType* const mtIn) {
+	if ((mtIn->formattype == FORMAT_MPEG2_VIDEO) && (mtIn->pbFormat)) {
+		MPEG2VIDEOINFO* const vih{ reinterpret_cast<MPEG2VIDEOINFO*>(const_cast<void*>(static_cast<const void*>(mtIn->pbFormat))) };
+		if ((vih->cbSequenceHeader > 0) && ((vih->dwSequenceHeader[0] & 0x00ffffff) != 0x00010000)) {
 			return VFW_E_TYPE_NOT_ACCEPTED;
 		}
-		BYTE* pSequenceHeader = (BYTE*)vih->dwSequenceHeader;
-		DWORD cbSequenceHeader = vih->cbSequenceHeader;
+		BYTE* const pSequenceHeader{ reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(vih->dwSequenceHeader))) };
+		const DWORD cbSequenceHeader{ static_cast<DWORD>(vih->cbSequenceHeader) };
 
-		BYTE id = 0;
+		BYTE id{ 0U };
 		CGolombBuffer gb(pSequenceHeader, cbSequenceHeader);
-		while (!gb.IsEOF() && id != 0xb5) {
+		while (!gb.IsEOF() && (id != 0xb5)) {
 			if (!gb.NextMpegStartCode(id)) {
 				break;
 			}
@@ -899,18 +883,18 @@ HRESULT CMpeg2DecFilter::CheckInputType(const CMediaType* mtIn)
 			gb.BitRead(3); // profile
 			gb.BitRead(4); // level
 			gb.BitRead(1); // interlaced
-			BYTE chroma = (BYTE)gb.BitRead(2);
+			const BYTE chroma{ static_cast<BYTE>(gb.BitRead(2)) };
 			if (chroma >= 2) { // current support only 4:2:0 profile
 				return VFW_E_TYPE_NOT_ACCEPTED;
 			}
 		}
 	}
 
-	return (// Base video type of DVD Navigator filter
-			mtIn->majortype == MEDIATYPE_DVD_ENCRYPTED_PACK && mtIn->subtype == MEDIASUBTYPE_MPEG2_VIDEO // used for MPEG-2 and MPEG-1
+	return (((// Base video type of DVD Navigator filter
+			mtIn->majortype == MEDIATYPE_DVD_ENCRYPTED_PACK) && (mtIn->subtype == MEDIASUBTYPE_MPEG2_VIDEO)) // used for MPEG-2 and MPEG-1
 			// Extended video types of DVD Navigator filter
-			|| mtIn->majortype == MEDIATYPE_Video && mtIn->subtype == MEDIASUBTYPE_MPEG2_VIDEO
-			|| mtIn->majortype == MEDIATYPE_MPEG2_PES && mtIn->subtype == MEDIASUBTYPE_MPEG2_VIDEO
+			|| ((mtIn->majortype == MEDIATYPE_Video) && (mtIn->subtype == MEDIASUBTYPE_MPEG2_VIDEO))
+			|| ((mtIn->majortype == MEDIATYPE_MPEG2_PES) && (mtIn->subtype == MEDIASUBTYPE_MPEG2_VIDEO))
 			// Video CD?
 			//|| mtIn->majortype == MEDIATYPE_Video && mtIn->subtype == MEDIASUBTYPE_MPEG1Packet
 			//|| mtIn->majortype == MEDIATYPE_Video && mtIn->subtype == MEDIASUBTYPE_MPEG1Payload)
@@ -919,8 +903,7 @@ HRESULT CMpeg2DecFilter::CheckInputType(const CMediaType* mtIn)
 			: VFW_E_TYPE_NOT_ACCEPTED;
 }
 
-HRESULT CMpeg2DecFilter::CheckTransform(const CMediaType* mtIn, const CMediaType* mtOut)
-{
+[[nodiscard]] HRESULT CMpeg2DecFilter::CheckTransform(const CMediaType* const mtIn, const CMediaType* const mtOut){
 	return SUCCEEDED(__super::CheckTransform(mtIn, mtOut))
 		   ? S_OK
 		   : VFW_E_TYPE_NOT_ACCEPTED;
@@ -928,9 +911,8 @@ HRESULT CMpeg2DecFilter::CheckTransform(const CMediaType* mtIn, const CMediaType
 
 DWORD g_clock;
 
-HRESULT CMpeg2DecFilter::StartStreaming()
-{
-	HRESULT hr = __super::StartStreaming();
+[[nodiscard]] HRESULT CMpeg2DecFilter::StartStreaming() {
+	const HRESULT hr{ static_cast<HRESULT>(__super::StartStreaming()) };
 	if (FAILED(hr)) {
 		return hr;
 	}
@@ -947,15 +929,13 @@ HRESULT CMpeg2DecFilter::StartStreaming()
 	return S_OK;
 }
 
-HRESULT CMpeg2DecFilter::StopStreaming()
-{
+[[nodiscard]] HRESULT CMpeg2DecFilter::StopStreaming() {
 	m_dec.reset();
 
 	return __super::StopStreaming();
 }
 
-HRESULT CMpeg2DecFilter::AlterQuality(Quality q)
-{
+[[nodiscard]] HRESULT CMpeg2DecFilter::AlterQuality(const Quality q) {
 	if (q.Late > 100*10000i64) {
 		m_fDropFrames = true;
 	} else if (q.Late <= 0) {
@@ -966,10 +946,9 @@ HRESULT CMpeg2DecFilter::AlterQuality(Quality q)
 	return S_OK;
 }
 
-bool CMpeg2DecFilter::IsGraphRunning() const
-{
-	if (CComQIPtr<IMediaControl> pMC = m_pGraph) {
-		OAFilterState fs = State_Stopped;
+[[nodiscard]] bool CMpeg2DecFilter::IsGraphRunning() const   {
+	if (CComQIPtr<IMediaControl> pMC{ m_pGraph }) {
+		OAFilterState fs{ State_Stopped };
 		pMC->GetState(0, &fs);
 		return (fs == State_Running);
 	}
@@ -977,16 +956,14 @@ bool CMpeg2DecFilter::IsGraphRunning() const
 	return false;
 }
 
-bool CMpeg2DecFilter::IsNeedDeliverToRenderer() const
-{
-	LONGLONG llCurTime = GetPerfCounter();
+[[nodiscard]] bool CMpeg2DecFilter::IsNeedDeliverToRenderer() const   {
+	const LONGLONG llCurTime{ static_cast<LONGLONG>(GetPerfCounter()) };
 	return (llCurTime - m_llLastDecodeTime > m_AvgTimePerFrame);
 }
 
-bool CMpeg2DecFilter::IsInterlaced() const
-{
+[[nodiscard]] bool CMpeg2DecFilter::IsInterlaced() const   {
 	if (m_dec && m_fInterlaced
-			&& !((m_dec->m_info.m_sequence && m_dec->m_info.m_sequence->flags & SEQ_FLAG_PROGRESSIVE_SEQUENCE) || m_fFilm)) {
+			&& (!((m_dec->m_info.m_sequence && m_dec->m_info.m_sequence->flags & SEQ_FLAG_PROGRESSIVE_SEQUENCE) || m_fFilm))) {
 		return true;
 	}
 
@@ -995,19 +972,17 @@ bool CMpeg2DecFilter::IsInterlaced() const
 
 // ISpecifyPropertyPages2
 
-STDMETHODIMP CMpeg2DecFilter::GetPages(CAUUID* pPages)
-{
+[[nodiscard]] STDMETHODIMP CMpeg2DecFilter::GetPages(CAUUID* const pPages){
 	CheckPointer(pPages, E_POINTER);
 
 	pPages->cElems = 1;
-	pPages->pElems = (GUID*)CoTaskMemAlloc(sizeof(GUID) * pPages->cElems);
+	pPages->pElems = reinterpret_cast<GUID*>(const_cast<void*>(static_cast<const void*>(::CoTaskMemAlloc(sizeof(GUID) * pPages->cElems))));
 	pPages->pElems[0] = __uuidof(CMpeg2DecSettingsWnd);
 
 	return S_OK;
 }
 
-STDMETHODIMP CMpeg2DecFilter::CreatePage(const GUID& guid, IPropertyPage** ppPage)
-{
+[[nodiscard]] STDMETHODIMP CMpeg2DecFilter::CreatePage(const GUID& guid, IPropertyPage** const ppPage){
 	CheckPointer(ppPage, E_POINTER);
 
 	if (*ppPage != nullptr) {
@@ -1024,11 +999,11 @@ STDMETHODIMP CMpeg2DecFilter::CreatePage(const GUID& guid, IPropertyPage** ppPag
 
 // IMpcDvdVideoDec
 
-STDMETHODIMP CMpeg2DecFilter::SetDeinterlaceMethod(ditype di)
+STDMETHODIMP CMpeg2DecFilter::SetDeinterlaceMethod(const ditype di)
 {
 	CAutoLock cAutoLock(&m_csProps);
 
-	if (di < DIAuto || di > DIBob) {
+	if ((di < DIAuto) || (di > DIBob)) {
 		return E_INVALIDARG;
 	}
 
@@ -1042,36 +1017,41 @@ STDMETHODIMP_(ditype) CMpeg2DecFilter::GetDeinterlaceMethod()
 	return m_ditype;
 }
 
-void CMpeg2DecFilter::ApplyBrContHueSat(BYTE* srcy, BYTE* srcu, BYTE* srcv, int w, int h, int pitch)
-{
+void CMpeg2DecFilter::ApplyBrContHueSat(BYTE* const srcy, BYTE* const srcu, BYTE* const srcv, const int w, const int h, const int pitch){
+	BYTE* srcyPtr{ srcy };
+	BYTE* srcuPtr{ srcu };
+	BYTE* srcvPtr{ srcv };
+	int chromaW{ w };
+	int chromaH{ h };
+	int chromaPitch{ pitch };
 	CAutoLock cAutoLock(&m_csProps);
 
-	if (m_bright != 0 || m_cont != 100) {
-		int size = pitch*h;
+	if ((m_bright != 0) || (m_cont != 100)) {
+		int size{ static_cast<int>(pitch*h) };
 
-		if (((DWORD_PTR)srcy & 15) == 0) {
-			short Cont = (short)std::clamp(m_cont * 512 / 100, 0, (1 << 16) - 1);
-			short Bright = (short)(m_bright + 16);
+		if ((reinterpret_cast<DWORD_PTR>(srcy) & 15) == 0) {
+			const short Cont{ static_cast<short>(std::clamp(m_cont * 512 / 100, 0, (1 << 16) - 1)) };
+			const short Bright{ static_cast<short>((m_bright + 16)) };
 
-			__m128i bc = _mm_set_epi16(Bright, Cont, Bright, Cont, Bright, Cont, Bright, Cont);
+			__m128i bc{ _mm_set_epi16(Bright, Cont, Bright, Cont, Bright, Cont, Bright, Cont) };
 
-			__m128i zero = _mm_setzero_si128();
-			__m128i _16 = _mm_set1_epi16(16);
-			__m128i _512 = _mm_set1_epi16(512);
+			__m128i zero{ _mm_setzero_si128() };
+			__m128i _16{ _mm_set1_epi16(16) };
+			__m128i _512{ _mm_set1_epi16(512) };
 
-			for (int i = 0, j = size >> 4; i < j; i++) {
-				__m128i r = _mm_load_si128((__m128i*)&srcy[i * 16]);
+			for (int i{ 0 }, j{ size >> 4 }; i < j; ++i) {
+				__m128i r{ _mm_load_si128(reinterpret_cast<__m128i*>(const_cast<void*>(static_cast<const void*>(&srcy[i * 16])))) };
 
-				__m128i rl = _mm_unpacklo_epi8(r, zero);
-				__m128i rh = _mm_unpackhi_epi8(r, zero);
+				__m128i rl{ _mm_unpacklo_epi8(r, zero) };
+				__m128i rh{ _mm_unpackhi_epi8(r, zero) };
 
 				rl = _mm_subs_epi16(rl, _16);
 				rh = _mm_subs_epi16(rh, _16);
 
-				__m128i rll = _mm_unpacklo_epi16(rl, _512);
-				__m128i rlh = _mm_unpackhi_epi16(rl, _512);
-				__m128i rhl = _mm_unpacklo_epi16(rh, _512);
-				__m128i rhh = _mm_unpackhi_epi16(rh, _512);
+				__m128i rll{ _mm_unpacklo_epi16(rl, _512) };
+				__m128i rlh{ _mm_unpackhi_epi16(rl, _512) };
+				__m128i rhl{ _mm_unpacklo_epi16(rh, _512) };
+				__m128i rhh{ _mm_unpackhi_epi16(rh, _512) };
 
 				rll = _mm_madd_epi16(rll, bc);
 				rlh = _mm_madd_epi16(rlh, bc);
@@ -1088,55 +1068,51 @@ void CMpeg2DecFilter::ApplyBrContHueSat(BYTE* srcy, BYTE* srcu, BYTE* srcv, int 
 
 				r = _mm_packus_epi16(rl, rh);
 
-				_mm_store_si128((__m128i*)&srcy[i * 16], r);
+				_mm_store_si128(reinterpret_cast<__m128i*>(const_cast<void*>(static_cast<const void*>(&srcy[i * 16]))), r);
 			}
 
-			srcy += size>>4;
+			srcyPtr += size>>4;
 			size &= 15;
 		}
 
-		for (; size > 0; size--) {
-			*srcy++ = m_YTbl[*srcy];
+		for (; size > 0; --size) {
+			*srcyPtr++ = m_YTbl[*srcyPtr];
 		}
 	}
 
-	if (m_hue != 0 || m_sat != 100) {
-		pitch /= 2;
-		w /= 2;
-		h /= 2;
-		for (int size = pitch*h; size > 0; size--) {
-			WORD uv = (*srcv << 8) | *srcu;
-			*srcu++ = m_UTbl[uv];
-			*srcv++ = m_VTbl[uv];
+	if ((m_hue != 0) || (m_sat != 100)) {
+		chromaPitch /= 2;
+		chromaW /= 2;
+		chromaH /= 2;
+		for (int size{ static_cast<int>(chromaPitch*chromaH) }; size > 0; --size) {
+			const WORD uv{ static_cast<WORD>((*srcvPtr << 8) | *srcuPtr) };
+			*srcuPtr++ = m_UTbl[uv];
+			*srcvPtr++ = m_VTbl[uv];
 		}
 	}
 }
 
-STDMETHODIMP CMpeg2DecFilter::SetBrightness(int bright)
-{
+[[nodiscard]] STDMETHODIMP CMpeg2DecFilter::SetBrightness(const int bright) {
 	CAutoLock cAutoLock(&m_csProps);
-	CalcBrCont(m_YTbl, m_bright = bright, m_cont);
+	CalcBrCont(m_YTbl.data(), m_bright = bright, m_cont);
 	return S_OK;
 }
 
-STDMETHODIMP CMpeg2DecFilter::SetContrast(int cont)
-{
+[[nodiscard]] STDMETHODIMP CMpeg2DecFilter::SetContrast(const int cont) {
 	CAutoLock cAutoLock(&m_csProps);
-	CalcBrCont(m_YTbl, m_bright, m_cont = cont);
+	CalcBrCont(m_YTbl.data(), m_bright, m_cont = cont);
 	return S_OK;
 }
 
-STDMETHODIMP CMpeg2DecFilter::SetHue(int hue)
-{
+[[nodiscard]] STDMETHODIMP CMpeg2DecFilter::SetHue(const int hue) {
 	CAutoLock cAutoLock(&m_csProps);
-	CalcHueSat(m_UTbl, m_VTbl, m_hue = hue, m_sat);
+	CalcHueSat(m_UTbl.data(), m_VTbl.data(), m_hue = hue, m_sat);
 	return S_OK;
 }
 
-STDMETHODIMP CMpeg2DecFilter::SetSaturation(int sat)
-{
+[[nodiscard]] STDMETHODIMP CMpeg2DecFilter::SetSaturation(const int sat) {
 	CAutoLock cAutoLock(&m_csProps);
-	CalcHueSat(m_UTbl, m_VTbl, m_hue, m_sat = sat);
+	CalcHueSat(m_UTbl.data(), m_VTbl.data(), m_hue, m_sat = sat);
 	return S_OK;
 }
 
@@ -1164,8 +1140,7 @@ STDMETHODIMP_(int) CMpeg2DecFilter::GetSaturation()
 	return m_sat;
 }
 
-STDMETHODIMP CMpeg2DecFilter::EnableForcedSubtitles(bool fEnable)
-{
+[[nodiscard]] STDMETHODIMP CMpeg2DecFilter::EnableForcedSubtitles(const bool fEnable) {
 	CAutoLock cAutoLock(&m_csProps);
 	m_fForcedSubs = fEnable;
 	return S_OK;
@@ -1177,8 +1152,7 @@ STDMETHODIMP_(bool) CMpeg2DecFilter::IsForcedSubtitlesEnabled()
 	return m_fForcedSubs;
 }
 
-STDMETHODIMP CMpeg2DecFilter::EnableInterlaced(bool fEnable)
-{
+[[nodiscard]] STDMETHODIMP CMpeg2DecFilter::EnableInterlaced(const bool fEnable) {
 	CAutoLock cAutoLock(&m_csProps);
 	m_fInterlaced = fEnable;
 	return S_OK;
@@ -1194,23 +1168,22 @@ STDMETHODIMP_(bool) CMpeg2DecFilter::IsInterlacedEnabled()
 // CMpeg2DecInputPin
 //
 
-CMpeg2DecInputPin::CMpeg2DecInputPin(CTransformFilter* pFilter, HRESULT* phr, LPCWSTR pName)
-	: CDeCSSInputPin(L"CMpeg2DecInputPin", pFilter, phr, pName)
+CMpeg2DecInputPin::CMpeg2DecInputPin(CTransformFilter* const pFilter, HRESULT* const phr, const LPCWSTR pName)
+	: CDeCSSInputPin{L"CMpeg2DecInputPin", pFilter, phr, pName}
 {
 }
 
 // IKsPropertySet
 
-STDMETHODIMP CMpeg2DecInputPin::Set(REFGUID PropSet, ULONG Id, LPVOID pInstanceData, ULONG InstanceLength, LPVOID pPropertyData, ULONG DataLength)
-{
+[[nodiscard]] STDMETHODIMP CMpeg2DecInputPin::Set(REFGUID PropSet, const ULONG Id, const LPVOID pInstanceData, const ULONG InstanceLength, const LPVOID pPropertyData, const ULONG DataLength) {
 	if (PropSet != AM_KSPROPSETID_TSRateChange /*&& PropSet != AM_KSPROPSETID_DVD_RateChange*/) {
 		return __super::Set(PropSet, Id, pInstanceData, InstanceLength, pPropertyData, DataLength);
 	}
 
 	if (PropSet == AM_KSPROPSETID_TSRateChange)
-		switch (Id) {
+		{ switch (Id) {
 			case AM_RATE_SimpleRateChange: {
-				AM_SimpleRateChange* p = (AM_SimpleRateChange*)pPropertyData;
+				AM_SimpleRateChange* const p{ reinterpret_cast<AM_SimpleRateChange*>(const_cast<void*>(static_cast<const void*>(pPropertyData))) };
 				if (!m_CorrectTS) {
 					return E_PROP_ID_UNSUPPORTED;
 				}
@@ -1220,20 +1193,20 @@ STDMETHODIMP CMpeg2DecInputPin::Set(REFGUID PropSet, ULONG Id, LPVOID pInstanceD
 			}
 			break;
 			case AM_RATE_UseRateVersion: {
-				WORD* p = (WORD*)pPropertyData;
+				WORD* const p{ reinterpret_cast<WORD*>(const_cast<void*>(static_cast<const void*>(pPropertyData))) };
 				if (*p > 0x0101) {
 					return E_PROP_ID_UNSUPPORTED;
 				}
 			}
 			break;
 			case AM_RATE_CorrectTS: {
-				LONG* p = (LONG*)pPropertyData;
+				LONG* const p{ reinterpret_cast<LONG*>(const_cast<void*>(static_cast<const void*>(pPropertyData))) };
 				m_CorrectTS = *p;
 			}
 			break;
 			default:
 				return E_PROP_ID_UNSUPPORTED;
-		}
+		} }
 	/*
 		if(PropSet == AM_KSPROPSETID_DVD_RateChange)
 		switch(Id)
@@ -1250,29 +1223,26 @@ STDMETHODIMP CMpeg2DecInputPin::Set(REFGUID PropSet, ULONG Id, LPVOID pInstanceD
 	return S_OK;
 }
 
-STDMETHODIMP CMpeg2DecInputPin::Get(REFGUID PropSet, ULONG Id, LPVOID pInstanceData, ULONG InstanceLength, LPVOID pPropertyData, ULONG DataLength, ULONG* pBytesReturned)
-{
+[[nodiscard]] STDMETHODIMP CMpeg2DecInputPin::Get(REFGUID PropSet, const ULONG Id, const LPVOID pInstanceData, const ULONG InstanceLength, const LPVOID pPropertyData, const ULONG DataLength, ULONG* const pBytesReturned){
 	if (PropSet != AM_KSPROPSETID_TSRateChange /*&& PropSet != AM_KSPROPSETID_DVD_RateChange*/) {
 		return __super::Get(PropSet, Id, pInstanceData, InstanceLength, pPropertyData, DataLength, pBytesReturned);
 	}
 
 	if (PropSet == AM_KSPROPSETID_TSRateChange)
-		switch (Id) {
+		{ switch (Id) {
 			case AM_RATE_SimpleRateChange: {
-				AM_SimpleRateChange* p = (AM_SimpleRateChange*)pPropertyData;
-				UNREFERENCED_PARAMETER(p);
+				[[maybe_unused]] AM_SimpleRateChange* p{ reinterpret_cast<AM_SimpleRateChange*>(const_cast<void*>(static_cast<const void*>(pPropertyData))) };
 				return E_PROP_ID_UNSUPPORTED;
 			}
 			break;
 			case AM_RATE_MaxFullDataRate: {
-				AM_MaxFullDataRate* p = (AM_MaxFullDataRate*)pPropertyData;
-				UNREFERENCED_PARAMETER(p);
+				[[maybe_unused]] AM_MaxFullDataRate* p{ reinterpret_cast<AM_MaxFullDataRate*>(const_cast<void*>(static_cast<const void*>(pPropertyData))) };
 				*p = 8 * 10000;
 				*pBytesReturned = sizeof(AM_MaxFullDataRate);
 			}
 			break;
 			case AM_RATE_QueryFullFrameRate: {
-				AM_QueryRate* p = (AM_QueryRate*)pPropertyData;
+				AM_QueryRate* const p{ reinterpret_cast<AM_QueryRate*>(const_cast<void*>(static_cast<const void*>(pPropertyData))) };
 				p->lMaxForwardFullFrame = 8 * 10000;
 				p->lMaxReverseFullFrame = 8 * 10000;
 				*pBytesReturned = sizeof(AM_QueryRate);
@@ -1285,7 +1255,7 @@ STDMETHODIMP CMpeg2DecInputPin::Get(REFGUID PropSet, ULONG Id, LPVOID pInstanceD
 			break;
 			default:
 				return E_PROP_ID_UNSUPPORTED;
-		}
+		} }
 	/*
 		if(PropSet == AM_KSPROPSETID_DVD_RateChange)
 		switch(Id)
@@ -1317,14 +1287,13 @@ STDMETHODIMP CMpeg2DecInputPin::Get(REFGUID PropSet, ULONG Id, LPVOID pInstanceD
 	return S_OK;
 }
 
-STDMETHODIMP CMpeg2DecInputPin::QuerySupported(REFGUID PropSet, ULONG Id, ULONG* pTypeSupport)
-{
+[[nodiscard]] STDMETHODIMP CMpeg2DecInputPin::QuerySupported(REFGUID PropSet, const ULONG Id, ULONG* const pTypeSupport){
 	if (PropSet != AM_KSPROPSETID_TSRateChange /*&& PropSet != AM_KSPROPSETID_DVD_RateChange*/) {
 		return __super::QuerySupported(PropSet, Id, pTypeSupport);
 	}
 
 	if (PropSet == AM_KSPROPSETID_TSRateChange)
-		switch (Id) {
+		{ switch (Id) {
 			case AM_RATE_SimpleRateChange:
 				*pTypeSupport = KSPROPERTY_SUPPORT_GET | KSPROPERTY_SUPPORT_SET;
 				break;
@@ -1339,7 +1308,7 @@ STDMETHODIMP CMpeg2DecInputPin::QuerySupported(REFGUID PropSet, ULONG Id, ULONG*
 				break;
 			default:
 				return E_PROP_ID_UNSUPPORTED;
-		}
+		} }
 	/*
 		if(PropSet == AM_KSPROPSETID_DVD_RateChange)
 		switch(Id)
@@ -1366,8 +1335,8 @@ STDMETHODIMP CMpeg2DecInputPin::QuerySupported(REFGUID PropSet, ULONG Id, ULONG*
 
 #define PTS2RT(pts) (10000i64*pts/90)
 
-CSubpicInputPin::CSubpicInputPin(CTransformFilter* pFilter, HRESULT* phr)
-	: CMpeg2DecInputPin(pFilter, phr, L"SubPicture")
+CSubpicInputPin::CSubpicInputPin(CTransformFilter* const pFilter, HRESULT* const phr)
+	: CMpeg2DecInputPin{pFilter, phr, L"SubPicture"}
 {
 	m_sppal[0].Y = 0x00;
 	m_sppal[0].U = m_sppal[0].V = 0x80;
@@ -1379,21 +1348,18 @@ CSubpicInputPin::CSubpicInputPin(CTransformFilter* pFilter, HRESULT* phr)
 	m_sppal[3].U = m_sppal[3].V = 0x80;
 }
 
-HRESULT CSubpicInputPin::CheckMediaType(const CMediaType* mtIn)
-{
-	return (// Base subpicture type of DVD Navigator filter
-			mtIn->majortype == MEDIATYPE_DVD_ENCRYPTED_PACK && mtIn->subtype == MEDIASUBTYPE_DVD_SUBPICTURE)
+[[nodiscard]] HRESULT CSubpicInputPin::CheckMediaType(const CMediaType* const mtIn) {
+	return ((// Base subpicture type of DVD Navigator filter
+			mtIn->majortype == MEDIATYPE_DVD_ENCRYPTED_PACK) && (mtIn->subtype == MEDIASUBTYPE_DVD_SUBPICTURE))
 		   ? S_OK
 		   : VFW_E_TYPE_NOT_ACCEPTED;
 }
 
-HRESULT CSubpicInputPin::SetMediaType(const CMediaType* mtIn)
-{
+[[nodiscard]] HRESULT CSubpicInputPin::SetMediaType(const CMediaType* const mtIn){
 	return CBasePin::SetMediaType(mtIn);
 }
 
-bool CSubpicInputPin::HasAnythingToRender(REFERENCE_TIME rt)
-{
+[[nodiscard]] bool CSubpicInputPin::HasAnythingToRender(const REFERENCE_TIME rt) {
 	if (!IsConnected()) {
 		return false;
 	}
@@ -1401,7 +1367,7 @@ bool CSubpicInputPin::HasAnythingToRender(REFERENCE_TIME rt)
 	CAutoLock cAutoLock(&m_csReceive);
 
 	for (const auto& sp : m_dvdspus) {
-		if (sp->m_rtStart <= rt && rt < sp->m_rtStop && (sp->m_fForced || m_spon)) {
+		if ((sp->m_rtStart <= rt) && (rt < sp->m_rtStop) && (sp->m_fForced || m_spon)) {
 			return true;
 		}
 	}
@@ -1409,12 +1375,11 @@ bool CSubpicInputPin::HasAnythingToRender(REFERENCE_TIME rt)
 	return false;
 }
 
-void CSubpicInputPin::RenderSubpics(REFERENCE_TIME rt, BYTE** yuv, int w, int h)
-{
+void CSubpicInputPin::RenderSubpics(const REFERENCE_TIME rt, BYTE** const yuv, const int w, const int h){
 	CAutoLock cAutoLock(&m_csReceive);
 
 	// remove no longer needed things first
-	for (auto it = m_dvdspus.begin(); it != m_dvdspus.end();) {
+	for (auto it{ m_dvdspus.begin() }; it != m_dvdspus.end();) {
 		if ((*it)->m_rtStop <= rt) {
 			it = m_dvdspus.erase(it);
 		} else {
@@ -1423,33 +1388,32 @@ void CSubpicInputPin::RenderSubpics(REFERENCE_TIME rt, BYTE** yuv, int w, int h)
 	}
 
 	for (const auto& sp : m_dvdspus) {
-		if (sp->m_rtStart <= rt && rt < sp->m_rtStop
-				&& (m_spon || (sp->m_fForced && (static_cast<CMpeg2DecFilter*>(m_pFilter))->IsForcedSubtitlesEnabled()))) {
+		if ((sp->m_rtStart <= rt) && (rt < sp->m_rtStop)
+				&& (m_spon || (sp->m_fForced && ((static_cast<CMpeg2DecFilter*>(m_pFilter))->IsForcedSubtitlesEnabled())))) {
 
-			const AM_PROPERTY_SPHLI* psphli = (m_sphli && sp->m_rtStart <= PTS2RT(m_sphli->StartPTM) && PTS2RT(m_sphli->StartPTM) < sp->m_rtStop) ? m_sphli.get() : nullptr;
+			const AM_PROPERTY_SPHLI* const psphli{ (m_sphli && (sp->m_rtStart <= PTS2RT(m_sphli->StartPTM)) && (PTS2RT(m_sphli->StartPTM) < sp->m_rtStop)) ? m_sphli.get() : nullptr };
 
-			sp->Render(rt, yuv, w, h, m_sppal, m_fsppal, psphli);
+			sp->Render(rt, yuv, w, h, m_sppal.data(), m_fsppal, psphli);
 		}
 	}
 }
 
-HRESULT CSubpicInputPin::Transform(IMediaSample* pSample)
-{
+[[nodiscard]] HRESULT CSubpicInputPin::Transform(IMediaSample* const pSample) {
 	AM_MEDIA_TYPE* pmt;
-	HRESULT hr = pSample->GetMediaType(&pmt);
+	HRESULT hr{ static_cast<HRESULT>(pSample->GetMediaType(&pmt)) };
 	if (SUCCEEDED(hr) && pmt) {
 		CMediaType mt(*pmt);
 		SetMediaType(&mt);
 		DeleteMediaType(pmt);
 	}
 
-	BYTE* pDataIn = nullptr;
+	BYTE* pDataIn{ nullptr };
 	hr = pSample->GetPointer(&pDataIn);
 	if (FAILED(hr)) {
 		return hr;
 	}
 
-	long len = pSample->GetActualDataLength();
+	long len{ static_cast<long>(pSample->GetActualDataLength()) };
 
 	StripPacket(pDataIn, len);
 
@@ -1459,24 +1423,24 @@ HRESULT CSubpicInputPin::Transform(IMediaSample* pSample)
 
 	CAutoLock cAutoLock(&m_csReceive);
 
-	REFERENCE_TIME rtStart = 0, rtStop = 0;
+	REFERENCE_TIME rtStart{ 0 }, rtStop{ 0 };
 	hr = pSample->GetTime(&rtStart, &rtStop);
 
 	if (FAILED(hr)) {
 		if (m_dvdspus.size()) {
-			auto& sp = m_dvdspus.back();
+			auto& sp{ m_dvdspus.back() };
 			sp->m_data.insert(sp->m_data.end(), pDataIn, pDataIn + len);
 		}
 	} else {
-		for (auto it = m_dvdspus.rbegin(); it != m_dvdspus.rend(); ++it) {
-			auto& sp = *it;
+		for (auto it{ m_dvdspus.rbegin() }; it != m_dvdspus.rend(); ++it) {
+			auto& sp{ *it };
 			if (sp->m_rtStop == _I64_MAX) {
 				sp->m_rtStop = rtStart;
 				break;
 			}
 		}
 
-		auto p = std::make_unique<dvdspu>();
+		auto p{ std::make_unique<dvdspu>() };
 
 		p->m_rtStart = rtStart;
 		p->m_rtStop = _I64_MAX;
@@ -1493,8 +1457,7 @@ HRESULT CSubpicInputPin::Transform(IMediaSample* pSample)
 	return S_FALSE;
 }
 
-STDMETHODIMP CSubpicInputPin::EndFlush()
-{
+[[nodiscard]] STDMETHODIMP CSubpicInputPin::EndFlush() {
 	CAutoLock cAutoLock(&m_csReceive);
 	m_dvdspus.clear();
 	return S_OK;
@@ -1502,30 +1465,28 @@ STDMETHODIMP CSubpicInputPin::EndFlush()
 
 // IKsPropertySet
 
-static bool IsSPHLIEqual(AM_PROPERTY_SPHLI* pSPHLI1, AM_PROPERTY_SPHLI* pSPHLI2)
-{
+[[nodiscard]] static bool IsSPHLIEqual(AM_PROPERTY_SPHLI* const pSPHLI1, AM_PROPERTY_SPHLI* const pSPHLI2) {
 	return (pSPHLI1 && pSPHLI2
-			&& pSPHLI1->StartX == pSPHLI2->StartX
-			&& pSPHLI1->StopX  == pSPHLI2->StopX
-			&& pSPHLI1->StartY == pSPHLI2->StartY
-			&& pSPHLI1->StopY  == pSPHLI2->StopY
-			&& !memcmp(&pSPHLI1->ColCon, &pSPHLI2->ColCon, sizeof(AM_COLCON)));
+			&& (pSPHLI1->StartX == pSPHLI2->StartX)
+			&& (pSPHLI1->StopX  == pSPHLI2->StopX)
+			&& (pSPHLI1->StartY == pSPHLI2->StartY)
+			&& (pSPHLI1->StopY  == pSPHLI2->StopY)
+			&& !std::memcmp(&pSPHLI1->ColCon, &pSPHLI2->ColCon, sizeof(AM_COLCON)));
 }
 
-STDMETHODIMP CSubpicInputPin::Set(REFGUID PropSet, ULONG Id, LPVOID pInstanceData, ULONG InstanceLength, LPVOID pPropertyData, ULONG DataLength)
-{
+[[nodiscard]] STDMETHODIMP CSubpicInputPin::Set(REFGUID PropSet, const ULONG Id, const LPVOID pInstanceData, const ULONG InstanceLength, const LPVOID pPropertyData, const ULONG DataLength) {
 	if (PropSet != AM_KSPROPSETID_DvdSubPic) {
 		return __super::Set(PropSet, Id, pInstanceData, InstanceLength, pPropertyData, DataLength);
 	}
 
-	bool bRefresh = false;
+	bool bRefresh{ false };
 
 	switch (Id) {
 		case AM_PROPERTY_DVDSUBPIC_PALETTE: {
 			CAutoLock cAutoLock(&m_csReceive);
 
-			AM_PROPERTY_SPPAL* pSPPAL = (AM_PROPERTY_SPPAL*)pPropertyData;
-			memcpy(m_sppal, pSPPAL->sppal, sizeof(AM_PROPERTY_SPPAL));
+			AM_PROPERTY_SPPAL* const pSPPAL{ reinterpret_cast<AM_PROPERTY_SPPAL*>(const_cast<void*>(static_cast<const void*>(pPropertyData))) };
+			std::memcpy(m_sppal.data(), pSPPAL->sppal, sizeof(AM_PROPERTY_SPPAL));
 			m_fsppal = true;
 
 			DLog(L"DVD Palette Event");
@@ -1534,7 +1495,7 @@ STDMETHODIMP CSubpicInputPin::Set(REFGUID PropSet, ULONG Id, LPVOID pInstanceDat
 		case AM_PROPERTY_DVDSUBPIC_HLI: {
 			CAutoLock cAutoLock(&m_csReceive);
 
-			AM_PROPERTY_SPHLI* pSPHLI = (AM_PROPERTY_SPHLI*)pPropertyData;
+			AM_PROPERTY_SPHLI* const pSPHLI{ reinterpret_cast<AM_PROPERTY_SPHLI*>(const_cast<void*>(static_cast<const void*>(pPropertyData))) };
 
 			if (pSPHLI->HLISS) {
 				if (!m_sphli || !IsSPHLIEqual(pSPHLI, m_sphli.get())) {
@@ -1553,7 +1514,7 @@ STDMETHODIMP CSubpicInputPin::Set(REFGUID PropSet, ULONG Id, LPVOID pInstanceDat
 		case AM_PROPERTY_DVDSUBPIC_COMPOSIT_ON: {
 			CAutoLock cAutoLock(&m_csReceive);
 
-			AM_PROPERTY_COMPOSIT_ON* pCompositOn = (AM_PROPERTY_COMPOSIT_ON*)pPropertyData;
+			AM_PROPERTY_COMPOSIT_ON* const pCompositOn{ reinterpret_cast<AM_PROPERTY_COMPOSIT_ON*>(const_cast<void*>(static_cast<const void*>(pPropertyData))) };
 			m_spon = *pCompositOn;
 
 			DLog(L"DVD Composit Event");
@@ -1570,8 +1531,7 @@ STDMETHODIMP CSubpicInputPin::Set(REFGUID PropSet, ULONG Id, LPVOID pInstanceDat
 	return S_OK;
 }
 
-STDMETHODIMP CSubpicInputPin::QuerySupported(REFGUID PropSet, ULONG Id, ULONG* pTypeSupport)
-{
+[[nodiscard]] STDMETHODIMP CSubpicInputPin::QuerySupported(REFGUID PropSet, const ULONG Id, ULONG* const pTypeSupport){
 	if (PropSet != AM_KSPROPSETID_DvdSubPic) {
 		return __super::QuerySupported(PropSet, Id, pTypeSupport);
 	}
@@ -1595,12 +1555,12 @@ bool CSubpicInputPin::dvdspu::Parse()
 {
 	m_offsets.clear();
 
-	auto p = m_data.data();
+	const auto p{ m_data.data() };
 
-	WORD packetsize = (p[0] << 8) | p[1];
-	WORD datasize = (p[2] << 8) | p[3];
+	const WORD packetsize{ static_cast<WORD>((p[0] << 8) | p[1]) };
+	const WORD datasize{ static_cast<WORD>((p[2] << 8) | p[3]) };
 
-	if (packetsize > m_data.size() || datasize > packetsize) {
+	if ((packetsize > m_data.size()) || (datasize > packetsize)) {
 		return false;
 	}
 
@@ -1611,17 +1571,17 @@ bool CSubpicInputPin::dvdspu::Parse()
 	do {
 		i = next;
 
-		int pts = GetWORD;
+		const int pts = GetWORD;
 		next = GetWORD;
 
-		if (next > packetsize || next < datasize) {
+		if ((next > packetsize) || (next < datasize)) {
 			return false;
 		}
 
-		REFERENCE_TIME rt = m_rtStart + 1024 * PTS2RT(pts);
+		const REFERENCE_TIME rt{ m_rtStart + 1024 * PTS2RT(pts) };
 
-		for (bool fBreak = false; !fBreak; ) {
-			int len = 0;
+		for (bool fBreak{ false }; !fBreak; ) {
+			int len{ 0 };
 
 			switch (p[i]) {
 				case 0x00:
@@ -1707,49 +1667,49 @@ bool CSubpicInputPin::dvdspu::Parse()
 			}
 		}
 
-		offset_t o = {rt, m_sphli};
+		offset_t o {rt, m_sphli};
 		m_offsets.push_back(o); // is it always going to be sorted?
-	} while (i <= next && i < packetsize);
+	} while ((i <= next) && (i < packetsize));
 
 #undef GetWORD
 
 	return true;
 }
 
-static BYTE GetNibble(const BYTE* p, uint32_t* offset, const int& nField, int& fAligned)
-{
-	BYTE ret = (p[offset[nField]] >> (fAligned << 2)) & 0x0f;
+[[nodiscard]] static BYTE GetNibble(const BYTE* const p, std::uint32_t* const offset, const int& nField, int& fAligned) {
+	const BYTE ret{ static_cast<BYTE>((p[offset[nField]] >> (fAligned << 2)) & 0x0f) };
 	offset[nField] += 1 - fAligned;
 	fAligned = !fAligned;
 	return ret;
 }
 
-static void DrawPixel(BYTE** yuv, CPoint pt, int pitch, AM_DVD_YUV c)
-{
+static void DrawPixel(BYTE** const yuv, const CPoint pt, const int pitch, const AM_DVD_YUV c) {
 	if (c.Reserved == 0) {
 		return;
 	}
-	int contrast = c.Reserved;
+	const int contrast{ static_cast<int>(c.Reserved) };
+	CPoint pixel{ pt };
+	int rowPitch{ pitch };
 
-	BYTE* p = &yuv[0][pt.y * pitch + pt.x];
+	BYTE* p{ &yuv[0][pixel.y * rowPitch + pixel.x] };
 	//*p = (*p*(15-contrast) + c.Y*contrast)>>4;
 	*p -= (*p - c.Y) * contrast >> 4;
 
-	if (pt.y & 1) {
+	if (pixel.y & 1) {
 		return;    // since U/V is half res there is no need to overwrite the same line again
 	}
 
-	pt.x = (pt.x + 1) / 2;
-	pt.y = (pt.y /*+ 1*/) / 2; // only paint the upper field always, don't round it
-	pitch /= 2;
+	pixel.x = (pixel.x + 1) / 2;
+	pixel.y = (pixel.y /*+ 1*/) / 2; // only paint the upper field always, don't round it
+	rowPitch /= 2;
 
 	// U/V is exchanged? wierd but looks true when comparing the outputted colors from other decoders
 
-	p = &yuv[1][pt.y * pitch + pt.x];
+	p = &yuv[1][pixel.y * rowPitch + pixel.x];
 	//*p = (BYTE)(((((int)*p-0x80)*(15-contrast) + ((int)c.V-0x80)*contrast) >> 4) + 0x80);
 	*p -= (*p - c.V) * contrast >> 4;
 
-	p = &yuv[2][pt.y * pitch + pt.x];
+	p = &yuv[2][pixel.y * rowPitch + pixel.x];
 	//*p = (BYTE)(((((int)*p-0x80)*(15-contrast) + ((int)c.U-0x80)*contrast) >> 4) + 0x80);
 	*p -= (*p - c.U) * contrast >> 4;
 
@@ -1759,32 +1719,33 @@ static void DrawPixel(BYTE** yuv, CPoint pt, int pitch, AM_DVD_YUV c)
 }
 
 template<typename Func>
-static void DrawPixels(BYTE** yuv, int pitch, CPoint pt, int len, const CRect& rc, uint32_t code, const Func& ColorFunc)
-{
-	if (pt.y < rc.top || pt.y >= rc.bottom) {
+static void DrawPixels(BYTE** const yuv, const int pitch, const CPoint pt, const int len, const CRect& rc, const std::uint32_t code, const Func& ColorFunc){
+	CPoint pixel{ pt };
+	int remaining{ len };
+	if ((pixel.y < rc.top) || (pixel.y >= rc.bottom)) {
 		return;
 	}
-	if (pt.x < rc.left) {
-		len -= rc.left - pt.x;
-		pt.x = rc.left;
+	if (pixel.x < rc.left) {
+		remaining -= rc.left - pixel.x;
+		pixel.x = rc.left;
 	}
-	if (pt.x + len > rc.right) {
-		len = rc.right - pt.x;
+	if (pixel.x + remaining > rc.right) {
+		remaining = rc.right - pixel.x;
 	}
-	if (len <= 0 || pt.x >= rc.right) {
+	if ((remaining <= 0) || (pixel.x >= rc.right)) {
 		return;
 	}
 
-	while (len-- > 0) {
-		DrawPixel(yuv, pt, pitch, ColorFunc(pt, code));
-		pt.x++;
+	while (remaining-- > 0) {
+		DrawPixel(yuv, pixel, pitch, ColorFunc(pixel, code));
+		++pixel.x;
 	}
 }
 
-void CSubpicInputPin::dvdspu::Render(REFERENCE_TIME rt, BYTE** yuv, int w, int h, AM_DVD_YUV* sppal, bool fsppal, const AM_PROPERTY_SPHLI* psphli)
+void CSubpicInputPin::dvdspu::Render(const REFERENCE_TIME rt, BYTE** const yuv, const int w, const int h, AM_DVD_YUV* const sppal, const bool fsppal, const AM_PROPERTY_SPHLI* const psphli)
 {
-	auto getSphli = [&]() -> const AM_PROPERTY_SPHLI& {
-		if (m_offsets.size() > 1) {
+	auto getSphli { [&]() -> const AM_PROPERTY_SPHLI& {
+		if (m_offsets.size() > 1U) {
 			for (const auto& o : m_offsets) {
 				if (rt >= o.rt) {
 					return o.sphli;
@@ -1793,19 +1754,19 @@ void CSubpicInputPin::dvdspu::Render(REFERENCE_TIME rt, BYTE** yuv, int w, int h
 		}
 
 		return m_sphli;
-	};
+	}};
 
-	auto p = m_data.data();
-	uint32_t offset[2] = {m_offset[0], m_offset[1]};
+	const auto p{ m_data.data() };
+	std::array<std::uint32_t, 2U> offset{m_offset[0], m_offset[1]};
 
-	auto& sphli = getSphli();
-	CPoint pt(sphli.StartX, sphli.StartY);
-	CRect rc(pt, CPoint(sphli.StopX, sphli.StopY));
+	auto& sphli{ getSphli() };
+	CPoint pt{sphli.StartX, sphli.StartY};
+	CRect rc{pt, CPoint{sphli.StopX, sphli.StopY}};
 
-	CRect rcclip(0, 0, w, h);
+	CRect rcclip{0, 0, w, h};
 	rcclip &= rc;
 
-	AM_DVD_YUV pal[4];
+	std::array<AM_DVD_YUV, 4U> pal{};
 	pal[0] = sppal[fsppal ? sphli.ColCon.backcol : 0];
 	pal[0].Reserved = sphli.ColCon.backcon;
 	pal[1] = sppal[fsppal ? sphli.ColCon.patcol : 1];
@@ -1816,10 +1777,10 @@ void CSubpicInputPin::dvdspu::Render(REFERENCE_TIME rt, BYTE** yuv, int w, int h
 	pal[3].Reserved = sphli.ColCon.emph2con;
 
 	CRect rcSphli;
-	AM_DVD_YUV palSphli[4]{};
+	std::array<AM_DVD_YUV, 4U> palSphli{};
 	if (psphli) {
 		rcSphli = rcclip;
-		rcSphli &= CRect(psphli->StartX, psphli->StartY, psphli->StopX, psphli->StopY);
+		rcSphli &= CRect{psphli->StartX, psphli->StartY, psphli->StopX, psphli->StopY};
 
 		palSphli[0] = sppal[fsppal ? psphli->ColCon.backcol : 0];
 		palSphli[0].Reserved = psphli->ColCon.backcon;
@@ -1831,30 +1792,30 @@ void CSubpicInputPin::dvdspu::Render(REFERENCE_TIME rt, BYTE** yuv, int w, int h
 		palSphli[3].Reserved = psphli->ColCon.emph2con;
 	}
 
-	int nField = 0;
-	int fAligned = 1;
+	int nField{ 0 };
+	int fAligned{ 1 };
 
-	DWORD end[2] = {offset[1], (p[2] << 8) | p[3]};
+	std::array<DWORD, 2U> end{offset[1], (p[2] << 8) | p[3]};
 	if (offset[0] > offset[1]) {
 		end[0] = (p[2] << 8) | p[3];
 		end[1] = offset[0];
 	}
 
-	auto ColorFunc = [&](CPoint pt, uint32_t code) {
+	auto ColorFunc { [&](const CPoint pt, const std::uint32_t code) {
 		if (psphli && rcSphli.PtInRect(pt)) {
 			return palSphli[code];
 		}
 		return pal[code];
-	};
+	}};
 
-	while ((nField == 0 && offset[0] < end[0]) || (nField == 1 && offset[1] < end[1])) {
-		uint32_t code;
+	while (((nField == 0) && (offset[0] < end[0])) || ((nField == 1) && (offset[1] < end[1]))) {
+		std::uint32_t code;
 
-		if ((code = GetNibble(p, offset, nField, fAligned)) >= 0x4
-				|| (code = (code << 4) | GetNibble(p, offset, nField, fAligned)) >= 0x10
-				|| (code = (code << 4) | GetNibble(p, offset, nField, fAligned)) >= 0x40
-				|| (code = (code << 4) | GetNibble(p, offset, nField, fAligned)) >= 0x100) {
-			auto len = code >> 2;
+		if (((code = GetNibble(p, offset.data(), nField, fAligned)) >= 0x4)
+				|| ((code = (code << 4) | GetNibble(p, offset.data(), nField, fAligned)) >= 0x10)
+				|| ((code = (code << 4) | GetNibble(p, offset.data(), nField, fAligned)) >= 0x40)
+				|| ((code = (code << 4) | GetNibble(p, offset.data(), nField, fAligned)) >= 0x100)) {
+			const auto len{ code >> 2 };
 			DrawPixels(yuv, w, pt, len, rcclip, code & 3, ColorFunc);
 			if ((pt.x += len) < rc.right) {
 				continue;
@@ -1864,11 +1825,11 @@ void CSubpicInputPin::dvdspu::Render(REFERENCE_TIME rt, BYTE** yuv, int w, int h
 		DrawPixels(yuv, w, pt, rc.right - pt.x, rcclip, code & 3, ColorFunc);
 
 		if (!fAligned) {
-			GetNibble(p, offset, nField, fAligned);    // align to byte
+			GetNibble(p, offset.data(), nField, fAligned);    // align to byte
 		}
 
 		pt.x = rc.left;
-		pt.y++;
+		++pt.y;
 		nField = 1 - nField;
 	}
 }
@@ -1877,20 +1838,18 @@ void CSubpicInputPin::dvdspu::Render(REFERENCE_TIME rt, BYTE** yuv, int w, int h
 // CClosedCaptionOutputPin
 //
 
-CClosedCaptionOutputPin::CClosedCaptionOutputPin(CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr)
-	: CBaseOutputPin(L"CClosedCaptionOutputPin", pFilter, pLock, phr, L"~CC")
+CClosedCaptionOutputPin::CClosedCaptionOutputPin(CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr)
+	: CBaseOutputPin{L"CClosedCaptionOutputPin", pFilter, pLock, phr, L"~CC"}
 {
 }
 
-HRESULT CClosedCaptionOutputPin::CheckMediaType(const CMediaType* mtOut)
-{
-	return mtOut->majortype == MEDIATYPE_AUXLine21Data && mtOut->subtype == MEDIASUBTYPE_Line21_GOPPacket
+[[nodiscard]] HRESULT CClosedCaptionOutputPin::CheckMediaType(const CMediaType* const mtOut) {
+	return (mtOut->majortype == MEDIATYPE_AUXLine21Data) && (mtOut->subtype == MEDIASUBTYPE_Line21_GOPPacket)
 		   ? S_OK
 		   : VFW_E_TYPE_NOT_ACCEPTED;
 }
 
-HRESULT CClosedCaptionOutputPin::GetMediaType(int iPosition, CMediaType* pmt)
-{
+[[nodiscard]] HRESULT CClosedCaptionOutputPin::GetMediaType(const int iPosition, CMediaType* const pmt) {
 	if (iPosition < 0) {
 		return E_INVALIDARG;
 	}
@@ -1907,35 +1866,33 @@ HRESULT CClosedCaptionOutputPin::GetMediaType(int iPosition, CMediaType* pmt)
 	return S_OK;
 }
 
-HRESULT CClosedCaptionOutputPin::DecideBufferSize(IMemAllocator* pAllocator, ALLOCATOR_PROPERTIES* pProperties)
-{
+[[nodiscard]] HRESULT CClosedCaptionOutputPin::DecideBufferSize(IMemAllocator* const pAllocator, ALLOCATOR_PROPERTIES* const pProperties){
 	pProperties->cBuffers = 1;
 	pProperties->cbBuffer = 2048;
 	pProperties->cbAlign  = 1;
 	pProperties->cbPrefix = 0;
 
 	ALLOCATOR_PROPERTIES Actual;
-	HRESULT hr = pAllocator->SetProperties(pProperties, &Actual);
+	const HRESULT hr{ static_cast<HRESULT>(pAllocator->SetProperties(pProperties, &Actual)) };
 	if (FAILED(hr)) {
 		return hr;
 	}
 
-	return pProperties->cBuffers > Actual.cBuffers || pProperties->cbBuffer > Actual.cbBuffer
+	return (pProperties->cBuffers > Actual.cBuffers) || (pProperties->cbBuffer > Actual.cbBuffer)
 		   ? E_FAIL
 		   : NOERROR;
 }
 
-HRESULT CClosedCaptionOutputPin::Deliver(const void* ptr, int len)
-{
-	HRESULT hr = S_FALSE;
+[[nodiscard]] HRESULT CClosedCaptionOutputPin::Deliver(const void* const ptr, const int len){
+	HRESULT hr{ static_cast<HRESULT>(S_FALSE) };
 
-	if (len > 4 && ptr && GETU32(ptr) == 0xf8014343 && IsConnected()) {
+	if ((len > 4) && ptr && (GETU32(ptr) == 0xf8014343) && IsConnected()) {
 		CComPtr<IMediaSample> pSample;
 		GetDeliveryBuffer(&pSample, nullptr, nullptr, 0);
-		BYTE* pData = nullptr;
+		BYTE* pData{ nullptr };
 		pSample->GetPointer(&pData);
 		GETU32(pData) = 0xb2010000;
-		memcpy(pData + 4, ptr, len);
+		std::memcpy(pData + 4, ptr, len);
 		pSample->SetActualDataLength(len + 4);
 		hr = __super::Deliver(pSample);
 	}

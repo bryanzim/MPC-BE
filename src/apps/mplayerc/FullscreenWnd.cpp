@@ -27,9 +27,9 @@
 
 IMPLEMENT_DYNAMIC(CFullscreenWnd, CWnd)
 
-CFullscreenWnd::CFullscreenWnd(CMainFrame* pMainFrame)
-	: m_pMainFrame(pMainFrame)
-	, m_hCursor(::LoadCursorW(nullptr, IDC_ARROW))
+CFullscreenWnd::CFullscreenWnd(CMainFrame* const pMainFrame)
+	: m_pMainFrame{pMainFrame}
+	, m_hCursor{::LoadCursorW(nullptr, IDC_ARROW)}
 {
 }
 
@@ -39,12 +39,11 @@ CFullscreenWnd::~CFullscreenWnd()
 
 // CFullscreenWnd message handlers
 
-int CFullscreenWnd::OnCreate(LPCREATESTRUCT lpCreateStruct)
-{
+[[nodiscard]] int CFullscreenWnd::OnCreate(const LPCREATESTRUCT lpCreateStruct) {
 	if (CWnd::OnCreate(lpCreateStruct) == -1)
-		return -1;
+		{ return -1; }
 
-	int digitizerStatus = GetSystemMetrics(SM_DIGITIZER);
+	const int digitizerStatus{ static_cast<int>(::GetSystemMetrics(SM_DIGITIZER)) };
 	if ((digitizerStatus & (NID_READY + NID_MULTI_INPUT))) {
 		DLog(L"CFullscreenWnd::OnCreate() : touch is ready for input + support multiple inputs");
 		if (!RegisterTouchWindow()) {
@@ -55,8 +54,7 @@ int CFullscreenWnd::OnCreate(LPCREATESTRUCT lpCreateStruct)
 	return 0;
 }
 
-void CFullscreenWnd::OnLButtonDown(UINT nFlags, CPoint point)
-{
+void CFullscreenWnd::OnLButtonDown(const UINT nFlags, const CPoint point) {
 	if (m_pMainFrame) {
 		if (!(m_pMainFrame->IsD3DFullScreenMode() && m_pMainFrame->m_OSD.OnLButtonDown(nFlags, point))) {
 			m_pMainFrame->PostMessageW(WM_LBUTTONDOWN, nFlags, MAKELPARAM(point.x, point.y));
@@ -67,8 +65,7 @@ void CFullscreenWnd::OnLButtonDown(UINT nFlags, CPoint point)
 	CWnd::OnLButtonDown(nFlags, point);
 }
 
-void CFullscreenWnd::OnLButtonUp(UINT nFlags, CPoint point)
-{
+void CFullscreenWnd::OnLButtonUp(const UINT nFlags, const CPoint point) {
 	if (m_pMainFrame) {
 		if (!(m_pMainFrame->IsD3DFullScreenMode() && m_pMainFrame->m_OSD.OnLButtonUp(nFlags, point))) {
 			m_pMainFrame->PostMessageW(WM_LBUTTONUP, nFlags, MAKELPARAM(point.x, point.y));
@@ -79,17 +76,16 @@ void CFullscreenWnd::OnLButtonUp(UINT nFlags, CPoint point)
 	CWnd::OnLButtonUp(nFlags, point);
 }
 
-void CFullscreenWnd::OnMouseMove(UINT nFlags, CPoint point)
-{
+void CFullscreenWnd::OnMouseMove(const UINT nFlags, const CPoint point) {
 	if (!m_bTrackingMouseLeave) {
-		TRACKMOUSEEVENT tme = { sizeof(tme), TME_LEAVE, this->m_hWnd };
-		if (TrackMouseEvent(&tme)) {
+		TRACKMOUSEEVENT tme { sizeof(tme), TME_LEAVE, this->m_hWnd };
+		if (::TrackMouseEvent(&tme)) {
 			m_bTrackingMouseLeave = true;
 		}
 	}
 
 	if (m_pMainFrame) {
-		if (m_pMainFrame->IsD3DFullScreenMode() && m_pMainFrame->m_OSD.OnMouseMove(nFlags, point)) {
+		if ((m_pMainFrame->IsD3DFullScreenMode()) && (m_pMainFrame->m_OSD.OnMouseMove(nFlags, point))) {
 			m_pMainFrame->KillTimer(CMainFrame::TIMER_MOUSEHIDER);
 		} else {
 			m_pMainFrame->PostMessageW(WM_MOUSEMOVE, nFlags, MAKELPARAM(point.x, point.y));
@@ -100,8 +96,7 @@ void CFullscreenWnd::OnMouseMove(UINT nFlags, CPoint point)
 	CWnd::OnMouseMove(nFlags, point);
 }
 
-void CFullscreenWnd::OnMouseLeave()
-{
+void CFullscreenWnd::OnMouseLeave() {
 	m_bTrackingMouseLeave = false;
 
 	if (m_pMainFrame) {
@@ -112,13 +107,11 @@ void CFullscreenWnd::OnMouseLeave()
 	CWnd::OnMouseLeave();
 }
 
-BOOL CFullscreenWnd::OnEraseBkgnd(CDC* pDC)
-{
+[[nodiscard]] BOOL CFullscreenWnd::OnEraseBkgnd([[maybe_unused]] CDC* const pDC) {
 	return FALSE;
 }
 
-BOOL CFullscreenWnd::OnSetCursor(CWnd* pWnd, UINT nHitTest, UINT message)
-{
+[[nodiscard]] BOOL CFullscreenWnd::OnSetCursor([[maybe_unused]] CWnd* const pWnd, [[maybe_unused]] const UINT nHitTest, [[maybe_unused]] const UINT message) {
 	if (m_bCursorVisible) {
 		::SetCursor(m_hCursor);
 	} else {
@@ -129,24 +122,17 @@ BOOL CFullscreenWnd::OnSetCursor(CWnd* pWnd, UINT nHitTest, UINT message)
 }
 
 
-void CFullscreenWnd::ShowCursor(bool bVisible)
-{
+void CFullscreenWnd::ShowCursor(const bool bVisible) {
 	if (m_bCursorVisible != bVisible) {
 		m_bCursorVisible = bVisible;
 		PostMessageW(WM_SETCURSOR, 0, 0);
 	}
 }
 
-void CFullscreenWnd::SetCursor(LPCWSTR lpCursorName)
-{
+void CFullscreenWnd::SetCursor(const LPCWSTR lpCursorName) {
 	m_hCursor = ::LoadCursorW(nullptr, lpCursorName);
 	m_bCursorVisible = true;
 	PostMessageW(WM_SETCURSOR, 0, 0);
-}
-
-bool CFullscreenWnd::IsWindow() const
-{
-	return !!m_hWnd;
 }
 
 BEGIN_MESSAGE_MAP(CFullscreenWnd, CWnd)
@@ -159,8 +145,7 @@ BEGIN_MESSAGE_MAP(CFullscreenWnd, CWnd)
 	ON_WM_CREATE()
 END_MESSAGE_MAP()
 
-BOOL CFullscreenWnd::PreTranslateMessage(MSG* pMsg)
-{
+[[nodiscard]] BOOL CFullscreenWnd::PreTranslateMessage(MSG* const pMsg){
 	switch (pMsg->message) {
 		case WM_SYSKEYDOWN :
 		case WM_SYSKEYUP :
@@ -192,8 +177,7 @@ BOOL CFullscreenWnd::PreTranslateMessage(MSG* pMsg)
 	return CWnd::PreTranslateMessage(pMsg);
 }
 
-BOOL CFullscreenWnd::PreCreateWindow(CREATESTRUCT& cs)
-{
+[[nodiscard]] BOOL CFullscreenWnd::PreCreateWindow(CREATESTRUCT& cs) {
 	if (!CWnd::PreCreateWindow(cs)) {
 		return FALSE;
 	}
@@ -204,19 +188,18 @@ BOOL CFullscreenWnd::PreCreateWindow(CREATESTRUCT& cs)
 
 	cs.style &= ~WS_BORDER;
 	cs.lpszClass = AfxRegisterWndClass(CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS | CS_NOCLOSE,
-									   m_hCursor, HBRUSH(COLOR_WINDOW + 1));
+									   m_hCursor, reinterpret_cast<HBRUSH>(static_cast<ULONG_PTR>(COLOR_WINDOW + 1)));
 
 	return TRUE;
 }
 
-LRESULT CFullscreenWnd::WindowProc(UINT message, WPARAM wParam, LPARAM lParam)
-{
+[[nodiscard]] LRESULT CFullscreenWnd::WindowProc(const UINT message, const WPARAM wParam, const LPARAM lParam) {
 	switch (message) {
 		case WM_COMMAND :
 			m_pMainFrame->PostMessageW(message, wParam, lParam);
 			break;
 		case WM_NCACTIVATE :
-			if (!wParam && !m_pMainFrame->CanShowDialog()) {
+			if (!wParam && (!m_pMainFrame->CanShowDialog())) {
 				return 0;
 			}
 			break;
@@ -225,7 +208,6 @@ LRESULT CFullscreenWnd::WindowProc(UINT message, WPARAM wParam, LPARAM lParam)
 	return CWnd::WindowProc(message, wParam, lParam);
 }
 
-BOOL CFullscreenWnd::OnTouchInput(CPoint pt, int nInputNumber, int nInputsCount, PTOUCHINPUT pInput)
-{
+[[nodiscard]] BOOL CFullscreenWnd::OnTouchInput(const CPoint pt, const int nInputNumber, const int nInputsCount, const PTOUCHINPUT pInput) {
 	return m_pMainFrame->OnTouchInput(pt, nInputNumber, nInputsCount, pInput);
 }

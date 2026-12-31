@@ -22,7 +22,7 @@
 #include "stdafx.h"
 #include "LineNumberEdit.h"
 
-UINT urm_SELECTLINE = ::RegisterWindowMessageW( L"_LINE_NUMBER_EDIT_SELECTLINE_" );
+UINT urm_SELECTLINE{ static_cast<UINT>(::RegisterWindowMessageW( L"_LINE_NUMBER_EDIT_SELECTLINE_" )) };
 
 // CLineNumberEdit
 
@@ -46,8 +46,8 @@ CLineNumberEdit::CLineNumberEdit()
 	m_bUseDisabledSystemColours = TRUE;
 	m_EnabledFgCol = RGB( 0, 0, 0 );
 	m_EnabledBgCol = RGB( 200, 200, 200 );
-	m_DisabledFgCol = GetSysColor( COLOR_GRAYTEXT );
-	m_DisabledBgCol = GetSysColor( COLOR_3DFACE );
+	m_DisabledFgCol = ::GetSysColor( COLOR_GRAYTEXT );
+	m_DisabledBgCol = ::GetSysColor( COLOR_3DFACE );
 
 	SetWindowColour();
 }
@@ -69,8 +69,7 @@ BEGIN_MESSAGE_MAP(CLineNumberEdit, CEdit)
 	ON_REGISTERED_MESSAGE(urm_SELECTLINE, OnSelectLine)
 END_MESSAGE_MAP()
 
-void CLineNumberEdit::PreSubclassWindow()
-{
+void CLineNumberEdit::PreSubclassWindow() {
 	// Unfortunately, we can't change to ES_MULTILINE
 	// during run-time.
 	ASSERT( GetStyle() & ES_MULTILINE );
@@ -81,48 +80,41 @@ void CLineNumberEdit::PreSubclassWindow()
 
 // CLineNumberEdit message handlers
 
-void CLineNumberEdit::OnSysColorChange()
-{
+void CLineNumberEdit::OnSysColorChange() {
 	CEdit::OnSysColorChange();
 
 	// update the CStatic with the new colours
 	SetWindowColour( IsWindowEnabled() );
 }
 
-LRESULT CLineNumberEdit::OnSetText( WPARAM wParam, LPARAM lParam )
-{
+[[nodiscard]] LRESULT CLineNumberEdit::OnSetText( const WPARAM wParam, const LPARAM lParam ) {
 	// Default processing
-	LRESULT retval = DefWindowProcW( WM_SETTEXT, wParam, lParam );
+	const LRESULT retval{ DefWindowProcW( WM_SETTEXT, wParam, lParam ) };
 	UpdateTopAndBottom();
 	return retval;
 }
 
-void CLineNumberEdit::OnChange()
-{
+void CLineNumberEdit::OnChange() {
 	UpdateTopAndBottom();
 }
 
-void CLineNumberEdit::OnVscroll()
-{
+void CLineNumberEdit::OnVscroll() {
 	UpdateTopAndBottom();
 }
 
-void CLineNumberEdit::OnVScroll( UINT nSBCode, UINT nPos, CScrollBar* pScrollBar )
-{
+void CLineNumberEdit::OnVScroll( const UINT nSBCode, const UINT nPos, CScrollBar* const pScrollBar ){
 	CEdit::OnVScroll( nSBCode, nPos, pScrollBar );
 	UpdateTopAndBottom();
 }
 
-LRESULT CLineNumberEdit::OnLineScroll( WPARAM wParam, LPARAM lParam )
-{
+[[nodiscard]] LRESULT CLineNumberEdit::OnLineScroll( const WPARAM wParam, const LPARAM lParam ) {
 	// Default processing
-	LRESULT retval = DefWindowProcW( EM_LINESCROLL, wParam, lParam );
+	const LRESULT retval{ DefWindowProcW( EM_LINESCROLL, wParam, lParam ) };
 	UpdateTopAndBottom();
 	return retval;
 }
 
-LRESULT CLineNumberEdit::OnSetFont( WPARAM wParam, LPARAM lParam )
-{
+[[nodiscard]] LRESULT CLineNumberEdit::OnSetFont( const WPARAM wParam, const LPARAM lParam ) {
 	DefWindowProcW( WM_SETFONT, wParam, lParam );
 	// We resize the line-number
 	// field
@@ -130,47 +122,46 @@ LRESULT CLineNumberEdit::OnSetFont( WPARAM wParam, LPARAM lParam )
 	return 0;
 }
 
-void CLineNumberEdit::OnSize( UINT nType, int cx, int cy )
-{
+void CLineNumberEdit::OnSize( const UINT nType, const int cx, const int cy ) {
 	CEdit::OnSize( nType, cx, cy );
 
 	// If we have the line-number
 	// control, it must be resized
 	// as well.
-	if( m_line.m_hWnd )
+	if (m_line.m_hWnd != nullptr) {
 		Prepare();
+	}
 }
 
-void CLineNumberEdit::OnEnable( BOOL bEnable )
-{
+void CLineNumberEdit::OnEnable( const BOOL bEnable ) {
 	CEdit::OnEnable( bEnable );
 	SetWindowColour( bEnable );
 }
 
-LRESULT CLineNumberEdit::OnSelectLine(WPARAM wParam, LPARAM /*lParam*/ )
+[[nodiscard]] LRESULT CLineNumberEdit::OnSelectLine(const WPARAM wParam, [[maybe_unused]] const LPARAM lParam)
 {
 	// Calc start and end position of the line
-	int lineno = static_cast<int>(wParam) + GetScrollPos( SB_VERT );
-	int start = LineIndex( lineno );
-	int end = LineIndex( lineno + 1 );
+	const int lineno{ static_cast<int>(static_cast<int>(wParam) + GetScrollPos( SB_VERT )) };
+	const int start{ static_cast<int>(LineIndex( lineno )) };
+	const int end{ static_cast<int>(LineIndex( lineno + 1 )) };
 	SetSel( start, end - 1 );
 	return 0;
 }
 
-void CLineNumberEdit::SetWindowColour( BOOL bEnable /*= TRUE*/ )
+void CLineNumberEdit::SetWindowColour( const BOOL bEnable /*= TRUE*/ )
 {
 	if (m_bUseEnabledSystemColours)
 	{
 		// re-query the system colours in case they have changed.
-		m_EnabledFgCol = GetSysColor( COLOR_WINDOWTEXT );
-		m_EnabledBgCol = GetSysColor( COLOR_WINDOW );
+		m_EnabledFgCol = ::GetSysColor( COLOR_WINDOWTEXT );
+		m_EnabledBgCol = ::GetSysColor( COLOR_WINDOW );
 	}
 
 	if (m_bUseDisabledSystemColours)
 	{
 		// re-query the system colours in case they have changed.
-		m_DisabledFgCol = GetSysColor( COLOR_GRAYTEXT );
-		m_DisabledBgCol = GetSysColor( COLOR_3DFACE );
+		m_DisabledFgCol = ::GetSysColor( COLOR_GRAYTEXT );
+		m_DisabledBgCol = ::GetSysColor( COLOR_3DFACE );
 	}
 
 	// change the colour based on bEnable
@@ -186,26 +177,25 @@ void CLineNumberEdit::SetWindowColour( BOOL bEnable /*= TRUE*/ )
 	}
 }
 
-void CLineNumberEdit::UseSystemColours( BOOL bUseEnabled /*= TRUE*/, BOOL bUseDisabled /*= TRUE*/ )
+void CLineNumberEdit::UseSystemColours( const BOOL bUseEnabled /*= TRUE*/, const BOOL bUseDisabled /*= TRUE*/ )
 {
 	m_bUseEnabledSystemColours = bUseEnabled;
 	m_bUseDisabledSystemColours = bUseDisabled;
-	BOOL bEnable = TRUE;
+	BOOL bEnable{ static_cast<BOOL>(TRUE) };
 	if (::IsWindow(m_hWnd))
-		bEnable = IsWindowEnabled();
+		{ bEnable = IsWindowEnabled(); }
 
 	SetWindowColour( bEnable );
 }
 
 // CLineNumberEdit private implementation
 
-void CLineNumberEdit::Prepare()
-{
+void CLineNumberEdit::Prepare() {
 	// Calc sizes
-	int width = CalcLineNumberWidth();
+	const int width{ static_cast<int>(CalcLineNumberWidth()) };
 	CRect rect;
 	GetClientRect( &rect );
-	CRect rectEdit( rect );
+	CRect rectEdit{ rect };
 	rect.right = width;
 	rectEdit.left = rect.right + 3;
 
@@ -213,9 +203,9 @@ void CLineNumberEdit::Prepare()
 	// creating or moving child control
 	SetRect( &rectEdit );
 	if( m_line.m_hWnd )
-		m_line.MoveWindow( 0, 0, width, rect.Height() );
+		{ m_line.MoveWindow( 0, 0, width, rect.Height() ); }
 	else
-		m_line.Create(nullptr,WS_CHILD | WS_VISIBLE | SS_NOTIFY, rect, this, 1 );
+		{ m_line.Create(nullptr,WS_CHILD | WS_VISIBLE | SS_NOTIFY, rect, this, 1 ); }
 
 	GetRect( &rectEdit );
 
@@ -224,15 +214,14 @@ void CLineNumberEdit::Prepare()
 	UpdateTopAndBottom();
 }
 
-int CLineNumberEdit::CalcLineNumberWidth()
-{
+[[nodiscard]] int CLineNumberEdit::CalcLineNumberWidth() {
 	CClientDC dc( this );
 
 	// If a new font is set during runtime,
 	// we must explicitly select the font into
 	// the CClientDC to measure it.
-	CFont* font = GetFont();
-	CFont* oldFont = dc.SelectObject( font );
+	CFont* const font{ GetFont() };
+	CFont* const oldFont{ dc.SelectObject( font ) };
 
 	m_zero=dc.GetTextExtent(L"0");
 	CString format;
@@ -240,12 +229,12 @@ int CLineNumberEdit::CalcLineNumberWidth()
 	// GetLimitText returns the number of bytes the edit box may contain,
 	// not the max number of lines...
 	//... which is the max number of lines, given one character per d:o :-)
-	int maxval = GetLimitText();
+	int maxval{ static_cast<int>(GetLimitText()) };
 	if (m_maxval > 0)
-		maxval = m_maxval + m_LineDelta;
+		{ maxval = m_maxval + m_LineDelta; }
 
 	format.Format( m_format, maxval );
-	CSize fmt = dc.GetTextExtent( format );
+	const CSize fmt{ dc.GetTextExtent( format ) };
 	dc.SelectObject( oldFont );
 
 	// Calculate the size of the line-
@@ -254,29 +243,28 @@ int CLineNumberEdit::CalcLineNumberWidth()
 	return fmt.cx + 5;
 }
 
-void CLineNumberEdit::UpdateTopAndBottom()
-{
+void CLineNumberEdit::UpdateTopAndBottom() {
 	CRect rect;
 	GetClientRect( &rect );
-	int maxline = GetLineCount() + m_LineDelta;
+	int maxline{ static_cast<int>(GetLineCount() + m_LineDelta) };
 
 	// Height for individual lines
-	int lineheight = m_zero.cy;
+	const int lineheight{ static_cast<int>(m_zero.cy) };
 
 	// Calculate the number of lines to draw
-	int topline = GetFirstVisibleLine() + m_LineDelta;
+	const int topline{ static_cast<int>(GetFirstVisibleLine() + m_LineDelta) };
 	if( ( topline + ( rect.Height() / lineheight ) ) < maxline )
-		maxline = topline + ( rect.Height() / lineheight );
+		{ maxline = topline + ( rect.Height() / lineheight ); }
 
-	if ( m_maxval > 0 && maxline > m_maxval + m_LineDelta )
-		maxline = m_maxval + m_LineDelta;
+	if ( (m_maxval > 0) && (maxline > m_maxval + m_LineDelta) )
+		{ maxline = m_maxval + m_LineDelta; }
 
 	m_line.SetTopAndBottom( topline, maxline );
 }
 
 // CLineNumberEdit public implementation
 
-void CLineNumberEdit::SetMarginForegroundColor( COLORREF col, BOOL redraw, BOOL bEnabled /*= TRUE*/ )
+void CLineNumberEdit::SetMarginForegroundColor( const COLORREF col, const BOOL redraw, const BOOL bEnabled /*= TRUE*/ )
 {
 	m_line.SetFgColor( col, redraw );
 	if (bEnabled)
@@ -291,7 +279,7 @@ void CLineNumberEdit::SetMarginForegroundColor( COLORREF col, BOOL redraw, BOOL 
 	}
 }
 
-void CLineNumberEdit::SetMarginBackgroundColor( COLORREF col, BOOL redraw, BOOL bEnabled /*= TRUE*/ )
+void CLineNumberEdit::SetMarginBackgroundColor( const COLORREF col, const BOOL redraw, const BOOL bEnabled /*= TRUE*/ )
 {
 	m_line.SetBgColor( col, redraw );
 	if (bEnabled)
@@ -306,18 +294,18 @@ void CLineNumberEdit::SetMarginBackgroundColor( COLORREF col, BOOL redraw, BOOL 
 	}
 }
 
-void CLineNumberEdit::SetLineNumberFormat( CString format )
-{
+void CLineNumberEdit::SetLineNumberFormat(const CString format) {
 	m_format = format;
-	m_line.SetLineNumberFormat( format );
-	if( m_hWnd )
+	m_line.SetLineNumberFormat(format);
+	if (m_hWnd != nullptr) {
 		Prepare();
+	}
 }
 
-void CLineNumberEdit::SetLineNumberRange( UINT nMin, UINT nMax /*= 0*/ )
+void CLineNumberEdit::SetLineNumberRange(const UINT nMin, const UINT nMax /*= 0*/)
 {
-	m_LineDelta = ( int ) nMin;
-	m_maxval = ( int ) nMax;
+	m_LineDelta = static_cast<int>(nMin);
+	m_maxval = static_cast<int>(nMax);
 }
 
 // CLineNumberStatic
@@ -344,8 +332,7 @@ END_MESSAGE_MAP()
 
 // CLineNumberStatic message handlers
 
-void CLineNumberStatic::OnPaint()
-{
+void CLineNumberStatic::OnPaint() {
 	CPaintDC dcPaint( this );
 
 	CRect rect;
@@ -355,7 +342,7 @@ void CLineNumberStatic::OnPaint()
 	// preparing the memory CDC
 	CDC dc;
 	dc.CreateCompatibleDC( &dcPaint );
-	int saved = dc.SaveDC();
+	const int saved{ static_cast<int>(dc.SaveDC()) };
 
 	// Create GDI and select objects
 	CBitmap bmp;
@@ -378,12 +365,12 @@ void CLineNumberStatic::OnPaint()
 	// Output the line numbers
 	if( m_bottomline )
 	{
-		int lineheight = dc.GetTextExtent(L"0").cy;
-		for( int t = m_topline ; t < m_bottomline ; t++ )
+		const int lineheight{ static_cast<int>(dc.GetTextExtent(L"0").cy) };
+		for (int t{ static_cast<int>(m_topline) }; t < m_bottomline ; ++t )
 		{
 			CString output;
 			output.Format( m_format, t );
-			int topposition = m_topmargin + lineheight * ( t - m_topline );
+			const int topposition{ static_cast<int>(m_topmargin + lineheight * ( t - m_topline )) };
 			dc.TextOut( 2, topposition, output );
 		}
 	}
@@ -392,18 +379,17 @@ void CLineNumberStatic::OnPaint()
 	dc.RestoreDC( saved );
 }
 
-BOOL CLineNumberStatic::OnEraseBkgnd( CDC* )
+[[nodiscard]] BOOL CLineNumberStatic::OnEraseBkgnd([[maybe_unused]] CDC* const pDC)
 {
 	return TRUE;
 }
 
-void CLineNumberStatic::OnLButtonDown( UINT nFlags, CPoint point )
-{
+void CLineNumberStatic::OnLButtonDown( const UINT nFlags, const CPoint point ) {
 	// Find the line clicked on
 	CClientDC	dc( this );
 	dc.SelectObject( GetParent()->GetFont() );
-	int lineheight = dc.GetTextExtent(L"0").cy;
-	int lineno = ( int ) ( ( double ) point.y / ( double ) lineheight );
+	const int lineheight{ static_cast<int>(dc.GetTextExtent(L"0").cy) };
+	const int lineno{ static_cast<int>(( static_cast<double>(point.y) / static_cast<double>(lineheight) )) };
 
 	// Select this line in the edit control
 	GetParent()->SendMessageW( urm_SELECTLINE, lineno );
@@ -413,36 +399,31 @@ void CLineNumberStatic::OnLButtonDown( UINT nFlags, CPoint point )
 
 // CLineNumberStatic public implementation
 
-void CLineNumberStatic::SetBgColor( COLORREF col, BOOL redraw )
-{
+void CLineNumberStatic::SetBgColor( const COLORREF col, const BOOL redraw ) {
 	m_bgcol = col;
 	if( m_hWnd && redraw )
-		RedrawWindow();
+		{ RedrawWindow(); }
 }
 
-void CLineNumberStatic::SetFgColor( COLORREF col, BOOL redraw )
-{
+void CLineNumberStatic::SetFgColor( const COLORREF col, const BOOL redraw ) {
 	m_fgcol = col;
 	if( m_hWnd && redraw )
-		RedrawWindow();
+		{ RedrawWindow(); }
 }
 
-void CLineNumberStatic::SetTopAndBottom( int topline, int bottomline )
-{
+void CLineNumberStatic::SetTopAndBottom( const int topline, const int bottomline ) {
 	m_topline = topline;
 	m_bottomline = bottomline;
 	if( m_hWnd )
-		RedrawWindow();
+		{ RedrawWindow(); }
 }
 
-void CLineNumberStatic::SetTopMargin( int topmargin )
-{
+void CLineNumberStatic::SetTopMargin( const int topmargin ) {
 	m_topmargin = topmargin;
 }
 
-void CLineNumberStatic::SetLineNumberFormat( CString format )
-{
+void CLineNumberStatic::SetLineNumberFormat( const CString format ) {
 	m_format = format;
 	if( m_hWnd )
-		RedrawWindow();
+		{ RedrawWindow(); }
 }

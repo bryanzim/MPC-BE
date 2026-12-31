@@ -20,16 +20,20 @@
 
 #pragma once
 
+#include <array>
+#include <cstdint>
+
+
 #include "WAVFile.h"
 
-const uint8_t w64_guid_riff[16] = {'r', 'i', 'f', 'f', 0x2E, 0x91, 0xCF, 0x11, 0xA5, 0xD6, 0x28, 0xDB, 0x04, 0xC1, 0x00, 0x00};
-const uint8_t w64_guid_wave[16] = {'w', 'a', 'v', 'e', 0xF3, 0xAC, 0xD3, 0x11, 0x8C, 0xD1, 0x00, 0xC0, 0x4F, 0x8E, 0xDB, 0x8A};
+const std::array<std::uint8_t, 16U> w64_guid_riff{ 'r', 'i', 'f', 'f', 0x2E, 0x91, 0xCF, 0x11, 0xA5, 0xD6, 0x28, 0xDB, 0x04, 0xC1, 0x00, 0x00 };
+const std::array<std::uint8_t, 16U> w64_guid_wave{ 'w', 'a', 'v', 'e', 0xF3, 0xAC, 0xD3, 0x11, 0x8C, 0xD1, 0x00, 0xC0, 0x4F, 0x8E, 0xDB, 0x8A };
 
 class CWave64File : public CWAVFile
 {
 public:
-	CWave64File();
+	explicit CWave64File();
 
-	HRESULT Open(CBaseSplitterFile* pFile, const int headerpos) override;
-	LPCWSTR GetName() const override { return L"Wave64"; };
+	[[nodiscard]] HRESULT Open(CBaseSplitterFile* const pFile, const int headerpos)override;
+	[[nodiscard]] LPCWSTR GetName() const override   { return L"Wave64"; };
 };

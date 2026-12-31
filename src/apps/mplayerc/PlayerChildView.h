@@ -32,49 +32,49 @@ class CChildView : public CWnd
 	CComPtr<IWICBitmap> m_pBitmap;
 	CComPtr<IWICBitmap> m_pBitmapResized;
 
-	HCURSOR m_hCursor = nullptr;
+	HCURSOR m_hCursor{ nullptr };
 	CPoint m_lastMousePoint{ -1, -1 };
 
-	CMainFrame* m_pMainFrame = nullptr;
+	CMainFrame* m_pMainFrame{ nullptr };
 
 public:
-	CChildView(CMainFrame* pMainFrame);
+	explicit CChildView(CMainFrame* const pMainFrame);
 	~CChildView() = default;
 
-	afx_msg int OnCreate(LPCREATESTRUCT lpCreateStruct);
+	afx_msg int OnCreate(const LPCREATESTRUCT lpCreateStruct);
 	afx_msg void OnMouseLeave();
 
 	DECLARE_DYNAMIC(CChildView)
 
-	void SetVideoRect(CRect r = {});
+	void SetVideoRect(const CRect r = {});
 
-	CRect GetVideoRect() const {
+	[[nodiscard]] CRect GetVideoRect() const   {
 		return(m_videoRect);
 	}
-	CRect GetLogoRect() const {
+	[[nodiscard]] CRect GetLogoRect() const   {
 		return(m_logoRect);
 	}
 
 	void LoadLogo();
-	CSize GetLogoSize() const;
+	[[nodiscard]] CSize GetLogoSize() const;
 
 	void ClearResizedImage();
 
 protected:
-	virtual BOOL PreCreateWindow(CREATESTRUCT& cs);
-	virtual BOOL PreTranslateMessage(MSG* pMsg);
-	virtual ULONG GetGestureStatus(CPoint) { return 0; };
+	[[nodiscard]] virtual BOOL PreCreateWindow(CREATESTRUCT& cs);
+	[[nodiscard]] virtual BOOL PreTranslateMessage(MSG* const pMsg);
+	[[nodiscard]] virtual ULONG GetGestureStatus([[maybe_unused]] const CPoint point) { return 0; };
 
-	virtual BOOL OnTouchInput(CPoint pt, int nInputNumber, int nInputsCount, PTOUCHINPUT pInput);
+	[[nodiscard]] virtual BOOL OnTouchInput(const CPoint pt, const int nInputNumber, const int nInputsCount, const PTOUCHINPUT pInput);
 
 	afx_msg void OnPaint();
-	afx_msg BOOL OnEraseBkgnd(CDC* pDC);
-	afx_msg void OnSize(UINT nType, int cx, int cy);
-	afx_msg BOOL OnSetCursor(CWnd* pWnd, UINT nHitTest, UINT message);
-	afx_msg LRESULT OnNcHitTest(CPoint point);
-	afx_msg void OnNcLButtonDown(UINT nHitTest, CPoint point);
+	afx_msg BOOL OnEraseBkgnd(CDC* const pDC);
+	afx_msg void OnSize(const UINT nType, const int cx, const int cy);
+	afx_msg BOOL OnSetCursor(CWnd* const pWnd, const UINT nHitTest, const UINT message);
+	afx_msg LRESULT OnNcHitTest(const CPoint point);
+	afx_msg void OnNcLButtonDown(const UINT nHitTest, const CPoint point);
 
 	DECLARE_MESSAGE_MAP()
 
-	bool m_bTrackingMouseLeave = false;
+	bool m_bTrackingMouseLeave{ false };
 };

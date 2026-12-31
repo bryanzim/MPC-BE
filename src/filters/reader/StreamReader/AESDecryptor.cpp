@@ -19,6 +19,9 @@
  */
 
 #include "stdafx.h"
+#include <cstring>
+#include <cstddef>
+
 #include "DSUtil/Log.h"
 #include "AESDecryptor.h"
 
@@ -29,7 +32,7 @@
 
 CAESDecryptor::CAESDecryptor()
 {
-	auto ret = BCryptOpenAlgorithmProvider(&m_hAesAlg, BCRYPT_AES_ALGORITHM, nullptr, 0);
+	[[maybe_unused]] auto ret{ BCryptOpenAlgorithmProvider(&m_hAesAlg, BCRYPT_AES_ALGORITHM, nullptr, 0) };
 	DLogIf(!NT_SUCCESS(ret), L"AESDecryptor::AESDecryptor() : BCryptOpenAlgorithmProvider() failed. Error code: %ld", ret);
 }
 
@@ -43,8 +46,7 @@ CAESDecryptor::~CAESDecryptor()
 	}
 }
 
-bool CAESDecryptor::SetKey(const BYTE* key, size_t keySize, const BYTE* iv, size_t ivSize)
-{
+[[nodiscard]] bool CAESDecryptor::SetKey(const BYTE* const key, const std::size_t keySize, const BYTE* const iv, const std::size_t ivSize){
 	if (!m_hAesAlg) {
 		return false;
 	}
@@ -56,13 +58,13 @@ bool CAESDecryptor::SetKey(const BYTE* key, size_t keySize, const BYTE* iv, size
 		return false;
 	}
 
-	ULONG uKeySize = 0;
-	ULONG uSize = 0;
-	auto ret = BCryptGetProperty(m_hAesAlg, BCRYPT_OBJECT_LENGTH, reinterpret_cast<PUCHAR>(&uKeySize), sizeof(ULONG), &uSize, 0);
+	ULONG uKeySize{ 0U };
+	ULONG uSize{ 0U };
+	auto ret{ BCryptGetProperty(m_hAesAlg, BCRYPT_OBJECT_LENGTH, reinterpret_cast<PUCHAR>(&uKeySize), sizeof(ULONG), &uSize, 0) };
 	if (!NT_SUCCESS(ret)) {
 		return false;
 	}
-	m_pKeyObject.reset((PUCHAR)HeapAlloc(GetProcessHeap(), 0, uKeySize));
+	m_pKeyObject.reset(reinterpret_cast<PUCHAR>(const_cast<void*>(static_cast<const void*>(::HeapAlloc(::GetProcessHeap(), 0, uKeySize)))));
 
 	ret = BCryptGetProperty(m_hAesAlg, BCRYPT_BLOCK_LENGTH, reinterpret_cast<PUCHAR>(&m_BlockLen), sizeof(ULONG), &uSize, 0);
 	if (!NT_SUCCESS(ret)) {
@@ -82,21 +84,20 @@ bool CAESDecryptor::SetKey(const BYTE* key, size_t keySize, const BYTE* iv, size
 		return false;
 	}
 
-	m_pIV.reset((PUCHAR)HeapAlloc(GetProcessHeap(), 0, m_BlockLen));
-	memcpy(m_pIV.get(), iv, ivSize);
+	m_pIV.reset(reinterpret_cast<PUCHAR>(const_cast<void*>(static_cast<const void*>(::HeapAlloc(::GetProcessHeap(), 0, m_BlockLen)))));
+	std::memcpy(m_pIV.get(), iv, ivSize);
 
 	m_bReadyDecrypt = true;
 	return true;
 }
 
-bool CAESDecryptor::Decrypt(const BYTE* encryptedData, size_t encryptedSize, BYTE* decryptedData, size_t& decryptedSize, bool bPadding)
-{
+[[nodiscard]] bool CAESDecryptor::Decrypt(const BYTE* const encryptedData, const std::size_t encryptedSize, BYTE* const decryptedData, std::size_t& decryptedSize, const bool bPadding){
 	if (!m_bReadyDecrypt) {
 		return false;
 	}
 
 	decryptedSize = encryptedSize;
-	auto ret = BCryptDecrypt(m_hKey,
+	const auto ret { BCryptDecrypt(m_hKey,
 							 const_cast<PUCHAR>(encryptedData),
 							 encryptedSize,
 							 nullptr,
@@ -105,7 +106,7 @@ bool CAESDecryptor::Decrypt(const BYTE* encryptedData, size_t encryptedSize, BYT
 							 decryptedData,
 							 decryptedSize,
 							 reinterpret_cast<PULONG>(&decryptedSize),
-							 bPadding ? BCRYPT_BLOCK_PADDING : 0);
+							 bPadding ? BCRYPT_BLOCK_PADDING : 0)};
 	if (!NT_SUCCESS(ret)) {
 		return false;
 	}

@@ -20,29 +20,33 @@
 
 #pragma once
 
+#include <cstring>
+#include <cstdint>
+
+
 struct SessionInfo {
 	CStringW Path;
 	CStringW Title;
 
-	ULONGLONG DVDId = 0;
-	ULONG DVDTitle = 0;
-	DVD_HMSF_TIMECODE DVDTimecode = {};
-	std::vector<uint8_t> DVDState;
+	ULONGLONG DVDId{ 0U };
+	ULONG DVDTitle{ 0U };
+	DVD_HMSF_TIMECODE DVDTimecode{};
+	std::vector<std::uint8_t> DVDState;
 
-	REFERENCE_TIME Position = 0;
-	int AudioNum = -1;
-	int SubtitleNum = -1;
+	REFERENCE_TIME Position{ 0 };
+	int AudioNum{ -1 };
+	int SubtitleNum{ -1 };
 	CStringW AudioPath;
 	CStringW SubtitlePath;
 
-	void NewPath(CStringW path) {
-		*this = {};
+	void NewPath(const CStringW path) {
+		*this = std::remove_reference_t<decltype(*this)>{};
 		Path = path;
 	}
 
 	void CleanPosition() {
 		DVDTitle = 0;
-		DVDTimecode = {};
+		DVDTimecode = std::remove_reference_t<decltype(DVDTimecode)>{};
 		DVDState.clear();
 
 		Position = 0;
@@ -52,17 +56,17 @@ struct SessionInfo {
 		SubtitlePath.Empty();
 	}
 
-	bool Equals(const SessionInfo& b) const {
-		bool ret = Path.CompareNoCase(b.Path) == 0
-			&& Title.Compare(b.Title) == 0
-			&& DVDId == b.DVDId
-			&& DVDTitle == b.DVDTitle
-			&& memcmp(&DVDTimecode, &b.DVDTimecode, sizeof(DVD_HMSF_TIMECODE)) == 0
-			&& DVDState == b.DVDState
-			&& Position == b.Position
-			&& AudioNum == b.SubtitleNum
-			&& AudioPath.CompareNoCase(b.AudioPath) == 0
-			&& SubtitlePath.CompareNoCase(b.SubtitlePath) == 0;
+	[[nodiscard]] bool Equals(const SessionInfo& b) const   {
+		const bool ret { (Path.CompareNoCase(b.Path) == 0)
+			&& (Title.Compare(b.Title) == 0)
+			&& (DVDId == b.DVDId)
+			&& (DVDTitle == b.DVDTitle)
+			&& (std::memcmp(&DVDTimecode, &b.DVDTimecode, sizeof(DVD_HMSF_TIMECODE)) == 0)
+			&& (DVDState == b.DVDState)
+			&& (Position == b.Position)
+			&& (AudioNum == b.SubtitleNum)
+			&& (AudioPath.CompareNoCase(b.AudioPath) == 0)
+			&& (SubtitlePath.CompareNoCase(b.SubtitlePath) == 0)};
 		return ret;
 	}
 };
@@ -74,24 +78,24 @@ struct SessionInfo {
 class CMpcLstFile
 {
 private:
-	ULONGLONG m_LastAccessTick = 0;
+	ULONGLONG m_LastAccessTick{ 0U };
 
 protected:
 	std::mutex m_Mutex;
 	CStringW m_filename;
-	unsigned m_maxCount = 100;
+	unsigned m_maxCount{ 100U };
 
-	FILE* CheckOpenFileForRead(bool& valid);
-	FILE* OpenFileForWrite();
+	[[nodiscard]] FILE* CheckOpenFileForRead(bool& valid);
+	[[nodiscard]] FILE* OpenFileForWrite();
 	void CloseFile(FILE*& pFile);
 
 	virtual void IntClearEntries() = 0;
 
 public:
-	bool Clear(); // Clear list and delete file
+	[[nodiscard]] bool Clear(); // Clear list and delete file
 
 	virtual void SetFilename(const CStringW& filename);
-	void SetMaxCount(unsigned maxcount);
+	void SetMaxCount(const unsigned maxcount);
 };
 
 //
@@ -102,7 +106,7 @@ class CSessionFile : public CMpcLstFile
 {
 protected:
 	virtual void IntAddEntry(const SessionInfo& sesInfo) = 0;
-	bool ReadFile();
+	[[nodiscard]] bool ReadFile();
 };
 
 //
@@ -114,22 +118,22 @@ class CHistoryFile : public CSessionFile
 private:
 	std::list<SessionInfo> m_SessionInfos;
 
-	void IntAddEntry(const SessionInfo& sesInfo) override;
-	void IntClearEntries() override;
+	void IntAddEntry(const SessionInfo& sesInfo)override;
+	void IntClearEntries()override;
 
-	std::list<SessionInfo>::iterator FindSessionInfo(const SessionInfo& sesInfo, std::list<SessionInfo>::iterator begin);
-	bool WriteFile();
+	std::list<SessionInfo>::iterator FindSessionInfo(const SessionInfo& sesInfo, const std::list<SessionInfo>::iterator begin);
+	[[nodiscard]] bool WriteFile();
 
 public:
-	bool OpenSessionInfo(SessionInfo& sesInfo, bool bReadPos); // Read or create an entry in the history file
+	[[nodiscard]] bool OpenSessionInfo(SessionInfo& sesInfo, const bool bReadPos); // Read or create an entry in the history file
 	void SaveSessionInfo(const SessionInfo& sesInfo);
 	bool DeleteSessions(const std::list<SessionInfo>& sessions);
 
-	void GetRecentPaths(std::vector<CStringW>& recentPaths, unsigned count);
-	void GetRecentSessions(std::vector<SessionInfo>& recentSessions, unsigned count);
+	void GetRecentPaths(std::vector<CStringW>& recentPaths, const unsigned count);
+	void GetRecentSessions(std::vector<SessionInfo>& recentSessions, const unsigned count);
 
-	unsigned GetSessionsCount();
-	void TrunkFile(unsigned maxcount);
+	[[nodiscard]] unsigned GetSessionsCount();
+	void TrunkFile(const unsigned maxcount);
 };
 
 //
@@ -142,10 +146,10 @@ private:
 	std::list<SessionInfo> m_Files;
 	std::list<SessionInfo> m_DVDs;
 
-	void IntAddEntry(const SessionInfo& sesInfo) override;
-	void IntClearEntries() override;
+	void IntAddEntry(const SessionInfo& sesInfo)override;
+	void IntClearEntries()override;
 
-	bool WriteFile();
+	[[nodiscard]] bool WriteFile();
 
 public:
 	void GetFavorites(std::list<SessionInfo>& favFiles, std::list<SessionInfo>& favDVDs);
@@ -174,12 +178,12 @@ enum PlaylistSort {
 
 struct PlaylistInfo
 {
-	PlaylistType Type = PLS_Unknown;
+	PlaylistType Type{ PLS_Unknown };
 	CStringW Path;
 	CStringW Title;
 	CStringW CurItem;
-	int CurIndex = -1;
-	PlaylistSort Sorting = PLS_SORT_None;
+	int CurIndex{ -1 };
+	PlaylistSort Sorting{ PLS_SORT_None };
 };
 
 class CPlaylistConfigFile : public CMpcLstFile
@@ -187,17 +191,17 @@ class CPlaylistConfigFile : public CMpcLstFile
 	CStringW m_PlaylistFolder;
 	std::list<PlaylistInfo> m_PlaylistInfos;
 
-	bool BasicPlsContains(LPCWSTR filename);
+	[[nodiscard]] bool BasicPlsContains(const LPCWSTR filename);
 
-	void IntClearEntries() override;
+	void IntClearEntries()override;
 	void IntAddEntry(PlaylistInfo& plsInfo);
-	bool ReadFile();
-	bool WriteFile();
+	[[nodiscard]] bool ReadFile();
+	[[nodiscard]] bool WriteFile();
 
 	void AddLostBasicPlaylists();
 
 public:
-	void SetFilename(const CStringW& filename) override;
+	void SetFilename(const CStringW& filename)override;
 
 	void OpenPlaylists(std::list<PlaylistInfo>& playlistInfos);
 	void SavePlaylists(const std::list<PlaylistInfo>& playlistInfos);

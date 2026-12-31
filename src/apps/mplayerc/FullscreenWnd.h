@@ -28,34 +28,34 @@ class CFullscreenWnd : public CWnd
 	DECLARE_DYNAMIC(CFullscreenWnd)
 
 public:
-	CFullscreenWnd(CMainFrame* pMainFrame);
+	explicit CFullscreenWnd(CMainFrame* const pMainFrame);
 	virtual ~CFullscreenWnd();
 
-	afx_msg int OnCreate(LPCREATESTRUCT lpCreateStruct);
+	afx_msg int OnCreate(const LPCREATESTRUCT lpCreateStruct);
 
-	afx_msg void OnLButtonDown(UINT nFlags, CPoint point);
-	afx_msg void OnLButtonUp(UINT nFlags, CPoint point);
-	afx_msg void OnMouseMove(UINT nFlags, CPoint point);
+	afx_msg void OnLButtonDown(const UINT nFlags, const CPoint point);
+	afx_msg void OnLButtonUp(const UINT nFlags, const CPoint point);
+	afx_msg void OnMouseMove(const UINT nFlags, const CPoint point);
 	afx_msg void OnMouseLeave();
 
-	afx_msg BOOL OnEraseBkgnd(CDC* pDC);
-	afx_msg BOOL OnSetCursor(CWnd* pWnd, UINT nHitTest, UINT message);
+	afx_msg BOOL OnEraseBkgnd(CDC* const pDC);
+	afx_msg BOOL OnSetCursor(CWnd* const pWnd, const UINT nHitTest, const UINT message);
 
-	void ShowCursor(bool bVisible);
-	void SetCursor(LPCWSTR lpCursorName);
-	bool IsWindow() const;
+	void ShowCursor(const bool bVisible);
+	void SetCursor(const LPCWSTR lpCursorName);
+	[[nodiscard]] constexpr bool IsWindow() const noexcept { return !!m_hWnd; }
 
 protected:
 	DECLARE_MESSAGE_MAP()
 
 	BOOL PreCreateWindow(CREATESTRUCT& cs);
-	BOOL PreTranslateMessage(MSG* pMsg);
-	LRESULT WindowProc(UINT message, WPARAM wParam, LPARAM lParam);
+	[[nodiscard]] BOOL PreTranslateMessage(MSG* const pMsg);
+	[[nodiscard]] LRESULT WindowProc(const UINT message, const WPARAM wParam, const LPARAM lParam);
 
-	virtual BOOL OnTouchInput(CPoint pt, int nInputNumber, int nInputsCount, PTOUCHINPUT pInput);
+	[[nodiscard]] virtual BOOL OnTouchInput(const CPoint pt, const int nInputNumber, const int nInputsCount, const PTOUCHINPUT pInput);
 
 	CMainFrame*	m_pMainFrame;
 	HCURSOR		m_hCursor;
-	bool		m_bCursorVisible = false;
-	bool		m_bTrackingMouseLeave = false;
+	bool	 m_bCursorVisible{ false };
+	bool	 m_bTrackingMouseLeave{ false };
 };

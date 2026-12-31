@@ -48,42 +48,42 @@ class CMpaSplitterFile : public CBaseSplitterFileEx
 	latm_aachdr m_latmhdr;
 	ac4hdr m_ac4hdr;
 
-	__int64 m_startpos = 0;
-	__int64 m_endpos   = 0;
+	__int64 m_startpos{ 0 };
+	__int64 m_endpos{ 0 };
 
 	__int64 m_procsize;
 	std::map<__int64, int> m_pos2fsize;
 	double m_coefficient;
 
-	HRESULT Init();
-	void AdjustDuration(int framesize);
+	[[nodiscard]] HRESULT Init();
+	void AdjustDuration(const int framesize);
 
 	bool m_bIsVBR;
 
 public:
-	CMpaSplitterFile(IAsyncReader* pAsyncReader, HRESULT& hr);
+	CMpaSplitterFile(IAsyncReader* const pAsyncReader, HRESULT& hr);
 	virtual ~CMpaSplitterFile() = default;
 
 	std::unique_ptr<CID3Tag> m_pID3Tag;
 	std::unique_ptr<CAPETag> m_pAPETag;
 
-	const CMediaType& GetMediaType() {
+	[[nodiscard]] const CMediaType& GetMediaType() const {
 		return m_mt;
 	}
-	REFERENCE_TIME GetDuration() {
+	[[nodiscard]] REFERENCE_TIME GetDuration() const {
 		return m_rtDuration;
 	}
 
-	__int64 GetStartPos() {
+	[[nodiscard]] __int64 GetStartPos() const {
 		return m_startpos;
 	}
-	__int64 GetEndPos() {
+	[[nodiscard]] __int64 GetEndPos() const {
 		return m_endpos;
 	}
-	__int64 GetRemaining() override {
+	[[nodiscard]] __int64 GetRemaining() const override   {
 		return (m_endpos ? m_endpos : GetLength()) - GetPos();
 	}
 
-	bool Sync(int limit = DEF_SYNC_SIZE);
-	bool Sync(int& FrameSize, REFERENCE_TIME& rtDuration, int limit = DEF_SYNC_SIZE, BOOL bExtraCheck = FALSE);
+	[[nodiscard]] bool Sync(const int limit = DEF_SYNC_SIZE);
+	[[nodiscard]] bool Sync(int& FrameSize, REFERENCE_TIME& rtDuration, const int limit = DEF_SYNC_SIZE, const BOOL bExtraCheck = FALSE);
 };

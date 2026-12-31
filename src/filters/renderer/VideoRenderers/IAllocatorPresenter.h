@@ -93,56 +93,56 @@ enum {
 };
 
 struct SubpicSettings {
-	int   iPosRelative       = 0;        // not saved
-	POINT ShiftPos           = { 0, 0 }; // not saved
-	int   nCount             = RS_SPCSIZE_DEF;
-	int   iMaxTexWidth       = 1280;
-	bool  bAnimationWhenBuffering = true;
-	bool  bAllowDrop         = true;
+	int   iPosRelative{ 0 };        // not saved
+	POINT ShiftPos           { 0, 0 }; // not saved
+	int nCount{ static_cast<int>(RS_SPCSIZE_DEF) };
+	int   iMaxTexWidth{ 1280 };
+	bool  bAnimationWhenBuffering{ true };
+	bool  bAllowDrop{ true };
 };
 
 struct Stereo3DSettings {
-	int   iMode      = SUBPIC_STEREO_NONE;
-	int   iTransform = STEREO3D_AsIs; // not saved
-	bool  bSwapLR    = false;         // not saved
+	int iMode{ static_cast<int>(SUBPIC_STEREO_NONE) };
+	int iTransform{ static_cast<int>(STEREO3D_AsIs) }; // not saved
+	bool  bSwapLR{ false };         // not saved
 };
 
 struct ExtraRendererSettings {
-	int       iPresentMode   = 0;
-	D3DFORMAT iSurfaceFormat = D3DFMT_X8R8G8B8;
-	bool      b10BitOutput   = false;
-	bool      bVSync         = false;
+	int       iPresentMode{ 0 };
+	D3DFORMAT iSurfaceFormat{ D3DFMT_X8R8G8B8 };
+	bool      b10BitOutput{ false };
+	bool      bVSync{ false };
 
 	CStringW  sD3DRenderDevice;
-	bool      bResetDevice   = false;
+	bool      bResetDevice{ false };
 
-	bool      bVSyncInternal = false;
-	bool      bFlushGPUBeforeVSync = false;
-	bool      bFlushGPUAfterPresent = false;
-	bool      bFlushGPUWait  = false;
+	bool      bVSyncInternal{ false };
+	bool      bFlushGPUBeforeVSync{ false };
+	bool      bFlushGPUAfterPresent{ false };
+	bool      bFlushGPUWait{ false };
 
-	int       iResizer       = RESIZER_SHADER_CATMULL;
-	int       iDownscaler    = DOWNSCALER_SIMPLE;
-	int       iEVROutputRange = 0;
-	int       nEVRBuffers    = 5;
-	bool      bEVRFrameTimeCorrection = false;
+	int iResizer{ static_cast<int>(RESIZER_SHADER_CATMULL) };
+	int iDownscaler{ static_cast<int>(DOWNSCALER_SIMPLE) };
+	int       iEVROutputRange{ 0 };
+	int       nEVRBuffers{ 5 };
+	bool      bEVRFrameTimeCorrection{ false };
 
-	int       iDisplayStats  = 0;     // not saved
-	bool      bTearingTest   = false; // not saved
+	int       iDisplayStats{ 0 };     // not saved
+	bool      bTearingTest{ false }; // not saved
 
 	// color management
-	bool      bColorManagementEnable       = false;
-	int       iColorManagementInput        = VIDEO_SYSTEM_UNKNOWN;
-	int       iColorManagementAmbientLight = AMBIENT_LIGHT_BRIGHT;
-	int       iColorManagementIntent       = COLOR_RENDERING_INTENT_PERCEPTUAL;
+	bool      bColorManagementEnable{ false };
+	int iColorManagementInput{ static_cast<int>(VIDEO_SYSTEM_UNKNOWN) };
+	int iColorManagementAmbientLight{ static_cast<int>(AMBIENT_LIGHT_BRIGHT) };
+	int iColorManagementIntent{ static_cast<int>(COLOR_RENDERING_INTENT_PERCEPTUAL) };
 
 	// SyncRenderer settings
-	int       iSynchronizeMode  = SYNCHRONIZE_NEAREST;
-	double    dCycleDelta       = 0.0012;
-	double    dTargetSyncOffset = 12.0;
-	double    dControlLimit     = 2.0;
+	int iSynchronizeMode{ static_cast<int>(SYNCHRONIZE_NEAREST) };
+	double    dCycleDelta{ 0.0012 };
+	double    dTargetSyncOffset{ 12.0 };
+	double    dControlLimit{ 2.0 };
 
-	bool      bMPCVRFullscreenControl = false;
+	bool      bMPCVRFullscreenControl{ false };
 };
 
 //
@@ -161,28 +161,28 @@ public IUnknown {
 
 	STDMETHOD_(SIZE, GetVideoSize) () PURE;
 	STDMETHOD_(SIZE, GetVideoSizeAR) () PURE;
-	STDMETHOD_(void, SetPosition) (RECT w, RECT v) PURE;
-	STDMETHOD (SetRotation) (int rotation) PURE;
+	STDMETHOD_(void, SetPosition) (const RECT w, const RECT v) PURE;
+	STDMETHOD (SetRotation) (const int rotation) PURE;
 	STDMETHOD_(int, GetRotation) () PURE;
-	STDMETHOD (SetFlip) (bool flip) PURE;
+	STDMETHOD (SetFlip) (const bool flip) PURE;
 	STDMETHOD_(bool, GetFlip) () PURE;
-	STDMETHOD_(bool, Paint) (bool fAll) PURE;
+	STDMETHOD_(bool, Paint) (const bool fAll) PURE;
 
-	STDMETHOD_(void, SetTime) (REFERENCE_TIME rtNow) PURE;
-	STDMETHOD_(void, SetSubtitleDelay) (int delay_ms) PURE;
+	STDMETHOD_(void, SetTime) (const REFERENCE_TIME rtNow) PURE;
+	STDMETHOD_(void, SetSubtitleDelay) (const int delay_ms) PURE;
 	STDMETHOD_(int, GetSubtitleDelay) () PURE;
 	STDMETHOD_(double, GetFPS) () PURE;
 
 	STDMETHOD_(void, SetSubPicProvider) (ISubPicProvider* pSubPicProvider) PURE;
-	STDMETHOD_(void, Invalidate) (REFERENCE_TIME rtInvalidate = -1) PURE;
+	STDMETHOD_(void, Invalidate) (const REFERENCE_TIME rtInvalidate = -1) PURE;
 
 	STDMETHOD (GetDIB) (BYTE* lpDib, DWORD* size) PURE; // may be deleted in the future
 	STDMETHOD (GetVideoFrame) (BYTE* lpDib, DWORD* size) PURE;
 	STDMETHOD (GetDisplayedImage) (LPVOID* dibImage) PURE;
 
 	STDMETHOD_(int, GetPixelShaderMode) () PURE;
-	STDMETHOD (ClearPixelShaders) (int target) PURE;
-	STDMETHOD (AddPixelShader) (int target, LPCWSTR name, LPCSTR profile, LPCSTR sourceCode) PURE;
+	STDMETHOD (ClearPixelShaders) (const int target) PURE;
+	STDMETHOD (AddPixelShader) (const int target, const LPCWSTR name, const LPCSTR profile, const LPCSTR sourceCode) PURE;
 
 	STDMETHOD_(bool, ResizeDevice) () PURE;
 	STDMETHOD_(bool, ResetDevice) () PURE;

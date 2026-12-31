@@ -21,6 +21,12 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cstdint>
+#include <cstddef>
+
 #include "FormatConverter.h"
 
 #pragma warning(push)
@@ -31,20 +37,19 @@ extern "C" {
 }
 #pragma warning(pop)
 
-int sws_scale2(struct SwsContext *c, const uint8_t *const srcSlice[], const ptrdiff_t srcStride[], int srcSliceY, int srcSliceH, uint8_t *const dst[], const ptrdiff_t dstStride[])
+int sws_scale2(struct SwsContext *const c, const std::uint8_t *const srcSlice[], const std::ptrdiff_t srcStride[], const int srcSliceY, const int srcSliceH, std::uint8_t *const dst[], const std::ptrdiff_t dstStride[])
 {
-    int srcStride2[4];
-    int dstStride2[4];
+    std::array<int, 4U> srcStride2{};
+    std::array<int, 4U> dstStride2{};
 
-    for (int i = 0; i < 4; i++) {
-        srcStride2[i] = (int)srcStride[i];
-        dstStride2[i] = (int)dstStride[i];
+    for (int i{ 0 }; i < 4; ++i) {
+        srcStride2[i] = static_cast<int>(srcStride[i]);
+        dstStride2[i] = static_cast<int>(dstStride[i]);
     }
-    return sws_scale(c, srcSlice, srcStride2, srcSliceY, srcSliceH, dst, dstStride2);
+    return sws_scale(c, srcSlice, srcStride2.data(), srcSliceY, srcSliceH, dst, dstStride2.data());
 }
 
-HRESULT CFormatConverter::ConvertGeneric(CONV_FUNC_PARAMS)
-{
+[[nodiscard]] HRESULT CFormatConverter::ConvertGeneric(const CONV_FUNC_PARAMS) {
     if (!m_pSwsContext) {
         InitSWSContext();
     }
@@ -70,17 +75,17 @@ HRESULT CFormatConverter::ConvertGeneric(CONV_FUNC_PARAMS)
         ConvertToY416(src, srcStride, dst, width, height, dstStride);
         break;
     default:
-        if (m_out_pixfmt == PixFmt_YV12 || m_out_pixfmt == PixFmt_YV16 || m_out_pixfmt == PixFmt_YV24) {
+        if ((m_out_pixfmt == PixFmt_YV12) || (m_out_pixfmt == PixFmt_YV16) || (m_out_pixfmt == PixFmt_YV24)) {
             std::swap(dst[1], dst[2]);
         }
         else if (m_dstBottomUp) {
             // flip the image, if necessary
             dst[0] += dstStride[0] * (height - 1);
-            const ptrdiff_t dstStride2 = -dstStride[0];
-            int ret = sws_scale2(m_pSwsContext, src, srcStride, 0, height, dst, &dstStride2);
+            const std::ptrdiff_t dstStride2{ static_cast<std::ptrdiff_t>(-dstStride[0]) };
+            [[maybe_unused]] const int ret{ static_cast<int>(sws_scale2(m_pSwsContext, src, srcStride, 0, height, dst, &dstStride2)) };
             break;
         }
-        int ret = sws_scale2(m_pSwsContext, src, srcStride, 0, height, dst, dstStride);
+        [[maybe_unused]] const int ret{ static_cast<int>(sws_scale2(m_pSwsContext, src, srcStride, 0, height, dst, dstStride)) };
     }
 
     return S_OK;
@@ -90,21 +95,20 @@ HRESULT CFormatConverter::ConvertGeneric(CONV_FUNC_PARAMS)
 // based on LAVFilters/decoder/LAVVideo/pixconv/convert_generic.cpp
 //
 
-HRESULT CFormatConverter::ConvertToAYUV(CONV_FUNC_PARAMS)
-{
+[[nodiscard]] HRESULT CFormatConverter::ConvertToAYUV(const CONV_FUNC_PARAMS) {
     const BYTE *y = nullptr;
     const BYTE *u = nullptr;
     const BYTE *v = nullptr;
-    ptrdiff_t line, i = 0;
-    ptrdiff_t sourceStride = 0;
+    std::ptrdiff_t line, i = 0;
+    std::ptrdiff_t sourceStride{ 0 };
 
     if (m_FProps.avpixfmt != AV_PIX_FMT_YUV444P)
     {
-        uint8_t *tmp[4] = {nullptr};
-        ptrdiff_t tmpStride[4] = {0};
-        ptrdiff_t scaleStride = FFALIGN(width, 32);
+        std::uint8_t *tmp[4] = {nullptr};
+        std::array<std::ptrdiff_t, 4U> tmpStride{};
+        const std::ptrdiff_t scaleStride{ static_cast<std::ptrdiff_t>(FFALIGN(width, 32)) };
 
-        uint8_t* pTmpBuffer = (uint8_t*)GetTempBuffer(height * scaleStride * 3);
+        std::uint8_t* const pTmpBuffer{ reinterpret_cast<std::uint8_t*>(const_cast<void*>(static_cast<const void*>(GetTempBuffer(height * scaleStride * 3)))) };
         if (pTmpBuffer == nullptr) {
             return E_OUTOFMEMORY;
         }
@@ -118,7 +122,7 @@ HRESULT CFormatConverter::ConvertToAYUV(CONV_FUNC_PARAMS)
         tmpStride[2] = scaleStride;
         tmpStride[3] = 0;
 
-        sws_scale2(m_pSwsContext, src, srcStride, 0, height, tmp, tmpStride);
+        sws_scale2(m_pSwsContext, src, srcStride, 0, height, tmp, tmpStride.data());
 
         y = tmp[0];
         u = tmp[1];
@@ -138,7 +142,7 @@ HRESULT CFormatConverter::ConvertToAYUV(CONV_FUNC_PARAMS)
     BYTE *out = dst[0];
     for (line = 0; line < height; ++line)
     {
-        uint32_t *idst = (uint32_t *)out;
+        std::uint32_t *idst = reinterpret_cast<std::uint32_t *>(const_cast<void*>(static_cast<const void*>(out)));
         for (i = 0; i < (width - 7); i += 8)
         {
             YUV444_PACK_AYUV(0)
@@ -163,24 +167,23 @@ HRESULT CFormatConverter::ConvertToAYUV(CONV_FUNC_PARAMS)
     return S_OK;
 }
 
-HRESULT CFormatConverter::ConvertToPX1X(CONV_FUNC_PARAMS, int chromaVertical)
-{
+[[nodiscard]] HRESULT CFormatConverter::ConvertToPX1X(const CONV_FUNC_PARAMS, const int chromaVertical) {
     const BYTE *y = nullptr;
     const BYTE *u = nullptr;
     const BYTE *v = nullptr;
-    ptrdiff_t line, i = 0;
-    ptrdiff_t sourceStride = 0;
+    std::ptrdiff_t line, i = 0;
+    std::ptrdiff_t sourceStride{ 0 };
 
-    int shift = 0;
+    int shift{ 0 };
 
-    if ((chromaVertical == 1 && m_FProps.pftype != PFType_YUV422Px) ||
-        (chromaVertical == 2 && m_FProps.pftype != PFType_YUV420Px))
+    if (((chromaVertical == 1) && (m_FProps.pftype != PFType_YUV422Px)) ||
+        ((chromaVertical == 2) && (m_FProps.pftype != PFType_YUV420Px)))
     {
-        uint8_t *tmp[4] = {nullptr};
-        ptrdiff_t tmpStride[4] = {0};
-        ptrdiff_t scaleStride = FFALIGN(width, 32) * 2;
+        std::uint8_t *tmp[4] = {nullptr};
+        std::array<std::ptrdiff_t, 4U> tmpStride{};
+        const std::ptrdiff_t scaleStride{ static_cast<std::ptrdiff_t>(FFALIGN(width, 32) * 2) };
 
-        uint8_t* pTmpBuffer = (uint8_t*)GetTempBuffer(height * scaleStride * 2);
+        std::uint8_t* const pTmpBuffer{ reinterpret_cast<std::uint8_t*>(const_cast<void*>(static_cast<const void*>(GetTempBuffer(height * scaleStride * 2)))) };
         if (pTmpBuffer == nullptr) {
             return E_OUTOFMEMORY;
         }
@@ -194,7 +197,7 @@ HRESULT CFormatConverter::ConvertToPX1X(CONV_FUNC_PARAMS, int chromaVertical)
         tmpStride[2] = scaleStride / 2;
         tmpStride[3] = 0;
 
-        sws_scale2(m_pSwsContext, src, srcStride, 0, height, tmp, tmpStride);
+        sws_scale2(m_pSwsContext, src, srcStride, 0, height, tmp, tmpStride.data());
 
         y = tmp[0];
         u = tmp[1];
@@ -218,17 +221,17 @@ HRESULT CFormatConverter::ConvertToPX1X(CONV_FUNC_PARAMS, int chromaVertical)
     {
         if (shift == 0)
         {
-            memcpy(pLineOut, pLineIn, width * 2);
+            std::memcpy(pLineOut, pLineIn, width * 2);
         }
         else
         {
-            const uint16_t *yc = (uint16_t *)pLineIn;
-            uint16_t *idst = (uint16_t *)pLineOut;
+            const std::uint16_t *yc = reinterpret_cast<std::uint16_t *>(const_cast<void*>(static_cast<const void*>(pLineIn)));
+            std::uint16_t *idst = reinterpret_cast<std::uint16_t *>(const_cast<void*>(static_cast<const void*>(pLineOut)));
             for (i = 0; i < width; ++i)
             {
-                uint16_t yv = AV_RL16(yc + i);
+                std::uint16_t yv{ static_cast<std::uint16_t>(AV_RL16(yc + i)) };
                 if (shift)
-                    yv <<= shift;
+                    { yv <<= shift; }
                 *idst++ = yv;
             }
         }
@@ -240,15 +243,15 @@ HRESULT CFormatConverter::ConvertToPX1X(CONV_FUNC_PARAMS, int chromaVertical)
 
     // Merge U/V
     BYTE *out = dst[1];
-    const uint16_t *uc = (uint16_t *)u;
-    const uint16_t *vc = (uint16_t *)v;
+    const std::uint16_t *uc = reinterpret_cast<std::uint16_t *>(const_cast<void*>(static_cast<const void*>(u)));
+    const std::uint16_t *vc = reinterpret_cast<std::uint16_t *>(const_cast<void*>(static_cast<const void*>(v)));
     for (line = 0; line < height / chromaVertical; ++line)
     {
-        uint32_t *idst = (uint32_t *)out;
+        std::uint32_t *idst = reinterpret_cast<std::uint32_t *>(const_cast<void*>(static_cast<const void*>(out)));
         for (i = 0; i < width / 2; ++i)
         {
-            uint16_t uv = AV_RL16(uc + i);
-            uint16_t vv = AV_RL16(vc + i);
+            std::uint16_t uv{ static_cast<std::uint16_t>(AV_RL16(uc + i)) };
+            std::uint16_t vv{ static_cast<std::uint16_t>(AV_RL16(vc + i)) };
             if (shift)
             {
                 uv <<= shift;
@@ -265,12 +268,12 @@ HRESULT CFormatConverter::ConvertToPX1X(CONV_FUNC_PARAMS, int chromaVertical)
 }
 
 #define YUV444_PACKED_LOOP_HEAD(width, height, y, u, v, out) \
-    for (int line = 0; line < height; ++line)                \
+    for (int line{ 0 }; line < height; ++line)                \
     {                                                        \
-        uint32_t *idst = (uint32_t *)out;                    \
-        for (int i = 0; i < width; ++i)                      \
+        std::uint32_t *idst = reinterpret_cast<std::uint32_t *>(out);                    \
+        for (int i{ 0 }; i < width; ++i)                      \
         {                                                    \
-            uint32_t yv, uv, vv;
+            std::uint32_t yv, uv, vv;
 
 #define YUV444_PACKED_LOOP_HEAD_LE(width, height, y, u, v, out) \
     YUV444_PACKED_LOOP_HEAD(width, height, y, u, v, out)        \
@@ -286,21 +289,20 @@ HRESULT CFormatConverter::ConvertToPX1X(CONV_FUNC_PARAMS, int chromaVertical)
     out += dstStride;                                              \
     }
 
-HRESULT CFormatConverter::ConvertToY410(CONV_FUNC_PARAMS)
-{
-    const uint16_t *y = nullptr;
-    const uint16_t *u = nullptr;
-    const uint16_t *v = nullptr;
-    ptrdiff_t sourceStride = 0;
-    bool b9Bit = false;
+[[nodiscard]] HRESULT CFormatConverter::ConvertToY410(const CONV_FUNC_PARAMS) {
+    const std::uint16_t *y = nullptr;
+    const std::uint16_t *u = nullptr;
+    const std::uint16_t *v = nullptr;
+    std::ptrdiff_t sourceStride{ 0 };
+    bool b9Bit{ false };
 
-    if (m_FProps.pftype != PFType_YUV444Px || m_FProps.lumabits > 10)
+    if ((m_FProps.pftype != PFType_YUV444Px) || (m_FProps.lumabits > 10))
     {
-        uint8_t *tmp[4] = {nullptr};
-        ptrdiff_t tmpStride[4] = {0};
-        ptrdiff_t scaleStride = FFALIGN(width, 32);
+        std::uint8_t *tmp[4] = {nullptr};
+        std::array<std::ptrdiff_t, 4U> tmpStride{};
+        const std::ptrdiff_t scaleStride{ static_cast<std::ptrdiff_t>(FFALIGN(width, 32)) };
 
-        uint8_t* pTmpBuffer = (uint8_t*)GetTempBuffer(height * scaleStride * 6);
+        std::uint8_t* const pTmpBuffer{ reinterpret_cast<std::uint8_t*>(const_cast<void*>(static_cast<const void*>(GetTempBuffer(height * scaleStride * 6)))) };
         if (pTmpBuffer == nullptr) {
             return E_OUTOFMEMORY;
         }
@@ -314,18 +316,18 @@ HRESULT CFormatConverter::ConvertToY410(CONV_FUNC_PARAMS)
         tmpStride[2] = scaleStride * 2;
         tmpStride[3] = 0;
 
-        sws_scale2(m_pSwsContext, src, srcStride, 0, height, tmp, tmpStride);
+        sws_scale2(m_pSwsContext, src, srcStride, 0, height, tmp, tmpStride.data());
 
-        y = (uint16_t *)tmp[0];
-        u = (uint16_t *)tmp[1];
-        v = (uint16_t *)tmp[2];
+        y = reinterpret_cast<std::uint16_t *>(const_cast<void*>(static_cast<const void*>(tmp[0])));
+        u = reinterpret_cast<std::uint16_t *>(const_cast<void*>(static_cast<const void*>(tmp[1])));
+        v = reinterpret_cast<std::uint16_t *>(const_cast<void*>(static_cast<const void*>(tmp[2])));
         sourceStride = scaleStride;
     }
     else
     {
-        y = (uint16_t *)src[0];
-        u = (uint16_t *)src[1];
-        v = (uint16_t *)src[2];
+        y = reinterpret_cast<std::uint16_t *>(const_cast<void*>(static_cast<const void*>(src[0])));
+        u = reinterpret_cast<std::uint16_t *>(const_cast<void*>(static_cast<const void*>(src[1])));
+        v = reinterpret_cast<std::uint16_t *>(const_cast<void*>(static_cast<const void*>(src[2])));
         sourceStride = srcStride[0] / 2;
 
         b9Bit = (m_FProps.lumabits == 9);
@@ -347,21 +349,20 @@ HRESULT CFormatConverter::ConvertToY410(CONV_FUNC_PARAMS)
     return S_OK;
 }
 
-HRESULT CFormatConverter::ConvertToY416(CONV_FUNC_PARAMS)
-{
-    const uint16_t *y = nullptr;
-    const uint16_t *u = nullptr;
-    const uint16_t *v = nullptr;
-    ptrdiff_t sourceStride = 0;
+[[nodiscard]] HRESULT CFormatConverter::ConvertToY416(const CONV_FUNC_PARAMS) {
+    const std::uint16_t *y = nullptr;
+    const std::uint16_t *u = nullptr;
+    const std::uint16_t *v = nullptr;
+    std::ptrdiff_t sourceStride{ 0 };
 
-    int shift = (16 - m_FProps.lumabits);
+    int shift{ static_cast<int>((16 - m_FProps.lumabits)) };
     if (m_FProps.pftype != PFType_YUV444Px)
     {
-        uint8_t *tmp[4] = {nullptr};
-        ptrdiff_t tmpStride[4] = {0};
-        ptrdiff_t scaleStride = FFALIGN(width, 32);
+        std::uint8_t *tmp[4] = {nullptr};
+        std::array<std::ptrdiff_t, 4U> tmpStride{};
+        const std::ptrdiff_t scaleStride{ static_cast<std::ptrdiff_t>(FFALIGN(width, 32)) };
 
-        uint8_t* pTmpBuffer = (uint8_t*)GetTempBuffer(height * scaleStride * 6);
+        std::uint8_t* const pTmpBuffer{ reinterpret_cast<std::uint8_t*>(const_cast<void*>(static_cast<const void*>(GetTempBuffer(height * scaleStride * 6)))) };
         if (pTmpBuffer == nullptr) {
             return E_OUTOFMEMORY;
         }
@@ -375,25 +376,25 @@ HRESULT CFormatConverter::ConvertToY416(CONV_FUNC_PARAMS)
         tmpStride[2] = scaleStride * 2;
         tmpStride[3] = 0;
 
-        sws_scale2(m_pSwsContext, src, srcStride, 0, height, tmp, tmpStride);
+        sws_scale2(m_pSwsContext, src, srcStride, 0, height, tmp, tmpStride.data());
 
-        y = (uint16_t *)tmp[0];
-        u = (uint16_t *)tmp[1];
-        v = (uint16_t *)tmp[2];
+        y = reinterpret_cast<std::uint16_t *>(const_cast<void*>(static_cast<const void*>(tmp[0])));
+        u = reinterpret_cast<std::uint16_t *>(const_cast<void*>(static_cast<const void*>(tmp[1])));
+        v = reinterpret_cast<std::uint16_t *>(const_cast<void*>(static_cast<const void*>(tmp[2])));
         sourceStride = scaleStride;
         shift = 0;
     }
     else
     {
-        y = (uint16_t *)src[0];
-        u = (uint16_t *)src[1];
-        v = (uint16_t *)src[2];
+        y = reinterpret_cast<std::uint16_t *>(const_cast<void*>(static_cast<const void*>(src[0])));
+        u = reinterpret_cast<std::uint16_t *>(const_cast<void*>(static_cast<const void*>(src[1])));
+        v = reinterpret_cast<std::uint16_t *>(const_cast<void*>(static_cast<const void*>(src[2])));
         sourceStride = srcStride[0] / 2;
     }
 
     BYTE *out = dst[0];
     YUV444_PACKED_LOOP_HEAD_LE(width, height, y, u, v, out)
-    uint16_t *p = (uint16_t *)idst;
+    std::uint16_t *p = reinterpret_cast<std::uint16_t *>(const_cast<void*>(static_cast<const void*>(idst)));
     p[0] = (uv << shift);
     p[1] = (yv << shift);
     p[2] = (vv << shift);

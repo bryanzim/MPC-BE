@@ -27,11 +27,11 @@ class CDiskImage
 private:
 	enum DriveType {NONE, WIN8, DTLITE, VCD};
 
-	DriveType	m_DriveType = NONE;
-	WCHAR		m_DriveLetter = 0;
+	DriveType m_DriveType{ NONE };
+	WCHAR	 m_DriveLetter{ 0 };
 
 	// Windows 8 VirtualDisk
-	HMODULE		m_hVirtualDiskModule = nullptr;
+	HMODULE	 m_hVirtualDiskModule{ nullptr };
 	HRESULT		(__stdcall * m_OpenVirtualDiskFunc)(
 				__in     PVIRTUAL_STORAGE_TYPE         VirtualStorageType,
 				__in     PCWSTR                        Path,
@@ -50,37 +50,37 @@ private:
 				__in                              HANDLE VirtualDiskHandle,
 				__inout                           PULONG DiskPathSizeInBytes,
 				__out_bcount(DiskPathSizeInBytes) PWSTR  DiskPath) = nullptr;
-	HANDLE		m_VHDHandle = INVALID_HANDLE_VALUE;
+	HANDLE	 m_VHDHandle{ INVALID_HANDLE_VALUE };
 
 	// DAEMON Tools Lite
 	enum dtdrive {dt_none, dt_dt, dt_scsi};
-	dtdrive		m_dtdrive = dt_none;
+	dtdrive	 m_dtdrive{ dt_none };
 	CStringW	m_dtlite_path;
 
 	// Virtual CloneDrive
 	CStringW	m_vcd_path;
 
 public:
-	CDiskImage();
+	explicit CDiskImage();
 	~CDiskImage();
 
 	void Init();
-	bool DriveAvailable();
-	const LPCWSTR GetExts();
-	bool CheckExtension(LPCWSTR pathName);
+	[[nodiscard]] bool DriveAvailable() const;
+	[[nodiscard]] const LPCWSTR GetExts() const;
+	[[nodiscard]] bool CheckExtension(const LPCWSTR pathName);
 
-	WCHAR MountDiskImage(LPCWSTR pathName);
+	[[nodiscard]] WCHAR MountDiskImage(const LPCWSTR pathName);
 	void UnmountDiskImage();
 
-	WCHAR GetDriveLetter() { return m_DriveLetter; };
+	[[nodiscard]] constexpr WCHAR GetDriveLetter() const noexcept { return m_DriveLetter; };
 
 private:
 	// Windows 8 VirtualDisk
-	WCHAR MountWin8(LPCWSTR pathName);
+	[[nodiscard]] WCHAR MountWin8(const LPCWSTR pathName);
 
 	// DAEMON Tools Lite
-	WCHAR MountDTLite(LPCWSTR pathName);
+	[[nodiscard]] WCHAR MountDTLite(const LPCWSTR pathName);
 
 	// Virtual CloneDrive
-	WCHAR MountVCD(LPCWSTR pathName);
+	[[nodiscard]] WCHAR MountVCD(const LPCWSTR pathName);
 };

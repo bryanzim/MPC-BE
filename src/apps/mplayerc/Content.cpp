@@ -19,38 +19,41 @@
  */
 
 #include "stdafx.h"
+#include <cstddef>
+
 #include "Content.h"
 #include "DSUtil/FileHandle.h"
 #include "DSUtil/HTTPAsync.h"
 #include "DSUtil/UrlParser.h"
 
-static const CString ConvertToUTF16(const BYTE* pData, size_t size)
-{
-	BOOL bUTF8    = FALSE;
-	BOOL bUTF16LE = FALSE;
-	BOOL bUTF16BE = FALSE;
-	if (size > 2) {
-		if (pData[0] == 0xFE && pData[1] == 0xFF) {
-			bUTF16BE = TRUE; pData += 2; size -= 2;
-		} else if (pData[0] == 0xFF && pData[1] == 0xFE) {
-			bUTF16LE = TRUE; pData += 2; size -= 2;
-		} else if (size > 3 && pData[0] == 0xEF && pData[1] == 0xBB && pData[2] == 0xBF) {
-			bUTF8 = TRUE; pData += 3; size -= 3;
+[[nodiscard]] static const CString ConvertToUTF16(const BYTE* const pData, const std::size_t size){
+	const BYTE* data{ pData };
+	std::size_t remaining{ size };
+	BOOL bUTF8{ static_cast<BOOL>(FALSE) };
+	BOOL bUTF16LE{ static_cast<BOOL>(FALSE) };
+	BOOL bUTF16BE{ static_cast<BOOL>(FALSE) };
+	if (remaining > 2) {
+		if ((data[0] == 0xFE) && (data[1] == 0xFF)) {
+			bUTF16BE = TRUE; data += 2; remaining -= 2;
+		} else if ((data[0] == 0xFF) && (data[1] == 0xFE)) {
+			bUTF16LE = TRUE; data += 2; remaining -= 2;
+		} else if ((remaining > 3) && (data[0] == 0xEF) && (data[1] == 0xBB) && (data[2] == 0xBF)) {
+			bUTF8 = TRUE; data += 3; remaining -= 3;
 		}
 	}
 
 	if (bUTF16BE || bUTF16LE) {
-		size /= 2;
-		CStringW str((LPCWSTR)pData, size);
+		remaining /= 2;
+		CStringW str(reinterpret_cast<LPCWSTR>(const_cast<void*>(static_cast<const void*>(data))), remaining);
 		if (bUTF16BE) {
-			for (int i = 0, j = str.GetLength(); i < j; i++) {
+			for (int i{ 0 }, j{ str.GetLength() }; i < j; ++i) {
 				str.SetAt(i, (str[i] << 8) | (str[i] >> 8));
 			}
 		}
 		return str;
 	}
 
-	CStringA lpMultiByteStr((LPCSTR)pData, size);
+	const CStringA lpMultiByteStr(reinterpret_cast<LPCSTR>(const_cast<void*>(static_cast<const void*>(data))), remaining);
 	if (bUTF8) {
 		return UTF8ToWStr(lpMultiByteStr);
 	}
@@ -59,11 +62,10 @@ static const CString ConvertToUTF16(const BYTE* pData, size_t size)
 }
 
 namespace Content {
-	static void GetContentTypeByExt(const CString& path, CString& ct)
-	{
-		const CString ext = GetFileExt(path).MakeLower();
+	static void GetContentTypeByExt(const CString& path, CString& ct) {
+		const CString ext{ GetFileExt(path).MakeLower() };
 
-		if (ext == L".m3u" || ext == L".m3u8") {
+		if ((ext == L".m3u") || (ext == L".m3u8")) {
 			ct = kM3UPlaylistType;
 		} else if (ext == L".pls") {
 			ct = kPLSPlaylistType;
@@ -91,11 +93,11 @@ namespace Content {
 	}
 
 	struct Content {
-		bool bInitialized   = false;
-		bool bHTTPConnected = false;
-		bool bGOTRaw        = false;
-		bool bGOTCt         = false;
-		bool bGOTRedir      = false;
+		bool bInitialized{ false };
+		bool bHTTPConnected{ false };
+		bool bGOTRaw{ false };
+		bool bGOTCt{ false };
+		bool bGOTRedir{ false };
 		std::vector<BYTE> raw;
 		std::unique_ptr<CHTTPAsync> HTTPAsync;
 		CString ct;
@@ -105,29 +107,27 @@ namespace Content {
 	};
 	static std::map<CString, Content> Contents;
 
-	static void Encoding(Content& content)
-	{
+	static void Encoding(Content& content) {
 		content.body.Empty();
 		if (!content.raw.empty()) {
 			content.body = ConvertToUTF16(content.raw.data(), content.raw.size());
 		}
 	}
 
-	static void GetData(Content& content)
-	{
+	static void GetData(Content& content) {
 		if (content.bInitialized) {
 			if (!content.bGOTRaw) {
 				content.bGOTRaw = true;
 
 				if (content.bHTTPConnected) {
-					size_t nMinSize = KILOBYTE;
-					const UINT64 ContentLength = content.HTTPAsync->GetLenght();
-					if (ContentLength && ContentLength < nMinSize) {
+					std::size_t nMinSize{ static_cast<std::size_t>(KILOBYTE) };
+					const UINT64 ContentLength{ static_cast<UINT64>(content.HTTPAsync->GetLenght()) };
+					if (ContentLength && (ContentLength < nMinSize)) {
 						nMinSize = ContentLength;
 					}
 
 					content.raw.resize(nMinSize);
-					DWORD dwSizeRead = 0;
+					DWORD dwSizeRead{ 0U };
 					if (content.HTTPAsync->Read(content.raw.data(), nMinSize, dwSizeRead, http::readTimeout) == S_OK) {
 						content.raw.resize(dwSizeRead);
 						if (dwSizeRead) {
@@ -139,15 +139,14 @@ namespace Content {
 		}
 	}
 
-	static const bool Connect(const CString& fn)
-	{
-		auto& content = Contents[fn];
+	[[nodiscard]] static const bool Connect(const CString& fn) {
+		auto& content{ Contents[fn] };
 
 		if (!content.bInitialized) {
 			content.bInitialized = true;
 			content.HTTPAsync = std::make_unique<CHTTPAsync>();
 
-			CString realPath(fn);
+			CString realPath{fn};
 			CorrectAceStream(realPath);
 			content.realPath = realPath;
 
@@ -160,24 +159,23 @@ namespace Content {
 		return content.bHTTPConnected;
 	}
 
-	static void GetRedirectData(Content& content)
-	{
+	static void GetRedirectData(Content& content) {
 		if (content.bInitialized) {
 			if (!content.bGOTRedir) {
 				content.bGOTRedir = true;
 
 				if (content.bHTTPConnected) {
-					size_t nMaxSize = 16 * KILOBYTE;
-					const UINT64 ContentLength = content.HTTPAsync->GetLenght();
-					if (ContentLength && ContentLength < nMaxSize) {
+					std::size_t nMaxSize{ static_cast<std::size_t>(16U * KILOBYTE) };
+					const UINT64 ContentLength{ static_cast<UINT64>(content.HTTPAsync->GetLenght()) };
+					if (ContentLength && (ContentLength < nMaxSize)) {
 						nMaxSize = ContentLength;
 					}
 
 					if (nMaxSize > content.raw.size()) {
-						const size_t old_size = content.raw.size();
+						const std::size_t old_size{ static_cast<std::size_t>(content.raw.size()) };
 						nMaxSize -= old_size;
 						content.raw.resize(old_size + nMaxSize);
-						DWORD dwSizeRead = 0;
+						DWORD dwSizeRead{ 0U };
 						if (content.HTTPAsync->Read(content.raw.data() + old_size, nMaxSize, dwSizeRead, http::readTimeout) == S_OK) {
 							content.raw.resize(old_size + dwSizeRead);
 							if (dwSizeRead) {
@@ -190,8 +188,7 @@ namespace Content {
 		}
 	}
 
-	static void GetContent(const CString& fn, Content& content)
-	{
+	static void GetContent(const CString& fn, Content& content) {
 		if (content.bInitialized) {
 			if (!content.bGOTCt) {
 				content.bGOTCt = true;
@@ -199,29 +196,29 @@ namespace Content {
 				if (content.bHTTPConnected) {
 					content.ct = content.HTTPAsync->GetContentType();
 
-					if (content.ct.IsEmpty() || content.ct == L"application/octet-stream") {
+					if (content.ct.IsEmpty() || (content.ct == L"application/octet-stream")) {
 						GetContentTypeByExt(fn, content.ct);
 					}
 
-					if ((content.body.GetLength() >= 3 && wcsncmp(content.body, L".ra", 3) == 0)
-							|| (content.body.GetLength() >= 4 && wcsncmp(content.body, L".RMF", 4) == 0)) {
+					if (((content.body.GetLength() >= 3) && (std::wcsncmp(content.body, L".ra", 3) == 0))
+							|| ((content.body.GetLength() >= 4) && (std::wcsncmp(content.body, L".RMF", 4) == 0))) {
 						content.ct = kRealAudioType;
 					}
-					if (content.body.GetLength() >= 4 && GETU32((LPCWSTR)content.body) == 0x75b22630) {
+					if ((content.body.GetLength() >= 4) && (GETU32(static_cast<LPCWSTR>(content.body)) == 0x75b22630)) {
 						content.ct = kASFVideoType;
 					}
-					if (content.body.GetLength() >= 8 && wcsncmp((LPCWSTR)content.body + 4, L"moov", 4) == 0) {
+					if ((content.body.GetLength() >= 8) && (std::wcsncmp(static_cast<LPCWSTR>(content.body) + 4, L"moov", 4) == 0)) {
 						content.ct = kQTVideoType;
 					}
-					if (StartsWith(content.body, L"#EXTM3U") && content.body.Find(L"#EXT-X-MEDIA-SEQUENCE") > 7) {
+					if (StartsWith(content.body, L"#EXTM3U") && (content.body.Find(L"#EXT-X-MEDIA-SEQUENCE") > 7)) {
 						content.ct = kM3ULivePlaylistType;
 					}
 					if (content.body.Find(L"#EXT-X-STREAM-INF:") >= 0) {
 						content.ct = kM3ULivePlaylistType;
 					}
-					if ((content.ct.Find(L"text/plain") == 0
-							|| content.ct.Find(L"application/vnd.apple.mpegurl") == 0
-							|| content.ct.Find(L"audio/mpegurl") == 0) && StartsWith(content.body, L"#EXTM3U")) {
+					if (((content.ct.Find(L"text/plain") == 0)
+							|| (content.ct.Find(L"application/vnd.apple.mpegurl") == 0)
+							|| (content.ct.Find(L"audio/mpegurl") == 0)) && StartsWith(content.body, L"#EXTM3U")) {
 						content.ct = kM3UPlaylistType;
 					}
 				}
@@ -266,13 +263,13 @@ namespace Content {
 		}
 
 		std::wcmatch match;
-		const wchar_t* start = body.GetString();
+		const wchar_t* start{ body.GetString() };
 
-		while (std::regex_search(start, match, rgx) && match.size() > 1) {
+		while (std::regex_search(start, match, rgx) && (match.size() > 1U)) {
 			start = match[0].second;
 
-			const size_t k = match.size() - 1;
-			CString url = CString(match[k].first, match[k].length());
+			const std::size_t k{ static_cast<std::size_t>(match.size() - 1) };
+			CString url{ CString(match[k].first, match[k].length()) };
 			url.Trim();
 
 			if (playlist_type == PLAYLIST_RAM) {
@@ -283,9 +280,9 @@ namespace Content {
 			dst.Parse(url);
 
 			if (url.Find(L"://") < 0) {
-				CString path = src.GetUrl();
+				CString path{ src.GetUrl() };
 
-				int pos = path.ReverseFind('/');
+				const int pos{ static_cast<int>(path.ReverseFind('/')) };
 				if (pos > 0) {
 					path.Delete(pos + 1, path.GetLength() - pos - 1);
 				}
@@ -309,7 +306,7 @@ namespace Content {
 			}
 		}
 
-		return urls.size() > 0;
+		return urls.size() > 0U;
 	}
 
 	static const bool FindRedir(const CString& fn, std::list<CString>& fns, const int playlist_type)
@@ -321,7 +318,7 @@ namespace Content {
 			for (CString tmp; f.ReadString(tmp); body += tmp + '\n');
 		}
 
-		CString dir = fn.Left(std::max(fn.ReverseFind('/'), fn.ReverseFind('\\')) + 1);
+		const CString dir{ fn.Left(std::max(fn.ReverseFind('/'), fn.ReverseFind('\\')) + 1) };
 
 		std::wregex rgx;
 
@@ -337,20 +334,20 @@ namespace Content {
 		}
 
 		std::wcmatch match;
-		const wchar_t* start = body.GetBuffer();
+		const wchar_t* start{ body.GetBuffer() };
 
-		while (std::regex_search(start, match, rgx) && match.size() > 1) {
+		while (std::regex_search(start, match, rgx) && (match.size() > 1U)) {
 			start = match[0].second;
 
-			const size_t k = match.size() - 1;
-			CString fn2 = CString(match[k].first, match[k].length());
+			const std::size_t k{ static_cast<std::size_t>(match.size() - 1) };
+			CString fn2{ CString(match[k].first, match[k].length()) };
 			fn2.Trim();
 
 			if (playlist_type == PLAYLIST_RAM) {
 				ConvertFileUriToPath(fn2);
 			}
 
-			if (fn2.Find(':') < 0 && fn2.Find(L"\\\\") != 0 && fn2.Find(L"//") != 0) {
+			if ((fn2.Find(':') < 0) && (fn2.Find(L"\\\\") != 0) && (fn2.Find(L"//") != 0)) {
 				fn2 = GetCombineFilePath(dir, fn2);
 			}
 
@@ -361,21 +358,21 @@ namespace Content {
 			fns.emplace_back(fn2);
 		}
 
-		return fns.size() > 0;
+		return fns.size() > 0U;
 	}
 
 	const std::wregex html_mime_regex(L"text/html(?:;\\s*charset=([\"']?)[\\w-]+\\1)?", std::regex_constants::icase);
 
-	const CString GetType(const CString& fn, std::list<CString>* redir)
+	const CString GetType(const CString& fn, std::list<CString>* const redir)
 	{
 		CUrlParser urlParser;
 		CString ct, body;
 
-		CString realPath(fn);
+		CString realPath{fn};
 		CorrectAceStream(realPath);
 
 		if (::PathIsURLW(realPath) && urlParser.Parse(realPath)) {
-			auto schemeName = urlParser.GetSchemeName();
+			const auto schemeName{ urlParser.GetSchemeName() };
 			if (_wcsicmp(schemeName, L"pnm") == 0) {
 				return kRealAudioType;
 			}
@@ -385,12 +382,12 @@ namespace Content {
 			}
 
 			if (Connect(fn)) {
-				auto& Content = Contents[fn];
+				auto& Content{ Contents[fn] };
 
 				GetContent(fn, Content);
 
 				if (redir
-						&& (Content.ct == kPLSPlaylistType || Content.ct == kXSPFPlaylistType)) {
+						&& ((Content.ct == kPLSPlaylistType) || (Content.ct == kXSPFPlaylistType))) {
 					GetRedirectData(Content);
 				}
 
@@ -402,7 +399,7 @@ namespace Content {
 		}
 
 		if (redir && !ct.IsEmpty()) {
-			int playlist_type = PLAYLIST_NONE;
+			int playlist_type{ static_cast<int>(PLAYLIST_NONE) };
 
 			if (ct == kPLSPlaylistType) {
 				playlist_type = PLAYLIST_PLS;
@@ -418,7 +415,7 @@ namespace Content {
 				playlist_type = PLAYLIST_QTL;
 			} else if (ct == kWPLPlaylistType) {
 				playlist_type = PLAYLIST_WPL;
-			} else if (std::regex_match(ct.GetString(), html_mime_regex) && body.GetLength() < 4 * KILOBYTE) {
+			} else if (std::regex_match(ct.GetString(), html_mime_regex) && (body.GetLength() < 4 * KILOBYTE)) {
 				playlist_type = PLAYLIST_HTML_META_REFRESH;
 			}
 
@@ -437,57 +434,52 @@ namespace Content {
 	}
 
 	namespace Online {
-		const bool CheckConnect(const CString& fn)
-		{
-			CString realPath(fn);
+		[[nodiscard]] const bool CheckConnect(const CString& fn) {
+			CString realPath{fn};
 			CorrectAceStream(realPath);
 
 			CUrlParser urlParser;
 			if (::PathIsURLW(realPath)
 					&& urlParser.Parse(realPath)
-					&& (urlParser.GetScheme() == INTERNET_SCHEME_HTTP || urlParser.GetScheme() == INTERNET_SCHEME_HTTPS)) {
+					&& ((urlParser.GetScheme() == INTERNET_SCHEME_HTTP) || (urlParser.GetScheme() == INTERNET_SCHEME_HTTPS))) {
 				return Connect(fn);
 			}
 
 			return true;
 		}
 
-		void Clear()
-		{
+		void Clear() {
 			Contents.clear();
 		}
 
-		void Clear(const CString& fn)
-		{
+		void Clear(const CString& fn) {
 			Contents.erase(fn);
 		}
 
-		void Disconnect(const CString& fn)
-		{
-			auto it = Contents.find(fn);
+		void Disconnect(const CString& fn) {
+			const auto it{ Contents.find(fn) };
 			if (it != Contents.end()) {
-				auto& content = it->second;
+				auto& content{ it->second };
 				content.HTTPAsync->Close();
 			}
 		}
 
 		void GetRaw(const CString& fn, std::vector<BYTE>& raw)
 		{
-			auto it = std::find_if(Contents.begin(), Contents.end(), [&fn](const auto& pair) {
-				return pair.first == fn || pair.second.realPath == fn;
-			});
+			auto it { std::find_if(Contents.begin(), Contents.end(), [&fn](const auto& pair) {
+				return (pair.first == fn) || (pair.second.realPath == fn);
+			})};
 
 			if (it != Contents.end()) {
-				auto& content = it->second;
+				auto& content{ it->second };
 				raw = content.raw;
 			}
 		}
 
-		void GetHeader(const CString& fn, CString& hdr)
-		{
-			auto it = Contents.find(fn);
+		void GetHeader(const CString& fn, CString& hdr) {
+			const auto it{ Contents.find(fn) };
 			if (it != Contents.end()) {
-				auto& content = it->second;
+				auto& content{ it->second };
 				hdr = content.hdr;
 			}
 		}

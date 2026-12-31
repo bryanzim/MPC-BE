@@ -19,6 +19,8 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
 #include "MiniDump.h"
 #include "Misc.h"
 #include <DbgHelp.h>
@@ -26,16 +28,11 @@
 
 #include "Version.h"
 
-typedef BOOL(WINAPI* tpSymInitialize)(
-	_In_ HANDLE hProcess,
+using tpSymInitialize = BOOL (WINAPI *)(_In_ HANDLE hProcess,
 	_In_opt_ PCSTR UserSearchPath,
-	_In_ BOOL fInvadeProcess
-	);
-typedef BOOL(__stdcall* tpSymCleanup)(
-	_In_ HANDLE hProcess
-	);
-typedef BOOL(__stdcall* tpStackWalk64)(
-	_In_ DWORD MachineType,
+	_In_ BOOL fInvadeProcess);
+using tpSymCleanup = BOOL (__stdcall *)(_In_ HANDLE hProcess);
+using tpStackWalk64 = BOOL (__stdcall *)(_In_ DWORD MachineType,
 	_In_ HANDLE hProcess,
 	_In_ HANDLE hThread,
 	_Inout_ LPSTACKFRAME64 StackFrame,
@@ -43,64 +40,54 @@ typedef BOOL(__stdcall* tpStackWalk64)(
 	_In_opt_ PREAD_PROCESS_MEMORY_ROUTINE64 ReadMemoryRoutine,
 	_In_opt_ PFUNCTION_TABLE_ACCESS_ROUTINE64 FunctionTableAccessRoutine,
 	_In_opt_ PGET_MODULE_BASE_ROUTINE64 GetModuleBaseRoutine,
-	_In_opt_ PTRANSLATE_ADDRESS_ROUTINE64 TranslateAddress
-	);
-typedef PVOID(__stdcall* tpSymFunctionTableAccess64)(
-	_In_ HANDLE hProcess,
-	_In_ DWORD64 AddrBase
-	);
-typedef DWORD64(__stdcall* tpSymGetModuleBase64)(
-	_In_ HANDLE hProcess,
-	_In_ DWORD64 qwAddr
-	);
-typedef BOOL(__stdcall* tpSymFromAddrW)(
-	_In_ HANDLE hProcess,
+	_In_opt_ PTRANSLATE_ADDRESS_ROUTINE64 TranslateAddress);
+using tpSymFunctionTableAccess64 = PVOID (__stdcall *)(_In_ HANDLE hProcess,
+	_In_ DWORD64 AddrBase);
+using tpSymGetModuleBase64 = DWORD64 (__stdcall *)(_In_ HANDLE hProcess,
+	_In_ DWORD64 qwAddr);
+using tpSymFromAddrW = BOOL (__stdcall *)(_In_ HANDLE hProcess,
 	_In_ DWORD64 Address,
 	_Out_opt_ PDWORD64 Displacement,
-	_Inout_ PSYMBOL_INFOW Symbol
-	);
-typedef BOOL(__stdcall* tpSymGetLineFromAddrW64)(
-	_In_ HANDLE hProcess,
+	_Inout_ PSYMBOL_INFOW Symbol);
+using tpSymGetLineFromAddrW64 = BOOL (__stdcall *)(_In_ HANDLE hProcess,
 	_In_ DWORD64 qwAddr,
 	_Out_ PDWORD pdwDisplacement,
-	_Out_ PIMAGEHLP_LINEW64 Line
-	);
+	_Out_ PIMAGEHLP_LINEW64 Line);
 
-static void DumpStackTrace(HMODULE hDbhHelp, LPCWSTR lpFileName, _EXCEPTION_POINTERS* exp)
-{
+static void DumpStackTrace(const HMODULE hDbhHelp, const LPCWSTR lpFileName, _EXCEPTION_POINTERS* const exp) {
 	if (!hDbhHelp) {
 		return;
 	}
 
-	auto pSymInitialize = (tpSymInitialize)GetProcAddress(hDbhHelp, "SymInitialize");
-	auto pSymCleanup = (tpSymCleanup)GetProcAddress(hDbhHelp, "SymCleanup");
-	auto pStackWalk64 = (tpStackWalk64)GetProcAddress(hDbhHelp, "StackWalk64");
-	auto pSymFunctionTableAccess64 = (tpSymFunctionTableAccess64)GetProcAddress(hDbhHelp, "SymFunctionTableAccess64");
-	auto pSymGetModuleBase64 = (tpSymGetModuleBase64)GetProcAddress(hDbhHelp, "SymGetModuleBase64");
-	auto pSymFromAddrW = (tpSymFromAddrW)GetProcAddress(hDbhHelp, "SymFromAddrW");
-	auto pSymGetLineFromAddrW64 = (tpSymGetLineFromAddrW64)GetProcAddress(hDbhHelp, "SymGetLineFromAddrW64");
+	const auto pSymInitialize{ reinterpret_cast<tpSymInitialize>(::GetProcAddress(hDbhHelp, "SymInitialize")) };
+	const auto pSymCleanup{ reinterpret_cast<tpSymCleanup>(::GetProcAddress(hDbhHelp, "SymCleanup")) };
+	const auto pStackWalk64{ reinterpret_cast<tpStackWalk64>(::GetProcAddress(hDbhHelp, "StackWalk64")) };
+	const auto pSymFunctionTableAccess64{ reinterpret_cast<tpSymFunctionTableAccess64>(::GetProcAddress(hDbhHelp, "SymFunctionTableAccess64")) };
+	const auto pSymGetModuleBase64{ reinterpret_cast<tpSymGetModuleBase64>(::GetProcAddress(hDbhHelp, "SymGetModuleBase64")) };
+	const auto pSymFromAddrW{ reinterpret_cast<tpSymFromAddrW>(::GetProcAddress(hDbhHelp, "SymFromAddrW")) };
+	const auto pSymGetLineFromAddrW64{ reinterpret_cast<tpSymGetLineFromAddrW64>(::GetProcAddress(hDbhHelp, "SymGetLineFromAddrW64")) };
 
 	if (!pSymInitialize || !pSymCleanup || !pStackWalk64 || !pSymFunctionTableAccess64
 			|| !pSymGetModuleBase64 || !pSymFromAddrW || !pSymGetLineFromAddrW64) {
 		return;
 	}
 
-	HANDLE process = GetCurrentProcess();
+	const HANDLE process{ ::GetCurrentProcess() };
 
 	// load symbols
 	if (!pSymInitialize(process, nullptr, TRUE)) {
 		return;
 	}
 
-	auto ctx = exp->ContextRecord;
+	const auto ctx{ exp->ContextRecord };
 
-	alignas(4) char symbolBuffer[sizeof(SYMBOL_INFOW) + MAX_SYM_NAME * sizeof(wchar_t)];
-	auto pSymbol = (PSYMBOL_INFOW)symbolBuffer;
+	alignas(4) std::array<char, sizeof(SYMBOL_INFOW) + MAX_SYM_NAME * sizeof(wchar_t)> symbolBuffer;
+	const auto pSymbol{ reinterpret_cast<PSYMBOL_INFOW>(const_cast<void*>(static_cast<const void*>(symbolBuffer.data()))) };
 
-	HANDLE thread = GetCurrentThread();
+	const HANDLE thread{ ::GetCurrentThread() };
 
-	STACKFRAME64 frame = {};
-	DWORD imageType = 0;
+	STACKFRAME64 frame{};
+	DWORD imageType{ 0U };
 
 #ifdef _M_X64
 	imageType = IMAGE_FILE_MACHINE_AMD64;
@@ -120,38 +107,38 @@ static void DumpStackTrace(HMODULE hDbhHelp, LPCWSTR lpFileName, _EXCEPTION_POIN
 	frame.AddrStack.Mode = AddrModeFlat;
 #endif
 
-	FILE* f = nullptr;
-	if (_wfopen_s(&f, lpFileName, L"wt, ccs=UTF-8") == 0) {
+	FILE* f{ nullptr };
+	if (::_wfopen_s(&f, lpFileName, L"wt, ccs=UTF-8") == 0) {
 		fwprintf_s(f, L"*** Exception 0x%0X occured ***\n\n", exp->ExceptionRecord->ExceptionCode);
 
 		while (pStackWalk64(imageType, process, thread, &frame, ctx, nullptr, pSymFunctionTableAccess64, pSymGetModuleBase64, nullptr)) {
 			// get symbol name for address
 			pSymbol->SizeOfStruct = sizeof(SYMBOL_INFOW);
 			pSymbol->MaxNameLen = MAX_SYM_NAME * sizeof(wchar_t);
-			DWORD64 displacement = 0;
+			DWORD64 displacement{ 0 };
 			pSymFromAddrW(process, frame.AddrPC.Offset, &displacement, pSymbol);
 
 			// try to get line
-			IMAGEHLP_LINEW64 line = { sizeof(IMAGEHLP_LINEW64) };
-			DWORD disp = 0;
+			IMAGEHLP_LINEW64 line { sizeof(IMAGEHLP_LINEW64) };
+			DWORD disp{ 0U };
 			if (pSymGetLineFromAddrW64(process, frame.AddrPC.Offset, &disp, &line)) {
 				//fwprintf_s(f, L"%s(%lu) : %s(), address: 0x%0X\n", line.FileName, line.LineNumber, pSymbol->Name, pSymbol->Address);
 				fwprintf_s(f, L"%s(%lu) : %s()\n", line.FileName, line.LineNumber, pSymbol->Name);
 			} else {
-				HMODULE hModule = nullptr;
+				HMODULE hModule{ nullptr };
 				GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-								   (LPCWSTR)(frame.AddrPC.Offset), &hModule);
+								   reinterpret_cast<LPCWSTR>((frame.AddrPC.Offset)), &hModule);
 				if (hModule) {
-					wchar_t module[MAX_PATH] = {};
-					if (GetModuleFileNameW(hModule, module, MAX_PATH)) {
+					std::array<wchar_t, MAX_PATH> module{};
+					if (::GetModuleFileNameW(hModule, module.data(), MAX_PATH)) {
 						//fwprintf_s(f, L"%s : %s(), address 0x%0X\n", module, pSymbol->Name, pSymbol->Address);
-						fwprintf_s(f, L"%s : %s()\n", module, pSymbol->Name);
+						fwprintf_s(f, L"%s : %s()\n", module.data(), pSymbol->Name);
 					}
 				}
 			}
 		}
 
-		fclose(f);
+		std::fclose(f);
 	}
 
 	pSymCleanup(process);
@@ -159,7 +146,7 @@ static void DumpStackTrace(HMODULE hDbhHelp, LPCWSTR lpFileName, _EXCEPTION_POIN
 
 CMiniDump _Singleton;
 
-typedef BOOL (WINAPI *MINIDUMPWRITEDUMP)(HANDLE hProcess, DWORD dwPid, HANDLE hFile, MINIDUMP_TYPE DumpType,
+using MINIDUMPWRITEDUMP = BOOL (WINAPI *)(HANDLE hProcess, const DWORD dwPid, const HANDLE hFile, MINIDUMP_TYPE DumpType,
 			  CONST PMINIDUMP_EXCEPTION_INFORMATION ExceptionParam,
 			  CONST PMINIDUMP_USER_STREAM_INFORMATION UserStreamParam,
 			  CONST PMINIDUMP_CALLBACK_INFORMATION CallbackParam);
@@ -171,39 +158,39 @@ CMiniDump::CMiniDump()
 #endif
 }
 
-LPTOP_LEVEL_EXCEPTION_FILTER WINAPI MyDummySetUnhandledExceptionFilter(LPTOP_LEVEL_EXCEPTION_FILTER lpTopLevelExceptionFilter)
+LPTOP_LEVEL_EXCEPTION_FILTER WINAPI MyDummySetUnhandledExceptionFilter([[maybe_unused]] const LPTOP_LEVEL_EXCEPTION_FILTER lpTopLevelExceptionFilter)
 {
 	return nullptr;
 }
 
-LONG WINAPI CMiniDump::UnhandledExceptionFilter( _EXCEPTION_POINTERS *lpTopLevelExceptionFilter )
+LONG WINAPI CMiniDump::UnhandledExceptionFilter( _EXCEPTION_POINTERS * const lpTopLevelExceptionFilter )
 {
-	LONG retval = EXCEPTION_CONTINUE_SEARCH;
+	LONG retval{ static_cast<LONG>(EXCEPTION_CONTINUE_SEARCH) };
 
 	if (!m_bMiniDumpEnabled) {
 		return retval;
 	}
 
-	WCHAR   szResult[800] = { 0 };
+	std::array<WCHAR, 800U> szResult{};
 	CString strDumpPath;
 
-	HMODULE hDll = ::LoadLibraryW(GetProgramDir() + L"dbghelp.dll");
+	HMODULE hDll{ ::LoadLibraryW(GetProgramDir() + L"dbghelp.dll") };
 	if (hDll == nullptr) {
 		hDll = ::LoadLibraryW(L"dbghelp.dll");
 	}
 
 	if (hDll != nullptr) {
-		MINIDUMPWRITEDUMP pMiniDumpWriteDump = (MINIDUMPWRITEDUMP)::GetProcAddress(hDll, "MiniDumpWriteDump");
-		if (pMiniDumpWriteDump != nullptr && AfxGetMyApp()->GetAppSavePath(strDumpPath)) {
+		const MINIDUMPWRITEDUMP pMiniDumpWriteDump{ reinterpret_cast<MINIDUMPWRITEDUMP>(::GetProcAddress(hDll, "MiniDumpWriteDump")) };
+		if ((pMiniDumpWriteDump != nullptr) && (AfxGetMyApp()->GetAppSavePath(strDumpPath))) {
 			// Check that the folder actually exists
 			if (!::PathFileExistsW(strDumpPath)) {
-				VERIFY(CreateDirectoryW(strDumpPath, nullptr));
+				VERIFY(::CreateDirectoryW(strDumpPath, nullptr));
 			}
 
 			strDumpPath.AppendFormat(L"%s.exe.%s.dmp", AfxGetApp()->m_pszExeName, MPC_VERSION_FULL_WSTR);
 
-			HANDLE hFile = ::CreateFileW(strDumpPath, GENERIC_WRITE, FILE_SHARE_WRITE, nullptr, CREATE_ALWAYS,
-										 FILE_ATTRIBUTE_NORMAL, nullptr);
+			const HANDLE hFile { ::CreateFileW(strDumpPath, GENERIC_WRITE, FILE_SHARE_WRITE, nullptr, CREATE_ALWAYS,
+										 FILE_ATTRIBUTE_NORMAL, nullptr)};
 
 			if (hFile != INVALID_HANDLE_VALUE) {
 				_MINIDUMP_EXCEPTION_INFORMATION ExInfo;
@@ -212,30 +199,30 @@ LONG WINAPI CMiniDump::UnhandledExceptionFilter( _EXCEPTION_POINTERS *lpTopLevel
 				ExInfo.ExceptionPointers = lpTopLevelExceptionFilter;
 				ExInfo.ClientPointers = FALSE;
 
-				BOOL bDumpCreated = pMiniDumpWriteDump(GetCurrentProcess(), GetCurrentProcessId(), hFile, MiniDumpNormal, &ExInfo, nullptr, nullptr);
+				const BOOL bDumpCreated{ static_cast<BOOL>(pMiniDumpWriteDump(::GetCurrentProcess(), ::GetCurrentProcessId(), hFile, MiniDumpNormal, &ExInfo, nullptr, nullptr)) };
 				if (bDumpCreated) {
-					swprintf_s(szResult, std::size(szResult), ResStr(IDS_MPC_CRASH), strDumpPath);
+					::swprintf_s(szResult.data(), std::size(szResult), ResStr(IDS_MPC_CRASH), strDumpPath);
 					retval = EXCEPTION_EXECUTE_HANDLER;
 				} else {
-					swprintf_s(szResult, std::size(szResult), ResStr(IDS_MPC_MINIDUMP_FAIL), strDumpPath, GetLastError());
+					::swprintf_s(szResult.data(), std::size(szResult), ResStr(IDS_MPC_MINIDUMP_FAIL), strDumpPath, ::GetLastError());
 				}
 
 				::CloseHandle(hFile);
 
-				CString strStackTraceDumpPath(strDumpPath);
+				CString strStackTraceDumpPath{strDumpPath};
 				strStackTraceDumpPath.Replace(L".dmp", L".stacktrace.txt");
 				DumpStackTrace(hDll, strStackTraceDumpPath, lpTopLevelExceptionFilter);
 			} else {
-				swprintf_s(szResult, std::size(szResult), ResStr(IDS_MPC_MINIDUMP_FAIL), strDumpPath, GetLastError());
+				::swprintf_s(szResult.data(), std::size(szResult), ResStr(IDS_MPC_MINIDUMP_FAIL), strDumpPath, ::GetLastError());
 			}
 		}
-		FreeLibrary(hDll);
+		::FreeLibrary(hDll);
 	}
 
 	if (szResult[0]) {
-		switch (MessageBoxW(AfxGetApp()->GetMainWnd()->m_hWnd, szResult, L"MPC-BE Mini Dump", retval ? MB_YESNO : MB_OK)) {
+		switch (MessageBoxW(AfxGetApp()->GetMainWnd()->m_hWnd, szResult.data(), L"MPC-BE Mini Dump", retval ? MB_YESNO : MB_OK)) {
 			case IDYES:
-				ShellExecuteW(nullptr, L"open", L"http://sourceforge.net/p/mpcbe/tickets/", nullptr, nullptr, SW_SHOWDEFAULT); // hmm
+				::ShellExecuteW(nullptr, L"open", L"http://sourceforge.net/p/mpcbe/tickets/", nullptr, nullptr, SW_SHOWDEFAULT); // hmm
 				ExploreToFile(strDumpPath);
 				break;
 			case IDNO:

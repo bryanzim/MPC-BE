@@ -20,6 +20,10 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstddef>
+
 #include "TorrentInfo.h"
 #include <assert.h>
 #include <bcrypt.h>   // for calc SHA-1
@@ -33,12 +37,11 @@ struct bt_node {
 		dt_dictionary
 	};
 
-	typedef std::vector<bt_node*> bt_list;
-	typedef std::map<std::string, bt_node*> bt_dict;
+	using bt_list = std::vector<bt_node*>;
+	using bt_dict = std::map<std::string, bt_node*>;
 
-	bt_node(const data_type dt)
-		: type(dt)
-	{
+	explicit bt_node(const data_type dt)
+		: type(dt) {
 		switch (dt) {
 			case dt_integer:
 			case dt_string:
@@ -70,8 +73,8 @@ struct bt_node {
 		}
 	}
 
-	size_t offset = std::string::npos;
-	size_t length = 0;
+	std::size_t offset{ static_cast<std::size_t>(std::string::npos) };
+	std::size_t length{ 0U };
 	data_type type;
 
 	struct {
@@ -79,7 +82,7 @@ struct bt_node {
 		__int64     integer;
 		bt_list*    list;
 		bt_dict*    dict;
-	} val = {};
+	} val{};
 };
 
 CTorrentInfo::~CTorrentInfo()
@@ -87,55 +90,53 @@ CTorrentInfo::~CTorrentInfo()
 	delete m_root;
 }
 
-const bool CTorrentInfo::Read(const wchar_t* fileName)
-{
+[[nodiscard]] const bool CTorrentInfo::Read(const wchar_t* const fileName){
 	assert(m_root == nullptr);
 	assert(fileName && *fileName);
 
 	delete m_root;
 	m_offset = 0;
 
-	HANDLE hFile = CreateFileW(fileName, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+	const HANDLE hFile{ ::CreateFileW(fileName, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr) };
 	if (hFile == INVALID_HANDLE_VALUE) {
 		return false;
 	}
-	LARGE_INTEGER file_size = {};
-	if (!GetFileSizeEx(hFile, &file_size) || file_size.QuadPart == 0 || file_size.QuadPart > 5LL * MEGABYTE) {
-		CloseHandle(hFile);
+	LARGE_INTEGER file_size{};
+	if (!::GetFileSizeEx(hFile, &file_size) || (file_size.QuadPart == 0) || (file_size.QuadPart > 5LL * MEGABYTE)) {
+		::CloseHandle(hFile);
 		return false;
 	}
-	DWORD bytes_read = static_cast<DWORD>(file_size.QuadPart);
-	m_data.resize(static_cast<size_t>(bytes_read));
-	if (!ReadFile(hFile, &m_data.front(), bytes_read, &bytes_read, nullptr)) {
-		CloseHandle(hFile);
+	DWORD bytes_read{ static_cast<DWORD>(file_size.QuadPart) };
+	m_data.resize(static_cast<std::size_t>(bytes_read));
+	if (!::ReadFile(hFile, &m_data.front(), bytes_read, &bytes_read, nullptr)) {
+		::CloseHandle(hFile);
 		return false;
 	}
-	CloseHandle(hFile);
+	::CloseHandle(hFile);
 
 	m_root = Decode();
-	if (!m_root || m_root->type != bt_node::dt_dictionary || m_root->val.dict->empty()) {
+	if (!m_root || (m_root->type != bt_node::dt_dictionary) || (m_root->val.dict->empty())) {
 		return false;
 	}
 
 	return true;
 }
 
-std::wstring CTorrentInfo::Magnet() const
-{
+[[nodiscard]] std::wstring CTorrentInfo::Magnet() const   {
 	std::wstring magnet;
 
-	const auto hashCode = CalcInfoHash();
+	const auto hashCode{ CalcInfoHash() };
 	if (!hashCode.empty()) {
 		magnet += L"magnet:?xt=urn:btih:";
 		magnet += hashCode;
 
 		std::list<std::string> list;
 
-		if (auto announce = Search("announce", m_root); announce && announce->type == bt_node::dt_string) {
+		if (auto announce{ Search("announce", m_root) }; announce && (announce->type == bt_node::dt_string)) {
 			list.emplace_back(announce->val.string);
 		}
 
-		if (auto announceList = Search("announce-list", m_root); announceList && announceList->type == bt_node::dt_list) {
+		if (auto announceList{ Search("announce-list", m_root) }; announceList && (announceList->type == bt_node::dt_list)) {
 			GetAnnounceList(announceList, list);
 		}
 
@@ -147,12 +148,12 @@ std::wstring CTorrentInfo::Magnet() const
 
 			//Encode announce url as param
 			for (const auto& ch : item) {
-				if (isalnum(ch)) {
+				if (std::isalnum(ch)) {
 					magnet += ch;
 				} else {
-					wchar_t d[4];
-					swprintf_s(d, L"%%%02X", ch);
-					magnet += d;
+					std::array<wchar_t, 4U> d{};
+					::swprintf_s(d.data(), d.size(), L"%%%02X", ch);
+					magnet += d.data();
 				}
 			}
 		}
@@ -161,15 +162,14 @@ std::wstring CTorrentInfo::Magnet() const
 	return magnet;
 }
 
-bt_node* CTorrentInfo::Decode()
-{
+[[nodiscard]] bt_node* CTorrentInfo::Decode() {
 	if (m_offset >= m_data.size()) {
 		return nullptr;
 	}
 
-	bt_node* ret = nullptr;
+	bt_node* ret{ nullptr };
 
-	if (m_data[m_offset] >= '0' && m_data[m_offset] <= '9') {
+	if ((m_data[m_offset] >= '0') && (m_data[m_offset] <= '9')) {
 		ret = DNew bt_node(bt_node::dt_string);
 		ret->offset = m_offset;
 		ret->val.string = ReadString();
@@ -184,8 +184,8 @@ bt_node* CTorrentInfo::Decode()
 		ret = DNew bt_node(bt_node::dt_list);
 		ret->offset = m_offset;
 		++m_offset;
-		while (m_offset < m_data.size() && m_data[m_offset] != 'e') {
-			auto val = Decode();
+		while ((m_offset < m_data.size()) && (m_data[m_offset] != 'e')) {
+			const auto val{ Decode() };
 			ret->val.list->emplace_back(val);
 		}
 		++m_offset;
@@ -194,9 +194,9 @@ bt_node* CTorrentInfo::Decode()
 		ret = DNew bt_node(bt_node::dt_dictionary);
 		ret->offset = m_offset;
 		++m_offset;
-		while (m_offset < m_data.size() && m_data[m_offset] != 'e') {
-			const auto name = ReadString();
-			auto val = Decode();
+		while ((m_offset < m_data.size()) && (m_data[m_offset] != 'e')) {
+			const auto name{ ReadString() };
+			const auto val{ Decode() };
 			ret->val.dict->insert(make_pair(name, val));
 		}
 		++m_offset;
@@ -206,10 +206,9 @@ bt_node* CTorrentInfo::Decode()
 	return ret;
 }
 
-const __int64 CTorrentInfo::ReadInteger()
-{
+[[nodiscard]] const __int64 CTorrentInfo::ReadInteger() {
 	std::string num;
-	while (m_offset < m_data.size() && m_data[m_offset] != 'e') {
+	while ((m_offset < m_data.size()) && (m_data[m_offset] != 'e')) {
 		num += m_data[m_offset];
 		++m_offset;
 	}
@@ -217,38 +216,36 @@ const __int64 CTorrentInfo::ReadInteger()
 
 	if (num.find_first_of("dDeE") != std::string::npos) {
 		//Exponent found?
-		return static_cast<__int64>(atof(num.c_str()));
+		return static_cast<__int64>(std::atof(num.c_str()));
 	}
 
 	return _atoi64(num.c_str());
 }
 
-std::string CTorrentInfo::ReadString()
-{
+[[nodiscard]] std::string CTorrentInfo::ReadString() {
 	std::string len;
-	while (m_offset < m_data.size() && m_data[m_offset] != ':') {
+	while ((m_offset < m_data.size()) && (m_data[m_offset] != ':')) {
 		len += m_data[m_offset];
 		++m_offset;
 	}
 	++m_offset; //Skip ':'
 
-	const auto str_len = atoi(len.c_str());
-	if (str_len <= 0 || str_len >= static_cast<int>(m_data.size() - m_offset)) {
+	const auto str_len{ std::atoi(len.c_str()) };
+	if ((str_len <= 0) || (str_len >= static_cast<int>(m_data.size() - m_offset))) {
 		return std::string();
 	}
 
 	const std::string ret(&m_data[m_offset], &m_data[m_offset] + str_len);
-	m_offset += static_cast<size_t>(str_len);
+	m_offset += static_cast<std::size_t>(str_len);
 
 	return ret;
 }
 
-const bt_node* CTorrentInfo::Search(const char* nodeName, const bt_node* nodeParent) const
-{
-	assert(nodeParent && nodeParent->type == bt_node::dt_dictionary);
+[[nodiscard]] const bt_node* CTorrentInfo::Search(const char* const nodeName, const bt_node* const nodeParent) const   {
+	assert(nodeParent && (nodeParent->type == bt_node::dt_dictionary));
 	assert(nodeName && *nodeName);
 
-	if (!nodeName || !*nodeName || !nodeParent || nodeParent->type != bt_node::dt_dictionary) {
+	if (!nodeName || !*nodeName || !nodeParent || (nodeParent->type != bt_node::dt_dictionary)) {
 		return nullptr;
 	}
 
@@ -261,30 +258,29 @@ const bt_node* CTorrentInfo::Search(const char* nodeName, const bt_node* nodePar
 	return nullptr;
 }
 
-std::wstring CTorrentInfo::CalcInfoHash() const
-{
-	auto info = Search("info", m_root);
-	if (!info || info->type != bt_node::dt_dictionary) {
+[[nodiscard]] std::wstring CTorrentInfo::CalcInfoHash() const   {
+	const auto info{ Search("info", m_root) };
+	if (!info || (info->type != bt_node::dt_dictionary)) {
 		return std::wstring();
 	}
 
 	//Calculate SHA1 info hash
 	std::wstring infoHash;
 
-	BCRYPT_ALG_HANDLE hAlg = nullptr;
+	BCRYPT_ALG_HANDLE hAlg{ nullptr };
 	if (NT_SUCCESS(::BCryptOpenAlgorithmProvider(&hAlg, BCRYPT_SHA1_ALGORITHM, nullptr, 0))) {
-		BCRYPT_HASH_HANDLE hHash = nullptr;
+		BCRYPT_HASH_HANDLE hHash{ nullptr };
 		// As of Windows 7 the hash handle will manage its own object buffer when
 		// pbHashObject is nullptr and cbHashObject is 0.
 		if (NT_SUCCESS(::BCryptCreateHash(hAlg, &hHash, nullptr, 0, nullptr, 0, 0))) {
 			// BCryptHashData promises not to modify pbInput.
-			if (NT_SUCCESS(::BCryptHashData(hHash, (PUCHAR)&m_data[info->offset], info->length, 0))) {
-				UCHAR hash[20] = {};
-				if (NT_SUCCESS(::BCryptFinishHash(hHash, hash, std::size(hash), 0))) {
+			if (NT_SUCCESS(::BCryptHashData(hHash, reinterpret_cast<PUCHAR>(const_cast<void*>(static_cast<const void*>(&m_data[info->offset]))), info->length, 0))) {
+				std::array<UCHAR, 20U> hash{};
+				if (NT_SUCCESS(::BCryptFinishHash(hHash, hash.data(), std::size(hash), 0))) {
 					for (const auto& b : hash) {
-						wchar_t d[3];
-						swprintf_s(d, L"%02x", b);
-						infoHash += d;
+						std::array<wchar_t, 3U> d{};
+						::swprintf_s(d.data(), d.size(), L"%02x", b);
+						infoHash += d.data();
 					}
 				}
 			}
@@ -296,11 +292,11 @@ std::wstring CTorrentInfo::CalcInfoHash() const
 	return infoHash;
 }
 
-void CTorrentInfo::GetAnnounceList(const bt_node* nodeAnnounce, std::list<std::string>& list) const
+void CTorrentInfo::GetAnnounceList(const bt_node* const nodeAnnounce, std::list<std::string>& list) const
 {
-	assert(nodeAnnounce && nodeAnnounce->type == bt_node::dt_list);
+	assert(nodeAnnounce && (nodeAnnounce->type == bt_node::dt_list));
 
-	if (!nodeAnnounce || nodeAnnounce->type != bt_node::dt_list) {
+	if (!nodeAnnounce || (nodeAnnounce->type != bt_node::dt_list)) {
 		return;
 	}
 

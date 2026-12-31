@@ -19,6 +19,10 @@
  */
 
 #include "stdafx.h"
+#include <array>
+#include <cstring>
+#include <cstddef>
+
 #include "MPCVideoDecSettingsWnd.h"
 #include "DSUtil/MFCHelper.h"
 extern "C" {
@@ -46,49 +50,46 @@ bool CMPCVideoDecSettingsWnd::OnConnect(const std::list<CComQIPtr<IUnknown, &IID
 	return false;
 }
 
-void CMPCVideoDecSettingsWnd::OnDisconnect()
-{
+void CMPCVideoDecSettingsWnd::OnDisconnect() {
 	KillTimer(m_nTimerID);
 	m_pMDF.Release();
 }
 
-void CMPCVideoDecSettingsWnd::UpdateStatusInfo()
-{
+void CMPCVideoDecSettingsWnd::UpdateStatusInfo() {
 	m_edtInputFormat.SetWindowTextW(m_pMDF->GetInformation(INFO_InputFormat));
 	m_edtFrameSize.SetWindowTextW(m_pMDF->GetInformation(INFO_FrameSize));
 	m_edtOutputFormat.SetWindowTextW(m_pMDF->GetInformation(INFO_OutputFormat));
 	m_edtGraphicsAdapter.SetWindowTextW(m_pMDF->GetInformation(INFO_GraphicsAdapter));
 }
 
-bool CMPCVideoDecSettingsWnd::OnActivate()
-{
-	DWORD dwStyle = WS_VISIBLE | WS_CHILD | WS_TABSTOP;
+[[nodiscard]] bool CMPCVideoDecSettingsWnd::OnActivate() {
+	const DWORD dwStyle{ static_cast<DWORD>(WS_VISIBLE | WS_CHILD | WS_TABSTOP) };
 	CString str;
 
 	CRect rect;
-	long label_w = 200;
-	long control_w = 132;
-	long row_w = label_w + control_w;
-	long group_w = row_w + 8;
+	long label_w{ 200 };
+	long control_w{ 132 };
+	long row_w{ static_cast<long>(label_w + control_w) };
+	long group_w{ static_cast<long>(row_w + 8) };
 
-	long x0 = 4;
-	long x1 = 8;
-	long x2 = x1 + label_w;
-	long y = 8;
+	long x0{ 4 };
+	long x1{ 8 };
+	long x2{ static_cast<long>(x1 + label_w) };
+	long y{ 8 };
 
 
 	////////// Video settings //////////
 	CalcRect(rect, x0, y, group_w, 108);
-	m_grpDecoder.Create(ResStr(IDS_VDF_SETTINGS), WS_VISIBLE | WS_CHILD | BS_GROUPBOX, rect, this, (UINT)IDC_STATIC);
+	m_grpDecoder.Create(ResStr(IDS_VDF_SETTINGS), WS_VISIBLE | WS_CHILD | BS_GROUPBOX, rect, this, static_cast<UINT>(IDC_STATIC));
 	y += 20;
 
 	// Decoding threads
 	CalcTextRect(rect, x1, y, label_w);
-	m_txtThreadNumber.Create(ResStr(IDS_VDF_THREADNUMBER), WS_VISIBLE | WS_CHILD, rect, this, (UINT)IDC_STATIC);
+	m_txtThreadNumber.Create(ResStr(IDS_VDF_THREADNUMBER), WS_VISIBLE | WS_CHILD, rect, this, static_cast<UINT>(IDC_STATIC));
 	CalcRect(rect, x2, y, control_w, 200); rect.top -= 4;
 	m_cbThreadNumber.Create(dwStyle | CBS_DROPDOWNLIST | WS_VSCROLL, rect, this, IDC_PP_THREAD_NUMBER);
 	m_cbThreadNumber.AddString (ResStr (IDS_VDF_AUTO));
-	for (int i = 1; i <= 16; i++) {
+	for (int i{ 1 }; i <= 16; ++i) {
 		str.Format(L"%d", i);
 		m_cbThreadNumber.AddString(str);
 	}
@@ -96,7 +97,7 @@ bool CMPCVideoDecSettingsWnd::OnActivate()
 
 	// Deinterlacing
 	CalcTextRect(rect, x1, y, label_w);
-	m_txtScanType.Create(ResStr(IDS_VDF_SCANTYPE), WS_VISIBLE | WS_CHILD, rect, this, (UINT)IDC_STATIC);
+	m_txtScanType.Create(ResStr(IDS_VDF_SCANTYPE), WS_VISIBLE | WS_CHILD, rect, this, static_cast<UINT>(IDC_STATIC));
 	CalcRect(rect, x2, y, control_w, 200); rect.top -= 4;
 	m_cbScanType.Create(dwStyle | CBS_DROPDOWNLIST | WS_VSCROLL, rect, this, IDC_PP_DEINTERLACING);
 	m_cbScanType.AddString(ResStr(IDS_VDF_AUTO));
@@ -119,17 +120,17 @@ bool CMPCVideoDecSettingsWnd::OnActivate()
 	////////// Hardware acceleration //////////
 	y = 120;
 	CalcRect(rect, x0, y, group_w, 164);
-	m_grpHwAcceleration.Create(ResStr(IDS_VDF_HW_ACCELERATION), WS_VISIBLE | WS_CHILD | BS_GROUPBOX, rect, this, (UINT)IDC_STATIC);
+	m_grpHwAcceleration.Create(ResStr(IDS_VDF_HW_ACCELERATION), WS_VISIBLE | WS_CHILD | BS_GROUPBOX, rect, this, static_cast<UINT>(IDC_STATIC));
 	y += 20;
 
 	CalcTextRect(rect, x1, y, 64);
-	m_txtHWCodec.Create(ResStr(IDS_VDF_HW_CODECS), WS_VISIBLE | WS_CHILD, rect, this, (UINT)IDC_STATIC);
+	m_txtHWCodec.Create(ResStr(IDS_VDF_HW_CODECS), WS_VISIBLE | WS_CHILD, rect, this, static_cast<UINT>(IDC_STATIC));
 
-	int codec_w = 60;
-	int codec_x1 = x1 + 64;
-	int codec_x2 = codec_x1 + codec_w + 8;
-	int codec_x3 = codec_x2 + codec_w + 8;
-	int codec_x4 = codec_x3 + codec_w + 8;
+	const int codec_w{ 60 };
+	const int codec_x1{ static_cast<int>(x1 + 64) };
+	const int codec_x2{ static_cast<int>(codec_x1 + codec_w + 8) };
+	const int codec_x3{ static_cast<int>(codec_x2 + codec_w + 8) };
+	const int codec_x4{ static_cast<int>(codec_x3 + codec_w + 8) };
 
 	CalcTextRect(rect, codec_x1, y, codec_w);
 	m_cbHWCodec[HWCodec_H264].Create(L"H.264", dwStyle | BS_AUTOCHECKBOX, rect, this, IDC_PP_HW_H264);
@@ -150,7 +151,7 @@ bool CMPCVideoDecSettingsWnd::OnActivate()
 
 	// HW Decoder
 	CalcTextRect(rect, x1, y, label_w-24);
-	m_txtHWDecoder.Create(ResStr(IDS_VDF_HW_PREFERRED_DECODER), WS_VISIBLE | WS_CHILD, rect, this, (UINT)IDC_STATIC);
+	m_txtHWDecoder.Create(ResStr(IDS_VDF_HW_PREFERRED_DECODER), WS_VISIBLE | WS_CHILD, rect, this, static_cast<UINT>(IDC_STATIC));
 	CalcRect(rect, x2, y, control_w, 200); rect.top -= 4;
 	m_cbHWDecoder.Create(dwStyle | CBS_DROPDOWNLIST | WS_VSCROLL, rect, this, IDC_PP_HW_DECODER);
 	m_cbHWDecoder.AddString(L"DXVA2");
@@ -170,14 +171,14 @@ bool CMPCVideoDecSettingsWnd::OnActivate()
 
 	// D3D11 Adapter
 	CalcTextRect(rect, x1, y, label_w - 68);
-	m_txtHWAdapter.Create(ResStr(IDS_VDF_HW_ADAPTER), WS_VISIBLE | WS_CHILD, rect, this, (UINT)IDC_STATIC);
+	m_txtHWAdapter.Create(ResStr(IDS_VDF_HW_ADAPTER), WS_VISIBLE | WS_CHILD, rect, this, static_cast<UINT>(IDC_STATIC));
 	CalcRect(rect, x2 - 68, y, control_w + 68, 200); rect.top -= 4;
 	m_cbHWAdapter.Create(dwStyle | CBS_DROPDOWNLIST | WS_VSCROLL, rect, this, IDC_PP_HW_ADAPTER);
 	y += 28;
 
 	// DXVA Compatibility check
 	CalcTextRect(rect, x1, y, label_w + 16);
-	m_txtDXVACompatibilityCheck.Create(ResStr(IDS_VDF_DXVACOMPATIBILITY), WS_VISIBLE | WS_CHILD, rect, this, (UINT)IDC_STATIC);
+	m_txtDXVACompatibilityCheck.Create(ResStr(IDS_VDF_DXVACOMPATIBILITY), WS_VISIBLE | WS_CHILD, rect, this, static_cast<UINT>(IDC_STATIC));
 	CalcRect(rect, x2 + 16, y, control_w - 16, 200); rect.top -= 4;
 	m_cbDXVACompatibilityCheck.Create(dwStyle | CBS_DROPDOWNLIST | WS_VSCROLL, rect, this, IDC_PP_DXVA_CHECK);
 	m_cbDXVACompatibilityCheck.AddString(ResStr(IDS_VDF_DXVA_FULLCHECK));
@@ -197,29 +198,29 @@ bool CMPCVideoDecSettingsWnd::OnActivate()
 	control_w = row_w - label_w;
 	x2 = x1 + label_w;
 	CalcRect(rect, x0, y, group_w, 88);
-	m_grpStatus.Create(ResStr(IDS_VDF_STATUS), WS_VISIBLE | WS_CHILD | BS_GROUPBOX, rect, this, (UINT)IDC_STATIC);
+	m_grpStatus.Create(ResStr(IDS_VDF_STATUS), WS_VISIBLE | WS_CHILD | BS_GROUPBOX, rect, this, static_cast<UINT>(IDC_STATIC));
 	y += 20;
 
 	CalcTextRect(rect, x1, y, label_w);
-	m_txtInputFormat.Create(ResStr(IDS_VDF_STATUS_INPUT), WS_VISIBLE | WS_CHILD, rect, this, (UINT)IDC_STATIC);
+	m_txtInputFormat.Create(ResStr(IDS_VDF_STATUS_INPUT), WS_VISIBLE | WS_CHILD, rect, this, static_cast<UINT>(IDC_STATIC));
 	CalcTextRect(rect, x2, y, control_w);
 	m_edtInputFormat.Create(WS_CHILD | WS_VISIBLE | ES_READONLY, rect, this, 0);
 	y += 16;
 
 	CalcTextRect(rect, x1, y, label_w);
-	m_txtFrameSize.Create(ResStr(IDS_VDF_STATUS_FRAMESIZE), WS_VISIBLE | WS_CHILD, rect, this, (UINT)IDC_STATIC);
+	m_txtFrameSize.Create(ResStr(IDS_VDF_STATUS_FRAMESIZE), WS_VISIBLE | WS_CHILD, rect, this, static_cast<UINT>(IDC_STATIC));
 	CalcTextRect(rect, x2, y, control_w);
 	m_edtFrameSize.Create(WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL | ES_READONLY, rect, this, 0);
 	y += 16;
 
 	CalcTextRect(rect, x1, y, label_w);
-	m_txtOutputFormat.Create(ResStr(IDS_VDF_STATUS_OUTPUT), WS_VISIBLE | WS_CHILD, rect, this, (UINT)IDC_STATIC);
+	m_txtOutputFormat.Create(ResStr(IDS_VDF_STATUS_OUTPUT), WS_VISIBLE | WS_CHILD, rect, this, static_cast<UINT>(IDC_STATIC));
 	CalcTextRect(rect, x2, y, control_w);
 	m_edtOutputFormat.Create(WS_CHILD | WS_VISIBLE | ES_READONLY, rect, this, 0);
 	y += 16;
 
 	CalcTextRect(rect, x1, y, label_w);
-	m_txtGraphicsAdapter.Create(ResStr(IDS_VDF_STATUS_ADAPTER), WS_VISIBLE | WS_CHILD, rect, this, (UINT)IDC_STATIC);
+	m_txtGraphicsAdapter.Create(ResStr(IDS_VDF_STATUS_ADAPTER), WS_VISIBLE | WS_CHILD, rect, this, static_cast<UINT>(IDC_STATIC));
 	CalcTextRect(rect, x2, y, control_w);
 	m_edtGraphicsAdapter.Create(WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL | ES_READONLY, rect, this, 0);
 
@@ -227,26 +228,26 @@ bool CMPCVideoDecSettingsWnd::OnActivate()
 	x0 = x0 + group_w + 8;
 	label_w = 60;
 	control_w = 52;
-	long control_w2 = 76;
+	const long control_w2{ 76 };
 	row_w = label_w + control_w * 3 + control_w2 + 4;
 	group_w = row_w + 8;
 	x1 = x0 + 4;
 	x2 = x1 + label_w;
 	y = 8;
 	CalcRect(rect, x0, y, group_w, 200);
-	m_grpSwOutputFormats.Create(ResStr(IDS_VDF_COLOR_OUTPUT_FORMATS), WS_VISIBLE | WS_CHILD | BS_GROUPBOX, rect, this, (UINT)IDC_STATIC);
+	m_grpSwOutputFormats.Create(ResStr(IDS_VDF_COLOR_OUTPUT_FORMATS), WS_VISIBLE | WS_CHILD | BS_GROUPBOX, rect, this, static_cast<UINT>(IDC_STATIC));
 	y += 20;
 
 	CalcTextRect(rect, x2, y, control_w);
-	m_txt8bit.Create(L"8-bit", WS_VISIBLE | WS_CHILD, rect, this, (UINT)IDC_STATIC);
+	m_txt8bit.Create(L"8-bit", WS_VISIBLE | WS_CHILD, rect, this, static_cast<UINT>(IDC_STATIC));
 	CalcTextRect(rect, x2 + control_w * 2, y, control_w);
-	m_txt10bit.Create(L"10-bit", WS_VISIBLE | WS_CHILD, rect, this, (UINT)IDC_STATIC);
+	m_txt10bit.Create(L"10-bit", WS_VISIBLE | WS_CHILD, rect, this, static_cast<UINT>(IDC_STATIC));
 	CalcTextRect(rect, x2 + control_w * 3, y, control_w);
-	m_txt16bit.Create(L"16-bit", WS_VISIBLE | WS_CHILD, rect, this, (UINT)IDC_STATIC);
+	m_txt16bit.Create(L"16-bit", WS_VISIBLE | WS_CHILD, rect, this, static_cast<UINT>(IDC_STATIC));
 	y += 20;
 
 	CalcTextRect(rect, x1, y, label_w);
-	m_txt420.Create(L"4:2:0 YUV:", WS_VISIBLE | WS_CHILD, rect, this, (UINT)IDC_STATIC);
+	m_txt420.Create(L"4:2:0 YUV:", WS_VISIBLE | WS_CHILD, rect, this, static_cast<UINT>(IDC_STATIC));
 	CalcTextRect(rect, x2, y, control_w);
 	m_cbFormat[PixFmt_NV12].Create(L"NV12", dwStyle | BS_AUTOCHECKBOX, rect, this, IDC_PP_SW_NV12);
 	CalcTextRect(rect, x2 + control_w, y, control_w);
@@ -258,7 +259,7 @@ bool CMPCVideoDecSettingsWnd::OnActivate()
 	y += 20;
 
 	CalcTextRect(rect, x1, y, label_w);
-	m_txt422.Create(L"4:2:2 YUV:", WS_VISIBLE | WS_CHILD, rect, this, (UINT)IDC_STATIC);
+	m_txt422.Create(L"4:2:2 YUV:", WS_VISIBLE | WS_CHILD, rect, this, static_cast<UINT>(IDC_STATIC));
 	CalcTextRect(rect, x2, y, control_w);
 	m_cbFormat[PixFmt_YUY2].Create(L"YUY2", dwStyle | BS_3STATE, rect, this, IDC_PP_SW_YUY2);
 	CalcTextRect(rect, x2 + control_w, y, control_w);
@@ -270,7 +271,7 @@ bool CMPCVideoDecSettingsWnd::OnActivate()
 	y += 20;
 
 	CalcTextRect(rect, x1, y, label_w);
-	m_txt444.Create(L"4:4:4 YUV:", WS_VISIBLE | WS_CHILD, rect, this, (UINT)IDC_STATIC);
+	m_txt444.Create(L"4:4:4 YUV:", WS_VISIBLE | WS_CHILD, rect, this, static_cast<UINT>(IDC_STATIC));
 	CalcTextRect(rect, x2, y, control_w);
 	m_cbFormat[PixFmt_AYUV].Create(L"AYUV", dwStyle | BS_AUTOCHECKBOX, rect, this, IDC_PP_SW_AYUV);
 	CalcTextRect(rect, x2 + control_w, y, control_w);
@@ -285,7 +286,7 @@ bool CMPCVideoDecSettingsWnd::OnActivate()
 	y += 28;
 
 	CalcTextRect(rect, x1, y, label_w);
-	m_txtRGB.Create(L"RGB:", WS_VISIBLE | WS_CHILD, rect, this, (UINT)IDC_STATIC);
+	m_txtRGB.Create(L"RGB:", WS_VISIBLE | WS_CHILD, rect, this, static_cast<UINT>(IDC_STATIC));
 	CalcTextRect(rect, x2, y, 56);
 	m_cbFormat[PixFmt_RGB32].Create(L"RGB32", dwStyle | BS_3STATE, rect, this, IDC_PP_SW_RGB32);
 	CalcTextRect(rect, x2 + control_w * 3, y, 56);
@@ -311,11 +312,11 @@ bool CMPCVideoDecSettingsWnd::OnActivate()
 	CalcRect(rect, x0, 376 - 32, 76, 32);
 	m_btnReset.Create(ResStr(IDS_FILTER_RESET_SETTINGS), dwStyle | BS_MULTILINE, rect, this, IDC_PP_RESET);
 	CalcTextRect(rect, x0 + 76, 376 - 16, group_w - 76);
-	m_txtVersion.Create(WS_CHILD | WS_VISIBLE | ES_READONLY | ES_RIGHT, rect, this, (UINT)IDC_STATIC);
+	m_txtVersion.Create(WS_CHILD | WS_VISIBLE | ES_READONLY | ES_RIGHT, rect, this, static_cast<UINT>(IDC_STATIC));
 
 	///////////////////////////////////////
 
-	for (CWnd* pWnd = GetWindow(GW_CHILD); pWnd; pWnd = pWnd->GetNextWindow()) {
+	for (CWnd* pWnd{ GetWindow(GW_CHILD) }; pWnd; pWnd = pWnd->GetNextWindow()) {
 		pWnd->SetFont(&m_font, FALSE);
 	}
 
@@ -324,13 +325,13 @@ bool CMPCVideoDecSettingsWnd::OnActivate()
 
 	if (m_pMDF) {
 		m_cbThreadNumber.SetCurSel(m_pMDF->GetThreadNumber());
-		m_cbScanType.SetCurSel((int)m_pMDF->GetScanType());
+		m_cbScanType.SetCurSel(static_cast<int>(m_pMDF->GetScanType()));
 
 		m_chARMode.SetCheck(m_pMDF->GetARMode());
 		m_chSkipBFrames.SetCheck(m_pMDF->GetDiscardMode() == AVDISCARD_NONREF);
 
-		for (int i = 0; i < HWCodec_count; i++) {
-			m_cbHWCodec[i].SetCheck(!!m_pMDF->GetHwCodec((MPCHwCodec)i));
+		for (int i{ 0 }; i < HWCodec_count; ++i) {
+			m_cbHWCodec[i].SetCheck(!!m_pMDF->GetHwCodec(static_cast<MPCHwCodec>(i)));
 		}
 
 		m_cbHWDecoder.SetCurSel(m_pMDF->GetHwDecoder());
@@ -340,39 +341,39 @@ bool CMPCVideoDecSettingsWnd::OnActivate()
 
 		std::list<DXGI_ADAPTER_DESC> dxgi_adapters;
 		if (SUCCEEDED(GetDxgiAdapters(dxgi_adapters))) {
-			if (dxgi_adapters.size() > 1) {
+			if (dxgi_adapters.size() > 1U) {
 				// add empty adapter
 				dxgi_adapters.emplace_front();
-				wcscpy_s(dxgi_adapters.front().Description, ResStr(IDS_VDF_AUTO));
+				::wcscpy_s(dxgi_adapters.front().Description, ResStr(IDS_VDF_AUTO));
 			}
 
-			MPC_ADAPTER_ID d3d11AdapterID = {};
+			MPC_ADAPTER_ID d3d11AdapterID{};
 			m_pMDF->GetD3D11Adapter(&d3d11AdapterID);
 
 			m_D3D11Adapters.reserve(dxgi_adapters.size());
-			unsigned n = 0;
+			unsigned n{ 0U };
 			for (const auto& dxgi_adapter : dxgi_adapters) {
 				MPC_ADAPTER_DESC mpc_adapter;
-				memcpy(&mpc_adapter.Description, &dxgi_adapter.Description, sizeof(dxgi_adapter.Description));
+				std::memcpy(mpc_adapter.Description.data(), dxgi_adapter.Description, sizeof(dxgi_adapter.Description));
 				mpc_adapter.VendorId = dxgi_adapter.VendorId;
 				mpc_adapter.DeviceId = dxgi_adapter.DeviceId;
 				m_D3D11Adapters.emplace_back(mpc_adapter);
 
-				if (d3d11AdapterID.VendorId == dxgi_adapter.VendorId && d3d11AdapterID.DeviceId == dxgi_adapter.DeviceId) {
+				if ((d3d11AdapterID.VendorId == dxgi_adapter.VendorId) && (d3d11AdapterID.DeviceId == dxgi_adapter.DeviceId)) {
 					m_iD3D11Adapter = n;
 				}
-				n++;
+				++n;
 			}
 		}
 
 		m_cbDXVACompatibilityCheck.SetCurSel(m_pMDF->GetDXVACheckCompatibility());
 		m_chDXVA_SD.SetCheck(m_pMDF->GetDXVA_SD());
 
-		for (int i = 0; i < PixFmt_count; i++) {
-			if (i == PixFmt_YUY2 || i == PixFmt_RGB32) {
-				m_cbFormat[i].SetCheck(m_pMDF->GetSwPixelFormat((MPCPixelFormat)i) ? BST_CHECKED : BST_INDETERMINATE);
+		for (int i{ 0 }; i < PixFmt_count; ++i) {
+			if ((i == PixFmt_YUY2) || (i == PixFmt_RGB32)) {
+				m_cbFormat[i].SetCheck(m_pMDF->GetSwPixelFormat(static_cast<MPCPixelFormat>(i)) ? BST_CHECKED : BST_INDETERMINATE);
 			} else {
-				m_cbFormat[i].SetCheck(m_pMDF->GetSwPixelFormat((MPCPixelFormat)i) ? BST_CHECKED : BST_UNCHECKED);
+				m_cbFormat[i].SetCheck(m_pMDF->GetSwPixelFormat(static_cast<MPCPixelFormat>(i)) ? BST_CHECKED : BST_UNCHECKED);
 			}
 		}
 		m_chSwConvertToRGB.SetCheck(m_pMDF->GetSwConvertToRGB() ? BST_CHECKED : BST_UNCHECKED);
@@ -397,32 +398,30 @@ bool CMPCVideoDecSettingsWnd::OnActivate()
 	return true;
 }
 
-void CMPCVideoDecSettingsWnd::OnDeactivate()
-{
+void CMPCVideoDecSettingsWnd::OnDeactivate() {
 	m_edtInputFormat.SetSel(-1);
 	m_edtFrameSize.SetSel(-1);
 	m_edtOutputFormat.SetSel(-1);
 	m_edtGraphicsAdapter.SetSel(-1);
 }
 
-bool CMPCVideoDecSettingsWnd::OnApply()
-{
+[[nodiscard]] bool CMPCVideoDecSettingsWnd::OnApply() {
 	OnDeactivate();
 
 	if (m_pMDF) {
 		m_pMDF->SetThreadNumber(m_cbThreadNumber.GetCurSel());
-		m_pMDF->SetScanType((MPC_SCAN_TYPE)m_cbScanType.GetCurSel());
+		m_pMDF->SetScanType(static_cast<MPC_SCAN_TYPE>(m_cbScanType.GetCurSel()));
 
 		m_pMDF->SetARMode(m_chARMode.GetCheck());
 		m_pMDF->SetDiscardMode(m_chSkipBFrames.GetCheck() ? AVDISCARD_NONREF : AVDISCARD_DEFAULT);
 
-		for (int i = 0; i < HWCodec_count; i++) {
-			m_pMDF->SetHwCodec((MPCHwCodec)i, m_cbHWCodec[i].GetCheck() == BST_CHECKED);
+		for (int i{ 0 }; i < HWCodec_count; ++i) {
+			m_pMDF->SetHwCodec(static_cast<MPCHwCodec>(i), m_cbHWCodec[i].GetCheck() == BST_CHECKED);
 		}
 
 		m_pMDF->SetHwDecoder(m_cbHWDecoder.GetCurSel());
 
-		if (m_cbHWAdapter.GetCount() > 1 && m_cbHWAdapter.GetCurSel() >= 0) {
+		if ((m_cbHWAdapter.GetCount() > 1U) && (m_cbHWAdapter.GetCurSel() >= 0)) {
 			m_iD3D11Adapter = m_cbHWAdapter.GetCurSel();
 			m_pMDF->SetD3D11Adapter(m_D3D11Adapters[m_iD3D11Adapter].VendorId, m_D3D11Adapters[m_iD3D11Adapter].DeviceId);
 		}
@@ -431,26 +430,26 @@ bool CMPCVideoDecSettingsWnd::OnApply()
 		m_pMDF->SetDXVA_SD(m_chDXVA_SD.GetCheck());
 
 		// === New swscaler options
-		int refresh = 0; // no refresh
+		int refresh{ 0 }; // no refresh
 
 		if (m_cbSwRGBLevels.GetCurSel() != m_pMDF->GetSwRGBLevels()) {
 			refresh = 1; // soft refresh - signal new swscaler colorspace details
 		}
 
-		if (m_chSwConvertToRGB.GetCheck() != (int)m_pMDF->GetSwConvertToRGB()) {
+		if (m_chSwConvertToRGB.GetCheck() != static_cast<int>(m_pMDF->GetSwConvertToRGB())) {
 			refresh = 2;
 		}
 
-		for (int i = 0; i < PixFmt_count; i++) {
-			if ((m_cbFormat[i].GetCheck() == BST_CHECKED) != m_pMDF->GetSwPixelFormat((MPCPixelFormat)i)) {
+		for (int i{ 0 }; i < PixFmt_count; ++i) {
+			if ((m_cbFormat[i].GetCheck() == BST_CHECKED) != m_pMDF->GetSwPixelFormat(static_cast<MPCPixelFormat>(i))) {
 				refresh = 2;
 				break;
 			}
 		}
 
 		if (refresh >= 2) {
-			for (int i = 0; i < PixFmt_count; i++) {
-				m_pMDF->SetSwPixelFormat((MPCPixelFormat)i, m_cbFormat[i].GetCheck() == BST_CHECKED);
+			for (int i{ 0 }; i < PixFmt_count; ++i) {
+				m_pMDF->SetSwPixelFormat(static_cast<MPCPixelFormat>(i), m_cbFormat[i].GetCheck() == BST_CHECKED);
 			}
 			m_pMDF->SetSwConvertToRGB(m_chSwConvertToRGB.GetCheck() == BST_CHECKED);
 		}
@@ -482,20 +481,19 @@ BEGIN_MESSAGE_MAP(CMPCVideoDecSettingsWnd, CInternalPropertyPageWnd)
 	ON_WM_TIMER()
 END_MESSAGE_MAP()
 
-void CMPCVideoDecSettingsWnd::OnCbnChangeHwDec()
-{
+void CMPCVideoDecSettingsWnd::OnCbnChangeHwDec() {
 	m_cbHWAdapter.ResetContent();
 
-	if (SysVersion::IsWin8orLater() && (m_cbHWDecoder.GetCurSel() == HWDec_D3D11cb || m_cbHWDecoder.GetCurSel() == HWDec_D3D12cb) && m_D3D11Adapters.size()) {
+	if (SysVersion::IsWin8orLater() && ((m_cbHWDecoder.GetCurSel() == HWDec_D3D11cb) || (m_cbHWDecoder.GetCurSel() == HWDec_D3D12cb)) && m_D3D11Adapters.size()) {
 		for (const auto& adapter : m_D3D11Adapters) {
-			m_cbHWAdapter.AddString(adapter.Description);
+			m_cbHWAdapter.AddString(adapter.Description.data());
 		}
 		m_cbHWAdapter.SetCurSel(m_iD3D11Adapter);
 		m_cbHWAdapter.EnableWindow(TRUE);
 		m_txtHWAdapter.EnableWindow(TRUE);
 	} else {
 		if (m_D3D11Adapters.size()) {
-			m_cbHWAdapter.AddString(m_D3D11Adapters.front().Description); // Auto or single adapter
+			m_cbHWAdapter.AddString(m_D3D11Adapters.front().Description.data()); // Auto or single adapter
 			m_cbHWAdapter.SetCurSel(0);
 		}
 		m_cbHWAdapter.EnableWindow(FALSE);
@@ -503,8 +501,7 @@ void CMPCVideoDecSettingsWnd::OnCbnChangeHwDec()
 	}
 }
 
-void CMPCVideoDecSettingsWnd::OnBnClickedYUY2()
-{
+void CMPCVideoDecSettingsWnd::OnBnClickedYUY2() {
 	if (m_cbFormat[PixFmt_YUY2].GetCheck() == BST_CHECKED) {
 		m_cbFormat[PixFmt_YUY2].SetCheck(BST_INDETERMINATE);
 	} else {
@@ -512,8 +509,7 @@ void CMPCVideoDecSettingsWnd::OnBnClickedYUY2()
 	}
 }
 
-void CMPCVideoDecSettingsWnd::OnBnClickedRGB32()
-{
+void CMPCVideoDecSettingsWnd::OnBnClickedRGB32() {
 	if (m_cbFormat[PixFmt_RGB32].GetCheck() == BST_CHECKED) {
 		m_cbFormat[PixFmt_RGB32].SetCheck(BST_INDETERMINATE);
 	} else {
@@ -521,8 +517,7 @@ void CMPCVideoDecSettingsWnd::OnBnClickedRGB32()
 	}
 }
 
-void CMPCVideoDecSettingsWnd::OnBnClickedConvertToRGB()
-{
+void CMPCVideoDecSettingsWnd::OnBnClickedConvertToRGB() {
 	if (m_chSwConvertToRGB.GetCheck() == BST_CHECKED) {
 		m_txtSwRGBLevels.EnableWindow(TRUE);
 		m_cbSwRGBLevels.EnableWindow(TRUE);
@@ -532,14 +527,13 @@ void CMPCVideoDecSettingsWnd::OnBnClickedConvertToRGB()
 	}
 }
 
-void CMPCVideoDecSettingsWnd::OnBnClickedReset()
-{
+void CMPCVideoDecSettingsWnd::OnBnClickedReset() {
 	m_cbThreadNumber.SetCurSel(0);
 	m_cbScanType.SetCurSel(SCAN_AUTO);
 	m_chARMode.SetCheck(BST_INDETERMINATE);
 	m_chSkipBFrames.SetCheck(BST_UNCHECKED);
 
-	for (int i = 0; i < HWCodec_count; i++) {
+	for (int i{ 0 }; i < HWCodec_count; ++i) {
 		m_cbHWCodec[i].SetCheck(BST_CHECKED);
 	}
 
@@ -550,8 +544,8 @@ void CMPCVideoDecSettingsWnd::OnBnClickedReset()
 	m_cbDXVACompatibilityCheck.SetCurSel(1);
 	m_chDXVA_SD.SetCheck(BST_UNCHECKED);
 
-	for (int i = 0; i < PixFmt_count; i++) {
-		if (i == PixFmt_AYUV || i == PixFmt_YUV444P16 || i == PixFmt_RGB48) {
+	for (int i{ 0 }; i < PixFmt_count; ++i) {
+		if ((i == PixFmt_AYUV) || (i == PixFmt_YUV444P16) || (i == PixFmt_RGB48)) {
 			m_cbFormat[i].SetCheck(BST_UNCHECKED);
 		} else {
 			m_cbFormat[i].SetCheck(BST_CHECKED);
@@ -562,20 +556,19 @@ void CMPCVideoDecSettingsWnd::OnBnClickedReset()
 	m_cbSwRGBLevels.EnableWindow(FALSE);
 }
 
-BOOL CMPCVideoDecSettingsWnd::OnToolTipNotify(UINT id, NMHDR * pNMHDR, LRESULT * pResult)
-{
-	TOOLTIPTEXTW* pTTT = (TOOLTIPTEXTW*)pNMHDR;
+[[nodiscard]] BOOL CMPCVideoDecSettingsWnd::OnToolTipNotify([[maybe_unused]] const UINT id, NMHDR * const pNMHDR, LRESULT * const pResult){
+	TOOLTIPTEXTW* const pTTT{ reinterpret_cast<TOOLTIPTEXTW*>(const_cast<void*>(static_cast<const void*>(pNMHDR))) };
 	static CString strTipText;
-	UINT_PTR nID = pNMHDR->idFrom;
+	UINT_PTR nID{ pNMHDR->idFrom };
 
-	if (pNMHDR->code == TTN_NEEDTEXTW && (pTTT->uFlags & TTF_IDISHWND)) {
+	if ((pNMHDR->code == TTN_NEEDTEXTW) && (pTTT->uFlags & TTF_IDISHWND)) {
 
-		CToolTipCtrl* pToolTip = AfxGetModuleThreadState()->m_pToolTip;
+		CToolTipCtrl* const pToolTip{ AfxGetModuleThreadState()->m_pToolTip };
 		if (pToolTip) {
 			pToolTip->SetMaxTipWidth(SHRT_MAX);
 		}
 
-		nID = ::GetDlgCtrlID((HWND)nID);
+		nID = ::GetDlgCtrlID(reinterpret_cast<HWND>(nID));
 		switch (nID) {
 		case IDC_PP_AR:
 			strTipText = ResStr(IDS_VDF_TT_AR);
@@ -596,8 +589,7 @@ BOOL CMPCVideoDecSettingsWnd::OnToolTipNotify(UINT id, NMHDR * pNMHDR, LRESULT *
 	return FALSE;
 }
 
-void CMPCVideoDecSettingsWnd::OnTimer(UINT_PTR nIDEvent)
-{
+void CMPCVideoDecSettingsWnd::OnTimer(const UINT_PTR nIDEvent) {
 	if (nIDEvent == m_nTimerID) {
 		KillTimer(m_nTimerID);
 		UpdateStatusInfo();
@@ -626,15 +618,16 @@ bool CMPCVideoDecCodecWnd::OnConnect(const std::list<CComQIPtr<IUnknown, &IID_IU
 	return false;
 }
 
-void CMPCVideoDecCodecWnd::OnDisconnect()
-{
+void CMPCVideoDecCodecWnd::OnDisconnect() {
 	m_pMDF.Release();
 }
 
-static const struct {
+static const struct mpc_codecs_t {
 	ULONGLONG	CodecId;
 	LPCWSTR		CodeName;
-} mpc_codecs[] = {
+};
+
+static const std::array<mpc_codecs_t, 39U> mpc_codecs{{
 	{CODEC_AMVV,		L"AMV video"},
 	{CODEC_AV1,			L"AOMedia Video 1 (AV1)"},
 	{CODEC_AVS3,		L"AVS3"},
@@ -674,43 +667,40 @@ static const struct {
 	{CODEC_XVID,		L"Xvid/MPEG-4"},
 	{CODEC_REALV,		L"Real Video"},
 	{CODEC_UNCOMPRESSED,L"Uncompressed video (v210, Y8, I420, ...)"},
-};
+}};
 
-bool CMPCVideoDecCodecWnd::OnActivate()
-{
-	DWORD dwStyle			= WS_VISIBLE|WS_CHILD|WS_BORDER;
-	int nPos				= 0;
-	ULONGLONG nActiveCodecs	= m_pMDF ? m_pMDF->GetActiveCodecs() : 0;
+[[nodiscard]] bool CMPCVideoDecCodecWnd::OnActivate() {
+	const DWORD dwStyle{ static_cast<DWORD>(WS_VISIBLE|WS_CHILD|WS_BORDER) };
+	int nPos{ 0 };
+	const ULONGLONG nActiveCodecs{ static_cast<ULONGLONG>(m_pMDF ? m_pMDF->GetActiveCodecs() : 0) };
 
-	m_grpSelectedCodec.Create(L"Selected codecs", WS_VISIBLE|WS_CHILD | BS_GROUPBOX, CRect (10,  10, 330, 280), this, (UINT)IDC_STATIC);
+	m_grpSelectedCodec.Create(L"Selected codecs", WS_VISIBLE|WS_CHILD | BS_GROUPBOX, CRect {10,  10, 330, 280}, this, static_cast<UINT>(IDC_STATIC));
 
-	m_lstCodecs.Create(dwStyle | LBS_OWNERDRAWFIXED | LBS_HASSTRINGS | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_TABSTOP, CRect (20,30, 320, 270), this, 0);
+	m_lstCodecs.Create(dwStyle | LBS_OWNERDRAWFIXED | LBS_HASSTRINGS | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_TABSTOP, CRect {20,30, 320, 270}, this, 0);
 
-	for (size_t i = 0; i < std::size(mpc_codecs); i++) {
+	for (std::size_t i{ 0U }; i < std::size(mpc_codecs); ++i) {
 		m_lstCodecs.AddString(mpc_codecs[i].CodeName);
 		m_lstCodecs.SetCheck(nPos++, (nActiveCodecs & mpc_codecs[i].CodecId) != 0);
 	}
 
-	for (CWnd* pWnd = GetWindow(GW_CHILD); pWnd; pWnd = pWnd->GetNextWindow()) {
+	for (CWnd* pWnd{ GetWindow(GW_CHILD) }; pWnd; pWnd = pWnd->GetNextWindow()) {
 		pWnd->SetFont(&m_font, FALSE);
 	}
 
 	return true;
 }
 
-void CMPCVideoDecCodecWnd::OnDeactivate()
-{
+void CMPCVideoDecCodecWnd::OnDeactivate() {
 }
 
-bool CMPCVideoDecCodecWnd::OnApply()
-{
+[[nodiscard]] bool CMPCVideoDecCodecWnd::OnApply() {
 	OnDeactivate();
 
 	if (m_pMDF) {
-		ULONGLONG nActiveCodecs	= 0;
-		int nPos				= 0;
+		ULONGLONG nActiveCodecs{ 0U };
+		int nPos{ 0 };
 
-		for (size_t i = 0; i < std::size(mpc_codecs); i++) {
+		for (std::size_t i{ 0U }; i < std::size(mpc_codecs); ++i) {
 			if (m_lstCodecs.GetCheck(nPos++)) {
 				nActiveCodecs |= mpc_codecs[i].CodecId;
 			}

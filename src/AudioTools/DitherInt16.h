@@ -20,15 +20,18 @@
 
 #pragma once
 
+#include <cstdint>
+
+
 #include <array>
 #include <random>
 
 // converts to Int16 with dither if necessary
 class CDitherInt16
 {
-	SampleFormat m_sf      = SAMPLE_FMT_NONE;
-	uint32_t     m_layout  = 0;
-	int          m_chanels = 0;
+	SampleFormat m_sf{ SAMPLE_FMT_NONE };
+	std::uint32_t     m_layout{ 0U };
+	int          m_chanels{ 0 };
 
 	CSimpleBuffer<float> m_simpleBuffer;
 
@@ -39,9 +42,9 @@ class CDitherInt16
 	void Initialize();
 
 public:
-	CDitherInt16();
+	explicit CDitherInt16();
 	void UpdateInput(const SampleFormat sf, const int chanels);
 
-	void ProcessFloat(int16_t* pDst, const float* pSrc, const int samples);
-	void Process(int16_t* pDst, const BYTE* pSrc, const int samples);
+	void ProcessFloat(std::int16_t* const pDst, const float* const pSrc, const int samples);
+	void Process(std::int16_t* const pDst, const BYTE* const pSrc, const int samples);
 };

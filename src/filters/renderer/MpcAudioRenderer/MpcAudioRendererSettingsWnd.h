@@ -69,16 +69,16 @@ private :
 	};
 
 public:
-	CMpcAudioRendererSettingsWnd();
+	explicit CMpcAudioRendererSettingsWnd();
 
 	bool OnConnect(const std::list<CComQIPtr<IUnknown, &IID_IUnknown>>& pUnks) override;
 	void OnDisconnect();
-	bool OnActivate();
+	[[nodiscard]] bool OnActivate();
 	void OnDeactivate();
-	bool OnApply();
+	[[nodiscard]] bool OnApply();
 
-	static LPCWSTR GetWindowTitle() { return MAKEINTRESOURCEW(IDS_FILTER_SETTINGS_CAPTION); }
-	static CSize GetWindowSize() { return CSize(340, 231); }
+	[[nodiscard]] static LPCWSTR GetWindowTitle() { return MAKEINTRESOURCEW(IDS_FILTER_SETTINGS_CAPTION); }
+	[[nodiscard]] static CSize GetWindowSize() { return CSize{340, 231}; }
 
 	DECLARE_MESSAGE_MAP()
 
@@ -87,7 +87,7 @@ public:
 	afx_msg void OnClickedFreeDeviceInactive();
 	afx_msg void OnClickedPauseWhiteNoice();
 	afx_msg void OnBnClickedReset();
-	afx_msg BOOL OnToolTipNotify(UINT id, NMHDR * pNMHDR, LRESULT * pResult);
+	afx_msg BOOL OnToolTipNotify(const UINT id, NMHDR * const pNMHDR, LRESULT * const pResult);
 };
 
 
@@ -121,18 +121,18 @@ private :
 	void UpdateStatus();
 
 protected:
-	BOOL OnWndMsg(UINT message, WPARAM wParam, LPARAM lParam, LRESULT* pResult) override;
+	[[nodiscard]] BOOL OnWndMsg(const UINT message, const WPARAM wParam, const LPARAM lParam, LRESULT* const pResult)override;
 
 public:
-	CMpcAudioRendererStatusWnd();
+	explicit CMpcAudioRendererStatusWnd();
 
 	bool OnConnect(const std::list<CComQIPtr<IUnknown, &IID_IUnknown>>& pUnks) override;
 	void OnDisconnect();
-	bool OnActivate();
+	[[nodiscard]] bool OnActivate();
 	void OnDeactivate();
 
-	static LPCWSTR GetWindowTitle() { return MAKEINTRESOURCEW(IDS_ARS_STATUS); }
-	static CSize GetWindowSize() { return CSize(392, 143); }
+	[[nodiscard]] static LPCWSTR GetWindowTitle() { return MAKEINTRESOURCEW(IDS_ARS_STATUS); }
+	[[nodiscard]] static CSize GetWindowSize() { return CSize{392, 143}; }
 
 	DECLARE_MESSAGE_MAP()
 };

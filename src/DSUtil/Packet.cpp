@@ -19,6 +19,8 @@
  */
 
 #include "stdafx.h"
+#include <cstddef>
+
 #include "Packet.h"
 
 //
@@ -30,8 +32,7 @@ CPacket::~CPacket()
 	DeleteMediaType(pmt);
 }
 
-bool CPacket::SetCount(const size_t newsize)
-{
+[[nodiscard]] bool CPacket::SetCount(const std::size_t newsize) {
 	try {
 		resize(newsize);
 	}
@@ -41,28 +42,23 @@ bool CPacket::SetCount(const size_t newsize)
 	return true;
 }
 
-void CPacket::SetData(const CPacket& packet)
-{
+void CPacket::SetData(const CPacket& packet) {
 	*this = packet;
 }
 
-void CPacket::SetData(const void* ptr, const size_t size)
-{
-	assign((BYTE*)ptr, (BYTE*)ptr + size);
+void CPacket::SetData(const void* const ptr, const std::size_t size){
+	assign(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(ptr))), reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(ptr))) + size);
 }
 
-void CPacket::AppendData(const CPacket& packet)
-{
+void CPacket::AppendData(const CPacket& packet) {
 	insert(cend(), packet.cbegin(), packet.cend());
 }
 
-void CPacket::AppendData(const void* ptr, const size_t size)
-{
-	insert(cend(), (BYTE*)ptr, (BYTE*)ptr + size);
+void CPacket::AppendData(const void* const ptr, const std::size_t size){
+	insert(cend(), reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(ptr))), reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(ptr))) + size);
 }
 
-void CPacket::RemoveHead(const size_t size)
-{
+void CPacket::RemoveHead(const std::size_t size) {
 	erase(begin(), begin() + size);
 }
 
@@ -85,7 +81,7 @@ std::unique_ptr<CPacket> CPacketQueue::Remove()
 	std::unique_lock<std::mutex> lock(m_mutex);
 
 	ASSERT(!m_deque.empty());
-	std::unique_ptr<CPacket> p = std::move(m_deque.front());
+	std::unique_ptr<CPacket> p{ std::move(m_deque.front()) };
 	m_deque.pop_front();
 	if (p) {
 		m_size -= p->size();
@@ -93,7 +89,7 @@ std::unique_ptr<CPacket> CPacketQueue::Remove()
 	return p;
 }
 
-void CPacketQueue::RemoveSafe(std::unique_ptr<CPacket>& p, size_t& count)
+void CPacketQueue::RemoveSafe(std::unique_ptr<CPacket>& p, std::size_t& count)
 {
 	std::unique_lock<std::mutex> lock(m_mutex);
 
@@ -107,30 +103,26 @@ void CPacketQueue::RemoveSafe(std::unique_ptr<CPacket>& p, size_t& count)
 	}
 }
 
-void CPacketQueue::RemoveAll()
-{
+void CPacketQueue::RemoveAll() {
 	std::unique_lock<std::mutex> lock(m_mutex);
 
 	m_size = 0;
 	m_deque.clear();
 }
 
-const size_t CPacketQueue::GetCount()
-{
+[[nodiscard]] const std::size_t CPacketQueue::GetCount() const {
 	std::unique_lock<std::mutex> lock(m_mutex);
 
 	return m_deque.size();
 }
 
-const size_t CPacketQueue::GetSize()
-{
+[[nodiscard]] const std::size_t CPacketQueue::GetSize() const {
 	std::unique_lock<std::mutex> lock(m_mutex);
 
 	return m_size;
 }
 
-const REFERENCE_TIME CPacketQueue::GetDuration()
-{
+[[nodiscard]] const REFERENCE_TIME CPacketQueue::GetDuration() const {
 	std::unique_lock<std::mutex> lock(m_mutex);
 
 	if (m_deque.size()) {

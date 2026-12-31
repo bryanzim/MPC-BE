@@ -21,6 +21,11 @@
 
 #pragma once
 
+#include <array>
+#include <cstring>
+#include <cstddef>
+
+
 #include <map>
 #include "../BaseSplitter/BaseSplitter.h"
 #include "DSUtil/GolombBuffer.h"
@@ -67,20 +72,20 @@ class CMpegSplitterFile : public CBaseSplitterFileEx
 	};
 	std::map<DWORD, dtshd_data> dtshd_streams;
 
-	template<class T, BYTE validCount = 5>
+	template<class T, BYTE validCount = 5U>
 	class CValidStream {
-		BYTE m_nValidStream = 0;
-		T m_val = {};
+		BYTE m_nValidStream{ 0U };
+		T m_val{};
 	public:
 		void Handle(const T& val) {
 			if (m_val == val) {
-				m_nValidStream++;
+				++m_nValidStream;
 			} else {
 				m_nValidStream = 0;
-				memcpy(&m_val, &val, sizeof(val));
+				std::memcpy(&m_val, &val, sizeof(val));
 			}
 		}
-		const bool IsValid() const { return m_nValidStream >= validCount; }
+		[[nodiscard]] const constexpr bool IsValid() const   noexcept { return m_nValidStream >= validCount; }
 	};
 
 	std::map<DWORD, CValidStream<latm_aachdr, 2>> m_aaclatmValid;
@@ -93,17 +98,17 @@ class CMpegSplitterFile : public CBaseSplitterFileEx
 
 	BOOL m_bOpeningCompleted;
 
-	HRESULT Init(IAsyncReader* pAsyncReader);
+	[[nodiscard]] HRESULT Init(IAsyncReader* const pAsyncReader);
 
 	BOOL m_bIMKH_CCTV;
 
 	using SyncPoints = std::vector<SyncPoint>;
 	std::map<DWORD, SyncPoints> m_SyncPoints;
 
-	int m_tslen = 0; // transport stream packet length (188 or 192 bytes, auto-detected)
+	int m_tslen{ 0 }; // transport stream packet length (188 or 192 bytes, auto-detected)
 
 public:
-	REFERENCE_TIME m_rtPTSOffset = 0;
+	REFERENCE_TIME m_rtPTSOffset{ 0 };
 
 	struct pshdr {
 		mpeg_t type;
@@ -133,8 +138,8 @@ public:
 
 		BYTE id_ext;
 
-		struct peshdr() {
-			memset(this, 0, sizeof(*this));
+		explicit peshdr() {
+			std::memset(this, 0, sizeof(*this));
 		}
 	};
 
@@ -187,11 +192,11 @@ public:
 	bool ReadPS(pshdr& h);              // program stream header
 	bool ReadPSS(pssyshdr& h);          // program stream system header
 
-	bool ReadPES(peshdr& h, BYTE code, WORD pid = 0); // packetized elementary stream
+	bool ReadPES(peshdr& h, const BYTE code, const WORD pid = 0U); // packetized elementary stream
 
-	bool ReadPVA(pvahdr& h, bool fSync = true);
+	bool ReadPVA(pvahdr& h, const bool fSync = true);
 
-	bool ReadTR(trhdr& h, bool fSync = true);
+	bool ReadTR(trhdr& h, const bool fSync = true);
 
 	enum stream_codec {
 		NONE,
@@ -232,10 +237,10 @@ public:
 
 	bool m_bIsBD;
 	CHdmvClipInfo &m_ClipInfo;
-	CMpegSplitterFile(IAsyncReader* pAsyncReader, HRESULT& hr, CHdmvClipInfo &ClipInfo, bool bIsBD, bool ForcedSub, int AC3CoreOnly, bool SubEmptyPin, bool bSupportMVCExtension);
+	CMpegSplitterFile(IAsyncReader* const pAsyncReader, HRESULT& hr, CHdmvClipInfo &ClipInfo, const bool bIsBD, const bool ForcedSub, const int AC3CoreOnly, const bool SubEmptyPin, const bool bSupportMVCExtension);
 
 	BOOL CheckKeyFrame(std::vector<BYTE>& pData, const stream_codec codec);
-	REFERENCE_TIME NextPTS(const DWORD TrackNum, const stream_codec codec, __int64& nextPos, const BOOL bKeyFrameOnly = FALSE, const REFERENCE_TIME rtLimit = _I64_MAX);
+	[[nodiscard]] REFERENCE_TIME NextPTS(const DWORD TrackNum, const stream_codec codec, __int64& nextPos, const BOOL bKeyFrameOnly = FALSE, const REFERENCE_TIME rtLimit = _I64_MAX);
 
 	MPEG_TYPES m_type;
 
@@ -251,38 +256,38 @@ public:
 
 	__int64 m_posMin;
 
-	typedef char ISO_639_codes[64];
+	using ISO_639_codes = std::array<char, 64U>;
 
 	struct stream {
 		CMediaType mt;
 		std::vector<CMediaType> mts;
 
-		WORD pid   = 0;
-		BYTE pesid = 0;
-		BYTE ps1id = 0;
+		WORD pid{ 0U };
+		BYTE pesid{ 0U };
+		BYTE ps1id{ 0U };
 
-		WORD tlxPage = 0;
+		WORD tlxPage{ 0U };
 
-		ISO_639_codes iso_639_codes = {};
+		ISO_639_codes iso_639_codes{};
 
 		struct {
-			bool bDTSCore = false;
-			bool bDTSHD   = false;
+			bool bDTSCore{ false };
+			bool bDTSHD{ false };
 		} dts;
 
-		stream_codec codec = stream_codec::NONE;
-		bool bParseEAC3SubStream = false;
+		stream_codec codec{ stream_codec::NONE };
+		bool bParseEAC3SubStream{ false };
 
-		operator DWORD() const {
+		[[nodiscard]] operator DWORD() const {
 			return pid ? pid : ((pesid << 8) | ps1id);
 		}
 
 		bool operator == (const stream& s) const {
-			return (DWORD)*this == (DWORD)s;
+			return static_cast<DWORD>(*this) == static_cast<DWORD>(s);
 		}
 
 		bool operator < (const stream& s) const {
-			return (DWORD)*this < (DWORD)s;
+			return static_cast<DWORD>(*this) < static_cast<DWORD>(s);
 		}
 	};
 
@@ -293,20 +298,20 @@ public:
 			sort();
 		}
 
-		const stream* GetStream(const DWORD pid) const {
-			const auto it = std::find(cbegin(), cend(), pid);
+		[[nodiscard]] const stream* GetStream(const DWORD pid) const   {
+			const auto it{ std::find(cbegin(), cend(), pid) };
 			return (it != cend()) ? &(*it) : nullptr;
 		}
 
-		const bool Find(const stream& s) const {
+		[[nodiscard]] const bool Find(const stream& s) const   {
 			return (std::find(cbegin(), cend(), s) != cend());
 		}
 
-		const bool Find(const WORD pid) const {
+		[[nodiscard]] const bool Find(const WORD pid) const   {
 			return (std::find(cbegin(), cend(), pid) != cend());
 		}
 
-		static const CString ToString(const int type) {
+		[[nodiscard]] static const CString ToString(const int type) {
 			return
 				type == video  ? L"Video" :
 				type == audio  ? L"Audio" :
@@ -316,34 +321,34 @@ public:
 		}
 	};
 
-	typedef CStreamList CStreamsList[unknown];
+	using CStreamsList = CStreamList[unknown];
 	CStreamsList m_streams;
 
 	void SearchStreams(const __int64 start, const __int64 stop, const DWORD msTimeOut = INFINITE);
-	DWORD AddStream(const WORD pid, BYTE pesid, const BYTE ext_id, const DWORD len, const BOOL bAddStream = TRUE);
-	void  AddHdmvPGStream(const WORD pid, LPCSTR language_code);
-	CMpegSplitterFile::CStreamList* GetMasterStream();
-	bool IsHdmv() {
+	[[nodiscard]] DWORD AddStream(const WORD pid, const BYTE pesid, const BYTE ext_id, const DWORD len, const BOOL bAddStream = TRUE);
+	void AddHdmvPGStream(const WORD pid, const LPCSTR language_code);
+	[[nodiscard]] CMpegSplitterFile::CStreamList* GetMasterStream();
+	[[nodiscard]] bool IsHdmv() const {
 		return m_ClipInfo.IsHdmv();
 	};
 
 	// program map table - mpeg-ts
 	struct program {
-		WORD program_number      = 0;
+		WORD program_number{ 0U };
 		struct stream {
-			WORD			pid  = 0;
-			PES_STREAM_TYPE	type = PES_STREAM_TYPE::INVALID;
+			WORD		 pid{ 0U };
+			PES_STREAM_TYPE type{ PES_STREAM_TYPE::INVALID };
 		};
 		std::vector<stream> streams;
 
 		CString name;
 
-		size_t streamCount(const CStreamsList& s) const {
-			size_t cnt = 0;
+		[[nodiscard]] std::size_t streamCount(const CStreamsList& s) const   {
+			std::size_t cnt{ 0U };
 			for (const auto& stream : streams) {
-				for (int type = stream_type::video; type <= stream_type::subpic; type++) {
+				for (int type{ static_cast<int>(stream_type::video) }; type <= stream_type::subpic; ++type) {
 					if (s[type].Find(stream.pid)) {
-						cnt++;
+						++cnt;
 						break;
 					}
 				}
@@ -352,8 +357,8 @@ public:
 			return cnt;
 		}
 
-		bool streamFind(WORD pid, int* pStream = nullptr) {
-			for (size_t i = 0; i < streams.size(); i++) {
+		[[nodiscard]] bool streamFind(const WORD pid, int* const pStream = nullptr) const {
+			for (std::size_t i{ 0U }; i < streams.size(); ++i) {
 				if (streams[i].pid == pid) {
 					if (pStream) {
 						*pStream = i;
@@ -370,21 +375,21 @@ public:
 	{
 		CStreamsList& _s;
 	public:
-		CPrograms(CStreamsList& sList)
-			: _s(sList) {}
+		explicit CPrograms(CStreamsList& sList)
+			: _s{sList} {}
 
-		size_t GetValidCount() {
-			size_t cnt = 0;
+		[[nodiscard]] std::size_t GetValidCount() const {
+			std::size_t cnt{ 0U };
 			for (const auto& [_, _program] : *this) {
 				if (_program.streamCount(_s)) {
-					cnt++;
+					++cnt;
 				}
 			}
 
 			return cnt;
 		}
 
-		program* FindProgram(const WORD program_number) {
+		[[nodiscard]] program* FindProgram(const WORD program_number) {
 			for (auto& [_, _program] : *this) {
 				if (_program.program_number == program_number) {
 					return &_program;
@@ -396,10 +401,10 @@ public:
 	} m_programs;
 
 	struct programData {
-		BYTE table_id      = 0;
-		int section_length = 0;
-		BYTE crc_size      = 0;
-		bool bFinished     = false;
+		BYTE table_id{ 0U };
+		int section_length{ 0 };
+		BYTE crc_size{ 0U };
+		bool bFinished{ false };
 		std::vector<BYTE> pData;
 
 		void Finish() {
@@ -410,7 +415,7 @@ public:
 			pData.clear();
 		}
 
-		bool IsFull() { return !pData.empty() && pData.size() == section_length; }
+		[[nodiscard]] bool IsFull() const { return !pData.empty() && (pData.size() == section_length); }
 	};
 	std::map<WORD, programData> m_ProgramData;
 
@@ -421,42 +426,42 @@ public:
 	void ReadSDT(std::vector<BYTE>& pData);
 	void ReadVCT(std::vector<BYTE>& pData, const BYTE table_id);
 
-	const program* FindProgram(const WORD pid, int* pStream = nullptr, const CHdmvClipInfo::Stream** pClipInfo = nullptr);
+	[[nodiscard]] const program* FindProgram(const WORD pid, int* const pStream = nullptr, const CHdmvClipInfo::Stream** const pClipInfo = nullptr) const;
 
 	// program stream map - mpeg-ps
-	PES_STREAM_TYPE m_psm[256] = {};
+	std::array<PES_STREAM_TYPE, 256U> m_psm{};
 	void UpdatePSM();
 
-	bool GetStreamType(WORD pid, PES_STREAM_TYPE &stream_type);
+	[[nodiscard]] bool GetStreamType(const WORD pid, PES_STREAM_TYPE& stream_type) const;
 
 	struct teletextPage {
-		bool bSubtitle              = false;
-		WORD page                   = 0;
-		ISO_639_codes iso_639_codes = {};
+		bool bSubtitle{ false };
+		WORD page{ 0U };
+		ISO_639_codes iso_639_codes{};
 
 		bool operator == (const teletextPage& tlxPage) const {
-			return (page == tlxPage.page
-				&& bSubtitle == tlxPage.bSubtitle
-				&& !strcmp(iso_639_codes, tlxPage.iso_639_codes));
+			return ((page == tlxPage.page)
+				&& (bSubtitle == tlxPage.bSubtitle)
+				&& !std::strcmp(iso_639_codes.data(), tlxPage.iso_639_codes.data()));
 		}
 	};
-	typedef std::vector<teletextPage> teletextPages;
+	using teletextPages = std::vector<teletextPage>;
 
 	struct streamData {
 		struct {
-			ISO_639_codes iso_639_codes = {};
+			ISO_639_codes iso_639_codes{};
 			std::vector<BYTE> extraData;
 			teletextPages tlxPages;
 		} pmt;
 
-		BOOL         usePTS = FALSE;
-		stream_codec codec  = stream_codec::NONE;
+		BOOL         usePTS{ static_cast<BOOL>(FALSE) };
+		stream_codec codec{ stream_codec::NONE };
 
-		REFERENCE_TIME rtStreamStart = 0;
+		REFERENCE_TIME rtStreamStart{ 0 };
 	};
 	std::map<DWORD, streamData> m_streamData;
 
 	std::vector<program::stream> m_pmt_streams;
 
-	int m_pix_fmt = -1;
+	int m_pix_fmt{ -1 };
 };

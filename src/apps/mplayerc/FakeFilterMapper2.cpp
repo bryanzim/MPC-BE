@@ -215,7 +215,7 @@ LONG (WINAPI * Real_RegSetValueA)(HKEY a0, LPCSTR a1, DWORD a2, LPCSTR a3, DWORD
 	= RegSetValueA;
 
 HRESULT WINAPI Mine_CoCreateInstance(IN REFCLSID rclsid, IN LPUNKNOWN pUnkOuter,
-									 IN DWORD dwClsContext, IN REFIID riid, OUT LPVOID FAR* ppv)
+									 IN const DWORD dwClsContext, IN REFIID riid, OUT LPVOID FAR* const ppv)
 {
 	if (CFilterMapper2::m_pFilterMapper2) {
 		CheckPointer(ppv, E_POINTER);
@@ -232,11 +232,11 @@ HRESULT WINAPI Mine_CoCreateInstance(IN REFCLSID rclsid, IN LPUNKNOWN pUnkOuter,
 
 			if (riid == __uuidof(IUnknown)) {
 				CFilterMapper2::m_pFilterMapper2->AddRef();
-				*ppv = (IUnknown*)CFilterMapper2::m_pFilterMapper2;
+				*ppv = reinterpret_cast<IUnknown*>(CFilterMapper2::m_pFilterMapper2);
 				return S_OK;
 			} else if (riid == __uuidof(IFilterMapper2)) {
 				CFilterMapper2::m_pFilterMapper2->AddRef();
-				*ppv = (IFilterMapper2*)CFilterMapper2::m_pFilterMapper2;
+				*ppv = reinterpret_cast<IFilterMapper2*>(CFilterMapper2::m_pFilterMapper2);
 				return S_OK;
 			} else {
 				return E_NOINTERFACE;
@@ -254,41 +254,41 @@ HRESULT WINAPI Mine_CoCreateInstance(IN REFCLSID rclsid, IN LPUNKNOWN pUnkOuter,
 		}
 	*/
 	if (!pUnkOuter)
-		if (rclsid == CLSID_VideoMixingRenderer || rclsid == CLSID_VideoMixingRenderer9
-				|| rclsid == CLSID_VideoRenderer || rclsid == CLSID_VideoRendererDefault
-				|| rclsid == CLSID_OverlayMixer) { // || rclsid == CLSID_OverlayMixer2 - where is this declared?)
-			CMacrovisionKicker* pMK = DNew CMacrovisionKicker(L"CMacrovisionKicker", nullptr);
-			CComPtr<IUnknown> pUnk = (IUnknown*)(INonDelegatingUnknown*)pMK;
+		{ if ((rclsid == CLSID_VideoMixingRenderer) || (rclsid == CLSID_VideoMixingRenderer9)
+				|| (rclsid == CLSID_VideoRenderer) || (rclsid == CLSID_VideoRendererDefault)
+				|| (rclsid == CLSID_OverlayMixer)) { // || rclsid == CLSID_OverlayMixer2 - where is this declared?)
+			CMacrovisionKicker* const pMK{ DNew CMacrovisionKicker(L"CMacrovisionKicker", nullptr) };
+			const CComPtr<IUnknown> pUnk{ reinterpret_cast<IUnknown*>(const_cast<void*>(static_cast<const void*>(reinterpret_cast<INonDelegatingUnknown*>(const_cast<void*>(static_cast<const void*>(pMK)))))) };
 			CComPtr<IUnknown> pInner;
 			HRESULT hr;
 			if (SUCCEEDED(hr = Real_CoCreateInstance(rclsid, pUnk, dwClsContext, IID_PPV_ARGS(&pInner)))) {
 				pMK->SetInner(pInner);
 				return pUnk->QueryInterface(riid, ppv);
 			}
-		}
+		} }
 
 	return Real_CoCreateInstance(rclsid, pUnkOuter, dwClsContext, riid, ppv);
 }
 
-#define FAKEHKEY (HKEY)0x12345678
+#define FAKEHKEY reinterpret_cast<HKEY>(static_cast<std::uintptr_t>(0x12345678U))
 
-LONG WINAPI Mine_RegCloseKey(HKEY a0)
+LONG WINAPI Mine_RegCloseKey(const HKEY a0)
 {
-	if (CFilterMapper2::m_pFilterMapper2 && a0 == FAKEHKEY) {
+	if (CFilterMapper2::m_pFilterMapper2 && (a0 == FAKEHKEY)) {
 		return ERROR_SUCCESS;
 	}
 	return Real_RegCloseKey(a0);
 }
 
-LONG WINAPI Mine_RegFlushKey(HKEY a0)
+LONG WINAPI Mine_RegFlushKey(const HKEY a0)
 {
-	if (CFilterMapper2::m_pFilterMapper2 && a0 == FAKEHKEY) {
+	if (CFilterMapper2::m_pFilterMapper2 && (a0 == FAKEHKEY)) {
 		return ERROR_SUCCESS;
 	}
 	return Real_RegFlushKey(a0);
 }
 
-LONG WINAPI Mine_RegCreateKeyA(HKEY a0, LPCSTR a1, PHKEY a2)
+LONG WINAPI Mine_RegCreateKeyA(const HKEY a0, const LPCSTR a1, PHKEY a2)
 {
 	if (CFilterMapper2::m_pFilterMapper2) {
 		*a2 = FAKEHKEY;
@@ -297,7 +297,7 @@ LONG WINAPI Mine_RegCreateKeyA(HKEY a0, LPCSTR a1, PHKEY a2)
 	return Real_RegCreateKeyA(a0, a1, a2);
 }
 
-LONG WINAPI Mine_RegCreateKeyW(HKEY a0, LPCWSTR a1, PHKEY a2)
+LONG WINAPI Mine_RegCreateKeyW(const HKEY a0, const LPCWSTR a1, PHKEY a2)
 {
 	if (CFilterMapper2::m_pFilterMapper2) {
 		*a2 = FAKEHKEY;
@@ -306,7 +306,7 @@ LONG WINAPI Mine_RegCreateKeyW(HKEY a0, LPCWSTR a1, PHKEY a2)
 	return Real_RegCreateKeyW(a0, a1, a2);
 }
 
-LONG WINAPI Mine_RegCreateKeyExA(HKEY a0, LPCSTR a1, DWORD a2, LPSTR a3, DWORD a4, REGSAM a5, LPSECURITY_ATTRIBUTES a6, PHKEY a7, LPDWORD a8)
+LONG WINAPI Mine_RegCreateKeyExA(const HKEY a0, const LPCSTR a1, const DWORD a2, const LPSTR a3, const DWORD a4, const REGSAM a5, const LPSECURITY_ATTRIBUTES a6, PHKEY a7, const LPDWORD a8)
 {
 	if (CFilterMapper2::m_pFilterMapper2) {
 		*a7 = FAKEHKEY;
@@ -315,7 +315,7 @@ LONG WINAPI Mine_RegCreateKeyExA(HKEY a0, LPCSTR a1, DWORD a2, LPSTR a3, DWORD a
 	return Real_RegCreateKeyExA(a0, a1, a2, a3, a4, a5, a6, a7, a8);
 }
 
-LONG WINAPI Mine_RegCreateKeyExW(HKEY a0, LPCWSTR a1, DWORD a2, LPWSTR a3, DWORD a4, REGSAM a5, LPSECURITY_ATTRIBUTES a6, PHKEY a7, LPDWORD a8)
+LONG WINAPI Mine_RegCreateKeyExW(const HKEY a0, const LPCWSTR a1, const DWORD a2, const LPWSTR a3, const DWORD a4, const REGSAM a5, const LPSECURITY_ATTRIBUTES a6, PHKEY a7, const LPDWORD a8)
 {
 	if (CFilterMapper2::m_pFilterMapper2) {
 		*a7 = FAKEHKEY;
@@ -324,75 +324,75 @@ LONG WINAPI Mine_RegCreateKeyExW(HKEY a0, LPCWSTR a1, DWORD a2, LPWSTR a3, DWORD
 	return Real_RegCreateKeyExW(a0, a1, a2, a3, a4, a5, a6, a7, a8);
 }
 
-LONG WINAPI Mine_RegDeleteKeyA(HKEY a0, LPCSTR a1)
+LONG WINAPI Mine_RegDeleteKeyA(const HKEY a0, const LPCSTR a1)
 {
 	// (ULONG_PTR)a0 >= 0x80000000 will catch all attempts to use a predefined HKEY directly
-	if (CFilterMapper2::m_pFilterMapper2 && (a0 == FAKEHKEY || (ULONG_PTR)a0 >= 0x80000000)) {
+	if (CFilterMapper2::m_pFilterMapper2 && ((a0 == FAKEHKEY) || (reinterpret_cast<ULONG_PTR>(a0) >= 0x80000000))) {
 		return ERROR_SUCCESS;
 	}
 	return Real_RegDeleteKeyA(a0, a1);
 }
 
-LONG WINAPI Mine_RegDeleteKeyW(HKEY a0, LPCWSTR a1)
+LONG WINAPI Mine_RegDeleteKeyW(const HKEY a0, const LPCWSTR a1)
 {
 	// (ULONG_PTR)a0 >= 0x80000000 will catch all attempts to use a predefined HKEY directly
-	if (CFilterMapper2::m_pFilterMapper2 && (a0 == FAKEHKEY || (ULONG_PTR)a0 >= 0x80000000)) {
+	if (CFilterMapper2::m_pFilterMapper2 && ((a0 == FAKEHKEY) || (reinterpret_cast<ULONG_PTR>(a0) >= 0x80000000))) {
 		return ERROR_SUCCESS;
 	}
 	return Real_RegDeleteKeyW(a0, a1);
 }
 
-LONG WINAPI Mine_RegDeleteValueA(HKEY a0, LPCSTR a1)
+LONG WINAPI Mine_RegDeleteValueA(const HKEY a0, const LPCSTR a1)
 {
 	// (ULONG_PTR)a0 >= 0x80000000 will catch all attempts to use a predefined HKEY directly
-	if (CFilterMapper2::m_pFilterMapper2 && (a0 == FAKEHKEY || (ULONG_PTR)a0 >= 0x80000000)) {
+	if (CFilterMapper2::m_pFilterMapper2 && ((a0 == FAKEHKEY) || (reinterpret_cast<ULONG_PTR>(a0) >= 0x80000000))) {
 		return ERROR_SUCCESS;
 	}
 	return Real_RegDeleteValueA(a0, a1);
 }
 
-LONG WINAPI Mine_RegDeleteValueW(HKEY a0, LPCWSTR a1)
+LONG WINAPI Mine_RegDeleteValueW(const HKEY a0, const LPCWSTR a1)
 {
 	// (ULONG_PTR)a0 >= 0x80000000 will catch all attempts to use a predefined HKEY directly
-	if (CFilterMapper2::m_pFilterMapper2 && (a0 == FAKEHKEY || (ULONG_PTR)a0 >= 0x80000000)) {
+	if (CFilterMapper2::m_pFilterMapper2 && ((a0 == FAKEHKEY) || (reinterpret_cast<ULONG_PTR>(a0) >= 0x80000000))) {
 		return ERROR_SUCCESS;
 	}
 	return Real_RegDeleteValueW(a0, a1);
 }
 
-LONG WINAPI Mine_RegEnumKeyExA(HKEY a0, DWORD a1, LPSTR a2, LPDWORD a3, LPDWORD a4, LPSTR a5, LPDWORD a6, struct _FILETIME* a7)
+LONG WINAPI Mine_RegEnumKeyExA(const HKEY a0, const DWORD a1, const LPSTR a2, const LPDWORD a3, const LPDWORD a4, const LPSTR a5, const LPDWORD a6, struct _FILETIME* const a7)
 {
-	if (CFilterMapper2::m_pFilterMapper2 && a0 == FAKEHKEY) {
+	if (CFilterMapper2::m_pFilterMapper2 && (a0 == FAKEHKEY)) {
 		return ERROR_NO_MORE_ITEMS;
 	}
 	return Real_RegEnumKeyExA(a0, a1, a2, a3, a4, a5, a6, a7);
 }
 
-LONG WINAPI Mine_RegEnumKeyExW(HKEY a0, DWORD a1, LPWSTR a2, LPDWORD a3, LPDWORD a4, LPWSTR a5, LPDWORD a6, struct _FILETIME* a7)
+LONG WINAPI Mine_RegEnumKeyExW(const HKEY a0, const DWORD a1, const LPWSTR a2, const LPDWORD a3, const LPDWORD a4, const LPWSTR a5, const LPDWORD a6, struct _FILETIME* const a7)
 {
-	if (CFilterMapper2::m_pFilterMapper2 && a0 == FAKEHKEY) {
+	if (CFilterMapper2::m_pFilterMapper2 && (a0 == FAKEHKEY)) {
 		return ERROR_NO_MORE_ITEMS;
 	}
 	return Real_RegEnumKeyExW(a0, a1, a2, a3, a4, a5, a6, a7);
 }
 
-LONG WINAPI Mine_RegEnumValueA(HKEY a0, DWORD a1, LPSTR a2, LPDWORD a3, LPDWORD a4, LPDWORD a5, LPBYTE a6, LPDWORD a7)
+LONG WINAPI Mine_RegEnumValueA(const HKEY a0, const DWORD a1, const LPSTR a2, const LPDWORD a3, const LPDWORD a4, const LPDWORD a5, const LPBYTE a6, const LPDWORD a7)
 {
-	if (CFilterMapper2::m_pFilterMapper2 && a0 == FAKEHKEY) {
+	if (CFilterMapper2::m_pFilterMapper2 && (a0 == FAKEHKEY)) {
 		return ERROR_NO_MORE_ITEMS;
 	}
 	return Real_RegEnumValueA(a0, a1, a2, a3, a4, a5, a6, a7);
 }
 
-LONG WINAPI Mine_RegEnumValueW(HKEY a0, DWORD a1, LPWSTR a2, LPDWORD a3, LPDWORD a4, LPDWORD a5, LPBYTE a6, LPDWORD a7)
+LONG WINAPI Mine_RegEnumValueW(const HKEY a0, const DWORD a1, const LPWSTR a2, const LPDWORD a3, const LPDWORD a4, const LPDWORD a5, const LPBYTE a6, const LPDWORD a7)
 {
-	if (CFilterMapper2::m_pFilterMapper2 && a0 == FAKEHKEY) {
+	if (CFilterMapper2::m_pFilterMapper2 && (a0 == FAKEHKEY)) {
 		return ERROR_NO_MORE_ITEMS;
 	}
 	return Real_RegEnumValueW(a0, a1, a2, a3, a4, a5, a6, a7);
 }
 
-LONG WINAPI Mine_RegOpenKeyA(HKEY a0, LPCSTR a1, PHKEY a2)
+LONG WINAPI Mine_RegOpenKeyA(const HKEY a0, const LPCSTR a1, PHKEY a2)
 {
 	if (CFilterMapper2::m_pFilterMapper2) {
 		*a2 = FAKEHKEY;
@@ -401,7 +401,7 @@ LONG WINAPI Mine_RegOpenKeyA(HKEY a0, LPCSTR a1, PHKEY a2)
 	return Real_RegOpenKeyA(a0, a1, a2);
 }
 
-LONG WINAPI Mine_RegOpenKeyW(HKEY a0, LPCWSTR a1, PHKEY a2)
+LONG WINAPI Mine_RegOpenKeyW(const HKEY a0, const LPCWSTR a1, PHKEY a2)
 {
 	if (CFilterMapper2::m_pFilterMapper2) {
 		*a2 = FAKEHKEY;
@@ -410,7 +410,7 @@ LONG WINAPI Mine_RegOpenKeyW(HKEY a0, LPCWSTR a1, PHKEY a2)
 	return Real_RegOpenKeyW(a0, a1, a2);
 }
 
-LONG WINAPI Mine_RegOpenKeyExA(HKEY a0, LPCSTR a1, DWORD a2, REGSAM a3, PHKEY a4)
+LONG WINAPI Mine_RegOpenKeyExA(const HKEY a0, const LPCSTR a1, const DWORD a2, const REGSAM a3, PHKEY a4)
 {
 	if (CFilterMapper2::m_pFilterMapper2 && (a3&(KEY_SET_VALUE|KEY_CREATE_SUB_KEY))) {
 		*a4 = FAKEHKEY;
@@ -419,7 +419,7 @@ LONG WINAPI Mine_RegOpenKeyExA(HKEY a0, LPCSTR a1, DWORD a2, REGSAM a3, PHKEY a4
 	return Real_RegOpenKeyExA(a0, a1, a2, a3, a4);
 }
 
-LONG WINAPI Mine_RegOpenKeyExW(HKEY a0, LPCWSTR a1, DWORD a2, REGSAM a3, PHKEY a4)
+LONG WINAPI Mine_RegOpenKeyExW(const HKEY a0, const LPCWSTR a1, const DWORD a2, const REGSAM a3, PHKEY a4)
 {
 	if (CFilterMapper2::m_pFilterMapper2 && (a3&(KEY_SET_VALUE|KEY_CREATE_SUB_KEY))) {
 		*a4 = FAKEHKEY;
@@ -428,89 +428,89 @@ LONG WINAPI Mine_RegOpenKeyExW(HKEY a0, LPCWSTR a1, DWORD a2, REGSAM a3, PHKEY a
 	return Real_RegOpenKeyExW(a0, a1, a2, a3, a4);
 }
 
-LONG WINAPI Mine_RegQueryInfoKeyA(HKEY a0, LPSTR a1, LPDWORD a2, LPDWORD a3, LPDWORD a4, LPDWORD a5, LPDWORD a6, LPDWORD a7, LPDWORD a8, LPDWORD a9, LPDWORD a10, struct _FILETIME* a11)
+LONG WINAPI Mine_RegQueryInfoKeyA(const HKEY a0, const LPSTR a1, const LPDWORD a2, const LPDWORD a3, const LPDWORD a4, const LPDWORD a5, const LPDWORD a6, const LPDWORD a7, const LPDWORD a8, const LPDWORD a9, const LPDWORD a10, struct _FILETIME* const a11)
 {
-	if (CFilterMapper2::m_pFilterMapper2 && a0 == FAKEHKEY) {
+	if (CFilterMapper2::m_pFilterMapper2 && (a0 == FAKEHKEY)) {
 		return ERROR_INVALID_HANDLE;
 	}
 	return Real_RegQueryInfoKeyA(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11);
 }
 
-LONG WINAPI Mine_RegQueryInfoKeyW(HKEY a0, LPWSTR a1, LPDWORD a2, LPDWORD a3, LPDWORD a4, LPDWORD a5, LPDWORD a6, LPDWORD a7, LPDWORD a8, LPDWORD a9, LPDWORD a10, struct _FILETIME* a11)
+LONG WINAPI Mine_RegQueryInfoKeyW(const HKEY a0, const LPWSTR a1, const LPDWORD a2, const LPDWORD a3, const LPDWORD a4, const LPDWORD a5, const LPDWORD a6, const LPDWORD a7, const LPDWORD a8, const LPDWORD a9, const LPDWORD a10, struct _FILETIME* const a11)
 {
-	if (CFilterMapper2::m_pFilterMapper2 && a0 == FAKEHKEY) {
+	if (CFilterMapper2::m_pFilterMapper2 && (a0 == FAKEHKEY)) {
 		return ERROR_INVALID_HANDLE;
 	}
 	return Real_RegQueryInfoKeyW(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11);
 }
 
-LONG WINAPI Mine_RegQueryValueA(HKEY a0, LPCSTR a1, LPSTR a2, PLONG a3)
+LONG WINAPI Mine_RegQueryValueA(const HKEY a0, const LPCSTR a1, const LPSTR a2, PLONG a3)
 {
-	if (CFilterMapper2::m_pFilterMapper2 && a0 == FAKEHKEY) {
+	if (CFilterMapper2::m_pFilterMapper2 && (a0 == FAKEHKEY)) {
 		*a3 = 0;
 		return ERROR_SUCCESS;
 	}
 	return Real_RegQueryValueA(a0, a1, a2, a3);
 }
 
-LONG WINAPI Mine_RegQueryValueW(HKEY a0, LPCWSTR a1, LPWSTR a2, PLONG a3)
+LONG WINAPI Mine_RegQueryValueW(const HKEY a0, const LPCWSTR a1, const LPWSTR a2, PLONG a3)
 {
-	if (CFilterMapper2::m_pFilterMapper2 && a0 == FAKEHKEY) {
+	if (CFilterMapper2::m_pFilterMapper2 && (a0 == FAKEHKEY)) {
 		*a3 = 0;
 		return ERROR_SUCCESS;
 	}
 	return Real_RegQueryValueW(a0, a1, a2, a3);
 }
 
-LONG WINAPI Mine_RegQueryValueExA(HKEY a0, LPCSTR a1, LPDWORD a2, LPDWORD a3, LPBYTE a4, LPDWORD a5)
+LONG WINAPI Mine_RegQueryValueExA(const HKEY a0, const LPCSTR a1, const LPDWORD a2, const LPDWORD a3, const LPBYTE a4, LPDWORD a5)
 {
-	if (CFilterMapper2::m_pFilterMapper2 && a0 == FAKEHKEY) {
+	if (CFilterMapper2::m_pFilterMapper2 && (a0 == FAKEHKEY)) {
 		*a5 = 0;
 		return ERROR_SUCCESS;
 	}
 	return Real_RegQueryValueExA(a0, a1, a2, a3, a4, a5);
 }
 
-LONG WINAPI Mine_RegQueryValueExW(HKEY a0, LPCWSTR a1, LPDWORD a2, LPDWORD a3, LPBYTE a4, LPDWORD a5)
+LONG WINAPI Mine_RegQueryValueExW(const HKEY a0, const LPCWSTR a1, const LPDWORD a2, const LPDWORD a3, const LPBYTE a4, LPDWORD a5)
 {
-	if (CFilterMapper2::m_pFilterMapper2 && a0 == FAKEHKEY) {
+	if (CFilterMapper2::m_pFilterMapper2 && (a0 == FAKEHKEY)) {
 		*a5 = 0;
 		return ERROR_SUCCESS;
 	}
 	return Real_RegQueryValueExW(a0, a1, a2, a3, a4, a5);
 }
 
-LONG WINAPI Mine_RegSetValueA(HKEY a0, LPCSTR a1, DWORD a2, LPCSTR a3, DWORD a4)
+LONG WINAPI Mine_RegSetValueA(const HKEY a0, const LPCSTR a1, const DWORD a2, const LPCSTR a3, const DWORD a4)
 {
 	// (ULONG_PTR)a0 >= 0x80000000 will catch all attempts to use a predefined HKEY directly
-	if (CFilterMapper2::m_pFilterMapper2 && (a0 == FAKEHKEY || (ULONG_PTR)a0 >= 0x80000000)) {
+	if (CFilterMapper2::m_pFilterMapper2 && ((a0 == FAKEHKEY) || (reinterpret_cast<ULONG_PTR>(a0) >= 0x80000000))) {
 		return ERROR_SUCCESS;
 	}
 	return Real_RegSetValueA(a0, a1, a2, a3, a4);
 }
 
-LONG WINAPI Mine_RegSetValueW(HKEY a0, LPCWSTR a1, DWORD a2, LPCWSTR a3, DWORD a4)
+LONG WINAPI Mine_RegSetValueW(const HKEY a0, const LPCWSTR a1, const DWORD a2, const LPCWSTR a3, const DWORD a4)
 {
 	// (ULONG_PTR)a0 >= 0x80000000 will catch all attempts to use a predefined HKEY directly
-	if (CFilterMapper2::m_pFilterMapper2 && (a0 == FAKEHKEY || (ULONG_PTR)a0 >= 0x80000000)) {
+	if (CFilterMapper2::m_pFilterMapper2 && ((a0 == FAKEHKEY) || (reinterpret_cast<ULONG_PTR>(a0) >= 0x80000000))) {
 		return ERROR_SUCCESS;
 	}
 	return Real_RegSetValueW(a0, a1, a2, a3, a4);
 }
 
-LONG WINAPI Mine_RegSetValueExA(HKEY a0, LPCSTR a1, DWORD a2, DWORD a3, const BYTE* a4, DWORD a5)
+LONG WINAPI Mine_RegSetValueExA(const HKEY a0, const LPCSTR a1, const DWORD a2, const DWORD a3, const BYTE* const a4, const DWORD a5)
 {
 	// (ULONG_PTR)a0 >= 0x80000000 will catch all attempts to use a predefined HKEY directly
-	if (CFilterMapper2::m_pFilterMapper2 && (a0 == FAKEHKEY || (ULONG_PTR)a0 >= 0x80000000)) {
+	if (CFilterMapper2::m_pFilterMapper2 && ((a0 == FAKEHKEY) || (reinterpret_cast<ULONG_PTR>(a0) >= 0x80000000))) {
 		return ERROR_SUCCESS;
 	}
 	return Real_RegSetValueExA(a0, a1, a2, a3, a4, a5);
 }
 
-LONG WINAPI Mine_RegSetValueExW(HKEY a0, LPCWSTR a1, DWORD a2, DWORD a3, const BYTE* a4, DWORD a5)
+LONG WINAPI Mine_RegSetValueExW(const HKEY a0, const LPCWSTR a1, const DWORD a2, const DWORD a3, const BYTE* const a4, const DWORD a5)
 {
 	// (ULONG_PTR)a0 >= 0x80000000 will catch all attempts to use a predefined HKEY directly
-	if (CFilterMapper2::m_pFilterMapper2 && (a0 == FAKEHKEY || (ULONG_PTR)a0 >= 0x80000000)) {
+	if (CFilterMapper2::m_pFilterMapper2 && ((a0 == FAKEHKEY) || (reinterpret_cast<ULONG_PTR>(a0) >= 0x80000000))) {
 		return ERROR_SUCCESS;
 	}
 	return Real_RegSetValueExW(a0, a1, a2, a3, a4, a5);
@@ -524,78 +524,75 @@ IFilterMapper2* CFilterMapper2::m_pFilterMapper2 = nullptr;
 
 bool CFilterMapper2::fInitialized = false;
 
-void CFilterMapper2::Init()
-{
+void CFilterMapper2::Init() {
 	if (!fInitialized) {
-		DetourAttach(&(PVOID&)Real_CoCreateInstance, (PVOID)Mine_CoCreateInstance);
-		DetourAttach(&(PVOID&)Real_RegCloseKey,      (PVOID)Mine_RegCloseKey);
-		DetourAttach(&(PVOID&)Real_RegFlushKey,      (PVOID)Mine_RegFlushKey);
-		DetourAttach(&(PVOID&)Real_RegCreateKeyA,    (PVOID)Mine_RegCreateKeyA);
-		DetourAttach(&(PVOID&)Real_RegCreateKeyW,    (PVOID)Mine_RegCreateKeyW);
-		DetourAttach(&(PVOID&)Real_RegCreateKeyExA,  (PVOID)Mine_RegCreateKeyExA);
-		DetourAttach(&(PVOID&)Real_RegCreateKeyExW,  (PVOID)Mine_RegCreateKeyExW);
-		DetourAttach(&(PVOID&)Real_RegDeleteKeyA,    (PVOID)Mine_RegDeleteKeyA);
-		DetourAttach(&(PVOID&)Real_RegDeleteKeyW,    (PVOID)Mine_RegDeleteKeyW);
-		DetourAttach(&(PVOID&)Real_RegDeleteValueA,  (PVOID)Mine_RegDeleteValueA);
-		DetourAttach(&(PVOID&)Real_RegDeleteValueW,  (PVOID)Mine_RegDeleteValueW);
-		DetourAttach(&(PVOID&)Real_RegEnumKeyExA,    (PVOID)Mine_RegEnumKeyExA);
-		DetourAttach(&(PVOID&)Real_RegEnumKeyExW,    (PVOID)Mine_RegEnumKeyExW);
-		DetourAttach(&(PVOID&)Real_RegEnumValueA,    (PVOID)Mine_RegEnumValueA);
-		DetourAttach(&(PVOID&)Real_RegEnumValueW,    (PVOID)Mine_RegEnumValueW);
-		DetourAttach(&(PVOID&)Real_RegOpenKeyA,      (PVOID)Mine_RegOpenKeyA);
-		DetourAttach(&(PVOID&)Real_RegOpenKeyW,      (PVOID)Mine_RegOpenKeyW);
-		DetourAttach(&(PVOID&)Real_RegOpenKeyExA,    (PVOID)Mine_RegOpenKeyExA);
-		DetourAttach(&(PVOID&)Real_RegOpenKeyExW,    (PVOID)Mine_RegOpenKeyExW);
-		DetourAttach(&(PVOID&)Real_RegQueryInfoKeyA, (PVOID)Mine_RegQueryInfoKeyA);
-		DetourAttach(&(PVOID&)Real_RegQueryInfoKeyW, (PVOID)Mine_RegQueryInfoKeyW);
-		DetourAttach(&(PVOID&)Real_RegQueryValueA,   (PVOID)Mine_RegQueryValueA);
-		DetourAttach(&(PVOID&)Real_RegQueryValueW,   (PVOID)Mine_RegQueryValueW);
-		DetourAttach(&(PVOID&)Real_RegQueryValueExA, (PVOID)Mine_RegQueryValueExA);
-		DetourAttach(&(PVOID&)Real_RegQueryValueExW, (PVOID)Mine_RegQueryValueExW);
-		DetourAttach(&(PVOID&)Real_RegSetValueA,     (PVOID)Mine_RegSetValueA);
-		DetourAttach(&(PVOID&)Real_RegSetValueW,     (PVOID)Mine_RegSetValueW);
-		DetourAttach(&(PVOID&)Real_RegSetValueExA,   (PVOID)Mine_RegSetValueExA);
-		DetourAttach(&(PVOID&)Real_RegSetValueExW,   (PVOID)Mine_RegSetValueExW);
+		DetourAttach(&const_cast<PVOID&>(reinterpret_cast<const PVOID&>(Real_CoCreateInstance)), reinterpret_cast<PVOID>(const_cast<void*>(static_cast<const void*>(Mine_CoCreateInstance))));
+		DetourAttach(&const_cast<PVOID&>(reinterpret_cast<const PVOID&>(Real_RegCloseKey)),      reinterpret_cast<PVOID>(const_cast<void*>(static_cast<const void*>(Mine_RegCloseKey))));
+		DetourAttach(&const_cast<PVOID&>(reinterpret_cast<const PVOID&>(Real_RegFlushKey)),      reinterpret_cast<PVOID>(const_cast<void*>(static_cast<const void*>(Mine_RegFlushKey))));
+		DetourAttach(&const_cast<PVOID&>(reinterpret_cast<const PVOID&>(Real_RegCreateKeyA)),    reinterpret_cast<PVOID>(const_cast<void*>(static_cast<const void*>(Mine_RegCreateKeyA))));
+		DetourAttach(&const_cast<PVOID&>(reinterpret_cast<const PVOID&>(Real_RegCreateKeyW)),    reinterpret_cast<PVOID>(const_cast<void*>(static_cast<const void*>(Mine_RegCreateKeyW))));
+		DetourAttach(&const_cast<PVOID&>(reinterpret_cast<const PVOID&>(Real_RegCreateKeyExA)),  reinterpret_cast<PVOID>(const_cast<void*>(static_cast<const void*>(Mine_RegCreateKeyExA))));
+		DetourAttach(&const_cast<PVOID&>(reinterpret_cast<const PVOID&>(Real_RegCreateKeyExW)),  reinterpret_cast<PVOID>(const_cast<void*>(static_cast<const void*>(Mine_RegCreateKeyExW))));
+		DetourAttach(&const_cast<PVOID&>(reinterpret_cast<const PVOID&>(Real_RegDeleteKeyA)),    reinterpret_cast<PVOID>(const_cast<void*>(static_cast<const void*>(Mine_RegDeleteKeyA))));
+		DetourAttach(&const_cast<PVOID&>(reinterpret_cast<const PVOID&>(Real_RegDeleteKeyW)),    reinterpret_cast<PVOID>(const_cast<void*>(static_cast<const void*>(Mine_RegDeleteKeyW))));
+		DetourAttach(&const_cast<PVOID&>(reinterpret_cast<const PVOID&>(Real_RegDeleteValueA)),  reinterpret_cast<PVOID>(const_cast<void*>(static_cast<const void*>(Mine_RegDeleteValueA))));
+		DetourAttach(&const_cast<PVOID&>(reinterpret_cast<const PVOID&>(Real_RegDeleteValueW)),  reinterpret_cast<PVOID>(const_cast<void*>(static_cast<const void*>(Mine_RegDeleteValueW))));
+		DetourAttach(&const_cast<PVOID&>(reinterpret_cast<const PVOID&>(Real_RegEnumKeyExA)),    reinterpret_cast<PVOID>(const_cast<void*>(static_cast<const void*>(Mine_RegEnumKeyExA))));
+		DetourAttach(&const_cast<PVOID&>(reinterpret_cast<const PVOID&>(Real_RegEnumKeyExW)),    reinterpret_cast<PVOID>(const_cast<void*>(static_cast<const void*>(Mine_RegEnumKeyExW))));
+		DetourAttach(&const_cast<PVOID&>(reinterpret_cast<const PVOID&>(Real_RegEnumValueA)),    reinterpret_cast<PVOID>(const_cast<void*>(static_cast<const void*>(Mine_RegEnumValueA))));
+		DetourAttach(&const_cast<PVOID&>(reinterpret_cast<const PVOID&>(Real_RegEnumValueW)),    reinterpret_cast<PVOID>(const_cast<void*>(static_cast<const void*>(Mine_RegEnumValueW))));
+		DetourAttach(&const_cast<PVOID&>(reinterpret_cast<const PVOID&>(Real_RegOpenKeyA)),      reinterpret_cast<PVOID>(const_cast<void*>(static_cast<const void*>(Mine_RegOpenKeyA))));
+		DetourAttach(&const_cast<PVOID&>(reinterpret_cast<const PVOID&>(Real_RegOpenKeyW)),      reinterpret_cast<PVOID>(const_cast<void*>(static_cast<const void*>(Mine_RegOpenKeyW))));
+		DetourAttach(&const_cast<PVOID&>(reinterpret_cast<const PVOID&>(Real_RegOpenKeyExA)),    reinterpret_cast<PVOID>(const_cast<void*>(static_cast<const void*>(Mine_RegOpenKeyExA))));
+		DetourAttach(&const_cast<PVOID&>(reinterpret_cast<const PVOID&>(Real_RegOpenKeyExW)),    reinterpret_cast<PVOID>(const_cast<void*>(static_cast<const void*>(Mine_RegOpenKeyExW))));
+		DetourAttach(&const_cast<PVOID&>(reinterpret_cast<const PVOID&>(Real_RegQueryInfoKeyA)), reinterpret_cast<PVOID>(const_cast<void*>(static_cast<const void*>(Mine_RegQueryInfoKeyA))));
+		DetourAttach(&const_cast<PVOID&>(reinterpret_cast<const PVOID&>(Real_RegQueryInfoKeyW)), reinterpret_cast<PVOID>(const_cast<void*>(static_cast<const void*>(Mine_RegQueryInfoKeyW))));
+		DetourAttach(&const_cast<PVOID&>(reinterpret_cast<const PVOID&>(Real_RegQueryValueA)),   reinterpret_cast<PVOID>(const_cast<void*>(static_cast<const void*>(Mine_RegQueryValueA))));
+		DetourAttach(&const_cast<PVOID&>(reinterpret_cast<const PVOID&>(Real_RegQueryValueW)),   reinterpret_cast<PVOID>(const_cast<void*>(static_cast<const void*>(Mine_RegQueryValueW))));
+		DetourAttach(&const_cast<PVOID&>(reinterpret_cast<const PVOID&>(Real_RegQueryValueExA)), reinterpret_cast<PVOID>(const_cast<void*>(static_cast<const void*>(Mine_RegQueryValueExA))));
+		DetourAttach(&const_cast<PVOID&>(reinterpret_cast<const PVOID&>(Real_RegQueryValueExW)), reinterpret_cast<PVOID>(const_cast<void*>(static_cast<const void*>(Mine_RegQueryValueExW))));
+		DetourAttach(&const_cast<PVOID&>(reinterpret_cast<const PVOID&>(Real_RegSetValueA)),     reinterpret_cast<PVOID>(const_cast<void*>(static_cast<const void*>(Mine_RegSetValueA))));
+		DetourAttach(&const_cast<PVOID&>(reinterpret_cast<const PVOID&>(Real_RegSetValueW)),     reinterpret_cast<PVOID>(const_cast<void*>(static_cast<const void*>(Mine_RegSetValueW))));
+		DetourAttach(&const_cast<PVOID&>(reinterpret_cast<const PVOID&>(Real_RegSetValueExA)),   reinterpret_cast<PVOID>(const_cast<void*>(static_cast<const void*>(Mine_RegSetValueExA))));
+		DetourAttach(&const_cast<PVOID&>(reinterpret_cast<const PVOID&>(Real_RegSetValueExW)),   reinterpret_cast<PVOID>(const_cast<void*>(static_cast<const void*>(Mine_RegSetValueExW))));
 
 		fInitialized = true;
 	}
 }
 
-CFilterMapper2::CFilterMapper2(bool fRefCounted, bool fAllowUnreg, LPUNKNOWN pUnkOuter)
-	: CUnknown(L"CFilterMapper2", pUnkOuter)
-	, m_fRefCounted(fRefCounted)
-	, m_fAllowUnreg(fAllowUnreg)
+CFilterMapper2::CFilterMapper2(const bool fRefCounted, const bool fAllowUnreg, const LPUNKNOWN pUnkOuter)
+	: CUnknown{L"CFilterMapper2", pUnkOuter}
+	, m_fRefCounted{fRefCounted}
+	, m_fAllowUnreg{fAllowUnreg}
 {
 	m_cRef = fRefCounted ? 0 : 1;
 
 	Init();
 
-	HRESULT hr = Real_CoCreateInstance(CLSID_FilterMapper2, (IUnknown*)(INonDelegatingUnknown*)this, CLSCTX_ALL, IID_PPV_ARGS(&m_pFM2));
+	HRESULT hr{ static_cast<HRESULT>(Real_CoCreateInstance(CLSID_FilterMapper2, reinterpret_cast<IUnknown*>(const_cast<void*>(static_cast<const void*>(reinterpret_cast<INonDelegatingUnknown*>(const_cast<void*>(static_cast<const void*>(this)))))), CLSCTX_ALL, IID_PPV_ARGS(&m_pFM2))) };
 	if (FAILED(hr) || !m_pFM2) {
 		ASSERT(0);
 		return;
 	}
 }
 
-STDMETHODIMP CFilterMapper2::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CFilterMapper2::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	if (riid == __uuidof(IFilterMapper2)) {
-		return GetInterface((IFilterMapper2*)this, ppv);
+		return GetInterface(reinterpret_cast<IFilterMapper2*>(const_cast<void*>(static_cast<const void*>(this))), ppv);
 	}
 
-	HRESULT hr = m_pFM2 ? m_pFM2->QueryInterface(riid, ppv) : E_NOINTERFACE;
+	const HRESULT hr{ static_cast<HRESULT>(m_pFM2 ? m_pFM2->QueryInterface(riid, ppv) : E_NOINTERFACE) };
 
 	return
 		SUCCEEDED(hr) ? hr :
 		__super::NonDelegatingQueryInterface(riid, ppv);
 }
 
-void CFilterMapper2::Register(const CString& path)
-{
+void CFilterMapper2::Register(const CString& path) {
 	// Load filter
-	if (HMODULE h = LoadLibraryExW(path, nullptr, LOAD_WITH_ALTERED_SEARCH_PATH)) {
-		typedef HRESULT (__stdcall * PDllRegisterServer)();
-		if (PDllRegisterServer p = (PDllRegisterServer)GetProcAddress(h, "DllRegisterServer")) {
+	if (HMODULE h{ LoadLibraryExW(path, nullptr, LOAD_WITH_ALTERED_SEARCH_PATH) }) {
+		using PDllRegisterServer = HRESULT (__stdcall *)();
+		if (PDllRegisterServer p{ reinterpret_cast<PDllRegisterServer>(::GetProcAddress(h, "DllRegisterServer")) }) {
 			ASSERT(CFilterMapper2::m_pFilterMapper2 == nullptr);
 
 			CFilterMapper2::m_pFilterMapper2 = this;
@@ -605,28 +602,26 @@ void CFilterMapper2::Register(const CString& path)
 			CFilterMapper2::m_pFilterMapper2 = nullptr;
 		}
 
-		FreeLibrary(h);
+		::FreeLibrary(h);
 	}
 }
 
 // IFilterMapper2
 
-STDMETHODIMP CFilterMapper2::CreateCategory(REFCLSID clsidCategory, DWORD dwCategoryMerit, LPCWSTR Description)
-{
+[[nodiscard]] STDMETHODIMP CFilterMapper2::CreateCategory(REFCLSID clsidCategory, const DWORD dwCategoryMerit, const LPCWSTR Description) {
 	if (!m_path.IsEmpty()) {
 		return S_OK;
-	} else if (CComQIPtr<IFilterMapper2> pFM2 = m_pFM2.p) {
+	} else if (CComQIPtr<IFilterMapper2> pFM2{ m_pFM2.p }) {
 		return pFM2->CreateCategory(clsidCategory, dwCategoryMerit, Description);
 	}
 
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CFilterMapper2::UnregisterFilter(const CLSID* pclsidCategory, const OLECHAR* szInstance, REFCLSID Filter)
-{
+[[nodiscard]] STDMETHODIMP CFilterMapper2::UnregisterFilter(const CLSID* const pclsidCategory, const OLECHAR* const szInstance, REFCLSID Filter){
 	if (!m_path.IsEmpty()) {
 		return S_OK;
-	} else if (CComQIPtr<IFilterMapper2> pFM2 = m_pFM2.p) {
+	} else if (CComQIPtr<IFilterMapper2> pFM2{ m_pFM2.p }) {
 		return m_fAllowUnreg
 			   ? pFM2->UnregisterFilter(pclsidCategory, szInstance, Filter)
 			   : S_OK;
@@ -635,10 +630,9 @@ STDMETHODIMP CFilterMapper2::UnregisterFilter(const CLSID* pclsidCategory, const
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CFilterMapper2::RegisterFilter(REFCLSID clsidFilter, LPCWSTR Name, IMoniker** ppMoniker, const CLSID* pclsidCategory, const OLECHAR* szInstance, const REGFILTER2* prf2)
-{
+[[nodiscard]] STDMETHODIMP CFilterMapper2::RegisterFilter(REFCLSID clsidFilter, const LPCWSTR Name, IMoniker** const ppMoniker, const CLSID* const pclsidCategory, const OLECHAR* const szInstance, const REGFILTER2* const prf2){
 	if (!m_path.IsEmpty()) {
-		auto& f = m_filters.emplace_back(DNew FilterOverride);
+		auto& f{ m_filters.emplace_back(DNew FilterOverride) };
 		f->type      = FilterOverride::EXTERNAL;
 		f->path      = m_path;
 		f->name      = Name;
@@ -647,13 +641,13 @@ STDMETHODIMP CFilterMapper2::RegisterFilter(REFCLSID clsidFilter, LPCWSTR Name, 
 		f->iLoadType = FilterOverride::MERIT;
 
 		if (prf2->dwVersion == 1) {
-			for (ULONG i = 0; i < prf2->cPins; i++) {
-				const REGFILTERPINS& rgPin = prf2->rgPins[i];
+			for (ULONG i{ 0U }; i < prf2->cPins; ++i) {
+				const REGFILTERPINS& rgPin{ prf2->rgPins[i] };
 				if (rgPin.bOutput) {
 					continue;
 				}
 
-				for (UINT j = 0; j < rgPin.nMediaTypes; j++) {
+				for (UINT j{ 0U }; j < rgPin.nMediaTypes; ++j) {
 					if (!rgPin.lpMediaType[j].clsMajorType || !rgPin.lpMediaType[j].clsMinorType) {
 						break;
 					}
@@ -662,13 +656,13 @@ STDMETHODIMP CFilterMapper2::RegisterFilter(REFCLSID clsidFilter, LPCWSTR Name, 
 				}
 			}
 		} else if (prf2->dwVersion == 2) {
-			for (ULONG i = 0; i < prf2->cPins2; i++) {
-				const REGFILTERPINS2& rgPin = prf2->rgPins2[i];
+			for (ULONG i{ 0U }; i < prf2->cPins2; ++i) {
+				const REGFILTERPINS2& rgPin{ prf2->rgPins2[i] };
 				if (rgPin.dwFlags&REG_PINFLAG_B_OUTPUT) {
 					continue;
 				}
 
-				for (UINT j = 0; j < rgPin.nMediaTypes; j++) {
+				for (UINT j{ 0U }; j < rgPin.nMediaTypes; ++j) {
 					if (!rgPin.lpMediaType[j].clsMajorType || !rgPin.lpMediaType[j].clsMinorType) {
 						break;
 					}
@@ -679,18 +673,17 @@ STDMETHODIMP CFilterMapper2::RegisterFilter(REFCLSID clsidFilter, LPCWSTR Name, 
 		}
 
 		return S_OK;
-	} else if (CComQIPtr<IFilterMapper2> pFM2 = m_pFM2.p) {
+	} else if (CComQIPtr<IFilterMapper2> pFM2{ m_pFM2.p }) {
 		return pFM2->RegisterFilter(clsidFilter, Name, ppMoniker, pclsidCategory, szInstance, prf2);
 	}
 
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CFilterMapper2::EnumMatchingFilters(IEnumMoniker** ppEnum, DWORD dwFlags, BOOL bExactMatch, DWORD dwMerit,
-		BOOL bInputNeeded, DWORD cInputTypes, const GUID* pInputTypes, const REGPINMEDIUM* pMedIn, const CLSID* pPinCategoryIn, BOOL bRender,
-		BOOL bOutputNeeded, DWORD cOutputTypes, const GUID* pOutputTypes, const REGPINMEDIUM* pMedOut, const CLSID* pPinCategoryOut)
-{
-	if (CComQIPtr<IFilterMapper2> pFM2 = m_pFM2.p) {
+[[nodiscard]] STDMETHODIMP CFilterMapper2::EnumMatchingFilters(IEnumMoniker** const ppEnum, const DWORD dwFlags, const BOOL bExactMatch, const DWORD dwMerit,
+		const BOOL bInputNeeded, const DWORD cInputTypes, const GUID* const pInputTypes, const REGPINMEDIUM* const pMedIn, const CLSID* const pPinCategoryIn, const BOOL bRender,
+		const BOOL bOutputNeeded, const DWORD cOutputTypes, const GUID* const pOutputTypes, const REGPINMEDIUM* const pMedOut, const CLSID* const pPinCategoryOut){
+	if (CComQIPtr<IFilterMapper2> pFM2{ m_pFM2.p }) {
 		pFM2->EnumMatchingFilters(ppEnum, dwFlags, bExactMatch, dwMerit,
 								  bInputNeeded, cInputTypes, pInputTypes, pMedIn, pPinCategoryIn, bRender,
 								  bOutputNeeded, cOutputTypes, pOutputTypes, pMedOut, pPinCategoryOut);

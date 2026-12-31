@@ -22,75 +22,75 @@
 
 class CGolombBuffer;
 
-const BYTE AOT_AAC_MAIN              = 1;  /**< AAC Main Profile                             */
-const BYTE AOT_AAC_LC                = 2;  /**< AAC Low Complexity                           */
-const BYTE AOT_AAC_SSR               = 3;  /**< AAC Scalable Sample Rate                     */
-const BYTE AOT_AAC_LTP               = 4;  /**< AAC Long Term Predictor                      */
-const BYTE AOT_SBR                   = 5;  /**< Spectral Band Replication                    */
-const BYTE AOT_AAC_SCALABLE          = 6;  /**< AAC Scalable                                 */
-const BYTE AOT_TWINVQ                = 7;  /**< Twin VQ                                      */
-const BYTE AOT_CELP                  = 8;  /**< CELP                                         */
-const BYTE AOT_HVXC                  = 9;  /**< HVXC                                         */
-const BYTE AOT_TTSI                  = 12; /**< TTSI                                         */
-const BYTE AOT_MAIN_SYNTHETIC        = 13; /**< Main Synthetic                               */
-const BYTE AOT_WAVETABLE_SYNTHESIS   = 14; /**< WavetableSynthesis                           */
-const BYTE AOT_GENERAL_MIDI          = 15; /**< General MIDI                                 */
-const BYTE AOT_ALGORITHMIC_SYNTHESIS = 16; /**< Algorithmic Synthesis                        */
-const BYTE AOT_ER_AAC_LC             = 17; /**< Error Resilient AAC Low Complexity           */
-const BYTE AOT_ER_AAC_LTP            = 19; /**< Error Resilient AAC Long Term Prediction     */
-const BYTE AOT_ER_AAC_SCALABLE       = 20; /**< Error Resilient AAC Scalable                 */
-const BYTE AOT_ER_TWINVQ             = 21; /**< Error Resilient Twin VQ                      */
-const BYTE AOT_ER_BSAC               = 22; /**< Error Resilient Bit Sliced Arithmetic Coding */
-const BYTE AOT_ER_AAC_LD             = 23; /**< Error Resilient AAC Low Delay                */
-const BYTE AOT_ER_CELP               = 24; /**< Error Resilient CELP                         */
-const BYTE AOT_ER_HVXC               = 25; /**< Error Resilient HVXC                         */
-const BYTE AOT_ER_HILN               = 26; /**< Error Resilient HILN                         */
-const BYTE AOT_ER_PARAMETRIC         = 27; /**< Error Resilient Parametric                   */
-const BYTE AOT_SSC                   = 28; /**< SSC                                          */
-const BYTE AOT_PS                    = 29; /**< Parametric Stereo                            */
-const BYTE AOT_MPEG_SURROUND         = 30; /**< MPEG Surround                                */
-const BYTE AOT_LAYER_1               = 32; /**< MPEG Layer 1                                 */
-const BYTE AOT_LAYER_2               = 33; /**< MPEG Layer 2                                 */
-const BYTE AOT_LAYER_3               = 34; /**< MPEG Layer 3                                 */
-const BYTE AOT_DST                   = 35; /**< DST Direct Stream Transfer                   */
-const BYTE AOT_ALS                   = 36; /**< ALS Lossless Coding                          */
-const BYTE AOT_SLS                   = 37; /**< SLS Scalable Lossless Coding                 */
-const BYTE AOT_SLS_NON_CORE          = 38; /**< SLS Sclable Lossless Coding Non-Core         */
-const BYTE AOT_ER_AAC_ELD            = 39; /**< Error Resilient AAC ELD                      */
-const BYTE AOT_SMR_SIMPLE            = 40; /**< SMR Simple                                   */
-const BYTE AOT_SMR_MAIN              = 41; /**< SMR Main                                     */
-const BYTE AOT_USAC                  = 42; /**< Unified Speech and Audio Coding / xHE-AAC    */
+const BYTE AOT_AAC_MAIN{ 1U };  /**< AAC Main Profile                             */
+const BYTE AOT_AAC_LC{ 2U };  /**< AAC Low Complexity                           */
+const BYTE AOT_AAC_SSR{ 3U };  /**< AAC Scalable Sample Rate                     */
+const BYTE AOT_AAC_LTP{ 4U };  /**< AAC Long Term Predictor                      */
+const BYTE AOT_SBR{ 5U };  /**< Spectral Band Replication                    */
+const BYTE AOT_AAC_SCALABLE{ 6U };  /**< AAC Scalable                                 */
+const BYTE AOT_TWINVQ{ 7U };  /**< Twin VQ                                      */
+const BYTE AOT_CELP{ 8U };  /**< CELP                                         */
+const BYTE AOT_HVXC{ 9U };  /**< HVXC                                         */
+const BYTE AOT_TTSI{ 12U }; /**< TTSI                                         */
+const BYTE AOT_MAIN_SYNTHETIC{ 13U }; /**< Main Synthetic                               */
+const BYTE AOT_WAVETABLE_SYNTHESIS{ 14U }; /**< WavetableSynthesis                           */
+const BYTE AOT_GENERAL_MIDI{ 15U }; /**< General MIDI                                 */
+const BYTE AOT_ALGORITHMIC_SYNTHESIS{ 16U }; /**< Algorithmic Synthesis                        */
+const BYTE AOT_ER_AAC_LC{ 17U }; /**< Error Resilient AAC Low Complexity           */
+const BYTE AOT_ER_AAC_LTP{ 19U }; /**< Error Resilient AAC Long Term Prediction     */
+const BYTE AOT_ER_AAC_SCALABLE{ 20U }; /**< Error Resilient AAC Scalable                 */
+const BYTE AOT_ER_TWINVQ{ 21U }; /**< Error Resilient Twin VQ                      */
+const BYTE AOT_ER_BSAC{ 22U }; /**< Error Resilient Bit Sliced Arithmetic Coding */
+const BYTE AOT_ER_AAC_LD{ 23U }; /**< Error Resilient AAC Low Delay                */
+const BYTE AOT_ER_CELP{ 24U }; /**< Error Resilient CELP                         */
+const BYTE AOT_ER_HVXC{ 25U }; /**< Error Resilient HVXC                         */
+const BYTE AOT_ER_HILN{ 26U }; /**< Error Resilient HILN                         */
+const BYTE AOT_ER_PARAMETRIC{ 27U }; /**< Error Resilient Parametric                   */
+const BYTE AOT_SSC{ 28U }; /**< SSC                                          */
+const BYTE AOT_PS{ 29U }; /**< Parametric Stereo                            */
+const BYTE AOT_MPEG_SURROUND{ 30U }; /**< MPEG Surround                                */
+const BYTE AOT_LAYER_1{ 32U }; /**< MPEG Layer 1                                 */
+const BYTE AOT_LAYER_2{ 33U }; /**< MPEG Layer 2                                 */
+const BYTE AOT_LAYER_3{ 34U }; /**< MPEG Layer 3                                 */
+const BYTE AOT_DST{ 35U }; /**< DST Direct Stream Transfer                   */
+const BYTE AOT_ALS{ 36U }; /**< ALS Lossless Coding                          */
+const BYTE AOT_SLS{ 37U }; /**< SLS Scalable Lossless Coding                 */
+const BYTE AOT_SLS_NON_CORE{ 38U }; /**< SLS Sclable Lossless Coding Non-Core         */
+const BYTE AOT_ER_AAC_ELD{ 39U }; /**< Error Resilient AAC ELD                      */
+const BYTE AOT_SMR_SIMPLE{ 40U }; /**< SMR Simple                                   */
+const BYTE AOT_SMR_MAIN{ 41U }; /**< SMR Main                                     */
+const BYTE AOT_USAC{ 42U }; /**< Unified Speech and Audio Coding / xHE-AAC    */
 
 class CMP4AudioDecoderConfig {
 public:
-    CMP4AudioDecoderConfig() = default;
+    explicit CMP4AudioDecoderConfig() = default;
     ~CMP4AudioDecoderConfig() = default;
 
-    bool ParseProgramConfigElement(CGolombBuffer& parser);
+    [[nodiscard]] bool ParseProgramConfigElement(CGolombBuffer& parser);
 
-    bool Parse(const BYTE* data, int data_size);
-    bool Parse(CGolombBuffer& parser);
+    [[nodiscard]] bool Parse(const BYTE* const data, const int data_size);
+    [[nodiscard]] bool Parse(CGolombBuffer& parser);
 
-    BYTE         m_ObjectType             = 0;     /**< Type identifier for the audio data */
-    BYTE         m_SamplingFrequencyIndex = 0;     /**< Index of the sampling frequency in the sampling frequency table */
-    unsigned int m_SamplingFrequency      = 0;     /**< Sampling frequency */
-    BYTE         m_ChannelCount           = 0;     /**< Number of audio channels */
-    BYTE         m_ChannelConfiguration   = 0;     /**< Channel configuration */
-    bool         m_FrameLengthFlag        = false; /**< Frame Length Flag     */
-    bool         m_DependsOnCoreCoder     = false; /**< Depends on Core Coder */
-    unsigned int m_CoreCoderDelay         = 0;     /**< Core Code delay       */
+    BYTE         m_ObjectType{ 0U };     /**< Type identifier for the audio data */
+    BYTE         m_SamplingFrequencyIndex{ 0U };     /**< Index of the sampling frequency in the sampling frequency table */
+    unsigned int m_SamplingFrequency{ 0U };     /**< Sampling frequency */
+    BYTE         m_ChannelCount{ 0U };     /**< Number of audio channels */
+    BYTE         m_ChannelConfiguration{ 0U };     /**< Channel configuration */
+    bool         m_FrameLengthFlag{ false }; /**< Frame Length Flag     */
+    bool         m_DependsOnCoreCoder{ false }; /**< Depends on Core Coder */
+    unsigned int m_CoreCoderDelay{ 0U };     /**< Core Code delay       */
 
     struct {
-        bool     m_SbrPresent             = false; /**< SBR is present        */
-        bool     m_PsPresent              = false; /**< PS is present         */
-        BYTE     m_ObjectType             = 0;     /**< Extension object type */
+        bool     m_SbrPresent{ false }; /**< SBR is present        */
+        bool     m_PsPresent{ false }; /**< PS is present         */
+        BYTE     m_ObjectType{ 0U };     /**< Extension object type */
     } m_Extension;
 
 private:
-    bool ParseAudioObjectType(CGolombBuffer& parser, BYTE& object_type);
-    bool ParseGASpecificInfo(CGolombBuffer& parser);
-    bool ParseSamplingFrequency(CGolombBuffer& parser,
+    [[nodiscard]] bool ParseAudioObjectType(CGolombBuffer& parser, BYTE& object_type);
+    [[nodiscard]] bool ParseGASpecificInfo(CGolombBuffer& parser);
+    [[nodiscard]] bool ParseSamplingFrequency(CGolombBuffer& parser,
                                 BYTE&          sampling_frequency_index,
                                 unsigned int&  sampling_frequency);
-    bool ParseExtension(CGolombBuffer& parser);
+    [[nodiscard]] bool ParseExtension(CGolombBuffer& parser);
 };

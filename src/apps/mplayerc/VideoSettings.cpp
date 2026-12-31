@@ -69,9 +69,8 @@
 #define IDS_RS_SUBPIC_ALLOWDROP		L"SubpicAllowDrop"
 #define IDS_RS_SUBPIC_STEREOMODE	L"SubpicStereoMode"
 
-void CRenderersSettings::SetDefault()
-{
-	HRESULT hr = CheckFilterCLSID(CLSID_MPCVR);
+void CRenderersSettings::SetDefault() {
+	const HRESULT hr{ static_cast<HRESULT>(CheckFilterCLSID(CLSID_MPCVR)) };
 	if (S_OK == hr) {
 		iVideoRenderer = VIDRNDT_MPCVR;
 	} else {
@@ -80,14 +79,13 @@ void CRenderersSettings::SetDefault()
 
 	bExclusiveFullscreen = false;
 
-	SubpicSets   = {};
-	Stereo3DSets = {};
-	ExtraSets    = {};
+	SubpicSets = std::remove_reference_t<decltype(SubpicSets)>{};
+	Stereo3DSets = std::remove_reference_t<decltype(Stereo3DSets)>{};
+	ExtraSets = std::remove_reference_t<decltype(ExtraSets)>{};
 }
 
-void CRenderersSettings::Load()
-{
-	CProfile& profile = AfxGetProfile();
+void CRenderersSettings::Load() {
+	CProfile& profile{ AfxGetProfile() };
 
 	profile.ReadInt(IDS_R_VIDEO, IDS_RS_VIDEORENDERER, iVideoRenderer);
 	iVideoRenderer = discard<int>(iVideoRenderer, VIDRNDT_EVR_CP,
@@ -118,7 +116,7 @@ void CRenderersSettings::Load()
 	if (val == D3DFMT_A32B32G32R32F) { // is no longer supported, because it is very redundant.
 		ExtraSets.iSurfaceFormat = D3DFMT_A16B16G16R16F;
 	} else {
-		ExtraSets.iSurfaceFormat = discard((D3DFORMAT)val, D3DFMT_X8R8G8B8, { D3DFMT_A2R10G10B10 , D3DFMT_A16B16G16R16F });
+		ExtraSets.iSurfaceFormat = discard(static_cast<D3DFORMAT>(val), D3DFMT_X8R8G8B8, { D3DFMT_A2R10G10B10 , D3DFMT_A16B16G16R16F });
 	}
 	profile.ReadInt(IDS_R_VIDEO, IDS_RS_RESIZER, ExtraSets.iResizer);
 	profile.ReadInt(IDS_R_VIDEO, IDS_RS_DOWNSCALER, ExtraSets.iDownscaler);
@@ -154,9 +152,8 @@ void CRenderersSettings::Load()
 	SubpicSets.iPosRelative = 0;
 }
 
-void CRenderersSettings::Save()
-{
-	CProfile& profile = AfxGetProfile();
+void CRenderersSettings::Save() {
+	CProfile& profile{ AfxGetProfile() };
 
 	profile.WriteInt(IDS_R_VIDEO, IDS_RS_VIDEORENDERER, iVideoRenderer);
 	profile.WriteBool(IDS_R_VIDEO, IDS_RS_EXCLUSIVEFULLSCREEN, bExclusiveFullscreen);

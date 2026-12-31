@@ -31,20 +31,20 @@
 #undef SubclassWindow
 
 IMPLEMENT_DYNAMIC(CMPCPropertySheet, CPropertySheet)
-CMPCPropertySheet::CMPCPropertySheet(LPCWSTR pszCaption, CWnd* pParentWnd, UINT iSelectPage)
-	: CPropertySheet(pszCaption, pParentWnd, iSelectPage)
+CMPCPropertySheet::CMPCPropertySheet(const LPCWSTR pszCaption, CWnd* const pParentWnd, const UINT iSelectPage)
+	: CPropertySheet{pszCaption, pParentWnd, iSelectPage}
 {
 }
 
 // CPPageFileInfoSheet
 
 IMPLEMENT_DYNAMIC(CPPageFileInfoSheet, CMPCPropertySheet)
-CPPageFileInfoSheet::CPPageFileInfoSheet(const std::list<CStringW>& files, CMainFrame* pMainFrame, CWnd* pParentWnd, const bool bOnlyMI/* = false*/)
-	: CMPCPropertySheet(ResStr(IDS_PROPSHEET_PROPERTIES), pParentWnd, 0)
-	, m_clip(files.front(), pMainFrame->m_pGB)
-	, m_details(files.front(), pMainFrame->m_pGB, pMainFrame->m_pCAP, pMainFrame->m_pDVDI)
-	, m_res(files.front(), pMainFrame->m_pGB, (CDPI*)this)
-	, m_mi(files, (CDPI*)this)
+CPPageFileInfoSheet::CPPageFileInfoSheet(const std::list<CStringW>& files, CMainFrame* const pMainFrame, CWnd* const pParentWnd, const bool bOnlyMI/* = false*/)
+	: CMPCPropertySheet{ResStr(IDS_PROPSHEET_PROPERTIES), pParentWnd, 0}
+	, m_clip{files.front(), pMainFrame->m_pGB}
+	, m_details{files.front(), pMainFrame->m_pGB, pMainFrame->m_pCAP, pMainFrame->m_pDVDI}
+	, m_res{files.front(), pMainFrame->m_pGB, reinterpret_cast<CDPI*>(const_cast<void*>(static_cast<const void*>(this)))}
+	, m_mi{files, reinterpret_cast<CDPI*>(const_cast<void*>(static_cast<const void*>(this)))}
 {
 	if (!bOnlyMI) {
 		AddPage(&m_details);
@@ -62,7 +62,7 @@ CPPageFileInfoSheet::CPPageFileInfoSheet(const std::list<CStringW>& files, CMain
 
 CPPageFileInfoSheet::~CPPageFileInfoSheet()
 {
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	s.iDlgPropX = m_rWnd.Width() - m_nMinCX;
 	s.iDlgPropY = m_rWnd.Height() - m_nMinCY;
@@ -79,11 +79,10 @@ END_MESSAGE_MAP()
 
 // CPPageFileInfoSheet message handlers
 
-BOOL CPPageFileInfoSheet::OnInitDialog()
-{
-	BOOL bResult = CPropertySheet::OnInitDialog();
+[[nodiscard]] BOOL CPPageFileInfoSheet::OnInitDialog() {
+	const BOOL bResult{ static_cast<BOOL>(CPropertySheet::OnInitDialog()) };
 
-	const CAppSettings& s = AfxGetAppSettings();
+	const CAppSettings& s{ AfxGetAppSettings() };
 
 	GetDlgItem(IDCANCEL)->ShowWindow(SW_HIDE);
 	GetDlgItem(ID_APPLY_NOW)->ShowWindow(SW_HIDE);
@@ -129,14 +128,14 @@ BOOL CPPageFileInfoSheet::OnInitDialog()
 	// the owner-drawn dark tab (the stock tab keeps a light body/frame; it falls back to native when
 	// the theme is off). Each page dark-themes itself in its own OnInitDialog.
 	if (DarkTheme::IsActive()) {
-		if (CTabCtrl* pTab = GetTabControl()) {
+		if (CTabCtrl* pTab{ GetTabControl() }) {
 			m_dark_tab.SubclassWindow(pTab->GetSafeHwnd());
 		}
 	}
 	DarkTheme::ThemeDialog(GetSafeHwnd());
 
-	for (int i = 0; i < GetPageCount(); i++) {
-		DWORD nID = GetResourceId(i);
+	for (int i{ 0 }; i < GetPageCount(); ++i) {
+		const DWORD nID{ static_cast<DWORD>(GetResourceId(i)) };
 		if (nID == s.nLastFileInfoPage) {
 			SetActivePage(i);
 			break;
@@ -146,13 +145,12 @@ BOOL CPPageFileInfoSheet::OnInitDialog()
 	return bResult;
 }
 
-void CPPageFileInfoSheet::OnSaveAs()
-{
-	CStringW file = m_mi.MI_File;
+void CPPageFileInfoSheet::OnSaveAs() {
+	CStringW file{ m_mi.MI_File };
 	file.TrimRight('/');
-	int i = std::max(file.ReverseFind('\\'), file.ReverseFind('/'));
+	const int i{ static_cast<int>(std::max(file.ReverseFind('\\'), file.ReverseFind('/'))) };
 
-	if (i >= 0 && i < file.GetLength() - 1) {
+	if ((i >= 0) && (i < file.GetLength() - 1)) {
 		file = file.Mid(i + 1);
 	}
 
@@ -165,16 +163,15 @@ void CPPageFileInfoSheet::OnSaveAs()
 	if (filedlg.DoModal() == IDOK) {
 		CFile mFile;
 		if (mFile.Open(filedlg.GetPathName(), CFile::modeCreate | CFile::modeWrite)) {
-			const WCHAR bom = 0xFEFF;
+			WCHAR bom{ 0xFEFF };
 			mFile.Write(&bom, sizeof(WCHAR));
-			mFile.Write(LPCWSTR(m_mi.MI_Text), m_mi.MI_Text.GetLength() * sizeof(WCHAR));
+			mFile.Write(static_cast<LPCWSTR>(m_mi.MI_Text), m_mi.MI_Text.GetLength() * sizeof(WCHAR));
 			mFile.Close();
 		}
 	}
 }
 
-void CPPageFileInfoSheet::OnCopyToClipboard()
-{
+void CPPageFileInfoSheet::OnCopyToClipboard() {
 	if (m_mi.MI_Text.GetLength()) {
 		CopyDataToClipboard(
 			this->m_hWnd, CF_UNICODETEXT,
@@ -185,30 +182,28 @@ void CPPageFileInfoSheet::OnCopyToClipboard()
 	}
 }
 
-int CALLBACK CPPageFileInfoSheet::XmnPropSheetCallback(HWND hWnd, UINT message, LPARAM lParam)
+int CALLBACK CPPageFileInfoSheet::XmnPropSheetCallback(const HWND hWnd, const UINT message, const LPARAM lParam)
 {
-	extern int CALLBACK AfxPropSheetCallback(HWND, UINT message, LPARAM lParam);
-	int nRes = AfxPropSheetCallback(hWnd, message, lParam);
+	extern int CALLBACK AfxPropSheetCallback(HWND hWnd, const UINT message, LPARAM lParam);
+	const int nRes{ static_cast<int>(AfxPropSheetCallback(hWnd, message, lParam)) };
 
 	switch (message) {
 		case PSCB_PRECREATE:
-			((LPDLGTEMPLATE)lParam)->style |= (DS_3DLOOK | DS_SETFONT | WS_THICKFRAME | WS_SYSMENU | DS_MODALFRAME | WS_VISIBLE | WS_CAPTION);
+			(reinterpret_cast<LPDLGTEMPLATE>(lParam))->style |= (DS_3DLOOK | DS_SETFONT | WS_THICKFRAME | WS_SYSMENU | DS_MODALFRAME | WS_VISIBLE | WS_CAPTION);
 			break;
 	}
 
 	return nRes;
 }
 
-INT_PTR CPPageFileInfoSheet::DoModal()
-{
+[[nodiscard]] INT_PTR CPPageFileInfoSheet::DoModal() {
 	m_psh.dwFlags |= PSH_USECALLBACK;
 	m_psh.pfnCallback = XmnPropSheetCallback;
 
 	return CPropertySheet::DoModal();
 }
 
-void CPPageFileInfoSheet::OnSize(UINT nType, int cx, int cy)
-{
+void CPPageFileInfoSheet::OnSize(const UINT nType, const int cx, const int cy) {
 	CPropertySheet::OnSize(nType, cx, cy);
 
 	CRect r;
@@ -218,25 +213,25 @@ void CPPageFileInfoSheet::OnSize(UINT nType, int cx, int cy)
 	}
 
 	CTabCtrl *pTab = GetTabControl();
-	ASSERT(nullptr != pTab && IsWindow(pTab->m_hWnd));
+	ASSERT((nullptr != pTab) && IsWindow(pTab->m_hWnd));
 
-	int dx = cx - m_rCrt.Width();
-	int dy = cy - m_rCrt.Height();
+	const int dx{ static_cast<int>(cx - m_rCrt.Width()) };
+	const int dy{ static_cast<int>(cy - m_rCrt.Height()) };
 	GetClientRect(&m_rCrt);
 
-	HDWP hDWP = ::BeginDeferWindowPos(5);
+	HDWP hDWP{ ::BeginDeferWindowPos(5) };
 
-	UINT uDefFlags = SWP_NOACTIVATE | SWP_NOZORDER;
+	const UINT uDefFlags{ static_cast<UINT>(SWP_NOACTIVATE | SWP_NOZORDER) };
 
 	pTab->GetClientRect(&r);
 	r.right += dx;
 	r.bottom += dy;
 	::DeferWindowPos(hDWP, pTab->m_hWnd, nullptr, 0, 0, r.Width(), r.Height(), uDefFlags | SWP_NOMOVE);
 
-	for (CWnd *pChild = GetWindow(GW_CHILD); pChild != nullptr; pChild = pChild->GetWindow(GW_HWNDNEXT)) {
-		auto ret = pChild->SendMessageW(WM_GETDLGCODE);
+	for (CWnd *pChild{ GetWindow(GW_CHILD) }; pChild != nullptr; pChild = pChild->GetWindow(GW_HWNDNEXT)) {
+		const auto ret{ pChild->SendMessageW(WM_GETDLGCODE) };
 
-		if ((ret & DLGC_BUTTON) && pChild == GetDlgItem(IDOK)) {
+		if ((ret & DLGC_BUTTON) && (pChild == GetDlgItem(IDOK))) {
 			pChild->GetWindowRect(&r);
 			ScreenToClient(&r);
 			r.top += dy;
@@ -245,7 +240,7 @@ void CPPageFileInfoSheet::OnSize(UINT nType, int cx, int cy)
 			r.right += dx;
 			::DeferWindowPos(hDWP, pChild->m_hWnd, nullptr, r.left, r.top, 0, 0, uDefFlags | SWP_NOSIZE);
 		}
-		else if ((ret & DLGC_BUTTON) && (pChild == GetDlgItem(IDC_BUTTON_MI_SAVEAS) || pChild == GetDlgItem(IDC_BUTTON_MI_CLIPBOARD))) {
+		else if ((ret & DLGC_BUTTON) && ((pChild == GetDlgItem(IDC_BUTTON_MI_SAVEAS)) || (pChild == GetDlgItem(IDC_BUTTON_MI_CLIPBOARD)))) {
 			pChild->GetWindowRect(&r);
 			ScreenToClient(&r);
 			r.top += dy;
@@ -267,24 +262,21 @@ void CPPageFileInfoSheet::OnSize(UINT nType, int cx, int cy)
 	}
 }
 
-void CPPageFileInfoSheet::OnGetMinMaxInfo(MINMAXINFO FAR* lpMMI)
-{
+void CPPageFileInfoSheet::OnGetMinMaxInfo(MINMAXINFO FAR* const lpMMI){
 	CPropertySheet::OnGetMinMaxInfo(lpMMI);
 	lpMMI->ptMinTrackSize.x = m_nMinCX;
 	lpMMI->ptMinTrackSize.y = m_nMinCY;
 }
 
-void CPPageFileInfoSheet::OnDestroy()
-{
+void CPPageFileInfoSheet::OnDestroy() {
 	AfxGetAppSettings().nLastFileInfoPage = GetResourceId(GetActiveIndex());
 
 	CPropertySheet::OnDestroy();
 }
 
-LRESULT CPPageFileInfoSheet::OnDpiChanged(WPARAM wParam, LPARAM lParam)
-{
-	const int dpix = LOWORD(wParam);
-	const int dpiy = HIWORD(wParam);
+[[nodiscard]] LRESULT CPPageFileInfoSheet::OnDpiChanged(const WPARAM wParam, [[maybe_unused]] const LPARAM lParam) {
+	const int dpix{ static_cast<int>(LOWORD(wParam)) };
+	const int dpiy{ static_cast<int>(HIWORD(wParam)) };
 	OverrideDPI(dpix, dpiy);
 
 	return 0;

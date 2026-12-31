@@ -20,4 +20,4 @@
 
 #pragma once
 
-bool ReadDisplay(CStringW szDevice, CStringW* MonitorName, UINT16* MonitorHorRes, UINT16* MonitorVerRes);
+[[nodiscard]] bool ReadDisplay(const CStringW szDevice, CStringW* const MonitorName, UINT16* const MonitorHorRes, UINT16* const MonitorVerRes);

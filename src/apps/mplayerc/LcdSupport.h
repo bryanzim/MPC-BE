@@ -21,6 +21,8 @@
 
 #pragma once
 
+#include <array>
+
 #include <lglcd/lglcd.h>
 #include <ExtLib/ui/LCDUI/LCDUI.h>
 
@@ -30,8 +32,8 @@ public:
 	enum eMY_PROGRESS_STYLE { STYLE_FILLED_H, STYLE_CURSOR, STYLE_DASHED_CURSOR, STYLE_FILLED_V };
 
 	virtual void OnDraw(CLCDGfxBase& rGfx);
-	virtual void SetProgressStyle(ePROGRESS_STYLE eStyle);
-	virtual void SetProgressStyle(eMY_PROGRESS_STYLE eMyStyle);
+	virtual void SetProgressStyle(const ePROGRESS_STYLE eStyle);
+	virtual void SetProgressStyle(const eMY_PROGRESS_STYLE eMyStyle);
 
 protected:
 	eMY_PROGRESS_STYLE m_eMyStyle;
@@ -47,19 +49,19 @@ public:
 		PS_UNUSED = 3
 	};
 
-	virtual HRESULT Initialize(void);
-	virtual void OnLCDButtonUp(int nButton);
-	void SetPlayState(PlayState ps);
+	[[nodiscard]] virtual HRESULT Initialize(void);
+	virtual void OnLCDButtonUp(const int nButton);
+	void SetPlayState(const PlayState ps);
 
-	CLCDMyMonoPage();
+	explicit CLCDMyMonoPage();
 	~CLCDMyMonoPage();
 
 	CLCDScrollingText  m_Text1;
-	CLCDText           m_Text[2];
-	CLCDMyProgressBar  m_ProgBar[2];
+	std::array<CLCDText, 2U> m_Text;
+	std::array<CLCDMyProgressBar, 2U> m_ProgBar;
 	CLCDAnimatedBitmap m_PlayState;
 private:
-	HBITMAP            hBmp[PS_UNUSED];
+	std::array<HBITMAP, PS_UNUSED> hBmp{};
 };
 
 class CLCDMyColorPage : public CLCDPage
@@ -72,19 +74,19 @@ public:
 		PS_UNUSED = 3
 	};
 
-	virtual HRESULT Initialize(void);
-	virtual void OnLCDButtonUp(int nButton);
-	void SetPlayState(PlayState ps);
+	[[nodiscard]] virtual HRESULT Initialize(void);
+	virtual void OnLCDButtonUp(const int nButton);
+	void SetPlayState(const PlayState ps);
 
-	CLCDMyColorPage();
+	explicit CLCDMyColorPage();
 	~CLCDMyColorPage();
 
 	CLCDScrollingText  m_Text1;
-	CLCDText           m_Text[2];
-	CLCDMyProgressBar  m_ProgBar[2];
+	std::array<CLCDText, 2U> m_Text;
+	std::array<CLCDMyProgressBar, 2U> m_ProgBar;
 	CLCDAnimatedBitmap m_PlayState;
 private:
-	HBITMAP            hBmp[PS_UNUSED];
+	std::array<HBITMAP, PS_UNUSED> hBmp{};
 };
 
 class CMPC_Lcd
@@ -106,7 +108,7 @@ private:
 	__int64               m_nVolumeStart;
 	__int64               m_nVolumeStop;
 
-	HRESULT SetAsForeground(BOOL setAsForeground);
+	[[nodiscard]] HRESULT SetAsForeground(const BOOL setAsForeground);
 
 public:
 	CLCDConnection        m_Connection;
@@ -118,14 +120,14 @@ public:
 	__time64_t            nThread_tTimeout;
 	CRITICAL_SECTION      cs;
 
-	CMPC_Lcd();
+	explicit CMPC_Lcd();
 	~CMPC_Lcd();
 
-	void SetMediaTitle(const WCHAR* text);
-	void SetMediaRange(__int64 nStart, __int64 nStop);
-	void SetMediaPos(__int64 nPos);
-	void SetVolumeRange(__int64 nStart, __int64 nStop);
-	void SetVolume(__int64 nVol);
-	void SetStatusMessage(const WCHAR* text, int nTimeOut);
-	void SetPlayState(PlayState ps);
+	void SetMediaTitle(const WCHAR* const text);
+	void SetMediaRange(const __int64 nStart, const __int64 nStop);
+	void SetMediaPos(const __int64 nPos);
+	void SetVolumeRange(const __int64 nStart, const __int64 nStop);
+	void SetVolume(const __int64 nVol);
+	void SetStatusMessage(const WCHAR* const text, const int nTimeOut);
+	void SetPlayState(const PlayState ps);
 };

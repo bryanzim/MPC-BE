@@ -32,28 +32,28 @@ class __declspec(uuid("0912B4DD-A30A-4568-B590-7179EBB420EC"))
 {
 protected:
 	std::unique_ptr<CDSMSplitterFile> m_pFile;
-	HRESULT CreateOutputs(IAsyncReader* pAsyncReader);
+	[[nodiscard]] HRESULT CreateOutputs(IAsyncReader* const pAsyncReader);
 
-	bool DemuxInit();
-	void DemuxSeek(REFERENCE_TIME rt);
-	bool DemuxLoop();
+	[[nodiscard]] bool DemuxInit();
+	void DemuxSeek(const REFERENCE_TIME rt);
+	[[nodiscard]] bool DemuxLoop();
 
 public:
-	CDSMSplitterFilter(LPUNKNOWN pUnk, HRESULT* phr);
+	CDSMSplitterFilter(const LPUNKNOWN pUnk, HRESULT* const phr);
 	virtual ~CDSMSplitterFilter();
 
 	// CBaseFilter
-	STDMETHODIMP_(HRESULT) QueryFilterInfo(FILTER_INFO* pInfo);
+	STDMETHODIMP_(HRESULT) QueryFilterInfo(FILTER_INFO* const pInfo);
 
 	// IKeyFrameInfo
 
 	STDMETHODIMP_(HRESULT) GetKeyFrameCount(UINT& nKFs);
-	STDMETHODIMP_(HRESULT) GetKeyFrames(const GUID* pFormat, REFERENCE_TIME* pKFs, UINT& nKFs);
+	STDMETHODIMP_(HRESULT) GetKeyFrames(const GUID* const pFormat, REFERENCE_TIME* const pKFs, UINT& nKFs);
 };
 
 class __declspec(uuid("803E8280-F3CE-4201-982C-8CD8FB512004"))
 	CDSMSourceFilter : public CDSMSplitterFilter
 {
 public:
-	CDSMSourceFilter(LPUNKNOWN pUnk, HRESULT* phr);
+	CDSMSourceFilter(const LPUNKNOWN pUnk, HRESULT* const phr);
 };

@@ -20,6 +20,9 @@
 
 #pragma once
 
+#include <cstddef>
+
+
 enum NALU_TYPE {
 	NALU_TYPE_UNKNOWN       = -1,
 	// AVC
@@ -89,56 +92,56 @@ enum NALU_TYPE {
 class CH264Nalu
 {
 protected :
-	int         forbidden_bit     = 0;                 //! should be always FALSE
-	int         nal_reference_idc = 0;                 //! NALU_PRIORITY_xxxx
-	NALU_TYPE   nal_unit_type     = NALU_TYPE_UNKNOWN; //! NALU_TYPE_xxxx
+	int         forbidden_bit{ 0 };                 //! should be always FALSE
+	int         nal_reference_idc{ 0 };                 //! NALU_PRIORITY_xxxx
+	NALU_TYPE   nal_unit_type{ NALU_TYPE_UNKNOWN }; //! NALU_TYPE_xxxx
 
-	size_t      m_nNALStartPos    = 0;                 //! NALU start (including startcode / size)
-	size_t      m_nNALDataPos     = 0;                 //! Useful part
+	std::size_t      m_nNALStartPos{ 0U };                 //! NALU start (including startcode / size)
+	std::size_t      m_nNALDataPos{ 0U };                 //! Useful part
 
-	const BYTE* m_pBuffer         = nullptr;
-	size_t      m_nCurPos         = 0;
-	size_t      m_nNextRTP        = 0;
-	size_t      m_nSize           = 0;
-	int         m_nNALSize        = 0;
+	const BYTE* m_pBuffer{ nullptr };
+	std::size_t      m_nCurPos{ 0U };
+	std::size_t      m_nNextRTP{ 0U };
+	std::size_t      m_nSize{ 0U };
+	int         m_nNALSize{ 0 };
 
-	size_t      m_nNALStartCodeSize = 3;
+	std::size_t      m_nNALStartCodeSize{ 3U };
 
-	bool        MoveToNextAnnexBStartcode();
-	bool        MoveToNextRTPStartcode();
+	[[nodiscard]] bool MoveToNextAnnexBStartcode();
+	[[nodiscard]] bool MoveToNextRTPStartcode();
 
 public :
-	CH264Nalu() = default;
+	explicit CH264Nalu() = default;
 
-	NALU_TYPE   GetType() const { return nal_unit_type; }
-	bool        IsRefFrame() const { return (nal_reference_idc != 0); }
+	[[nodiscard]] constexpr NALU_TYPE GetType() const noexcept { return nal_unit_type; }
+	[[nodiscard]] constexpr bool IsRefFrame() const noexcept { return (nal_reference_idc != 0); }
 
-	size_t      GetDataLength() const { return m_nCurPos - m_nNALDataPos; }
-	const BYTE* GetDataBuffer() const { return m_pBuffer + m_nNALDataPos; }
-	size_t      GetRoundedDataLength() const {
-		const size_t nSize = m_nCurPos - m_nNALDataPos;
+	[[nodiscard]] constexpr std::size_t GetDataLength() const   noexcept { return m_nCurPos - m_nNALDataPos; }
+	[[nodiscard]] const constexpr BYTE* GetDataBuffer() const   noexcept { return m_pBuffer + m_nNALDataPos; }
+	[[nodiscard]] std::size_t GetRoundedDataLength() const   {
+		const std::size_t nSize{ static_cast<std::size_t>(m_nCurPos - m_nNALDataPos) };
 		return nSize + 128 - (nSize % 128);
 	}
 
-	size_t      GetLength() const { return m_nCurPos - m_nNALStartPos; }
-	const BYTE* GetNALBuffer() const { return m_pBuffer + m_nNALStartPos; }
-	size_t      GetNALPos() const { return m_nNALStartPos; }
-	bool        IsEOF() const { return m_nCurPos >= m_nSize; }
+	[[nodiscard]] constexpr std::size_t GetLength() const   noexcept { return m_nCurPos - m_nNALStartPos; }
+	[[nodiscard]] const constexpr BYTE* GetNALBuffer() const   noexcept { return m_pBuffer + m_nNALStartPos; }
+	[[nodiscard]] constexpr std::size_t GetNALPos() const noexcept { return m_nNALStartPos; }
+	[[nodiscard]] constexpr bool IsEOF() const   noexcept { return m_nCurPos >= m_nSize; }
 
-	void        SetBuffer(const BYTE* pBuffer, const size_t nSize, const int nNALSize = 0);
-	bool        ReadNext();
+	void SetBuffer(const BYTE* const pBuffer, const std::size_t nSize, const int nNALSize = 0);
+	[[nodiscard]] bool ReadNext();
 };
 
 class CH265Nalu : public CH264Nalu
 {
 public:
-	CH265Nalu() : CH264Nalu() {};
-	bool ReadNext();
+	explicit CH265Nalu() : CH264Nalu{} {};
+	[[nodiscard]] bool ReadNext();
 };
 
 class CH266Nalu : public CH264Nalu
 {
 public:
-	CH266Nalu() : CH264Nalu() {};
-	bool ReadNext();
+	explicit CH266Nalu() : CH264Nalu{} {};
+	[[nodiscard]] bool ReadNext();
 };

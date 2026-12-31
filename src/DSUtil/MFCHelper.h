@@ -20,22 +20,25 @@
 
 #pragma once
 
-extern CStringW ResStr(UINT nID);
+#include <cstddef>
 
-extern void SetCursor(HWND m_hWnd, LPCWSTR lpCursorName);
-extern void SetCursor(HWND m_hWnd, UINT nID, LPCWSTR lpCursorName);
+
+[[nodiscard]] extern CStringW ResStr(const UINT nID);
+
+extern void SetCursor(const HWND m_hWnd, const LPCWSTR lpCursorName);
+extern void SetCursor(const HWND m_hWnd, const UINT nID, const LPCWSTR lpCursorName);
 
 extern void CorrectComboListWidth(CComboBox& ComboBox);
-extern void CorrectCWndWidth(CWnd* pWnd);
+extern void CorrectCWndWidth(CWnd* const pWnd);
 
-extern void SetMenuRadioCheck(CCmdUI* pCmdUI, bool bCheck);
+extern void SetMenuRadioCheck(CCmdUI* const pCmdUI, const bool bCheck);
 
-extern inline void AddStringData(CComboBox& ComboBox, LPCWSTR str, DWORD_PTR data);
-extern inline void AddStringData(CListBox& ListBox, LPCWSTR str, DWORD_PTR data);
-extern inline DWORD_PTR GetCurItemData(CComboBox& ComboBox);
-extern inline DWORD_PTR GetCurItemData(CListBox& ListBox);
-extern void SelectByItemData(CComboBox& ComboBox, DWORD_PTR data);
-extern void SelectByItemData(CListBox& ListBox, DWORD_PTR data);
+extern inline void AddStringData(CComboBox& ComboBox, const LPCWSTR str, const DWORD_PTR data);
+extern inline void AddStringData(CListBox& ListBox, const LPCWSTR str, const DWORD_PTR data);
+[[nodiscard]] extern inline DWORD_PTR GetCurItemData(CComboBox& ComboBox);
+[[nodiscard]] extern inline DWORD_PTR GetCurItemData(CListBox& ListBox);
+extern void SelectByItemData(CComboBox& ComboBox, const DWORD_PTR data);
+extern void SelectByItemData(CListBox& ListBox, const DWORD_PTR data);
 
-void CopyDataToClipboard(HWND hWnd, const UINT uFormat, const void* data, const size_t size);
-void CopyStringToClipboard(HWND hWnd, const CStringW& str);
+void CopyDataToClipboard(const HWND hWnd, const UINT uFormat, const void* const data, const std::size_t size);
+void CopyStringToClipboard(const HWND hWnd, const CStringW& str);

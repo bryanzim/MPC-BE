@@ -66,15 +66,15 @@ class COSD : public CWnd, public CDPI
 	CComPtr<IMadVRTextOsd>       m_pMVTO;
 
 	CMainFrame*			m_pMainFrame;
-	CWnd*				m_pWnd = nullptr;
+	CWnd* m_pWnd{ nullptr };
 
 	CCritSec			m_Lock;
 	CDC					m_MemDC;
-	MFVideoAlphaBitmap	m_MFVAlphaBitmap = {};
+	MFVideoAlphaBitmap m_MFVAlphaBitmap{};
 	BITMAP				m_BitmapInfo;
 
 	CString	m_OSD_Font;
-	int		m_FontSize = 0;
+	int	 m_FontSize{ 0 };
 
 	CFont	m_MainFont;
 	CPen	m_penBorder;
@@ -93,25 +93,25 @@ class COSD : public CWnd, public CDPI
 	CRect	m_rectExitButton;
 
 	CImageList *m_pButtonImages = nullptr;
-	int		m_nButtonHeight = 0;
-	int		m_externalFlyBarHeight = 0;
+	int	 m_nButtonHeight{ 0 };
+	int	 m_externalFlyBarHeight{ 0 };
 
-	bool	m_bCursorMoving   = false;
-	bool	m_bSeekBarVisible = false;
-	bool	m_bFlyBarVisible  = false;
-	bool	m_bMouseOverCloseButton = false;
-	bool	m_bMouseOverExitButton  = false;
+	bool m_bCursorMoving{ false };
+	bool m_bSeekBarVisible{ false };
+	bool m_bFlyBarVisible{ false };
+	bool m_bMouseOverCloseButton{ false };
+	bool m_bMouseOverExitButton{ false };
 
-	bool	m_bShowMessage = true;
+	bool m_bShowMessage{ true };
 
 	CRect	m_MainWndRect;
 
 	const CWnd*		m_pWndInsertAfter;
 
-	OSD_TYPE		m_OSDType = OSD_TYPE_NONE;
+	OSD_TYPE	 m_OSDType{ OSD_TYPE_NONE };
 
 	CString			m_strMessage;
-	OSD_MESSAGEPOS	m_nMessagePos = OSD_NOMESSAGE;
+	OSD_MESSAGEPOS m_nMessagePos{ OSD_NOMESSAGE };
 	std::list<CString> m_debugMessages;
 
 	CCritSec		m_CBLock;
@@ -120,72 +120,72 @@ class COSD : public CWnd, public CDPI
 
 	CRect          m_MainWndRectCashed;
 	CString        m_strMessageCashed;
-	OSD_MESSAGEPOS m_nMessagePosCashed = OSD_NOMESSAGE;
+	OSD_MESSAGEPOS m_nMessagePosCashed{ OSD_NOMESSAGE };
 	CString        m_OSD_FontCashed;
-	int            m_FontSizeCashed = 0;
-	bool           m_bFontAACashed = false;
+	int            m_FontSizeCashed{ 0 };
+	bool           m_bFontAACashed{ false };
 
 	// Seekbar
-	__int64 m_llSeekStop = 0;
-	__int64 m_llSeekPos  = 0;
+	__int64 m_llSeekStop{ 0 };
+	__int64 m_llSeekPos{ 0 };
 	CRect   m_rectSeekBar;
 	CRect   m_rectSlider;
 	CRect   m_rectPosText;
 	CRect   m_rectCursor;
-	int     m_SeekbarTextHeight = 0;
+	int     m_SeekbarTextHeight{ 0 };
 	CFont   m_SeekbarFont;
 	CComPtr<IDSMChapterBag> m_pChapterBag;
 
-	int SliderCursorHeight = 0;
-	int SliderCursorWidth  = 0;
-	int SliderChapHeight   = 0;
-	int SliderChapWidth    = 0;
+	int SliderCursorHeight{ 0 };
+	int SliderCursorWidth{ 0 };
+	int SliderChapHeight{ 0 };
+	int SliderChapWidth{ 0 };
 
 public:
-	COSD(CMainFrame* pMainFrame);
+	explicit COSD(CMainFrame* const pMainFrame);
 	~COSD();
 
-	HRESULT Create(CWnd* pWnd);
+	[[nodiscard]] HRESULT Create(CWnd* const pWnd);
 
-	void Start(CWnd* pWnd, IMFVideoMixerBitmap* pMFVMB);
-	void Start(CWnd* pWnd, IMadVRTextOsd* pMVTO);
-	void Start(CWnd* pWnd);
+	void Start(CWnd* const pWnd, IMFVideoMixerBitmap* const pMFVMB);
+	void Start(CWnd* const pWnd, IMadVRTextOsd* const pMVTO);
+	void Start(CWnd* const pWnd);
 	void Stop();
 
 	void DisplayMessage(
-		OSD_MESSAGEPOS nPos,
-		LPCWSTR strMsg,
-		int nDuration = 5000,
+		const OSD_MESSAGEPOS nPos,
+		const LPCWSTR strMsg,
+		const int nDuration = 5000,
 		const bool bPeriodicallyDisplayed = false,
 		const int FontSize = 0,
-		LPCWSTR OSD_Font = nullptr);
-	void DebugMessage(LPCWSTR format, ...);
-	void ClearMessage(bool hide = false);
+		const LPCWSTR OSD_Font = nullptr);
+	void DebugMessage(const LPCWSTR format, ...);
+	void ClearMessage(const bool hide = false);
 
-	void HideMessage(bool hide);
-	void EnableShowMessage(bool bValue = true) { m_bShowMessage = bValue; };
+	void HideMessage(const bool hide);
+	void EnableShowMessage(const bool bValue = true) noexcept { m_bShowMessage = bValue; };
 
-	__int64 GetPos() const;
-	__int64 GetRange() const;
-	void SetPos(__int64 pos);
-	void SetRange(__int64 stop);
-	void SetPosAndRange(__int64 pos, __int64 stop);
+	[[nodiscard]] constexpr __int64 GetPos() const noexcept { return m_llSeekPos; }
+	[[nodiscard]] constexpr __int64 GetRange() const noexcept { return m_llSeekStop; }
+	void SetPos(const __int64 pos);
+	void SetRange(const __int64 stop);
+	void SetPosAndRange(const __int64 pos, const __int64 stop);
 
-	void OnSize(UINT nType, int cx, int cy);
-	bool OnMouseMove(UINT nFlags, CPoint point);
+	void OnSize(const UINT nType, const int cx, const int cy);
+	[[nodiscard]] bool OnMouseMove(const UINT nFlags, const CPoint point);
 	void OnMouseLeave();
-	bool OnLButtonDown(UINT nFlags, CPoint point);
-	bool OnLButtonUp(UINT nFlags, CPoint point);
+	[[nodiscard]] bool OnLButtonDown(const UINT nFlags, const CPoint point);
+	[[nodiscard]] bool OnLButtonUp(const UINT nFlags, const CPoint point);
 
 	void SetWndRect(const CRect& rc) { m_MainWndRect = rc; };
 
-	OSD_TYPE GetOSDType() { return m_OSDType; };
+	[[nodiscard]] constexpr OSD_TYPE GetOSDType() const noexcept { return m_OSDType; };
 
 	void SetChapterBag(CComPtr<IDSMChapterBag>& pCB);
 	void RemoveChapters();
 
-	void OverrideDPI(int dpix, int dpiy);
-	bool UpdateButtonImages();
+	void OverrideDPI(const int dpix, const int dpiy);
+	[[nodiscard]] bool UpdateButtonImages();
 
 	DECLARE_DYNAMIC(COSD)
 
@@ -193,10 +193,10 @@ private:
 	void UpdateBitmap();
 	void CalcSeekbar();
 	void CalcFlybar();
-	void UpdateSeekBarPos(CPoint point);
+	void UpdateSeekBarPos(const CPoint point);
 	void DrawSeekbar();
 	void DrawFlybar();
-	void DrawRect(CRect& rect, CBrush* pBrush = nullptr, CPen* pPen = nullptr);
+	void DrawRect(const CRect& rect, CBrush* const pBrush = nullptr, CPen* const pPen = nullptr);
 	void InvalidateBitmapOSD();
 	void DrawMessage();
 	void DrawDebug();
@@ -205,20 +205,20 @@ private:
 
 	void DrawWnd();
 
-	void GradientFill(CDC* pDc, CRect* rc);
+	void GradientFill(CDC* const pDc, CRect* const rc);
 
 	void CreateFontInternal();
 
-	bool m_bPeriodicallyDisplayed = false;
-	std::atomic_bool m_bTimerStarted = false;
+	bool m_bPeriodicallyDisplayed{ false };
+	std::atomic_bool m_bTimerStarted{ false };
 	void StartTimer(const UINT nTimerDurarion);
 	void EndTimer();
 
 protected:
-	BOOL PreCreateWindow(CREATESTRUCT& cs);
-	BOOL PreTranslateMessage(MSG* pMsg);
+	[[nodiscard]] BOOL PreCreateWindow(CREATESTRUCT& cs);
+	[[nodiscard]] BOOL PreTranslateMessage(MSG* const pMsg);
 	void OnPaint();
-	BOOL OnEraseBkgnd(CDC* pDC);
+	[[nodiscard]] BOOL OnEraseBkgnd(CDC* const pDC);
 
 	DECLARE_MESSAGE_MAP()
 

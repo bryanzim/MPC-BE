@@ -20,6 +20,9 @@
 
 #pragma once
 
+#include <cstdint>
+
+
 #include "../BaseSplitter/BaseSplitter.h"
 
 #define DVRSplitterName L"MPC DVR Splitter"
@@ -30,25 +33,25 @@ CDVRSplitterFilter : public CBaseSplitterFilter
 {
 	std::unique_ptr<CBaseSplitterFileEx> m_pFile;
 
-	__int64 m_startpos = 0;
-	__int64 m_endpos   = 0;
+	__int64 m_startpos{ 0 };
+	__int64 m_endpos{ 0 };
 
-	REFERENCE_TIME m_AvgTimePerFrame = 0;
-	REFERENCE_TIME m_rtOffsetVideo = INVALID_TIME;
-	REFERENCE_TIME m_rtOffsetAudio = INVALID_TIME;
+	REFERENCE_TIME m_AvgTimePerFrame{ 0 };
+	REFERENCE_TIME m_rtOffsetVideo{ INVALID_TIME };
+	REFERENCE_TIME m_rtOffsetAudio{ INVALID_TIME };
 
-	bool m_bHXVS = false;
-	bool m_bDHAV = false;
-	bool m_bCCTV = false;
+	bool m_bHXVS{ false };
+	bool m_bDHAV{ false };
+	bool m_bCCTV{ false };
 
 	struct HXVSHeader {
 		DWORD sync, size, pts, dummy;
 
-		REFERENCE_TIME rt = 0;
-		bool key_frame = false;
+		REFERENCE_TIME rt{ 0 };
+		bool key_frame{ false };
 	};
-	bool HXVSSync();
-	bool HXVSReadHeader(HXVSHeader& hdr);
+	[[nodiscard]] bool HXVSSync();
+	[[nodiscard]] bool HXVSReadHeader(HXVSHeader& hdr);
 
 	struct DHAVHeader {
 		DWORD sync;
@@ -57,71 +60,71 @@ CDVRSplitterFilter : public CBaseSplitterFilter
 		WORD pts;
 		BYTE ext_size, checksum;
 
-		bool key_frame = false;
+		bool key_frame{ false };
 
 		struct {
-			SHORT width = 0;
-			SHORT height = 0;
-			BYTE codec = 0;
-			BYTE frame_rate = 0;
+			SHORT width{ 0 };
+			SHORT height{ 0 };
+			BYTE codec{ 0U };
+			BYTE frame_rate{ 0U };
 		} video;
 		struct {
-			BYTE channels = 0;
-			BYTE codec = 0;
-			UINT sample_rate = 0;
+			BYTE channels{ 0U };
+			BYTE codec{ 0U };
+			UINT sample_rate{ 0U };
 		} audio;
 	};
-	REFERENCE_TIME m_rt_Seek = 0;
-	bool DHAVSync(__int64& pos);
-	bool DHAVReadHeader(DHAVHeader& hdr, const bool bParseExt = false);
+	REFERENCE_TIME m_rt_Seek{ 0 };
+	[[nodiscard]] bool DHAVSync(__int64& pos);
+	[[nodiscard]] bool DHAVReadHeader(DHAVHeader& hdr, const bool bParseExt = false);
 
 	std::vector<SyncPoint> m_sps;
 
 #pragma pack(push, 1)
 	struct CCTVHeader {
-		uint32_t sync;
-		uint32_t stream_id;
-		uint32_t width;
-		uint32_t height;
-		uint32_t fps;
-		uint8_t unknown1[16];
-		uint32_t key;
-		uint8_t unknown2[4 + 4 + 4];
-		uint64_t frame_num;
-		uint32_t size;
-		uint8_t unknown3[60];
-		uint32_t end_sync;
+		std::uint32_t sync;
+		std::uint32_t stream_id;
+		std::uint32_t width;
+		std::uint32_t height;
+		std::uint32_t fps;
+		std::uint8_t unknown1[16];
+		std::uint32_t key;
+		std::uint8_t unknown2[4 + 4 + 4];
+		std::uint64_t frame_num;
+		std::uint32_t size;
+		std::uint8_t unknown3[60];
+		std::uint32_t end_sync;
 	};
 #pragma pack(pop)
 
-	bool CCTVSync(__int64& pos);
-	bool CCTVReadHeader(CCTVHeader& hdr);
+	[[nodiscard]] bool CCTVSync(__int64& pos);
+	[[nodiscard]] bool CCTVReadHeader(CCTVHeader& hdr);
 
 protected:
-	HRESULT CreateOutputs(IAsyncReader* pAsyncReader);
+	[[nodiscard]] HRESULT CreateOutputs(IAsyncReader* const pAsyncReader);
 
-	bool DemuxInit();
-	void DemuxSeek(REFERENCE_TIME rt);
-	bool DemuxLoop();
+	[[nodiscard]] bool DemuxInit();
+	void DemuxSeek(const REFERENCE_TIME rt);
+	[[nodiscard]] bool DemuxLoop();
 
 public:
-	CDVRSplitterFilter(LPUNKNOWN pUnk, HRESULT* phr);
+	CDVRSplitterFilter(const LPUNKNOWN pUnk, HRESULT* const phr);
 
 	// CBaseFilter
 
-	STDMETHODIMP_(HRESULT) QueryFilterInfo(FILTER_INFO* pInfo);
+	STDMETHODIMP_(HRESULT) QueryFilterInfo(FILTER_INFO* const pInfo);
 
 	// IKeyFrameInfo
 
-	STDMETHODIMP GetKeyFrameCount(UINT& nKFs);
-	STDMETHODIMP GetKeyFrames(const GUID* pFormat, REFERENCE_TIME* pKFs, UINT& nKFs);
+	[[nodiscard]] STDMETHODIMP GetKeyFrameCount(UINT& nKFs);
+	[[nodiscard]] STDMETHODIMP GetKeyFrames(const GUID* const pFormat, REFERENCE_TIME* const pKFs, UINT& nKFs);
 };
 
 class __declspec(uuid("E85619F1-2A32-4CF2-84E0-2F888E458EE1"))
 CDVRSourceFilter : public CDVRSplitterFilter
 {
 public:
-	CDVRSourceFilter(LPUNKNOWN pUnk, HRESULT* phr);
+	CDVRSourceFilter(const LPUNKNOWN pUnk, HRESULT* const phr);
 
-	STDMETHODIMP_(HRESULT) QueryFilterInfo(FILTER_INFO* pInfo);
+	STDMETHODIMP_(HRESULT) QueryFilterInfo(FILTER_INFO* const pInfo);
 };

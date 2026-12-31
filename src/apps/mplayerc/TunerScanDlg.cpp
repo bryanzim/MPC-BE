@@ -36,10 +36,10 @@ enum TSC_COLUMN {
 
 IMPLEMENT_DYNAMIC(CTunerScanDlg, CDialog)
 
-CTunerScanDlg::CTunerScanDlg(CWnd* pParent /*=nullptr*/)
-	: CDialog(CTunerScanDlg::IDD, pParent)
+CTunerScanDlg::CTunerScanDlg(CWnd* const pParent /*=nullptr*/)
+	: CDialog{CTunerScanDlg::IDD, pParent}
 {
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	m_ulFrequencyStart = s.iBDAScanFreqStart;
 	m_ulFrequencyEnd = s.iBDAScanFreqEnd;
@@ -53,8 +53,7 @@ CTunerScanDlg::~CTunerScanDlg()
 {
 }
 
-BOOL CTunerScanDlg::OnInitDialog()
-{
+[[nodiscard]] BOOL CTunerScanDlg::OnInitDialog() {
 	CDialog::OnInitDialog();
 
 	m_OffsetEditBox.EnableWindow(m_bUseOffset);
@@ -75,8 +74,7 @@ BOOL CTunerScanDlg::OnInitDialog()
 	return TRUE;
 }
 
-void CTunerScanDlg::DoDataExchange(CDataExchange* pDX)
-{
+void CTunerScanDlg::DoDataExchange(CDataExchange* const pDX){
 	CDialog::DoDataExchange(pDX);
 	DDX_Text(pDX, IDC_FREQ_START, m_ulFrequencyStart);
 	DDX_Text(pDX, IDC_FREQ_END, m_ulFrequencyEnd);
@@ -99,20 +97,19 @@ BEGIN_MESSAGE_MAP(CTunerScanDlg, CDialog)
 	ON_MESSAGE(WM_TUNER_SCAN_END, OnScanEnd)
 	ON_MESSAGE(WM_TUNER_STATS, OnStats)
 	ON_MESSAGE(WM_TUNER_NEW_CHANNEL, OnNewChannel)
-	ON_BN_CLICKED(ID_SAVE, &CTunerScanDlg::OnBnClickedSave)
-	ON_BN_CLICKED(ID_START, &CTunerScanDlg::OnBnClickedStart)
-	ON_BN_CLICKED(IDCANCEL, &CTunerScanDlg::OnBnClickedCancel)
-	ON_BN_CLICKED(IDC_CHECK_OFFSET, &CTunerScanDlg::OnBnClickedCheckOffset)
+	ON_BN_CLICKED(ID_SAVE, OnBnClickedSave)
+	ON_BN_CLICKED(ID_START, OnBnClickedStart)
+	ON_BN_CLICKED(IDCANCEL, OnBnClickedCancel)
+	ON_BN_CLICKED(IDC_CHECK_OFFSET, OnBnClickedCheckOffset)
 END_MESSAGE_MAP()
 
 // CTunerScanDlg message handlers
 
-void CTunerScanDlg::OnBnClickedSave()
-{
-	CAppSettings& s = AfxGetAppSettings();
+void CTunerScanDlg::OnBnClickedSave() {
+	CAppSettings& s{ AfxGetAppSettings() };
 	s.m_DVBChannels.clear();
 
-	for (int i = 0; i < m_ChannelList.GetItemCount(); i++) {
+	for (int i{ 0 }; i < m_ChannelList.GetItemCount(); ++i) {
 		CDVBChannel		Channel;
 		Channel.FromString (m_ChannelList.GetItemText (i, TSCC_CHANNEL));
 		Channel.SetPrefNumber(i);
@@ -122,11 +119,10 @@ void CTunerScanDlg::OnBnClickedSave()
 	OnOK();
 }
 
-void CTunerScanDlg::OnBnClickedStart()
-{
+void CTunerScanDlg::OnBnClickedStart() {
 	if (!m_bInProgress) {
 		UpdateData(true);
-		auto pTSD = std::make_unique<TunerScanData>();
+		auto pTSD{ std::make_unique<TunerScanData>() };
 		pTSD->Hwnd           = m_hWnd;
 		pTSD->FrequencyStart = m_ulFrequencyStart;
 		pTSD->FrequencyStop  = m_ulFrequencyEnd;
@@ -143,8 +139,7 @@ void CTunerScanDlg::OnBnClickedStart()
 	}
 }
 
-void CTunerScanDlg::OnBnClickedCancel()
-{
+void CTunerScanDlg::OnBnClickedCancel() {
 	if (m_bInProgress) {
 		AfxGetMainFrame()->StopTunerScan();
 	}
@@ -152,36 +147,31 @@ void CTunerScanDlg::OnBnClickedCancel()
 	OnCancel();
 }
 
-void CTunerScanDlg::OnBnClickedCheckOffset()
-{
+void CTunerScanDlg::OnBnClickedCheckOffset() {
 	UpdateData(true);
 	m_OffsetEditBox.EnableWindow(m_bUseOffset);
 }
 
-LRESULT CTunerScanDlg::OnScanProgress(WPARAM wParam, LPARAM lParam)
-{
+[[nodiscard]] LRESULT CTunerScanDlg::OnScanProgress(const WPARAM wParam, [[maybe_unused]] const LPARAM lParam) {
 	m_Progress.SetPos(static_cast<int>(wParam));
 	return TRUE;
 }
 
-LRESULT CTunerScanDlg::OnScanEnd(WPARAM wParam, LPARAM lParam)
-{
+[[nodiscard]] LRESULT CTunerScanDlg::OnScanEnd([[maybe_unused]] const WPARAM wParam, [[maybe_unused]] const LPARAM lParam) {
 	SetProgress (false);
 	return TRUE;
 }
 
-LRESULT CTunerScanDlg::OnStats(WPARAM wParam, LPARAM lParam)
-{
-	m_Strength.SetPos ((int)wParam);
-	m_Quality.SetPos  ((int)lParam);
+[[nodiscard]] LRESULT CTunerScanDlg::OnStats(const WPARAM wParam, const LPARAM lParam) {
+	m_Strength.SetPos (static_cast<int>(wParam));
+	m_Quality.SetPos  (static_cast<int>(lParam));
 	return TRUE;
 }
 
-LRESULT CTunerScanDlg::OnNewChannel(WPARAM wParam, LPARAM lParam)
-{
+[[nodiscard]] LRESULT CTunerScanDlg::OnNewChannel([[maybe_unused]] const WPARAM wParam, const LPARAM lParam) {
 	CDVBChannel		Channel;
 	CString			strTemp;
-	Channel.FromString ((LPCWSTR) lParam);
+	Channel.FromString (reinterpret_cast<LPCWSTR>(lParam));
 
 	if (!m_bIgnoreEncryptedChannels || !Channel.IsEncrypted()) {
 		int nItem, nChannelNumber;
@@ -189,8 +179,8 @@ LRESULT CTunerScanDlg::OnNewChannel(WPARAM wParam, LPARAM lParam)
 		if (Channel.GetOriginNumber() != 0) { // LCN is available
 			nChannelNumber = Channel.GetOriginNumber();
 			// Insert new channel so that channels are sorted by their logical number
-			for (nItem=0; nItem<m_ChannelList.GetItemCount(); nItem++) {
-				if ((int)m_ChannelList.GetItemData(nItem) > nChannelNumber) {
+			for (nItem=0; nItem<m_ChannelList.GetItemCount(); ++nItem) {
+				if (static_cast<int>(m_ChannelList.GetItemData(nItem)) > nChannelNumber) {
 					break;
 				}
 			}
@@ -211,14 +201,13 @@ LRESULT CTunerScanDlg::OnNewChannel(WPARAM wParam, LPARAM lParam)
 		strTemp = Channel.IsEncrypted() ? ResStr(IDS_DVB_CHANNEL_ENCRYPTED) : ResStr(IDS_DVB_CHANNEL_NOT_ENCRYPTED);
 		m_ChannelList.SetItemText (nItem, TSCC_ENCRYPTED, strTemp);
 
-		m_ChannelList.SetItemText (nItem, TSCC_CHANNEL, (LPCWSTR) lParam);
+		m_ChannelList.SetItemText (nItem, TSCC_CHANNEL, reinterpret_cast<LPCWSTR>(lParam));
 	}
 
 	return TRUE;
 }
 
-void CTunerScanDlg::SetProgress (bool bState)
-{
+void CTunerScanDlg::SetProgress(const bool bState) {
 	if (bState) {
 		m_btnStart.SetWindowTextW(L"Stop");
 		m_btnSave.EnableWindow(FALSE);
@@ -231,13 +220,12 @@ void CTunerScanDlg::SetProgress (bool bState)
 	m_bInProgress = bState;
 }
 
-void CTunerScanDlg::SaveScanSettings()
-{
-	CAppSettings& s = AfxGetAppSettings();
+void CTunerScanDlg::SaveScanSettings() {
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	s.iBDAScanFreqStart = m_ulFrequencyStart;
 	s.iBDAScanFreqEnd   = m_ulFrequencyEnd;
-	div_t bdw = div(m_ulBandwidth, 1000);
+	const div_t bdw{ div(m_ulBandwidth, 1000) };
 	s.iBDABandwidth = bdw.quot;
 	s.fBDAUseOffset = !!m_bUseOffset;
 	s.iBDAOffset    = m_lOffset;

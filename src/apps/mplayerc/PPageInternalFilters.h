@@ -21,6 +21,8 @@
 
 #pragma once
 
+#include <array>
+
 #include <afxwin.h>
 #include "PPageBase.h"
 #include "afxcmn.h"
@@ -46,24 +48,24 @@ class CPPageInternalFiltersListBox : public CDarkCheckListBox
 	DECLARE_DYNAMIC(CPPageInternalFiltersListBox)
 
 public:
-	CPPageInternalFiltersListBox(int n);
+	explicit CPPageInternalFiltersListBox(const int n);
 
 protected:
 	virtual void PreSubclassWindow();
-	virtual INT_PTR OnToolHitTest(CPoint point, TOOLINFO* pTI) const;
+	[[nodiscard]] virtual INT_PTR OnToolHitTest(const CPoint point, TOOLINFO* const pTI) const;
 
 	DECLARE_MESSAGE_MAP()
-	afx_msg BOOL OnToolTipNotify(UINT id, NMHDR* pNMHDR, LRESULT* pResult);
+	afx_msg BOOL OnToolTipNotify(const UINT id, NMHDR* const pNMHDR, LRESULT* const pResult);
 
 	CFont m_bold;
 	int m_n;
-	unsigned int m_nbFiltersPerType[FILTER_TYPE_NB];
-	unsigned int m_nbChecked[FILTER_TYPE_NB];
+	std::array<unsigned int, FILTER_TYPE_NB> m_nbFiltersPerType{};
+	std::array<unsigned int, FILTER_TYPE_NB> m_nbChecked{};
 
 public:
-	virtual int AddFilter(filter_t* filter, bool checked);
+	[[nodiscard]] virtual int AddFilter(filter_t* const filter, const bool checked);
 	virtual void UpdateCheckState();
-	afx_msg void OnRButtonDown(UINT nFlags, CPoint point);
+	afx_msg void OnRButtonDown(const UINT nFlags, const CPoint point);
 };
 
 // CPPageInternalFilters dialog
@@ -73,7 +75,7 @@ class CPPageInternalFilters : public CPPageBase
 	DECLARE_DYNAMIC(CPPageInternalFilters)
 
 public:
-	CPPageInternalFilters();
+	explicit CPPageInternalFilters();
 	virtual ~CPPageInternalFilters();
 
 	enum { IDD = IDD_PPAGEINTERNALFILTERS };
@@ -95,19 +97,19 @@ public:
 
 	CDarkTabCtrl m_Tab;
 
-	void ShowPPage(CUnknown* (WINAPI * CreateInstance)(LPUNKNOWN lpunk, HRESULT* phr));
+	void ShowPPage(CUnknown* (WINAPI * const CreateInstance)(LPUNKNOWN lpunk, HRESULT* phr));
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL OnInitDialog();
-	virtual BOOL OnApply();
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL OnInitDialog();
+	[[nodiscard]] virtual BOOL OnApply();
 
 	DECLARE_MESSAGE_MAP()
 
 public:
 	afx_msg void OnSelChange();
 	afx_msg void OnCheckBoxChange();
-	afx_msg void OnTcnSelchangeTab1(NMHDR *pNMHDR, LRESULT *pResult);
+	afx_msg void OnTcnSelchangeTab1(NMHDR * const pNMHDR, LRESULT * const pResult);
 	afx_msg void OnAviSplitterConfig();
 	afx_msg void OnMpegSplitterConfig();
 	afx_msg void OnMatroskaSplitterConfig();

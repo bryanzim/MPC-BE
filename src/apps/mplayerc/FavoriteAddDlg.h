@@ -21,7 +21,7 @@
 
 #pragma once
 
-#include <ExtLib/ui/ResizableLib/ResizableDialog.h>
+#include <ExtLib/compat/ResizableLib/ResizableDialog.h>
 
 // CFavoriteAddDlg dialog
 
@@ -34,26 +34,26 @@ private:
 	std::list<CStringW> m_shortnames;
 
 public:
-	CFavoriteAddDlg(std::list<CStringW>& shortnames, CStringW fullname, BOOL bShowRelativeDrive = TRUE, CWnd* pParent = nullptr);
+	CFavoriteAddDlg(const std::list<CStringW>& shortnames, const CStringW fullname, const BOOL bShowRelativeDrive = TRUE, CWnd* const pParent = nullptr);
 	virtual ~CFavoriteAddDlg();
 
 	enum { IDD = IDD_FAVADD };
 
 	CComboBox m_namectrl;
 	CStringW m_name;
-	BOOL m_bRememberPos = TRUE;
-	BOOL m_bRelativeDrive = FALSE;
+	BOOL m_bRememberPos{ static_cast<BOOL>(TRUE) };
+	BOOL m_bRelativeDrive{ static_cast<BOOL>(FALSE) };
 
 	BOOL m_bShowRelativeDrive;
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL OnInitDialog();
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL OnInitDialog();
 
 	DECLARE_MESSAGE_MAP()
 
 public:
-	afx_msg void OnUpdateOk(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateOk(CCmdUI* const pCmdUI);
 protected:
 	virtual void OnOK();
 };

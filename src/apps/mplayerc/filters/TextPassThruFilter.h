@@ -36,12 +36,12 @@ class __declspec(uuid("E2BA9B7B-B65D-4804-ACB2-89C3E55511DB"))
 	CMainFrame* m_pMainFrame;
 
 public:
-	CTextPassThruFilter(CMainFrame* pMainFrame);
+	explicit CTextPassThruFilter(CMainFrame* const pMainFrame);
 	virtual ~CTextPassThruFilter();
 
 	DECLARE_IUNKNOWN;
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
-	int GetPinCount();
-	CBasePin* GetPin(int n);
+	[[nodiscard]] int GetPinCount();
+	[[nodiscard]] CBasePin* GetPin(const int n);
 };

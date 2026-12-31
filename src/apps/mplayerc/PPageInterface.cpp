@@ -30,7 +30,7 @@
 
 IMPLEMENT_DYNAMIC(CPPageInterface, CPPageBase)
 CPPageInterface::CPPageInterface()
-	: CPPageBase(CPPageInterface::IDD, CPPageInterface::IDD)
+	: CPPageBase{CPPageInterface::IDD, CPPageInterface::IDD}
 {
 }
 
@@ -38,8 +38,7 @@ CPPageInterface::~CPPageInterface()
 {
 }
 
-void CPPageInterface::DoDataExchange(CDataExchange* pDX)
-{
+void CPPageInterface::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 
 	DDX_Control(pDX, IDC_CHECK3, m_UseDarkThemeCtrl);
@@ -69,14 +68,13 @@ void CPPageInterface::DoDataExchange(CDataExchange* pDX)
 	DDX_Control(pDX, IDC_CONTROLS_SIZE_COMBO, m_cbToolbarSize);
 }
 
-BOOL CPPageInterface::OnInitDialog()
-{
+[[nodiscard]] BOOL CPPageInterface::OnInitDialog() {
 	__super::OnInitDialog();
 
 	SetCursor(m_hWnd, IDC_COMBO1, IDC_HAND);
 	CorrectCWndWidth(&m_UseDarkThemeCtrl);
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	m_UseDarkThemeCtrl.SetCheck(s.bUseDarkTheme);
 	m_nThemeBrightness		= m_nThemeBrightness_Old	= s.nThemeBrightness;
@@ -123,8 +121,8 @@ BOOL CPPageInterface::OnInitDialog()
 	m_edPlsFontPercent.SetRange(100, 200);
 	m_edPlsFontPercent	= s.iPlsFontPercent;
 
-	for (unsigned i = 24; i <= 48; i += 4) {
-		const int idx = m_cbToolbarSize.AddString(std::to_wstring(i).c_str());
+	for (unsigned i{ 24U }; i <= 48; i += 4) {
+		const int idx{ static_cast<int>(m_cbToolbarSize.AddString(std::to_wstring(i).c_str())) };
 		m_cbToolbarSize.SetItemData(idx, i);
 		if (i == s.iToolbarSize) {
 			m_cbToolbarSize.SetCurSel(idx);
@@ -154,11 +152,10 @@ BOOL CPPageInterface::OnInitDialog()
 	return TRUE;
 }
 
-BOOL CPPageInterface::OnApply()
-{
+[[nodiscard]] BOOL CPPageInterface::OnApply() {
 	UpdateData();
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	s.clrFaceABGR			= m_clrFaceABGR;
 	s.clrOutlineABGR		= m_clrOutlineABGR;
@@ -169,22 +166,22 @@ BOOL CPPageInterface::OnApply()
 
 	ApplyOSDTransparent();
 
-	auto pFrame			= AfxGetMainFrame();
-	BOOL bUseDarkTheme	= s.bUseDarkTheme;
+	auto pFrame{ AfxGetMainFrame() };
+	const BOOL bUseDarkTheme{ static_cast<BOOL>(s.bUseDarkTheme) };
 	s.bUseDarkTheme	= !!m_UseDarkThemeCtrl.GetCheck();
-	if (::IsWindow(pFrame->m_hWnd_toolbar) && (s.bUseDarkTheme != !!bUseDarkTheme)) {
+	if ((::IsWindow(pFrame->m_hWnd_toolbar)) && (s.bUseDarkTheme != !!bUseDarkTheme)) {
 		::PostMessageW(pFrame->m_hWnd_toolbar, WM_SIZE, s.nLastWindowType, MAKELPARAM(s.szLastWindowSize.cx, s.szLastWindowSize.cx));
 		::PostMessageW(pFrame->m_hWnd,         WM_SIZE, s.nLastWindowType, MAKELPARAM(s.szLastWindowSize.cx, s.szLastWindowSize.cy));
 	}
 	s.bDarkMenu = !!m_chkDarkMenu.GetCheck();
 	s.bDarkTitle = !!m_chkDarkTitle.GetCheck();
-	const bool bDarkDialogs = s.bDarkDialogs;
+	const bool bDarkDialogs{ static_cast<bool>(s.bDarkDialogs) };
 	s.bDarkDialogs = !!m_chkDarkDialogs.GetCheck();
 
 	// If either toggle that decides the dialog theme changed while the Options dialog is still
 	// open, re-theme the whole property sheet so it doesn't end up a mix of light and dark
 	// controls. GA_ROOT gives the sheet's top-level window (the pages live under it).
-	if (!!s.bUseDarkTheme != !!bUseDarkTheme || s.bDarkDialogs != bDarkDialogs) {
+	if ((!!s.bUseDarkTheme != !!bUseDarkTheme) || (s.bDarkDialogs != bDarkDialogs)) {
 		TreePropSheet::CPropPageFrameDefault::s_bDarkMode = DarkTheme::IsActive();
 		TreePropSheet::CPropPageFrameDefault::s_clrFace   = DarkTheme::FaceColor();
 		TreePropSheet::CPropPageFrameDefault::s_clrText   = DarkTheme::TextColor();
@@ -208,7 +205,7 @@ BOOL CPPageInterface::OnApply()
 		pFrame->m_wndPlaylistBar.ScaleFont(); // Only the font size is changed, not the height of the lines. Need to restart the player.
 	}
 
-	auto toolbarSize = static_cast<int>(GetCurItemData(m_cbToolbarSize));
+	const auto toolbarSize{ static_cast<int>(GetCurItemData(m_cbToolbarSize)) };
 	if (s.iToolbarSize != toolbarSize) {
 		s.iToolbarSize = toolbarSize;
 		pFrame->m_wndToolBar.ScaleToolbar();
@@ -218,10 +215,10 @@ BOOL CPPageInterface::OnApply()
 		pFrame->m_OSD.UpdateButtonImages();
 	}
 
-	if (s.fFlybar && !pFrame->m_wndFlyBar) {
+	if (s.fFlybar && (!pFrame->m_wndFlyBar)) {
 		pFrame->CreateFlyBar();
 
-	} else if (!s.fFlybar && pFrame->m_wndFlyBar) {
+	} else if (!s.fFlybar && (pFrame->m_wndFlyBar)) {
 		pFrame->DestroyFlyBar();
 	}
 
@@ -240,11 +237,11 @@ BOOL CPPageInterface::OnApply()
 		// dialogs and the Subresync list are created once at startup and themed then, so a dialog
 		// created with the option off stayed light inside a dark frame after turning it on (and the
 		// list stayed dark after turning it off). Re-apply or strip to match.
-		if (auto* pPlayerBar = dynamic_cast<CPlayerBar*>(pDockingBar)) {
+		if (auto* pPlayerBar{ dynamic_cast<CPlayerBar*>(pDockingBar) }) {
 			pPlayerBar->RefreshDarkTheme();
 		}
 		if (pDockingBar->IsWindowVisible()) {
-			pDockingBar->SendMessageW(WM_NCPAINT, 1, NULL);
+			pDockingBar->SendMessageW(WM_NCPAINT, 1, 0);
 			pDockingBar->RedrawWindow(nullptr, nullptr, RDW_ERASE | RDW_INVALIDATE);
 			pDockingBar->Invalidate();
 		}
@@ -267,9 +264,8 @@ BOOL CPPageInterface::OnApply()
 	return __super::OnApply();
 }
 
-void CPPageInterface::OnCancel()
-{
-	CAppSettings& s = AfxGetAppSettings();
+void CPPageInterface::OnCancel() {
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	s.nThemeBrightness	= m_nThemeBrightness_Old;
 	s.nThemeRed			= m_nThemeRed_Old;
@@ -283,20 +279,18 @@ void CPPageInterface::OnCancel()
 	ApplyOSDTransparent();
 }
 
-void CPPageInterface::ApplyOSDTransparent()
-{
-	auto pFrame = AfxGetMainFrame();
+void CPPageInterface::ApplyOSDTransparent() {
+	const auto pFrame{ AfxGetMainFrame() };
 	if (pFrame->m_OSD) {
-		CAppSettings& s = AfxGetAppSettings();
+		CAppSettings& s{ AfxGetAppSettings() };
 
 		pFrame->m_OSD.SetLayeredWindowAttributes(RGB(255, 0, 255), 255 - s.nOSDTransparent, LWA_ALPHA | LWA_COLORKEY);
 		pFrame->m_OSD.ClearMessage();
 	}
 }
 
-void CPPageInterface::OnThemeChange()
-{
-	const auto pFrame = AfxGetMainFrame();
+void CPPageInterface::OnThemeChange() {
+	const auto pFrame{ AfxGetMainFrame() };
 
 	pFrame->SetColor();
 	pFrame->SetColorTitle();
@@ -305,7 +299,7 @@ void CPPageInterface::OnThemeChange()
 		::PostMessageW(pFrame->m_hWnd_toolbar, WM_SIZE, SIZE_RESTORED, MAKELPARAM(320, 240));
 	}
 	if (pFrame->m_wndPlaylistBar.IsWindowVisible()) {
-		pFrame->m_wndPlaylistBar.SendMessageW(WM_NCPAINT, 1, NULL);
+		pFrame->m_wndPlaylistBar.SendMessageW(WM_NCPAINT, 1, 0);
 		pFrame->m_wndPlaylistBar.RedrawWindow(nullptr, nullptr, RDW_ERASE | RDW_INVALIDATE);
 	}
 
@@ -340,9 +334,8 @@ END_MESSAGE_MAP()
 
 // CPPageInterface message handlers
 
-void CPPageInterface::OnUpdateCheck3(CCmdUI* pCmdUI)
-{
-	BOOL bUseDarkTheme = m_UseDarkThemeCtrl.GetCheck();
+void CPPageInterface::OnUpdateCheck3([[maybe_unused]] CCmdUI* const pCmdUI) {
+	const BOOL bUseDarkTheme{ static_cast<BOOL>(m_UseDarkThemeCtrl.GetCheck()) };
 	GetDlgItem(IDC_STATIC1)->EnableWindow(bUseDarkTheme);
 	GetDlgItem(IDC_STATIC2)->EnableWindow(bUseDarkTheme);
 	GetDlgItem(IDC_STATIC3)->EnableWindow(bUseDarkTheme);
@@ -362,9 +355,8 @@ void CPPageInterface::OnUpdateCheck3(CCmdUI* pCmdUI)
 	}
 }
 
-void CPPageInterface::OnClickClrDefault()
-{
-	CAppSettings& s = AfxGetAppSettings();
+void CPPageInterface::OnClickClrDefault() {
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	m_clrFaceABGR = 0x00ffffff;
 	m_clrOutlineABGR = 0x00868686;
@@ -392,7 +384,7 @@ void CPPageInterface::OnClickClrDefault()
 	// Reset is a one-shot (not a drag), so re-tint the Options sheet to the default colours here.
 	if (DarkTheme::IsActive()) {
 		DarkTheme::CommitThemeColors();
-		if (HWND hSheet = ::GetAncestor(GetSafeHwnd(), GA_ROOT)) {
+		if (HWND hSheet{ ::GetAncestor(GetSafeHwnd(), GA_ROOT) }) {
 			TreePropSheet::CPropPageFrameDefault::s_clrFace = DarkTheme::FaceColor();
 			DarkTheme::RefreshColors(hSheet);
 		}
@@ -403,8 +395,7 @@ void CPPageInterface::OnClickClrDefault()
 	}
 }
 
-void CPPageInterface::OnClickClrFace()
-{
+void CPPageInterface::OnClickClrFace() {
 	CColorDialog clrpicker;
 	clrpicker.m_cc.Flags |= CC_FULLOPEN | CC_RGBINIT;
 	clrpicker.m_cc.rgbResult = m_clrFaceABGR;
@@ -418,8 +409,7 @@ void CPPageInterface::OnClickClrFace()
 	}
 }
 
-void CPPageInterface::OnClickClrOutline()
-{
+void CPPageInterface::OnClickClrOutline() {
 	CColorDialog clrpicker;
 	clrpicker.m_cc.Flags |= CC_FULLOPEN | CC_RGBINIT;
 	clrpicker.m_cc.rgbResult = m_clrOutlineABGR;
@@ -433,28 +423,27 @@ void CPPageInterface::OnClickClrOutline()
 	}
 }
 
-void CPPageInterface::OnCustomDrawBtns(NMHDR *pNMHDR, LRESULT *pResult)
-{
-	LPNMCUSTOMDRAW pNMCD = reinterpret_cast<LPNMCUSTOMDRAW>(pNMHDR);
+void CPPageInterface::OnCustomDrawBtns(NMHDR * const pNMHDR, LRESULT * const pResult){
+	LPNMCUSTOMDRAW pNMCD{ reinterpret_cast<LPNMCUSTOMDRAW>(pNMHDR) };
 	*pResult = CDRF_DODEFAULT;
 
 	if (pNMCD->dwDrawStage == CDDS_PREPAINT) {
-		if (pNMCD->dwItemSpec == IDC_BUTTON_CLRFACE || pNMCD->dwItemSpec == IDC_BUTTON_CLROUTLINE) {
+		if ((pNMCD->dwItemSpec == IDC_BUTTON_CLRFACE) || (pNMCD->dwItemSpec == IDC_BUTTON_CLROUTLINE)) {
 			CDC dc;
 			dc.Attach(pNMCD->hdc);
 			CRect r;
 			CopyRect(&r,&pNMCD->rc);
-			const bool bDark = DarkTheme::IsActive();
-			CPen penFrEnabled (PS_SOLID, 0, bDark ? DarkTheme::CtrlBorderColor() : GetSysColor(COLOR_BTNTEXT));
-			CPen penFrDisabled (PS_SOLID, 0, bDark ? DarkTheme::CtrlBorderColor() : GetSysColor(COLOR_BTNSHADOW));
+			const bool bDark{ static_cast<bool>(DarkTheme::IsActive()) };
+			CPen penFrEnabled {PS_SOLID, 0, bDark ? DarkTheme::CtrlBorderColor() : ::GetSysColor(COLOR_BTNTEXT)};
+			CPen penFrDisabled {PS_SOLID, 0, bDark ? DarkTheme::CtrlBorderColor() : ::GetSysColor(COLOR_BTNSHADOW)};
 			CPen *penOld = dc.SelectObject(&penFrEnabled);
-			CBrush brBack(bDark ? DarkTheme::FaceColor() : GetSysColor(COLOR_3DFACE));
-			CBrush* pOldBrush = dc.SelectObject(&brBack);
+			CBrush brBack{bDark ? DarkTheme::FaceColor() : ::GetSysColor(COLOR_3DFACE)};
+			CBrush* const pOldBrush{ dc.SelectObject(&brBack) };
 			if (bDark) {
 				dc.FillSolidRect(&r, DarkTheme::FaceColor()); // avoid a light ring around the rounded swatch
 			}
 
-			if (CDIS_HOT == pNMCD->uItemState || CDIS_HOT + CDIS_FOCUS == pNMCD->uItemState || CDIS_DISABLED == pNMCD->uItemState) {
+			if ((CDIS_HOT == pNMCD->uItemState) || (CDIS_HOT + CDIS_FOCUS == pNMCD->uItemState) || (CDIS_DISABLED == pNMCD->uItemState)) {
 				dc.SelectObject(&penFrDisabled);
 			}
 
@@ -476,20 +465,17 @@ void CPPageInterface::OnCustomDrawBtns(NMHDR *pNMHDR, LRESULT *pResult)
 	}
 }
 
-void CPPageInterface::OnUseWin7TaskBar()
-{
+void CPPageInterface::OnUseWin7TaskBar() {
 	SetModified();
 }
 
-void CPPageInterface::OnUseTimeTooltipClicked()
-{
+void CPPageInterface::OnUseTimeTooltipClicked() {
 	m_TimeTooltipPosition.EnableWindow(IsDlgButtonChecked(IDC_CHECK8));
 
 	SetModified();
 }
 
-void CPPageInterface::OnUsePreview()
-{
+void CPPageInterface::OnUsePreview() {
 	UpdateData();
 
 	GetDlgItem(IDC_CHECK8)->EnableWindow(!m_fSmartSeek);
@@ -504,9 +490,8 @@ void CPPageInterface::OnUsePreview()
 	SetModified();
 }
 
-void CPPageInterface::OnHScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar)
-{
-	CAppSettings& s = AfxGetAppSettings();
+void CPPageInterface::OnHScroll(const UINT nSBCode, const UINT nPos, CScrollBar* const pScrollBar){
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	if (*pScrollBar == m_ThemeBrightnessCtrl) {
 		UpdateData();
@@ -533,11 +518,11 @@ void CPPageInterface::OnHScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar)
 	// It is done on release, not on every tick: continuously repainting the sheet's standard
 	// controls flickers (they are not owner-drawn / double-buffered like the player's). The player
 	// follows live via OnThemeChange above.
-	const bool bThemeSlider = (*pScrollBar == m_ThemeBrightnessCtrl || *pScrollBar == m_ThemeRedCtrl
-		|| *pScrollBar == m_ThemeGreenCtrl || *pScrollBar == m_ThemeBlueCtrl);
-	if (bThemeSlider && nSBCode == SB_ENDSCROLL && DarkTheme::IsActive()) {
+	const bool bThemeSlider { ((*pScrollBar == m_ThemeBrightnessCtrl) || (*pScrollBar == m_ThemeRedCtrl)
+		|| (*pScrollBar == m_ThemeGreenCtrl) || (*pScrollBar == m_ThemeBlueCtrl))};
+	if (bThemeSlider && (nSBCode == SB_ENDSCROLL) && DarkTheme::IsActive()) {
 		DarkTheme::CommitThemeColors(); // snapshot the final colour so all four sliders move together
-		if (HWND hSheet = ::GetAncestor(GetSafeHwnd(), GA_ROOT)) {
+		if (HWND hSheet{ ::GetAncestor(GetSafeHwnd(), GA_ROOT) }) {
 			TreePropSheet::CPropPageFrameDefault::s_clrFace = DarkTheme::FaceColor();
 			DarkTheme::RefreshColors(hSheet);
 		}
@@ -553,29 +538,25 @@ void CPPageInterface::OnHScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar)
 	__super::OnHScroll(nSBCode, nPos, pScrollBar);
 }
 
-void CPPageInterface::OnUpdateThemeBrightness(CCmdUI* pCmdUI)
-{
+void CPPageInterface::OnUpdateThemeBrightness(CCmdUI* const pCmdUI) {
 	UpdateData();
 
 	pCmdUI->Enable(IsDlgButtonChecked(IDC_CHECK3));
 }
 
-void CPPageInterface::OnUpdateThemeRed(CCmdUI* pCmdUI)
-{
+void CPPageInterface::OnUpdateThemeRed(CCmdUI* const pCmdUI) {
 	UpdateData();
 
 	pCmdUI->Enable(IsDlgButtonChecked(IDC_CHECK3));
 }
 
-void CPPageInterface::OnUpdateThemeGreen(CCmdUI* pCmdUI)
-{
+void CPPageInterface::OnUpdateThemeGreen(CCmdUI* const pCmdUI) {
 	UpdateData();
 
 	pCmdUI->Enable(IsDlgButtonChecked(IDC_CHECK3));
 }
 
-void CPPageInterface::OnUpdateThemeBlue(CCmdUI* pCmdUI)
-{
+void CPPageInterface::OnUpdateThemeBlue(CCmdUI* const pCmdUI) {
 	UpdateData();
 
 	pCmdUI->Enable(IsDlgButtonChecked(IDC_CHECK3));

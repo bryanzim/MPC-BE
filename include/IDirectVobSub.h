@@ -44,7 +44,7 @@ IDirectVobSub :
 									 ) PURE;
 
 		STDMETHOD(get_LanguageName) (THIS_
-									 int iLanguage,
+									 const int iLanguage,
 									 WCHAR** ppName	// the returned *ppName is allocated with CoTaskMemAlloc
 									) PURE;
 
@@ -53,7 +53,7 @@ IDirectVobSub :
 										) PURE;
 
 		STDMETHOD(put_SelectedLanguage) (THIS_
-										 int iSelected
+										 const int iSelected
 										) PURE;
 
 		STDMETHOD(get_HideSubtitles) (THIS_
@@ -61,7 +61,7 @@ IDirectVobSub :
 									 ) PURE;
 
 		STDMETHOD(put_HideSubtitles) (THIS_
-									  bool fHideSubtitles
+									  const bool fHideSubtitles
 									 ) PURE;
 
 		// deprecated
@@ -71,7 +71,7 @@ IDirectVobSub :
 
 		// deprecated
 		STDMETHOD(put_PreBuffering) (THIS_
-									 bool fDoPreBuffering
+									 const bool fDoPreBuffering
 									) PURE;
 
 		STDMETHOD(get_Placement) (THIS_
@@ -81,9 +81,9 @@ IDirectVobSub :
 								 ) PURE;
 
 		STDMETHOD(put_Placement) (THIS_
-								  bool fOverridePlacement,
-								  int xperc,
-								  int yperc
+								  const bool fOverridePlacement,
+								  const int xperc,
+								  const int yperc
 								 ) PURE;
 
 		STDMETHOD(get_VobSubSettings) (THIS_
@@ -93,14 +93,14 @@ IDirectVobSub :
 									  ) PURE;
 
 		STDMETHOD(put_VobSubSettings) (THIS_
-									   bool fBuffer,
-									   bool fOnlyShowForcedSubs,
-									   bool fPolygonize
+									   const bool fBuffer,
+									   const bool fOnlyShowForcedSubs,
+									   const bool fPolygonize
 									  ) PURE;
 
 		STDMETHOD(get_TextSettings) (THIS_
 									 void* lf,
-									 int lflen, // depending on lflen, lf must point to LOGFONTA or LOGFONTW
+									 const int lflen, // depending on lflen, lf must point to LOGFONTA or LOGFONTW
 									 COLORREF* color,
 									 bool* fShadow,
 									 bool* fOutline,
@@ -109,11 +109,11 @@ IDirectVobSub :
 
 		STDMETHOD(put_TextSettings) (THIS_
 									 void* lf,
-									 int lflen,
-									 COLORREF color,
-									 bool fShadow,
-									 bool fOutline,
-									 bool fAdvancedRenderer
+									 const int lflen,
+									 const COLORREF color,
+									 const bool fShadow,
+									 const bool fOutline,
+									 const bool fAdvancedRenderer
 									) PURE;
 
 		STDMETHOD(get_Flip) (THIS_
@@ -122,8 +122,8 @@ IDirectVobSub :
 							) PURE;
 
 		STDMETHOD(put_Flip) (THIS_
-							 bool fPicture,
-							 bool fSubtitles
+							 const bool fPicture,
+							 const bool fSubtitles
 							) PURE;
 
 		STDMETHOD(get_OSD) (THIS_
@@ -131,7 +131,7 @@ IDirectVobSub :
 						   ) PURE;
 
 		STDMETHOD(put_OSD) (THIS_
-							bool fOSD
+							const bool fOSD
 						   ) PURE;
 
 		STDMETHOD(get_SaveFullPath) (THIS_
@@ -139,7 +139,7 @@ IDirectVobSub :
 									) PURE;
 
 		STDMETHOD(put_SaveFullPath) (THIS_
-									 bool fSaveFullPath
+									 const bool fSaveFullPath
 									) PURE;
 
 		STDMETHOD(get_SubtitleTiming) (THIS_
@@ -149,9 +149,9 @@ IDirectVobSub :
 									  ) PURE;
 
 		STDMETHOD(put_SubtitleTiming) (THIS_
-									   int delay,
-									   int speedmul,
-									   int speeddiv
+									   const int delay,
+									   const int speedmul,
+									   const int speeddiv
 									  ) PURE;
 
 		STDMETHOD(get_MediaFPS) (THIS_
@@ -160,8 +160,8 @@ IDirectVobSub :
 								) PURE;
 
 		STDMETHOD(put_MediaFPS) (THIS_
-								 bool fEnabled,
-								 double fps
+								 const bool fEnabled,
+								 const double fps
 								) PURE;
 
 		// no longer supported
@@ -171,7 +171,7 @@ IDirectVobSub :
 								   ) PURE;
 
 		STDMETHOD(put_ColorFormat) (THIS_
-									int iPosition
+									const int iPosition
 								   ) PURE;
 
 		//
@@ -192,12 +192,12 @@ IDirectVobSub :
 		//
 
 		STDMETHOD(HasConfigDialog) (THIS_
-									int iSelected
+									const int iSelected
 								   ) PURE;
 
 		STDMETHOD(ShowConfigDialog) (THIS_	// if available, this will popup a child dialog allowing the user to edit the style options
-									 int iSelected,
-									 HWND hWndParent
+									 const int iSelected,
+									 const HWND hWndParent
 									) PURE;
 
 		//
@@ -207,7 +207,7 @@ IDirectVobSub :
 											) PURE;
 
 		STDMETHOD(LockSubtitleReloader) (THIS_
-										 bool fLock
+										 const bool fLock
 										) PURE;
 
 		STDMETHOD(get_SubtitleReloader) (THIS_
@@ -215,7 +215,7 @@ IDirectVobSub :
 										) PURE;
 
 		STDMETHOD(put_SubtitleReloader) (THIS_
-										 bool fDisable
+										 const bool fDisable
 										) PURE;
 
 		//
@@ -229,11 +229,11 @@ IDirectVobSub :
 									 ) PURE;
 
 		STDMETHOD(put_ExtendPicture) (THIS_
-									  int horizontal,
-									  int vertical,
-									  int resx2,
-									  int resx2minw,
-									  int resx2minh
+									  const int horizontal,
+									  const int vertical,
+									  const int resx2,
+									  const int resx2minw,
+									  const int resx2minh
 									 ) PURE;
 
 		STDMETHOD(get_LoadSettings) (THIS_
@@ -244,10 +244,10 @@ IDirectVobSub :
 									) PURE;
 
 		STDMETHOD(put_LoadSettings) (THIS_
-									 int level,
-									 bool fExternalLoad,
-									 bool fWebLoad,
-									 bool fEmbeddedLoad
+									 const int level,
+									 const bool fExternalLoad,
+									 const bool fWebLoad,
+									 const bool fEmbeddedLoad
 									) PURE;
 
 		STDMETHOD(get_SubPictToBuffer) (THIS_
@@ -255,7 +255,7 @@ IDirectVobSub :
 									   ) PURE;
 
 		STDMETHOD(put_SubPictToBuffer) (THIS_
-										unsigned int uSubPictToBuffer
+										const unsigned int uSubPictToBuffer
 									   ) PURE;
 
 		STDMETHOD(get_AnimWhenBuffering) (THIS_
@@ -263,28 +263,28 @@ IDirectVobSub :
 										 ) PURE;
 
 		STDMETHOD(put_AnimWhenBuffering) (THIS_
-										  bool fAnimWhenBuffering
+										  const bool fAnimWhenBuffering
 										 ) PURE;
 		STDMETHOD(get_AllowDropSubPic) (THIS_
 										  bool* fAllowDropSubPic
 										 ) PURE;
 
 		STDMETHOD(put_AllowDropSubPic) (THIS_
-										  bool fAllowDropSubPic
+										  const bool fAllowDropSubPic
 										 ) PURE;
 	};
 
 	interface __declspec(uuid("FE6EC6A0-21CA-4970-9EF0-B296F7F38AF0"))
 ISubClock :
 	public IUnknown {
-		STDMETHOD(SetTime)(REFERENCE_TIME rt) PURE;
+		STDMETHOD(SetTime)(const REFERENCE_TIME rt) PURE;
 		STDMETHOD_(REFERENCE_TIME, GetTime)() PURE;
 	};
 
 	interface __declspec(uuid("0665B760-FBC1-46C3-A35F-E471527C96A4"))
 ISubClock2 :
 	public ISubClock {
-		STDMETHOD(SetAvgTimePerFrame)(REFERENCE_TIME rt) PURE;
+		STDMETHOD(SetAvgTimePerFrame)(const REFERENCE_TIME rt) PURE;
 		STDMETHOD(GetAvgTimePerFrame)(REFERENCE_TIME* prt) PURE; // return S_OK only if *prt was set and is valid
 	};
 
@@ -299,7 +299,7 @@ IDirectVobSub2 :
 									 ) PURE;
 
 		STDMETHOD(put_Forced) (THIS_
-		bool fForced
+		const bool fForced
 							  ) PURE;
 
 		STDMETHOD(get_TextSettings) (THIS_
@@ -321,7 +321,7 @@ IDirectVobSub2 :
 
 	interface __declspec(uuid("EC50DF65-1BCC-4512-BF26-1FB3561574D6")) IDirectVobSub3 : public IUnknown
 	{
-		STDMETHOD(get_LanguageType)(int iLanguage, int* pType /* 0 - Embedded, 1 - External */) PURE;
+		STDMETHOD(get_LanguageType)(const int iLanguage, int* pType /* 0 - Embedded, 1 - External */) PURE;
 	};
 
 #ifdef __cplusplus

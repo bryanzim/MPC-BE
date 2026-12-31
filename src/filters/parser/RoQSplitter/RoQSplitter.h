@@ -21,6 +21,8 @@
 
 #pragma once
 
+#include <array>
+
 #include "../BaseSplitter/BaseSplitter.h"
 
 #define RoQSplitterName			L"MPC RoQ Splitter"
@@ -38,72 +40,74 @@ CRoQSplitterFilter : public CBaseSplitterFilter
 	std::list<index>::const_iterator m_indexpos;
 
 protected:
-	HRESULT CreateOutputs(IAsyncReader* pAsyncReader);
+	[[nodiscard]] HRESULT CreateOutputs(IAsyncReader* const pAsyncReader);
 
-	bool DemuxInit();
-	void DemuxSeek(REFERENCE_TIME rt);
-	bool DemuxLoop();
+	[[nodiscard]] bool DemuxInit();
+	void DemuxSeek(const REFERENCE_TIME rt);
+	[[nodiscard]] bool DemuxLoop();
 
 public:
-	CRoQSplitterFilter(LPUNKNOWN pUnk, HRESULT* phr);
+	CRoQSplitterFilter(const LPUNKNOWN pUnk, HRESULT* const phr);
 
-	STDMETHODIMP_(HRESULT) QueryFilterInfo(FILTER_INFO* pInfo);
+	STDMETHODIMP_(HRESULT) QueryFilterInfo(FILTER_INFO* const pInfo);
 };
 
 class __declspec(uuid("02B8E5C2-4E1F-45D3-9A8E-B8F1EDE6DE09"))
 CRoQSourceFilter : public CRoQSplitterFilter
 {
 public:
-	CRoQSourceFilter(LPUNKNOWN pUnk, HRESULT* phr);
+	CRoQSourceFilter(const LPUNKNOWN pUnk, HRESULT* const phr);
 
-	STDMETHODIMP_(HRESULT) QueryFilterInfo(FILTER_INFO* pInfo);
+	STDMETHODIMP_(HRESULT) QueryFilterInfo(FILTER_INFO* const pInfo);
 };
 
 class __declspec(uuid("FBEFC5EC-ABA0-4E6C-ACA3-D05FDFEFB853"))
 CRoQVideoDecoder : public CTransformFilter
 {
-	REFERENCE_TIME m_rtStart = 0;
+	REFERENCE_TIME m_rtStart{ 0 };
 
-	BYTE* m_y[2] = {};
-	BYTE* m_u[2] = {};
-	BYTE* m_v[2] = {};
-	int m_pitch = 0;
+	std::array<BYTE*, 2U> m_y{};
+	std::array<BYTE*, 2U> m_u{};
+	std::array<BYTE*, 2U> m_v{};
+	int m_pitch{ 0 };
 
 	#pragma pack(push, 1)
-	struct roq_cell {BYTE y0, y1, y2, y3, u, v;} m_cells[256];
-	struct roq_qcell {roq_cell* idx[4];} m_qcells[256];
+	struct roq_cell { BYTE y0, y1, y2, y3, u, v; };
+	std::array<roq_cell, 256U> m_cells{};
+	struct roq_qcell { std::array<roq_cell*, 4U> idx{}; };
+	std::array<roq_qcell, 256U> m_qcells{};
 	#pragma pack(pop)
-	void apply_vector_2x2(int x, int y, roq_cell* cell);
-	void apply_vector_4x4(int x, int y, roq_cell* cell);
-	void apply_motion_4x4(int x, int y, unsigned char mv, char mean_x, char mean_y);
-	void apply_motion_8x8(int x, int y, unsigned char mv, char mean_x, char mean_y);
+	void apply_vector_2x2(const int x, const int y, roq_cell* const cell);
+	void apply_vector_4x4(const int x, const int y, roq_cell* const cell);
+	void apply_motion_4x4(const int x, const int y, const unsigned char mv, const char mean_x, const char mean_y);
+	void apply_motion_8x8(const int x, const int y, const unsigned char mv, const char mean_x, const char mean_y);
 
 public:
-	CRoQVideoDecoder(LPUNKNOWN lpunk, HRESULT* phr);
+	CRoQVideoDecoder(const LPUNKNOWN lpunk, HRESULT* const phr);
 	virtual ~CRoQVideoDecoder();
 
-	HRESULT NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate);
+	[[nodiscard]] HRESULT NewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate);
 
-	HRESULT Transform(IMediaSample* pIn, IMediaSample* pOut);
-	HRESULT CheckInputType(const CMediaType* mtIn);
-	HRESULT CheckTransform(const CMediaType* mtIn, const CMediaType* mtOut);
-	HRESULT DecideBufferSize(IMemAllocator* pAllocator, ALLOCATOR_PROPERTIES* pProperties);
-	HRESULT GetMediaType(int iPosition, CMediaType* pMediaType);
+	[[nodiscard]] HRESULT Transform(IMediaSample* const pIn, IMediaSample* const pOut);
+	[[nodiscard]] HRESULT CheckInputType(const CMediaType* const mtIn);
+	[[nodiscard]] HRESULT CheckTransform(const CMediaType* const mtIn, const CMediaType* const mtOut);
+	[[nodiscard]] HRESULT DecideBufferSize(IMemAllocator* const pAllocator, ALLOCATOR_PROPERTIES* const pProperties);
+	[[nodiscard]] HRESULT GetMediaType(const int iPosition, CMediaType* const pMediaType);
 
-	HRESULT StartStreaming();
-	HRESULT StopStreaming();
+	[[nodiscard]] HRESULT StartStreaming();
+	[[nodiscard]] HRESULT StopStreaming();
 };
 
 class __declspec(uuid("226FAF85-E358-4502-8C98-F4224BE76953"))
 CRoQAudioDecoder : public CTransformFilter
 {
 public:
-	CRoQAudioDecoder(LPUNKNOWN lpunk, HRESULT* phr);
+	CRoQAudioDecoder(const LPUNKNOWN lpunk, HRESULT* const phr);
 	virtual ~CRoQAudioDecoder();
 
-	HRESULT Transform(IMediaSample* pIn, IMediaSample* pOut);
-	HRESULT CheckInputType(const CMediaType* mtIn);
-	HRESULT CheckTransform(const CMediaType* mtIn, const CMediaType* mtOut);
-	HRESULT DecideBufferSize(IMemAllocator* pAllocator, ALLOCATOR_PROPERTIES* pProperties);
-	HRESULT GetMediaType(int iPosition, CMediaType* pMediaType);
+	[[nodiscard]] HRESULT Transform(IMediaSample* const pIn, IMediaSample* const pOut);
+	[[nodiscard]] HRESULT CheckInputType(const CMediaType* const mtIn);
+	[[nodiscard]] HRESULT CheckTransform(const CMediaType* const mtIn, const CMediaType* const mtOut);
+	[[nodiscard]] HRESULT DecideBufferSize(IMemAllocator* const pAllocator, ALLOCATOR_PROPERTIES* const pProperties);
+	[[nodiscard]] HRESULT GetMediaType(const int iPosition, CMediaType* const pMediaType);
 };

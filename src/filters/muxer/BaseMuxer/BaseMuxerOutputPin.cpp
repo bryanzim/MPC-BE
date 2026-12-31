@@ -20,6 +20,11 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cstddef>
+
 #include "BaseMuxerOutputPin.h"
 
 #include <aviriff.h>
@@ -32,15 +37,14 @@
 // CBaseMuxerOutputPin
 //
 
-CBaseMuxerOutputPin::CBaseMuxerOutputPin(LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr)
-	: CBaseOutputPin(L"CBaseMuxerOutputPin", pFilter, pLock, phr, pName)
+CBaseMuxerOutputPin::CBaseMuxerOutputPin(const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr)
+	: CBaseOutputPin{L"CBaseMuxerOutputPin", pFilter, pLock, phr, pName}
 {
 }
 
-IBitStream* CBaseMuxerOutputPin::GetBitStream()
-{
+[[nodiscard]] IBitStream* CBaseMuxerOutputPin::GetBitStream() {
 	if (!m_pBitStream) {
-		if (CComQIPtr<IStream> pStream = GetConnected()) {
+		if (CComQIPtr<IStream> pStream{ GetConnected() }) {
 			m_pBitStream = DNew CBitStream(pStream, true);
 		}
 	}
@@ -48,19 +52,17 @@ IBitStream* CBaseMuxerOutputPin::GetBitStream()
 	return m_pBitStream;
 }
 
-HRESULT CBaseMuxerOutputPin::BreakConnect()
-{
+[[nodiscard]] HRESULT CBaseMuxerOutputPin::BreakConnect() {
 	m_pBitStream.Release();
 
 	return __super::BreakConnect();
 }
 
-HRESULT CBaseMuxerOutputPin::DecideBufferSize(IMemAllocator* pAlloc, ALLOCATOR_PROPERTIES* pProperties)
-{
+[[nodiscard]] HRESULT CBaseMuxerOutputPin::DecideBufferSize(IMemAllocator* const pAlloc, ALLOCATOR_PROPERTIES* const pProperties){
 	ASSERT(pAlloc);
 	ASSERT(pProperties);
 
-	HRESULT hr = NOERROR;
+	HRESULT hr{ static_cast<HRESULT>(NOERROR) };
 
 	pProperties->cBuffers = 1;
 	pProperties->cbBuffer = 1;
@@ -78,15 +80,13 @@ HRESULT CBaseMuxerOutputPin::DecideBufferSize(IMemAllocator* pAlloc, ALLOCATOR_P
 	return NOERROR;
 }
 
-HRESULT CBaseMuxerOutputPin::CheckMediaType(const CMediaType* pmt)
-{
-	return pmt->majortype == MEDIATYPE_Stream && pmt->subtype == MEDIASUBTYPE_NULL
+[[nodiscard]] HRESULT CBaseMuxerOutputPin::CheckMediaType(const CMediaType* const pmt) {
+	return (pmt->majortype == MEDIATYPE_Stream) && (pmt->subtype == MEDIASUBTYPE_NULL)
 		   ? S_OK
 		   : E_INVALIDARG;
 }
 
-HRESULT CBaseMuxerOutputPin::GetMediaType(int iPosition, CMediaType* pmt)
-{
+[[nodiscard]] HRESULT CBaseMuxerOutputPin::GetMediaType(const int iPosition, CMediaType* const pmt) {
 	CAutoLock cAutoLock(m_pLock);
 
 	if (iPosition < 0) {
@@ -105,15 +105,13 @@ HRESULT CBaseMuxerOutputPin::GetMediaType(int iPosition, CMediaType* pmt)
 	return S_OK;
 }
 
-HRESULT CBaseMuxerOutputPin::DeliverEndOfStream()
-{
+[[nodiscard]] HRESULT CBaseMuxerOutputPin::DeliverEndOfStream() {
 	m_pBitStream.Release();
 
 	return __super::DeliverEndOfStream();
 }
 
-STDMETHODIMP CBaseMuxerOutputPin::Notify(IBaseFilter* pSender, Quality q)
-{
+[[nodiscard]] STDMETHODIMP CBaseMuxerOutputPin::Notify([[maybe_unused]] IBaseFilter* const pSender, [[maybe_unused]] const Quality q) {
 	return E_NOTIMPL;
 }
 
@@ -121,13 +119,12 @@ STDMETHODIMP CBaseMuxerOutputPin::Notify(IBaseFilter* pSender, Quality q)
 // CBaseMuxerRawOutputPin
 //
 
-CBaseMuxerRawOutputPin::CBaseMuxerRawOutputPin(LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr)
-	: CBaseMuxerOutputPin(pName, pFilter, pLock, phr)
+CBaseMuxerRawOutputPin::CBaseMuxerRawOutputPin(const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr)
+	: CBaseMuxerOutputPin{pName, pFilter, pLock, phr}
 {
 }
 
-STDMETHODIMP CBaseMuxerRawOutputPin::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CBaseMuxerRawOutputPin::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	CheckPointer(ppv, E_POINTER);
 
 	return
@@ -135,35 +132,34 @@ STDMETHODIMP CBaseMuxerRawOutputPin::NonDelegatingQueryInterface(REFIID riid, vo
 		__super::NonDelegatingQueryInterface(riid, ppv);
 }
 
-void CBaseMuxerRawOutputPin::MuxHeader(const CMediaType& mt)
-{
-	CComQIPtr<IBitStream> pBitStream = GetBitStream();
+void CBaseMuxerRawOutputPin::MuxHeader(const CMediaType& mt) {
+	const CComQIPtr<IBitStream> pBitStream{ GetBitStream() };
 	if (!pBitStream) {
 		return;
 	}
 
-	const BYTE utf8bom[3] = {0xef, 0xbb, 0xbf};
+	const std::array<BYTE, 3U> utf8bom{0xef, 0xbb, 0xbf};
 
-	if ((mt.subtype == FOURCCMap('1CVA') || mt.subtype == FOURCCMap('1cva')) && mt.formattype == FORMAT_MPEG2_VIDEO) {
-		MPEG2VIDEOINFO* m2vi = (MPEG2VIDEOINFO*)mt.Format();
+	if (((mt.subtype == FOURCCMap('1CVA')) || (mt.subtype == FOURCCMap('1cva'))) && (mt.formattype == FORMAT_MPEG2_VIDEO)) {
+		MPEG2VIDEOINFO* const m2vi{ reinterpret_cast<MPEG2VIDEOINFO*>(const_cast<void*>(static_cast<const void*>(mt.Format()))) };
 
-		for (DWORD i = 0; i < m2vi->cbSequenceHeader - 2; i += 2) {
+		for (DWORD i{ 0U }; i < m2vi->cbSequenceHeader - 2; i += 2) {
 			pBitStream->BitWrite(0x00000001, 32);
-			WORD size = (((BYTE*)m2vi->dwSequenceHeader)[i + 0] << 8) | ((BYTE*)m2vi->dwSequenceHeader)[i + 1];
-			pBitStream->ByteWrite(&((BYTE*)m2vi->dwSequenceHeader)[i + 2], size);
+			const WORD size{ static_cast<WORD>(((reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(m2vi->dwSequenceHeader))))[i + 0] << 8) | (reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(m2vi->dwSequenceHeader))))[i + 1]) };
+			pBitStream->ByteWrite(&(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(m2vi->dwSequenceHeader))))[i + 2], size);
 			i += size;
 		}
 	} else if (mt.subtype == MEDIASUBTYPE_UTF8) {
-		pBitStream->ByteWrite(utf8bom, sizeof(utf8bom));
-	} else if (mt.subtype == MEDIASUBTYPE_SSA || mt.subtype == MEDIASUBTYPE_ASS || mt.subtype == MEDIASUBTYPE_ASS2) {
-		SUBTITLEINFO* si = (SUBTITLEINFO*)mt.Format();
-		BYTE* p = (BYTE*)si + si->dwOffset;
+		pBitStream->ByteWrite(utf8bom.data(), (sizeof(utf8bom[0]) * utf8bom.size()));
+	} else if ((mt.subtype == MEDIASUBTYPE_SSA) || (mt.subtype == MEDIASUBTYPE_ASS) || (mt.subtype == MEDIASUBTYPE_ASS2)) {
+		SUBTITLEINFO* const si{ reinterpret_cast<SUBTITLEINFO*>(const_cast<void*>(static_cast<const void*>(mt.Format()))) };
+		BYTE* const p{ reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(si))) + si->dwOffset };
 
-		if (memcmp(utf8bom, p, 3) != 0) {
-			pBitStream->ByteWrite(utf8bom, sizeof(utf8bom));
+		if (std::memcmp(utf8bom.data(), p, 3) != 0) {
+			pBitStream->ByteWrite(utf8bom.data(), (sizeof(utf8bom[0]) * utf8bom.size()));
 		}
 
-		CStringA str((char*)p, mt.FormatLength() - (ULONG)(p - mt.Format()));
+		const CStringA str(reinterpret_cast<char*>(const_cast<void*>(static_cast<const void*>(p))), mt.FormatLength() - static_cast<ULONG>((p - mt.Format())));
 		pBitStream->StrWrite(str + '\n', true);
 
 		if (str.Find("[Events]") < 0) {
@@ -171,12 +167,12 @@ void CBaseMuxerRawOutputPin::MuxHeader(const CMediaType& mt)
 		}
 	} else if (mt.subtype == MEDIASUBTYPE_VOBSUB) {
 		m_idx.clear();
-	} else if (mt.majortype == MEDIATYPE_Audio
-			   && (mt.subtype == MEDIASUBTYPE_PCM
-				   || mt.subtype == MEDIASUBTYPE_DVD_LPCM_AUDIO
-				   || mt.subtype == FOURCCMap(WAVE_FORMAT_EXTENSIBLE)
-				   || mt.subtype == FOURCCMap(WAVE_FORMAT_IEEE_FLOAT))
-			   && mt.formattype == FORMAT_WaveFormatEx) {
+	} else if ((mt.majortype == MEDIATYPE_Audio)
+			   && ((mt.subtype == MEDIASUBTYPE_PCM)
+				   || (mt.subtype == MEDIASUBTYPE_DVD_LPCM_AUDIO)
+				   || (mt.subtype == FOURCCMap(WAVE_FORMAT_EXTENSIBLE))
+				   || (mt.subtype == FOURCCMap(WAVE_FORMAT_IEEE_FLOAT)))
+			   && (mt.formattype == FORMAT_WaveFormatEx)) {
 		pBitStream->BitWrite('RIFF', 32);
 		pBitStream->BitWrite(0, 32); // file length - 8, set later
 		pBitStream->BitWrite('WAVE', 32);
@@ -190,22 +186,21 @@ void CBaseMuxerRawOutputPin::MuxHeader(const CMediaType& mt)
 	}
 }
 
-void CBaseMuxerRawOutputPin::MuxPacket(const CMediaType& mt, const MuxerPacket* pPacket)
-{
-	CComQIPtr<IBitStream> pBitStream = GetBitStream();
+void CBaseMuxerRawOutputPin::MuxPacket(const CMediaType& mt, const MuxerPacket* const pPacket) {
+	const CComQIPtr<IBitStream> pBitStream{ GetBitStream() };
 	if (!pBitStream) {
 		return;
 	}
 
-	const BYTE* pData = (BYTE*)pPacket->data.get();
-	const int DataSize = (int)pPacket->size;
+	const BYTE* pData{ reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(pPacket->data.get()))) };
+	const int DataSize{ static_cast<int>(pPacket->size) };
 
-	if (mt.subtype == MEDIASUBTYPE_RAW_AAC1 && mt.formattype == FORMAT_WaveFormatEx) {
-		WAVEFORMATEX* wfe = (WAVEFORMATEX*)mt.Format();
+	if ((mt.subtype == MEDIASUBTYPE_RAW_AAC1) && (mt.formattype == FORMAT_WaveFormatEx)) {
+		WAVEFORMATEX* const wfe{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.Format()))) };
 
-		int profile = 0;
+		int profile{ 0 };
 
-		int srate_idx = 11;
+		int srate_idx{ 11 };
 		if (92017 <= wfe->nSamplesPerSec) {
 			srate_idx = 0;
 		} else if (75132 <= wfe->nSamplesPerSec) {
@@ -230,31 +225,31 @@ void CBaseMuxerRawOutputPin::MuxPacket(const CMediaType& mt, const MuxerPacket* 
 			srate_idx = 10;
 		}
 
-		int channels = wfe->nChannels;
+		int channels{ static_cast<int>(wfe->nChannels) };
 
 		if (wfe->cbSize >= 2) {
-			BYTE* p = (BYTE*)(wfe + 1);
+			BYTE* const p{ reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>((wfe + 1)))) };
 			profile = (p[0] >> 3) - 1;
 			srate_idx = ((p[0] & 7) << 1) | ((p[1] & 0x80) >> 7);
 			channels = (p[1] >> 3) & 15;
 		}
 
-		int len = (DataSize + 7) & 0x1fff;
+		const int len{ static_cast<int>((DataSize + 7) & 0x1fff) };
 
-		BYTE hdr[7] = {0xff, 0xf9};
-		hdr[2] = BYTE((profile << 6) | (srate_idx << 2) | ((channels & 4) >> 2));
-		hdr[3] = BYTE(((channels & 3) << 6) | (len >> 11));
+		std::array<BYTE, 7U> hdr{0xff, 0xf9};
+		hdr[2] = static_cast<BYTE>((profile << 6) | (srate_idx << 2) | ((channels & 4) >> 2));
+		hdr[3] = static_cast<BYTE>(((channels & 3) << 6) | (len >> 11));
 		hdr[4] = (len >> 3) & 0xff;
 		hdr[5] = ((len & 7) << 5) | 0x1f;
 		hdr[6] = 0xfc;
 
-		pBitStream->ByteWrite(hdr, sizeof(hdr));
-	} else if ((mt.subtype == FOURCCMap('1CVA') || mt.subtype == FOURCCMap('1cva')) && mt.formattype == FORMAT_MPEG2_VIDEO) {
-		const BYTE* p = pData;
-		int i = DataSize;
+		pBitStream->ByteWrite(hdr.data(), (sizeof(hdr[0]) * hdr.size()));
+	} else if (((mt.subtype == FOURCCMap('1CVA')) || (mt.subtype == FOURCCMap('1cva'))) && (mt.formattype == FORMAT_MPEG2_VIDEO)) {
+		const BYTE* p{ pData };
+		int i{ static_cast<int>(DataSize) };
 
 		while (i >= 4) {
-			DWORD len = (p[0] << 24) | (p[1] << 16) | (p[2] << 8) | p[3];
+			const DWORD len{ static_cast<DWORD>((p[0] << 24) | (p[1] << 16) | (p[2] << 8) | p[3]) };
 
 			i -= len + 4;
 			p += len + 4;
@@ -265,14 +260,14 @@ void CBaseMuxerRawOutputPin::MuxPacket(const CMediaType& mt, const MuxerPacket* 
 			i = DataSize;
 
 			while (i >= 4) {
-				DWORD len = (p[0] << 24) | (p[1] << 16) | (p[2] << 8) | p[3];
+				DWORD len{ static_cast<DWORD>((p[0] << 24) | (p[1] << 16) | (p[2] << 8) | p[3]) };
 
 				pBitStream->BitWrite(0x00000001, 32);
 
 				p += 4;
 				i -= 4;
 
-				if (len > (DWORD)i || len == 1) {
+				if ((len > static_cast<DWORD>(i)) || (len == 1)) {
 					len = i;
 					ASSERT(0);
 				}
@@ -285,15 +280,15 @@ void CBaseMuxerRawOutputPin::MuxPacket(const CMediaType& mt, const MuxerPacket* 
 
 			return;
 		}
-	} else if (mt.subtype == MEDIASUBTYPE_UTF8 || mt.majortype == MEDIATYPE_Text) {
-		CStringA str((char*)pData, DataSize);
+	} else if ((mt.subtype == MEDIASUBTYPE_UTF8) || (mt.majortype == MEDIATYPE_Text)) {
+		CStringA str{reinterpret_cast<char*>(const_cast<void*>(static_cast<const void*>(pData))), DataSize};
 		str.Trim();
 		if (str.IsEmpty()) {
 			return;
 		}
 
-		TimeCode_t start = ReftimeToTimecode(pPacket->rtStart);
-		TimeCode_t stop  = ReftimeToTimecode(pPacket->rtStop);
+		const TimeCode_t start{ ReftimeToTimecode(pPacket->rtStart) };
+		const TimeCode_t stop{ ReftimeToTimecode(pPacket->rtStop) };
 
 		str.Format("%d\n%02d:%02d:%02d,%03d --> %02d:%02d:%02d,%03d\n%s\n\n",
 				   pPacket->index + 1,
@@ -304,14 +299,14 @@ void CBaseMuxerRawOutputPin::MuxPacket(const CMediaType& mt, const MuxerPacket* 
 		pBitStream->StrWrite(str, true);
 
 		return;
-	} else if (mt.subtype == MEDIASUBTYPE_SSA || mt.subtype == MEDIASUBTYPE_ASS || mt.subtype == MEDIASUBTYPE_ASS2) {
-		CStringA str((char*)pData, DataSize);
+	} else if ((mt.subtype == MEDIASUBTYPE_SSA) || (mt.subtype == MEDIASUBTYPE_ASS) || (mt.subtype == MEDIASUBTYPE_ASS2)) {
+		CStringA str{reinterpret_cast<char*>(const_cast<void*>(static_cast<const void*>(pData))), DataSize};
 		str.Trim();
 		if (str.IsEmpty()) {
 			return;
 		}
 
-		size_t fields = mt.subtype == MEDIASUBTYPE_ASS2 ? 10 : 9;
+		const std::size_t fields{ static_cast<std::size_t>(mt.subtype == MEDIASUBTYPE_ASS2 ? 10 : 9) };
 
 		std::list<CStringA> sl;
 		Explode(str, sl, ',', fields);
@@ -319,27 +314,27 @@ void CBaseMuxerRawOutputPin::MuxPacket(const CMediaType& mt, const MuxerPacket* 
 			return;
 		}
 
-		auto it = sl.begin();
+		auto it{ sl.begin() };
 
-		CStringA readorder = *it++; // TODO
-		CStringA layer = *it++;
-		CStringA style = *it++;
-		CStringA actor = *it++;
-		CStringA left  = *it++;
-		CStringA right = *it++;
-		CStringA top   = *it++;
+		const CStringA readorder{ *it++ }; // TODO
+		CStringA layer{ *it++ };
+		const CStringA style{ *it++ };
+		const CStringA actor{ *it++ };
+		const CStringA left{ *it++ };
+		const CStringA right{ *it++ };
+		CStringA top{ *it++ };
 		if (fields == 10) {
 			top += ',' + *it++;    // bottom
 		}
-		CStringA effect = *it++;
+		const CStringA effect{ *it++ };
 		str = *it++;
 
 		if (mt.subtype == MEDIASUBTYPE_SSA) {
 			layer = "Marked=0";
 		}
 
-		TimeCode_t start = ReftimeToTimecode(pPacket->rtStart);
-		TimeCode_t stop = ReftimeToTimecode(pPacket->rtStop);
+		const TimeCode_t start{ ReftimeToTimecode(pPacket->rtStart) };
+		const TimeCode_t stop{ ReftimeToTimecode(pPacket->rtStop) };
 
 		str.Format("Dialogue: %s,%d:%02d:%02d.%02d,%d:%02d:%02d.%02d,%s,%s,%s,%s,%s,%s,%s\n",
 				   layer,
@@ -352,7 +347,7 @@ void CBaseMuxerRawOutputPin::MuxPacket(const CMediaType& mt, const MuxerPacket* 
 
 		return;
 	} else if (mt.subtype == MEDIASUBTYPE_VOBSUB) {
-		bool fTimeValid = pPacket->IsTimeValid();
+		bool fTimeValid{ static_cast<bool>(pPacket->IsTimeValid()) };
 
 		if (fTimeValid) {
 			idx_t i;
@@ -361,12 +356,12 @@ void CBaseMuxerRawOutputPin::MuxPacket(const CMediaType& mt, const MuxerPacket* 
 			m_idx.emplace_back(i);
 		}
 
-		int DataSizeLeft = DataSize;
+		int DataSizeLeft{ static_cast<int>(DataSize) };
 
 		while (DataSizeLeft > 0) {
-			int BytesAvail = 0x7ec - (fTimeValid ? 9 : 4);
-			int Size = std::min(BytesAvail, DataSizeLeft);
-			int Padding = 0x800 - Size - 20 - (fTimeValid ? 9 : 4);
+			const int BytesAvail{ static_cast<int>(0x7ec - (fTimeValid ? 9 : 4)) };
+			const int Size{ static_cast<int>(std::min(BytesAvail, DataSizeLeft)) };
+			int Padding{ static_cast<int>(0x800 - Size - 20 - (fTimeValid ? 9 : 4)) };
 
 			pBitStream->BitWrite(0x000001ba, 32);
 			pBitStream->BitWrite(0x440004000401ui64, 48);
@@ -403,13 +398,13 @@ void CBaseMuxerRawOutputPin::MuxPacket(const CMediaType& mt, const MuxerPacket* 
 
 		return;
 	} else if (mt.subtype == MEDIASUBTYPE_DVD_LPCM_AUDIO) {
-		WAVEFORMATEX* wfe = (WAVEFORMATEX*)mt.Format();
+		WAVEFORMATEX* const wfe{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(mt.Format()))) };
 
 		// This code is probably totally broken for anything but 16 bits
-		for (int i = 0, bps = wfe->wBitsPerSample / 8; i < DataSize; i += bps)
-			for (int j = bps - 1; j >= 0; j--) {
+		for (int i{ 0 }, bps{ wfe->wBitsPerSample / 8 }; i < DataSize; i += bps)
+			{ for (int j{ static_cast<int>(bps - 1) }; j >= 0; --j) {
 				pBitStream->BitWrite(pData[i + j], 8);
-			}
+			} }
 
 		return;
 	}
@@ -418,23 +413,22 @@ void CBaseMuxerRawOutputPin::MuxPacket(const CMediaType& mt, const MuxerPacket* 
 	pBitStream->ByteWrite(pData, DataSize);
 }
 
-void CBaseMuxerRawOutputPin::MuxFooter(const CMediaType& mt)
-{
-	CComQIPtr<IBitStream> pBitStream = GetBitStream();
+void CBaseMuxerRawOutputPin::MuxFooter(const CMediaType& mt) {
+	const CComQIPtr<IBitStream> pBitStream{ GetBitStream() };
 	if (!pBitStream) {
 		return;
 	}
 
-	if (mt.majortype == MEDIATYPE_Audio
-			&& (mt.subtype == MEDIASUBTYPE_PCM
-				|| mt.subtype == MEDIASUBTYPE_DVD_LPCM_AUDIO
-				|| mt.subtype == FOURCCMap(WAVE_FORMAT_EXTENSIBLE)
-				|| mt.subtype == FOURCCMap(WAVE_FORMAT_IEEE_FLOAT))
-			&& mt.formattype == FORMAT_WaveFormatEx) {
+	if ((mt.majortype == MEDIATYPE_Audio)
+			&& ((mt.subtype == MEDIASUBTYPE_PCM)
+				|| (mt.subtype == MEDIASUBTYPE_DVD_LPCM_AUDIO)
+				|| (mt.subtype == FOURCCMap(WAVE_FORMAT_EXTENSIBLE))
+				|| (mt.subtype == FOURCCMap(WAVE_FORMAT_IEEE_FLOAT)))
+			&& (mt.formattype == FORMAT_WaveFormatEx)) {
 		pBitStream->BitFlush();
 
 		ASSERT(pBitStream->GetPos() <= 0xffffffff);
-		UINT32 size = (UINT32)pBitStream->GetPos();
+		UINT32 size{ static_cast<UINT32>(pBitStream->GetPos()) };
 
 		size -= 8;
 		pBitStream->Seek(4);
@@ -444,39 +438,39 @@ void CBaseMuxerRawOutputPin::MuxFooter(const CMediaType& mt)
 		pBitStream->Seek(sizeof(RIFFLIST) + sizeof(RIFFCHUNK) + mt.FormatLength() + 4);
 		pBitStream->ByteWrite(&size, 4);
 	} else if (mt.subtype == MEDIASUBTYPE_VOBSUB) {
-		if (CComQIPtr<IFileSinkFilter> pFSF = GetFilterFromPin(GetConnected())) {
-			WCHAR* fn = nullptr;
+		if (CComQIPtr<IFileSinkFilter> pFSF{ GetFilterFromPin(GetConnected()) }) {
+			WCHAR* fn{ nullptr };
 			if (SUCCEEDED(pFSF->GetCurFile(&fn, nullptr))) {
-				const CStringW path = GetRenameFileExt(fn, L".idx");
-				CoTaskMemFree(fn);
+				const CStringW path{ GetRenameFileExt(fn, L".idx") };
+				::CoTaskMemFree(fn);
 
 				FILE* f;
-				if (!_wfopen_s(&f, path, L"w")) {
-					SUBTITLEINFO* si = (SUBTITLEINFO*)mt.Format();
+				if (!::_wfopen_s(&f, path, L"w")) {
+					SUBTITLEINFO* const si{ reinterpret_cast<SUBTITLEINFO*>(const_cast<void*>(static_cast<const void*>(mt.Format()))) };
 
 					fwprintf_s(f, L"%s\n", L"# VobSub index file, v7 (do not modify this line!)");
 
-					fwrite(mt.Format() + si->dwOffset, mt.FormatLength() - si->dwOffset, 1, f);
+					std::fwrite(mt.Format() + si->dwOffset, mt.FormatLength() - si->dwOffset, 1, f);
 
-					CStringA iso6391(ISO6392To6391(si->IsoLang));
+					CStringA iso6391{ISO6392To6391(si->IsoLang)};
 					if (iso6391.IsEmpty()) {
 						iso6391 = "--";
 					}
 					fwprintf_s(f, L"\nlangidx: 0\n\nid: %hs, index: 0\n", iso6391.GetString());
 
-					CStringW alt = si->TrackName;
+					const CStringW alt{ si->TrackName };
 					if (alt.GetLength()) {
 						fwprintf_s(f, L"alt: %s\n", alt.GetString());
 					}
 
 					for (const auto& item : m_idx) {
-						TimeCode_t start = ReftimeToTimecode(item.rt);
+						const TimeCode_t start{ ReftimeToTimecode(item.rt) };
 						fwprintf_s(f, L"timestamp: %02d:%02d:%02d:%03d, filepos: %09I64x\n",
 									start.Hours, start.Minutes, start.Seconds, start.Milliseconds,
 									item.fp);
 					}
 
-					fclose(f);
+					std::fclose(f);
 				}
 			}
 		}

@@ -23,12 +23,12 @@
 #include "PPageOSD.h"
 #include "controls/DarkTheme.h"
 
-static int CALLBACK EnumFontProc(ENUMLOGFONT FAR* lf, NEWTEXTMETRIC FAR* tm, DWORD FontType, LPARAM dwData)
+static int CALLBACK EnumFontProc(ENUMLOGFONT FAR* const lf, [[maybe_unused]] NEWTEXTMETRIC FAR* const tm, const DWORD FontType, const LPARAM dwData)
 {
-	std::vector<CString>* fontnames = (std::vector<CString>*)dwData;
+	std::vector<CString>* const fontnames{ reinterpret_cast<std::vector<CString>*>(dwData) };
 
 	if (FontType == TRUETYPE_FONTTYPE) {
-		if (fontnames->empty() || fontnames->back().Compare(lf->elfLogFont.lfFaceName) != 0) {
+		if ((fontnames->empty()) || (fontnames->back().Compare(lf->elfLogFont.lfFaceName) != 0)) {
 			fontnames->emplace_back(lf->elfLogFont.lfFaceName);
 		}
 	}
@@ -40,12 +40,11 @@ static int CALLBACK EnumFontProc(ENUMLOGFONT FAR* lf, NEWTEXTMETRIC FAR* tm, DWO
 
 IMPLEMENT_DYNAMIC(CPPageOSD, CPPageBase)
 CPPageOSD::CPPageOSD()
-	: CPPageBase(CPPageOSD::IDD, CPPageOSD::IDD)
+	: CPPageBase{CPPageOSD::IDD, CPPageOSD::IDD}
 {
 }
 
-void CPPageOSD::DoDataExchange(CDataExchange* pDX)
-{
+void CPPageOSD::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 
 	DDX_Check(pDX, IDC_SHOW_OSD, m_bShowOSD);
@@ -85,11 +84,10 @@ END_MESSAGE_MAP()
 
 // CPPageOSD message handlers
 
-BOOL CPPageOSD::OnInitDialog()
-{
+[[nodiscard]] BOOL CPPageOSD::OnInitDialog() {
 	__super::OnInitDialog();
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	m_bShowOSD      = s.ShowOSD.Enable;
 	m_bOSDFileName  = s.ShowOSD.FileName;
@@ -110,17 +108,17 @@ BOOL CPPageOSD::OnInitDialog()
 	m_colorGrad1  = m_colorGrad1_Old  = s.clrGrad1ABGR;
 	m_colorGrad2  = m_colorGrad2_Old  = s.clrGrad2ABGR;
 
-	HDC dc = CreateDCW(L"DISPLAY", nullptr, nullptr, nullptr);
+	const HDC dc{ CreateDCW(L"DISPLAY", nullptr, nullptr, nullptr) };
 	std::vector<CString> fontnames;
-	EnumFontFamiliesW(dc, nullptr, (FONTENUMPROCW)EnumFontProc, (LPARAM)&fontnames);
-	DeleteDC(dc);
+	EnumFontFamiliesW(dc, nullptr, reinterpret_cast<FONTENUMPROCW>(EnumFontProc), reinterpret_cast<LPARAM>(&fontnames));
+	::DeleteDC(dc);
 
 	for (const auto& fontname : fontnames) {
 		m_cbFontName.AddString(fontname);
 	}
 
 	CorrectComboListWidth(m_cbFontName);
-	int iSel = m_cbFontName.FindStringExact(0, m_FontName);
+	int iSel{ static_cast<int>(m_cbFontName.FindStringExact(0, m_FontName)) };
 	if (iSel == CB_ERR) {
 		iSel = 0;
 	}
@@ -135,14 +133,13 @@ BOOL CPPageOSD::OnInitDialog()
 	return TRUE;
 }
 
-BOOL CPPageOSD::OnApply()
-{
+[[nodiscard]] BOOL CPPageOSD::OnApply() {
 	UpdateData();
 
-	CAppSettings& s = AfxGetAppSettings();
-	auto pFrame = AfxGetMainFrame();
+	CAppSettings& s{ AfxGetAppSettings() };
+	const auto pFrame{ AfxGetMainFrame() };
 
-	BOOL bShowOSDChanged = s.ShowOSD.Enable != m_bShowOSD;
+	const BOOL bShowOSDChanged{ static_cast<BOOL>(s.ShowOSD.Enable != m_bShowOSD) };
 
 	s.ShowOSD.Enable   = m_bShowOSD ? 1 : 0;
 	s.ShowOSD.FileName = m_bOSDFileName ? 1 : 0;
@@ -180,9 +177,8 @@ BOOL CPPageOSD::OnApply()
 	return __super::OnApply();
 }
 
-void CPPageOSD::OnCancel()
-{
-	CAppSettings& s = AfxGetAppSettings();
+void CPPageOSD::OnCancel() {
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	s.nOSDBorder      = m_nBorder_Old;
 	s.bOSDFontShadow  = !!m_bFontShadow_Old;
@@ -194,19 +190,17 @@ void CPPageOSD::OnCancel()
 	s.clrGrad2ABGR = m_colorGrad2_Old;
 }
 
-void CPPageOSD::OnUpdateOSD(CCmdUI* pCmdUI)
-{
+void CPPageOSD::OnUpdateOSD(CCmdUI* const pCmdUI) {
 	UpdateData();
 
 	pCmdUI->Enable(!!m_bShowOSD);
 }
 
-void CPPageOSD::OnChangeOSD()
-{
-	auto pFrame = AfxGetMainFrame();
+void CPPageOSD::OnChangeOSD() {
+	const auto pFrame{ AfxGetMainFrame() };
 	if (pFrame->m_OSD) {
 		CString str;
-		int osdFontSize = m_edFontSize;
+		const int osdFontSize{ static_cast<int>(m_edFontSize) };
 		m_cbFontName.GetLBText(m_cbFontName.GetCurSel(), str);
 
 		pFrame->m_OSD.DisplayMessage(OSD_TOPLEFT, ResStr(IDS_OSD_TEST), 2000, false, osdFontSize, str);
@@ -216,37 +210,34 @@ void CPPageOSD::OnChangeOSD()
 	SetModified();
 }
 
-void CPPageOSD::OnCheckShadow()
-{
-	CAppSettings& s = AfxGetAppSettings();
+void CPPageOSD::OnCheckShadow() {
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	UpdateData();
-	BOOL fFontShadow = s.bOSDFontShadow;
+	const BOOL fFontShadow{ static_cast<BOOL>(s.bOSDFontShadow) };
 	s.bOSDFontShadow = !!m_bFontShadow;
 	OnChangeOSD();
 
 	s.bOSDFontShadow = !!fFontShadow;
 }
 
-void CPPageOSD::OnCheckAA()
-{
-	CAppSettings& s = AfxGetAppSettings();
+void CPPageOSD::OnCheckAA() {
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	UpdateData();
-	BOOL fFontAA = s.bOSDFontAA;
+	const BOOL fFontAA{ static_cast<BOOL>(s.bOSDFontAA) };
 	s.bOSDFontAA = !!m_bFontAA;
 	OnChangeOSD();
 
 	s.bOSDFontAA = !!fFontAA;
 }
 
-void CPPageOSD::OnUpdateOSDBorder(CCmdUI* pCmdUI)
-{
-	CAppSettings& s = AfxGetAppSettings();
+void CPPageOSD::OnUpdateOSDBorder([[maybe_unused]] CCmdUI* const pCmdUI) {
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	if (s.nOSDBorder != m_nBorder) {
 		UpdateData();
-		int nOSDBorder = s.nOSDBorder;
+		const int nOSDBorder{ static_cast<int>(s.nOSDBorder) };
 		s.nOSDBorder = m_nBorder;
 		OnChangeOSD();
 
@@ -254,22 +245,20 @@ void CPPageOSD::OnUpdateOSDBorder(CCmdUI* pCmdUI)
 	}
 }
 
-void CPPageOSD::OnUpdateOSDTransparent(CCmdUI* pCmdUI)
-{
+void CPPageOSD::OnUpdateOSDTransparent([[maybe_unused]] CCmdUI* const pCmdUI) {
 	UpdateData();
 }
 
-void CPPageOSD::OnClickClrFont()
-{
+void CPPageOSD::OnClickClrFont() {
 	CColorDialog clrpicker;
 	clrpicker.m_cc.Flags |= CC_FULLOPEN | CC_RGBINIT;
 	clrpicker.m_cc.rgbResult = m_colorFont;
 
 	if (clrpicker.DoModal() == IDOK) {
-		COLORREF clrFontABGR = m_colorFont;
+		const COLORREF clrFontABGR{ static_cast<COLORREF>(m_colorFont) };
 		m_colorFont = clrpicker.GetColor();
 		if (clrFontABGR != clrpicker.GetColor()) {
-			CAppSettings& s = AfxGetAppSettings();
+			CAppSettings& s{ AfxGetAppSettings() };
 			s.clrFontABGR = m_colorFont;
 			OnChangeOSD();
 			UpdateData(FALSE);
@@ -277,17 +266,16 @@ void CPPageOSD::OnClickClrFont()
 	}
 }
 
-void CPPageOSD::OnClickClrGrad1()
-{
+void CPPageOSD::OnClickClrGrad1() {
 	CColorDialog clrpicker;
 	clrpicker.m_cc.Flags |= CC_FULLOPEN | CC_RGBINIT;
 	clrpicker.m_cc.rgbResult = m_colorGrad1;
 
 	if (clrpicker.DoModal() == IDOK) {
-		COLORREF clrGrad1ABGR = m_colorGrad1;
+		const COLORREF clrGrad1ABGR{ static_cast<COLORREF>(m_colorGrad1) };
 		m_colorGrad1 = clrpicker.GetColor();
 		if (clrGrad1ABGR != clrpicker.GetColor()) {
-			CAppSettings& s = AfxGetAppSettings();
+			CAppSettings& s{ AfxGetAppSettings() };
 			s.clrGrad1ABGR = m_colorGrad1;
 			OnChangeOSD();
 			UpdateData(FALSE);
@@ -295,17 +283,16 @@ void CPPageOSD::OnClickClrGrad1()
 	}
 }
 
-void CPPageOSD::OnClickClrGrad2()
-{
+void CPPageOSD::OnClickClrGrad2() {
 	CColorDialog clrpicker;
 	clrpicker.m_cc.Flags |= CC_FULLOPEN | CC_RGBINIT;
 	clrpicker.m_cc.rgbResult = m_colorGrad2;
 
 	if (clrpicker.DoModal() == IDOK) {
-		COLORREF clrGrad2ABGR = m_colorGrad2;
+		const COLORREF clrGrad2ABGR{ static_cast<COLORREF>(m_colorGrad2) };
 		m_colorGrad2 = clrpicker.GetColor();
 		if (clrGrad2ABGR != clrpicker.GetColor()) {
-			CAppSettings& s = AfxGetAppSettings();
+			CAppSettings& s{ AfxGetAppSettings() };
 			s.clrGrad2ABGR = m_colorGrad2;
 			OnChangeOSD();
 			UpdateData(FALSE);
@@ -313,9 +300,8 @@ void CPPageOSD::OnClickClrGrad2()
 	}
 }
 
-void CPPageOSD::OnDeltaposSpin3(NMHDR* pNMHDR, LRESULT* pResult)
-{
-	LPNMUPDOWN pNMUpDown = reinterpret_cast<LPNMUPDOWN>(pNMHDR);
+void CPPageOSD::OnDeltaposSpin3(NMHDR* const pNMHDR, LRESULT* const pResult){
+	const LPNMUPDOWN pNMUpDown{ reinterpret_cast<LPNMUPDOWN>(pNMHDR) };
 
 	if (pNMUpDown != nullptr) {
 		if (pNMUpDown->iDelta != 0) {
@@ -326,30 +312,29 @@ void CPPageOSD::OnDeltaposSpin3(NMHDR* pNMHDR, LRESULT* pResult)
 	*pResult = 0;
 }
 
-void CPPageOSD::OnCustomDrawBtns(NMHDR* pNMHDR, LRESULT* pResult)
-{
-	LPNMCUSTOMDRAW pNMCD = reinterpret_cast<LPNMCUSTOMDRAW>(pNMHDR);
+void CPPageOSD::OnCustomDrawBtns(NMHDR* const pNMHDR, LRESULT* const pResult){
+	LPNMCUSTOMDRAW pNMCD{ reinterpret_cast<LPNMCUSTOMDRAW>(pNMHDR) };
 	*pResult = CDRF_DODEFAULT;
 
 	if (pNMCD->dwDrawStage == CDDS_PREPAINT) {
-		if (pNMCD->dwItemSpec == IDC_BUTTON_CLRFONT || pNMCD->dwItemSpec == IDC_BUTTON_CLRGRAD1 || pNMCD->dwItemSpec == IDC_BUTTON_CLRGRAD2) {
+		if ((pNMCD->dwItemSpec == IDC_BUTTON_CLRFONT) || (pNMCD->dwItemSpec == IDC_BUTTON_CLRGRAD1) || (pNMCD->dwItemSpec == IDC_BUTTON_CLRGRAD2)) {
 			CDC dc;
 			dc.Attach(pNMCD->hdc);
 			CRect r;
 			CopyRect(&r, &pNMCD->rc);
-			const bool bDark = DarkTheme::IsActive();
-			CPen penFrEnabled(PS_SOLID, 0, bDark ? DarkTheme::CtrlBorderColor() : GetSysColor(COLOR_BTNTEXT));
-			CPen penFrDisabled(PS_SOLID, 0, bDark ? DarkTheme::CtrlBorderColor() : GetSysColor(COLOR_BTNSHADOW));
-			CPen* penOld = dc.SelectObject(&penFrEnabled);
+			const bool bDark{ static_cast<bool>(DarkTheme::IsActive()) };
+			CPen penFrEnabled{PS_SOLID, 0, bDark ? DarkTheme::CtrlBorderColor() : ::GetSysColor(COLOR_BTNTEXT)};
+			CPen penFrDisabled{PS_SOLID, 0, bDark ? DarkTheme::CtrlBorderColor() : ::GetSysColor(COLOR_BTNSHADOW)};
+			CPen* penOld{ dc.SelectObject(&penFrEnabled) };
 			// Dark only: fill the rounded swatch's surround with the page colour so no light ring shows.
 			// Light keeps the DC's default brush, exactly as upstream draws it.
-			CBrush brBack(DarkTheme::FaceColor());
-			CBrush* pOldBrush = bDark ? dc.SelectObject(&brBack) : nullptr;
+			CBrush brBack{DarkTheme::FaceColor()};
+			CBrush* const pOldBrush{ bDark ? dc.SelectObject(&brBack) : nullptr };
 			if (bDark) {
 				dc.FillSolidRect(&r, DarkTheme::FaceColor()); // avoid a light ring around the rounded swatch
 			}
 
-			if (CDIS_HOT == pNMCD->uItemState || CDIS_HOT + CDIS_FOCUS == pNMCD->uItemState || CDIS_DISABLED == pNMCD->uItemState) {
+			if ((CDIS_HOT == pNMCD->uItemState) || (CDIS_HOT + CDIS_FOCUS == pNMCD->uItemState) || (CDIS_DISABLED == pNMCD->uItemState)) {
 				dc.SelectObject(&penFrDisabled);
 			}
 
@@ -378,13 +363,12 @@ void CPPageOSD::OnCustomDrawBtns(NMHDR* pNMHDR, LRESULT* pResult)
 	}
 }
 
-void CPPageOSD::OnHScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar)
-{
-	CAppSettings& s = AfxGetAppSettings();
+void CPPageOSD::OnHScroll(const UINT nSBCode, const UINT nPos, CScrollBar* const pScrollBar){
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	if (*pScrollBar == m_TransparentCtrl) {
 		UpdateData();
-		int nOSDTransparent = s.nOSDTransparent;
+		const int nOSDTransparent{ static_cast<int>(s.nOSDTransparent) };
 		s.nOSDTransparent = m_nTransparent;
 		OnChangeOSD();
 
@@ -396,9 +380,8 @@ void CPPageOSD::OnHScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar)
 	__super::OnHScroll(nSBCode, nPos, pScrollBar);
 }
 
-void CPPageOSD::OnBnClickedDefault()
-{
-	CAppSettings& s = AfxGetAppSettings();
+void CPPageOSD::OnBnClickedDefault() {
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	m_bShowOSD     = TRUE;
 	m_bOSDFileName = FALSE;

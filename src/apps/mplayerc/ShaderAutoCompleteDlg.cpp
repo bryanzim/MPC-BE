@@ -25,8 +25,8 @@
 
 // CShaderAutoCompleteDlg dialog
 
-CShaderAutoCompleteDlg::CShaderAutoCompleteDlg(CWnd* pParent)
-	: CResizableDialog(CShaderAutoCompleteDlg::IDD, pParent)
+CShaderAutoCompleteDlg::CShaderAutoCompleteDlg(CWnd* const pParent)
+	: CResizableDialog{CShaderAutoCompleteDlg::IDD, pParent}
 {
 	m_text[0] = 0;
 }
@@ -35,8 +35,7 @@ CShaderAutoCompleteDlg::~CShaderAutoCompleteDlg()
 {
 }
 
-void CShaderAutoCompleteDlg::DoDataExchange(CDataExchange* pDX)
-{
+void CShaderAutoCompleteDlg::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 
 	DDX_Control(pDX, IDC_LIST1, m_list);
@@ -50,8 +49,7 @@ END_MESSAGE_MAP()
 
 // CShaderAutoCompleteDlg message handlers
 
-BOOL CShaderAutoCompleteDlg::OnInitDialog()
-{
+[[nodiscard]] BOOL CShaderAutoCompleteDlg::OnInitDialog() {
 	CResizableDialog::OnInitDialog();
 
 	AddAnchor(IDC_LIST1, TOP_LEFT, BOTTOM_RIGHT);
@@ -62,49 +60,46 @@ BOOL CShaderAutoCompleteDlg::OnInitDialog()
 						nullptr, nullptr, nullptr, nullptr);
 
 	m_ti.hwnd = m_hWnd;
-	m_ti.lpszText = m_text;
+	m_ti.lpszText = m_text.data();
 
-	::SendMessageW(m_hToolTipWnd, TTM_ADDTOOLW, 0, (LPARAM)&m_ti);
-	::SendMessageW(m_hToolTipWnd, TTM_SETMAXTIPWIDTH, 0, (LPARAM)400);
+	::SendMessageW(m_hToolTipWnd, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&m_ti));
+	::SendMessageW(m_hToolTipWnd, TTM_SETMAXTIPWIDTH, 0, static_cast<LPARAM>(400));
 
 	DarkTheme::ThemeDialog(GetSafeHwnd());
 
 	return TRUE;
 }
 
-void CShaderAutoCompleteDlg::OnSetFocus(CWnd* pOldWnd)
-{
+void CShaderAutoCompleteDlg::OnSetFocus(CWnd* const pOldWnd){
 	__super::OnSetFocus(pOldWnd);
 
 	GetParent()->SetFocus();
 }
 
-void CShaderAutoCompleteDlg::OnLbnSelchangeList1()
-{
-	::SendMessageW(m_hToolTipWnd, TTM_TRACKACTIVATE, FALSE, (LPARAM)&m_ti);
+void CShaderAutoCompleteDlg::OnLbnSelchangeList1() {
+	::SendMessageW(m_hToolTipWnd, TTM_TRACKACTIVATE, FALSE, reinterpret_cast<LPARAM>(&m_ti));
 
-	int i = m_list.GetCurSel();
+	const int i{ static_cast<int>(m_list.GetCurSel()) };
 
 	if (i < 0) {
 		return;
 	}
 
-	if (auto hlslfunc = (hlslfunc_t*)m_list.GetItemData(i)) {
+	if (auto hlslfunc{ reinterpret_cast<hlslfunc_t*>(m_list.GetItemData(i)) }) {
 
-		wcscpy_s(m_ti.lpszText, std::size(m_text), hlslfunc->desc);
+		::wcscpy_s(m_ti.lpszText, std::size(m_text), hlslfunc->desc);
 		CRect r;
 		GetWindowRect(r);
-		::SendMessageW(m_hToolTipWnd, TTM_UPDATETIPTEXTW, 0, (LPARAM)&m_ti);
-		::SendMessageW(m_hToolTipWnd, TTM_TRACKPOSITION, 0, (LPARAM)MAKELONG(r.left, r.bottom+1));
-		::SendMessageW(m_hToolTipWnd, TTM_TRACKACTIVATE, TRUE, (LPARAM)&m_ti);
+		::SendMessageW(m_hToolTipWnd, TTM_UPDATETIPTEXTW, 0, reinterpret_cast<LPARAM>(&m_ti));
+		::SendMessageW(m_hToolTipWnd, TTM_TRACKPOSITION, 0, static_cast<LPARAM>(MAKELONG(r.left, r.bottom+1)));
+		::SendMessageW(m_hToolTipWnd, TTM_TRACKACTIVATE, TRUE, reinterpret_cast<LPARAM>(&m_ti));
 	}
 }
 
-void CShaderAutoCompleteDlg::OnShowWindow(BOOL bShow, UINT nStatus)
-{
+void CShaderAutoCompleteDlg::OnShowWindow(const BOOL bShow, const UINT nStatus) {
 	CResizableDialog::OnShowWindow(bShow, nStatus);
 
 	if (!bShow) {
-		::SendMessageW(m_hToolTipWnd, TTM_TRACKACTIVATE, FALSE, (LPARAM)&m_ti);
+		::SendMessageW(m_hToolTipWnd, TTM_TRACKACTIVATE, FALSE, reinterpret_cast<LPARAM>(&m_ti));
 	}
 }

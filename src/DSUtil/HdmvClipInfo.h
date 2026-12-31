@@ -20,6 +20,8 @@
 
 #pragma once
 
+#include <array>
+
 #include "Mpeg2Def.h"
 #include "basestruct.h"
 
@@ -74,54 +76,54 @@ class CHdmvClipInfo
 public:
 
 	struct Stream {
-		SHORT              m_PID  = 0;
-		PES_STREAM_TYPE    m_Type = INVALID;
-		char               m_LanguageCode[4] = {};
-		LCID               m_LCID = 0;
+		SHORT              m_PID{ 0 };
+		PES_STREAM_TYPE    m_Type{ INVALID };
+		std::array<char, 4U> m_LanguageCode{};
+		LCID               m_LCID{ 0 };
 
 		// Valid for video types
-		BDVM_VideoFormat   m_VideoFormat = BDVM_VideoFormat_Unknown;
-		BDVM_FrameRate     m_FrameRate   = BDVM_FrameRate_Unknown;
-		BDVM_AspectRatio   m_AspectRatio = BDVM_AspectRatio_Unknown;
+		BDVM_VideoFormat   m_VideoFormat{ BDVM_VideoFormat_Unknown };
+		BDVM_FrameRate     m_FrameRate{ BDVM_FrameRate_Unknown };
+		BDVM_AspectRatio   m_AspectRatio{ BDVM_AspectRatio_Unknown };
 		// Valid for audio types
-		BDVM_ChannelLayout m_ChannelLayout = BDVM_ChannelLayout_Unknown;
-		BDVM_SampleRate    m_SampleRate    = BDVM_SampleRate_Unknown;
+		BDVM_ChannelLayout m_ChannelLayout{ BDVM_ChannelLayout_Unknown };
+		BDVM_SampleRate    m_SampleRate{ BDVM_SampleRate_Unknown };
 	};
-	typedef std::vector<Stream> Streams;
+	using Streams = std::vector<Stream>;
 
 	using SyncPoints = std::vector<SyncPoint>;
 
 	struct PlaylistItem {
-		PlaylistItem() = default;
+		explicit PlaylistItem() = default;
 		~PlaylistItem() = default;
 
 		CString           m_strFileName;
 
-		REFERENCE_TIME    m_rtIn        = 0;
-		REFERENCE_TIME    m_rtOut       = 0;
-		REFERENCE_TIME    m_rtStartTime = 0;
+		REFERENCE_TIME    m_rtIn{ 0 };
+		REFERENCE_TIME    m_rtOut{ 0 };
+		REFERENCE_TIME    m_rtStartTime{ 0 };
 
-		__int64           m_SizeIn      = 0;
-		__int64           m_SizeOut     = 0;
+		__int64           m_SizeIn{ 0 };
+		__int64           m_SizeOut{ 0 };
 
-		BYTE              m_num_video   = 0;
-		SHORT             m_num_streams = 0;
+		BYTE              m_num_video{ 0U };
+		SHORT             m_num_streams{ 0 };
 
 		std::vector<BYTE> m_pg_offset_sequence_id;
 		std::vector<BYTE> m_ig_offset_sequence_id;
 
 		SyncPoints m_sps;
 
-		REFERENCE_TIME Duration() const {
+		[[nodiscard]] constexpr REFERENCE_TIME Duration() const noexcept {
 			return m_rtOut - m_rtIn;
 		}
 
-		__int64 Size() const {
+		[[nodiscard]] constexpr __int64 Size() const noexcept {
 			return m_SizeOut - m_SizeIn;
 		}
 
 		bool operator == (const PlaylistItem& pi) const {
-			return pi.m_strFileName == m_strFileName && pi.m_num_streams == m_num_streams;
+			return (pi.m_strFileName == m_strFileName) && (pi.m_num_streams == m_num_streams);
 		}
 	};
 
@@ -132,70 +134,70 @@ public:
 	};
 
 	struct PlaylistChapter {
-		SHORT            m_nPlayItemId = 0;
-		PlaylistMarkType m_nMarkType   = Reserved;
-		REFERENCE_TIME   m_rtTimestamp = 0;
-		SHORT            m_nEntryPID   = 0;
-		REFERENCE_TIME   m_rtDuration  = 0;
+		SHORT            m_nPlayItemId{ 0 };
+		PlaylistMarkType m_nMarkType{ Reserved };
+		REFERENCE_TIME   m_rtTimestamp{ 0 };
+		SHORT            m_nEntryPID{ 0 };
+		REFERENCE_TIME   m_rtDuration{ 0 };
 		CString          m_strTitle;
 	};
 
 	class CPlaylist : public std::vector<PlaylistItem> {
 	public:
-		__int64 m_mpls_size = 0;
-		unsigned m_max_video_res = 0u;
+		__int64 m_mpls_size{ 0 };
+		unsigned m_max_video_res{ 0u };
 	};
 
-	typedef std::vector<PlaylistChapter> CPlaylistChapter;
+	using CPlaylistChapter = std::vector<PlaylistChapter>;
 
-	CHdmvClipInfo();
+	explicit CHdmvClipInfo();
 	~CHdmvClipInfo();
 
-	HRESULT ReadInfo(LPCWSTR strFile, SyncPoints* sps = nullptr);
-	bool    IsHdmv() const { return !m_Streams.empty(); }
+	[[nodiscard]] HRESULT ReadInfo(const LPCWSTR strFile, SyncPoints* const sps = nullptr);
+	[[nodiscard]] bool IsHdmv() const   { return !m_Streams.empty(); }
 
-	const Stream* FindStream(SHORT wPID);
-	const Streams& GetStreams() { return !stn.m_Streams.empty() ? stn.m_Streams : m_Streams; }
+	[[nodiscard]] const Stream* FindStream(const SHORT wPID) const;
+	[[nodiscard]] const Streams& GetStreams() const { return !stn.m_Streams.empty() ? stn.m_Streams : m_Streams; }
 
-	HRESULT FindMainMovie(LPCWSTR strFolder, CString& strPlaylistFile, CPlaylist& Playlists);
-	HRESULT ReadPlaylist(const CString& strPlaylistFile, REFERENCE_TIME& rtDuration, CPlaylist& Playlist, BOOL bReadMVCExtension = FALSE, BOOL bFullInfoRead = FALSE, BYTE* MVC_Base_View_R_flag = nullptr);
-	HRESULT ReadChapters(const CString& strPlaylistFile, const CPlaylist& PlaylistItems, CPlaylistChapter& Chapters);
+	[[nodiscard]] HRESULT FindMainMovie(const LPCWSTR strFolder, CString& strPlaylistFile, CPlaylist& Playlists);
+	[[nodiscard]] HRESULT ReadPlaylist(const CString& strPlaylistFile, REFERENCE_TIME& rtDuration, CPlaylist& Playlist, const BOOL bReadMVCExtension = FALSE, const BOOL bFullInfoRead = FALSE, BYTE* const MVC_Base_View_R_flag = nullptr);
+	[[nodiscard]] HRESULT ReadChapters(const CString& strPlaylistFile, const CPlaylist& PlaylistItems, CPlaylistChapter& Chapters);
 
 private :
-	DWORD  ProgramInfo_start_address = 0;
-	DWORD  Cpi_start_addrress        = 0;
-	DWORD  Ext_data_start_address    = 0;
+	DWORD  ProgramInfo_start_address{ 0U };
+	DWORD  Cpi_start_addrress{ 0U };
+	DWORD  Ext_data_start_address{ 0U };
 
-	HANDLE m_hFile = INVALID_HANDLE_VALUE;
+	HANDLE m_hFile{ INVALID_HANDLE_VALUE };
 
 	Streams m_Streams;
 
 	struct {
-		BYTE num_video           = 0;
-		BYTE num_audio           = 0;
-		BYTE num_pg              = 0;
-		BYTE num_ig              = 0;
-		BYTE num_secondary_audio = 0;
-		BYTE num_secondary_video = 0;
-		BYTE num_pip_pg          = 0;
+		BYTE num_video{ 0U };
+		BYTE num_audio{ 0U };
+		BYTE num_pg{ 0U };
+		BYTE num_ig{ 0U };
+		BYTE num_secondary_audio{ 0U };
+		BYTE num_secondary_video{ 0U };
+		BYTE num_pip_pg{ 0U };
 
 		Streams m_Streams;
 	} stn;
 
-	void    ReadBuffer(void* pBuff, DWORD nLen);
-	DWORD   ReadDword();
-	SHORT   ReadShort();
-	BYTE    ReadByte();
+	void ReadBuffer(void* const pBuff, const DWORD nLen);
+	[[nodiscard]] DWORD ReadDword();
+	[[nodiscard]] SHORT ReadShort();
+	[[nodiscard]] BYTE ReadByte();
 
-	BOOL    Skip(LONGLONG nLen);
-	BOOL    GetPos(LONGLONG& Pos);
-	BOOL    SetPos(LONGLONG Pos, DWORD dwMoveMethod = FILE_BEGIN);
+	[[nodiscard]] BOOL Skip(const LONGLONG nLen);
+	[[nodiscard]] BOOL GetPos(LONGLONG& Pos) const;
+	[[nodiscard]] BOOL SetPos(const LONGLONG Pos, const DWORD dwMoveMethod = FILE_BEGIN);
 
-	HRESULT ReadLang(Stream& s);
-	HRESULT ReadProgramInfo();
-	HRESULT ReadCpiInfo(SyncPoints& sps);
-	HRESULT CloseFile(HRESULT hr);
+	[[nodiscard]] HRESULT ReadLang(Stream& s);
+	[[nodiscard]] HRESULT ReadProgramInfo();
+	[[nodiscard]] HRESULT ReadCpiInfo(SyncPoints& sps);
+	[[nodiscard]] HRESULT CloseFile(const HRESULT hr);
 
-	HRESULT ReadStreamInfo();
-	HRESULT ReadSTNInfo();
+	[[nodiscard]] HRESULT ReadStreamInfo();
+	[[nodiscard]] HRESULT ReadSTNInfo();
 };

@@ -27,8 +27,8 @@
 // CPnSPresetsDlg dialog
 
 IMPLEMENT_DYNAMIC(CPnSPresetsDlg, CCmdUIDialog)
-CPnSPresetsDlg::CPnSPresetsDlg(CWnd* pParent /*=nullptr*/)
-	: CCmdUIDialog(CPnSPresetsDlg::IDD, pParent)
+CPnSPresetsDlg::CPnSPresetsDlg(CWnd* const pParent /*=nullptr*/)
+	: CCmdUIDialog{CPnSPresetsDlg::IDD, pParent}
 {
 }
 
@@ -36,8 +36,7 @@ CPnSPresetsDlg::~CPnSPresetsDlg()
 {
 }
 
-void CPnSPresetsDlg::DoDataExchange(CDataExchange* pDX)
-{
+void CPnSPresetsDlg::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 
 	DDX_Control(pDX, IDC_EDIT2, m_PosX);
@@ -48,11 +47,10 @@ void CPnSPresetsDlg::DoDataExchange(CDataExchange* pDX)
 	DDX_Control(pDX, IDC_LIST1, m_list);
 }
 
-BOOL CPnSPresetsDlg::OnInitDialog()
-{
+[[nodiscard]] BOOL CPnSPresetsDlg::OnInitDialog() {
 	__super::OnInitDialog();
 
-	for (int i = 0, j = m_pnspresets.GetCount(); i < j; i++) {
+	for (int i{ 0 }, j{ static_cast<int>(m_pnspresets.GetCount()) }; i < j; ++i) {
 		CString label;
 		double PosX, PosY, ZoomX, ZoomY;
 		StringToParams(m_pnspresets[i], label, PosX, PosY, ZoomX, ZoomY);
@@ -70,17 +68,16 @@ BOOL CPnSPresetsDlg::OnInitDialog()
 	return TRUE;
 }
 
-void CPnSPresetsDlg::StringToParams(CString str, CString& label, double& PosX, double& PosY, double& ZoomX, double& ZoomY)
-{
-	int i = 0, j = 0;
+void CPnSPresetsDlg::StringToParams(const CString str, CString& label, double& PosX, double& PosY, double& ZoomX, double& ZoomY) {
+	int i{ 0 }, j{ 0 };
 
-	for (CString token = str.Tokenize(L",", i); !token.IsEmpty(); token = str.Tokenize(L",", i), j++) {
+	for (CString token{ str.Tokenize(L",", i) }; !token.IsEmpty(); token = str.Tokenize(L",", i), ++j) {
 		if (j == 0) {
 			label = token;
 		} else {
-			float f = 0;
+			float f{ 0 };
 
-			if (swscanf_s(token, L"%f", &f) != 1) {
+			if (::swscanf_s(token, L"%f", &f) != 1) {
 				continue;
 			}
 
@@ -104,8 +101,7 @@ void CPnSPresetsDlg::StringToParams(CString str, CString& label, double& PosX, d
 	}
 }
 
-CString CPnSPresetsDlg::ParamsToString(CString label, double PosX, double PosY, double ZoomX, double ZoomY)
-{
+[[nodiscard]] CString CPnSPresetsDlg::ParamsToString(const CString label, const double PosX, const double PosY, const double ZoomX, const double ZoomY) {
 	CString str;
 	str.Format(L"%s,%.3f,%.3f,%.3f,%.3f", label, PosX, PosY, ZoomX, ZoomY);
 
@@ -128,11 +124,10 @@ END_MESSAGE_MAP()
 
 // CPnSPresetsDlg message handlers
 
-void CPnSPresetsDlg::OnLbnSelchangeList1()
-{
-	int i = m_list.GetCurSel();
+void CPnSPresetsDlg::OnLbnSelchangeList1() {
+	const int i{ static_cast<int>(m_list.GetCurSel()) };
 
-	if (i >= 0 && i < m_pnspresets.GetCount()) {
+	if ((i >= 0) && (i < m_pnspresets.GetCount())) {
 		double PosX, PosY, ZoomX, ZoomY;
 		StringToParams(m_pnspresets[i], m_label, PosX, PosY, ZoomX, ZoomY);
 		m_PosX = PosX;
@@ -158,10 +153,9 @@ void CPnSPresetsDlg::OnBnClickedButton2() // new
 	OnLbnSelchangeList1();
 }
 
-void CPnSPresetsDlg::OnUpdateButton2(CCmdUI* pCmdUI)
-{
+void CPnSPresetsDlg::OnUpdateButton2(CCmdUI* const pCmdUI) {
 	CString str;
-	int len = m_list.GetCount();
+	const int len{ static_cast<int>(m_list.GetCount()) };
 
 	if (len > 0) {
 		m_list.GetText(len-1, str);
@@ -172,12 +166,12 @@ void CPnSPresetsDlg::OnUpdateButton2(CCmdUI* pCmdUI)
 
 void CPnSPresetsDlg::OnBnClickedButton6() // del
 {
-	int i = m_list.GetCurSel();
+	int i{ static_cast<int>(m_list.GetCurSel()) };
 	m_list.DeleteString(i);
 	m_pnspresets.RemoveAt(i);
 
 	if (i ==  m_list.GetCount()) {
-		i--;
+		--i;
 	}
 
 	m_list.SetCurSel(i);
@@ -185,56 +179,53 @@ void CPnSPresetsDlg::OnBnClickedButton6() // del
 	OnLbnSelchangeList1();
 }
 
-void CPnSPresetsDlg::OnUpdateButton6(CCmdUI* pCmdUI)
-{
+void CPnSPresetsDlg::OnUpdateButton6(CCmdUI* const pCmdUI) {
 	pCmdUI->Enable(m_list.GetCurSel() >= 0);
 }
 
 void CPnSPresetsDlg::OnBnClickedButton9() // up
 {
-	int i = m_list.GetCurSel();
+	int i{ static_cast<int>(m_list.GetCurSel()) };
 	CString str, str2;
 	m_list.GetText(i, str);
 	str2 = m_pnspresets.GetAt(i);
 
 	m_list.DeleteString(i);
 	m_pnspresets.RemoveAt(i);
-	i--;
+	--i;
 
 	m_list.InsertString(i, str);
 	m_pnspresets.InsertAt(i, str2);
 	m_list.SetCurSel(i);
 }
 
-void CPnSPresetsDlg::OnUpdateButton9(CCmdUI* pCmdUI)
-{
-	pCmdUI->Enable(m_list.GetCurSel() > 0 && m_list.GetCurSel() < m_list.GetCount());
+void CPnSPresetsDlg::OnUpdateButton9(CCmdUI* const pCmdUI) {
+	pCmdUI->Enable((m_list.GetCurSel() > 0) && (m_list.GetCurSel() < m_list.GetCount()));
 }
 
 void CPnSPresetsDlg::OnBnClickedButton10() // down
 {
-	int i = m_list.GetCurSel();
+	int i{ static_cast<int>(m_list.GetCurSel()) };
 	CString str, str2;
 	m_list.GetText(i, str);
 	str2 = m_pnspresets.GetAt(i);
 
 	m_list.DeleteString(i);
 	m_pnspresets.RemoveAt(i);
-	i++;
+	++i;
 
 	m_list.InsertString(i, str);
 	m_pnspresets.InsertAt(i, str2);
 	m_list.SetCurSel(i);
 }
 
-void CPnSPresetsDlg::OnUpdateButton10(CCmdUI* pCmdUI)
-{
-	pCmdUI->Enable(m_list.GetCurSel() >= 0 && m_list.GetCurSel() < m_list.GetCount()-1);
+void CPnSPresetsDlg::OnUpdateButton10(CCmdUI* const pCmdUI) {
+	pCmdUI->Enable((m_list.GetCurSel() >= 0) && (m_list.GetCurSel() < m_list.GetCount()-1));
 }
 
 void CPnSPresetsDlg::OnBnClickedButton1() // set
 {
-	int i = m_list.GetCurSel();
+	const int i{ static_cast<int>(m_list.GetCurSel()) };
 	UpdateData();
 
 	/*if (m_label.Remove(',') > 0)
@@ -247,20 +238,18 @@ void CPnSPresetsDlg::OnBnClickedButton1() // set
 	m_list.SetCurSel(i);
 }
 
-void CPnSPresetsDlg::OnUpdateButton1(CCmdUI* pCmdUI)
-{
+void CPnSPresetsDlg::OnUpdateButton1(CCmdUI* const pCmdUI) {
 	UpdateData();
 
-	pCmdUI->Enable(m_list.GetCurSel() >= 0
+	pCmdUI->Enable((m_list.GetCurSel() >= 0)
 				   && !m_label.IsEmpty() // && m_label.Find(',') < 0
-				   && m_PosX >= 0.0 && m_PosX <= 1.0
-				   && m_PosY >= 0.0 && m_PosY <= 1.0
-				   && m_ZoomX >= 0.2 && m_ZoomX <= 5.0
-				   && m_ZoomY >= 0.2 && m_ZoomY <= 5.0);
+				   && (m_PosX >= 0.0) && (m_PosX <= 1.0)
+				   && (m_PosY >= 0.0) && (m_PosY <= 1.0)
+				   && (m_ZoomX >= 0.2) && (m_ZoomX <= 5.0)
+				   && (m_ZoomY >= 0.2) && (m_ZoomY <= 5.0));
 }
 
-void CPnSPresetsDlg::OnOK()
-{
+void CPnSPresetsDlg::OnOK() {
 	if (m_list.GetCurSel() >= 0) {
 		OnBnClickedButton1();
 	}

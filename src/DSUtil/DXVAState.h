@@ -20,14 +20,14 @@
 
 #pragma once
 
-extern CStringW GetDXVAModeString(const GUID& guidDecoder);
-extern CStringW GetDXVAModeStringAndName(const GUID& guidDecoder);
+[[nodiscard]] extern CStringW GetDXVAModeString(const GUID& guidDecoder);
+[[nodiscard]] extern CStringW GetDXVAModeStringAndName(const GUID& guidDecoder);
 
 namespace DXVAState {
 	void ClearState();
-	void SetActiveState(const GUID& guidDXVADecoder, LPCWSTR customDescription = nullptr);
-	const BOOL GetState();
-	LPCWSTR GetDescription();
-	LPCWSTR GetShortDescription();
-	const GUID GetDecoderGUID();
+	void SetActiveState(const GUID& guidDXVADecoder, const LPCWSTR customDescription = nullptr);
+	[[nodiscard]] const BOOL GetState() noexcept;
+	[[nodiscard]] LPCWSTR GetDescription() noexcept;
+	[[nodiscard]] LPCWSTR GetShortDescription() noexcept;
+	[[nodiscard]] const GUID GetDecoderGUID() noexcept;
 }

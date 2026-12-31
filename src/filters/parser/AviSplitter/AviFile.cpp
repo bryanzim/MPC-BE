@@ -20,6 +20,12 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cmath>
+#include <cstddef>
+
 #include "AviFile.h"
 #include "DSUtil/AudioParser.h"
 
@@ -27,55 +33,53 @@
 // CAviFile
 //
 
-CAviFile::CAviFile(IAsyncReader* pAsyncReader, HRESULT& hr)
-	: CBaseSplitterFileEx(pAsyncReader, hr, FM_FILE)
+CAviFile::CAviFile(IAsyncReader* const pAsyncReader, HRESULT& hr)
+	: CBaseSplitterFileEx{pAsyncReader, hr, FM_FILE}
 {
 	if (FAILED(hr)) {
 		return;
 	}
 
-	ZeroMemory(&m_vprp, sizeof(m_vprp));
+	std::memset(&m_vprp, 0, sizeof(m_vprp));
 	m_isamv = false;
 	hr = Init();
 }
 
-HRESULT CAviFile::Init()
-{
+[[nodiscard]] HRESULT CAviFile::Init() {
 	Seek(0);
-	DWORD dw[3];
-	if (S_OK != ReadAvi(dw) || dw[0] != FCC('RIFF') || (dw[2] != FCC('AVI ') && dw[2] != FCC('AVIX') && dw[2] != FCC('AMV '))) {
+	std::array<DWORD, 3U> dw{};
+	if ((S_OK != ReadAvi(dw)) || (dw[0] != FCC('RIFF')) || ((dw[2] != FCC('AVI ')) && (dw[2] != FCC('AVIX')) && (dw[2] != FCC('AMV ')))) {
 		return E_FAIL;
 	}
 
 	m_isamv = (dw[2] == FCC('AMV '));
 	Seek(0);
-	HRESULT hr = Parse(0, GetLength());
-	UNREFERENCED_PARAMETER(hr);
+	[[maybe_unused]] const HRESULT hr{ static_cast<HRESULT>(Parse(0, GetLength())) };
 	if (m_movis.empty()) { // FAILED(hr) is allowed as long as there was a movi chunk found
 		return E_FAIL;
 	}
 
-	if (m_avih.dwStreams == 0 && m_strms.size() > 0) {
-		m_avih.dwStreams = (DWORD)m_strms.size();
+	if ((m_avih.dwStreams == 0) && (m_strms.size() > 0U)) {
+		m_avih.dwStreams = static_cast<DWORD>(m_strms.size());
 	}
 
 	if (m_avih.dwStreams != m_strms.size()) {
 		return E_FAIL;
 	}
 
-	for (DWORD i = 0; i < m_avih.dwStreams; ++i) {
-		strm_t* s = m_strms[i].get();
+	for (DWORD i{ 0U }; i < m_avih.dwStreams; ++i) {
+		strm_t* const s{ m_strms[i].get() };
 		if (s->strh.fccType != FCC('auds')) {
 			continue;
 		}
-		WAVEFORMATEX* wfe = (WAVEFORMATEX*)s->strf.data();
-		if (wfe->wFormatTag == WAVE_FORMAT_MPEGLAYER3 && wfe->nBlockAlign == 1152
-				&& s->strh.dwScale == 1 && s->strh.dwRate != wfe->nSamplesPerSec) {
+		WAVEFORMATEX* const wfe{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(s->strf.data()))) };
+		if ((wfe->wFormatTag == WAVE_FORMAT_MPEGLAYER3) && (wfe->nBlockAlign == 1152)
+				&& (s->strh.dwScale == 1) && (s->strh.dwRate != wfe->nSamplesPerSec)) {
 			// correcting encoder bugs...
 			s->strh.dwScale = 1152;
 			s->strh.dwRate = wfe->nSamplesPerSec;
 		} else if (wfe->wFormatTag == WAVE_FORMAT_EXTENSIBLE) {
-			WAVEFORMATEXTENSIBLE* wfex = (WAVEFORMATEXTENSIBLE*)s->strf.data();
+			WAVEFORMATEXTENSIBLE* const wfex{ reinterpret_cast<WAVEFORMATEXTENSIBLE*>(const_cast<void*>(static_cast<const void*>(s->strf.data()))) };
 			if (wfex->dwChannelMask == 0) {
 				// correcting muxer bugs...
 				wfex->dwChannelMask = GetDefChannelMask(wfe->nChannels);
@@ -90,13 +94,12 @@ HRESULT CAviFile::Init()
 	return S_OK;
 }
 
-HRESULT CAviFile::BuildAMVIndex()
-{
+[[nodiscard]] HRESULT CAviFile::BuildAMVIndex() {
 	strm_t::chunk NewChunk;
 	DWORD ulType;
 	DWORD ulSize;
 
-	memset (&NewChunk, 0, sizeof(strm_t::chunk));
+	std::memset(&NewChunk, 0, sizeof(strm_t::chunk));
 	while ((ReadAvi(ulType) == S_OK) && (ReadAvi(ulSize) == S_OK)) {
 		switch (ulType) {
 			case FCC('00dc'): // 01bw : JPeg
@@ -121,35 +124,34 @@ HRESULT CAviFile::BuildAMVIndex()
 	return S_OK;
 }
 
-HRESULT CAviFile::Parse(DWORD parentid, __int64 end)
-{
-	HRESULT hr = S_OK;
+[[nodiscard]] HRESULT CAviFile::Parse(const DWORD parentid, const __int64 end) {
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 	std::unique_ptr<strm_t> strm;
 
-	while (S_OK == hr && GetPos() < end) {
-		UINT64 pos = GetPos();
+	while ((S_OK == hr) && (GetPos() < end)) {
+		const UINT64 pos{ static_cast<UINT64>(GetPos()) };
 
-		DWORD id = 0, size;
-		if (S_OK != ReadAvi(id) || id == 0) {
+		DWORD id{ 0U }, size;
+		if ((S_OK != ReadAvi(id)) || (id == 0)) {
 			return E_FAIL;
 		}
 
-		if (id == FCC('RIFF') || id == FCC('LIST')) {
-			if (S_OK != ReadAvi(size) || S_OK != ReadAvi(id)) {
+		if ((id == FCC('RIFF')) || (id == FCC('LIST'))) {
+			if ((S_OK != ReadAvi(size)) || (S_OK != ReadAvi(id))) {
 				return E_FAIL;
 			}
 
 			if (m_isamv) {
-				size = (DWORD)(std::min(end, (__int64)DWORD_MAX) - GetPos() - 8); // No size set in AVM : guess end of file...
+				size = static_cast<DWORD>((std::min(end, static_cast<__int64>(DWORD_MAX)) - GetPos() - 8)); // No size set in AVM : guess end of file...
 			}
 			size += (size&1) + 8;
 
 			DLog(L"CAviFile::Parse() : LIST '%c%c%c%c'",
-					WCHAR((id>>0)&0xff),
-					WCHAR((id>>8)&0xff),
-					WCHAR((id>>16)&0xff),
-					WCHAR((id>>24)&0xff));
+					static_cast<WCHAR>((id>>0)&0xff),
+					static_cast<WCHAR>((id>>8)&0xff),
+					static_cast<WCHAR>((id>>16)&0xff),
+					static_cast<WCHAR>((id>>24)&0xff));
 
 			if (id == FCC('movi')) {
 				m_movis.push_back(pos);
@@ -164,20 +166,20 @@ HRESULT CAviFile::Parse(DWORD parentid, __int64 end)
 				return E_FAIL;
 			}
 
-			DWORD cur_pos = GetPos();
+			const DWORD cur_pos{ static_cast<DWORD>(GetPos()) };
 			if (cur_pos < end) {
-				size = (DWORD)std::min((__int64)size, end - cur_pos);
+				size = static_cast<DWORD>(std::min(static_cast<__int64>(size), end - cur_pos));
 			} else if (cur_pos + size > end) {
 				return E_FAIL; // broken chunk
 			}
 
 			DLog(L"CAviFile::Parse() : '%c%c%c%c'",
-					WCHAR((id>>0)&0xff),
-					WCHAR((id>>8)&0xff),
-					WCHAR((id>>16)&0xff),
-					WCHAR((id>>24)&0xff));
+					static_cast<WCHAR>((id>>0)&0xff),
+					static_cast<WCHAR>((id>>8)&0xff),
+					static_cast<WCHAR>((id>>16)&0xff),
+					static_cast<WCHAR>((id>>24)&0xff));
 
-			if (parentid == FCC('INFO') && size > 0) {
+			if ((parentid == FCC('INFO')) && (size > 0)) {
 				switch (id) {
 					case FCC('IARL'): // Archival Location. Indicates where the subject of the file is archived.
 					case FCC('IART'): // Artist. Lists the artist of the original subject of the file; for example, "Michaelangelo."
@@ -232,7 +234,7 @@ HRESULT CAviFile::Parse(DWORD parentid, __int64 end)
 					}
  					if (m_isamv) {
 						// First alway video, second always audio
-						strm->strh.fccType = m_strms.size() == 0 ? FCC('vids') : FCC('amva');
+						strm->strh.fccType = m_strms.size() == 0U ? FCC('vids') : FCC('amva');
 						strm->strh.dwRate  = m_avih.dwReserved[0]*1000; // dwReserved[0] = fps!
 						strm->strh.dwScale = 1000;
 					}
@@ -251,15 +253,15 @@ HRESULT CAviFile::Parse(DWORD parentid, __int64 end)
 						return E_FAIL;
 					}
 					if (strm->strh.fccType == FCC('auds')) {
-						auto pwfe = reinterpret_cast<WAVEFORMATEX*>(strm->strf.data());
-						if (!pwfe->nBlockAlign && strm->strh.dwScale) {
+						const auto pwfe{ reinterpret_cast<WAVEFORMATEX*>(strm->strf.data()) };
+						if ((!pwfe->nBlockAlign) && (strm->strh.dwScale)) {
 							pwfe->nBlockAlign = strm->strh.dwScale;
 						}
 					}
 					if (m_isamv) {
 						if (strm->strh.fccType == FCC('vids')) {
 							strm->strf.resize(sizeof(BITMAPINFOHEADER));
-							BITMAPINFOHEADER* pbmi = &((BITMAPINFO*)strm->strf.data())->bmiHeader;
+							BITMAPINFOHEADER* const pbmi{ &(reinterpret_cast<BITMAPINFO*>(const_cast<void*>(static_cast<const void*>(strm->strf.data()))))->bmiHeader };
 							pbmi->biSize        = sizeof(BITMAPINFOHEADER);
 							pbmi->biHeight      = m_avih.dwHeight;
 							pbmi->biWidth       = m_avih.dwWidth;
@@ -281,7 +283,7 @@ HRESULT CAviFile::Parse(DWORD parentid, __int64 end)
 						AVISUPERINDEX* pSuperIndex;
 						// Fix buffer overrun vulnerability : http://www.vulnhunt.com/advisories/CAL-20070912-1_Multiple_vendor_produce_handling_AVI_file_vulnerabilities.txt
 						TRY {
-							pSuperIndex = (AVISUPERINDEX*)DNew unsigned char [(size_t)(size + 8)];
+							pSuperIndex = reinterpret_cast<AVISUPERINDEX*>(const_cast<void*>(static_cast<const void*>(DNew unsigned char [static_cast<std::size_t>((size + 8))])));
 						}
 						CATCH (CMemoryException, e) {
 							pSuperIndex = nullptr;
@@ -291,10 +293,10 @@ HRESULT CAviFile::Parse(DWORD parentid, __int64 end)
 							strm->indx.reset(std::move(pSuperIndex));
 							strm->indx->fcc = FCC('indx');
 							strm->indx->cb = size;
-							if (S_OK != ByteRead((BYTE*)strm->indx.get() + 8, size)) {
+							if (S_OK != ByteRead(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(strm->indx.get()))) + 8, size)) {
 								return E_FAIL;
 							}
-							ASSERT(strm->indx->wLongsPerEntry == 4 && strm->indx->bIndexType == AVI_INDEX_OF_INDEXES);
+							ASSERT((strm->indx->wLongsPerEntry == 4) && (strm->indx->bIndexType == AVI_INDEX_OF_INDEXES));
 						}
 					}
 					break;
@@ -312,7 +314,7 @@ HRESULT CAviFile::Parse(DWORD parentid, __int64 end)
 					ASSERT(m_idx1 == nullptr);
 					m_idx1.reset(DNew BYTE[size + 8]);
 					{
-						AVIOLDINDEX* idx = (AVIOLDINDEX*)m_idx1.get();
+						AVIOLDINDEX* const idx{ reinterpret_cast<AVIOLDINDEX*>(const_cast<void*>(static_cast<const void*>(m_idx1.get()))) };
 						idx->fcc = FCC('idx1');
 						idx->cb = size;
 					}
@@ -322,10 +324,10 @@ HRESULT CAviFile::Parse(DWORD parentid, __int64 end)
 					break;
 				default :
 					DLog(L"CAviFile::Parse() : unknown tag '%c%c%c%c'",
-							WCHAR((id>>0)&0xff),
-							WCHAR((id>>8)&0xff),
-							WCHAR((id>>16)&0xff),
-							WCHAR((id>>24)&0xff));
+							static_cast<WCHAR>((id>>0)&0xff),
+							static_cast<WCHAR>((id>>8)&0xff),
+							static_cast<WCHAR>((id>>16)&0xff),
+							static_cast<WCHAR>((id>>24)&0xff));
 					break;
 			}
 
@@ -342,19 +344,18 @@ HRESULT CAviFile::Parse(DWORD parentid, __int64 end)
 	return hr;
 }
 
-REFERENCE_TIME CAviFile::GetTotalTime()
-{
-	REFERENCE_TIME total = 0;
+[[nodiscard]] REFERENCE_TIME CAviFile::GetTotalTime() const {
+	REFERENCE_TIME total{ 0 };
 
 	// first - try to get the length of the video track
-	for (DWORD i = 0; i < m_avih.dwStreams; ++i) {
-		strm_t* s = m_strms[i].get();
+	for (DWORD i{ 0U }; i < m_avih.dwStreams; ++i) {
+		strm_t* const s{ m_strms[i].get() };
 		if (s->strh.fccType == FCC('vids')) {
 			ASSERT(s->strf.size() >= sizeof(BITMAPINFOHEADER));
 
-			BITMAPINFOHEADER* pbmi = &((BITMAPINFO*)s->strf.data())->bmiHeader;
-			if (pbmi->biCompression != FCC('DXSB') && pbmi->biCompression != FCC('DXSA')) { // skip XSUB subtitle
-				REFERENCE_TIME t = s->GetRefTime((DWORD)s->cs.size(), s->totalsize);
+			BITMAPINFOHEADER* const pbmi{ &(reinterpret_cast<BITMAPINFO*>(const_cast<void*>(static_cast<const void*>(s->strf.data()))))->bmiHeader };
+			if ((pbmi->biCompression != FCC('DXSB')) && (pbmi->biCompression != FCC('DXSA'))) { // skip XSUB subtitle
+				const REFERENCE_TIME t{ s->GetRefTime(static_cast<DWORD>(s->cs.size()), s->totalsize) };
 				total = std::max(total, t);
 			}
 		}
@@ -362,10 +363,10 @@ REFERENCE_TIME CAviFile::GetTotalTime()
 
 	if (!total) {
 		// second - try to get the length of the audio track
-		for (DWORD i = 0; i < m_avih.dwStreams; ++i) {
-			strm_t* s = m_strms[i].get();
-			if (s->strh.fccType == FCC('auds') || s->strh.fccType == FCC('amva')) {
-				REFERENCE_TIME t = s->GetRefTime((DWORD)s->cs.size(), s->totalsize);
+		for (DWORD i{ 0U }; i < m_avih.dwStreams; ++i) {
+			strm_t* const s{ m_strms[i].get() };
+			if ((s->strh.fccType == FCC('auds')) || (s->strh.fccType == FCC('amva'))) {
+				const REFERENCE_TIME t{ s->GetRefTime(static_cast<DWORD>(s->cs.size()), s->totalsize) };
 				total = std::max(total, t);
 			}
 		}
@@ -378,32 +379,31 @@ REFERENCE_TIME CAviFile::GetTotalTime()
 	return total;
 }
 
-HRESULT CAviFile::BuildIndex()
-{
+[[nodiscard]] HRESULT CAviFile::BuildIndex() {
 	EmptyIndex();
 
-	DWORD nSuperIndexes = 0;
+	DWORD nSuperIndexes{ 0U };
 
-	for (DWORD track = 0; track < m_avih.dwStreams; track++) {
-		strm_t* s = m_strms[track].get();
-		if (s->indx && s->indx->nEntriesInUse > 0) {
-			nSuperIndexes++;
+	for (DWORD track{ 0U }; track < m_avih.dwStreams; ++track) {
+		strm_t* const s{ m_strms[track].get() };
+		if ((s->indx) && (s->indx->nEntriesInUse > 0)) {
+			++nSuperIndexes;
 		}
 	}
 
 	if (nSuperIndexes == m_avih.dwStreams) {
-		for (DWORD track = 0; track < m_avih.dwStreams; track++) {
-			strm_t* s = m_strms[track].get();
+		for (DWORD track{ 0U }; track < m_avih.dwStreams; ++track) {
+			strm_t* const s{ m_strms[track].get() };
 
-			AVISUPERINDEX* idx = (AVISUPERINDEX*)s->indx.get();
+			AVISUPERINDEX* const idx{ reinterpret_cast<AVISUPERINDEX*>(const_cast<void*>(static_cast<const void*>(s->indx.get()))) };
 
-			DWORD nEntriesInUse = 0;
+			DWORD nEntriesInUse{ 0U };
 
-			for (DWORD j = 0; j < idx->nEntriesInUse; ++j) {
+			for (DWORD j{ 0U }; j < idx->nEntriesInUse; ++j) {
 				Seek(idx->aIndex[j].qwOffset);
 
 				AVISTDINDEX stdidx;
-				if (S_OK != ByteRead(&stdidx, FIELD_OFFSET(AVISTDINDEX, aIndex)) || (WORD)stdidx.fcc != 'xi') { // fcc = 'ix00', 'ix01', 'ix02',...
+				if ((S_OK != ByteRead(&stdidx, FIELD_OFFSET(AVISTDINDEX, aIndex))) || (static_cast<WORD>(stdidx.fcc) != 'xi')) { // fcc = 'ix00', 'ix01', 'ix02',...
 					EmptyIndex();
 					return E_FAIL;
 				}
@@ -413,23 +413,23 @@ HRESULT CAviFile::BuildIndex()
 
 			s->cs.resize(nEntriesInUse);
 
-			DWORD frame = 0;
-			UINT64 size = 0;
+			DWORD frame{ 0U };
+			UINT64 size{ 0U };
 
-			for (DWORD j = 0; j < idx->nEntriesInUse; ++j) {
+			for (DWORD j{ 0U }; j < idx->nEntriesInUse; ++j) {
 				Seek(idx->aIndex[j].qwOffset);
 
-				std::unique_ptr<BYTE[]> pBuf(new(std::nothrow) BYTE[idx->aIndex[j].dwSize]);
-				AVISTDINDEX* p = (AVISTDINDEX*)pBuf.get();
+				const std::unique_ptr<BYTE[]> pBuf{new(std::nothrow) BYTE[idx->aIndex[j].dwSize]};
+				AVISTDINDEX* const p{ reinterpret_cast<AVISTDINDEX*>(const_cast<void*>(static_cast<const void*>(pBuf.get()))) };
 
-				if (!p || S_OK != ByteRead(pBuf.get(), idx->aIndex[j].dwSize) || p->qwBaseOffset >= (DWORDLONG)GetLength()) {
+				if (!p || (S_OK != ByteRead(pBuf.get(), idx->aIndex[j].dwSize)) || (p->qwBaseOffset >= static_cast<DWORDLONG>(GetLength()))) {
 					EmptyIndex();
 					return E_FAIL;
 				}
 
 				if (p->wLongsPerEntry == 6) {
 					// Matrox's MPEG-2 stuff generates bIndexSubType=16 and wLongsPerEntry=6
-					for (DWORD k = 0; k < p->nEntriesInUse * 3; k += 3) {
+					for (DWORD k{ 0U }; k < p->nEntriesInUse * 3; k += 3) {
 						s->cs[frame].filepos = p->qwBaseOffset + p->aIndex[k].dwOffset;
 						s->cs[frame].fKeyFrame = true;
 						s->cs[frame].fChunkHdr = false;
@@ -438,11 +438,11 @@ HRESULT CAviFile::BuildIndex()
 						++frame;
 					}
 				} else {
-					for (DWORD k = 0; k < p->nEntriesInUse; ++k) {
+					for (DWORD k{ 0U }; k < p->nEntriesInUse; ++k) {
 						s->cs[frame].size      = size;
 						s->cs[frame].filepos   = p->qwBaseOffset + p->aIndex[k].dwOffset;
 						s->cs[frame].fKeyFrame = !(p->aIndex[k].dwSize&AVISTDINDEX_DELTAFRAME)
-												 || s->strh.fccType == FCC('auds');
+												 || (s->strh.fccType == FCC('auds'));
 						s->cs[frame].fChunkHdr = false;
 						s->cs[frame].orgsize   = p->aIndex[k].dwSize&AVISTDINDEX_SIZEMASK;
 
@@ -459,10 +459,10 @@ HRESULT CAviFile::BuildIndex()
 
 			s->totalsize = size;
 		}
-	} else if (AVIOLDINDEX* idx = (AVIOLDINDEX*)m_idx1.get()) {
-		size_t len    = idx->cb / sizeof(idx->aIndex[0]);
+	} else if (AVIOLDINDEX* idx{ reinterpret_cast<AVIOLDINDEX*>(const_cast<void*>(static_cast<const void*>(m_idx1.get()))) }) {
+		const std::size_t len{ static_cast<std::size_t>(idx->cb / sizeof(idx->aIndex[0])) };
 
-		UINT64 offset = m_movis.front() + 8;
+		UINT64 offset{ static_cast<UINT64>(m_movis.front() + 8) };
 
 		//detect absolute chunk addressing (TODO: read AVI specification and make it better)
 		if (idx->aIndex[0].dwOffset > offset) {
@@ -475,32 +475,32 @@ HRESULT CAviFile::BuildIndex()
 			}
 		}
 
-		for (DWORD track = 0; track < m_avih.dwStreams; track++) {
-			strm_t* s = m_strms[track].get();
+		for (DWORD track{ 0U }; track < m_avih.dwStreams; ++track) {
+			strm_t* const s{ m_strms[track].get() };
 
 			// calculate the number of frames and set index size before using it
-			size_t nFrames = 0;
-			for (DWORD j = 0; j < len; ++j) {
+			std::size_t nFrames{ 0U };
+			for (DWORD j{ 0U }; j < len; ++j) {
 				if (TRACKNUM(idx->aIndex[j].dwChunkId) == track) {
-					nFrames++;
+					++nFrames;
 				}
 			}
 			s->cs.resize(nFrames);
 
 			// read index
-			size_t frame = 0;
-			UINT64 size = 0;
-			for (size_t i = 0; i < len; i++) {
+			std::size_t frame{ 0U };
+			UINT64 size{ 0U };
+			for (std::size_t i{ 0U }; i < len; ++i) {
 				if (TRACKNUM(idx->aIndex[i].dwChunkId) == track) {
 					s->cs[frame].size      = size;
 					s->cs[frame].filepos   = offset + idx->aIndex[i].dwOffset;
 					s->cs[frame].fKeyFrame = !!(idx->aIndex[i].dwFlags&AVIIF_KEYFRAME)
-											 || s->strh.fccType == FCC('auds') // FIXME: some audio index is without any kf flag
-											 || frame == 0; // grrr
-					s->cs[frame].fChunkHdr = i + 1 == len || idx->aIndex[i].dwOffset != idx->aIndex[i + 1].dwOffset;
+											 || (s->strh.fccType == FCC('auds')) // FIXME: some audio index is without any kf flag
+											 || (frame == 0); // grrr
+					s->cs[frame].fChunkHdr = (i + 1 == len) || (idx->aIndex[i].dwOffset != idx->aIndex[i + 1].dwOffset);
 					s->cs[frame].orgsize   = idx->aIndex[i].dwSize;
 
-					frame++;
+					++frame;
 					size += s->GetChunkSize(idx->aIndex[i].dwSize);
 				}
 			}
@@ -510,60 +510,58 @@ HRESULT CAviFile::BuildIndex()
 	}
 
 	m_idx1.reset();
-	for (DWORD track = 0; track < m_avih.dwStreams; track++) {
+	for (DWORD track{ 0U }; track < m_avih.dwStreams; ++track) {
 		m_strms[track]->indx.reset();
 	}
 
 	return S_OK;
 }
 
-void CAviFile::EmptyIndex(LONG TrackNum)
-{
+void CAviFile::EmptyIndex(const LONG TrackNum) {
 	if (TrackNum > -1) {
-		if ((DWORD)TrackNum < m_avih.dwStreams) {
-			strm_t* s = m_strms[TrackNum].get();
+		if (static_cast<DWORD>(TrackNum) < m_avih.dwStreams) {
+			strm_t* const s{ m_strms[TrackNum].get() };
 			s->cs.clear();
 			s->totalsize = 0;
 		}
 		return;
 	}
 
-	for (DWORD track = 0; track < m_avih.dwStreams; track++) {
-		strm_t* s = m_strms[track].get();
+	for (DWORD track{ 0U }; track < m_avih.dwStreams; ++track) {
+		strm_t* const s{ m_strms[track].get() };
 		s->cs.clear();
 		s->totalsize = 0;
 	}
 }
 
-bool CAviFile::IsInterleaved(bool fKeepInfo)
-{
-	if (m_strms.size() < 2) {
+[[nodiscard]] bool CAviFile::IsInterleaved(const bool fKeepInfo) {
+	if (m_strms.size() < 2U) {
 		return true;
 	}
 	/*
 		if (m_avih.dwFlags&AVIF_ISINTERLEAVED) // not reliable, nandub can write f*cked up files and still sets it
 			return true;
 	*/
-	for (DWORD i = 0; i < m_avih.dwStreams; ++i) {
+	for (DWORD i{ 0U }; i < m_avih.dwStreams; ++i) {
 		m_strms[i]->cs2.resize(m_strms[i]->cs.size());
 	}
 
 	std::vector<DWORD> curchunks(m_avih.dwStreams);
 	std::vector<UINT64> cursizes(m_avih.dwStreams);
 
-	int end = 0;
+	int end{ 0 };
 
 	for (;;) {
-		UINT64 fpmin = _I64_MAX;
+		UINT64 fpmin{ static_cast<UINT64>(_I64_MAX) };
 
-		DWORD n = (DWORD)-1;
-		for (DWORD i = 0; i < m_avih.dwStreams; ++i) {
-			DWORD curchunk = curchunks[i];
-			std::vector<strm_t::chunk>& cs = m_strms[i]->cs;
+		DWORD n{ static_cast<DWORD>(-1) };
+		for (DWORD i{ 0U }; i < m_avih.dwStreams; ++i) {
+			const DWORD curchunk{ static_cast<DWORD>(curchunks[i]) };
+			std::vector<strm_t::chunk>& cs{ m_strms[i]->cs };
 			if (curchunk >= cs.size()) {
 				continue;
 			}
-			UINT64 fp = cs[curchunk].filepos;
+			const UINT64 fp{ static_cast<UINT64>(cs[curchunk].filepos) };
 			if (fp < fpmin) {
 				fpmin = fp;
 				n = i;
@@ -573,15 +571,15 @@ bool CAviFile::IsInterleaved(bool fKeepInfo)
 			break;
 		}
 
-		strm_t* s = m_strms[n].get();
-		DWORD& curchunk = curchunks[n];
-		UINT64& cursize = cursizes[n];
+		strm_t* const s{ m_strms[n].get() };
+		DWORD& curchunk{ curchunks[n] };
+		UINT64& cursize{ cursizes[n] };
 
 		if (!s->IsRawSubtitleStream()) {
-			strm_t::chunk2& cs2 = s->cs2[curchunk];
-			cs2.t = (DWORD)(s->GetRefTime(curchunk, cursize)>>13); // for comparing later it is just as good as /10000 to get a near [ms] accuracy
+			strm_t::chunk2& cs2{ s->cs2[curchunk] };
+			cs2.t = static_cast<DWORD>((s->GetRefTime(curchunk, cursize)>>13)); // for comparing later it is just as good as /10000 to get a near [ms] accuracy
 			//cs2.t = (DWORD)(s->GetRefTime(curchunk, cursize)/10000);
-			cs2.n = end++;
+			cs2.n = ++end;
 		}
 
 		cursize = s->cs[curchunk].size;
@@ -590,20 +588,20 @@ bool CAviFile::IsInterleaved(bool fKeepInfo)
 
 	std::fill(curchunks.begin(), curchunks.end(), 0);
 
-	strm_t::chunk2 cs2last = {(DWORD)-1, 0};
+	strm_t::chunk2 cs2last {static_cast<DWORD>(-1), 0};
 
-	bool fInterleaved = true;
+	bool fInterleaved{ true };
 
 	while (fInterleaved) {
-		strm_t::chunk2 cs2min = {LONG_MAX, LONG_MAX};
+		strm_t::chunk2 cs2min {LONG_MAX, LONG_MAX};
 
-		DWORD n = (DWORD)-1;
-		for (DWORD i = 0; i < m_avih.dwStreams; ++i) {
-			DWORD curchunk = curchunks[i];
+		DWORD n{ static_cast<DWORD>(-1) };
+		for (DWORD i{ 0U }; i < m_avih.dwStreams; ++i) {
+			const DWORD curchunk{ static_cast<DWORD>(curchunks[i]) };
 			if (curchunk >= m_strms[i]->cs2.size()) {
 				continue;
 			}
-			strm_t::chunk2& cs2 = m_strms[i]->cs2[curchunk];
+			strm_t::chunk2& cs2{ m_strms[i]->cs2[curchunk] };
 			if (cs2.t < cs2min.t) {
 				cs2min = cs2;
 				n = i;
@@ -615,7 +613,7 @@ bool CAviFile::IsInterleaved(bool fKeepInfo)
 
 		++curchunks[n];
 
-		if (cs2last.t != (DWORD)-1 && abs((int)cs2min.n - (int)cs2last.n) >= 1000) {
+		if ((cs2last.t != static_cast<DWORD>(-1)) && (std::abs(static_cast<int>(cs2min.n) - static_cast<int>(cs2last.n)) >= 1000)) {
 			fInterleaved = false;
 		}
 
@@ -624,7 +622,7 @@ bool CAviFile::IsInterleaved(bool fKeepInfo)
 
 	if (fInterleaved && !fKeepInfo) {
 		// this is not needed anymore, let's save a little memory then
-		for (DWORD i = 0; i < m_avih.dwStreams; ++i) {
+		for (DWORD i{ 0U }; i < m_avih.dwStreams; ++i) {
 			m_strms[i]->cs2.clear();
 		}
 	}
@@ -632,35 +630,35 @@ bool CAviFile::IsInterleaved(bool fKeepInfo)
 	return fInterleaved;
 }
 
-REFERENCE_TIME CAviFile::strm_t::GetRefTime(DWORD frame, UINT64 size)
+REFERENCE_TIME CAviFile::strm_t::GetRefTime(const DWORD frame, const UINT64 size) const
 {
 	if (strh.dwRate == 0) {
 		return 0;
 	}
 	if (strh.fccType == FCC('auds')) {
-		WAVEFORMATEX* wfe = (WAVEFORMATEX*)strf.data();
+		WAVEFORMATEX* const wfe{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(strf.data()))) };
 		if (wfe->nBlockAlign == 0) {
 			return 0;
 		}
-		return (REFERENCE_TIME)ceil(10000000.0 * (size + strh.dwStart) * strh.dwScale / (unsigned __int64(strh.dwRate) * wfe->nBlockAlign));
+		return static_cast<REFERENCE_TIME>(std::ceil(10000000.0 * (size + strh.dwStart) * strh.dwScale / (static_cast<unsigned __int64>(strh.dwRate) * wfe->nBlockAlign)));
 		// need calculate in double, because the (10000000ui64 * size * strh.dwScale) can give overflow
 		// "ceil" is necessary to compensate for framenumber->reftime->framenumber conversion
 	}
-	return (REFERENCE_TIME)ceil(10000000.0 * (frame + strh.dwStart) * strh.dwScale / strh.dwRate);
+	return static_cast<REFERENCE_TIME>(std::ceil(10000000.0 * (frame + strh.dwStart) * strh.dwScale / strh.dwRate));
 	// need calculate in double, because the (10000000ui64 * frame * strh.dwScale) can give overflow (verified in practice)
 	// "ceil" is necessary to compensate for framenumber->reftime->framenumber conversion
 }
 
-DWORD CAviFile::strm_t::GetFrame(REFERENCE_TIME rt)
+DWORD CAviFile::strm_t::GetFrame(const REFERENCE_TIME rt) const
 {
 	DWORD frame;
 
-	if (strh.dwScale == 0 || rt <= 0 || cs.size() == 0) {
+	if ((strh.dwScale == 0) || (rt <= 0) || (cs.size() == 0U)) {
 		frame = 0;
 	} else if (strh.fccType == FCC('auds')) {
-		WAVEFORMATEX* wfe = (WAVEFORMATEX*)strf.data();
+		WAVEFORMATEX* const wfe{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(strf.data()))) };
 
-		UINT64 size = (UINT64)(double(rt) * wfe->nBlockAlign * strh.dwRate / (strh.dwScale * 10000000.0));
+		const UINT64 size{ static_cast<UINT64>((static_cast<double>(rt) * wfe->nBlockAlign * strh.dwRate / (strh.dwScale * 10000000.0))) };
 		// need calculate in double, because the (rt * wfe->nBlockAlign * strh.dwRate) can give overflow
 		frame = 1;
 		for (; frame < cs.size(); ++frame) {
@@ -670,20 +668,20 @@ DWORD CAviFile::strm_t::GetFrame(REFERENCE_TIME rt)
 		}
 		--frame;
 	} else {
-		frame = (DWORD)(double(rt) * strh.dwRate / (strh.dwScale * 10000000.0));
+		frame = static_cast<DWORD>((static_cast<double>(rt) * strh.dwRate / (strh.dwScale * 10000000.0)));
 		// need calculate in double, because the (rt * strh.dwRate) can give overflow (verified in practice)
 		if (frame >= cs.size()) {
-			frame = (DWORD)cs.size() - 1;
+			frame = static_cast<DWORD>(cs.size()) - 1;
 		}
 	}
 
 	return frame;
 }
 
-DWORD CAviFile::strm_t::GetKeyFrame(REFERENCE_TIME rt)
+DWORD CAviFile::strm_t::GetKeyFrame(const REFERENCE_TIME rt) const
 {
-	DWORD i = GetFrame(rt);
-	for (; i > 0; i--) {
+	DWORD i{ static_cast<DWORD>(GetFrame(rt)) };
+	for (; i > 0; --i) {
 		if (cs[i].fKeyFrame) {
 			break;
 		}
@@ -691,17 +689,18 @@ DWORD CAviFile::strm_t::GetKeyFrame(REFERENCE_TIME rt)
 	return i;
 }
 
-DWORD CAviFile::strm_t::GetChunkSize(DWORD size)
+DWORD CAviFile::strm_t::GetChunkSize(const DWORD size) const
 {
+	DWORD chunkSize{ size };
 	if (strh.fccType == FCC('auds')) {
-		WORD nBlockAlign = ((WAVEFORMATEX*)strf.data())->nBlockAlign;
-		size = nBlockAlign ? (size + (nBlockAlign - 1)) / nBlockAlign * nBlockAlign : 0; // round up for nando's vbr hack
+		const WORD nBlockAlign{ static_cast<WORD>((reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(strf.data()))))->nBlockAlign) };
+		chunkSize = nBlockAlign ? (chunkSize + (nBlockAlign - 1)) / nBlockAlign * nBlockAlign : 0; // round up for nando's vbr hack
 	}
 
-	return size;
+	return chunkSize;
 }
 
-bool CAviFile::strm_t::IsRawSubtitleStream()
+bool CAviFile::strm_t::IsRawSubtitleStream() const
 {
-	return (strn.Find("Subtitle") == 0 || (strh.fccType == FCC('txts') && cs.size() == 1));
+	return ((strn.Find("Subtitle") == 0) || ((strh.fccType == FCC('txts')) && (cs.size() == 1U)));
 }

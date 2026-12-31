@@ -69,170 +69,170 @@ protected:
 	std::unique_ptr<CBaseSplitterInputPin> m_pInput;
 	std::list<std::unique_ptr<CBaseSplitterOutputPin>> m_pOutputs;
 
-	CBaseSplitterOutputPin* GetOutputPin(DWORD TrackNum);
-	DWORD GetOutputTrackNum(CBaseSplitterOutputPin* pPin);
-	HRESULT AddOutputPin(DWORD TrackNum, std::unique_ptr<CBaseSplitterOutputPin>& pPin);
-	HRESULT RenameOutputPin(DWORD TrackNumSrc, DWORD TrackNumDst, std::vector<CMediaType> mts, BOOL bNeedReconnect = FALSE);
-	virtual HRESULT DeleteOutputs();
-	virtual HRESULT CreateOutputs(IAsyncReader* pAsyncReader) PURE; // override this ...
-	virtual LPCWSTR GetPartFilename(IAsyncReader* pAsyncReader);
+	[[nodiscard]] CBaseSplitterOutputPin* GetOutputPin(const DWORD TrackNum);
+	[[nodiscard]] DWORD GetOutputTrackNum(CBaseSplitterOutputPin* const pPin);
+	HRESULT AddOutputPin(const DWORD TrackNum, std::unique_ptr<CBaseSplitterOutputPin>& pPin);
+	HRESULT RenameOutputPin(const DWORD TrackNumSrc, const DWORD TrackNumDst, const std::vector<CMediaType> mts, const BOOL bNeedReconnect = FALSE);
+	[[nodiscard]] virtual HRESULT DeleteOutputs();
+	virtual HRESULT CreateOutputs(IAsyncReader* const pAsyncReader) PURE; // override this ...
+	[[nodiscard]] virtual LPCWSTR GetPartFilename(IAsyncReader* const pAsyncReader) const;
 
-	LONGLONG m_nOpenProgress = 100;
-	bool m_fAbort = false;
+	LONGLONG m_nOpenProgress{ 100 };
+	bool m_fAbort{ false };
 
-	REFERENCE_TIME m_rtDuration = 0; // derived filter should set this at the end of CreateOutputs
-	REFERENCE_TIME m_rtStart    = 0;
-	REFERENCE_TIME m_rtStop     = 0;
-	REFERENCE_TIME m_rtCurrent  = 0;
-	REFERENCE_TIME m_rtNewStart = 0;
-	REFERENCE_TIME m_rtNewStop  = 0;
-	double m_dRate = 1.0;
+	REFERENCE_TIME m_rtDuration{ 0 }; // derived filter should set this at the end of CreateOutputs
+	REFERENCE_TIME m_rtStart{ 0 };
+	REFERENCE_TIME m_rtStop{ 0 };
+	REFERENCE_TIME m_rtCurrent{ 0 };
+	REFERENCE_TIME m_rtNewStart{ 0 };
+	REFERENCE_TIME m_rtNewStop{ 0 };
+	double m_dRate{ 1.0 };
 
 	std::list<DWORD> m_bDiscontinuitySent;
 	std::list<CBaseSplitterOutputPin*> m_pActivePins;
 
 	CAMEvent m_eEndFlush;
-	bool m_fFlushing = false;
+	bool m_fFlushing{ false };
 
 	void DeliverBeginFlush();
 	void DeliverEndFlush();
 	HRESULT DeliverPacket(std::unique_ptr<CPacket> p);
 
-	int m_priority = THREAD_PRIORITY_NORMAL;
+	int m_priority{ static_cast<int>(THREAD_PRIORITY_NORMAL) };
 
 	CFontInstaller m_fontinst;
 
-	DWORD m_nFlag = 0;
+	DWORD m_nFlag{ 0U };
 
-	int m_iQueueDuration = QUEUE_DURATION_DEF; //  100..15000 ms
+	int m_iQueueDuration{ static_cast<int>(QUEUE_DURATION_DEF) }; //  100..15000 ms
 	//int m_iNetworkTimeout = NETWORK_TIMEOUT_DEF; // 2000..20000 ms
 
-	REFERENCE_TIME m_rtOffset = INVALID_TIME;
+	REFERENCE_TIME m_rtOffset{ INVALID_TIME };
 
 protected:
 	enum {CMD_EXIT, CMD_SEEK};
-	DWORD ThreadProc();
+	[[nodiscard]] DWORD ThreadProc();
 
 	// ... and also override all these too
 	virtual bool DemuxInit() PURE;
-	virtual void DemuxSeek(REFERENCE_TIME rt) PURE;
+	virtual void DemuxSeek(const REFERENCE_TIME rt) PURE;
 	virtual bool DemuxLoop() PURE;
-	virtual bool BuildPlaylist(LPCWSTR pszFileName, CHdmvClipInfo::CPlaylist& Items, BOOL bReadMVCExtension = TRUE) { return false; };
-	virtual bool BuildChapters(LPCWSTR pszFileName, CHdmvClipInfo::CPlaylist& PlaylistItems, CHdmvClipInfo::CPlaylistChapter& Items) { return false; };
+	[[nodiscard]] virtual bool BuildPlaylist([[maybe_unused]] const LPCWSTR pszFileName, [[maybe_unused]] CHdmvClipInfo::CPlaylist& Items, [[maybe_unused]] const BOOL bReadMVCExtension = TRUE) { return false; };
+	[[nodiscard]] virtual bool BuildChapters([[maybe_unused]] const LPCWSTR pszFileName, [[maybe_unused]] CHdmvClipInfo::CPlaylist& PlaylistItems, [[maybe_unused]] CHdmvClipInfo::CPlaylistChapter& Items) { return false; };
 
 public:
-	CBaseSplitterFilter(LPCWSTR pName, LPUNKNOWN pUnk, HRESULT* phr, const CLSID& clsid);
+	CBaseSplitterFilter(const LPCWSTR pName, const LPUNKNOWN pUnk, HRESULT* const phr, const CLSID& clsid);
 	virtual ~CBaseSplitterFilter();
 
-	bool IsSomePinDrying();
+	[[nodiscard]] bool IsSomePinDrying() const;
 
 	DECLARE_IUNKNOWN;
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
-	HRESULT BreakConnect(PIN_DIRECTION dir, CBasePin* pPin);
-	HRESULT CompleteConnect(PIN_DIRECTION dir, CBasePin* pPin);
+	[[nodiscard]] HRESULT BreakConnect(const PIN_DIRECTION dir, CBasePin* const pPin);
+	[[nodiscard]] HRESULT CompleteConnect(const PIN_DIRECTION dir, CBasePin* const pPin);
 
-	int GetPinCount();
-	CBasePin* GetPin(int n);
+	[[nodiscard]] int GetPinCount();
+	[[nodiscard]] CBasePin* GetPin(const int n);
 
-	STDMETHODIMP Stop();
-	STDMETHODIMP Pause();
-	STDMETHODIMP Run(REFERENCE_TIME tStart);
+	[[nodiscard]] STDMETHODIMP Stop();
+	[[nodiscard]] STDMETHODIMP Pause();
+	[[nodiscard]] STDMETHODIMP Run(const REFERENCE_TIME tStart);
 
 	// IFileSourceFilter
 
-	STDMETHODIMP Load(LPCOLESTR pszFileName, const AM_MEDIA_TYPE* pmt);
-	STDMETHODIMP GetCurFile(LPOLESTR* ppszFileName, AM_MEDIA_TYPE* pmt);
+	[[nodiscard]] STDMETHODIMP Load(const LPCOLESTR pszFileName, const AM_MEDIA_TYPE* const pmt);
+	[[nodiscard]] STDMETHODIMP GetCurFile(LPOLESTR* const ppszFileName, AM_MEDIA_TYPE* const pmt);
 
 	// IMediaSeeking
 
-	STDMETHODIMP GetCapabilities(DWORD* pCapabilities);
-	STDMETHODIMP CheckCapabilities(DWORD* pCapabilities);
-	STDMETHODIMP IsFormatSupported(const GUID* pFormat);
-	STDMETHODIMP QueryPreferredFormat(GUID* pFormat);
-	STDMETHODIMP GetTimeFormat(GUID* pFormat);
-	STDMETHODIMP IsUsingTimeFormat(const GUID* pFormat);
-	STDMETHODIMP SetTimeFormat(const GUID* pFormat);
-	STDMETHODIMP GetDuration(LONGLONG* pDuration);
-	STDMETHODIMP GetStopPosition(LONGLONG* pStop);
-	STDMETHODIMP GetCurrentPosition(LONGLONG* pCurrent);
-	STDMETHODIMP ConvertTimeFormat(LONGLONG* pTarget, const GUID* pTargetFormat, LONGLONG Source, const GUID* pSourceFormat);
-	STDMETHODIMP SetPositions(LONGLONG* pCurrent, DWORD dwCurrentFlags, LONGLONG* pStop, DWORD dwStopFlags);
-	STDMETHODIMP GetPositions(LONGLONG* pCurrent, LONGLONG* pStop);
-	STDMETHODIMP GetAvailable(LONGLONG* pEarliest, LONGLONG* pLatest);
-	STDMETHODIMP SetRate(double dRate);
-	STDMETHODIMP GetRate(double* pdRate);
-	STDMETHODIMP GetPreroll(LONGLONG* pllPreroll);
+	[[nodiscard]] STDMETHODIMP GetCapabilities(DWORD* const pCapabilities);
+	[[nodiscard]] STDMETHODIMP CheckCapabilities(DWORD* const pCapabilities);
+	[[nodiscard]] STDMETHODIMP IsFormatSupported(const GUID* const pFormat);
+	[[nodiscard]] STDMETHODIMP QueryPreferredFormat(GUID* const pFormat);
+	[[nodiscard]] STDMETHODIMP GetTimeFormat(GUID* const pFormat);
+	[[nodiscard]] STDMETHODIMP IsUsingTimeFormat(const GUID* const pFormat);
+	[[nodiscard]] STDMETHODIMP SetTimeFormat(const GUID* const pFormat);
+	[[nodiscard]] STDMETHODIMP GetDuration(LONGLONG* const pDuration);
+	[[nodiscard]] STDMETHODIMP GetStopPosition(LONGLONG* const pStop);
+	[[nodiscard]] STDMETHODIMP GetCurrentPosition(LONGLONG* const pCurrent);
+	[[nodiscard]] STDMETHODIMP ConvertTimeFormat(LONGLONG* const pTarget, const GUID* const pTargetFormat, const LONGLONG Source, const GUID* const pSourceFormat);
+	[[nodiscard]] STDMETHODIMP SetPositions(LONGLONG* const pCurrent, const DWORD dwCurrentFlags, LONGLONG* const pStop, const DWORD dwStopFlags);
+	[[nodiscard]] STDMETHODIMP GetPositions(LONGLONG* const pCurrent, LONGLONG* const pStop);
+	[[nodiscard]] STDMETHODIMP GetAvailable(LONGLONG* const pEarliest, LONGLONG* const pLatest);
+	[[nodiscard]] STDMETHODIMP SetRate(const double dRate);
+	[[nodiscard]] STDMETHODIMP GetRate(double* const pdRate);
+	[[nodiscard]] STDMETHODIMP GetPreroll(LONGLONG* const pllPreroll);
 
 protected:
 	friend class CBaseSplitterOutputPin;
-	virtual HRESULT SetPositionsInternal(void* id, LONGLONG* pCurrent, DWORD dwCurrentFlags, LONGLONG* pStop, DWORD dwStopFlags);
+	[[nodiscard]] virtual HRESULT SetPositionsInternal(void* const id, LONGLONG* const pCurrent, const DWORD dwCurrentFlags, LONGLONG* const pStop, const DWORD dwStopFlags);
 
 private:
-	REFERENCE_TIME m_rtLastStart = INVALID_TIME;
-	REFERENCE_TIME m_rtLastStop  = INVALID_TIME;
+	REFERENCE_TIME m_rtLastStart{ INVALID_TIME };
+	REFERENCE_TIME m_rtLastStop{ INVALID_TIME };
 	std::list<void*> m_LastSeekers;
 
 public:
 	// IAMOpenProgress
 
-	STDMETHODIMP QueryProgress(LONGLONG* pllTotal, LONGLONG* pllCurrent);
-	STDMETHODIMP AbortOperation();
+	[[nodiscard]] STDMETHODIMP QueryProgress(LONGLONG* const pllTotal, LONGLONG* const pllCurrent);
+	[[nodiscard]] STDMETHODIMP AbortOperation();
 
 	// IDispatch
 
-	STDMETHODIMP GetTypeInfoCount(UINT* pctinfo) {return E_NOTIMPL;}
-	STDMETHODIMP GetTypeInfo(UINT itinfo, LCID lcid, ITypeInfo** pptinfo) {return E_NOTIMPL;}
-	STDMETHODIMP GetIDsOfNames(REFIID riid, OLECHAR** rgszNames, UINT cNames, LCID lcid, DISPID* rgdispid) {return E_NOTIMPL;}
-	STDMETHODIMP Invoke(DISPID dispidMember, REFIID riid, LCID lcid, WORD wFlags, DISPPARAMS* pdispparams, VARIANT* pvarResult, EXCEPINFO* pexcepinfo, UINT* puArgErr) {return E_NOTIMPL;}
+	[[nodiscard]] STDMETHODIMP GetTypeInfoCount([[maybe_unused]] UINT* const pctinfo) {return E_NOTIMPL;}
+	[[nodiscard]] STDMETHODIMP GetTypeInfo([[maybe_unused]] const UINT itinfo, [[maybe_unused]] const LCID lcid, [[maybe_unused]] ITypeInfo** const pptinfo) {return E_NOTIMPL;}
+	[[nodiscard]] STDMETHODIMP GetIDsOfNames([[maybe_unused]] REFIID riid, [[maybe_unused]] OLECHAR** const rgszNames, [[maybe_unused]] const UINT cNames, [[maybe_unused]] const LCID lcid, [[maybe_unused]] DISPID* const rgdispid) {return E_NOTIMPL;}
+	[[nodiscard]] STDMETHODIMP Invoke([[maybe_unused]] const DISPID dispidMember, [[maybe_unused]] REFIID riid, [[maybe_unused]] const LCID lcid, [[maybe_unused]] const WORD wFlags, [[maybe_unused]] DISPPARAMS* const pdispparams, [[maybe_unused]] VARIANT* const pvarResult, [[maybe_unused]] EXCEPINFO* const pexcepinfo, [[maybe_unused]] UINT* const puArgErr) {return E_NOTIMPL;}
 
 	// IAMMediaContent
 
-	STDMETHODIMP get_AuthorName(BSTR* pbstrAuthorName);
-	STDMETHODIMP get_Title(BSTR* pbstrTitle);
-	STDMETHODIMP get_Rating(BSTR* pbstrRating);
-	STDMETHODIMP get_Description(BSTR* pbstrDescription);
-	STDMETHODIMP get_Copyright(BSTR* pbstrCopyright);
-	STDMETHODIMP get_BaseURL(BSTR* pbstrBaseURL) {return E_NOTIMPL;}
-	STDMETHODIMP get_LogoURL(BSTR* pbstrLogoURL) {return E_NOTIMPL;}
-	STDMETHODIMP get_LogoIconURL(BSTR* pbstrLogoURL) {return E_NOTIMPL;}
-	STDMETHODIMP get_WatermarkURL(BSTR* pbstrWatermarkURL) {return E_NOTIMPL;}
-	STDMETHODIMP get_MoreInfoURL(BSTR* pbstrMoreInfoURL) {return E_NOTIMPL;}
-	STDMETHODIMP get_MoreInfoBannerImage(BSTR* pbstrMoreInfoBannerImage) {return E_NOTIMPL;}
-	STDMETHODIMP get_MoreInfoBannerURL(BSTR* pbstrMoreInfoBannerURL) {return E_NOTIMPL;}
-	STDMETHODIMP get_MoreInfoText(BSTR* pbstrMoreInfoText) {return E_NOTIMPL;}
+	[[nodiscard]] STDMETHODIMP get_AuthorName(BSTR* const pbstrAuthorName);
+	[[nodiscard]] STDMETHODIMP get_Title(BSTR* const pbstrTitle);
+	[[nodiscard]] STDMETHODIMP get_Rating(BSTR* const pbstrRating);
+	[[nodiscard]] STDMETHODIMP get_Description(BSTR* const pbstrDescription);
+	[[nodiscard]] STDMETHODIMP get_Copyright(BSTR* const pbstrCopyright);
+	[[nodiscard]] STDMETHODIMP get_BaseURL([[maybe_unused]] BSTR* const pbstrBaseURL) {return E_NOTIMPL;}
+	[[nodiscard]] STDMETHODIMP get_LogoURL([[maybe_unused]] BSTR* const pbstrLogoURL) {return E_NOTIMPL;}
+	[[nodiscard]] STDMETHODIMP get_LogoIconURL([[maybe_unused]] BSTR* const pbstrLogoURL) {return E_NOTIMPL;}
+	[[nodiscard]] STDMETHODIMP get_WatermarkURL([[maybe_unused]] BSTR* const pbstrWatermarkURL) {return E_NOTIMPL;}
+	[[nodiscard]] STDMETHODIMP get_MoreInfoURL([[maybe_unused]] BSTR* const pbstrMoreInfoURL) {return E_NOTIMPL;}
+	[[nodiscard]] STDMETHODIMP get_MoreInfoBannerImage([[maybe_unused]] BSTR* const pbstrMoreInfoBannerImage) {return E_NOTIMPL;}
+	[[nodiscard]] STDMETHODIMP get_MoreInfoBannerURL([[maybe_unused]] BSTR* const pbstrMoreInfoBannerURL) {return E_NOTIMPL;}
+	[[nodiscard]] STDMETHODIMP get_MoreInfoText([[maybe_unused]] BSTR* const pbstrMoreInfoText) {return E_NOTIMPL;}
 
 	// IAMExtendedSeeking
 
-	STDMETHODIMP get_ExSeekCapabilities(long* pExCapabilities);
-	STDMETHODIMP get_MarkerCount(long* pMarkerCount);
-	STDMETHODIMP get_CurrentMarker(long* pCurrentMarker);
-	STDMETHODIMP GetMarkerTime(long MarkerNum, double* pMarkerTime);
-	STDMETHODIMP GetMarkerName(long MarkerNum, BSTR* pbstrMarkerName);
-	STDMETHODIMP put_PlaybackSpeed(double Speed) {return E_NOTIMPL;}
-	STDMETHODIMP get_PlaybackSpeed(double* pSpeed) {return E_NOTIMPL;}
+	[[nodiscard]] STDMETHODIMP get_ExSeekCapabilities(long* const pExCapabilities);
+	[[nodiscard]] STDMETHODIMP get_MarkerCount(long* const pMarkerCount);
+	[[nodiscard]] STDMETHODIMP get_CurrentMarker(long* const pCurrentMarker);
+	[[nodiscard]] STDMETHODIMP GetMarkerTime(const long MarkerNum, double* const pMarkerTime);
+	[[nodiscard]] STDMETHODIMP GetMarkerName(const long MarkerNum, BSTR* const pbstrMarkerName);
+	[[nodiscard]] STDMETHODIMP put_PlaybackSpeed([[maybe_unused]] const double Speed) {return E_NOTIMPL;}
+	[[nodiscard]] STDMETHODIMP get_PlaybackSpeed([[maybe_unused]] double* const pSpeed) {return E_NOTIMPL;}
 
 	// IKeyFrameInfo
 
 	STDMETHODIMP_(HRESULT) GetKeyFrameCount(UINT& nKFs);
-	STDMETHODIMP_(HRESULT) GetKeyFrames(const GUID* pFormat, REFERENCE_TIME* pKFs, UINT& nKFs);
+	STDMETHODIMP_(HRESULT) GetKeyFrames(const GUID* const pFormat, REFERENCE_TIME* const pKFs, UINT& nKFs);
 
 	// IBufferInfo
 
 	STDMETHODIMP_(int) GetCount();
-	STDMETHODIMP GetStatus(int i, int& samples, int& size);
+	[[nodiscard]] STDMETHODIMP GetStatus(const int i, int& samples, int& size);
 	STDMETHODIMP_(DWORD) GetPriority();
 
 	// IExFilterConfig
 
-	STDMETHODIMP Flt_GetInt(LPCSTR field, int *value) override;
-	STDMETHODIMP Flt_GetInt64(LPCSTR field, __int64* value) override;
-	STDMETHODIMP Flt_SetInt(LPCSTR field, int value) override;
+	[[nodiscard]] STDMETHODIMP Flt_GetInt(const LPCSTR field, int* const value)override;
+	[[nodiscard]] STDMETHODIMP Flt_GetInt64(const LPCSTR field, __int64 * const value)override;
+	[[nodiscard]] STDMETHODIMP Flt_SetInt(const LPCSTR field, const int value)override;
 
 public:
 	CComQIPtr<ISyncReader> m_pSyncReader;
 
-	DWORD GetFlag() { return m_nFlag; }
+	[[nodiscard]] constexpr DWORD GetFlag() const noexcept { return m_nFlag; }
 
 protected:
 	void SortOutputPin();

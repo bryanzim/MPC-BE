@@ -32,20 +32,20 @@ protected:
 	CComQIPtr<IAsyncReader> m_pAsyncReader;
 
 public:
-	CBaseSplitterInputPin(LPCWSTR pName, CBaseSplitterFilter* pFilter, CCritSec* pLock, HRESULT* phr);
+	CBaseSplitterInputPin(const LPCWSTR pName, CBaseSplitterFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr);
 	virtual ~CBaseSplitterInputPin();
 
-	HRESULT GetAsyncReader(IAsyncReader** ppAsyncReader);
+	[[nodiscard]] HRESULT GetAsyncReader(IAsyncReader** const ppAsyncReader) const;
 
 	DECLARE_IUNKNOWN;
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
-	HRESULT CheckMediaType(const CMediaType* pmt);
+	[[nodiscard]] HRESULT CheckMediaType(const CMediaType* const pmt);
 
-	HRESULT CheckConnect(IPin* pPin);
-	HRESULT BreakConnect();
-	HRESULT CompleteConnect(IPin* pPin);
+	[[nodiscard]] HRESULT CheckConnect(IPin* const pPin);
+	[[nodiscard]] HRESULT BreakConnect();
+	[[nodiscard]] HRESULT CompleteConnect(IPin* const pPin);
 
-	STDMETHODIMP BeginFlush();
-	STDMETHODIMP EndFlush();
+	[[nodiscard]] STDMETHODIMP BeginFlush();
+	[[nodiscard]] STDMETHODIMP EndFlush();
 };

@@ -22,7 +22,7 @@
 
 #include <afxwin.h>
 #include <HighDPI.h>
-#include "ExtLib/ui/ResizableLib/ResizableDialog.h"
+#include "ExtLib/compat/ResizableLib/ResizableDialog.h"
 
 class CmdLineHelpDlg : public CResizableDialog, public CDPI
 {
@@ -34,13 +34,13 @@ private:
 	CFont m_font;
 
 public:
-	CmdLineHelpDlg(const CStringW& cmdLine);
+	explicit CmdLineHelpDlg(const CStringW& cmdLine);
 	virtual ~CmdLineHelpDlg();
 
 	enum { IDD = IDD_CMD_LINE_HELP };
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
+	virtual void DoDataExchange(CDataExchange* const pDX);
 	afx_msg virtual BOOL OnInitDialog();
 
 	DECLARE_MESSAGE_MAP()

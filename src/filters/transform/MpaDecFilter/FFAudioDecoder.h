@@ -20,6 +20,10 @@
 
 #pragma once
 
+#include <cstdint>
+#include <cstddef>
+
+
 #include "PaddedBuffer.h"
 #include "AudioTools/SampleFormat.h"
 #include "AudioTools/Mixer.h"
@@ -31,7 +35,7 @@ struct AVFrame;
 struct AVPacket;
 
 enum AVCodecID FindCodec(const GUID subtype);
-const char* GetCodecDescriptorName(enum AVCodecID codec_id);
+[[nodiscard]] const char* GetCodecDescriptorName(const enum AVCodecID codec_id);
 
 class CMpaDecFilter;
 
@@ -40,11 +44,11 @@ class CMpaDecFilter;
 class CFFAudioDecoder
 {
 private:
-	const AVCodec*        m_pAVCodec = nullptr;
-	AVCodecContext*       m_pAVCtx   = nullptr;
-	AVCodecParserContext* m_pParser  = nullptr;
-	AVFrame*              m_pFrame   = nullptr;
-	AVPacket*             m_pPacket  = nullptr;
+	const AVCodec* m_pAVCodec{ nullptr };
+	AVCodecContext* m_pAVCtx{ nullptr };
+	AVCodecParserContext* m_pParser{ nullptr };
+	AVFrame* m_pFrame{ nullptr };
+	AVPacket* m_pPacket{ nullptr };
 
 	struct {
 		int flavor;
@@ -53,44 +57,44 @@ private:
 		int sub_packet_h;
 		int sub_packet_size;
 		unsigned int deint_id;
-	} m_raData = {};
+	} m_raData{};
 
-	HRESULT ParseRealAudioHeader(const BYTE* extra, const int extralen);
+	[[nodiscard]] HRESULT ParseRealAudioHeader(const BYTE* const extra, const int extralen);
 
-	bool m_bNeedSyncpoint = false;
-	bool m_bStereoDownmix = false;
-	bool m_bNeedReinit    = false;
+	bool m_bNeedSyncpoint{ false };
+	bool m_bStereoDownmix{ false };
+	bool m_bNeedReinit{ false };
 
-	bool m_bNeedMix       = false;
-	int m_MixerSamplerate = 0;
-	int m_MixerChannels   = 0;
-	uint64_t m_MixerChannelLayout = 0;
+	bool m_bNeedMix{ false };
+	int m_MixerSamplerate{ 0 };
+	int m_MixerChannels{ 0 };
+	std::uint64_t m_MixerChannelLayout{ 0U };
 	CMixer m_Mixer;
 
 	CMpaDecFilter* m_pFilter;
 
 public:
-	CFFAudioDecoder(CMpaDecFilter* pFilter);
+	explicit CFFAudioDecoder(CMpaDecFilter* const pFilter);
 
-	bool    Init(enum AVCodecID codecID, CMediaType* mediaType);
-	void    SetDRC(bool bDRC);
-	void    SetStereoDownmix(bool bStereoDownmix);
+	[[nodiscard]] bool Init(const enum AVCodecID codecID, CMediaType* const mediaType);
+	void SetDRC(const bool bDRC);
+	void SetStereoDownmix(const bool bStereoDownmix);
 
-	HRESULT RealPrepare(BYTE* p, int buffsize, CPaddedBuffer& BuffOut);
-	HRESULT SendData(BYTE* p, int size, int* out_size = nullptr);
-	HRESULT ReceiveData(std::vector<BYTE>& BuffOut, size_t& outputSize, SampleFormat& samplefmt, REFERENCE_TIME& rtStart);
-	void    FlushBuffers();
-	void    StreamFinish();
+	[[nodiscard]] HRESULT RealPrepare(BYTE* const p, const int buffsize, CPaddedBuffer& BuffOut);
+	[[nodiscard]] HRESULT SendData(BYTE* const p, const int size, int* const out_size = nullptr);
+	HRESULT ReceiveData(std::vector<BYTE>& BuffOut, std::size_t& outputSize, SampleFormat& samplefmt, REFERENCE_TIME& rtStart);
+	void FlushBuffers();
+	void StreamFinish();
 
 	// info
-	enum AVCodecID GetCodecId(); // safe
-	const char* GetCodecName();  // unsafe
-	SampleFormat GetSampleFmt(); // unsafe
-	DWORD GetSampleRate();       // unsafe
-	WORD  GetChannels();         // unsafe
-	DWORD GetChannelMask();      // unsafe
-	WORD  GetCoddedBitdepth();   // unsafe
+	enum AVCodecID GetCodecId() const; // safe
+	[[nodiscard]] const char* GetCodecName() const;  // unsafe
+	[[nodiscard]] SampleFormat GetSampleFmt() const; // unsafe
+	[[nodiscard]] DWORD GetSampleRate() const;       // unsafe
+	[[nodiscard]] WORD GetChannels() const;         // unsafe
+	[[nodiscard]] DWORD GetChannelMask() const;      // unsafe
+	[[nodiscard]] WORD GetCoddedBitdepth() const;   // unsafe
 
-	bool NeedReinit()    const { return m_bNeedReinit;    }
-	bool NeedSyncPoint() const { return m_bNeedSyncpoint; }
+	[[nodiscard]] constexpr bool NeedReinit() const noexcept { return m_bNeedReinit; }
+	[[nodiscard]] constexpr bool NeedSyncPoint() const noexcept { return m_bNeedSyncpoint; }
 };

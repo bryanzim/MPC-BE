@@ -20,4 +20,4 @@
 
 #pragma once
 
-LPCWSTR ID3v2PictureTypeToStr(BYTE pictureType);
+[[nodiscard]] LPCWSTR ID3v2PictureTypeToStr(const BYTE pictureType);

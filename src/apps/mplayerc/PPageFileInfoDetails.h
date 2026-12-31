@@ -32,7 +32,7 @@ class CPPageFileInfoDetails : public CPropertyPage
 	DECLARE_DYNAMIC(CPPageFileInfoDetails)
 
 private:
-	HICON   m_hIcon = nullptr;
+	HICON   m_hIcon{ nullptr };
 
 	CStatic  m_icon;
 	CStringW m_fn;
@@ -44,20 +44,20 @@ private:
 	CStringW m_encodingText;
 	CEdit    m_encoding;
 
-	void InitEncoding(IFilterGraph* pFG, IDvdInfo2* pDVDI);
+	void InitEncoding(IFilterGraph* const pFG, IDvdInfo2* const pDVDI);
 
 public:
-	CPPageFileInfoDetails(const CStringW& fn, IFilterGraph* pFG, IAllocatorPresenter* pCAP, IDvdInfo2* pDVDI);
+	CPPageFileInfoDetails(const CStringW& fn, IFilterGraph* const pFG, IAllocatorPresenter* const pCAP, IDvdInfo2* const pDVDI);
 	virtual ~CPPageFileInfoDetails();
 
 	enum { IDD = IDD_FILEPROPDETAILS };
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL OnInitDialog();
-	virtual BOOL OnSetActive();
-	virtual LRESULT OnSetPageFocus(WPARAM wParam, LPARAM lParam);
-	afx_msg void OnSize(UINT nType, int cx, int cy);
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL OnInitDialog();
+	[[nodiscard]] virtual BOOL OnSetActive();
+	[[nodiscard]] virtual LRESULT OnSetPageFocus(const WPARAM wParam, const LPARAM lParam);
+	afx_msg void OnSize(const UINT nType, const int cx, const int cy);
 
 	DECLARE_MESSAGE_MAP()
 

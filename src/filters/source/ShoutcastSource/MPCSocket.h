@@ -1,4 +1,4 @@
-/*
+﻿/*
  * (C) 2012-2025 see Authors.txt
  *
  * This file is part of MPC-BE.
@@ -26,40 +26,40 @@
 class CMPCSocket : public CSocket
 {
 protected:
-	int			m_nTimerID = 0;
+	int		 m_nTimerID{ 0 };
 
-	BOOL		m_bProxyEnable = FALSE;
+	BOOL	 m_bProxyEnable{ static_cast<BOOL>(FALSE) };
 	CStringW	m_sProxyServer;
-	DWORD		m_nProxyPort = 0;
+	DWORD	 m_nProxyPort{ 0U };
 
-	CStringA	m_sUserAgent = "MPC-BE";
+	CStringA m_sUserAgent{ "MPC-BE" };
 
 	CStringA	m_RequestHdr;
 	CStringA	m_Hdr;
 
 	std::list<CStringA> m_AddHeaderParams;
 
-	UINT		m_uConnectTimeOut = 0;
-	UINT		m_uReceiveTimeOut = 0;
+	UINT	 m_uConnectTimeOut{ 0U };
+	UINT	 m_uReceiveTimeOut{ 0U };
 
-	virtual BOOL OnMessagePending();
+	[[nodiscard]] virtual BOOL OnMessagePending();
 
 public:
-	CMPCSocket();
+	explicit CMPCSocket();
 
 	virtual ~CMPCSocket() {
 		KillTimeOut();
 	}
 
-	BOOL Connect(const CStringW& url, const BOOL bConnectOnly = FALSE);
-	BOOL Connect(const CUrlParser& urlParser, const BOOL bConnectOnly = FALSE);
+	[[nodiscard]] BOOL Connect(const CStringW& url, const BOOL bConnectOnly = FALSE);
+	[[nodiscard]] BOOL Connect(const CUrlParser& urlParser, const BOOL bConnectOnly = FALSE);
 
 	void SetTimeOut(const UINT uConnectTimeOut, const UINT uReceiveTimeOut);
-	BOOL SetTimeOut(const UINT uTimeOut);
-	BOOL KillTimeOut();
+	[[nodiscard]] BOOL SetTimeOut(const UINT uTimeOut);
+	[[nodiscard]] BOOL KillTimeOut();
 
-	BOOL SendRequest();
-	CStringA GetHeader() { return m_Hdr; };
+	[[nodiscard]] BOOL SendRequest();
+	[[nodiscard]] CStringA GetHeader() const { return m_Hdr; };
 
 	void SetProxy(const CStringW& ProxyServer, const DWORD ProxyPort);
 	void SetUserAgent(const CStringA& UserAgent);

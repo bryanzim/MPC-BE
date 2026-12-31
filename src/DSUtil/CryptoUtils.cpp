@@ -23,11 +23,10 @@
 
 #pragma comment(lib, "Crypt32.lib")
 
-CStringW BynaryToBase64W(const BYTE* bytes, DWORD bytesLen)
-{
+[[nodiscard]] CStringW BynaryToBase64W(const BYTE* const bytes, const DWORD bytesLen){
 	CStringW base64;
 
-	DWORD base64Len = 0;
+	DWORD base64Len{ 0U };
 	if (::CryptBinaryToStringW(bytes, bytesLen,
 			CRYPT_STRING_BASE64 | CRYPT_STRING_NOCRLF,
 			nullptr, &base64Len)) {
@@ -44,11 +43,10 @@ CStringW BynaryToBase64W(const BYTE* bytes, DWORD bytesLen)
 }
 
 
-unsigned Base64ToBynary(CStringW base64, BYTE** ppBytes)
-{
+[[nodiscard]] unsigned Base64ToBynary(const CStringW base64, BYTE** const ppBytes){
 	ASSERT(*ppBytes == nullptr);
 
-	DWORD dwLen = 0;
+	DWORD dwLen{ 0U };
 	if (::CryptStringToBinaryW(base64, base64.GetLength(),
 		CRYPT_STRING_BASE64,
 		nullptr, &dwLen,
@@ -72,9 +70,9 @@ unsigned Base64ToBynary(CStringW base64, BYTE** ppBytes)
 	return 0;
 }
 
-unsigned Base64ToBynary(CStringW base64, std::unique_ptr<BYTE[]>& pBytes)
+unsigned Base64ToBynary(const CStringW base64, std::unique_ptr<BYTE[]>& pBytes)
 {
-	DWORD dwLen = 0;
+	DWORD dwLen{ 0U };
 	if (::CryptStringToBinaryW(base64, base64.GetLength(),
 		CRYPT_STRING_BASE64,
 		nullptr, &dwLen,
@@ -93,9 +91,9 @@ unsigned Base64ToBynary(CStringW base64, std::unique_ptr<BYTE[]>& pBytes)
 	return 0;
 }
 
-unsigned Base64ToBynary(CStringW base64, std::vector<BYTE>& bytes)
+unsigned Base64ToBynary(const CStringW base64, std::vector<BYTE>& bytes)
 {
-	DWORD dwLen = 0;
+	DWORD dwLen{ 0U };
 	if (::CryptStringToBinaryW(base64, base64.GetLength(),
 			CRYPT_STRING_BASE64,
 			nullptr, &dwLen,

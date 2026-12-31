@@ -19,6 +19,12 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cstdint>
+#include <cstddef>
+
 #include "APEFile.h"
 
 /* The earliest and latest file formats supported */
@@ -36,36 +42,36 @@
 
 struct APEContext {
 	/* Derived fields */
-	uint32_t junklength;
-	uint32_t firstframe;
-	uint32_t totalsamples;
+	std::uint32_t junklength;
+	std::uint32_t firstframe;
+	std::uint32_t totalsamples;
 	int currentframe;
 
 	/* Info from Descriptor Block */
-	int16_t fileversion;
-	int16_t padding1;
-	uint32_t descriptorlength;
-	uint32_t headerlength;
-	uint32_t seektablelength;
-	uint32_t wavheaderlength;
-	uint32_t audiodatalength;
-	uint32_t audiodatalength_high;
-	uint32_t wavtaillength;
-	uint8_t md5[16];
+	std::int16_t fileversion;
+	std::int16_t padding1;
+	std::uint32_t descriptorlength;
+	std::uint32_t headerlength;
+	std::uint32_t seektablelength;
+	std::uint32_t wavheaderlength;
+	std::uint32_t audiodatalength;
+	std::uint32_t audiodatalength_high;
+	std::uint32_t wavtaillength;
+	std::array<std::uint8_t, 16U> md5;
 
 	/* Info from Header Block */
-	uint16_t compressiontype;
-	uint16_t formatflags;
-	uint32_t blocksperframe;
-	uint32_t finalframeblocks;
-	uint32_t totalframes;
-	uint16_t bps;
-	uint16_t channels;
-	uint32_t samplerate;
+	std::uint16_t compressiontype;
+	std::uint16_t formatflags;
+	std::uint32_t blocksperframe;
+	std::uint32_t finalframeblocks;
+	std::uint32_t totalframes;
+	std::uint16_t bps;
+	std::uint16_t channels;
+	std::uint32_t samplerate;
 
 	/* Seektable */
-	std::unique_ptr<uint32_t[]> seektable;
-	std::unique_ptr<uint8_t[]> bittable;
+	std::unique_ptr<std::uint32_t[]> seektable;
+	std::unique_ptr<std::uint8_t[]> bittable;
 };
 
 //
@@ -73,23 +79,22 @@ struct APEContext {
 //
 
 CAPEFile::CAPEFile()
-	: CAudioFile()
+	: CAudioFile{}
 {
 	m_subtype = MEDIASUBTYPE_APE;
 	m_wFormatTag = 0x5041;
 }
 
-HRESULT CAPEFile::Open(CBaseSplitterFile* pFile, const int headerpos)
-{
+[[nodiscard]] HRESULT CAPEFile::Open(CBaseSplitterFile* const pFile, const int headerpos) {
 	m_pFile = pFile;
 	m_pFile->Seek(headerpos);
 
-	DWORD id = 0;
-	if (m_pFile->ByteRead(&id, 4) != S_OK || id != FCC('MAC ')) {
+	DWORD id{ 0U };
+	if ((m_pFile->ByteRead(&id, 4) != S_OK) || (id != FCC('MAC '))) {
 		return E_FAIL;
 	}
 
-	int version = 0;
+	int version{ 0 };
 	m_pFile->ByteRead(&version, 2);
 	if (version < APE_MIN_VERSION) {
 		DLog(L"CAPEFile::Open() : Attempting to open an APE file with unsupported version. APE file version : %d, MIN Supported version : %d", version, APE_MIN_VERSION);
@@ -100,7 +105,7 @@ HRESULT CAPEFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 	}
 
 	APEContext ape;
-	memset(&ape, 0, sizeof(APEContext));
+	std::memset(&ape, 0, sizeof(APEContext));
 	ape.junklength  = headerpos;
 	ape.fileversion = version;
 
@@ -113,7 +118,7 @@ HRESULT CAPEFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 		m_pFile->ByteRead(&ape.audiodatalength     , 4);
 		m_pFile->ByteRead(&ape.audiodatalength_high, 4);
 		m_pFile->ByteRead(&ape.wavtaillength       , 4);
-		m_pFile->ByteRead(&ape.md5                 , 16);
+		m_pFile->ByteRead(ape.md5.data()                 , 16);
 
 		// Skip any unknown bytes at the end of the descriptor. This is for future compatibility
 		if (ape.descriptorlength > 52) {
@@ -150,9 +155,9 @@ HRESULT CAPEFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 		if (ape.formatflags & MAC_FORMAT_FLAG_HAS_SEEK_ELEMENTS) {
 			m_pFile->ByteRead(&ape.seektablelength, 4);
 			ape.headerlength += 4;
-			ape.seektablelength *= sizeof(int32_t);
+			ape.seektablelength *= sizeof(std::int32_t);
 		} else {
-			ape.seektablelength = ape.totalframes * sizeof(int32_t);
+			ape.seektablelength = ape.totalframes * sizeof(std::int32_t);
 		}
 
 		if (ape.formatflags & MAC_FORMAT_FLAG_8_BIT) {
@@ -165,7 +170,7 @@ HRESULT CAPEFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 
 		if (ape.fileversion >= 3950) {
 			ape.blocksperframe = 73728 * 4;
-		} else if (ape.fileversion >= 3900 || (ape.fileversion >= 3800  && ape.compressiontype >= 4000)) {
+		} else if ((ape.fileversion >= 3900) || ((ape.fileversion >= 3800)  && (ape.compressiontype >= 4000))) {
 			ape.blocksperframe = 73728;
 		} else {
 			ape.blocksperframe = 9216;
@@ -189,14 +194,14 @@ HRESULT CAPEFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 		DLog(L"CAPEFile::Open() : Too many frames: %u", ape.totalframes);
 		return E_FAIL;
 	}
-	if (ape.seektablelength / (uint32_t)sizeof(uint32_t) < ape.totalframes) {
-		DLog(L"CAPEFile::Open() : Number of seek entries is less than number of frames: %u vs. %u", ape.seektablelength / (uint32_t)sizeof(uint32_t), ape.totalframes);
+	if (ape.seektablelength / static_cast<std::uint32_t>(sizeof(std::uint32_t)) < ape.totalframes) {
+		DLog(L"CAPEFile::Open() : Number of seek entries is less than number of frames: %u vs. %u", ape.seektablelength / static_cast<std::uint32_t>(sizeof(std::uint32_t)), ape.totalframes);
 		return E_FAIL;
 	}
 
 	ape.firstframe = ape.junklength + ape.descriptorlength + ape.headerlength + ape.seektablelength + ape.wavheaderlength;
 	if (ape.fileversion < 3810)
-		ape.firstframe += ape.totalframes;
+		{ ape.firstframe += ape.totalframes; }
 	ape.currentframe = 0;
 
 	ape.totalsamples = ape.finalframeblocks;
@@ -205,23 +210,23 @@ HRESULT CAPEFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 	}
 
 	if (ape.seektablelength > 0) {
-		ape.seektable.reset(new(std::nothrow) uint32_t[ape.seektablelength]);
+		ape.seektable.reset(new(std::nothrow) std::uint32_t[ape.seektablelength]);
 		if (!ape.seektable) {
 			return E_OUTOFMEMORY;
 		}
-		memset(ape.seektable.get(), 0, ape.seektablelength);
-		for (size_t i = 0; i < ape.seektablelength / sizeof(uint32_t) && m_pFile->GetRemaining() >= 4; i++) {
+		std::memset(ape.seektable.get(), 0, ape.seektablelength);
+		for (std::size_t i{ 0U }; (i < ape.seektablelength / sizeof(std::uint32_t)) && (m_pFile->GetRemaining() >= 4); ++i) {
 			m_pFile->ByteRead(&ape.seektable[i], 4);
 		}
 		if (ape.fileversion < 3810) {
-			ape.bittable.reset(new(std::nothrow) uint8_t[ape.totalframes]);
+			ape.bittable.reset(new(std::nothrow) std::uint8_t[ape.totalframes]);
 
 			if (!ape.bittable) {
 				ape.seektable.reset();
 				return E_OUTOFMEMORY;
 			}
-			memset(ape.bittable.get(), 0, ape.totalframes);
-			for (size_t i = 0; i < ape.totalframes && m_pFile->GetRemaining(); i++) {
+			std::memset(ape.bittable.get(), 0, ape.totalframes);
+			for (std::size_t i{ 0U }; (i < ape.totalframes) && (m_pFile->GetRemaining()); ++i) {
 				m_pFile->ByteRead(&ape.bittable[i], 1);
 			}
 		}
@@ -239,7 +244,7 @@ HRESULT CAPEFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 	m_frames[0].pos     = ape.firstframe;
 	m_frames[0].nblocks = ape.blocksperframe;
 	m_frames[0].skip    = 0;
-	for (size_t i = 1; i < ape.totalframes; i++) {
+	for (std::size_t i{ 1U }; i < ape.totalframes; ++i) {
 		m_frames[i].pos      = ape.seektable[i] + ape.junklength;
 		m_frames[i].nblocks  = ape.blocksperframe;
 		m_frames[i - 1].size = m_frames[i].pos - m_frames[i - 1].pos;
@@ -247,18 +252,18 @@ HRESULT CAPEFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 	}
 	m_frames[ape.totalframes - 1].nblocks = ape.finalframeblocks;
 	/* calculate final packet size from total file size, if available */
-	const __int64 file_size = m_pFile->GetLength();
-	int final_size = 0;
+	const __int64 file_size{ static_cast<__int64>(m_pFile->GetLength()) };
+	int final_size{ 0 };
 	if (file_size > 0) {
 		final_size = file_size - m_frames[ape.totalframes - 1].pos - ape.wavtaillength;
 		final_size -= final_size & 3;
 	}
-	if (file_size <= 0 || final_size <= 0) {
+	if ((file_size <= 0) || (final_size <= 0)) {
 		final_size = ape.finalframeblocks * 8;
 	}
 	m_frames[ape.totalframes - 1].size = final_size;
 
-	for (size_t i = 0; i < ape.totalframes; i++) {
+	for (std::size_t i{ 0U }; i < ape.totalframes; ++i) {
 		if(m_frames[i].skip){
 			m_frames[i].pos  -= m_frames[i].skip;
 			m_frames[i].size += m_frames[i].skip;
@@ -266,8 +271,8 @@ HRESULT CAPEFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 		m_frames[i].size = (m_frames[i].size + 3) & ~3;
 	}
 	if (ape.fileversion < 3810) {
-		for (size_t i = 0; i < ape.totalframes; i++) {
-			if (i < ape.totalframes - 1 && ape.bittable[i + 1]) {
+		for (std::size_t i{ 0U }; i < ape.totalframes; ++i) {
+			if ((i < ape.totalframes - 1) && ape.bittable[i + 1]) {
 				m_frames[i].size += 4;
 			}
 			m_frames[i].skip <<= 3;
@@ -282,10 +287,10 @@ HRESULT CAPEFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 		ape.bittable.reset();
 	}
 
-	int total_blocks = ((ape.totalframes - 1) * ape.blocksperframe) + ape.finalframeblocks;
+	const int total_blocks{ static_cast<int>(((ape.totalframes - 1) * ape.blocksperframe) + ape.finalframeblocks) };
 
-	int64_t pts = 0;
-	for (size_t i = 0; i < ape.totalframes; i++) {
+	std::int64_t pts{ 0 };
+	for (std::size_t i{ 0U }; i < ape.totalframes; ++i) {
 		m_frames[i].pts = pts;
 		pts += ape.blocksperframe;
 	}
@@ -301,9 +306,9 @@ HRESULT CAPEFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 	m_rtduration	= 10000000i64 * total_blocks / m_samplerate;
 
 	m_extradata.SetSize(APE_EXTRADATA_SIZE);
-	memcpy(m_extradata.Data() + 0, &ape.fileversion, 2);
-	memcpy(m_extradata.Data() + 2, &ape.compressiontype, 2);
-	memcpy(m_extradata.Data() + 4, &ape.formatflags, 2);
+	std::memcpy(m_extradata.Data() + 0, &ape.fileversion, 2);
+	std::memcpy(m_extradata.Data() + 2, &ape.compressiontype, 2);
+	std::memcpy(m_extradata.Data() + 4, &ape.formatflags, 2);
 
 	m_startpos = m_pFile->GetPos();
 	m_endpos   = file_size;
@@ -311,18 +316,18 @@ HRESULT CAPEFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 	if (m_pFile->IsRandomAccess()) {
 		if (m_frames[ape.totalframes - 1].pos + 128 <= m_endpos) {
 			m_pFile->Seek(m_endpos - 128);
-			BYTE buf[128];
-			if (m_pFile->ByteRead(buf, 128) == S_OK
-				&& (memcmp(buf + 96, "APETAGEX", 8) || memcmp(buf + 120, "\0\0\0\0\0\0\0\0", 8))
-				&& memcmp(buf, "TAG", 3) == 0) {
+			std::array<BYTE, 128U> buf{};
+			if ((m_pFile->ByteRead(buf.data(), 128) == S_OK)
+				&& (std::memcmp(buf.data() + 96, "APETAGEX", 8) || std::memcmp(buf.data() + 120, "\0\0\0\0\0\0\0\0", 8))
+				&& (std::memcmp(buf.data(), "TAG", 3) == 0)) {
 				// ignore ID3v1/1.1 tag
 				m_endpos -= 128;
 			}
 		}
 
 		if (m_frames[ape.totalframes - 1].pos + APE_TAG_FOOTER_BYTES < m_endpos) {
-			size_t tag_size;
-			if (ReadApeTag(tag_size) && m_frames[ape.totalframes - 1].size > (int)tag_size) {
+			std::size_t tag_size;
+			if (ReadApeTag(tag_size) && (m_frames[ape.totalframes - 1].size > static_cast<int>(tag_size))) {
 				m_endpos -= tag_size;
 			}
 		}
@@ -337,18 +342,18 @@ HRESULT CAPEFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 	return S_OK;
 }
 
-REFERENCE_TIME CAPEFile::Seek(REFERENCE_TIME rt)
-{
-	if (rt <= 0) {
+[[nodiscard]] REFERENCE_TIME CAPEFile::Seek(const REFERENCE_TIME rt) {
+	REFERENCE_TIME seekTime{ rt };
+	if (seekTime <= 0) {
 		m_curentframe = 0;
 		m_pFile->Seek(m_frames[0].pos);
 		return 0;
 	}
 
-	int64_t pts = rt * m_samplerate / 10000000;
+	const std::int64_t pts{ static_cast<std::int64_t>(seekTime * m_samplerate / 10000000) };
 
-	size_t i;
-	for (i = 1; i < m_frames.size(); i++) {
+	std::size_t i;
+	for (i = 1; i < m_frames.size(); ++i) {
 		if (m_frames[i].pts > pts) {
 			break;
 		}
@@ -356,21 +361,20 @@ REFERENCE_TIME CAPEFile::Seek(REFERENCE_TIME rt)
 	m_curentframe = i - 1;
 
 	m_pFile->Seek(m_frames[m_curentframe].pos);
-	rt = m_frames[m_curentframe].pts * 10000000 / m_samplerate;
+	seekTime = m_frames[m_curentframe].pts * 10000000 / m_samplerate;
 
-	return rt;
+	return seekTime;
 }
 
-int CAPEFile::GetAudioFrame(CPacket* packet, REFERENCE_TIME rtStart)
-{
+[[nodiscard]] int CAPEFile::GetAudioFrame(CPacket* const packet, const REFERENCE_TIME rtStart) {
 	if (m_curentframe >= m_frames.size()) {
 		return 0;
 	}
-	int size = m_frames[m_curentframe].size + 8;
+	const int size{ static_cast<int>(m_frames[m_curentframe].size + 8) };
 	packet->SetCount(size);
 
-	memcpy(packet->data(), &m_frames[m_curentframe].nblocks, 4);
-	memcpy(packet->data() + 4, &m_frames[m_curentframe].skip, 4);
+	std::memcpy(packet->data(), &m_frames[m_curentframe].nblocks, 4);
+	std::memcpy(packet->data() + 4, &m_frames[m_curentframe].skip, 4);
 
 	m_pFile->Seek(m_frames[m_curentframe].pos);
 	m_pFile->ByteRead(packet->data() + 8, size - 8);
@@ -378,7 +382,7 @@ int CAPEFile::GetAudioFrame(CPacket* packet, REFERENCE_TIME rtStart)
 	packet->rtStart = m_frames[m_curentframe].pts * 10000000 / m_samplerate;
 	packet->rtStop  = (m_frames[m_curentframe].pts + m_frames[m_curentframe].nblocks) * 10000000 / m_samplerate;
 
-	m_curentframe++;
+	++m_curentframe;
 
 	return size;
 }

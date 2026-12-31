@@ -19,14 +19,16 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
 #include "XSUBSubtitle.h"
 #include "DSUtil/GolombBuffer.h"
 
-CXSUBSubtitle::CXSUBSubtitle(CCritSec* pLock, const CString& name, LCID lcid, SIZE size)
-	: CSubPicProviderImpl(pLock)
-	, m_name(name)
-	, m_lcid(lcid)
-	, m_size(size)
+CXSUBSubtitle::CXSUBSubtitle(CCritSec* const pLock, const CString& name, const LCID lcid, const SIZE size)
+	: CSubPicProviderImpl{pLock}
+	, m_name{name}
+	, m_lcid{lcid}
+	, m_size{size}
 {
 }
 
@@ -35,10 +37,9 @@ CXSUBSubtitle::~CXSUBSubtitle(void)
 	Reset();
 }
 
-STDMETHODIMP CXSUBSubtitle::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CXSUBSubtitle::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	CheckPointer(ppv, E_POINTER);
-	*ppv = NULL;
+	*ppv = nullptr;
 
 	return
 		QI(IPersist)
@@ -49,7 +50,7 @@ STDMETHODIMP CXSUBSubtitle::NonDelegatingQueryInterface(REFIID riid, void** ppv)
 
 // ISubPicProvider
 
-STDMETHODIMP_(POSITION) CXSUBSubtitle::GetStartPosition(REFERENCE_TIME rt, double fps, bool CleanOld)
+STDMETHODIMP_(POSITION) CXSUBSubtitle::GetStartPosition(const REFERENCE_TIME rt, [[maybe_unused]] const double fps, const bool CleanOld)
 {
 	CAutoLock cAutoLock(&m_csCritSec);
 
@@ -60,37 +61,37 @@ STDMETHODIMP_(POSITION) CXSUBSubtitle::GetStartPosition(REFERENCE_TIME rt, doubl
 	return m_pObjects.GetHeadPosition();
 }
 
-STDMETHODIMP_(POSITION) CXSUBSubtitle::GetNext(POSITION pos)
+STDMETHODIMP_(POSITION) CXSUBSubtitle::GetNext(const POSITION pos)
 {
 	CAutoLock cAutoLock(&m_csCritSec);
 
-	m_pObjects.GetNext(pos);
-	return pos;
+	POSITION nextPos{ pos };
+	m_pObjects.GetNext(nextPos);
+	return nextPos;
 }
 
-STDMETHODIMP_(REFERENCE_TIME) CXSUBSubtitle::GetStart(POSITION pos, double fps)
+STDMETHODIMP_(REFERENCE_TIME) CXSUBSubtitle::GetStart(const POSITION pos, [[maybe_unused]] const double fps)
 {
 	CAutoLock cAutoLock(&m_csCritSec);
 
-	CompositionObject* pObject = m_pObjects.GetAt(pos);
-	return pObject!=NULL ? pObject->m_rtStart: INVALID_TIME;
+	CompositionObject* const pObject{ m_pObjects.GetAt(pos) };
+	return pObject!=nullptr ? pObject->m_rtStart: INVALID_TIME;
 }
 
-STDMETHODIMP_(REFERENCE_TIME) CXSUBSubtitle::GetStop(POSITION pos, double fps)
+STDMETHODIMP_(REFERENCE_TIME) CXSUBSubtitle::GetStop(const POSITION pos, [[maybe_unused]] const double fps)
 {
 	CAutoLock cAutoLock(&m_csCritSec);
 
-	CompositionObject* pObject = m_pObjects.GetAt(pos);
-	return pObject!=NULL ? pObject->m_rtStop: INVALID_TIME;
+	CompositionObject* const pObject{ m_pObjects.GetAt(pos) };
+	return pObject!=nullptr ? pObject->m_rtStop: INVALID_TIME;
 }
 
-STDMETHODIMP_(bool) CXSUBSubtitle::IsAnimated(POSITION pos)
+STDMETHODIMP_(bool) CXSUBSubtitle::IsAnimated([[maybe_unused]] const POSITION pos)
 {
 	return false;
 }
 
-STDMETHODIMP CXSUBSubtitle::Render(SubPicDesc& spd, REFERENCE_TIME rt, double fps, RECT& bbox)
-{
+[[nodiscard]] STDMETHODIMP CXSUBSubtitle::Render(SubPicDesc& spd, const REFERENCE_TIME rt, [[maybe_unused]] const double fps, RECT& bbox) {
 	CAutoLock cAutoLock(&m_csCritSec);
 
 	bbox.left	= LONG_MAX;
@@ -98,17 +99,17 @@ STDMETHODIMP CXSUBSubtitle::Render(SubPicDesc& spd, REFERENCE_TIME rt, double fp
 	bbox.right	= 0;
 	bbox.bottom	= 0;
 
-	HRESULT hr = E_FAIL;
+	HRESULT hr{ static_cast<HRESULT>(E_FAIL) };
 
-	POSITION pos = m_pObjects.GetHeadPosition();
+	POSITION pos{ m_pObjects.GetHeadPosition() };
 	while (pos) {
-		CompositionObject* pObject = m_pObjects.GetAt (pos);
+		CompositionObject* const pObject{ m_pObjects.GetAt (pos) };
 
-		if (pObject && rt >= pObject->m_rtStart && rt < pObject->m_rtStop && pObject->HavePalette()) {
+		if (pObject && (rt >= pObject->m_rtStart) && (rt < pObject->m_rtStop) && (pObject->HavePalette())) {
 
 			// To fit in current surface size on render - looks very crooked
-			int delta_x = (m_size.cx - (pObject->m_horizontal_position + pObject->m_width)) * spd.w/m_size.cx;
-			int delta_y = (m_size.cy - (pObject->m_vertical_position + pObject->m_height)) * spd.h/m_size.cy;
+			const int delta_x{ static_cast<int>((m_size.cx - (pObject->m_horizontal_position + pObject->m_width)) * spd.w/m_size.cx) };
+			const int delta_y{ static_cast<int>((m_size.cy - (pObject->m_vertical_position + pObject->m_height)) * spd.h/m_size.cy) };
 
 			if (spd.w < (pObject->m_horizontal_position + pObject->m_width)) {
 				pObject->m_horizontal_position = std::max(0, spd.w - pObject->m_width - delta_x);
@@ -118,14 +119,14 @@ STDMETHODIMP CXSUBSubtitle::Render(SubPicDesc& spd, REFERENCE_TIME rt, double fp
 				pObject->m_vertical_position = std::max(0, spd.h - pObject->m_height - delta_y);
 			}
 
-			if (pObject->GetRLEDataSize() && pObject->m_width > 0 && pObject->m_height > 0 &&
-					spd.w >= (pObject->m_horizontal_position + pObject->m_width) &&
-					spd.h >= (pObject->m_vertical_position + pObject->m_height)) {
+			if ((pObject->GetRLEDataSize()) && (pObject->m_width > 0) && (pObject->m_height > 0) &&
+					(spd.w >= (pObject->m_horizontal_position + pObject->m_width)) &&
+					(spd.h >= (pObject->m_vertical_position + pObject->m_height))) {
 
-				bbox.left   = std::min((LONG)pObject->m_horizontal_position, bbox.left);
-				bbox.top    = std::min((LONG)pObject->m_vertical_position, bbox.top);
-				bbox.right  = std::max((LONG)pObject->m_horizontal_position + pObject->m_width, bbox.right);
-				bbox.bottom = std::max((LONG)pObject->m_vertical_position + pObject->m_height, bbox.bottom);
+				bbox.left   = std::min(static_cast<LONG>(pObject->m_horizontal_position), bbox.left);
+				bbox.top    = std::min(static_cast<LONG>(pObject->m_vertical_position), bbox.top);
+				bbox.right  = std::max(static_cast<LONG>(pObject->m_horizontal_position) + pObject->m_width, bbox.right);
+				bbox.bottom = std::max(static_cast<LONG>(pObject->m_vertical_position) + pObject->m_height, bbox.bottom);
 
 				ASSERT(spd.h>=0);
 				bbox.left   = bbox.left > 0 ? bbox.left : 0;
@@ -147,8 +148,7 @@ STDMETHODIMP CXSUBSubtitle::Render(SubPicDesc& spd, REFERENCE_TIME rt, double fp
 	return hr;
 }
 
-STDMETHODIMP CXSUBSubtitle::GetTextureSize (POSITION pos, SIZE& MaxTextureSize, SIZE& VideoSize, POINT& VideoTopLeft)
-{
+[[nodiscard]] STDMETHODIMP CXSUBSubtitle::GetTextureSize([[maybe_unused]] const POSITION pos, SIZE& MaxTextureSize, SIZE& VideoSize, POINT& VideoTopLeft) {
 	CAutoLock cAutoLock(&m_csCritSec);
 
 	MaxTextureSize.cx = VideoSize.cx = m_size.cx;
@@ -162,8 +162,7 @@ STDMETHODIMP CXSUBSubtitle::GetTextureSize (POSITION pos, SIZE& MaxTextureSize, 
 
 // IPersist
 
-STDMETHODIMP CXSUBSubtitle::GetClassID(CLSID* pClassID)
-{
+[[nodiscard]] STDMETHODIMP CXSUBSubtitle::GetClassID(CLSID* const pClassID) {
 	return pClassID ? *pClassID = __uuidof(this), S_OK : E_POINTER;
 }
 
@@ -174,19 +173,18 @@ STDMETHODIMP_(int) CXSUBSubtitle::GetStreamCount()
 	return (1);
 }
 
-STDMETHODIMP CXSUBSubtitle::GetStreamInfo(int iStream, WCHAR** ppName, LCID* pLCID)
-{
+[[nodiscard]] STDMETHODIMP CXSUBSubtitle::GetStreamInfo(const int iStream, WCHAR** const ppName, LCID* const pLCID){
 	if (iStream != 0) {
 		return E_INVALIDARG;
 	}
 
 	if (ppName) {
-		*ppName = (WCHAR*)CoTaskMemAlloc((m_name.GetLength() + 1) * sizeof(WCHAR));
+		*ppName = reinterpret_cast<WCHAR*>(const_cast<void*>(static_cast<const void*>(::CoTaskMemAlloc((m_name.GetLength() + 1) * sizeof(WCHAR)))));
 		if (!(*ppName)) {
 			return E_OUTOFMEMORY;
 		}
 
-		wcscpy_s(*ppName, m_name.GetLength() + 1, CStringW(m_name));
+		::wcscpy_s(*ppName, m_name.GetLength() + 1, CStringW(m_name));
 	}
 
 	if (pLCID) {
@@ -201,18 +199,15 @@ STDMETHODIMP_(int) CXSUBSubtitle::GetStream()
 	return(0);
 }
 
-STDMETHODIMP CXSUBSubtitle::SetStream(int iStream)
-{
+[[nodiscard]] STDMETHODIMP CXSUBSubtitle::SetStream(const int iStream) {
 	return iStream == 0 ? S_OK : E_FAIL;
 }
 
-STDMETHODIMP CXSUBSubtitle::Reload()
-{
+[[nodiscard]] STDMETHODIMP CXSUBSubtitle::Reload() {
 	return S_OK;
 }
 
-HRESULT CXSUBSubtitle::ParseSample(BYTE* pData, long nLen)
-{
+[[nodiscard]] HRESULT CXSUBSubtitle::ParseSample(BYTE* const pData, const long nLen){
 	CAutoLock cAutoLock(&m_csCritSec);
 
 	CheckPointer(pData, E_POINTER);
@@ -221,18 +216,18 @@ HRESULT CXSUBSubtitle::ParseSample(BYTE* pData, long nLen)
 		return E_FAIL;
 	}
 
-	if (pData[0] != '[' || pData[13] != '-' || pData[26] != ']') {
+	if ((pData[0] != '[') || (pData[13] != '-') || (pData[26] != ']')) {
 		return E_FAIL;
 	}
 
-	REFERENCE_TIME rtStart	= StringToReftime(CString((char*)pData + 1, 12));
-	REFERENCE_TIME rtStop	= StringToReftime(CString((char*)pData + 14, 12));
+	const REFERENCE_TIME rtStart{ StringToReftime(CString(reinterpret_cast<char*>(const_cast<void*>(static_cast<const void*>(pData))) + 1, 12)) };
+	const REFERENCE_TIME rtStop{ StringToReftime(CString(reinterpret_cast<char*>(const_cast<void*>(static_cast<const void*>(pData))) + 14, 12)) };
 
 	if (rtStop <= rtStart) {
 		return E_FAIL;
 	}
 
-	CompositionObject*	pSub = DNew CompositionObject;
+	CompositionObject* const pSub{ DNew CompositionObject };
 	pSub->m_rtStart	= rtStart;
 	pSub->m_rtStop	= rtStop;
 
@@ -247,8 +242,8 @@ HRESULT CXSUBSubtitle::ParseSample(BYTE* pData, long nLen)
 	// length of the RLE data
 	gb.ReadShortLE();
 	// Palette, 4 color entries
-	HDMV_PALETTE Palette[4];
-	for (int entry = 0; entry < 4; entry++) {
+	std::array<HDMV_PALETTE, 4U> Palette{};
+	for (int entry{ 0 }; entry < 4; ++entry) {
 		Palette[entry].entry_id	= entry;
 		Palette[entry].Y	= gb.ReadByte();	// red
 		Palette[entry].Cr	= gb.ReadByte();	// green
@@ -258,9 +253,9 @@ HRESULT CXSUBSubtitle::ParseSample(BYTE* pData, long nLen)
 		}
 	}
 
-	pSub->SetPaletteRGBA(4, Palette);
+	pSub->SetPaletteRGBA(4, Palette.data());
 
-	int RLESize = gb.GetSize() - gb.GetPos();
+	const int RLESize{ static_cast<int>(gb.GetSize() - gb.GetPos()) };
 	pSub->SetRLEData(gb.GetBufferPos(), RLESize, RLESize);
 
 	m_pObjects.AddTail(pSub);
@@ -268,18 +263,16 @@ HRESULT CXSUBSubtitle::ParseSample(BYTE* pData, long nLen)
 	return S_OK;
 }
 
-HRESULT CXSUBSubtitle::NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate)
-{
+[[nodiscard]] HRESULT CXSUBSubtitle::NewSegment([[maybe_unused]] const REFERENCE_TIME tStart, [[maybe_unused]] const REFERENCE_TIME tStop, [[maybe_unused]] const double dRate) {
 	CAutoLock cAutoLock(&m_csCritSec);
 
 	Reset();
 	return S_OK;
 }
 
-void CXSUBSubtitle::Reset()
-{
+void CXSUBSubtitle::Reset() {
 	CompositionObject* pObject;
-	while (m_pObjects.GetCount() > 0) {
+	while (m_pObjects.GetCount() > 0U) {
 		pObject = m_pObjects.RemoveHead();
 		if (pObject) {
 			delete pObject;
@@ -288,10 +281,9 @@ void CXSUBSubtitle::Reset()
 
 }
 
-void CXSUBSubtitle::CleanOld(REFERENCE_TIME rt)
-{
+void CXSUBSubtitle::CleanOld(const REFERENCE_TIME rt) {
 	CompositionObject* pObject;
-	while (m_pObjects.GetCount()>0) {
+	while (m_pObjects.GetCount()>0U) {
 		pObject = m_pObjects.GetHead();
 		if (pObject->m_rtStop < rt) {
 			m_pObjects.RemoveHead();

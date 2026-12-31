@@ -19,6 +19,8 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
 #include "DarkTabCtrl.h"
 #include "DarkTheme.h"
 #include "../MainFrm.h" // ThemeRGB()
@@ -42,8 +44,7 @@ CDarkTabCtrl::~CDarkTabCtrl()
 {
 }
 
-BOOL CDarkTabCtrl::OnEraseBkgnd(CDC* pDC)
-{
+[[nodiscard]] BOOL CDarkTabCtrl::OnEraseBkgnd(CDC* const pDC){
 	if (!DarkTheme::IsActive()) {
 		return CTabCtrl::OnEraseBkgnd(pDC);
 	}
@@ -55,46 +56,44 @@ BOOL CDarkTabCtrl::OnEraseBkgnd(CDC* pDC)
 // button "opens" into the content pane below, plus the caption. The selected tab
 // is passed a slightly enlarged rect (see OnPaint) so it overlaps its neighbours
 // and merges with the pane frame, exactly like a native themed tab.
-void CDarkTabCtrl::DrawTabItem(int nItem, CRect rItem, bool selected, CDC* pDC)
-{
+void CDarkTabCtrl::DrawTabItem(const int nItem, const CRect rItem, const bool selected, CDC* const pDC) {
 	if (nItem < 0) {
 		return;
 	}
 
-	wchar_t buf[256] = {};
-	TCITEMW tci = {};
+	std::array<wchar_t, 256U> buf{};
+	TCITEMW tci{};
 	tci.mask       = TCIF_TEXT;
-	tci.pszText    = buf;
-	tci.cchTextMax = _countof(buf) - 1;
+	tci.pszText    = buf.data();
+	tci.cchTextMax = buf.size() - 1;
 	GetItem(nItem, &tci);
 
-	const COLORREF clrBorder = ThemeRGB(50, 56, 62);
-	const COLORREF clrBg     = selected ? DarkTheme::FaceColor() : ThemeRGB(16, 20, 25);
+	const COLORREF clrBorder{ static_cast<COLORREF>(ThemeRGB(50, 56, 62)) };
+	const COLORREF clrBg{ static_cast<COLORREF>(selected ? DarkTheme::FaceColor() : ThemeRGB(16, 20, 25)) };
 
 	pDC->FillSolidRect(rItem, clrBg);
 
 	// Vertical extents of the left/right border strokes: the selected tab and the
 	// first tab connect down onto the pane's horizontal border line.
-	const int leftY  = (nItem == 0) ? rItem.bottom - 1 : rItem.bottom - 2;
-	const int rightY = selected     ? rItem.bottom - 1 : rItem.bottom;
+	const int leftY{ static_cast<int>((nItem == 0) ? rItem.bottom - 1 : rItem.bottom - 2) };
+	const int rightY{ static_cast<int>(selected     ? rItem.bottom - 1 : rItem.bottom) };
 
-	CPen pen(PS_SOLID, 1, clrBorder);
-	CPen* pOldPen = pDC->SelectObject(&pen);
+	CPen pen{PS_SOLID, 1, clrBorder};
+	CPen* const pOldPen{ pDC->SelectObject(&pen) };
 	pDC->MoveTo(rItem.left, leftY);
 	pDC->LineTo(rItem.left, rItem.top);
 	pDC->LineTo(rItem.right, rItem.top);
 	pDC->LineTo(rItem.right, rightY);
 	pDC->SelectObject(pOldPen);
 
-	CRect rText(rItem);
+	CRect rText{rItem};
 	rText.left += 6;
 	pDC->SetBkMode(TRANSPARENT);
 	pDC->SetTextColor(selected ? DarkTheme::TextColor() : RGB(140, 145, 150)); // fixed: text never tints
-	pDC->DrawTextW(buf, rText, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+	pDC->DrawTextW(buf.data(), rText, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
 }
 
-void CDarkTabCtrl::OnPaint()
-{
+void CDarkTabCtrl::OnPaint() {
 	if (!DarkTheme::IsActive()) {
 		CTabCtrl::OnPaint();
 		return;
@@ -113,25 +112,25 @@ void CDarkTabCtrl::OnPaint()
 	memDC.CreateCompatibleDC(&dc);
 	CBitmap bmp;
 	bmp.CreateCompatibleBitmap(&dc, rClient.Width(), rClient.Height());
-	CBitmap* pOldBmp = memDC.SelectObject(&bmp);
+	CBitmap* const pOldBmp{ memDC.SelectObject(&bmp) };
 
 	memDC.FillSolidRect(rClient, DarkTheme::FaceColor());
 
-	CFont* pOldFont = memDC.SelectObject(GetFont());
+	CFont* const pOldFont{ memDC.SelectObject(GetFont()) };
 
 	// Pane frame (the display area below the tab row).
-	CRect rContent = rClient;
+	CRect rContent{ rClient };
 	AdjustRect(FALSE, rContent);
 	rContent.InflateRect(2, 2);
-	CBrush borderBrush(ThemeRGB(50, 56, 62));
+	CBrush borderBrush{ThemeRGB(50, 56, 62)};
 	memDC.FrameRect(rContent, &borderBrush);
 
-	const int nTab = GetItemCount();
-	const int nSel = GetCurSel();
+	const int nTab{ static_cast<int>(GetItemCount()) };
+	const int nSel{ static_cast<int>(GetCurSel()) };
 
 	// Non-selected tabs first, then the selected one on top (enlarged) so it wins
 	// the overlap and blends into the pane.
-	for (int i = 0; i < nTab; ++i) {
+	for (int i{ 0 }; i < nTab; ++i) {
 		if (i == nSel) {
 			continue;
 		}
@@ -154,15 +153,15 @@ void CDarkTabCtrl::OnPaint()
 	// pane background over them wipes whatever they drew outside their client area: the owned border
 	// and the scrollbar of a list. Nothing repaints that afterwards (the page clips its children), so
 	// a list came up without its frame until the mouse passed over it and Windows repainted the frame.
-	if (CWnd* pParent = GetParent()) {
-		for (CWnd* pSibling = pParent->GetWindow(GW_CHILD); pSibling; pSibling = pSibling->GetNextWindow()) {
-			if (pSibling->GetSafeHwnd() == GetSafeHwnd() || !pSibling->IsWindowVisible()) {
+	if (CWnd* pParent{ GetParent() }) {
+		for (CWnd* pSibling{ pParent->GetWindow(GW_CHILD) }; pSibling; pSibling = pSibling->GetNextWindow()) {
+			if ((pSibling->GetSafeHwnd() == GetSafeHwnd()) || (!pSibling->IsWindowVisible())) {
 				continue;
 			}
 			CRect rSibling;
 			pSibling->GetWindowRect(rSibling);
 			ScreenToClient(rSibling);
-			if (CRect().IntersectRect(rSibling, rClient)) {
+			if (CRect{}.IntersectRect(rSibling, rClient)) {
 				dc.ExcludeClipRect(rSibling);
 			}
 		}
@@ -179,8 +178,8 @@ IMPLEMENT_DYNAMIC(CDarkPropertySheet, CPropertySheet)
 BEGIN_MESSAGE_MAP(CDarkPropertySheet, CPropertySheet)
 END_MESSAGE_MAP()
 
-CDarkPropertySheet::CDarkPropertySheet(LPCWSTR pszCaption, CWnd* pParentWnd, UINT iSelectPage)
-	: CPropertySheet(pszCaption, pParentWnd, iSelectPage)
+CDarkPropertySheet::CDarkPropertySheet(const LPCWSTR pszCaption, CWnd* const pParentWnd, const UINT iSelectPage)
+	: CPropertySheet{pszCaption, pParentWnd, iSelectPage}
 {
 }
 
@@ -188,15 +187,14 @@ CDarkPropertySheet::~CDarkPropertySheet()
 {
 }
 
-BOOL CDarkPropertySheet::OnInitDialog()
-{
-	BOOL bResult = CPropertySheet::OnInitDialog();
+[[nodiscard]] BOOL CDarkPropertySheet::OnInitDialog() {
+	const BOOL bResult{ static_cast<BOOL>(CPropertySheet::OnInitDialog()) };
 
 	// Attach the owner-drawn dark tab (the stock tab keeps a light body/frame; CDarkTabCtrl falls
 	// back to native when the theme is off), then dark-theme the sheet frame: title bar, background
 	// and the OK/Cancel/Apply buttons. Each page dark-themes its own contents in its OnInitDialog.
 	if (DarkTheme::IsActive()) {
-		if (CTabCtrl* pTab = GetTabControl()) {
+		if (CTabCtrl* pTab{ GetTabControl() }) {
 			m_darkTab.SubclassWindow(pTab->GetSafeHwnd());
 		}
 	}

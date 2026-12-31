@@ -1,4 +1,4 @@
-/*
+﻿/*
  * (C) 2006-2026 see Authors.txt
  *
  * This file is part of MPC-BE.
@@ -19,6 +19,13 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cmath>
+#include <cstdint>
+#include <cstddef>
+
 #include <wmcodecdsp.h>
 #include <moreuuids.h>
 #include <dxva2_guids.h>
@@ -83,7 +90,7 @@ extern "C" {
 #define OPT_SwConvertToRGB   L"SwConvertToRGB"
 #define OPT_SwRGBLevels      L"SwRGBLevels"
 
-static LPCWSTR hwdec_opt_names[] = {
+static std::array<LPCWSTR, 7U> hwdec_opt_names{
 	L"Hw_MPEG2",
 	L"Hw_WMV3",
 	L"Hw_VC1",
@@ -105,8 +112,9 @@ static_assert(std::size(hwdec_opt_names) == HWCodec_count, "bad hwdec_opt_names!
 static const struct vcodec_t {
 	const LPCWSTR          opt_name;
 	const unsigned __int64 flag;
-}
-vcodecs[] = {
+};
+
+static const std::array<vcodec_t, 39U> vcodecs{{
 	{L"h264",			CODEC_H264		},
 	{L"h264_mvc",		CODEC_H264_MVC	},
 	{L"mpeg1",			CODEC_MPEG1		},
@@ -146,7 +154,7 @@ vcodecs[] = {
 	{L"av1",			CODEC_AV1		},
 	{L"avs3",			CODEC_AVS3		},
 	{L"vvc",			CODEC_VVC		},
-};
+}};
 #endif
 
 struct FFMPEG_CODECS {
@@ -157,11 +165,13 @@ struct FFMPEG_CODECS {
 	const MPCHwCodec     HwCodec;
 };
 
-struct {
+struct DXVAModes_t {
 	const AVCodecID     nCodecId;
 	const GUID          decoderGUID;
 	const AVPixelFormat swPixFormat;
-} DXVAModes[] = {
+};
+
+std::array<DXVAModes_t, 27U> DXVAModes{{
 	// H.264
 	{ AV_CODEC_ID_H264, DXVA2_ModeH264_VLD_NoFGT,                  AV_PIX_FMT_YUV420P     },
 	{ AV_CODEC_ID_H264, DXVA2_ModeH264_VLD_FGT,                    AV_PIX_FMT_YUV420P     },
@@ -198,9 +208,9 @@ struct {
 	// WMV3
 	{ AV_CODEC_ID_WMV3, DXVA2_ModeVC1_D2010,                       AV_PIX_FMT_YUV420P     },
 	{ AV_CODEC_ID_WMV3, DXVA2_ModeVC1_D,                           AV_PIX_FMT_YUV420P     },
-};
+}};
 
-FFMPEG_CODECS ffCodecs[] = {
+std::array<FFMPEG_CODECS, 285U> ffCodecs{{
 	// Flash video
 	{ &MEDIASUBTYPE_FLV1, AV_CODEC_ID_FLV1, VDEC_FLV, HWCodec_None },
 	{ &MEDIASUBTYPE_flv1, AV_CODEC_ID_FLV1, VDEC_FLV, HWCodec_None },
@@ -588,7 +598,7 @@ FFMPEG_CODECS ffCodecs[] = {
 	{ &MEDIASUBTYPE_b64a,   AV_CODEC_ID_RAWVIDEO, VDEC_UNCOMPRESSED, HWCodec_None },
 
 	{ &MEDIASUBTYPE_LAV_RAWVIDEO, AV_CODEC_ID_RAWVIDEO, VDEC_UNCOMPRESSED, HWCodec_None }
-};
+}};
 
 /* Important: the order should be exactly the same as in ffCodecs[] */
 const AMOVIESETUP_MEDIATYPE sudPinTypesIn[] = {
@@ -981,7 +991,7 @@ const AMOVIESETUP_MEDIATYPE sudPinTypesInUncompressed[] = {
 
 #pragma endregion any_constants
 
-const AMOVIESETUP_MEDIATYPE sudPinTypesOut[] = {
+[[maybe_unused]] const AMOVIESETUP_MEDIATYPE sudPinTypesOut[] = {
 	{&MEDIATYPE_Video, &MEDIASUBTYPE_NV12},
 	{&MEDIATYPE_Video, &MEDIASUBTYPE_YV12},
 	{&MEDIATYPE_Video, &MEDIASUBTYPE_YUY2},
@@ -1000,16 +1010,16 @@ const AMOVIESETUP_MEDIATYPE sudPinTypesOut[] = {
 #ifdef REGISTER_FILTER
 
 const AMOVIESETUP_PIN sudpPins[] = {
-	{(LPWSTR)L"Input", FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn),  sudPinTypesIn},
-	{(LPWSTR)L"Output", FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesOut), sudPinTypesOut}
+	{const_cast<LPWSTR>(L"Input"), FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn),  sudPinTypesIn},
+	{const_cast<LPWSTR>(L"Output"), FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesOut), sudPinTypesOut}
 };
 
 const AMOVIESETUP_PIN sudpPinsUncompressed[] = {
-	{(LPWSTR)L"Input", FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesInUncompressed), sudPinTypesInUncompressed},
-	{(LPWSTR)L"Output", FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesOut), sudPinTypesOut}
+	{const_cast<LPWSTR>(L"Input"), FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesInUncompressed), sudPinTypesInUncompressed},
+	{const_cast<LPWSTR>(L"Output"), FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesOut), sudPinTypesOut}
 };
 
-CLSID Converter_clsID = GUIDFromCString(L"{0B7FA55E-FA38-4671-A2F2-B8F300C955C4}");
+CLSID Converter_clsID{ GUIDFromCString(L"{0B7FA55E-FA38-4671-A2F2-B8F300C955C4}") };
 
 const AMOVIESETUP_FILTER sudFilters[] = {
 	{&__uuidof(CMPCVideoDecFilter), MPCVideoDecName, MERIT_NORMAL + 1, std::size(sudpPins), sudpPins, CLSID_LegacyAmFilterCategory},
@@ -1024,15 +1034,13 @@ CFactoryTemplate g_Templates[] = {
 	{L"CMPCVideoDecPropertyPage2", &__uuidof(CMPCVideoDecCodecWnd), CreateInstance<CInternalPropertyPageTempl<CMPCVideoDecCodecWnd> >},
 };
 
-int g_cTemplates = std::size(g_Templates);
+int g_cTemplates{ static_cast<int>(std::size(g_Templates)) };
 
-STDAPI DllRegisterServer()
-{
+STDAPI DllRegisterServer() {
 	return AMovieDllRegisterServer2(TRUE);
 }
 
-STDAPI DllUnregisterServer()
-{
+STDAPI DllUnregisterServer() {
 	return AMovieDllRegisterServer2(FALSE);
 }
 
@@ -1047,21 +1055,20 @@ CFilterApp theApp;
 
 #endif
 
-static CStringA AVError2Str(const int errnum)
-{
-	char errBuf[AV_ERROR_MAX_STRING_SIZE] = {};
-	return CStringA(av_make_error_string(errBuf, sizeof(errBuf), errnum));
+[[nodiscard]] static CStringA AVError2Str(const int errnum) {
+	std::array<char, AV_ERROR_MAX_STRING_SIZE> errBuf{};
+	return CStringA(av_make_error_string(errBuf.data(), (sizeof(errBuf[0]) * errBuf.size()), errnum));
 }
 
-BOOL CALLBACK EnumFindProcessWnd (HWND hwnd, LPARAM lParam)
+BOOL CALLBACK EnumFindProcessWnd (const HWND hwnd, const LPARAM lParam)
 {
-	DWORD procId = 0;
-	WCHAR wndClassName[40];
-	GetWindowThreadProcessId(hwnd, &procId);
-	GetClassNameW(hwnd, wndClassName, std::size(wndClassName));
+	DWORD procId{ 0U };
+	std::array<WCHAR, 40U> wndClassName{};
+	::GetWindowThreadProcessId(hwnd, &procId);
+	GetClassNameW(hwnd, wndClassName.data(), std::size(wndClassName));
 
-	if (procId == GetCurrentProcessId() && wcscmp(wndClassName, MPC_WND_CLASS_NAMEW) == 0) {
-		HWND* pWnd = (HWND*) lParam;
+	if ((procId == ::GetCurrentProcessId()) && (std::wcscmp(wndClassName.data(), MPC_WND_CLASS_NAMEW) == 0)) {
+		HWND* pWnd{ reinterpret_cast<HWND*>(lParam) };
 		*pWnd = hwnd;
 		return FALSE;
 	}
@@ -1070,14 +1077,14 @@ BOOL CALLBACK EnumFindProcessWnd (HWND hwnd, LPARAM lParam)
 
 // CMPCVideoDecFilter
 
-CMPCVideoDecFilter::CMPCVideoDecFilter(LPUNKNOWN lpunk, HRESULT* phr)
-	: CBaseVideoFilter(L"MPC - Video decoder", lpunk, phr, __uuidof(this))
-	, m_nDiscardMode(AVDISCARD_DEFAULT)
-	, m_nHwDecoder(SysVersion::IsWin8orLater() ? HWDec_D3D11 : HWDec_DXVA2)
-	, m_CodecId(AV_CODEC_ID_NONE)
-	, m_dxva_pix_fmt(AV_PIX_FMT_NONE)
-	, m_HWPixFmt(AV_PIX_FMT_NONE)
-	, m_swPixFormat(AV_PIX_FMT_NONE)
+CMPCVideoDecFilter::CMPCVideoDecFilter(const LPUNKNOWN lpunk, HRESULT* const phr)
+	: CBaseVideoFilter{L"MPC - Video decoder", lpunk, phr, __uuidof(this)}
+	, m_nDiscardMode{AVDISCARD_DEFAULT}
+	, m_nHwDecoder{SysVersion::IsWin8orLater() ? HWDec_D3D11 : HWDec_DXVA2}
+	, m_CodecId{AV_CODEC_ID_NONE}
+	, m_dxva_pix_fmt{AV_PIX_FMT_NONE}
+	, m_HWPixFmt{AV_PIX_FMT_NONE}
+	, m_swPixFormat{AV_PIX_FMT_NONE}
 {
 	if (phr) {
 		*phr = S_OK;
@@ -1099,11 +1106,11 @@ CMPCVideoDecFilter::CMPCVideoDecFilter(LPUNKNOWN lpunk, HRESULT* phr)
 		return;
 	}
 
-	for (int i = 0; i < HWCodec_count; i++) {
+	for (int i{ 0 }; i < HWCodec_count; ++i) {
 		m_bHwCodecs[i] = true;
 	}
-	for (int i = 0; i < PixFmt_count; i++) {
-		if (i == PixFmt_AYUV || i == PixFmt_YUV444P16 || i == PixFmt_RGB48) {
+	for (int i{ 0 }; i < PixFmt_count; ++i) {
+		if ((i == PixFmt_AYUV) || (i == PixFmt_YUV444P16) || (i == PixFmt_RGB48)) {
 			m_fPixFmts[i] = false;
 		} else {
 			m_fPixFmts[i] = true;
@@ -1115,7 +1122,7 @@ CMPCVideoDecFilter::CMPCVideoDecFilter(LPUNKNOWN lpunk, HRESULT* phr)
 
 #ifdef REGISTER_FILTER
 	CRegKey key;
-	WCHAR buff[256];
+	std::array<WCHAR, 256U> buff{};
 	ULONG len;
 
 	if (ERROR_SUCCESS == key.Open(HKEY_CURRENT_USER, OPT_REGKEY_VideoDec, KEY_READ)) {
@@ -1127,23 +1134,23 @@ CMPCVideoDecFilter::CMPCVideoDecFilter(LPUNKNOWN lpunk, HRESULT* phr)
 			m_nDiscardMode = dw;
 		}
 		if (ERROR_SUCCESS == key.QueryDWORDValue(OPT_ScanType, dw)) {
-			m_nScanType = (MPC_SCAN_TYPE)dw;
+			m_nScanType = static_cast<MPC_SCAN_TYPE>(dw);
 		}
 		if (ERROR_SUCCESS == key.QueryDWORDValue(OPT_ARMode, dw)) {
 			m_nARMode = dw;
 		}
 
-		for (int i = 0; i < HWCodec_count; i++) {
+		for (int i{ 0 }; i < HWCodec_count; ++i) {
 			if (ERROR_SUCCESS == key.QueryDWORDValue(hwdec_opt_names[i], dw)) {
 				m_bHwCodecs[i] = !!dw;
 			}
 		}
 		if (ERROR_SUCCESS == key.QueryDWORDValue(OPT_HwDecoder, dw)) {
-			m_nHwDecoder = (MPCHwDecoder)discard<int>(dw, HWDec_D3D11, 0, HWDec_count-1);
+			m_nHwDecoder = static_cast<MPCHwDecoder>(discard<int>(dw, HWDec_D3D11, 0, HWDec_count-1));
 		}
-		if (ERROR_SUCCESS == key.QueryStringValue(OPT_HwAdapter, buff, &len) && len > 3) {
+		if ((ERROR_SUCCESS == key.QueryStringValue(OPT_HwAdapter, buff.data(), &len)) && (len > 3)) {
 			UINT a, b;
-			if (swscanf_s(buff, L"%04X:%04X", &a, &b) == 2) {
+			if (::swscanf_s(buff.data(), L"%04X:%04X", &a, &b) == 2) {
 				m_HwAdapter.VendorId = a;
 				m_HwAdapter.DeviceId = b;
 			}
@@ -1155,8 +1162,8 @@ CMPCVideoDecFilter::CMPCVideoDecFilter(LPUNKNOWN lpunk, HRESULT* phr)
 			m_nDXVA_SD = dw;
 		}
 
-		for (int i = 0; i < PixFmt_count; i++) {
-			CString optname = OPT_SW_prefix;
+		for (int i{ 0 }; i < PixFmt_count; ++i) {
+			CString optname{ OPT_SW_prefix };
 			optname += GetOutputFormatDesc(i)->vdesc.name;
 			if (ERROR_SUCCESS == key.QueryDWORDValue(optname, dw)) {
 				m_fPixFmts[i] = !!dw;
@@ -1171,8 +1178,8 @@ CMPCVideoDecFilter::CMPCVideoDecFilter(LPUNKNOWN lpunk, HRESULT* phr)
 	}
 	if (ERROR_SUCCESS == key.Open(HKEY_CURRENT_USER, OPT_REGKEY_VCodecs, KEY_READ)) {
 		m_nActiveCodecs = 0;
-		for (size_t i = 0; i < std::size(vcodecs); i++) {
-			DWORD dw = 1;
+		for (std::size_t i{ 0U }; i < std::size(vcodecs); ++i) {
+			DWORD dw{ 1U };
 			key.QueryDWORDValue(vcodecs[i].opt_name, dw);
 			if (dw) {
 				m_nActiveCodecs |= vcodecs[i].flag;
@@ -1181,22 +1188,22 @@ CMPCVideoDecFilter::CMPCVideoDecFilter(LPUNKNOWN lpunk, HRESULT* phr)
 	}
 #else
 	int value;
-	CProfile& profile = AfxGetProfile();
+	CProfile& profile{ AfxGetProfile() };
 	profile.ReadInt(OPT_SECTION_VideoDec, OPT_ThreadNumber, m_nThreadNumber, 0, 16);
 	if (profile.ReadInt(OPT_SECTION_VideoDec, OPT_ScanType, value)) {
-		m_nScanType = (MPC_SCAN_TYPE)value;
+		m_nScanType = static_cast<MPC_SCAN_TYPE>(value);
 	}
 	profile.ReadInt(OPT_SECTION_VideoDec, OPT_ARMode, m_nARMode);
 	profile.ReadInt(OPT_SECTION_VideoDec, OPT_DiscardMode, m_nDiscardMode);
-	for (int i = 0; i < HWCodec_count; i++) {
+	for (int i{ 0 }; i < HWCodec_count; ++i) {
 		profile.ReadBool(OPT_SECTION_VideoDec, hwdec_opt_names[i], m_bHwCodecs[i]);
 	}
 	if (profile.ReadInt(OPT_SECTION_VideoDec, OPT_HwDecoder, value, 0, HWDec_count - 1)) {
-		m_nHwDecoder = (MPCHwDecoder)value;
+		m_nHwDecoder = static_cast<MPCHwDecoder>(value);
 	}
 	if (CStringW str; profile.ReadString(OPT_SECTION_VideoDec, OPT_HwAdapter, str)) {
 		UINT a, b;
-		if (swscanf_s(str, L"%04X:%04X", &a, &b) == 2) {
+		if (::swscanf_s(str, L"%04X:%04X", &a, &b) == 2) {
 			m_HwAdapter.VendorId = a;
 			m_HwAdapter.DeviceId = b;
 		}
@@ -1205,8 +1212,8 @@ CMPCVideoDecFilter::CMPCVideoDecFilter(LPUNKNOWN lpunk, HRESULT* phr)
 	profile.ReadInt(OPT_SECTION_VideoDec, OPT_DisableDXVA_SD, m_nDXVA_SD);
 	profile.ReadBool(OPT_SECTION_VideoDec, OPT_SwConvertToRGB, m_bSwConvertToRGB);
 	profile.ReadInt(OPT_SECTION_VideoDec, OPT_SwRGBLevels, m_nSwRGBLevels);
-	for (int i = 0; i < PixFmt_count; i++) {
-		CString optname = OPT_SW_prefix;
+	for (int i{ 0 }; i < PixFmt_count; ++i) {
+		CString optname{ OPT_SW_prefix };
 		optname += GetOutputFormatDesc(i)->vdesc.name;
 		profile.ReadBool(OPT_SECTION_VideoDec, optname, m_fPixFmts[i]);
 	}
@@ -1233,11 +1240,11 @@ CMPCVideoDecFilter::CMPCVideoDecFilter(LPUNKNOWN lpunk, HRESULT* phr)
 
 	m_FormatConverter.SetOptions(m_nSwRGBLevels);
 
-	HWND hWnd = nullptr;
-	EnumWindows(EnumFindProcessWnd, (LPARAM)&hWnd);
+	HWND hWnd{ nullptr };
+	EnumWindows(EnumFindProcessWnd, reinterpret_cast<LPARAM>(&hWnd));
 	DetectVideoCard(hWnd);
 
-	if (SysVersion::IsWin8orLater() && m_nHwDecoder == HWDec_D3D11) {
+	if (SysVersion::IsWin8orLater() && (m_nHwDecoder == HWDec_D3D11)) {
 		m_pD3D11Decoder = std::make_unique<CD3D11Decoder>(this);
 		if (FAILED(m_pD3D11Decoder->Init())) {
 			m_pD3D11Decoder.reset();
@@ -1246,14 +1253,14 @@ CMPCVideoDecFilter::CMPCVideoDecFilter(LPUNKNOWN lpunk, HRESULT* phr)
 
 #ifdef _DEBUG
 	// Check codec definition table
-	constexpr auto nCodecs               = std::size(ffCodecs);
-	constexpr auto nPinTypes             = std::size(sudPinTypesIn);
-	constexpr auto nPinTypesUncompressed = std::size(sudPinTypesInUncompressed);
+	constexpr auto nCodecs{ std::size(ffCodecs) };
+	constexpr auto nPinTypes{ std::size(sudPinTypesIn) };
+	constexpr auto nPinTypesUncompressed{ std::size(sudPinTypesInUncompressed) };
 	ASSERT(nCodecs == nPinTypes + nPinTypesUncompressed);
-	for (size_t i = 0; i < nPinTypes; i++) {
+	for (std::size_t i{ 0U }; i < nPinTypes; ++i) {
 		ASSERT(ffCodecs[i].clsMinorType == sudPinTypesIn[i].clsMinorType);
 	}
-	for (size_t i = 0; i < nPinTypesUncompressed ; i++) {
+	for (std::size_t i{ 0U }; i < nPinTypesUncompressed ; ++i) {
 		ASSERT(ffCodecs[nPinTypes + i].clsMinorType == sudPinTypesInUncompressed[i].clsMinorType);
 	}
 #endif
@@ -1271,20 +1278,19 @@ CMPCVideoDecFilter::~CMPCVideoDecFilter()
 	CDXGIFactory1::ReleaseInstance();
 }
 
-void CMPCVideoDecFilter::DetectVideoCard(HWND hWnd)
-{
+void CMPCVideoDecFilter::DetectVideoCard(const HWND hWnd) {
 	m_nPCIVendor         = 0;
 	m_nPCIDevice         = 0;
 	m_VideoDriverVersion = 0;
 
-	auto pD3D9 = D3D9Helper::Direct3DCreate9();
+	const auto pD3D9{ D3D9Helper::Direct3DCreate9() };
 	if (pD3D9) {
-		D3DADAPTER_IDENTIFIER9 AdapID9 = {};
+		D3DADAPTER_IDENTIFIER9 AdapID9{};
 		if (pD3D9->GetAdapterIdentifier(D3D9Helper::GetAdapter(pD3D9, hWnd), 0, &AdapID9) == S_OK) {
 			m_nPCIVendor         = AdapID9.VendorId;
 			m_nPCIDevice         = AdapID9.DeviceId;
 			m_VideoDriverVersion = AdapID9.DriverVersion.QuadPart;
-			if (SysVersion::IsWin81orLater() && (m_VideoDriverVersion & 0xffff00000000) == 0 && (m_VideoDriverVersion & 0xffff) == 0) {
+			if (SysVersion::IsWin81orLater() && ((m_VideoDriverVersion & 0xffff00000000) == 0) && ((m_VideoDriverVersion & 0xffff) == 0)) {
 				// fix bug in GetAdapterIdentifier()
 				m_VideoDriverVersion = (m_VideoDriverVersion & 0xffff000000000000) | ((m_VideoDriverVersion & 0xffff0000) << 16) | 0xffffffff;
 			}
@@ -1295,11 +1301,10 @@ void CMPCVideoDecFilter::DetectVideoCard(HWND hWnd)
 	}
 }
 
-REFERENCE_TIME CMPCVideoDecFilter::GetFrameDuration()
-{
-	if (m_CodecId == AV_CODEC_ID_MPEG2VIDEO || m_CodecId == AV_CODEC_ID_MPEG1VIDEO) {
-		if (m_pAVCtx->time_base.num && m_pAVCtx->time_base.den) {
-			REFERENCE_TIME frame_duration = (UNITS * m_pAVCtx->time_base.num / m_pAVCtx->time_base.den) * (m_CodecId == AV_CODEC_ID_MPEG2VIDEO ? 2 : 1);
+[[nodiscard]] REFERENCE_TIME CMPCVideoDecFilter::GetFrameDuration() const {
+	if ((m_CodecId == AV_CODEC_ID_MPEG2VIDEO) || (m_CodecId == AV_CODEC_ID_MPEG1VIDEO)) {
+		if ((m_pAVCtx->time_base.num) && (m_pAVCtx->time_base.den)) {
+			const REFERENCE_TIME frame_duration{ (UNITS * m_pAVCtx->time_base.num / m_pAVCtx->time_base.den) * (m_CodecId == AV_CODEC_ID_MPEG2VIDEO ? 2 : 1) };
 			return frame_duration;
 		}
 	}
@@ -1307,17 +1312,16 @@ REFERENCE_TIME CMPCVideoDecFilter::GetFrameDuration()
 	return m_rtAvrTimePerFrame;
 }
 
-void CMPCVideoDecFilter::UpdateFrameTime(REFERENCE_TIME& rtStart, REFERENCE_TIME& rtStop)
-{
-	auto rtStartInput = rtStart;
-	if (rtStart == INVALID_TIME || (m_CodecId == AV_CODEC_ID_H264 && rtStart == m_rtLastStart)) {
+void CMPCVideoDecFilter::UpdateFrameTime(REFERENCE_TIME& rtStart, REFERENCE_TIME& rtStop) {
+	const auto rtStartInput{ rtStart };
+	if ((rtStart == INVALID_TIME) || ((m_CodecId == AV_CODEC_ID_H264) && (rtStart == m_rtLastStart))) {
 		rtStart = m_rtLastStop;
 		rtStop = INVALID_TIME;
 	}
 
-	if (rtStop == INVALID_TIME || m_bCalculateStopTime) {
-		REFERENCE_TIME frame_duration = GetFrameDuration();
-		if (m_pFrame && m_pFrame->repeat_pict) {
+	if ((rtStop == INVALID_TIME) || m_bCalculateStopTime) {
+		REFERENCE_TIME frame_duration{ GetFrameDuration() };
+		if (m_pFrame && (m_pFrame->repeat_pict)) {
 			frame_duration = frame_duration * 3 / 2;
 		}
 		rtStop = rtStart + (frame_duration / m_dRate);
@@ -1327,10 +1331,9 @@ void CMPCVideoDecFilter::UpdateFrameTime(REFERENCE_TIME& rtStart, REFERENCE_TIME
 	m_rtLastStop = rtStop;
 }
 
-void CMPCVideoDecFilter::GetFrameTimeStamp(AVFrame* pFrame, REFERENCE_TIME& rtStart, REFERENCE_TIME& rtStop)
-{
+void CMPCVideoDecFilter::GetFrameTimeStamp(AVFrame* const pFrame, REFERENCE_TIME& rtStart, REFERENCE_TIME& rtStop) const {
 	// Reorder B-Frames if needed
-	if (m_bReorderBFrame && m_pAVCtx->has_b_frames) {
+	if (m_bReorderBFrame && (m_pAVCtx->has_b_frames)) {
 		rtStart = m_tBFrameDelay[m_nBFramePos].rtStart;
 		rtStop  = m_tBFrameDelay[m_nBFramePos].rtStop;
 	} else {
@@ -1343,18 +1346,17 @@ void CMPCVideoDecFilter::GetFrameTimeStamp(AVFrame* pFrame, REFERENCE_TIME& rtSt
 	}
 }
 
-bool CMPCVideoDecFilter::AddFrameSideData(IMediaSample* pSample, AVFrame* pFrame)
-{
+[[nodiscard]] bool CMPCVideoDecFilter::AddFrameSideData(IMediaSample* const pSample, AVFrame* const pFrame){
 	CheckPointer(pSample, false);
 	CheckPointer(pFrame, false);
 
 	CComPtr<IMediaSideData> pMediaSideData;
 	if (SUCCEEDED(pSample->QueryInterface(&pMediaSideData))) {
-		HRESULT hr = E_FAIL;
-		if (auto sd = av_frame_get_side_data(pFrame, AV_FRAME_DATA_MASTERING_DISPLAY_METADATA)) {
+		HRESULT hr{ static_cast<HRESULT>(E_FAIL) };
+		if (auto sd{ av_frame_get_side_data(pFrame, AV_FRAME_DATA_MASTERING_DISPLAY_METADATA) }) {
 			if (sd->size == sizeof(AVMasteringDisplayMetadata)) {
-				auto metadata = reinterpret_cast<AVMasteringDisplayMetadata*>(sd->data);
-				MediaSideDataHDR hdr = { 0 };
+				const auto metadata{ reinterpret_cast<AVMasteringDisplayMetadata*>(sd->data) };
+				MediaSideDataHDR hdr { 0 };
 
 				if (metadata->has_primaries) {
 					// export the display primaries in GBR order
@@ -1374,7 +1376,7 @@ bool CMPCVideoDecFilter::AddFrameSideData(IMediaSample* pSample, AVFrame* pFrame
 					hdr.min_display_mastering_luminance = av_q2d(metadata->min_luminance);
 				}
 
-				if (metadata->has_primaries || metadata->has_luminance) {
+				if ((metadata->has_primaries) || (metadata->has_luminance)) {
 					hr = pMediaSideData->SetSideData(IID_MediaSideDataHDR,
 													 reinterpret_cast<const BYTE*>(&hdr),
 													 sizeof(hdr));
@@ -1389,9 +1391,9 @@ bool CMPCVideoDecFilter::AddFrameSideData(IMediaSample* pSample, AVFrame* pFrame
 			SAFE_DELETE(m_FilterInfo.masterDataHDR);
 		}
 
-		if (AVFrameSideData* sd = av_frame_get_side_data(pFrame, AV_FRAME_DATA_CONTENT_LIGHT_LEVEL)) {
+		if (AVFrameSideData* sd{ av_frame_get_side_data(pFrame, AV_FRAME_DATA_CONTENT_LIGHT_LEVEL) }) {
 			if (sd->size == sizeof(AVContentLightMetadata)) {
-				hr = pMediaSideData->SetSideData(IID_MediaSideDataHDRContentLightLevel, (const BYTE*)sd->data, sd->size);
+				hr = pMediaSideData->SetSideData(IID_MediaSideDataHDRContentLightLevel, reinterpret_cast<const BYTE*>(const_cast<void*>(static_cast<const void*>(sd->data))), sd->size);
 			} else {
 				DLog(L"CMPCVideoDecFilter::AddFrameSideData(): Found HDR Light Level data of an unexpected size (%zu)", sd->size);
 			}
@@ -1402,17 +1404,17 @@ bool CMPCVideoDecFilter::AddFrameSideData(IMediaSample* pSample, AVFrame* pFrame
 			SAFE_DELETE(m_FilterInfo.HDRContentLightLevel);
 		}
 
-		if (AVFrameSideData* sd = av_frame_get_side_data(pFrame, AV_FRAME_DATA_DOVI_METADATA)) {
-			auto metadata = reinterpret_cast<AVDOVIMetadata*>(sd->data);
-			MediaSideDataDOVIMetadata hdr = {};
+		if (AVFrameSideData* sd{ av_frame_get_side_data(pFrame, AV_FRAME_DATA_DOVI_METADATA) }) {
+			const auto metadata{ reinterpret_cast<AVDOVIMetadata*>(sd->data) };
+			MediaSideDataDOVIMetadata hdr{};
 
-			const auto header  = av_dovi_get_header(metadata);
-			const auto mapping = av_dovi_get_mapping(metadata);
-			const auto color   = av_dovi_get_color(metadata);
+			const auto header{ av_dovi_get_header(metadata) };
+			const auto mapping{ av_dovi_get_mapping(metadata) };
+			const auto color{ av_dovi_get_color(metadata) };
 
-#define RPU_HDR(name)   hdr.Header.##name = header->##name;
-#define RPU_MAP(name)   hdr.Mapping.##name = mapping->##name;
-#define RPU_COLOR(name) hdr.ColorMetadata.##name = color->##name;
+#define RPU_HDR(name)   hdr.Header.name = header->name;
+#define RPU_MAP(name)   hdr.Mapping.name = mapping->name;
+#define RPU_COLOR(name) hdr.ColorMetadata.name = color->name;
 
 			RPU_HDR(rpu_type);
 			RPU_HDR(rpu_format);
@@ -1434,12 +1436,12 @@ bool CMPCVideoDecFilter::AddFrameSideData(IMediaSample* pSample, AVFrame* pFrame
 			RPU_MAP(mapping_color_space);
 			RPU_MAP(mapping_chroma_format_idc);
 
-			for (int i = 0; i < 3; i++) {
+			for (int i{ 0 }; i < 3; ++i) {
 				hdr.Mapping.curves[i].num_pivots = mapping->curves[i].num_pivots;
-				for (int j = 0; j < AV_DOVI_MAX_PIECES + 1; j++) {
+				for (int j{ 0 }; j < AV_DOVI_MAX_PIECES + 1; ++j) {
 					hdr.Mapping.curves[i].pivots[j] = mapping->curves[i].pivots[j];
 				}
-				for (int j = 0; j < AV_DOVI_MAX_PIECES; j++) {
+				for (int j{ 0 }; j < AV_DOVI_MAX_PIECES; ++j) {
 					hdr.Mapping.curves[i].mapping_idc[j] = mapping->curves[i].mapping_idc[j];
 
 					// poly
@@ -1451,8 +1453,8 @@ bool CMPCVideoDecFilter::AddFrameSideData(IMediaSample* pSample, AVFrame* pFrame
 					// mmr
 					hdr.Mapping.curves[i].mmr_order[j] = mapping->curves[i].mmr_order[j];
 					hdr.Mapping.curves[i].mmr_constant[j] = mapping->curves[i].mmr_constant[j];
-					for (int k = 0; k < 3; k++) {
-						for (int l = 0; l < 7; l++) {
+					for (int k{ 0 }; k < 3; ++k) {
+						for (int l{ 0 }; l < 7; ++l) {
 							hdr.Mapping.curves[i].mmr_coef[j][k][l] = mapping->curves[i].mmr_coef[j][k][l];
 						}
 					}
@@ -1463,7 +1465,7 @@ bool CMPCVideoDecFilter::AddFrameSideData(IMediaSample* pSample, AVFrame* pFrame
 			RPU_MAP(num_x_partitions);
 			RPU_MAP(num_y_partitions);
 
-			for (int i = 0; i < 3; i++) {
+			for (int i{ 0 }; i < 3; ++i) {
 				hdr.Mapping.nlq[i].nlq_offset = mapping->nlq[i].nlq_offset;
 				hdr.Mapping.nlq[i].vdr_in_max = mapping->nlq[i].vdr_in_max;
 				hdr.Mapping.nlq[i].linear_deadzone_slope = mapping->nlq[i].linear_deadzone_slope;
@@ -1473,12 +1475,12 @@ bool CMPCVideoDecFilter::AddFrameSideData(IMediaSample* pSample, AVFrame* pFrame
 			RPU_COLOR(dm_metadata_id);
 			RPU_COLOR(scene_refresh_flag);
 
-			for (int i = 0; i < 9; i++) {
+			for (int i{ 0 }; i < 9; ++i) {
 				hdr.ColorMetadata.ycc_to_rgb_matrix[i] = av_q2d(color->ycc_to_rgb_matrix[i]);
 				hdr.ColorMetadata.rgb_to_lms_matrix[i] = av_q2d(color->rgb_to_lms_matrix[i]);
 			}
 
-			for (int i = 0; i < 3; i++) {
+			for (int i{ 0 }; i < 3; ++i) {
 				hdr.ColorMetadata.ycc_to_rgb_offset[i] = av_q2d(color->ycc_to_rgb_offset[i]);
 			}
 
@@ -1498,11 +1500,11 @@ bool CMPCVideoDecFilter::AddFrameSideData(IMediaSample* pSample, AVFrame* pFrame
 #undef RPU_MAP
 #undef RPU_COLOR
 
-			int LAVExtIdx = 0;
-			for (int i = 0; i < metadata->num_ext_blocks; i++)
+			int LAVExtIdx{ 0 };
+			for (int i{ 0 }; i < metadata->num_ext_blocks; ++i)
 			{
-				AVDOVIDmData* ext = av_dovi_get_ext(metadata, i);
-				auto lavext = &hdr.Extensions[LAVExtIdx];
+				AVDOVIDmData* const ext{ av_dovi_get_ext(metadata, i) };
+				const auto lavext{ &hdr.Extensions[LAVExtIdx] };
 
 				lavext->level = ext->level;
 				switch (ext->level)
@@ -1552,7 +1554,7 @@ bool CMPCVideoDecFilter::AddFrameSideData(IMediaSample* pSample, AVFrame* pFrame
 						lavext->Level8.ms_weight = ext->l8.ms_weight;
 						lavext->Level8.target_mid_contrast = ext->l8.target_mid_contrast;
 						lavext->Level8.clip_trim = ext->l8.clip_trim;
-						for (int j = 0; j < 6; j++) {
+						for (int j{ 0 }; j < 6; ++j) {
 							lavext->Level8.saturation_vector_field[j] = ext->l8.saturation_vector_field[j];
 							lavext->Level8.hue_vector_field[j] = ext->l8.hue_vector_field[j];
 						}
@@ -1598,11 +1600,11 @@ bool CMPCVideoDecFilter::AddFrameSideData(IMediaSample* pSample, AVFrame* pFrame
 
 				/* if the block is valid/recognized, go to the next one */
 				if (lavext->level > 0)
-					LAVExtIdx++;
+					{ ++LAVExtIdx; }
 
 				/* only 32 blocks are allowed, sanity check here */
 				if (LAVExtIdx >= LAV_DOVI_MAX_EXTENSIONS)
-					break;
+					{ break; }
 			}
 
 			hr = pMediaSideData->SetSideData(IID_MediaSideDataDOVIMetadataV2,
@@ -1616,8 +1618,7 @@ bool CMPCVideoDecFilter::AddFrameSideData(IMediaSample* pSample, AVFrame* pFrame
 	return false;
 }
 
-void CMPCVideoDecFilter::GetPictSize(int& width, int& height)
-{
+void CMPCVideoDecFilter::GetPictSize(int& width, int& height) const {
 	// some codecs can reset the values width/height on initialization
 	width  = m_pAVCtx->width  ? m_pAVCtx->width  : m_pAVCtx->coded_width;
 	height = m_pAVCtx->height ? m_pAVCtx->height : m_pAVCtx->coded_height;
@@ -1625,19 +1626,19 @@ void CMPCVideoDecFilter::GetPictSize(int& width, int& height)
 
 static bool IsFFMPEGEnabled(const FFMPEG_CODECS& ffcodec, const bool FFmpegFilters[VDEC_COUNT])
 {
-	if (ffcodec.FFMPEGCode < 0 || ffcodec.FFMPEGCode >= VDEC_COUNT) {
+	if ((ffcodec.FFMPEGCode < 0) || (ffcodec.FFMPEGCode >= VDEC_COUNT)) {
 		return false;
 	}
 
 	return FFmpegFilters[ffcodec.FFMPEGCode];
 }
 
-int CMPCVideoDecFilter::FindCodec(const CMediaType* mtIn, BOOL bForced/* = FALSE*/)
+int CMPCVideoDecFilter::FindCodec(const CMediaType* const mtIn, const BOOL bForced/* = FALSE*/)
 {
 	m_bUseFFmpeg = false;
-	m_hwType = {};
+	m_hwType = std::remove_reference_t<decltype(m_hwType)>{};
 
-	for (size_t i = 0; i < std::size(ffCodecs); i++) {
+	for (std::size_t i{ 0U }; i < std::size(ffCodecs); ++i) {
 		if (mtIn->subtype == *ffCodecs[i].clsMinorType) {
 			if (bForced) { // hack
 				m_bUseFFmpeg = true;
@@ -1650,8 +1651,8 @@ int CMPCVideoDecFilter::FindCodec(const CMediaType* mtIn, BOOL bForced/* = FALSE
 					m_bUseFFmpeg = (m_nActiveCodecs & CODEC_FLASH) != 0;
 					break;
 				case AV_CODEC_ID_MPEG4:
-					if ((*ffCodecs[i].clsMinorType == MEDIASUBTYPE_DX50) ||	// DivX
-						(*ffCodecs[i].clsMinorType == MEDIASUBTYPE_dx50) ||
+					if ((*ffCodecs[i].clsMinorType == MEDIASUBTYPE_DX50) ||	(// DivX
+						(*ffCodecs[i].clsMinorType == MEDIASUBTYPE_dx50)) ||
 						(*ffCodecs[i].clsMinorType == MEDIASUBTYPE_DIVX) ||
 						(*ffCodecs[i].clsMinorType == MEDIASUBTYPE_divx) ||
 						(*ffCodecs[i].clsMinorType == MEDIASUBTYPE_Divx)) {
@@ -1811,11 +1812,11 @@ int CMPCVideoDecFilter::FindCodec(const CMediaType* mtIn, BOOL bForced/* = FALSE
 					break;
 				}
 #else
-				m_bUseFFmpeg = IsFFMPEGEnabled(ffCodecs[i], m_VideoFilters);
+				m_bUseFFmpeg = IsFFMPEGEnabled(ffCodecs[i], m_VideoFilters.data());
 #endif
 			}
 
-			if (m_bUseFFmpeg && m_bEnableHwDecoding && ffCodecs[i].HwCodec != HWCodec_None) {
+			if (m_bUseFFmpeg && m_bEnableHwDecoding && (ffCodecs[i].HwCodec != HWCodec_None)) {
 				if (m_bHwCodecs[ffCodecs[i].HwCodec]) {
 					m_hwType = HwType::DXVA2;
 				}
@@ -1828,8 +1829,7 @@ int CMPCVideoDecFilter::FindCodec(const CMediaType* mtIn, BOOL bForced/* = FALSE
 	return -1;
 }
 
-void CMPCVideoDecFilter::Cleanup()
-{
+void CMPCVideoDecFilter::Cleanup() {
 	CAutoLock cAutoLock(&m_csReceive);
 
 	CleanupFFmpeg();
@@ -1843,8 +1843,7 @@ void CMPCVideoDecFilter::Cleanup()
 	m_FilterInfo.Clear();
 }
 
-void CMPCVideoDecFilter::CleanupD3DResources()
-{
+void CMPCVideoDecFilter::CleanupD3DResources() {
 	if (m_hDevice != INVALID_HANDLE_VALUE) {
 		m_pDeviceManager->CloseDeviceHandle(m_hDevice);
 		m_hDevice = INVALID_HANDLE_VALUE;
@@ -1853,15 +1852,13 @@ void CMPCVideoDecFilter::CleanupD3DResources()
 	m_pDecoderService.Release();
 }
 
-void CMPCVideoDecFilter::CleanupDXVAVariables()
-{
+void CMPCVideoDecFilter::CleanupDXVAVariables() {
 	m_DXVADecoderGUID = GUID_NULL;
 	m_DXVASurfaceFormat = D3DFMT_UNKNOWN;
-	ZeroMemory(&m_DXVA2Config, sizeof(m_DXVA2Config));
+	std::memset(&m_DXVA2Config, 0, sizeof(m_DXVA2Config));
 }
 
-void CMPCVideoDecFilter::CleanupFFmpeg()
-{
+void CMPCVideoDecFilter::CleanupFFmpeg() {
 	m_pAVCodec = nullptr;
 
 	if (m_pParser) {
@@ -1888,8 +1885,7 @@ void CMPCVideoDecFilter::CleanupFFmpeg()
 	m_nFFBufferSize = 0;
 }
 
-STDMETHODIMP CMPCVideoDecFilter::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CMPCVideoDecFilter::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	return
 		QI(IMPCVideoDecFilter)
 		QI(IExFilterConfig)
@@ -1898,16 +1894,15 @@ STDMETHODIMP CMPCVideoDecFilter::NonDelegatingQueryInterface(REFIID riid, void**
 		__super::NonDelegatingQueryInterface(riid, ppv);
 }
 
-HRESULT CMPCVideoDecFilter::CheckInputType(const CMediaType* mtIn)
-{
-	for (size_t i = 0; i < std::size(sudPinTypesIn); i++) {
+[[nodiscard]] HRESULT CMPCVideoDecFilter::CheckInputType(const CMediaType* const mtIn) {
+	for (std::size_t i{ 0U }; i < std::size(sudPinTypesIn); ++i) {
 		if ((mtIn->majortype == *sudPinTypesIn[i].clsMajorType) &&
 				(mtIn->subtype == *sudPinTypesIn[i].clsMinorType)) {
 			return S_OK;
 		}
 	}
 
-	for (size_t i = 0; i < std::size(sudPinTypesInUncompressed); i++) {
+	for (std::size_t i{ 0U }; i < std::size(sudPinTypesInUncompressed); ++i) {
 		if ((mtIn->majortype == *sudPinTypesInUncompressed[i].clsMajorType) &&
 				(mtIn->subtype == *sudPinTypesInUncompressed[i].clsMinorType)) {
 			return S_OK;
@@ -1917,13 +1912,11 @@ HRESULT CMPCVideoDecFilter::CheckInputType(const CMediaType* mtIn)
 	return VFW_E_TYPE_NOT_ACCEPTED;
 }
 
-HRESULT CMPCVideoDecFilter::CheckTransform(const CMediaType* mtIn, const CMediaType* mtOut)
-{
+[[nodiscard]] HRESULT CMPCVideoDecFilter::CheckTransform(const CMediaType* const mtIn, [[maybe_unused]] const CMediaType* const mtOut){
 	return CheckInputType(mtIn); // TODO - add check output MediaType
 }
 
-HRESULT CMPCVideoDecFilter::SetMediaType(PIN_DIRECTION direction, const CMediaType *pmt)
-{
+[[nodiscard]] HRESULT CMPCVideoDecFilter::SetMediaType(const PIN_DIRECTION direction, const CMediaType * const pmt){
 	if (direction == PINDIR_INPUT) {
 		if (m_pDXVADecoder) {
 			CleanupDXVAVariables();
@@ -1935,14 +1928,14 @@ HRESULT CMPCVideoDecFilter::SetMediaType(PIN_DIRECTION direction, const CMediaTy
 		m_bDXVACompatible = true;
 
 		m_bReinit = true;
-		HRESULT hr = InitDecoder(pmt);
+		const HRESULT hr{ static_cast<HRESULT>(InitDecoder(pmt)) };
 		if (FAILED(hr)) {
 			return hr;
 		}
 
 		DLog(L"CMPCVideoDecFilter::SetMediaType() - PINDIR_INPUT");
 
-		if (m_pOutput->IsConnected() && m_pCurrentMediaType != *pmt) {
+		if ((m_pOutput->IsConnected()) && (m_pCurrentMediaType != *pmt)) {
 			ChangeOutputMediaFormat(2);
 		} else {
 			BuildOutputFormat();
@@ -1952,7 +1945,7 @@ HRESULT CMPCVideoDecFilter::SetMediaType(PIN_DIRECTION direction, const CMediaTy
 		m_bDecoderAcceptFormat = FALSE;
 		m_pCurrentMediaType    = *pmt;
 	} else if (direction == PINDIR_OUTPUT) {
-		const BITMAPINFOHEADER* bihOut = GetBitmapInfoHeader(&m_pOutput->CurrentMediaType());
+		const BITMAPINFOHEADER* const bihOut{ GetBitmapInfoHeader(&m_pOutput->CurrentMediaType()) };
 		if (!bihOut) {
 			return E_FAIL;
 		}
@@ -1965,8 +1958,7 @@ HRESULT CMPCVideoDecFilter::SetMediaType(PIN_DIRECTION direction, const CMediaTy
 	return __super::SetMediaType(direction, pmt);
 }
 
-bool CMPCVideoDecFilter::IsDXVASupported(const bool bMode)
-{
+[[nodiscard]] bool CMPCVideoDecFilter::IsDXVASupported(const bool bMode) const {
 	if (m_CodecId != AV_CODEC_ID_NONE) {
 		// Enabled by user ?
 		if (bMode) {
@@ -1985,38 +1977,37 @@ bool CMPCVideoDecFilter::IsDXVASupported(const bool bMode)
 	return false;
 }
 
-HRESULT CMPCVideoDecFilter::FindDecoderConfiguration()
-{
+[[nodiscard]] HRESULT CMPCVideoDecFilter::FindDecoderConfiguration() {
 	DLog(L"CMPCVideoDecFilter::FindDecoderConfiguration()");
 
-	HRESULT hr = E_FAIL;
+	HRESULT hr{ static_cast<HRESULT>(E_FAIL) };
 
 	CleanupDXVAVariables();
 
 	if (m_pDecoderService) {
-		UINT cDecoderGuids               = 0;
-		GUID* pDecoderGuids              = nullptr;
-		GUID decoderGuid                 = GUID_NULL;
-		BOOL bFoundDXVA2Configuration    = FALSE;
-		DXVA2_ConfigPictureDecode config = { 0 };
-		D3DFORMAT surfaceFormat          = D3DFMT_UNKNOWN;
+		UINT cDecoderGuids{ 0U };
+		GUID* pDecoderGuids{ nullptr };
+		GUID decoderGuid{ GUID_NULL };
+		BOOL bFoundDXVA2Configuration{ static_cast<BOOL>(FALSE) };
+		DXVA2_ConfigPictureDecode config { 0 };
+		D3DFORMAT surfaceFormat{ D3DFMT_UNKNOWN };
 
-		if (SUCCEEDED(hr = m_pDecoderService->GetDecoderDeviceGuids(&cDecoderGuids, &pDecoderGuids)) && cDecoderGuids) {
+		if ((SUCCEEDED(hr = m_pDecoderService->GetDecoderDeviceGuids(&cDecoderGuids, &pDecoderGuids))) && cDecoderGuids) {
 #ifdef DEBUG_OR_LOG
 			CString dbgstr;
 			dbgstr.Format(L"    => Enumerating supported DXVA2 modes[%u]:\n", cDecoderGuids);
 #endif
 			std::vector<GUID> supportedDecoderGuids;
-			for (UINT iGuid = 0; iGuid < cDecoderGuids; iGuid++) {
-				const auto& guid = pDecoderGuids[iGuid];
+			for (UINT iGuid{ 0U }; iGuid < cDecoderGuids; ++iGuid) {
+				const auto& guid{ pDecoderGuids[iGuid] };
 
-				bool supported = IsSupportedDecoderMode(guid);
+				const bool supported{ static_cast<bool>(IsSupportedDecoderMode(guid)) };
 #ifdef DEBUG_OR_LOG
 				dbgstr.AppendFormat(L"        %s", GetDXVAModeStringAndName(guid));
 				supported ? dbgstr.Append(L" - supported\n") : dbgstr.Append(L"\n");
 #endif
 				if (supported) {
-					if (guid == DXVA2_ModeH264_E || guid == DXVA2_ModeH264_F) {
+					if ((guid == DXVA2_ModeH264_E) || (guid == DXVA2_ModeH264_F)) {
 						supportedDecoderGuids.insert(supportedDecoderGuids.cbegin(), guid);
 					} else {
 						supportedDecoderGuids.emplace_back(guid);
@@ -2032,9 +2023,9 @@ HRESULT CMPCVideoDecFilter::FindDecoderConfiguration()
 					DLog(L"    => Attempt : %s", GetDXVAModeString(guid));
 
 					if (DXVA2_H264_VLD_Intel == guid) {
-						const int width_mbs  = m_nSurfaceWidth / 16;
-						const int height_mbs = m_nSurfaceHeight / 16;
-						const int max_ref_frames_dpb41 = std::min(11, 32768 / (width_mbs * height_mbs));
+						const int width_mbs{ static_cast<int>(m_nSurfaceWidth / 16) };
+						const int height_mbs{ static_cast<int>(m_nSurfaceHeight / 16) };
+						const int max_ref_frames_dpb41{ static_cast<int>(std::min(11, 32768 / (width_mbs * height_mbs))) };
 						if (m_pAVCtx->refs > max_ref_frames_dpb41) {
 							DLog(L"    => Too many reference frames for Intel H.264 ClearVideo decoder, skip");
 							continue;
@@ -2057,7 +2048,7 @@ HRESULT CMPCVideoDecFilter::FindDecoderConfiguration()
 		}
 
 		if (pDecoderGuids) {
-			CoTaskMemFree(pDecoderGuids);
+			::CoTaskMemFree(pDecoderGuids);
 		}
 		if (!bFoundDXVA2Configuration) {
 			DLog(L"CMPCVideoDecFilter::FindDecoderConfiguration() : no supported format found");
@@ -2079,53 +2070,52 @@ HRESULT CMPCVideoDecFilter::FindDecoderConfiguration()
 #define HEVC_CHECK_PROFILE(profile) \
 	((profile) <= AV_PROFILE_HEVC_MAIN_10)
 #define VP9_CHECK_PROFILE(profile) \
-	((profile) == AV_PROFILE_VP9_0 || (profile) == AV_PROFILE_VP9_2)
+	(((profile) == AV_PROFILE_VP9_0) || ((profile) == AV_PROFILE_VP9_2))
 #define AV1_CHECK_PROFILE(profile) \
 	((profile) == AV_PROFILE_AV1_MAIN)
 
-bool CMPCVideoDecFilter::CheckDXVACompatible(const enum AVCodecID codec, const enum AVPixelFormat pix_fmt, const int profile)
-{
+[[nodiscard]] bool CMPCVideoDecFilter::CheckDXVACompatible(const enum AVCodecID codec, const enum AVPixelFormat pix_fmt, const int profile) {
 	switch (codec) {
 		case AV_CODEC_ID_MPEG2VIDEO:
-			if (pix_fmt != AV_PIX_FMT_YUV420P && pix_fmt != AV_PIX_FMT_YUVJ420P) {
+			if ((pix_fmt != AV_PIX_FMT_YUV420P) && (pix_fmt != AV_PIX_FMT_YUVJ420P)) {
 				return false;
 			}
 			break;
 		case AV_CODEC_ID_H264:
-			if (pix_fmt != AV_PIX_FMT_YUV420P && pix_fmt != AV_PIX_FMT_YUVJ420P) {
+			if ((pix_fmt != AV_PIX_FMT_YUV420P) && (pix_fmt != AV_PIX_FMT_YUVJ420P)) {
 				return false;
 			}
-			if (profile != AV_PROFILE_UNKNOWN && !H264_CHECK_PROFILE(profile)) {
+			if ((profile != AV_PROFILE_UNKNOWN) && !H264_CHECK_PROFILE(profile)) {
 				return false;
 			}
 			break;
 		case AV_CODEC_ID_HEVC:
-			if (profile == AV_PROFILE_HEVC_REXT && (m_hwType == HwType::D3D11 || m_hwType == HwType::NVDEC || m_hwType == HwType::D3D11CopyBack)) {
+			if ((profile == AV_PROFILE_HEVC_REXT) && ((m_hwType == HwType::D3D11) || (m_hwType == HwType::NVDEC) || (m_hwType == HwType::D3D11CopyBack))) {
 				return true;
 			}
-			if (pix_fmt != AV_PIX_FMT_YUV420P && pix_fmt != AV_PIX_FMT_YUVJ420P && pix_fmt != AV_PIX_FMT_YUV420P10) {
+			if ((pix_fmt != AV_PIX_FMT_YUV420P) && (pix_fmt != AV_PIX_FMT_YUVJ420P) && (pix_fmt != AV_PIX_FMT_YUV420P10)) {
 				return false;
 			}
-			if (profile != AV_PROFILE_UNKNOWN && !HEVC_CHECK_PROFILE(profile)) {
+			if ((profile != AV_PROFILE_UNKNOWN) && !HEVC_CHECK_PROFILE(profile)) {
 				return false;
 			}
 			break;
 		case AV_CODEC_ID_VP9:
-			if (m_hwType == HwType::NVDEC && pix_fmt == AV_PIX_FMT_YUV420P12) {
+			if ((m_hwType == HwType::NVDEC) && (pix_fmt == AV_PIX_FMT_YUV420P12)) {
 				return true;
 			}
-			if (pix_fmt != AV_PIX_FMT_YUV420P && pix_fmt != AV_PIX_FMT_YUVJ420P && pix_fmt != AV_PIX_FMT_YUV420P10) {
+			if ((pix_fmt != AV_PIX_FMT_YUV420P) && (pix_fmt != AV_PIX_FMT_YUVJ420P) && (pix_fmt != AV_PIX_FMT_YUV420P10)) {
 				return false;
 			}
-			if (profile != AV_PROFILE_UNKNOWN && !VP9_CHECK_PROFILE(profile)) {
+			if ((profile != AV_PROFILE_UNKNOWN) && !VP9_CHECK_PROFILE(profile)) {
 				return false;
 			}
 			break;
 		case AV_CODEC_ID_AV1:
-			if (pix_fmt != AV_PIX_FMT_YUV420P && pix_fmt != AV_PIX_FMT_YUVJ420P && pix_fmt != AV_PIX_FMT_YUV420P10) {
+			if ((pix_fmt != AV_PIX_FMT_YUV420P) && (pix_fmt != AV_PIX_FMT_YUVJ420P) && (pix_fmt != AV_PIX_FMT_YUV420P10)) {
 				return false;
 			}
-			if (profile != AV_PROFILE_UNKNOWN && !AV1_CHECK_PROFILE(profile)) {
+			if ((profile != AV_PROFILE_UNKNOWN) && !AV1_CHECK_PROFILE(profile)) {
 				return false;
 			}
 			break;
@@ -2139,36 +2129,34 @@ bool CMPCVideoDecFilter::CheckDXVACompatible(const enum AVCodecID codec, const e
 	return true;
 }
 
-bool CMPCVideoDecFilter::DirectCopyPossible(const AVPixelFormat avformat) const
-{
+[[nodiscard]] bool CMPCVideoDecFilter::DirectCopyPossible(const AVPixelFormat avformat) const   {
 	return
-		avformat == AV_PIX_FMT_NV12           && m_outputFourcc == FCC('NV12') ||
-		avformat == AV_PIX_FMT_P010LE         && m_outputFourcc == FCC('P010') ||
-		avformat == AV_PIX_FMT_P012LE         && m_outputFourcc == FCC('P016') ||
-		avformat == AV_PIX_FMT_P016LE         && m_outputFourcc == FCC('P016') ||
-		avformat == AV_PIX_FMT_NV16           && m_outputFourcc == FCC('NV16') ||
-		avformat == AV_PIX_FMT_P210LE         && m_outputFourcc == FCC('P210') ||
-		avformat == AV_PIX_FMT_P212LE         && m_outputFourcc == FCC('P216') ||
-		avformat == AV_PIX_FMT_YUV444P        && m_outputFourcc == FCC('YV24') ||
-		avformat == AV_PIX_FMT_YUV444P10MSBLE && m_outputFourcc == MAKEFOURCC('Y','3',0,16) ||
-		avformat == AV_PIX_FMT_YUV444P12MSBLE && m_outputFourcc == MAKEFOURCC('Y','3',0,16) ||
-		avformat == AV_PIX_FMT_YUV444P16LE    && m_outputFourcc == MAKEFOURCC('Y','3',0,16);
+		((avformat == AV_PIX_FMT_NV12)           && (m_outputFourcc == FCC('NV12'))) ||
+		((avformat == AV_PIX_FMT_P010LE)         && (m_outputFourcc == FCC('P010'))) ||
+		((avformat == AV_PIX_FMT_P012LE)         && (m_outputFourcc == FCC('P016'))) ||
+		((avformat == AV_PIX_FMT_P016LE)         && (m_outputFourcc == FCC('P016'))) ||
+		((avformat == AV_PIX_FMT_NV16)           && (m_outputFourcc == FCC('NV16'))) ||
+		((avformat == AV_PIX_FMT_P210LE)         && (m_outputFourcc == FCC('P210'))) ||
+		((avformat == AV_PIX_FMT_P212LE)         && (m_outputFourcc == FCC('P216'))) ||
+		((avformat == AV_PIX_FMT_YUV444P)        && (m_outputFourcc == FCC('YV24'))) ||
+		((avformat == AV_PIX_FMT_YUV444P10MSBLE) && (m_outputFourcc == MAKEFOURCC('Y','3',0,16))) ||
+		((avformat == AV_PIX_FMT_YUV444P12MSBLE) && (m_outputFourcc == MAKEFOURCC('Y','3',0,16))) ||
+		((avformat == AV_PIX_FMT_YUV444P16LE)    && (m_outputFourcc == MAKEFOURCC('Y','3',0,16)));
 }
 
-HRESULT CMPCVideoDecFilter::InitDecoder(const CMediaType* pmt)
-{
+[[nodiscard]] HRESULT CMPCVideoDecFilter::InitDecoder(const CMediaType* const pmt){
 	CAutoLock cLock(&m_csInitDec);
 
 	DLog(L"CMPCVideoDecFilter::InitDecoder()");
 
 	CheckPointer(pmt, VFW_E_TYPE_NOT_ACCEPTED);
 
-	bool bMediaTypeChanged = (m_pCurrentMediaType != *pmt);
-	const bool bReinit = (m_pAVCtx != nullptr);
+	bool bMediaTypeChanged{ static_cast<bool>((m_pCurrentMediaType != *pmt)) };
+	const bool bReinit{ static_cast<bool>((m_pAVCtx != nullptr)) };
 
-	int64_t x264_build = -1;
-	if (m_CodecId == AV_CODEC_ID_H264 && bReinit && !bMediaTypeChanged) {
-		int64_t val = -1;
+	std::int64_t x264_build{ -1 };
+	if ((m_CodecId == AV_CODEC_ID_H264) && bReinit && !bMediaTypeChanged) {
+		std::int64_t val{ -1 };
 		if (av_opt_get_int(m_pAVCtx->priv_data, "x264_build", 0, &val) >= 0) {
 			x264_build = val;
 		}
@@ -2178,25 +2166,24 @@ HRESULT CMPCVideoDecFilter::InitDecoder(const CMediaType* pmt)
 		CleanupFFmpeg();
 
 		// Prevent connection to the video decoder - need to support decoding of uncompressed video (v210, V410, Y8, I420)
-		CComPtr<IBaseFilter> pFilter = GetFilterFromPin(m_pInput->GetConnected());
+		const CComPtr<IBaseFilter> pFilter{ GetFilterFromPin(m_pInput->GetConnected()) };
 		if (pFilter && IsVideoDecoder(pFilter, true)) {
 			return VFW_E_TYPE_NOT_ACCEPTED;
 		}
 
 		if (bMediaTypeChanged) {
 			ExtractAvgTimePerFrame(pmt, m_rtAvrTimePerFrame);
-			int wout, hout;
+			[[maybe_unused]] int wout{ 0 };
+			[[maybe_unused]] int hout{ 0 };
 			ExtractDim(pmt, wout, hout, m_nARX, m_nARY);
-			UNREFERENCED_PARAMETER(wout);
-			UNREFERENCED_PARAMETER(hout);
 		}
 
 		m_bMVC_Output_TopBottom = FALSE;
-		if (pmt->subtype == MEDIASUBTYPE_AMVC || pmt->subtype == MEDIASUBTYPE_MVC1) {
+		if ((pmt->subtype == MEDIASUBTYPE_AMVC) || (pmt->subtype == MEDIASUBTYPE_MVC1)) {
 			if (!m_pMSDKDecoder) {
 				m_pMSDKDecoder = std::make_unique<CMSDKDecoder>(this);
 			}
-			HRESULT hr = m_pMSDKDecoder->InitDecoder(pmt);
+			const HRESULT hr{ static_cast<HRESULT>(m_pMSDKDecoder->InitDecoder(pmt)) };
 
 			if (hr != S_OK) {
 				m_pMSDKDecoder.reset();
@@ -2212,7 +2199,7 @@ HRESULT CMPCVideoDecFilter::InitDecoder(const CMediaType* pmt)
 		}
 
 		if (bMediaTypeChanged) {
-			const int nNewCodec = FindCodec(pmt, bReinit);
+			const int nNewCodec{ static_cast<int>(FindCodec(pmt, bReinit)) };
 			if (nNewCodec == -1) {
 				return VFW_E_TYPE_NOT_ACCEPTED;
 			}
@@ -2231,19 +2218,19 @@ HRESULT CMPCVideoDecFilter::InitDecoder(const CMediaType* pmt)
 			}
 		}
 
-		if (m_CodecId == AV_CODEC_ID_AV1 && m_hwType != HwType::None) {
+		if ((m_CodecId == AV_CODEC_ID_AV1) && (m_hwType != HwType::None)) {
 			m_pAVCodec = avcodec_find_decoder_by_name("av1");
 		} else {
 			m_pAVCodec = avcodec_find_decoder(m_CodecId);
 		}
 		CheckPointer(m_pAVCodec, VFW_E_UNSUPPORTED_VIDEO);
 
-		if (bMediaTypeChanged && (m_hwType == HwType::D3D11CopyBack || m_hwType == HwType::D3D12CopyBack || m_hwType == HwType::NVDEC)) {
-			auto hwDeviceType = m_hwType == HwType::D3D11CopyBack ? AV_HWDEVICE_TYPE_D3D11VA :
-								(m_hwType == HwType::D3D12CopyBack ? AV_HWDEVICE_TYPE_D3D12VA : AV_HWDEVICE_TYPE_CUDA);
+		if (bMediaTypeChanged && ((m_hwType == HwType::D3D11CopyBack) || (m_hwType == HwType::D3D12CopyBack) || (m_hwType == HwType::NVDEC))) {
+			const auto hwDeviceType { m_hwType == HwType::D3D11CopyBack ? AV_HWDEVICE_TYPE_D3D11VA :
+								(m_hwType == HwType::D3D12CopyBack ? AV_HWDEVICE_TYPE_D3D12VA : AV_HWDEVICE_TYPE_CUDA)};
 			m_HWPixFmt = AV_PIX_FMT_NONE;
-			for (int i = 0;; i++) {
-				auto config = avcodec_get_hw_config(m_pAVCodec, i);
+			for (int i{ 0 };; ++i) {
+				const auto config{ avcodec_get_hw_config(m_pAVCodec, i) };
 				if (!config) {
 					DLog(L"CMPCVideoDecFilter::InitDecoder() : %s decoder initialization FAILED.",
 						 m_hwType == HwType::D3D11CopyBack ? L"D3D11-copyback" :
@@ -2251,8 +2238,8 @@ HRESULT CMPCVideoDecFilter::InitDecoder(const CMediaType* pmt)
 					m_hwType = HwType::None;
 					break;
 				}
-				if (config->methods & AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX &&
-						config->device_type == hwDeviceType) {
+				if ((config->methods & AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX) &&
+						(config->device_type == hwDeviceType)) {
 					m_HWPixFmt = config->pix_fmt;
 					break;
 				}
@@ -2260,19 +2247,19 @@ HRESULT CMPCVideoDecFilter::InitDecoder(const CMediaType* pmt)
 		}
 
 		if (bMediaTypeChanged) {
-			const CLSID clsidInput = GetCLSID(m_pInput->GetConnected());
-			const BOOL bNotTrustSourceTimeStamp = (clsidInput == GUIDFromCString(L"{A2E7EDBB-DCDD-4C32-A2A9-0CFBBE6154B4}") // Daum PotPlayer's MKV Source
-												   || clsidInput == CLSID_WMAsfReader); // WM ASF Reader
+			const CLSID clsidInput{ GetCLSID(m_pInput->GetConnected()) };
+			const BOOL bNotTrustSourceTimeStamp { ((clsidInput == GUIDFromCString(L"{A2E7EDBB-DCDD-4C32-A2A9-0CFBBE6154B4}")) // Daum PotPlayer's MKV Source
+												   || (clsidInput == CLSID_WMAsfReader))}; // WM ASF Reader
 
-			m_bCalculateStopTime = (m_CodecId == AV_CODEC_ID_H264 ||
-									m_CodecId == AV_CODEC_ID_DIRAC ||
-									m_CodecId == AV_CODEC_ID_AVS3 ||
-									(m_CodecId == AV_CODEC_ID_MPEG4 && pmt->formattype == FORMAT_MPEG2Video)
+			m_bCalculateStopTime = ((m_CodecId == AV_CODEC_ID_H264) ||
+									(m_CodecId == AV_CODEC_ID_DIRAC) ||
+									(m_CodecId == AV_CODEC_ID_AVS3) ||
+									((m_CodecId == AV_CODEC_ID_MPEG4) && (pmt->formattype == FORMAT_MPEG2Video))
 									|| bNotTrustSourceTimeStamp);
 
-			m_bRVDropBFrameTimings = (m_CodecId == AV_CODEC_ID_RV10 || m_CodecId == AV_CODEC_ID_RV20 || m_CodecId == AV_CODEC_ID_RV30 || m_CodecId == AV_CODEC_ID_RV40);
+			m_bRVDropBFrameTimings = ((m_CodecId == AV_CODEC_ID_RV10) || (m_CodecId == AV_CODEC_ID_RV20) || (m_CodecId == AV_CODEC_ID_RV30) || (m_CodecId == AV_CODEC_ID_RV40));
 
-			auto ReadSourceHeader = [&]() {
+			auto ReadSourceHeader { [&]() {
 				if (m_dwSYNC != 0) {
 					return;
 				}
@@ -2281,13 +2268,13 @@ HRESULT CMPCVideoDecFilter::InitDecoder(const CMediaType* pmt)
 				CString fn;
 
 				BeginEnumFilters(m_pGraph, pEF, pBF) {
-					CComQIPtr<IFileSourceFilter> pFSF(pBF);
+					const CComQIPtr<IFileSourceFilter> pFSF{pBF};
 					if (pFSF) {
-						LPOLESTR pFN = nullptr;
+						LPOLESTR pFN{ nullptr };
 						AM_MEDIA_TYPE mt;
-						if (SUCCEEDED(pFSF->GetCurFile(&pFN, &mt)) && pFN && *pFN) {
+						if ((SUCCEEDED(pFSF->GetCurFile(&pFN, &mt))) && pFN && *pFN) {
 							fn = CString(pFN);
-							CoTaskMemFree(pFN);
+							::CoTaskMemFree(pFN);
 						}
 						break;
 					}
@@ -2307,28 +2294,28 @@ HRESULT CMPCVideoDecFilter::InitDecoder(const CMediaType* pmt)
 						f.Read(&m_dwSYNC2, sizeof(m_dwSYNC2));
 						f.Close();
 					}
-			};
+			}};
 
-			auto IsAVI = [&]() {
+			auto IsAVI { [&]() {
 				ReadSourceHeader();
-				return (m_dwSYNC == FCC('RIFF') && (m_dwSYNC2 == FCC('AVI ') || m_dwSYNC == FCC('AVIX') || m_dwSYNC == FCC('AMV ')));
-			};
-			auto IsOGG = [&]() {
+				return ((m_dwSYNC == FCC('RIFF')) && ((m_dwSYNC2 == FCC('AVI ')) || (m_dwSYNC == FCC('AVIX')) || (m_dwSYNC == FCC('AMV '))));
+			}};
+			auto IsOGG { [&]() {
 				ReadSourceHeader();
 				return (m_dwSYNC == FCC('OggS'));
-			};
+			}};
 
 			// Enable B-Frame reorder
-			m_bReorderBFrame = !(clsidInput == __uuidof(CMpegSourceFilter) || clsidInput == __uuidof(CMpegSplitterFilter))
+			m_bReorderBFrame = ((!((clsidInput == __uuidof(CMpegSourceFilter)) || (clsidInput == __uuidof(CMpegSplitterFilter))))
 								&& !(m_pAVCodec->capabilities & (AV_CODEC_CAP_DELAY | AV_CODEC_CAP_FRAME_THREADS))
-								&& !(m_CodecId == AV_CODEC_ID_MPEG1VIDEO || m_CodecId == AV_CODEC_ID_MPEG2VIDEO)
-								|| (m_CodecId == AV_CODEC_ID_MPEG4 && pmt->formattype != FORMAT_MPEG2Video)
-								|| clsidInput == __uuidof(CAviSourceFilter) || clsidInput == __uuidof(CAviSplitterFilter)
-								|| clsidInput == __uuidof(COggSourceFilter) || clsidInput == __uuidof(COggSplitterFilter)
-								|| (m_CodecId == AV_CODEC_ID_HEVC && (clsidInput == __uuidof(CFLVSourceFilter) || clsidInput == __uuidof(CFLVSplitterFilter))
+								&& (!((m_CodecId == AV_CODEC_ID_MPEG1VIDEO) || (m_CodecId == AV_CODEC_ID_MPEG2VIDEO))))
+								|| ((m_CodecId == AV_CODEC_ID_MPEG4) && (pmt->formattype != FORMAT_MPEG2Video))
+								|| (clsidInput == __uuidof(CAviSourceFilter)) || (clsidInput == __uuidof(CAviSplitterFilter))
+								|| (clsidInput == __uuidof(COggSourceFilter)) || (clsidInput == __uuidof(COggSplitterFilter))
+								|| (((m_CodecId == AV_CODEC_ID_HEVC) && ((clsidInput == __uuidof(CFLVSourceFilter)) || (clsidInput == __uuidof(CFLVSplitterFilter))))
 								|| IsAVI() || IsOGG());
-			if (!m_bReorderBFrame && (m_CodecId == AV_CODEC_ID_VC1 || m_CodecId == AV_CODEC_ID_WMV3)
-					&& !(clsidInput == __uuidof(CMpegSourceFilter) || clsidInput == __uuidof(CMpegSplitterFilter))) {
+			if (!m_bReorderBFrame && ((m_CodecId == AV_CODEC_ID_VC1) || (m_CodecId == AV_CODEC_ID_WMV3))
+					&& (!((clsidInput == __uuidof(CMpegSourceFilter)) || (clsidInput == __uuidof(CMpegSplitterFilter))))) {
 				m_bReorderBFrame = true;
 			}
 		}
@@ -2336,15 +2323,15 @@ HRESULT CMPCVideoDecFilter::InitDecoder(const CMediaType* pmt)
 		m_pAVCtx = avcodec_alloc_context3(m_pAVCodec);
 		CheckPointer(m_pAVCtx, E_POINTER);
 
-		if (m_CodecId == AV_CODEC_ID_MPEG2VIDEO
-				|| m_CodecId == AV_CODEC_ID_MPEG1VIDEO
-				|| m_CodecId == AV_CODEC_ID_AVS3
-				|| pmt->subtype == MEDIASUBTYPE_H264
-				|| pmt->subtype == MEDIASUBTYPE_h264
-				|| pmt->subtype == MEDIASUBTYPE_X264
-				|| pmt->subtype == MEDIASUBTYPE_x264
-				|| pmt->subtype == MEDIASUBTYPE_H264_bis
-				|| pmt->subtype == MEDIASUBTYPE_HEVC) {
+		if ((m_CodecId == AV_CODEC_ID_MPEG2VIDEO)
+				|| (m_CodecId == AV_CODEC_ID_MPEG1VIDEO)
+				|| (m_CodecId == AV_CODEC_ID_AVS3)
+				|| (pmt->subtype == MEDIASUBTYPE_H264)
+				|| (pmt->subtype == MEDIASUBTYPE_h264)
+				|| (pmt->subtype == MEDIASUBTYPE_X264)
+				|| (pmt->subtype == MEDIASUBTYPE_x264)
+				|| (pmt->subtype == MEDIASUBTYPE_H264_bis)
+				|| (pmt->subtype == MEDIASUBTYPE_HEVC)) {
 			m_pParser = av_parser_init(m_CodecId);
 		}
 
@@ -2357,14 +2344,14 @@ HRESULT CMPCVideoDecFilter::InitDecoder(const CMediaType* pmt)
 		m_pPacket = av_packet_alloc();
 		CheckPointer(m_pPacket, E_POINTER);
 
-		BITMAPINFOHEADER* pBMI = nullptr;
-		bool bInterlacedFieldPerSample = false;
+		BITMAPINFOHEADER* pBMI{ nullptr };
+		bool bInterlacedFieldPerSample{ false };
 		m_inputDxvaExtFormat.value = 0;
-		if (pmt->formattype == FORMAT_VideoInfo || pmt->formattype == FORMAT_MPEGVideo) {
-			VIDEOINFOHEADER* vih = (VIDEOINFOHEADER*)pmt->pbFormat;
+		if ((pmt->formattype == FORMAT_VideoInfo) || (pmt->formattype == FORMAT_MPEGVideo)) {
+			VIDEOINFOHEADER* vih{ reinterpret_cast<VIDEOINFOHEADER*>(const_cast<void*>(static_cast<const void*>(pmt->pbFormat))) };
 			pBMI = &vih->bmiHeader;
-		} else if (pmt->formattype == FORMAT_VideoInfo2 || pmt->formattype == FORMAT_MPEG2Video || pmt->formattype == FORMAT_DiracVideoInfo) {
-			VIDEOINFOHEADER2* vih2 = (VIDEOINFOHEADER2*)pmt->pbFormat;
+		} else if ((pmt->formattype == FORMAT_VideoInfo2) || (pmt->formattype == FORMAT_MPEG2Video) || (pmt->formattype == FORMAT_DiracVideoInfo)) {
+			VIDEOINFOHEADER2* vih2{ reinterpret_cast<VIDEOINFOHEADER2*>(const_cast<void*>(static_cast<const void*>(pmt->pbFormat))) };
 			pBMI = &vih2->bmiHeader;
 			bInterlacedFieldPerSample = vih2->dwInterlaceFlags & AMINTERLACE_IsInterlaced && vih2->dwInterlaceFlags & AMINTERLACE_1FieldPerSample;
 			if (vih2->dwControlFlags & (AMCONTROL_USED | AMCONTROL_COLORINFO_PRESENT)) {
@@ -2374,23 +2361,23 @@ HRESULT CMPCVideoDecFilter::InitDecoder(const CMediaType* pmt)
 			return VFW_E_INVALIDMEDIATYPE;
 		}
 
-		if (m_CodecId == AV_CODEC_ID_MPEG2VIDEO && bInterlacedFieldPerSample && m_nPCIVendor == PCIV_ATI
-				&& (m_hwType == HwType::DXVA2 || m_hwType == HwType::D3D11)) {
+		if ((m_CodecId == AV_CODEC_ID_MPEG2VIDEO) && bInterlacedFieldPerSample && (m_nPCIVendor == PCIV_ATI)
+				&& ((m_hwType == HwType::DXVA2) || (m_hwType == HwType::D3D11))) {
 			m_hwType = HwType::None;
 		}
 
 		if (bMediaTypeChanged) {
-			m_bWaitKeyFrame = m_CodecId == AV_CODEC_ID_VC1
-							  || m_CodecId == AV_CODEC_ID_VC1IMAGE
-							  || m_CodecId == AV_CODEC_ID_WMV3
-							  || m_CodecId == AV_CODEC_ID_WMV3IMAGE
-							  || m_CodecId == AV_CODEC_ID_MPEG2VIDEO
-							  || m_CodecId == AV_CODEC_ID_RV30
-							  || m_CodecId == AV_CODEC_ID_RV40
-							  || m_CodecId == AV_CODEC_ID_VP3
-							  || m_CodecId == AV_CODEC_ID_THEORA
-							  || m_CodecId == AV_CODEC_ID_MPEG4
-							  || m_CodecId == AV_CODEC_ID_VVC;
+			m_bWaitKeyFrame = (m_CodecId == AV_CODEC_ID_VC1)
+							  || (m_CodecId == AV_CODEC_ID_VC1IMAGE)
+							  || (m_CodecId == AV_CODEC_ID_WMV3)
+							  || (m_CodecId == AV_CODEC_ID_WMV3IMAGE)
+							  || (m_CodecId == AV_CODEC_ID_MPEG2VIDEO)
+							  || (m_CodecId == AV_CODEC_ID_RV30)
+							  || (m_CodecId == AV_CODEC_ID_RV40)
+							  || (m_CodecId == AV_CODEC_ID_VP3)
+							  || (m_CodecId == AV_CODEC_ID_THEORA)
+							  || (m_CodecId == AV_CODEC_ID_MPEG4)
+							  || (m_CodecId == AV_CODEC_ID_VVC);
 		}
 
 		m_pAVCtx->codec_id = m_CodecId;
@@ -2399,29 +2386,29 @@ HRESULT CMPCVideoDecFilter::InitDecoder(const CMediaType* pmt)
 			m_pAVCtx->codec_tag = MAKEFOURCC('M', 'P', 'E', 'G');
 		}
 		m_pAVCtx->coded_width = pBMI->biWidth;
-		m_pAVCtx->coded_height = abs(pBMI->biHeight);
+		m_pAVCtx->coded_height = std::abs(pBMI->biHeight);
 		m_pAVCtx->bits_per_coded_sample = pBMI->biBitCount;
 		m_pAVCtx->workaround_bugs = FF_BUG_AUTODETECT;
-		m_pAVCtx->skip_frame = (AVDiscard)m_nDiscardMode;
+		m_pAVCtx->skip_frame = static_cast<AVDiscard>(m_nDiscardMode);
 		m_pAVCtx->opaque = this;
 
 		if (m_hwType != HwType::None) {
 			if (IsDXVASupported(m_hwType == HwType::D3D11)) {
 				m_pD3D11Decoder->AdditionaDecoderInit(m_pAVCtx);
 			} else if (IsDXVASupported(m_hwType == HwType::DXVA2)) {
-				m_pAVCtx->hwaccel_context = (dxva_context*)av_mallocz(sizeof(dxva_context));
+				m_pAVCtx->hwaccel_context = reinterpret_cast<dxva_context*>(const_cast<void*>(static_cast<const void*>(av_mallocz(sizeof(dxva_context)))));
 				m_pAVCtx->get_format = av_get_format;
 				m_pAVCtx->get_buffer2 = av_get_buffer;
 				m_pAVCtx->slice_flags |= SLICE_FLAG_ALLOW_FIELD;
-			} else if ((m_hwType == HwType::D3D11CopyBack || m_hwType == HwType::D3D12CopyBack || m_hwType == HwType::NVDEC)
-					   && m_HWPixFmt != AV_PIX_FMT_NONE) {
-				CStringA device("0");
-				if ((m_hwType == HwType::D3D11CopyBack || m_hwType == HwType::D3D12CopyBack) && m_HwAdapter.DeviceId && m_HwAdapter.VendorId) {
+			} else if (((m_hwType == HwType::D3D11CopyBack) || (m_hwType == HwType::D3D12CopyBack) || (m_hwType == HwType::NVDEC))
+					   && (m_HWPixFmt != AV_PIX_FMT_NONE)) {
+				CStringA device{"0"};
+				if (((m_hwType == HwType::D3D11CopyBack) || (m_hwType == HwType::D3D12CopyBack)) && m_HwAdapter.DeviceId && m_HwAdapter.VendorId) {
 					std::list<DXGI_ADAPTER_DESC> dxgi_adapters;
 					if (SUCCEEDED(GetDxgiAdapters(dxgi_adapters))) {
-						unsigned n = 0;
+						unsigned n{ 0U };
 						for (const auto& dxgi_adapter : dxgi_adapters) {
-							if (dxgi_adapter.DeviceId == m_HwAdapter.DeviceId && dxgi_adapter.VendorId == m_HwAdapter.VendorId) {
+							if ((dxgi_adapter.DeviceId == m_HwAdapter.DeviceId) && (dxgi_adapter.VendorId == m_HwAdapter.VendorId)) {
 								device.Format("%u", n);
 								break;
 							}
@@ -2429,8 +2416,8 @@ HRESULT CMPCVideoDecFilter::InitDecoder(const CMediaType* pmt)
 						}
 					}
 				}
-				auto type = m_hwType == HwType::D3D11CopyBack ? AV_HWDEVICE_TYPE_D3D11VA :
-							(m_hwType == HwType::D3D12CopyBack ? AV_HWDEVICE_TYPE_D3D12VA : AV_HWDEVICE_TYPE_CUDA);
+				const auto type { m_hwType == HwType::D3D11CopyBack ? AV_HWDEVICE_TYPE_D3D11VA :
+							(m_hwType == HwType::D3D12CopyBack ? AV_HWDEVICE_TYPE_D3D12VA : AV_HWDEVICE_TYPE_CUDA)};
 				if (av_hwdevice_ctx_create(&m_HWDeviceCtx, type, device.GetString(), nullptr, 0) < 0) {
 					m_HWPixFmt = AV_PIX_FMT_NONE;
 					m_hwType = HwType::None;
@@ -2443,14 +2430,14 @@ HRESULT CMPCVideoDecFilter::InitDecoder(const CMediaType* pmt)
 
 		AllocExtradata(pmt);
 
-		AVDictionary* options = nullptr;
-		if (m_CodecId == AV_CODEC_ID_H264 && x264_build != -1) {
+		AVDictionary* options{ nullptr };
+		if ((m_CodecId == AV_CODEC_ID_H264) && (x264_build != -1)) {
 			av_dict_set_int(&options, "x264_build", x264_build, 0);
 		}
 
 		avcodec_lock;
 		m_bInInit = TRUE;
-		const int ret = avcodec_open2(m_pAVCtx, m_pAVCodec, &options);
+		const int ret{ static_cast<int>(avcodec_open2(m_pAVCtx, m_pAVCodec, &options)) };
 		m_bInInit = FALSE;
 		avcodec_unlock;
 
@@ -2463,7 +2450,7 @@ HRESULT CMPCVideoDecFilter::InitDecoder(const CMediaType* pmt)
 			return VFW_E_INVALIDMEDIATYPE;
 		}
 
-		if (m_CodecId == AV_CODEC_ID_HEVC && m_pAVCtx->pix_fmt == AV_PIX_FMT_NONE && m_pAVCtx->extradata_size > 0) {
+		if ((m_CodecId == AV_CODEC_ID_HEVC) && (m_pAVCtx->pix_fmt == AV_PIX_FMT_NONE) && (m_pAVCtx->extradata_size > 0)) {
 			vc_params_t params;
 			if (HEVCParser::ParseHEVCDecoderConfigurationRecord(m_pAVCtx->extradata, m_pAVCtx->extradata_size, params, false)) {
 				m_pAVCtx->profile = params.profile;
@@ -2481,7 +2468,7 @@ HRESULT CMPCVideoDecFilter::InitDecoder(const CMediaType* pmt)
 			CComPtr<IExFilterInfo> pIExFilterInfo;
 			if (SUCCEEDED(pFilter->QueryInterface(&pIExFilterInfo))) {
 				if (m_CodecId == AV_CODEC_ID_H264) {
-					int value = 0;
+					int value{ 0 };
 					if (SUCCEEDED(pIExFilterInfo->GetPropertyInt("VIDEO_DELAY", &value))) {
 						m_pAVCtx->has_b_frames = value;
 					}
@@ -2489,7 +2476,7 @@ HRESULT CMPCVideoDecFilter::InitDecoder(const CMediaType* pmt)
 
 				if (bMediaTypeChanged) {
 					m_FilterInfo.Clear();
-					int value = 0;
+					int value{ 0 };
 					if (SUCCEEDED(pIExFilterInfo->GetPropertyInt("VIDEO_PROFILE", &value))) {
 						m_FilterInfo.profile = value;
 					}
@@ -2501,70 +2488,70 @@ HRESULT CMPCVideoDecFilter::InitDecoder(const CMediaType* pmt)
 						m_FilterInfo.interlaced = value;
 					}
 
-					if (!m_bReorderBFrame && (m_CodecId == AV_CODEC_ID_H264 || m_CodecId == AV_CODEC_ID_HEVC)) {
-						if (SUCCEEDED(pIExFilterInfo->GetPropertyInt("VIDEO_FLAG_ONLY_DTS", &value))
-							&& value == 1) {
+					if (!m_bReorderBFrame && ((m_CodecId == AV_CODEC_ID_H264) || (m_CodecId == AV_CODEC_ID_HEVC))) {
+						if ((SUCCEEDED(pIExFilterInfo->GetPropertyInt("VIDEO_FLAG_ONLY_DTS", &value)))
+							&& (value == 1)) {
 							m_bReorderBFrame = true;
 						}
 					}
 
-					unsigned size = 0;
-					LPVOID pData = nullptr;
+					unsigned size{ 0U };
+					LPVOID pData{ nullptr };
 					if (SUCCEEDED(pIExFilterInfo->GetPropertyBin("VIDEO_COLOR_SPACE", &pData, &size))) {
 						if (size == sizeof(ColorSpace)) {
-							auto const colorSpace = (ColorSpace*)pData;
+							const auto colorSpace{ reinterpret_cast<ColorSpace*>(const_cast<void*>(static_cast<const void*>(pData))) };
 
-							if (colorSpace->MatrixCoefficients < AVCOL_SPC_NB
-									&& colorSpace->MatrixCoefficients != AVCOL_SPC_RGB
-									&& colorSpace->MatrixCoefficients != AVCOL_SPC_UNSPECIFIED
-									&& colorSpace->MatrixCoefficients != AVCOL_SPC_RESERVED) {
+							if ((colorSpace->MatrixCoefficients < AVCOL_SPC_NB)
+									&& (colorSpace->MatrixCoefficients != AVCOL_SPC_RGB)
+									&& (colorSpace->MatrixCoefficients != AVCOL_SPC_UNSPECIFIED)
+									&& (colorSpace->MatrixCoefficients != AVCOL_SPC_RESERVED)) {
 								m_FilterInfo.colorspace = colorSpace->MatrixCoefficients;
 							}
 
-							if (colorSpace->Primaries < AVCOL_PRI_NB
-									&& colorSpace->Primaries != AVCOL_PRI_RESERVED0
-									&& colorSpace->Primaries != AVCOL_PRI_UNSPECIFIED
-									&& colorSpace->Primaries != AVCOL_PRI_RESERVED) {
+							if ((colorSpace->Primaries < AVCOL_PRI_NB)
+									&& (colorSpace->Primaries != AVCOL_PRI_RESERVED0)
+									&& (colorSpace->Primaries != AVCOL_PRI_UNSPECIFIED)
+									&& (colorSpace->Primaries != AVCOL_PRI_RESERVED)) {
 								m_FilterInfo.color_primaries = colorSpace->Primaries;
 							}
 
-							if (colorSpace->TransferCharacteristics < AVCOL_TRC_NB
-									&& colorSpace->TransferCharacteristics != AVCOL_TRC_RESERVED0
-									&& colorSpace->TransferCharacteristics != AVCOL_TRC_UNSPECIFIED
-									&& colorSpace->TransferCharacteristics != AVCOL_TRC_RESERVED) {
+							if ((colorSpace->TransferCharacteristics < AVCOL_TRC_NB)
+									&& (colorSpace->TransferCharacteristics != AVCOL_TRC_RESERVED0)
+									&& (colorSpace->TransferCharacteristics != AVCOL_TRC_UNSPECIFIED)
+									&& (colorSpace->TransferCharacteristics != AVCOL_TRC_RESERVED)) {
 								m_FilterInfo.color_trc = colorSpace->TransferCharacteristics;
 							}
 
-							if (colorSpace->ChromaLocation < AVCHROMA_LOC_NB && colorSpace->ChromaLocation != AVCHROMA_LOC_UNSPECIFIED) {
+							if ((colorSpace->ChromaLocation < AVCHROMA_LOC_NB) && (colorSpace->ChromaLocation != AVCHROMA_LOC_UNSPECIFIED)) {
 								m_FilterInfo.chroma_sample_location = colorSpace->ChromaLocation;
 							}
 
-							if (colorSpace->Range < AVCOL_RANGE_NB && colorSpace->Range != AVCOL_RANGE_UNSPECIFIED) {
+							if ((colorSpace->Range < AVCOL_RANGE_NB) && (colorSpace->Range != AVCOL_RANGE_UNSPECIFIED)) {
 								m_FilterInfo.color_range = colorSpace->Range;
 							}
 						}
-						LocalFree(pData);
+						::LocalFree(pData);
 					}
 					if (SUCCEEDED(pIExFilterInfo->GetPropertyBin("HDR_MASTERING_METADATA", &pData, &size))) {
 						if (size == sizeof(MediaSideDataHDR)) {
 							m_FilterInfo.masterDataHDR = DNew MediaSideDataHDR;
-							memcpy(m_FilterInfo.masterDataHDR, pData, size);
+							std::memcpy(m_FilterInfo.masterDataHDR, pData, size);
 						}
-						LocalFree(pData);
+						::LocalFree(pData);
 					}
 					if (SUCCEEDED(pIExFilterInfo->GetPropertyBin("HDR_CONTENT_LIGHT_LEVEL", &pData, &size))) {
 						if (size == sizeof(MediaSideDataHDRContentLightLevel)) {
 							m_FilterInfo.HDRContentLightLevel = DNew MediaSideDataHDRContentLightLevel;
-							memcpy(m_FilterInfo.HDRContentLightLevel, pData, size);
+							std::memcpy(m_FilterInfo.HDRContentLightLevel, pData, size);
 						}
-						LocalFree(pData);
+						::LocalFree(pData);
 					}
 					if (SUCCEEDED(pIExFilterInfo->GetPropertyBin("PALETTE", &pData, &size))) {
 						if (size == sizeof(m_Palette)) {
 							m_bHasPalette = true;
-							memcpy(m_Palette, pData, size);
+							std::memcpy(m_Palette.data(), pData, size);
 						}
-						LocalFree(pData);
+						::LocalFree(pData);
 					}
 				}
 			}
@@ -2574,13 +2561,13 @@ HRESULT CMPCVideoDecFilter::InitDecoder(const CMediaType* pmt)
 			m_pAVCtx->profile = m_FilterInfo.profile;
 		}
 		if (m_FilterInfo.pix_fmt != AV_PIX_FMT_NONE) {
-			m_pAVCtx->pix_fmt = (AVPixelFormat)m_FilterInfo.pix_fmt;
+			m_pAVCtx->pix_fmt = static_cast<AVPixelFormat>(m_FilterInfo.pix_fmt);
 		}
 
 		m_nAlign = 16;
 		if (m_CodecId == AV_CODEC_ID_MPEG2VIDEO) {
 			m_nAlign <<= 1;
-		} else if (m_CodecId == AV_CODEC_ID_HEVC || m_CodecId == AV_CODEC_ID_AV1) {
+		} else if ((m_CodecId == AV_CODEC_ID_HEVC) || (m_CodecId == AV_CODEC_ID_AV1)) {
 			m_nAlign = 128;
 		}
 
@@ -2592,7 +2579,7 @@ HRESULT CMPCVideoDecFilter::InitDecoder(const CMediaType* pmt)
 		m_dxvaExtFormat = GetDXVA2ExtendedFormat(m_pAVCtx, m_pFrame);
 		m_dxva_pix_fmt = m_pAVCtx->pix_fmt;
 
-		if (bMediaTypeChanged && IsDXVASupported(m_hwType != HwType::None)) {
+		if (bMediaTypeChanged && (IsDXVASupported(m_hwType != HwType::None))) {
 			for (;;) {
 				m_bDXVACompatible = false;
 
@@ -2604,19 +2591,19 @@ HRESULT CMPCVideoDecFilter::InitDecoder(const CMediaType* pmt)
 
 				if (m_CodecId == AV_CODEC_ID_H264) {
 					// check "Disable DXVA for SD (H.264)" option
-					if (m_nDXVA_SD && std::max(m_nSurfaceWidth, m_nSurfaceHeight) <= 1024 && std::min(m_nSurfaceWidth, m_nSurfaceHeight) <= 576) {
+					if (m_nDXVA_SD && (std::max(m_nSurfaceWidth, m_nSurfaceHeight) <= 1024) && (std::min(m_nSurfaceWidth, m_nSurfaceHeight) <= 576)) {
 						break;
 					}
 
-					if (m_hwType != HwType::NVDEC && m_nDXVACheckCompatibility < 3) {
-						const int nCompat = FFH264CheckCompatibility(m_nSurfaceWidth, m_nSurfaceHeight, m_pAVCtx, m_nPCIVendor, m_nPCIDevice, m_VideoDriverVersion);
+					if ((m_hwType != HwType::NVDEC) && (m_nDXVACheckCompatibility < 3)) {
+						const int nCompat{ static_cast<int>(FFH264CheckCompatibility(m_nSurfaceWidth, m_nSurfaceHeight, m_pAVCtx, m_nPCIVendor, m_nPCIDevice, m_VideoDriverVersion)) };
 
 						if ((nCompat & DXVA_PROFILE_HIGHER_THAN_HIGH) || (nCompat & DXVA_HIGH_BIT)) { // DXVA unsupported
 							break;
 						}
 
 						if (nCompat) {
-							bool bDXVACompatible = false;
+							bool bDXVACompatible{ false };
 							switch (m_nDXVACheckCompatibility) {
 								case 1:
 									bDXVACompatible = (nCompat == DXVA_UNSUPPORTED_LEVEL);
@@ -2654,7 +2641,7 @@ HRESULT CMPCVideoDecFilter::InitDecoder(const CMediaType* pmt)
 		m_pDXVADecoder->FillHWContext();
 	}
 
-	if (bMediaTypeChanged && IsDXVASupported(m_hwType == HwType::D3D11)) {
+	if (bMediaTypeChanged && (IsDXVASupported(m_hwType == HwType::D3D11))) {
 		m_pD3D11Decoder->PostInitDecoder(m_pAVCtx);
 	}
 
@@ -2663,96 +2650,95 @@ HRESULT CMPCVideoDecFilter::InitDecoder(const CMediaType* pmt)
 	return S_OK;
 }
 // 420 8/10/12 bit
-static constexpr VFormatDesc DXVA_NV12 = GetVFormatDXVA(VFormat_NV12);
-static constexpr VFormatDesc DXVA_P010 = GetVFormatDXVA(VFormat_P010);
-static constexpr VFormatDesc DXVA_P016 = GetVFormatDXVA(VFormat_P016);
+static constexpr VFormatDesc DXVA_NV12{ GetVFormatDXVA(VFormat_NV12) };
+static constexpr VFormatDesc DXVA_P010{ GetVFormatDXVA(VFormat_P010) };
+static constexpr VFormatDesc DXVA_P016{ GetVFormatDXVA(VFormat_P016) };
 // 422 8/10/12 bit
-static constexpr VFormatDesc DXVA_YUY2 = GetVFormatDXVA(VFormat_YUY2);
-static constexpr VFormatDesc DXVA_Y210 = GetVFormatDXVA(VFormat_Y210);
-static constexpr VFormatDesc DXVA_Y216 = GetVFormatDXVA(VFormat_Y216);
+static constexpr VFormatDesc DXVA_YUY2{ GetVFormatDXVA(VFormat_YUY2) };
+static constexpr VFormatDesc DXVA_Y210{ GetVFormatDXVA(VFormat_Y210) };
+static constexpr VFormatDesc DXVA_Y216{ GetVFormatDXVA(VFormat_Y216) };
 // 444 8/10/12 bit
-static constexpr VFormatDesc DXVA_AYUV = GetVFormatDXVA(VFormat_AYUV);
-static constexpr VFormatDesc DXVA_Y410 = GetVFormatDXVA(VFormat_Y410);
-static constexpr VFormatDesc DXVA_Y416 = GetVFormatDXVA(VFormat_Y416);
+static constexpr VFormatDesc DXVA_AYUV{ GetVFormatDXVA(VFormat_AYUV) };
+static constexpr VFormatDesc DXVA_Y410{ GetVFormatDXVA(VFormat_Y410) };
+static constexpr VFormatDesc DXVA_Y416{ GetVFormatDXVA(VFormat_Y416) };
 
-void CMPCVideoDecFilter::BuildOutputFormat()
-{
+void CMPCVideoDecFilter::BuildOutputFormat() {
 	m_VideoOutputFormats.clear();
 
 	// === New swscaler options
-	int nSwIndex[PixFmt_count] = { 0 };
-	int nSwCount = 0;
+	std::array<int, PixFmt_count> nSwIndex{};
+	int nSwCount{ 0 };
 
-	const enum AVPixelFormat pix_fmt = m_pMSDKDecoder ? AV_PIX_FMT_NV12 : (m_pAVCtx->sw_pix_fmt != AV_PIX_FMT_NONE ? m_pAVCtx->sw_pix_fmt : m_pAVCtx->pix_fmt);
-	const AVPixFmtDescriptor* av_pfdesc = av_pix_fmt_desc_get(pix_fmt);
+	const enum AVPixelFormat pix_fmt { m_pMSDKDecoder ? AV_PIX_FMT_NV12 : (m_pAVCtx->sw_pix_fmt != AV_PIX_FMT_NONE ? m_pAVCtx->sw_pix_fmt : m_pAVCtx->pix_fmt) };
+	const AVPixFmtDescriptor* const av_pfdesc{ av_pix_fmt_desc_get(pix_fmt) };
 
 	if (pix_fmt != AV_PIX_FMT_NONE) {
 		if (av_pfdesc) {
-			int lumabits = av_pfdesc->comp[0].depth;
+			const int lumabits{ static_cast<int>(av_pfdesc->comp[0].depth) };
 
-			const MPCPixelFormat* OutList = nullptr;
+			const MPCPixelFormat* OutList{ nullptr };
 
-			if (m_bSwConvertToRGB || av_pfdesc->flags & (AV_PIX_FMT_FLAG_RGB | AV_PIX_FMT_FLAG_PAL)) {
+			if (m_bSwConvertToRGB || (av_pfdesc->flags & (AV_PIX_FMT_FLAG_RGB | AV_PIX_FMT_FLAG_PAL))) {
 				if (lumabits <= 10) {
-					OutList = RGB_8;
+					OutList = RGB_8.data();
 				}
 				else {
-					OutList = RGB_16;
+					OutList = RGB_16.data();
 				}
 			}
 			else if (av_pfdesc->nb_components <= 2) { // greyscale formats with and without alfa channel
 				if (lumabits <= 8) {
-					OutList = YUV420_8;
+					OutList = YUV420_8.data();
 				}
 				else if (lumabits <= 10) {
-					OutList = YUV420_10;
+					OutList = YUV420_10.data();
 				}
 				else {
-					OutList = YUV420_16;
+					OutList = YUV420_16.data();
 				}
 			}
 			else if (av_pfdesc->nb_components >= 3) {
-				if (av_pfdesc->log2_chroma_w == 1 && av_pfdesc->log2_chroma_h == 1) { // 4:2:0
+				if ((av_pfdesc->log2_chroma_w == 1) && (av_pfdesc->log2_chroma_h == 1)) { // 4:2:0
 					if (lumabits <= 8) {
-						OutList = YUV420_8;
+						OutList = YUV420_8.data();
 					}
 					else if (lumabits <= 10) {
-						OutList = YUV420_10;
+						OutList = YUV420_10.data();
 					}
 					else {
-						OutList = YUV420_16;
+						OutList = YUV420_16.data();
 					}
 				}
-				else if (av_pfdesc->log2_chroma_w == 1 && av_pfdesc->log2_chroma_h == 0) { // 4:2:2
+				else if ((av_pfdesc->log2_chroma_w == 1) && (av_pfdesc->log2_chroma_h == 0)) { // 4:2:2
 					if (lumabits <= 8) {
-						OutList = YUV422_8;
+						OutList = YUV422_8.data();
 					}
 					else if (lumabits <= 10) {
-						OutList = YUV422_10;
+						OutList = YUV422_10.data();
 					}
 					else {
-						OutList = YUV422_16;
+						OutList = YUV422_16.data();
 					}
 				}
-				else if (av_pfdesc->log2_chroma_w == 0 && av_pfdesc->log2_chroma_h == 0) { // 4:4:4
+				else if ((av_pfdesc->log2_chroma_w == 0) && (av_pfdesc->log2_chroma_h == 0)) { // 4:4:4
 					if (lumabits <= 8) {
-						OutList = YUV444_8;
+						OutList = YUV444_8.data();
 					}
 					else if (lumabits <= 10) {
-						OutList = YUV444_10;
+						OutList = YUV444_10.data();
 					}
 					else {
-						OutList = YUV444_16;
+						OutList = YUV444_16.data();
 					}
 				}
 			}
 
 			if (OutList == nullptr) {
-				OutList = YUV420_8;
+				OutList = YUV420_8.data();
 			}
 
-			for (int i = 0; OutList[i] != PixFmt_None; i++) {
-				int index = OutList[i];
+			for (int i{ 0 }; OutList[i] != PixFmt_None; ++i) {
+				const int index{ static_cast<int>(OutList[i]) };
 				if (m_fPixFmts[index]) {
 					nSwIndex[nSwCount++] = index;
 				}
@@ -2760,14 +2746,14 @@ void CMPCVideoDecFilter::BuildOutputFormat()
 		}
 	}
 
-	if (m_bSwConvertToRGB || av_pfdesc->flags & (AV_PIX_FMT_FLAG_RGB | AV_PIX_FMT_FLAG_PAL)) {
-		if (!m_fPixFmts[PixFmt_RGB32] || nSwCount == 0) {
+	if (m_bSwConvertToRGB || (av_pfdesc->flags & (AV_PIX_FMT_FLAG_RGB | AV_PIX_FMT_FLAG_PAL))) {
+		if (!m_fPixFmts[PixFmt_RGB32] || (nSwCount == 0)) {
 			// if RGB32 has not been added yet, then add it to the end of the list
 			nSwIndex[nSwCount++] = PixFmt_RGB32;
 		}
 	}
 	else {
-		if (!m_fPixFmts[PixFmt_YUY2] || nSwCount == 0) {
+		if (!m_fPixFmts[PixFmt_YUY2] || (nSwCount == 0)) {
 			// if YUY2 has not been added yet, then add it to the end of the list
 			nSwIndex[nSwCount++] = PixFmt_YUY2;
 		}
@@ -2775,7 +2761,7 @@ void CMPCVideoDecFilter::BuildOutputFormat()
 
 	m_VideoOutputFormats.reserve(1 + (m_bUseFFmpeg ? nSwCount : 0));
 
-	if (IsDXVASupported(m_hwType == HwType::DXVA2 || m_hwType == HwType::D3D11)) {
+	if (IsDXVASupported((m_hwType == HwType::DXVA2) || (m_hwType == HwType::D3D11))) {
 		if (m_hwType == HwType::D3D11) {
 			switch (pix_fmt) {
 			case AV_PIX_FMT_YUV420P:     m_VideoOutputFormats.emplace_back(DXVA_NV12); break;
@@ -2797,34 +2783,32 @@ void CMPCVideoDecFilter::BuildOutputFormat()
 		}
 	}
 
-	if (m_hwType == HwType::NVDEC && pix_fmt == AV_PIX_FMT_YUV422P) {
+	if ((m_hwType == HwType::NVDEC) && (pix_fmt == AV_PIX_FMT_YUV422P)) {
 		m_VideoOutputFormats.emplace_back(VFormat_NV16);
 	}
 
 	// Software rendering
 	if (m_bUseFFmpeg) {
-		for (int i = 0; i < nSwCount; i++) {
-			auto outputFormat = GetOutputFormatDesc(nSwIndex[i]);
+		for (int i{ 0 }; i < nSwCount; ++i) {
+			const auto outputFormat{ GetOutputFormatDesc(nSwIndex[i]) };
 			m_VideoOutputFormats.emplace_back(outputFormat->vdesc);
 		}
 	}
 }
 
-void CMPCVideoDecFilter::GetOutputFormats(int& nNumber, VFormatDesc** ppFormats)
-{
+void CMPCVideoDecFilter::GetOutputFormats(int& nNumber, VFormatDesc** const ppFormats) {
 	nNumber    = m_VideoOutputFormats.size();
 	*ppFormats = m_VideoOutputFormats.size() ? m_VideoOutputFormats.data() : nullptr;
 }
 
-static void ReconstructH264Extra(BYTE *extra, unsigned& extralen, int NALSize)
-{
+static void ReconstructH264Extra(BYTE * const extra, unsigned& extralen, const int NALSize){
 	CH264Nalu Nalu;
 	Nalu.SetBuffer(extra, extralen, NALSize);
-	bool pps_present = false;
-	bool bNeedReconstruct = false;
+	bool pps_present{ false };
+	bool bNeedReconstruct{ false };
 
 	while (Nalu.ReadNext()) {
-		const NALU_TYPE nalu_type = Nalu.GetType();
+		const NALU_TYPE nalu_type{ Nalu.GetType() };
 		if (nalu_type == NALU_TYPE_PPS) {
 			pps_present = true;
 		} else if (nalu_type == NALU_TYPE_SPS) {
@@ -2834,15 +2818,15 @@ static void ReconstructH264Extra(BYTE *extra, unsigned& extralen, int NALSize)
 	}
 
 	if (bNeedReconstruct) {
-		BYTE* dst = (uint8_t *)av_mallocz(extralen);
+		BYTE* dst{ reinterpret_cast<std::uint8_t *>(const_cast<void*>(static_cast<const void*>(av_mallocz(extralen)))) };
 		if (!dst) {
 			return;
 		}
-		size_t dstlen = 0;
+		std::size_t dstlen{ 0U };
 		Nalu.SetBuffer(extra, extralen, NALSize);
 		while (Nalu.ReadNext()) {
 			if (Nalu.GetType() == NALU_TYPE_SPS) {
-				memcpy(dst, Nalu.GetNALBuffer(), Nalu.GetLength());
+				std::memcpy(dst, Nalu.GetNALBuffer(), Nalu.GetLength());
 				dstlen += Nalu.GetLength();
 				break;
 			}
@@ -2851,60 +2835,59 @@ static void ReconstructH264Extra(BYTE *extra, unsigned& extralen, int NALSize)
 		Nalu.SetBuffer(extra, extralen, NALSize);
 		while (Nalu.ReadNext()) {
 			if (Nalu.GetType() != NALU_TYPE_SPS) {
-				memcpy(dst + dstlen, Nalu.GetNALBuffer(), Nalu.GetLength());
+				std::memcpy(dst + dstlen, Nalu.GetNALBuffer(), Nalu.GetLength());
 				dstlen += Nalu.GetLength();
 			}
 		}
 
-		memcpy(extra, dst, extralen);
+		std::memcpy(extra, dst, extralen);
 		av_freep(&dst);
 	}
 }
 
-void CMPCVideoDecFilter::AllocExtradata(const CMediaType* pmt)
-{
+void CMPCVideoDecFilter::AllocExtradata(const CMediaType* const pmt) {
 	// code from LAV ...
 	// Process Extradata
 	BYTE *extra = nullptr;
-	unsigned extralen = 0;
-	getExtraData((const BYTE *)pmt->Format(), pmt->FormatType(), pmt->FormatLength(), nullptr, &extralen);
+	unsigned extralen{ 0U };
+	getExtraData(reinterpret_cast<const BYTE *>(const_cast<void*>(static_cast<const void*>(pmt->Format()))), pmt->FormatType(), pmt->FormatLength(), nullptr, &extralen);
 
-	BOOL bH264avc = FALSE;
-	if (pmt->formattype == FORMAT_MPEG2Video && (m_pAVCtx->codec_tag == MAKEFOURCC('a','v','c','1') || m_pAVCtx->codec_tag == MAKEFOURCC('A','V','C','1') || m_pAVCtx->codec_tag == MAKEFOURCC('C','C','V','1'))) {
+	BOOL bH264avc{ static_cast<BOOL>(FALSE) };
+	if ((pmt->formattype == FORMAT_MPEG2Video) && ((m_pAVCtx->codec_tag == MAKEFOURCC('a','v','c','1')) || (m_pAVCtx->codec_tag == MAKEFOURCC('A','V','C','1')) || (m_pAVCtx->codec_tag == MAKEFOURCC('C','C','V','1')))) {
 		DLog(L"CMPCVideoDecFilter::AllocExtradata() : processing AVC1 extradata of %d bytes", extralen);
 		// Reconstruct AVC1 extradata format
-		MPEG2VIDEOINFO *mp2vi = (MPEG2VIDEOINFO *)pmt->Format();
+		MPEG2VIDEOINFO *mp2vi = reinterpret_cast<MPEG2VIDEOINFO *>(const_cast<void*>(static_cast<const void*>(pmt->Format())));
 		extralen += 7;
-		extra = (uint8_t *)av_mallocz(extralen + AV_INPUT_BUFFER_PADDING_SIZE);
+		extra = reinterpret_cast<std::uint8_t *>(av_mallocz(extralen + AV_INPUT_BUFFER_PADDING_SIZE));
 		extra[0] = 1;
-		extra[1] = (BYTE)mp2vi->dwProfile;
+		extra[1] = static_cast<BYTE>(mp2vi->dwProfile);
 		extra[2] = 0;
-		extra[3] = (BYTE)mp2vi->dwLevel;
-		extra[4] = (BYTE)(mp2vi->dwFlags ? mp2vi->dwFlags : 4) - 1;
+		extra[3] = static_cast<BYTE>(mp2vi->dwLevel);
+		extra[4] = static_cast<BYTE>((mp2vi->dwFlags ? mp2vi->dwFlags : 4))- 1;
 
 		// only process extradata if available
-		uint8_t ps_count = 0;
+		std::uint8_t ps_count{ 0U };
 		if (extralen > 7) {
 			// Actually copy the metadata into our new buffer
 			unsigned actual_len;
-			getExtraData((const BYTE *)pmt->Format(), pmt->FormatType(), pmt->FormatLength(), extra + 6, &actual_len);
+			getExtraData(reinterpret_cast<const BYTE *>(const_cast<void*>(static_cast<const void*>(pmt->Format()))), pmt->FormatType(), pmt->FormatLength(), extra + 6, &actual_len);
 			ReconstructH264Extra(extra + 6, actual_len, 2);
 
 			// Count the number of SPS/PPS in them and set the length
 			// We'll put them all into one block and add a second block with 0 elements afterwards
 			// The parsing logic does not care what type they are, it just expects 2 blocks.
 			BYTE *p = extra + 6, *end = extra + 6 + actual_len;
-			BOOL bSPS = FALSE, bPPS = FALSE;
+			BOOL bSPS{ FALSE }, bPPS{ FALSE };
 			while (p + 1 < end) {
-				unsigned len = (((unsigned)p[0] << 8) | p[1]) + 2;
+				const unsigned len{ static_cast<unsigned>(((static_cast<unsigned>(p[0]) << 8) | p[1]) + 2) };
 				if (p + len > end) {
 					break;
 				}
 				if ((p[2] & 0x1F) == 7)
-					bSPS = TRUE;
+					{ bSPS = TRUE; }
 				if ((p[2] & 0x1F) == 8)
-					bPPS = TRUE;
-				ps_count++;
+					{ bPPS = TRUE; }
+				++ps_count;
 				p += len;
 			}
 		}
@@ -2915,51 +2898,51 @@ void CMPCVideoDecFilter::AllocExtradata(const CMediaType* pmt)
 	} else if (extralen > 0) {
 		DLog(L"CMPCVideoDecFilter::AllocExtradata() : processing extradata of %d bytes", extralen);
 		// Just copy extradata for other formats
-		extra = (uint8_t *)av_mallocz(extralen + AV_INPUT_BUFFER_PADDING_SIZE);
-		getExtraData((const BYTE *)pmt->Format(), pmt->FormatType(), pmt->FormatLength(), extra, nullptr);
+		extra = reinterpret_cast<std::uint8_t *>(av_mallocz(extralen + AV_INPUT_BUFFER_PADDING_SIZE));
+		getExtraData(reinterpret_cast<const BYTE *>(const_cast<void*>(static_cast<const void*>(pmt->Format()))), pmt->FormatType(), pmt->FormatLength(), extra, nullptr);
 
 		if (m_CodecId == AV_CODEC_ID_H264) {
 			ReconstructH264Extra(extra, extralen, 0);
 		} else if (m_CodecId == AV_CODEC_ID_HEVC) {
 			// try Reconstruct NAL units sequence into NAL Units in Byte-Stream Format
-			BYTE* dst   = nullptr;
-			int dst_len = 0;
-			BOOL vps_present = FALSE, sps_present = FALSE, pps_present = FALSE;
+			BYTE* dst{ nullptr };
+			int dst_len{ 0 };
+			BOOL vps_present{ FALSE }, sps_present{ FALSE }, pps_present{ FALSE };
 			CH265Nalu Nalu;
 			Nalu.SetBuffer(extra, extralen, 2);
-			while (!(vps_present && sps_present && pps_present)
+			while ((!(vps_present && sps_present && pps_present))
 					&& Nalu.ReadNext()) {
-				const NALU_TYPE nalu_type = Nalu.GetType();
+				const NALU_TYPE nalu_type{ Nalu.GetType() };
 				switch (nalu_type) {
 					case NALU_TYPE_HEVC_VPS:
 					case NALU_TYPE_HEVC_SPS:
 					case NALU_TYPE_HEVC_PPS:
 						if (nalu_type == NALU_TYPE_HEVC_VPS) {
-							if (vps_present) continue;
-							vc_params_t params = { 0 };
+							if (vps_present) { continue; }
+							vc_params_t params { 0 };
 							if (!HEVCParser::ParseVideoParameterSet(Nalu.GetDataBuffer() + 2, Nalu.GetDataLength() - 2, params)) {
 								break;
 							}
 							vps_present = TRUE;
 						} else if (nalu_type == NALU_TYPE_HEVC_SPS) {
-							if (sps_present) continue;
-							vc_params_t params = { 0 };
+							if (sps_present) { continue; }
+							vc_params_t params { 0 };
 							if (!HEVCParser::ParseSequenceParameterSet(Nalu.GetDataBuffer() + 2, Nalu.GetDataLength() - 2, params)) {
 								break;
 							}
 							sps_present = TRUE;
 						} else if (nalu_type == NALU_TYPE_HEVC_PPS) {
-							if (pps_present) continue;
+							if (pps_present) { continue; }
 							pps_present = TRUE;
 						}
 
-						static const BYTE start_code[]    = { 0, 0, 1 };
-						static const UINT start_code_size = sizeof(start_code);
+						static const std::array<BYTE, 3U> start_code{ 0, 0, 1 };
+						static const UINT start_code_size { sizeof(start_code) };
 
-						dst = (BYTE *)av_realloc_f(dst, dst_len + Nalu.GetDataLength() + start_code_size + AV_INPUT_BUFFER_PADDING_SIZE, 1);
-						memcpy(dst + dst_len, start_code, start_code_size);
+						dst = reinterpret_cast<BYTE *>(const_cast<void*>(static_cast<const void*>(av_realloc_f(dst, dst_len + Nalu.GetDataLength() + start_code_size + AV_INPUT_BUFFER_PADDING_SIZE, 1))));
+						std::memcpy(dst + dst_len, start_code.data(), start_code_size);
 						dst_len += start_code_size;
-						memcpy(dst + dst_len, Nalu.GetDataBuffer(), Nalu.GetDataLength());
+						std::memcpy(dst + dst_len, Nalu.GetDataBuffer(), Nalu.GetDataLength());
 						dst_len += Nalu.GetDataLength();
 				}
 			}
@@ -2974,24 +2957,24 @@ void CMPCVideoDecFilter::AllocExtradata(const CMediaType* pmt)
 		} else if (m_CodecId == AV_CODEC_ID_VP9) {
 			// use code from LAV
 			// read custom vpcC headers
-			if (extralen >= 16
-					&& AV_RB32(extra) == 'vpcC' && AV_RB8(extra + 4) == 1) {
+			if ((extralen >= 16)
+					&& (AV_RB32(extra) == 'vpcC') && (AV_RB8(extra + 4) == 1)) {
 				m_pAVCtx->profile = AV_RB8(extra + 8);
-				m_pAVCtx->color_primaries = (AVColorPrimaries)AV_RB8(extra + 11);
-				m_pAVCtx->color_trc = (AVColorTransferCharacteristic)AV_RB8(extra + 12);
-				m_pAVCtx->colorspace = (AVColorSpace)AV_RB8(extra + 13);
+				m_pAVCtx->color_primaries = static_cast<AVColorPrimaries>(AV_RB8(extra + 11));
+				m_pAVCtx->color_trc = static_cast<AVColorTransferCharacteristic>(AV_RB8(extra + 12));
+				m_pAVCtx->colorspace = static_cast<AVColorSpace>(AV_RB8(extra + 13));
 
 				m_pAVCtx->pix_fmt = AV_PIX_FMT_YUV420P;
-				int bitdepth = AV_RB8(extra + 10) >> 4;
+				const int bitdepth{ static_cast<int>(AV_RB8(extra + 10) >> 4) };
 
-				enum VPX_CHROMA_SUBSAMPLING {
+				const enum VPX_CHROMA_SUBSAMPLING {
 					VPX_SUBSAMPLING_420_VERTICAL             = 0,
 					VPX_SUBSAMPLING_420_COLLOCATED_WITH_LUMA = 1,
 					VPX_SUBSAMPLING_422                      = 2,
 					VPX_SUBSAMPLING_444                      = 3,
 					VPX_SUBSAMPLING_440                      = 4,
 				};
-				auto vpx_chroma_subsampling = static_cast<VPX_CHROMA_SUBSAMPLING>((AV_RB8(extra + 10) >> 1) & 0x7);
+				const auto vpx_chroma_subsampling{ static_cast<VPX_CHROMA_SUBSAMPLING>((AV_RB8(extra + 10) >> 1) & 0x7) };
 
 				switch (bitdepth) {
 					case 8:
@@ -3041,39 +3024,39 @@ void CMPCVideoDecFilter::AllocExtradata(const CMediaType* pmt)
 				extralen = 0;
 			}
 		} else if (m_CodecId == AV_CODEC_ID_AV1) {
-			if (extralen >= 4 && AV_RB8(extra) == 0x81) {
+			if ((extralen >= 4) && (AV_RB8(extra) == 0x81)) {
 				CGolombBuffer gb(extra + 1, extralen - 1);
-				const unsigned seq_profile = gb.BitRead(3);
+				const unsigned seq_profile{ static_cast<unsigned>(gb.BitRead(3)) };
 				gb.BitRead(5); // seq_level_idx
 				gb.BitRead(1); // seq_tier
-				const unsigned high_bitdepth = gb.BitRead(1);
-				const unsigned twelve_bit = gb.BitRead(1);
-				const unsigned monochrome = gb.BitRead(1);
-				const unsigned chroma_subsampling_x = gb.BitRead(1);
-				const unsigned chroma_subsampling_y = gb.BitRead(1);
+				const unsigned high_bitdepth{ static_cast<unsigned>(gb.BitRead(1)) };
+				const unsigned twelve_bit{ static_cast<unsigned>(gb.BitRead(1)) };
+				const unsigned monochrome{ static_cast<unsigned>(gb.BitRead(1)) };
+				const unsigned chroma_subsampling_x{ static_cast<unsigned>(gb.BitRead(1)) };
+				const unsigned chroma_subsampling_y{ static_cast<unsigned>(gb.BitRead(1)) };
 
-				enum Dav1dPixelLayout {
+				const enum Dav1dPixelLayout {
 					DAV1D_PIXEL_LAYOUT_I400, ///< monochrome
 					DAV1D_PIXEL_LAYOUT_I420, ///< 4:2:0 planar
 					DAV1D_PIXEL_LAYOUT_I422, ///< 4:2:2 planar
 					DAV1D_PIXEL_LAYOUT_I444, ///< 4:4:4 planar
 				};
 
-				enum Dav1dBitDepth {
+				const enum Dav1dBitDepth {
 					DAV1D_8BIT,
 					DAV1D_10BIT,
 					DAV1D_12BIT,
 				};
 
-				static const enum AVPixelFormat pix_fmts[][3] = {
+				static const std::array<std::array<AVPixelFormat, 3U>, 4U> pix_fmts{{
 					{ AV_PIX_FMT_GRAY8,   AV_PIX_FMT_GRAY10,    AV_PIX_FMT_GRAY12    },
 					{ AV_PIX_FMT_YUV420P, AV_PIX_FMT_YUV420P10, AV_PIX_FMT_YUV420P12 },
 					{ AV_PIX_FMT_YUV422P, AV_PIX_FMT_YUV422P10, AV_PIX_FMT_YUV422P12 },
 					{ AV_PIX_FMT_YUV444P, AV_PIX_FMT_YUV444P10, AV_PIX_FMT_YUV444P12 },
-				};
+				}};
 
-				Dav1dBitDepth bitdepth_index = DAV1D_8BIT;
-				Dav1dPixelLayout layout = DAV1D_PIXEL_LAYOUT_I420;
+				Dav1dBitDepth bitdepth_index{ DAV1D_8BIT };
+				Dav1dPixelLayout layout{ DAV1D_PIXEL_LAYOUT_I420 };
 
 				switch (seq_profile) {
 					case AV_PROFILE_AV1_MAIN:
@@ -3114,27 +3097,26 @@ void CMPCVideoDecFilter::AllocExtradata(const CMediaType* pmt)
 	}
 
 	// Hack to discard invalid MP4 metadata with AnnexB style video
-	if (m_CodecId == AV_CODEC_ID_H264 && !bH264avc && extra && extra[0] == 1) {
+	if ((m_CodecId == AV_CODEC_ID_H264) && !bH264avc && extra && (extra[0] == 1)) {
 		av_freep(&extra);
 		extralen = 0;
 	}
 
 	m_pAVCtx->extradata      = extra;
-	m_pAVCtx->extradata_size = (int)extralen;
+	m_pAVCtx->extradata_size = static_cast<int>(extralen);
 }
 
-HRESULT CMPCVideoDecFilter::CompleteConnect(PIN_DIRECTION direction, IPin* pReceivePin)
-{
+[[nodiscard]] HRESULT CMPCVideoDecFilter::CompleteConnect(const PIN_DIRECTION direction, IPin* const pReceivePin){
 	if (direction == PINDIR_OUTPUT) {
 		DLog(L"CMPCVideoDecFilter::CompleteConnect() - PINDIR_OUTPUT");
 
 		m_OutputFilterClsid = GetCLSID(pReceivePin);
 
-		HRESULT hr = S_OK;
-		if (IsDXVASupported(m_hwType == HwType::DXVA2 || m_hwType == HwType::D3D11)) {
-			const auto& mt = m_pOutput->CurrentMediaType();
-			if (!(m_hwType == HwType::D3D11 && m_CodecId == AV_CODEC_ID_HEVC && m_pAVCtx->profile == AV_PROFILE_HEVC_REXT)
-					&& mt.subtype != MEDIASUBTYPE_NV12 && mt.subtype != MEDIASUBTYPE_P010) {
+		HRESULT hr{ static_cast<HRESULT>(S_OK) };
+		if (IsDXVASupported((m_hwType == HwType::DXVA2) || (m_hwType == HwType::D3D11))) {
+			const auto& mt{ m_pOutput->CurrentMediaType() };
+			if ((!((m_hwType == HwType::D3D11) && (m_CodecId == AV_CODEC_ID_HEVC) && (m_pAVCtx->profile == AV_PROFILE_HEVC_REXT)))
+					&& (mt.subtype != MEDIASUBTYPE_NV12) && (mt.subtype != MEDIASUBTYPE_P010)) {
 				DLog(L"CMPCVideoDecFilter::CompleteConnect() - wrong output media type '%s' for H/W decoding, fallback to software decoding", GetGUIDString(mt.subtype));
 
 				CleanupDXVAVariables();
@@ -3146,7 +3128,7 @@ HRESULT CMPCVideoDecFilter::CompleteConnect(PIN_DIRECTION direction, IPin* pRece
 
 				hr = VFW_E_TYPE_NOT_ACCEPTED;
 			} else if (IsDXVASupported(m_hwType == HwType::D3D11)) {
-				if (m_OutputFilterClsid == CLSID_madVR && (mt.subtype == MEDIASUBTYPE_Y410 || mt.subtype == MEDIASUBTYPE_Y416)) {
+				if ((m_OutputFilterClsid == CLSID_madVR) && ((mt.subtype == MEDIASUBTYPE_Y410) || (mt.subtype == MEDIASUBTYPE_Y416))) {
 					DLog(L"CMPCVideoDecFilter::CompleteConnect() - madVR don't support media type '%s' for D3D11 H/W decoding, fallback to software decoding", GetGUIDString(mt.subtype));
 					hr = E_FAIL;
 				} else {
@@ -3155,7 +3137,7 @@ HRESULT CMPCVideoDecFilter::CompleteConnect(PIN_DIRECTION direction, IPin* pRece
 						m_nDecoderMode = MODE_D3D11;
 						DXVAState::SetActiveState(GUID_NULL, L"D3D11 Native");
 
-						auto adapterDesc = m_pD3D11Decoder->GetAdapterDesc();
+						const auto adapterDesc{ m_pD3D11Decoder->GetAdapterDesc() };
 						m_nPCIVendor = adapterDesc->VendorId;
 						m_nPCIDevice = adapterDesc->DeviceId;
 						m_strDeviceDescription.Format(L"%s (%04X:%04X)", adapterDesc->Description, m_nPCIVendor, m_nPCIDevice);
@@ -3185,8 +3167,8 @@ HRESULT CMPCVideoDecFilter::CompleteConnect(PIN_DIRECTION direction, IPin* pRece
 						break;
 					}
 
-					const UINT numSurfaces = std::max(m_DXVA2Config.ConfigMinRenderTargetBuffCount, 1ui16);
-					LPDIRECT3DSURFACE9 pSurfaces[DXVA2_MAX_SURFACES] = {};
+					const UINT numSurfaces{ static_cast<UINT>(std::max(m_DXVA2Config.ConfigMinRenderTargetBuffCount, 1ui16)) };
+					std::array<LPDIRECT3DSURFACE9, DXVA2_MAX_SURFACES> pSurfaces{};
 					hr = pDXVA2Service->CreateSurface(
 						m_nSurfaceWidth,
 						m_nSurfaceHeight,
@@ -3195,7 +3177,7 @@ HRESULT CMPCVideoDecFilter::CompleteConnect(PIN_DIRECTION direction, IPin* pRece
 						D3DPOOL_DEFAULT,
 						0,
 						DXVA2_VideoDecoderRenderTarget,
-						pSurfaces,
+						pSurfaces.data(),
 						nullptr);
 					if (FAILED(hr)) {
 						DLog(L"CMPCVideoDecFilter::CompleteConnect() : IDirectXVideoDecoderService::CreateSurface() - FAILED (0x%08x)", hr);
@@ -3203,12 +3185,12 @@ HRESULT CMPCVideoDecFilter::CompleteConnect(PIN_DIRECTION direction, IPin* pRece
 					}
 
 					CComPtr<IDirectXVideoDecoder> pDirectXVideoDec;
-					hr = m_pDecoderService->CreateVideoDecoder(m_DXVADecoderGUID, &m_VideoDesc, &m_DXVA2Config, pSurfaces, numSurfaces, &pDirectXVideoDec);
+					hr = m_pDecoderService->CreateVideoDecoder(m_DXVADecoderGUID, &m_VideoDesc, &m_DXVA2Config, pSurfaces.data(), numSurfaces, &pDirectXVideoDec);
 					if (FAILED(hr)) {
 						DLog(L"CMPCVideoDecFilter::CompleteConnect() : IDirectXVideoDecoder::CreateVideoDecoder() - FAILED (0x%08x)", hr);
 					}
 
-					for (UINT i = 0; i < numSurfaces; i++) {
+					for (UINT i{ 0U }; i < numSurfaces; ++i) {
 						SAFE_RELEASE(pSurfaces[i]);
 					}
 
@@ -3240,7 +3222,7 @@ HRESULT CMPCVideoDecFilter::CompleteConnect(PIN_DIRECTION direction, IPin* pRece
 			}
 
 			if (FAILED(hr)) {
-				HRESULT hr2 = InitDecoder(&m_pCurrentMediaType);
+				const HRESULT hr2{ static_cast<HRESULT>(InitDecoder(&m_pCurrentMediaType)) };
 				if (FAILED(hr2)) {
 					return hr2;
 				}
@@ -3254,10 +3236,10 @@ HRESULT CMPCVideoDecFilter::CompleteConnect(PIN_DIRECTION direction, IPin* pRece
 		if (m_pMSDKDecoder) {
 			m_MVC_Base_View_R_flag = FALSE;
 			BeginEnumFilters(m_pGraph, pEF, pBF) {
-				if (CComQIPtr<IPropertyBag> pPB = pBF.p) {
+				if (CComQIPtr<IPropertyBag> pPB{ pBF.p }) {
 					CComVariant var;
-					if (SUCCEEDED(pPB->Read(L"STEREOSCOPIC3DMODE", &var, nullptr)) && var.vt == VT_BSTR) {
-						CString mode(var.bstrVal); mode.MakeLower();
+					if ((SUCCEEDED(pPB->Read(L"STEREOSCOPIC3DMODE", &var, nullptr))) && (var.vt == VT_BSTR)) {
+						CString mode{var.bstrVal}; mode.MakeLower();
 						m_MVC_Base_View_R_flag = mode == L"mvc_rl";
 						break;
 					}
@@ -3272,8 +3254,7 @@ HRESULT CMPCVideoDecFilter::CompleteConnect(PIN_DIRECTION direction, IPin* pRece
 	return __super::CompleteConnect(direction, pReceivePin);
 }
 
-HRESULT CMPCVideoDecFilter::DecideBufferSize(IMemAllocator* pAllocator, ALLOCATOR_PROPERTIES* pProperties)
-{
+[[nodiscard]] HRESULT CMPCVideoDecFilter::DecideBufferSize(IMemAllocator* const pAllocator, ALLOCATOR_PROPERTIES* const pProperties){
 	if (UseDXVA2() || UseD3D11()) {
 		if (m_pInput->IsConnected() == FALSE) {
 			return E_UNEXPECTED;
@@ -3281,14 +3262,14 @@ HRESULT CMPCVideoDecFilter::DecideBufferSize(IMemAllocator* pAllocator, ALLOCATO
 
 		pProperties->cBuffers = 22;
 
-		HRESULT hr = S_OK;
+		HRESULT hr{ static_cast<HRESULT>(S_OK) };
 		ALLOCATOR_PROPERTIES Actual;
 
 		if (FAILED(hr = pAllocator->SetProperties(pProperties, &Actual))) {
 			return hr;
 		}
 
-		return pProperties->cBuffers > Actual.cBuffers || pProperties->cbBuffer > Actual.cbBuffer
+		return (pProperties->cBuffers > Actual.cBuffers) || (pProperties->cbBuffer > Actual.cbBuffer)
 			   ? E_FAIL
 			   : NOERROR;
 	} else {
@@ -3296,15 +3277,13 @@ HRESULT CMPCVideoDecFilter::DecideBufferSize(IMemAllocator* pAllocator, ALLOCATO
 	}
 }
 
-HRESULT CMPCVideoDecFilter::BeginFlush()
-{
+[[nodiscard]] HRESULT CMPCVideoDecFilter::BeginFlush() {
 	return __super::BeginFlush();
 }
 
-HRESULT CMPCVideoDecFilter::EndFlush()
-{
+[[nodiscard]] HRESULT CMPCVideoDecFilter::EndFlush() {
 	CAutoLock cAutoLock(&m_csReceive);
-	HRESULT hr =  __super::EndFlush();
+	const HRESULT hr{ static_cast<HRESULT>(__super::EndFlush()) };
 
 	if (m_pAVCtx && avcodec_is_open(m_pAVCtx)) {
 		avcodec_flush_buffers(m_pAVCtx);
@@ -3313,8 +3292,7 @@ HRESULT CMPCVideoDecFilter::EndFlush()
 	return hr;
 }
 
-HRESULT CMPCVideoDecFilter::NewSegment(REFERENCE_TIME rtStart, REFERENCE_TIME rtStop, double dRate)
-{
+[[nodiscard]] HRESULT CMPCVideoDecFilter::NewSegment(const REFERENCE_TIME rtStart, const REFERENCE_TIME rtStop, const double dRate) {
 	DLog(L"CMPCVideoDecFilter::NewSegment()");
 
 	CAutoLock cAutoLock(&m_csReceive);
@@ -3348,12 +3326,12 @@ HRESULT CMPCVideoDecFilter::NewSegment(REFERENCE_TIME rtStart, REFERENCE_TIME rt
 	}
 
 	if (m_bDecodingStart && m_pAVCtx) {
-		if (m_CodecId == AV_CODEC_ID_H264 || m_CodecId == AV_CODEC_ID_MPEG2VIDEO) {
+		if ((m_CodecId == AV_CODEC_ID_H264) || (m_CodecId == AV_CODEC_ID_MPEG2VIDEO)) {
 			InitDecoder(&m_pCurrentMediaType);
 		}
 
-		if (UseDXVA2() && m_CodecId == AV_CODEC_ID_H264 && m_nPCIVendor == PCIV_ATI) {
-			HRESULT hr = ReinitDXVA2Decoder();
+		if (UseDXVA2() && (m_CodecId == AV_CODEC_ID_H264) && (m_nPCIVendor == PCIV_ATI)) {
+			const HRESULT hr{ static_cast<HRESULT>(ReinitDXVA2Decoder()) };
 			if (FAILED(hr)) {
 				return hr;
 			}
@@ -3363,8 +3341,7 @@ HRESULT CMPCVideoDecFilter::NewSegment(REFERENCE_TIME rtStart, REFERENCE_TIME rt
 	return __super::NewSegment(rtStart, rtStop, dRate);
 }
 
-HRESULT CMPCVideoDecFilter::EndOfStream()
-{
+[[nodiscard]] HRESULT CMPCVideoDecFilter::EndOfStream() {
 	CAutoLock cAutoLock(&m_csReceive);
 	m_pMSDKDecoder
 		? m_pMSDKDecoder->EndOfStream()
@@ -3373,8 +3350,7 @@ HRESULT CMPCVideoDecFilter::EndOfStream()
 	return __super::EndOfStream();
 }
 
-HRESULT CMPCVideoDecFilter::BreakConnect(PIN_DIRECTION dir)
-{
+[[nodiscard]] HRESULT CMPCVideoDecFilter::BreakConnect(const PIN_DIRECTION dir) {
 	if (dir == PINDIR_INPUT) {
 		Cleanup();
 	}
@@ -3382,11 +3358,10 @@ HRESULT CMPCVideoDecFilter::BreakConnect(PIN_DIRECTION dir)
 	return __super::BreakConnect(dir);
 }
 
-void CMPCVideoDecFilter::SetTypeSpecificFlags(IMediaSample* pMS)
-{
-	if (CComQIPtr<IMediaSample2> pMS2 = pMS) {
+void CMPCVideoDecFilter::SetTypeSpecificFlags(IMediaSample* const pMS) {
+	if (CComQIPtr<IMediaSample2> pMS2{ pMS }) {
 		AM_SAMPLE2_PROPERTIES props;
-		if (SUCCEEDED(pMS2->GetProperties(sizeof(props), (BYTE*)&props))) {
+		if (SUCCEEDED(pMS2->GetProperties(sizeof(props), reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&props)))))) {
 			props.dwTypeSpecificFlags &= ~0x7f;
 
 			switch (m_nScanType) {
@@ -3436,25 +3411,24 @@ void CMPCVideoDecFilter::SetTypeSpecificFlags(IMediaSample* pMS)
 					break;
 			}
 
-			pMS2->SetProperties(sizeof(props), (BYTE*)&props);
+			pMS2->SetProperties(sizeof(props), reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&props))));
 		}
 	}
 }
 
 // from LAVVideo
-DXVA2_ExtendedFormat CMPCVideoDecFilter::GetDXVA2ExtendedFormat(const AVCodecContext *ctx, const AVFrame *frame)
-{
-	DXVA2_ExtendedFormat fmt = {};
+[[nodiscard]] DXVA2_ExtendedFormat CMPCVideoDecFilter::GetDXVA2ExtendedFormat(const AVCodecContext * const ctx, const AVFrame * const frame) const {
+	DXVA2_ExtendedFormat fmt{};
 
-	if (m_FormatConverter.GetOutPixFormat() == PixFmt_RGB32 || m_FormatConverter.GetOutPixFormat() == PixFmt_RGB48) {
+	if ((m_FormatConverter.GetOutPixFormat() == PixFmt_RGB32) || (m_FormatConverter.GetOutPixFormat() == PixFmt_RGB48)) {
 		return fmt;
 	}
 
-	auto color_primaries = (m_FilterInfo.color_primaries != -1) ? m_FilterInfo.color_primaries : ctx->color_primaries;
-	auto colorspace = (m_FilterInfo.colorspace != -1) ? m_FilterInfo.colorspace : ctx->colorspace;
-	auto color_trc = (m_FilterInfo.color_trc != -1) ? m_FilterInfo.color_trc : ctx->color_trc;
-	auto chroma_sample_location = (m_FilterInfo.chroma_sample_location != -1) ? m_FilterInfo.chroma_sample_location : ctx->chroma_sample_location;
-	auto color_range = (m_FilterInfo.color_range != -1) ? m_FilterInfo.color_range : ctx->color_range;
+	const auto color_primaries{ (m_FilterInfo.color_primaries != -1) ? m_FilterInfo.color_primaries : ctx->color_primaries };
+	const auto colorspace{ (m_FilterInfo.colorspace != -1) ? m_FilterInfo.colorspace : ctx->colorspace };
+	const auto color_trc{ (m_FilterInfo.color_trc != -1) ? m_FilterInfo.color_trc : ctx->color_trc };
+	const auto chroma_sample_location{ (m_FilterInfo.chroma_sample_location != -1) ? m_FilterInfo.chroma_sample_location : ctx->chroma_sample_location };
+	const auto color_range{ (m_FilterInfo.color_range != -1) ? m_FilterInfo.color_range : ctx->color_range };
 
 	// Color Primaries
 	switch(color_primaries) {
@@ -3486,7 +3460,7 @@ DXVA2_ExtendedFormat CMPCVideoDecFilter::GetDXVA2ExtendedFormat(const AVCodecCon
 			fmt.VideoPrimaries = MFVideoPrimaries_DCI_P3;
 			break;
 		case AVCOL_PRI_UNSPECIFIED:
-			if (m_CodecId == AV_CODEC_ID_RAWVIDEO && m_inputDxvaExtFormat.VideoPrimaries) {
+			if ((m_CodecId == AV_CODEC_ID_RAWVIDEO) && m_inputDxvaExtFormat.VideoPrimaries) {
 				fmt.VideoPrimaries = m_inputDxvaExtFormat.VideoPrimaries;
 			}
 	}
@@ -3521,10 +3495,10 @@ DXVA2_ExtendedFormat CMPCVideoDecFilter::GetDXVA2ExtendedFormat(const AVCodecCon
 			fmt.VideoTransferMatrix = VIDEOTRANSFERMATRIX_YCgCo;
 			break;
 		case AVCOL_SPC_UNSPECIFIED:
-			if (m_CodecId == AV_CODEC_ID_RAWVIDEO && m_inputDxvaExtFormat.VideoTransferMatrix) {
+			if ((m_CodecId == AV_CODEC_ID_RAWVIDEO) && m_inputDxvaExtFormat.VideoTransferMatrix) {
 				fmt.VideoTransferMatrix = m_inputDxvaExtFormat.VideoTransferMatrix;
 			}
-			else if (ctx->width <= 1024 && ctx->height <= 576) { // SD
+			else if ((ctx->width <= 1024) && (ctx->height <= 576)) { // SD
 				fmt.VideoTransferMatrix = DXVA2_VideoTransferMatrix_BT601;
 			} else { // HD
 				fmt.VideoTransferMatrix = DXVA2_VideoTransferMatrix_BT709;
@@ -3567,12 +3541,12 @@ DXVA2_ExtendedFormat CMPCVideoDecFilter::GetDXVA2ExtendedFormat(const AVCodecCon
 			fmt.VideoTransferFunction = MFVideoTransFunc_HLG;
 			break;
 		case AVCOL_TRC_UNSPECIFIED:
-			if (m_CodecId == AV_CODEC_ID_RAWVIDEO && m_inputDxvaExtFormat.VideoTransferFunction) {
+			if ((m_CodecId == AV_CODEC_ID_RAWVIDEO) && m_inputDxvaExtFormat.VideoTransferFunction) {
 				fmt.VideoTransferFunction = m_inputDxvaExtFormat.VideoTransferFunction;
 			}
 	}
 
-	if (frame->format == AV_PIX_FMT_XYZ12LE || frame->format == AV_PIX_FMT_XYZ12BE) {
+	if ((frame->format == AV_PIX_FMT_XYZ12LE) || (frame->format == AV_PIX_FMT_XYZ12BE)) {
 		fmt.VideoPrimaries = DXVA2_VideoPrimaries_BT709;
 	}
 
@@ -3588,7 +3562,7 @@ DXVA2_ExtendedFormat CMPCVideoDecFilter::GetDXVA2ExtendedFormat(const AVCodecCon
 			fmt.VideoChromaSubsampling = DXVA2_VideoChromaSubsampling_Cosited;
 			break;
 		case AVCHROMA_LOC_UNSPECIFIED:
-			if (m_CodecId == AV_CODEC_ID_RAWVIDEO && m_inputDxvaExtFormat.VideoChromaSubsampling) {
+			if ((m_CodecId == AV_CODEC_ID_RAWVIDEO) && m_inputDxvaExtFormat.VideoChromaSubsampling) {
 				fmt.VideoChromaSubsampling = m_inputDxvaExtFormat.VideoChromaSubsampling;
 			}
 	}
@@ -3597,7 +3571,7 @@ DXVA2_ExtendedFormat CMPCVideoDecFilter::GetDXVA2ExtendedFormat(const AVCodecCon
 	if (color_range == AVCOL_RANGE_JPEG) {
 		fmt.NominalRange = DXVA2_NominalRange_0_255;
 	}
-	else if (color_range == AVCOL_RANGE_UNSPECIFIED && m_CodecId == AV_CODEC_ID_RAWVIDEO && m_inputDxvaExtFormat.NominalRange) {
+	else if ((color_range == AVCOL_RANGE_UNSPECIFIED) && (m_CodecId == AV_CODEC_ID_RAWVIDEO) && m_inputDxvaExtFormat.NominalRange) {
 		fmt.NominalRange = m_inputDxvaExtFormat.NominalRange;
 	}
 	else {
@@ -3605,7 +3579,7 @@ DXVA2_ExtendedFormat CMPCVideoDecFilter::GetDXVA2ExtendedFormat(const AVCodecCon
 	}
 
 	// HACK: 1280 is the value when only chroma location is set to MPEG2, do not bother to send this information, as its the same for basically every clip
-	if ((fmt.value & ~0xff) != 0 && (fmt.value & ~0xff) != 1280) {
+	if (((fmt.value & ~0xff) != 0) && ((fmt.value & ~0xff) != 1280)) {
 		fmt.SampleFormat = AMCONTROL_USED | AMCONTROL_COLORINFO_PRESENT;
 	} else {
 		fmt.value = 0;
@@ -3614,11 +3588,10 @@ DXVA2_ExtendedFormat CMPCVideoDecFilter::GetDXVA2ExtendedFormat(const AVCodecCon
 	return fmt;
 }
 
-static inline BOOL GOPFound(BYTE *buf, int len)
-{
-	if (buf && len > 0) {
+[[nodiscard]] static inline BOOL GOPFound(BYTE * const buf, const int len){
+	if (buf && (len > 0)) {
 		CGolombBuffer gb(buf, len);
-		BYTE state = 0x00;
+		BYTE state{ 0x00U };
 		while (gb.NextMpegStartCode(state)) {
 			if (state == 0xb8) { // GOP
 				return TRUE;
@@ -3629,34 +3602,35 @@ static inline BOOL GOPFound(BYTE *buf, int len)
 	return FALSE;
 }
 
-HRESULT CMPCVideoDecFilter::FillAVPacket(const BYTE* buffer, int buflen)
-{
+[[nodiscard]] HRESULT CMPCVideoDecFilter::FillAVPacket(const BYTE* const buffer, const int buflen){
 	av_packet_unref(m_pPacket);
 
-	int size = buflen;
+	int size{ static_cast<int>(buflen) };
 	if (m_CodecId == AV_CODEC_ID_PRORES) {
 		// code from ffmpeg/libavutil/mem.c -> av_fast_realloc()
 		size = (buflen + AV_INPUT_BUFFER_PADDING_SIZE) + (buflen + AV_INPUT_BUFFER_PADDING_SIZE) / 16 + 32;
 	}
 
-	if (!m_pParser && size == buflen) {
-		m_pPacket->data = const_cast<uint8_t*>(buffer);
+	if (!m_pParser && (size == buflen)) {
+		m_pPacket->data = const_cast<std::uint8_t*>(buffer);
 		m_pPacket->size = buflen;
 	} else {
 		if (av_new_packet(m_pPacket, size) < 0) {
 			return E_OUTOFMEMORY;
 		}
-		memcpy(m_pPacket->data, buffer, buflen);
+		std::memcpy(m_pPacket->data, buffer, buflen);
 		if (size > buflen) {
-			memset(m_pPacket->data + buflen, 0, size - buflen);
+			std::memset(m_pPacket->data + buflen, 0, size - buflen);
 		}
 	}
 
 	return S_OK;
 }
 
-HRESULT CMPCVideoDecFilter::DecodeInternal(AVPacket *avpkt, REFERENCE_TIME rtStartIn, REFERENCE_TIME rtStopIn, BOOL bPreroll/* = FALSE*/)
+HRESULT CMPCVideoDecFilter::DecodeInternal(AVPacket * const avpkt, const REFERENCE_TIME rtStartIn, const REFERENCE_TIME rtStopIn, const BOOL bPreroll/* = FALSE*/)
 {
+	REFERENCE_TIME startIn{ rtStartIn };
+	REFERENCE_TIME stopIn{ rtStopIn };
 	if (avpkt) {
 		if (m_bWaitingForKeyFrame) {
 			if (m_CodecId == AV_CODEC_ID_MPEG2VIDEO) {
@@ -3664,8 +3638,8 @@ HRESULT CMPCVideoDecFilter::DecodeInternal(AVPacket *avpkt, REFERENCE_TIME rtSta
 					m_bWaitingForKeyFrame = FALSE;
 				}
 			}
-			else if (m_CodecId == AV_CODEC_ID_VP8 || m_CodecId == AV_CODEC_ID_VP9) {
-				const BOOL bKeyFrame = (m_CodecId == AV_CODEC_ID_VP8) ? !(avpkt->data[0] & 1) : !(avpkt->data[0] & 4);
+			else if ((m_CodecId == AV_CODEC_ID_VP8) || (m_CodecId == AV_CODEC_ID_VP9)) {
+				const BOOL bKeyFrame{ static_cast<BOOL>((m_CodecId == AV_CODEC_ID_VP8) ? !(avpkt->data[0] & 1) : !(avpkt->data[0] & 4)) };
 				if (bKeyFrame) {
 					DLog(L"CMPCVideoDecFilter::DecodeInternal(): Found VP8/9 key-frame, resuming decoding");
 					m_bWaitingForKeyFrame = FALSE;
@@ -3677,13 +3651,13 @@ HRESULT CMPCVideoDecFilter::DecodeInternal(AVPacket *avpkt, REFERENCE_TIME rtSta
 
 		if (m_bHasPalette) {
 			m_bHasPalette = false;
-			uint8_t* pal = av_packet_new_side_data(avpkt, AV_PKT_DATA_PALETTE, AVPALETTE_SIZE);
-			memcpy(pal, m_Palette, AVPALETTE_SIZE);
+			std::uint8_t* const pal{ av_packet_new_side_data(avpkt, AV_PKT_DATA_PALETTE, AVPALETTE_SIZE) };
+			std::memcpy(pal, m_Palette.data(), AVPALETTE_SIZE);
 		}
 	}
 
-	int ret = avcodec_send_packet(m_pAVCtx, avpkt);
-	if (ret < 0 && ret != AVERROR(EAGAIN) && ret != AVERROR_EOF) {
+	int ret{ static_cast<int>(avcodec_send_packet(m_pAVCtx, avpkt)) };
+	if ((ret < 0) && (ret != AVERROR(EAGAIN)) && (ret != AVERROR_EOF)) {
 		if (ret == AVERROR_INVALIDDATA) {
 			return S_FALSE;
 		}
@@ -3705,7 +3679,7 @@ HRESULT CMPCVideoDecFilter::DecodeInternal(AVPacket *avpkt, REFERENCE_TIME rtSta
 
 			InitDecoder(&m_pCurrentMediaType);
 			ChangeOutputMediaFormat(2);
-		} else if ((m_hwType == HwType::D3D11CopyBack || m_hwType == HwType::D3D12CopyBack || m_hwType == HwType::NVDEC)
+		} else if (((m_hwType == HwType::D3D11CopyBack) || (m_hwType == HwType::D3D12CopyBack) || (m_hwType == HwType::NVDEC))
 				   && !m_bDecoderAcceptFormat) {
 			m_FormatConverter.Clear();
 			DXVAState::ClearState();
@@ -3719,16 +3693,16 @@ HRESULT CMPCVideoDecFilter::DecodeInternal(AVPacket *avpkt, REFERENCE_TIME rtSta
 	}
 
 	for (;;) {
-		auto frame = (m_HWPixFmt == AV_PIX_FMT_NONE) ? m_pFrame : m_pHWFrame;
+		const auto frame{ (m_HWPixFmt == AV_PIX_FMT_NONE) ? m_pFrame : m_pHWFrame };
 
 		ret = avcodec_receive_frame(m_pAVCtx, frame);
-		if (ret < 0 && ret != AVERROR(EAGAIN)) {
+		if ((ret < 0) && (ret != AVERROR(EAGAIN))) {
 			av_frame_unref(frame);
 			return S_FALSE;
 		}
 
 		if (m_bWaitKeyFrame) {
-			if (m_bWaitingForKeyFrame && ret >= 0) {
+			if (m_bWaitingForKeyFrame && (ret >= 0)) {
 				if (frame->flags & AV_FRAME_FLAG_KEY) {
 					DLog(L"CMPCVideoDecFilter::DecodeInternal(): Found key-frame, resuming decoding");
 					m_bWaitingForKeyFrame = FALSE;
@@ -3738,7 +3712,7 @@ HRESULT CMPCVideoDecFilter::DecodeInternal(AVPacket *avpkt, REFERENCE_TIME rtSta
 			}
 		}
 
-		if (ret < 0 || !frame->data[0]) {
+		if ((ret < 0) || (!frame->data[0])) {
 			av_frame_unref(frame);
 			break;
 		}
@@ -3761,7 +3735,7 @@ HRESULT CMPCVideoDecFilter::DecodeInternal(AVPacket *avpkt, REFERENCE_TIME rtSta
 			}
 			av_frame_copy_props(m_pFrame, m_pHWFrame);
 
-			if (m_pHWFrame->format == m_HWPixFmt && !DXVAState::GetState()) {
+			if ((m_pHWFrame->format == m_HWPixFmt) && !DXVAState::GetState()) {
 				SetDXVAState();
 				m_FormatConverter.SetDirect(TRUE);
 			}
@@ -3769,7 +3743,7 @@ HRESULT CMPCVideoDecFilter::DecodeInternal(AVPacket *avpkt, REFERENCE_TIME rtSta
 
 		UpdateAspectRatio();
 
-		HRESULT hr = S_OK;
+		HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 		if (UseDXVA2()) {
 			hr = m_pDXVADecoder->DeliverFrame();
@@ -3781,47 +3755,47 @@ HRESULT CMPCVideoDecFilter::DecodeInternal(AVPacket *avpkt, REFERENCE_TIME rtSta
 			continue;
 		}
 
-		GetFrameTimeStamp(m_pFrame, rtStartIn, rtStopIn);
-		if (m_bRVDropBFrameTimings && m_pFrame->pict_type == AV_PICTURE_TYPE_B) {
-			rtStartIn = m_rtLastStop;
-			rtStopIn = INVALID_TIME;
+		GetFrameTimeStamp(m_pFrame, startIn, stopIn);
+		if (m_bRVDropBFrameTimings && (m_pFrame->pict_type == AV_PICTURE_TYPE_B)) {
+			startIn = m_rtLastStop;
+			stopIn = INVALID_TIME;
 		}
 
-		bool bSampleTime = !(m_CodecId == AV_CODEC_ID_MJPEG && rtStartIn == INVALID_TIME);
-		UpdateFrameTime(rtStartIn, rtStopIn);
+		const bool bSampleTime{ static_cast<bool>(!((m_CodecId == AV_CODEC_ID_MJPEG) && (startIn == INVALID_TIME))) };
+		UpdateFrameTime(startIn, stopIn);
 
-		if (bPreroll || rtStartIn < 0) {
+		if (bPreroll || (startIn < 0)) {
 			av_frame_unref(frame);
 			continue;
 		}
 
 		CComPtr<IMediaSample> pOut;
-		BYTE* pDataOut = nullptr;
-		DXVA2_ExtendedFormat dxvaExtFormat = GetDXVA2ExtendedFormat(m_pAVCtx, m_pFrame);
+		BYTE* pDataOut{ nullptr };
+		DXVA2_ExtendedFormat dxvaExtFormat{ GetDXVA2ExtendedFormat(m_pAVCtx, m_pFrame) };
 
-		int w = frame->width;
-		int h = frame->height;
+		const int w{ static_cast<int>(frame->width) };
+		const int h{ static_cast<int>(frame->height) };
 
-		if (FAILED(hr = GetDeliveryBuffer(w, h, &pOut, GetFrameDuration(), &dxvaExtFormat)) || FAILED(hr = pOut->GetPointer(&pDataOut))) {
+		if (FAILED(hr = GetDeliveryBuffer(w, h, &pOut, GetFrameDuration(), &dxvaExtFormat)) || (FAILED(hr = pOut->GetPointer(&pDataOut)))) {
 			av_frame_unref(frame);
 			continue;
 		}
 
-		if (m_HWPixFmt != AV_PIX_FMT_NONE && m_pHWFrame->hw_frames_ctx) {
-			auto frames_ctx = (AVHWFramesContext*)m_pHWFrame->hw_frames_ctx->data;
+		if ((m_HWPixFmt != AV_PIX_FMT_NONE) && (m_pHWFrame->hw_frames_ctx)) {
+			const auto frames_ctx{ reinterpret_cast<AVHWFramesContext*>(const_cast<void*>(static_cast<const void*>(m_pHWFrame->hw_frames_ctx->data))) };
 
 			if (frames_ctx->format == AV_PIX_FMT_D3D11) {
-				auto device_hwctx = reinterpret_cast<AVD3D11VADeviceContext*>(frames_ctx->device_ctx->hwctx);
-				auto texture = reinterpret_cast<ID3D11Texture2D*>(m_pHWFrame->data[0]);
-				auto index = reinterpret_cast<intptr_t>(m_pHWFrame->data[1]);
+				const auto device_hwctx{ reinterpret_cast<AVD3D11VADeviceContext*>(frames_ctx->device_ctx->hwctx) };
+				const auto texture{ reinterpret_cast<ID3D11Texture2D*>(m_pHWFrame->data[0]) };
+				const auto index{ reinterpret_cast<std::intptr_t>(m_pHWFrame->data[1]) };
 
-				D3D11_TEXTURE2D_DESC inputTexDesc = {};
+				D3D11_TEXTURE2D_DESC inputTexDesc{};
 				texture->GetDesc(&inputTexDesc);
 
-				D3D11_TEXTURE2D_DESC texDesc = {};
+				D3D11_TEXTURE2D_DESC texDesc{};
 				if (m_pStagingD3D11Texture2D) {
 					m_pStagingD3D11Texture2D->GetDesc(&texDesc);
-					if (texDesc.Format != inputTexDesc.Format || texDesc.Width != inputTexDesc.Width || texDesc.Height != inputTexDesc.Height) {
+					if ((texDesc.Format != inputTexDesc.Format) || (texDesc.Width != inputTexDesc.Width) || (texDesc.Height != inputTexDesc.Height)) {
 						m_pStagingD3D11Texture2D.Release();
 					}
 				}
@@ -3846,7 +3820,7 @@ HRESULT CMPCVideoDecFilter::DecodeInternal(AVPacket *avpkt, REFERENCE_TIME rtSta
 
 				device_hwctx->lock(device_hwctx->lock_ctx);
 
-				D3D11_MAPPED_SUBRESOURCE mappedResource = {};
+				D3D11_MAPPED_SUBRESOURCE mappedResource{};
 				hr = device_hwctx->device_context->Map(m_pStagingD3D11Texture2D, 0, D3D11_MAP_READ, 0, &mappedResource);
 				if (FAILED(hr)) {
 					DLog(L"CMPCVideoDecFilter::DecodeInternal() : ID3D11DeviceContext::Map() failed : %s", HR2Str(hr));
@@ -3854,7 +3828,7 @@ HRESULT CMPCVideoDecFilter::DecodeInternal(AVPacket *avpkt, REFERENCE_TIME rtSta
 					continue;
 				}
 
-				int codedbytes = 1;
+				int codedbytes{ 1 };
 				switch (frames_ctx->sw_format) {
 					case AV_PIX_FMT_P010:
 					case AV_PIX_FMT_P016:
@@ -3872,10 +3846,10 @@ HRESULT CMPCVideoDecFilter::DecodeInternal(AVPacket *avpkt, REFERENCE_TIME rtSta
 						break;
 				}
 
-				auto width = mappedResource.RowPitch / codedbytes;
+				auto width{ mappedResource.RowPitch / codedbytes };
 
 				av_image_fill_linesizes(m_pFrame->linesize, frames_ctx->sw_format, width);
-				av_image_fill_pointers(m_pFrame->data, frames_ctx->sw_format, texDesc.Height, reinterpret_cast<uint8_t*>(mappedResource.pData), m_pFrame->linesize);
+				av_image_fill_pointers(m_pFrame->data, frames_ctx->sw_format, texDesc.Height, reinterpret_cast<std::uint8_t*>(mappedResource.pData), m_pFrame->linesize);
 
 				m_pFrame->format = frames_ctx->sw_format;
 				m_pFrame->width  = m_pHWFrame->width;
@@ -3889,8 +3863,8 @@ HRESULT CMPCVideoDecFilter::DecodeInternal(AVPacket *avpkt, REFERENCE_TIME rtSta
 			}
 			else if (frames_ctx->format == AV_PIX_FMT_D3D12) {
 				ret = d3d12va_direct_copy(m_pHWFrame, m_pFrame, pDataOut,
-										  +[](void* ptr, AVFrame* frame, uint8_t* data) {
-					auto pFilter = static_cast<CMPCVideoDecFilter*>(ptr);
+										  +[](void* ptr, AVFrame* frame, std::uint8_t* data) {
+					const auto pFilter{ static_cast<CMPCVideoDecFilter*>(ptr) };
 					pFilter->m_FormatConverter.Converting(data, frame);
 				}, this);
 				if (ret < 0) {
@@ -3898,37 +3872,37 @@ HRESULT CMPCVideoDecFilter::DecodeInternal(AVPacket *avpkt, REFERENCE_TIME rtSta
 					continue;
 				}
 			}
-			else if (frames_ctx->format == AV_PIX_FMT_CUDA && DirectCopyPossible(frames_ctx->sw_format)) {
-				auto device_hwctx = reinterpret_cast<AVHWDeviceContext*>(frames_ctx->device_ctx);
-				auto cuda_hwctx = reinterpret_cast<cuda::AVCUDADeviceContext*>(device_hwctx->hwctx);
-				auto cuda_fns = cuda_hwctx->internal->cuda_dl;
+			else if ((frames_ctx->format == AV_PIX_FMT_CUDA) && (DirectCopyPossible(frames_ctx->sw_format))) {
+				const auto device_hwctx{ reinterpret_cast<AVHWDeviceContext*>(frames_ctx->device_ctx) };
+				const auto cuda_hwctx{ reinterpret_cast<cuda::AVCUDADeviceContext*>(device_hwctx->hwctx) };
+				const auto cuda_fns{ cuda_hwctx->internal->cuda_dl };
 
-				auto cuStatus = cuda_fns->cuCtxPushCurrent(cuda_hwctx->cuda_ctx);
+				auto cuStatus{ cuda_fns->cuCtxPushCurrent(cuda_hwctx->cuda_ctx) };
 				if (cuStatus != cuda::CUDA_SUCCESS) {
 					DLog(L"CMPCVideoDecFilter::DecodeInternal() : Cuda cuCtxPushCurrent() failed");
 					av_frame_unref(frame);
 					continue;
 				}
-				int linesize[4] = {};
-				av_image_fill_linesizes(linesize, frames_ctx->sw_format, m_outputWidth);
+				std::array<int, 4U> linesize{};
+				av_image_fill_linesizes(linesize.data(), frames_ctx->sw_format, m_outputWidth);
 
-				int h_shift = 0, v_shift = 0;
+				int h_shift{ 0 }, v_shift{ 0 };
 				av_pix_fmt_get_chroma_sub_sample(frames_ctx->sw_format, &h_shift, &v_shift);
 
-				uint8_t* hwdata[4];
-				memcpy(hwdata, m_pHWFrame->data, sizeof(hwdata)); // copy 4 pointers from 8 (AV_NUM_DATA_POINTERS)
+				std::array<std::uint8_t*, 4U> hwdata{};
+				std::memcpy(hwdata.data(), m_pHWFrame->data, (sizeof(hwdata[0]) * hwdata.size())); // copy 4 pointers from 8 (AV_NUM_DATA_POINTERS)
 				if (m_outputFourcc == FCC('YV24')) {
 					std::swap(hwdata[1], hwdata[2]); // swap UV when YUV444P to YV24
 				}
 
-				unsigned offset = 0;
-				for (size_t i = 0; i < std::size(hwdata) && hwdata[i]; i++) {
-					cuda::CUDA_MEMCPY2D cpy = {};
+				unsigned offset{ 0U };
+				for (std::size_t i{ 0U }; (i < std::size(hwdata)) && hwdata[i]; ++i) {
+					cuda::CUDA_MEMCPY2D cpy{};
 
 					cpy.srcPitch      = m_pHWFrame->linesize[i];
 					cpy.dstPitch      = linesize[i];
 					cpy.WidthInBytes  = std::min(cpy.srcPitch, cpy.dstPitch);
-					cpy.Height        = m_pHWFrame->height >> ((i == 0 || i == 3) ? 0 : v_shift);
+					cpy.Height        = m_pHWFrame->height >> (((i == 0) || (i == 3)) ? 0 : v_shift);
 
 					cpy.srcMemoryType = cuda::CU_MEMORYTYPE_DEVICE;
 					cpy.srcDevice     = reinterpret_cast<cuda::CUdeviceptr>(hwdata[i]);
@@ -3964,10 +3938,10 @@ HRESULT CMPCVideoDecFilter::DecodeInternal(AVPacket *avpkt, REFERENCE_TIME rtSta
 		}
 		else {
 			// Check alignment on rawvideo, which can be off depending on the source file
-			AVFrame* pTmpFrame = nullptr;
+			AVFrame* pTmpFrame{ nullptr };
 			if (m_CodecId == AV_CODEC_ID_RAWVIDEO) {
-				for (size_t i = 0; i < 4; i++) {
-					if ((intptr_t)m_pFrame->data[i] % 16u || m_pFrame->linesize[i] % 16u) {
+				for (std::size_t i{ 0U }; i < 4; ++i) {
+					if ((reinterpret_cast<std::intptr_t>(m_pFrame->data[i]) % 16u) || (m_pFrame->linesize[i] % 16u)) {
 						// copy the frame, its not aligned properly and would crash later
 						pTmpFrame = av_frame_alloc();
 						pTmpFrame->format      = m_pFrame->format;
@@ -3976,7 +3950,7 @@ HRESULT CMPCVideoDecFilter::DecodeInternal(AVPacket *avpkt, REFERENCE_TIME rtSta
 						pTmpFrame->colorspace  = m_pFrame->colorspace;
 						pTmpFrame->color_range = m_pFrame->color_range;
 						av_frame_get_buffer(pTmpFrame, AV_INPUT_BUFFER_PADDING_SIZE);
-						av_image_copy(pTmpFrame->data, pTmpFrame->linesize, (const uint8_t**)m_pFrame->data, m_pFrame->linesize, (AVPixelFormat)m_pFrame->format, m_pFrame->width, m_pFrame->height);
+						av_image_copy(pTmpFrame->data, pTmpFrame->linesize, reinterpret_cast<const std::uint8_t**>(const_cast<void*>(static_cast<const void*>(m_pFrame->data))), m_pFrame->linesize, static_cast<AVPixelFormat>(m_pFrame->format), m_pFrame->width, m_pFrame->height);
 						break;
 					}
 				}
@@ -3991,7 +3965,7 @@ HRESULT CMPCVideoDecFilter::DecodeInternal(AVPacket *avpkt, REFERENCE_TIME rtSta
 		}
 
 		if (bSampleTime) {
-			pOut->SetTime(&rtStartIn, &rtStopIn);
+			pOut->SetTime(&startIn, &stopIn);
 		}
 		pOut->SetMediaTime(nullptr, nullptr);
 		SetTypeSpecificFlags(pOut);
@@ -4008,15 +3982,16 @@ HRESULT CMPCVideoDecFilter::DecodeInternal(AVPacket *avpkt, REFERENCE_TIME rtSta
 	return S_OK;
 }
 
-HRESULT CMPCVideoDecFilter::ParseInternal(const BYTE *buffer, int buflen, REFERENCE_TIME rtStartIn, REFERENCE_TIME rtStopIn, BOOL bPreroll)
-{
-	BOOL bFlush = (buffer == nullptr);
-	BYTE* pDataBuffer = (BYTE*)buffer;
-	HRESULT hr = S_OK;
+[[nodiscard]] HRESULT CMPCVideoDecFilter::ParseInternal(const BYTE * const buffer, const int buflen, const REFERENCE_TIME rtStartIn, const REFERENCE_TIME rtStopIn, const BOOL bPreroll){
+	int remainingLen{ buflen };
+	REFERENCE_TIME startIn{ rtStartIn };
+	const BOOL bFlush{ static_cast<BOOL>((buffer == nullptr)) };
+	BYTE* pDataBuffer{ reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(buffer))) };
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
-	if (buflen > 0 && buffer) {
+	if ((remainingLen > 0) && buffer) {
 		// re-allocate buffer to have enough space
-		auto pBuf = reinterpret_cast<BYTE*>(av_fast_realloc(m_pFFBuffer, &m_nFFBufferSize, static_cast<size_t>(buflen) + AV_INPUT_BUFFER_PADDING_SIZE));
+		const auto pBuf{ reinterpret_cast<BYTE*>(av_fast_realloc(m_pFFBuffer, &m_nFFBufferSize, static_cast<std::size_t>(remainingLen) + AV_INPUT_BUFFER_PADDING_SIZE)) };
 		if (!pBuf) {
 			return E_FAIL;
 		}
@@ -4024,23 +3999,24 @@ HRESULT CMPCVideoDecFilter::ParseInternal(const BYTE *buffer, int buflen, REFERE
 		m_pFFBuffer = pBuf;
 
 		// copy data to buffer
-		memcpy(m_pFFBuffer, buffer, buflen);
-		memset(m_pFFBuffer + buflen, 0, AV_INPUT_BUFFER_PADDING_SIZE);
+		std::memcpy(m_pFFBuffer, buffer, remainingLen);
+		std::memset(m_pFFBuffer + remainingLen, 0, AV_INPUT_BUFFER_PADDING_SIZE);
 		pDataBuffer = m_pFFBuffer;
 	}
 
-	while (buflen > 0 || bFlush) {
-		REFERENCE_TIME rtStart = rtStartIn, rtStop = rtStopIn;
+	while ((remainingLen > 0) || bFlush) {
+		REFERENCE_TIME rtStart{ startIn };
+		[[maybe_unused]] const REFERENCE_TIME rtStop{ rtStopIn };
 
 		BYTE *pOutBuffer = nullptr;
-		int pOutLen = 0;
+		int pOutLen{ 0 };
 
-		int used_bytes = av_parser_parse2(m_pParser, m_pAVCtx, &pOutBuffer, &pOutLen, pDataBuffer, buflen, AV_NOPTS_VALUE, AV_NOPTS_VALUE, 0);
-		if (used_bytes == 0 && pOutLen == 0 && !bFlush) {
+		const int used_bytes{ static_cast<int>(av_parser_parse2(m_pParser, m_pAVCtx, &pOutBuffer, &pOutLen, pDataBuffer, remainingLen, AV_NOPTS_VALUE, AV_NOPTS_VALUE, 0)) };
+		if ((used_bytes == 0) && (pOutLen == 0) && !bFlush) {
 			DLog(L"CMPCVideoDecFilter::ParseInternal() - could not process buffer, starving?");
 			break;
 		} else if (used_bytes > 0) {
-			buflen -= used_bytes;
+			remainingLen -= used_bytes;
 			pDataBuffer += used_bytes;
 		}
 
@@ -4048,8 +4024,8 @@ HRESULT CMPCVideoDecFilter::ParseInternal(const BYTE *buffer, int buflen, REFERE
 		// If more data was read then output, update the cache (incomplete frame)
 		// If output is bigger or equal, a frame was completed, update the actual rtStart with the cached value, and then overwrite the cache
 		if (used_bytes > pOutLen) {
-			if (rtStartIn != INVALID_TIME) {
-				m_rtStartCache = rtStartIn;
+			if (startIn != INVALID_TIME) {
+				m_rtStartCache = startIn;
 			}
 		/*
 		} else if (used_bytes == pOutLen || ((used_bytes + 9) == pOutLen)) {
@@ -4057,14 +4033,14 @@ HRESULT CMPCVideoDecFilter::ParseInternal(const BYTE *buffer, int buflen, REFERE
 			// Well, apparently there are some broken MKV muxers that like to mux the MPEG-2 PICTURE_START_CODE block (which is 9 bytes) in the package with the previous frame
 			// This would cause the frame timestamps to be delayed by one frame exactly, and cause timestamp reordering to go wrong.
 			// So instead of failing on those samples, lets just assume that 9 bytes are that case exactly.
-			m_rtStartCache = rtStartIn = INVALID_TIME;
+			m_rtStartCache = startIn = INVALID_TIME;
 		} else if (pOut_size > used_bytes) {
 		*/
 		} else {
 			rtStart        = m_rtStartCache;
-			m_rtStartCache = rtStartIn;
+			m_rtStartCache = startIn;
 			// The value was used once, don't use it for multiple frames, that ends up in weird timings
-			rtStartIn      = INVALID_TIME;
+			startIn      = INVALID_TIME;
 		}
 
 		if (pOutLen > 0) {
@@ -4074,7 +4050,7 @@ HRESULT CMPCVideoDecFilter::ParseInternal(const BYTE *buffer, int buflen, REFERE
 
 			m_pPacket->pts = rtStart;
 
-			hr = DecodeInternal(m_pPacket, rtStartIn, rtStopIn, bPreroll);
+			hr = DecodeInternal(m_pPacket, startIn, rtStopIn, bPreroll);
 
 			if (FAILED(hr)) {
 				break;
@@ -4088,9 +4064,9 @@ HRESULT CMPCVideoDecFilter::ParseInternal(const BYTE *buffer, int buflen, REFERE
 	return hr;
 }
 
-HRESULT CMPCVideoDecFilter::Decode(const BYTE *buffer, int buflen, REFERENCE_TIME rtStartIn, REFERENCE_TIME rtStopIn, BOOL bSyncPoint/* = FALSE*/, BOOL bPreroll/* = FALSE*/)
+HRESULT CMPCVideoDecFilter::Decode(const BYTE * const buffer, const int buflen, const REFERENCE_TIME rtStartIn, const REFERENCE_TIME rtStopIn, const BOOL bSyncPoint/* = FALSE*/, const BOOL bPreroll/* = FALSE*/)
 {
-	HRESULT hr = S_OK;
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 	if (m_bReorderBFrame) {
 		m_tBFrameDelay[m_nBFramePos].rtStart = rtStartIn;
@@ -4110,7 +4086,7 @@ HRESULT CMPCVideoDecFilter::Decode(const BYTE *buffer, int buflen, REFERENCE_TIM
 		}
 
 		m_pPacket->pts  = rtStartIn;
-		if (rtStartIn != INVALID_TIME && rtStopIn != INVALID_TIME) {
+		if ((rtStartIn != INVALID_TIME) && (rtStopIn != INVALID_TIME)) {
 			m_pPacket->duration = rtStopIn - rtStartIn;
 		}
 		m_pPacket->flags = bSyncPoint ? AV_PKT_FLAG_KEY : 0;
@@ -4124,11 +4100,10 @@ HRESULT CMPCVideoDecFilter::Decode(const BYTE *buffer, int buflen, REFERENCE_TIM
 // change colorspace details/output media format
 // 1 - change swscaler colorspace details
 // 2 - change output media format
-HRESULT CMPCVideoDecFilter::ChangeOutputMediaFormat(int nType)
-{
-	HRESULT hr = S_OK;
+[[nodiscard]] HRESULT CMPCVideoDecFilter::ChangeOutputMediaFormat(const int nType) {
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
-	if (!m_pOutput || !m_pOutput->IsConnected()) {
+	if (!m_pOutput || (!m_pOutput->IsConnected())) {
 		return hr;
 	}
 
@@ -4142,9 +4117,9 @@ HRESULT CMPCVideoDecFilter::ChangeOutputMediaFormat(int nType)
 		CAutoLock cObjectLock(m_pLock);
 		BuildOutputFormat();
 
-		IPin* pPin = m_pOutput->GetConnected();
+		IPin* const pPin{ m_pOutput->GetConnected() };
 		if (IsVideoRenderer(GetFilterFromPin(pPin))) {
-			hr = NotifyEvent(EC_DISPLAY_CHANGED, (LONG_PTR)pPin, 0);
+			hr = NotifyEvent(EC_DISPLAY_CHANGED, reinterpret_cast<LONG_PTR>(pPin), 0);
 			if (S_OK != hr) {
 				hr = E_FAIL;
 			}
@@ -4152,7 +4127,7 @@ HRESULT CMPCVideoDecFilter::ChangeOutputMediaFormat(int nType)
 			int nNumber;
 			VFormatDesc* pFormats;
 			GetOutputFormats(nNumber, &pFormats);
-			for (int i = 0; i < nNumber * 2; i++) {
+			for (int i{ 0 }; i < nNumber * 2; ++i) {
 				CMediaType mt;
 				if (SUCCEEDED(GetMediaType(i, &mt))) {
 					hr = pPin->QueryAccept(&mt);
@@ -4172,8 +4147,7 @@ HRESULT CMPCVideoDecFilter::ChangeOutputMediaFormat(int nType)
 	return hr;
 }
 
-void CMPCVideoDecFilter::SetDXVAState()
-{
+void CMPCVideoDecFilter::SetDXVAState() {
 	CString codec;
 	switch (m_CodecId) {
 	case AV_CODEC_ID_MPEG2VIDEO: codec = L"MPEG-2"; break;
@@ -4185,12 +4159,12 @@ void CMPCVideoDecFilter::SetDXVAState()
 	case AV_CODEC_ID_AV1:        codec = L"AV1";    break;
 	}
 
-	auto frames_ctx = reinterpret_cast<AVHWFramesContext*>(m_pHWFrame->hw_frames_ctx->data);
+	const auto frames_ctx{ reinterpret_cast<AVHWFramesContext*>(m_pHWFrame->hw_frames_ctx->data) };
 
-	CString description =
+	CString description {
 		(m_hwType == HwType::D3D11CopyBack) ? L"D3D11 Copy-back" :
 		(m_hwType == HwType::D3D12CopyBack) ? L"D3D12 Copy-back" :
-		L"NVDEC";
+		L"NVDEC"};
 
 	if (!codec.IsEmpty()) {
 		if (m_hwType != HwType::None) {
@@ -4213,7 +4187,7 @@ void CMPCVideoDecFilter::SetDXVAState()
 			}
 		}
 
-		const int depth = GetLumaBits(m_pAVCtx->sw_pix_fmt);
+		const int depth{ static_cast<int>(GetLumaBits(m_pAVCtx->sw_pix_fmt)) };
 		if (depth > 8) {
 			codec.AppendFormat(L" %d-bit", depth);
 		}
@@ -4224,14 +4198,14 @@ void CMPCVideoDecFilter::SetDXVAState()
 	DXVAState::SetActiveState(GUID_NULL, description);
 
 	if (frames_ctx->format == AV_PIX_FMT_CUDA) {
-		auto device_hwctx = reinterpret_cast<AVHWDeviceContext*>(frames_ctx->device_ctx);
-		auto cuda_hwctx = reinterpret_cast<cuda::AVCUDADeviceContext*>(device_hwctx->hwctx);
-		auto cuda_fns = cuda_hwctx->internal->cuda_dl;
+		const auto device_hwctx{ reinterpret_cast<AVHWDeviceContext*>(frames_ctx->device_ctx) };
+		const auto cuda_hwctx{ reinterpret_cast<cuda::AVCUDADeviceContext*>(device_hwctx->hwctx) };
+		const auto cuda_fns{ cuda_hwctx->internal->cuda_dl };
 
-		char name[256] = {};
-		auto cuStatus = cuda_fns->cuDeviceGetName(name, 256, cuda_hwctx->internal->cuda_device);
+		std::array<char, 256U> name{};
+		const auto cuStatus{ cuda_fns->cuDeviceGetName(name.data(), 256, cuda_hwctx->internal->cuda_device) };
 		if (cuStatus == cuda::CUDA_SUCCESS) {
-			const auto deviceName = UTF8ToWStr(name);
+			const auto deviceName{ UTF8ToWStr(name.data()) };
 			if (!StartsWith(m_strDeviceDescription, deviceName.GetString())) {
 				m_strDeviceDescription = deviceName;
 			}
@@ -4239,38 +4213,36 @@ void CMPCVideoDecFilter::SetDXVAState()
 	}
 
 	if (frames_ctx->format == AV_PIX_FMT_D3D11) {
-		auto device_hwctx = reinterpret_cast<AVD3D11VADeviceContext*>(frames_ctx->device_ctx->hwctx);
-		const auto deviceName = UTF8ToWStr(device_hwctx->device_name);
+		const auto device_hwctx{ reinterpret_cast<AVD3D11VADeviceContext*>(frames_ctx->device_ctx->hwctx) };
+		const auto deviceName{ UTF8ToWStr(device_hwctx->device_name) };
 		if (!deviceName.IsEmpty()) {
 			m_strDeviceDescription = deviceName;
 		}
 	}
 
 	if (frames_ctx->format == AV_PIX_FMT_D3D12) {
-		auto device_hwctx = reinterpret_cast<AVD3D12VADeviceContext*>(frames_ctx->device_ctx->hwctx);
-		const auto deviceName = UTF8ToWStr(device_hwctx->device_name);
+		const auto device_hwctx{ reinterpret_cast<AVD3D12VADeviceContext*>(frames_ctx->device_ctx->hwctx) };
+		const auto deviceName{ UTF8ToWStr(device_hwctx->device_name) };
 		if (!deviceName.IsEmpty()) {
 			m_strDeviceDescription = deviceName;
 		}
 	}
 }
 
-void CMPCVideoDecFilter::SetThreadCount()
-{
+void CMPCVideoDecFilter::SetThreadCount() {
 	if (m_pAVCtx) {
-		if (m_hwType == HwType::NVDEC || m_hwType == HwType::D3D12CopyBack
-				|| m_CodecId == AV_CODEC_ID_MPEG4 || IsDXVASupported(m_hwType == HwType::DXVA2 || m_hwType == HwType::D3D11)) {
+		if ((m_hwType == HwType::NVDEC) || (m_hwType == HwType::D3D12CopyBack)
+				|| (m_CodecId == AV_CODEC_ID_MPEG4) || (IsDXVASupported((m_hwType == HwType::DXVA2) || (m_hwType == HwType::D3D11)))) {
 			m_pAVCtx->thread_count = 1;
 			m_pAVCtx->thread_type  = 0;
 		} else {
-			int nThreadNumber = (m_nThreadNumber > 0) ? m_nThreadNumber : CPUInfo::GetProcessorNumber();
+			const int nThreadNumber{ static_cast<int>((m_nThreadNumber > 0) ? m_nThreadNumber : CPUInfo::GetProcessorNumber()) };
 			m_pAVCtx->thread_count = std::clamp(nThreadNumber, 1, MAX_AUTO_THREADS);
 		}
 	}
 }
 
-HRESULT CMPCVideoDecFilter::Transform(IMediaSample* pIn)
-{
+[[nodiscard]] HRESULT CMPCVideoDecFilter::Transform(IMediaSample* const pIn){
 	if (m_bReinit) {
 		DLog(L"CMPCVideoDecFilter::Transform() - skip sample during initialization");
 		return S_OK;
@@ -4279,8 +4251,8 @@ HRESULT CMPCVideoDecFilter::Transform(IMediaSample* pIn)
 	HRESULT			hr;
 	BYTE*			buffer;
 	int				buflen;
-	REFERENCE_TIME	rtStart	= INVALID_TIME;
-	REFERENCE_TIME	rtStop	= INVALID_TIME;
+	REFERENCE_TIME rtStart{ INVALID_TIME };
+	REFERENCE_TIME rtStop{ INVALID_TIME };
 
 	if (FAILED(hr = pIn->GetPointer(&buffer))) {
 		return hr;
@@ -4295,7 +4267,7 @@ HRESULT CMPCVideoDecFilter::Transform(IMediaSample* pIn)
 	if (FAILED(hr)) {
 		rtStart = rtStop = INVALID_TIME;
 		DLogIf(!m_bDecodingStart, L"CMPCVideoDecFilter::Transform(): input sample without timestamps!");
-	} else if (hr == VFW_S_NO_STOP_TIME || rtStop - 1 <= rtStart) {
+	} else if ((hr == VFW_S_NO_STOP_TIME) || (rtStop - 1 <= rtStart)) {
 		rtStop = INVALID_TIME;
 	}
 
@@ -4312,18 +4284,17 @@ HRESULT CMPCVideoDecFilter::Transform(IMediaSample* pIn)
 	return hr;
 }
 
-void CMPCVideoDecFilter::UpdateAspectRatio()
-{
+void CMPCVideoDecFilter::UpdateAspectRatio() {
 	if (m_nARMode) {
-		bool bSetAR = true;
+		bool bSetAR{ true };
 		if (m_nARMode == 2) {
-			CMediaType& mt = m_pInput->CurrentMediaType();
-			if (mt.formattype == FORMAT_VideoInfo2 || mt.formattype == FORMAT_MPEG2_VIDEO || mt.formattype == FORMAT_DiracVideoInfo) {
-				VIDEOINFOHEADER2* vih2 = (VIDEOINFOHEADER2*)mt.pbFormat;
+			CMediaType& mt{ m_pInput->CurrentMediaType() };
+			if ((mt.formattype == FORMAT_VideoInfo2) || (mt.formattype == FORMAT_MPEG2_VIDEO) || (mt.formattype == FORMAT_DiracVideoInfo)) {
+				VIDEOINFOHEADER2* const vih2{ reinterpret_cast<VIDEOINFOHEADER2*>(mt.pbFormat) };
 				bSetAR = (!vih2->dwPictAspectRatioX && !vih2->dwPictAspectRatioY);
 			}
 			if (!bSetAR && (m_nARX && m_nARY)) {
-				CSize aspect(m_nARX, m_nARY);
+				CSize aspect{m_nARX, m_nARY};
 				ReduceDim(aspect);
 				SetAspect(aspect);
 			}
@@ -4331,19 +4302,19 @@ void CMPCVideoDecFilter::UpdateAspectRatio()
 
 		if (bSetAR) {
 			if (m_pAVCtx && (m_pAVCtx->sample_aspect_ratio.num > 0) && (m_pAVCtx->sample_aspect_ratio.den > 0)) {
-				CSize aspect(m_pAVCtx->sample_aspect_ratio.num * m_pAVCtx->width, m_pAVCtx->sample_aspect_ratio.den * m_pAVCtx->height);
+				CSize aspect{m_pAVCtx->sample_aspect_ratio.num * m_pAVCtx->width, m_pAVCtx->sample_aspect_ratio.den * m_pAVCtx->height};
 				ReduceDim(aspect);
 				SetAspect(aspect);
 			}
 		}
 	} else if (m_nARX && m_nARY) {
-		CSize aspect(m_nARX, m_nARY);
+		CSize aspect{m_nARX, m_nARY};
 		ReduceDim(aspect);
 		SetAspect(aspect);
 	}
 }
 
-void CMPCVideoDecFilter::FlushDXVADecoder()	{
+void CMPCVideoDecFilter::FlushDXVADecoder() {
 	if (m_pDXVADecoder) {
 		CAutoLock cAutoLock(&m_csReceive);
 		if (m_pAVCtx && avcodec_is_open(m_pAVCtx)) {
@@ -4352,20 +4323,19 @@ void CMPCVideoDecFilter::FlushDXVADecoder()	{
 	}
 }
 
-void CMPCVideoDecFilter::FillInVideoDescription(DXVA2_VideoDesc& videoDesc, D3DFORMAT Format/* = D3DFMT_A8R8G8B8*/)
+void CMPCVideoDecFilter::FillInVideoDescription(DXVA2_VideoDesc& videoDesc, const D3DFORMAT Format/* = D3DFMT_A8R8G8B8*/)
 {
-	memset(&videoDesc, 0, sizeof(videoDesc));
+	std::memset(&videoDesc, 0, sizeof(videoDesc));
 	videoDesc.SampleWidth        = m_nSurfaceWidth;
 	videoDesc.SampleHeight       = m_nSurfaceHeight;
 	videoDesc.Format             = Format;
 	videoDesc.UABProtectionLevel = 1;
 }
 
-BOOL CMPCVideoDecFilter::IsSupportedDecoderMode(const GUID& decoderGUID)
-{
-	if (IsDXVASupported(m_hwType == HwType::DXVA2 || m_hwType == HwType::D3D11)) {
+[[nodiscard]] BOOL CMPCVideoDecFilter::IsSupportedDecoderMode(const GUID& decoderGUID) const {
+	if (IsDXVASupported((m_hwType == HwType::DXVA2) || (m_hwType == HwType::D3D11))) {
 		for (const auto& mode : DXVAModes) {
-			if (mode.nCodecId == m_CodecId && mode.decoderGUID == decoderGUID) {
+			if ((mode.nCodecId == m_CodecId) && (mode.decoderGUID == decoderGUID)) {
 				if (mode.swPixFormat == m_swPixFormat) {
 					return TRUE;
 				}
@@ -4376,22 +4346,20 @@ BOOL CMPCVideoDecFilter::IsSupportedDecoderMode(const GUID& decoderGUID)
 	return FALSE;
 }
 
-BOOL CMPCVideoDecFilter::IsSupportedDecoderConfig(const D3DFORMAT& nD3DFormat, const DXVA2_ConfigPictureDecode& config, bool& bIsPrefered)
-{
+[[nodiscard]] BOOL CMPCVideoDecFilter::IsSupportedDecoderConfig(const D3DFORMAT& nD3DFormat, const DXVA2_ConfigPictureDecode& config, bool& bIsPrefered) const {
 	bIsPrefered = (config.ConfigBitstreamRaw == (m_CodecId == AV_CODEC_ID_H264 ? 2 : 1));
-	return (m_swPixFormat == AV_PIX_FMT_YUV420P10LE && nD3DFormat == FCC('P010') || (m_swPixFormat == AV_PIX_FMT_YUV420P && nD3DFormat == FCC('NV12')));
+	return (((m_swPixFormat == AV_PIX_FMT_YUV420P10LE) && (nD3DFormat == FCC('P010'))) || ((m_swPixFormat == AV_PIX_FMT_YUV420P) && (nD3DFormat == FCC('NV12'))));
 }
 
-HRESULT CMPCVideoDecFilter::FindDXVA2DecoderConfiguration(IDirectXVideoDecoderService *pDecoderService,
+[[nodiscard]] HRESULT CMPCVideoDecFilter::FindDXVA2DecoderConfiguration(IDirectXVideoDecoderService * const pDecoderService,
 														  const GUID& guidDecoder,
 														  DXVA2_ConfigPictureDecode& selectedConfig,
 														  D3DFORMAT& surfaceFormat,
-														  BOOL& bFoundDXVA2Configuration)
-{
-	HRESULT hr = S_OK;
-	UINT cFormats = 0;
-	UINT cConfigurations = 0;
-	bool bIsPrefered = false;
+														  BOOL& bFoundDXVA2Configuration) {
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
+	UINT cFormats{ 0U };
+	UINT cConfigurations{ 0U };
+	bool bIsPrefered{ false };
 
 	D3DFORMAT                 *pFormats = nullptr;
 	DXVA2_ConfigPictureDecode *pConfig  = nullptr;
@@ -4401,7 +4369,7 @@ HRESULT CMPCVideoDecFilter::FindDXVA2DecoderConfiguration(IDirectXVideoDecoderSe
 
 	if (SUCCEEDED(hr)) {
 		// Look for a format that matches our output format.
-		for (UINT iFormat = 0; iFormat < cFormats;  iFormat++) {
+		for (UINT iFormat{ 0U }; iFormat < cFormats;  ++iFormat) {
 
 			// Fill in the video description. Set the width, height, format, and frame rate.
 			DXVA2_VideoDesc VideoDesc;
@@ -4414,7 +4382,7 @@ HRESULT CMPCVideoDecFilter::FindDXVA2DecoderConfiguration(IDirectXVideoDecoderSe
 			}
 
 			// Find a supported configuration.
-			for (UINT iConfig = 0; iConfig < cConfigurations; iConfig++) {
+			for (UINT iConfig{ 0U }; iConfig < cConfigurations; ++iConfig) {
 				if (IsSupportedDecoderConfig(pFormats[iFormat], pConfig[iConfig], bIsPrefered)) {
 					// This configuration is good.
 					if (bIsPrefered || !bFoundDXVA2Configuration) {
@@ -4431,19 +4399,18 @@ HRESULT CMPCVideoDecFilter::FindDXVA2DecoderConfiguration(IDirectXVideoDecoderSe
 				}
 			}
 
-			CoTaskMemFree(pConfig);
+			::CoTaskMemFree(pConfig);
 		} // End of formats loop.
 	}
 
-	CoTaskMemFree(pFormats);
+	::CoTaskMemFree(pFormats);
 
 	// Note: It is possible to return S_OK without finding a configuration.
 	return hr;
 }
 
-HRESULT CMPCVideoDecFilter::ConfigureDXVA2(IPin *pPin)
-{
-	HRESULT hr = S_OK;
+[[nodiscard]] HRESULT CMPCVideoDecFilter::ConfigureDXVA2(IPin * const pPin) {
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 	CleanupD3DResources();
 
@@ -4472,9 +4439,9 @@ HRESULT CMPCVideoDecFilter::ConfigureDXVA2(IPin *pPin)
 	}
 
 	if (SUCCEEDED(hr)) {
-		const auto& mt = m_pOutput->CurrentMediaType();
-		if ((m_DXVASurfaceFormat == FCC('NV12') && mt.subtype != MEDIASUBTYPE_NV12)
-				|| (m_DXVASurfaceFormat == FCC('P010') && mt.subtype != MEDIASUBTYPE_P010)) {
+		const auto& mt{ m_pOutput->CurrentMediaType() };
+		if (((m_DXVASurfaceFormat == FCC('NV12')) && (mt.subtype != MEDIASUBTYPE_NV12))
+				|| ((m_DXVASurfaceFormat == FCC('P010')) && (mt.subtype != MEDIASUBTYPE_P010))) {
 			hr = E_FAIL;
 		}
 	}
@@ -4486,17 +4453,16 @@ HRESULT CMPCVideoDecFilter::ConfigureDXVA2(IPin *pPin)
 	return hr;
 }
 
-HRESULT CMPCVideoDecFilter::SetEVRForDXVA2(IPin *pPin)
-{
+[[nodiscard]] HRESULT CMPCVideoDecFilter::SetEVRForDXVA2(IPin * const pPin) {
 	CComPtr<IMFGetService> pGetService;
-	HRESULT hr = pPin->QueryInterface(IID_PPV_ARGS(&pGetService));
+	HRESULT hr{ static_cast<HRESULT>(pPin->QueryInterface(IID_PPV_ARGS(&pGetService))) };
 	if (SUCCEEDED(hr)) {
 		CComPtr<IDirectXVideoMemoryConfiguration> pVideoConfig;
 		hr = pGetService->GetService(MR_VIDEO_ACCELERATION_SERVICE, IID_PPV_ARGS(&pVideoConfig));
 		if (SUCCEEDED(hr)) {
 			// Notify the EVR.
 			DXVA2_SurfaceType surfaceType;
-			DWORD dwTypeIndex = 0;
+			DWORD dwTypeIndex{ 0U };
 			for (;;) {
 				hr = pVideoConfig->GetAvailableSurfaceTypeByIndex(dwTypeIndex, &surfaceType);
 				if (FAILED(hr)) {
@@ -4514,21 +4480,20 @@ HRESULT CMPCVideoDecFilter::SetEVRForDXVA2(IPin *pPin)
 	return hr;
 }
 
-HRESULT CMPCVideoDecFilter::CreateDXVA2Decoder(LPDIRECT3DSURFACE9* ppDecoderRenderTargets, UINT nNumRenderTargets)
-{
+[[nodiscard]] HRESULT CMPCVideoDecFilter::CreateDXVA2Decoder(LPDIRECT3DSURFACE9* const ppDecoderRenderTargets, const UINT nNumRenderTargets){
 	DLog(L"CMPCVideoDecFilter::CreateDXVA2Decoder()");
 
 	m_pDXVADecoder.reset();
 	CComPtr<IDirectXVideoDecoder> pDirectXVideoDec;
 
-	HRESULT hr = m_pDecoderService->CreateVideoDecoder(
+	const HRESULT hr { m_pDecoderService->CreateVideoDecoder(
 		m_DXVADecoderGUID,
 		&m_VideoDesc,
 		&m_DXVA2Config,
 		ppDecoderRenderTargets,
 		nNumRenderTargets,
 		&pDirectXVideoDec
-	);
+	)};
 
 	if (SUCCEEDED(hr)) {
 		m_pDXVADecoder = std::make_unique<CDXVA2Decoder>(this, pDirectXVideoDec, &m_DXVADecoderGUID, &m_DXVA2Config, ppDecoderRenderTargets, nNumRenderTargets);
@@ -4542,22 +4507,20 @@ HRESULT CMPCVideoDecFilter::CreateDXVA2Decoder(LPDIRECT3DSURFACE9* ppDecoderRend
 	return hr;
 }
 
-HRESULT CMPCVideoDecFilter::ReinitDXVA2Decoder()
-{
-	HRESULT hr = E_FAIL;
+[[nodiscard]] HRESULT CMPCVideoDecFilter::ReinitDXVA2Decoder() {
+	HRESULT hr{ static_cast<HRESULT>(E_FAIL) };
 
 	m_pDXVADecoder.reset();
-	if (m_pDXVA2Allocator && IsDXVASupported(m_hwType == HwType::DXVA2) && SUCCEEDED(FindDecoderConfiguration())) {
+	if (m_pDXVA2Allocator && (IsDXVASupported(m_hwType == HwType::DXVA2)) && SUCCEEDED(FindDecoderConfiguration())) {
 		hr = RecommitAllocator();
 	}
 
 	return hr;
 }
 
-HRESULT CMPCVideoDecFilter::InitAllocator(IMemAllocator **ppAlloc)
-{
+[[nodiscard]] HRESULT CMPCVideoDecFilter::InitAllocator(IMemAllocator ** const ppAlloc){
 	if (UseDXVA2()) {
-		HRESULT hr = S_FALSE;
+		HRESULT hr{ static_cast<HRESULT>(S_FALSE) };
 		m_pDXVA2Allocator = new(std::nothrow) CVideoDecDXVAAllocator(this, &hr);
 		if (!m_pDXVA2Allocator) {
 			return E_OUTOFMEMORY;
@@ -4574,9 +4537,8 @@ HRESULT CMPCVideoDecFilter::InitAllocator(IMemAllocator **ppAlloc)
 	}
 }
 
-HRESULT CMPCVideoDecFilter::RecommitAllocator()
-{
-	HRESULT hr = S_OK;
+[[nodiscard]] HRESULT CMPCVideoDecFilter::RecommitAllocator() {
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 	if (m_pDXVA2Allocator) {
 		// Re-Commit the allocator (creates surfaces and new decoder)
@@ -4595,8 +4557,7 @@ HRESULT CMPCVideoDecFilter::RecommitAllocator()
 
 // ISpecifyPropertyPages2
 
-STDMETHODIMP CMPCVideoDecFilter::GetPages(CAUUID* pPages)
-{
+[[nodiscard]] STDMETHODIMP CMPCVideoDecFilter::GetPages(CAUUID* const pPages){
 	CheckPointer(pPages, E_POINTER);
 
 #ifdef REGISTER_FILTER
@@ -4604,7 +4565,7 @@ STDMETHODIMP CMPCVideoDecFilter::GetPages(CAUUID* pPages)
 #else
 	pPages->cElems    = 1;
 #endif
-	pPages->pElems    = (GUID*)CoTaskMemAlloc(sizeof(GUID) * pPages->cElems);
+	pPages->pElems    = reinterpret_cast<GUID*>(const_cast<void*>(static_cast<const void*>(::CoTaskMemAlloc(sizeof(GUID) * pPages->cElems))));
 	pPages->pElems[0] = __uuidof(CMPCVideoDecSettingsWnd);
 #ifdef REGISTER_FILTER
 	pPages->pElems[1] = __uuidof(CMPCVideoDecCodecWnd);
@@ -4613,8 +4574,7 @@ STDMETHODIMP CMPCVideoDecFilter::GetPages(CAUUID* pPages)
 	return S_OK;
 }
 
-STDMETHODIMP CMPCVideoDecFilter::CreatePage(const GUID& guid, IPropertyPage** ppPage)
-{
+[[nodiscard]] STDMETHODIMP CMPCVideoDecFilter::CreatePage(const GUID& guid, IPropertyPage** const ppPage){
 	CheckPointer(ppPage, E_POINTER);
 
 	if (*ppPage != nullptr) {
@@ -4636,10 +4596,9 @@ STDMETHODIMP CMPCVideoDecFilter::CreatePage(const GUID& guid, IPropertyPage** pp
 }
 
 // EVR functions
-HRESULT CMPCVideoDecFilter::DetectVideoCard_EVR(IPin *pPin)
-{
+[[nodiscard]] HRESULT CMPCVideoDecFilter::DetectVideoCard_EVR(IPin * const pPin) {
 	IMFGetService* pGetService;
-	HRESULT hr = pPin->QueryInterface(IID_PPV_ARGS(&pGetService));
+	HRESULT hr{ static_cast<HRESULT>(pPin->QueryInterface(IID_PPV_ARGS(&pGetService))) };
 	if (SUCCEEDED(hr)) {
 		// Try to get the adapter description of the active DirectX 9 device.
 		IDirect3DDeviceManager9* pDevMan9;
@@ -4675,7 +4634,7 @@ HRESULT CMPCVideoDecFilter::DetectVideoCard_EVR(IPin *pPin)
 								m_nPCIVendor         = AdapID9.VendorId;
 								m_nPCIDevice         = AdapID9.DeviceId;
 								m_VideoDriverVersion = AdapID9.DriverVersion.QuadPart;
-								if (SysVersion::IsWin81orLater() && (m_VideoDriverVersion & 0xffff00000000) == 0 && (m_VideoDriverVersion & 0xffff) == 0) {
+								if (SysVersion::IsWin81orLater() && ((m_VideoDriverVersion & 0xffff00000000) == 0) && ((m_VideoDriverVersion & 0xffff) == 0)) {
 									// fix bug in GetAdapterIdentifier()
 									m_VideoDriverVersion = (m_VideoDriverVersion & 0xffff000000000000) | ((m_VideoDriverVersion & 0xffff0000) << 16) | 0xffffffff;
 								}
@@ -4696,11 +4655,10 @@ HRESULT CMPCVideoDecFilter::DetectVideoCard_EVR(IPin *pPin)
 	return hr;
 }
 
-HRESULT CMPCVideoDecFilter::SetFFMpegCodec(int nCodec, bool bEnabled)
-{
+[[nodiscard]] HRESULT CMPCVideoDecFilter::SetFFMpegCodec(const int nCodec, const bool bEnabled) {
 	CAutoLock cAutoLock(&m_csProps);
 
-	if (nCodec < 0 || nCodec >= VDEC_COUNT) {
+	if ((nCodec < 0) || (nCodec >= VDEC_COUNT)) {
 		return E_FAIL;
 	}
 
@@ -4709,16 +4667,15 @@ HRESULT CMPCVideoDecFilter::SetFFMpegCodec(int nCodec, bool bEnabled)
 }
 
 // IFFmpegDecFilter
-STDMETHODIMP CMPCVideoDecFilter::SaveSettings()
-{
+[[nodiscard]] STDMETHODIMP CMPCVideoDecFilter::SaveSettings() {
 #ifdef REGISTER_FILTER
 	CRegKey key;
 	if (ERROR_SUCCESS == key.Create(HKEY_CURRENT_USER, OPT_REGKEY_VideoDec)) {
 		key.SetDWORDValue(OPT_ThreadNumber, m_nThreadNumber);
 		key.SetDWORDValue(OPT_DiscardMode, m_nDiscardMode);
-		key.SetDWORDValue(OPT_ScanType, (int)m_nScanType);
+		key.SetDWORDValue(OPT_ScanType, static_cast<int>(m_nScanType));
 		key.SetDWORDValue(OPT_ARMode, m_nARMode);
-		for (int i = 0; i < HWCodec_count; i++) {
+		for (int i{ 0 }; i < HWCodec_count; ++i) {
 			key.SetDWORDValue(hwdec_opt_names[i], m_bHwCodecs[i]);
 		}
 		key.SetDWORDValue(OPT_HwDecoder, m_nHwDecoder);
@@ -4728,8 +4685,8 @@ STDMETHODIMP CMPCVideoDecFilter::SaveSettings()
 		key.SetDWORDValue(OPT_DXVACheck, m_nDXVACheckCompatibility);
 		key.SetDWORDValue(OPT_DisableDXVA_SD, m_nDXVA_SD);
 
-		for (int i = 0; i < PixFmt_count; i++) {
-			CString optname = OPT_SW_prefix;
+		for (int i{ 0 }; i < PixFmt_count; ++i) {
+			CString optname{ OPT_SW_prefix };
 			optname += GetOutputFormatDesc(i)->vdesc.name;
 			key.SetDWORDValue(optname, m_fPixFmts[i]);
 		}
@@ -4737,18 +4694,18 @@ STDMETHODIMP CMPCVideoDecFilter::SaveSettings()
 		key.SetDWORDValue(OPT_SwRGBLevels, m_nSwRGBLevels);
 	}
 	if (ERROR_SUCCESS == key.Create(HKEY_CURRENT_USER, OPT_REGKEY_VCodecs)) {
-		for (size_t i = 0; i < std::size(vcodecs); i++) {
-			DWORD dw = m_nActiveCodecs & vcodecs[i].flag ? 1 : 0;
+		for (std::size_t i{ 0U }; i < std::size(vcodecs); ++i) {
+			const DWORD dw{ static_cast<DWORD>(m_nActiveCodecs & vcodecs[i].flag ? 1 : 0) };
 			key.SetDWORDValue(vcodecs[i].opt_name, dw);
 		}
 	}
 #else
-	CProfile& profile = AfxGetProfile();
+	CProfile& profile{ AfxGetProfile() };
 	profile.WriteInt(OPT_SECTION_VideoDec, OPT_ThreadNumber, m_nThreadNumber);
 	profile.WriteInt(OPT_SECTION_VideoDec, OPT_DiscardMode, m_nDiscardMode);
-	profile.WriteInt(OPT_SECTION_VideoDec, OPT_ScanType, (int)m_nScanType);
+	profile.WriteInt(OPT_SECTION_VideoDec, OPT_ScanType, static_cast<int>(m_nScanType));
 	profile.WriteInt(OPT_SECTION_VideoDec, OPT_ARMode, m_nARMode);
-	for (int i = 0; i < HWCodec_count; i++) {
+	for (int i{ 0 }; i < HWCodec_count; ++i) {
 		profile.WriteInt(OPT_SECTION_VideoDec, hwdec_opt_names[i], m_bHwCodecs[i]);
 	}
 	profile.WriteInt(OPT_SECTION_VideoDec, OPT_HwDecoder, m_nHwDecoder);
@@ -4759,8 +4716,8 @@ STDMETHODIMP CMPCVideoDecFilter::SaveSettings()
 	profile.WriteInt(OPT_SECTION_VideoDec, OPT_DisableDXVA_SD, m_nDXVA_SD);
 	profile.WriteBool(OPT_SECTION_VideoDec, OPT_SwConvertToRGB, m_bSwConvertToRGB);
 	profile.WriteInt(OPT_SECTION_VideoDec, OPT_SwRGBLevels, m_nSwRGBLevels);
-	for (int i = 0; i < PixFmt_count; i++) {
-		CString optname = OPT_SW_prefix;
+	for (int i{ 0 }; i < PixFmt_count; ++i) {
+		CString optname{ OPT_SW_prefix };
 		optname += GetOutputFormatDesc(i)->vdesc.name;
 		profile.WriteBool(OPT_SECTION_VideoDec, optname, m_fPixFmts[i]);
 	}
@@ -4771,8 +4728,7 @@ STDMETHODIMP CMPCVideoDecFilter::SaveSettings()
 
 // === IMPCVideoDecFilter
 
-STDMETHODIMP CMPCVideoDecFilter::SetThreadNumber(int nValue)
-{
+[[nodiscard]] STDMETHODIMP CMPCVideoDecFilter::SetThreadNumber(const int nValue) {
 	CAutoLock cAutoLock(&m_csProps);
 	m_nThreadNumber = nValue;
 	return S_OK;
@@ -4784,9 +4740,8 @@ STDMETHODIMP_(int) CMPCVideoDecFilter::GetThreadNumber()
 	return m_nThreadNumber;
 }
 
-STDMETHODIMP CMPCVideoDecFilter::SetDiscardMode(int nValue)
-{
-	if (nValue != AVDISCARD_DEFAULT && nValue != AVDISCARD_NONREF) {
+[[nodiscard]] STDMETHODIMP CMPCVideoDecFilter::SetDiscardMode(const int nValue) {
+	if ((nValue != AVDISCARD_DEFAULT) && (nValue != AVDISCARD_NONREF)) {
 		return E_INVALIDARG;
 	}
 
@@ -4794,7 +4749,7 @@ STDMETHODIMP CMPCVideoDecFilter::SetDiscardMode(int nValue)
 	m_nDiscardMode = nValue;
 
 	if (m_pAVCtx) {
-		m_pAVCtx->skip_frame = (AVDiscard)m_nDiscardMode;
+		m_pAVCtx->skip_frame = static_cast<AVDiscard>(m_nDiscardMode);
 	}
 
 	return S_OK;
@@ -4806,8 +4761,7 @@ STDMETHODIMP_(int) CMPCVideoDecFilter::GetDiscardMode()
 	return m_nDiscardMode;
 }
 
-STDMETHODIMP CMPCVideoDecFilter::SetScanType(MPC_SCAN_TYPE nValue)
-{
+[[nodiscard]] STDMETHODIMP CMPCVideoDecFilter::SetScanType(const MPC_SCAN_TYPE nValue) {
 	CAutoLock cAutoLock(&m_csProps);
 	m_nScanType = nValue;
 	return S_OK;
@@ -4821,11 +4775,10 @@ STDMETHODIMP_(MPC_SCAN_TYPE) CMPCVideoDecFilter::GetScanType()
 
 STDMETHODIMP_(GUID*) CMPCVideoDecFilter::GetDXVADecoderGuid()
 {
-	return m_pGraph ? (m_pDXVADecoder ? &m_DXVADecoderGUID : (m_hwType == HwType::D3D11 && m_pD3D11Decoder ? m_pD3D11Decoder->GetDecoderGuid() : nullptr)) : nullptr;
+	return m_pGraph ? (m_pDXVADecoder ? &m_DXVADecoderGUID : ((m_hwType == HwType::D3D11) && m_pD3D11Decoder ? m_pD3D11Decoder->GetDecoderGuid() : nullptr)) : nullptr;
 }
 
-STDMETHODIMP CMPCVideoDecFilter::SetActiveCodecs(ULONGLONG nValue)
-{
+[[nodiscard]] STDMETHODIMP CMPCVideoDecFilter::SetActiveCodecs(const ULONGLONG nValue) {
 	CAutoLock cAutoLock(&m_csProps);
 	m_nActiveCodecs = nValue;
 	return S_OK;
@@ -4837,8 +4790,7 @@ STDMETHODIMP_(ULONGLONG) CMPCVideoDecFilter::GetActiveCodecs()
 	return m_nActiveCodecs;
 }
 
-STDMETHODIMP CMPCVideoDecFilter::SetARMode(int nValue)
-{
+[[nodiscard]] STDMETHODIMP CMPCVideoDecFilter::SetARMode(const int nValue) {
 	CAutoLock cAutoLock(&m_csProps);
 	m_nARMode = nValue;
 	return S_OK;
@@ -4850,10 +4802,9 @@ STDMETHODIMP_(int) CMPCVideoDecFilter::GetARMode()
 	return m_nARMode;
 }
 
-STDMETHODIMP CMPCVideoDecFilter::SetHwCodec(MPCHwCodec hwcodec, bool enable)
-{
+[[nodiscard]] STDMETHODIMP CMPCVideoDecFilter::SetHwCodec(const MPCHwCodec hwcodec, const bool enable) {
 	CAutoLock cAutoLock(&m_csProps);
-	if (hwcodec < 0 || hwcodec >= HWCodec_count) {
+	if ((hwcodec < 0) || (hwcodec >= HWCodec_count)) {
 		return E_INVALIDARG;
 	}
 
@@ -4861,25 +4812,24 @@ STDMETHODIMP CMPCVideoDecFilter::SetHwCodec(MPCHwCodec hwcodec, bool enable)
 	return S_OK;
 }
 
-STDMETHODIMP_(bool) CMPCVideoDecFilter::GetHwCodec(MPCHwCodec hwcodec)
+STDMETHODIMP_(bool) CMPCVideoDecFilter::GetHwCodec(const MPCHwCodec hwcodec)
 {
 	CAutoLock cAutoLock(&m_csProps);
 
-	if (hwcodec < 0 || hwcodec >= HWCodec_count) {
+	if ((hwcodec < 0) || (hwcodec >= HWCodec_count)) {
 		return false;
 	}
 
 	return m_bHwCodecs[hwcodec];
 }
 
-STDMETHODIMP CMPCVideoDecFilter::SetHwDecoder(int value)
-{
+[[nodiscard]] STDMETHODIMP CMPCVideoDecFilter::SetHwDecoder(const int value) {
 	CAutoLock cAutoLock(&m_csProps);
 
-	if (value < 0 || value >= HWDec_count) {
+	if ((value < 0) || (value >= HWDec_count)) {
 		return E_INVALIDARG;
 	}
-	m_nHwDecoder = (MPCHwDecoder)value;
+	m_nHwDecoder = static_cast<MPCHwDecoder>(value);
 	return S_OK;
 }
 
@@ -4889,8 +4839,7 @@ STDMETHODIMP_(int) CMPCVideoDecFilter::GetHwDecoder()
 	return m_nHwDecoder;
 }
 
-STDMETHODIMP CMPCVideoDecFilter::SetDXVACheckCompatibility(int nValue)
-{
+[[nodiscard]] STDMETHODIMP CMPCVideoDecFilter::SetDXVACheckCompatibility(const int nValue) {
 	CAutoLock cAutoLock(&m_csProps);
 	m_nDXVACheckCompatibility = nValue;
 	return S_OK;
@@ -4902,8 +4851,7 @@ STDMETHODIMP_(int) CMPCVideoDecFilter::GetDXVACheckCompatibility()
 	return m_nDXVACheckCompatibility;
 }
 
-STDMETHODIMP CMPCVideoDecFilter::SetDXVA_SD(int nValue)
-{
+[[nodiscard]] STDMETHODIMP CMPCVideoDecFilter::SetDXVA_SD(const int nValue) {
 	CAutoLock cAutoLock(&m_csProps);
 	m_nDXVA_SD = nValue;
 	return S_OK;
@@ -4916,21 +4864,19 @@ STDMETHODIMP_(int) CMPCVideoDecFilter::GetDXVA_SD()
 }
 
 // === New swscaler options
-STDMETHODIMP CMPCVideoDecFilter::SetSwRefresh(int nValue)
-{
+[[nodiscard]] STDMETHODIMP CMPCVideoDecFilter::SetSwRefresh(const int nValue) {
 	CAutoLock cAutoLock(&m_csProps);
 
 	if (nValue &&
-			((m_pAVCtx && m_nDecoderMode == MODE_SOFTWARE) || m_pMSDKDecoder)) {
+			((m_pAVCtx && (m_nDecoderMode == MODE_SOFTWARE)) || m_pMSDKDecoder)) {
 		ChangeOutputMediaFormat(nValue);
 	}
 	return S_OK;
 }
 
-STDMETHODIMP CMPCVideoDecFilter::SetSwPixelFormat(MPCPixelFormat pf, bool enable)
-{
+[[nodiscard]] STDMETHODIMP CMPCVideoDecFilter::SetSwPixelFormat(const MPCPixelFormat pf, const bool enable) {
 	CAutoLock cAutoLock(&m_csProps);
-	if (pf < 0 || pf >= PixFmt_count) {
+	if ((pf < 0) || (pf >= PixFmt_count)) {
 		return E_INVALIDARG;
 	}
 
@@ -4938,19 +4884,18 @@ STDMETHODIMP CMPCVideoDecFilter::SetSwPixelFormat(MPCPixelFormat pf, bool enable
 	return S_OK;
 }
 
-STDMETHODIMP_(bool) CMPCVideoDecFilter::GetSwPixelFormat(MPCPixelFormat pf)
+STDMETHODIMP_(bool) CMPCVideoDecFilter::GetSwPixelFormat(const MPCPixelFormat pf)
 {
 	CAutoLock cAutoLock(&m_csProps);
 
-	if (pf < 0 || pf >= PixFmt_count) {
+	if ((pf < 0) || (pf >= PixFmt_count)) {
 		return false;
 	}
 
 	return m_fPixFmts[pf];
 }
 
-STDMETHODIMP CMPCVideoDecFilter::SetSwConvertToRGB(bool enable)
-{
+[[nodiscard]] STDMETHODIMP CMPCVideoDecFilter::SetSwConvertToRGB(const bool enable) {
 	CAutoLock cAutoLock(&m_csProps);
 	m_bSwConvertToRGB = enable;
 	return S_OK;
@@ -4962,8 +4907,7 @@ STDMETHODIMP_(bool) CMPCVideoDecFilter::GetSwConvertToRGB()
 	return m_bSwConvertToRGB;
 }
 
-STDMETHODIMP CMPCVideoDecFilter::SetSwRGBLevels(int nValue)
-{
+[[nodiscard]] STDMETHODIMP CMPCVideoDecFilter::SetSwRGBLevels(const int nValue) {
 	CAutoLock cAutoLock(&m_csProps);
 	m_nSwRGBLevels = nValue;
 	return S_OK;
@@ -4982,16 +4926,16 @@ STDMETHODIMP_(int) CMPCVideoDecFilter::GetColorSpaceConversion()
 		return -1; // no decoder
 	}
 
-	if (m_nDecoderMode != MODE_SOFTWARE || m_pAVCtx->pix_fmt == AV_PIX_FMT_NONE || m_FormatConverter.GetOutPixFormat() == PixFmt_None) {
+	if ((m_nDecoderMode != MODE_SOFTWARE) || (m_pAVCtx->pix_fmt == AV_PIX_FMT_NONE) || (m_FormatConverter.GetOutPixFormat() == PixFmt_None)) {
 		return -2; // no conversion
 	}
 
-	const AVPixFmtDescriptor* av_pfdesc = av_pix_fmt_desc_get(m_pAVCtx->pix_fmt);
+	const AVPixFmtDescriptor* const av_pfdesc{ av_pix_fmt_desc_get(m_pAVCtx->pix_fmt) };
 	if (!av_pfdesc) {
 		return -2;
 	}
-	bool in_rgb		= !!(av_pfdesc->flags & (AV_PIX_FMT_FLAG_RGB|AV_PIX_FMT_FLAG_PAL));
-	bool out_rgb	= (m_FormatConverter.GetOutPixFormat() == PixFmt_RGB32 || m_FormatConverter.GetOutPixFormat() == PixFmt_RGB48);
+	const bool in_rgb{ static_cast<bool>(!!(av_pfdesc->flags & (AV_PIX_FMT_FLAG_RGB|AV_PIX_FMT_FLAG_PAL))) };
+	const bool out_rgb{ static_cast<bool>(((m_FormatConverter.GetOutPixFormat() == PixFmt_RGB32) || (m_FormatConverter.GetOutPixFormat() == PixFmt_RGB48))) };
 	if (in_rgb < out_rgb) {
 		return 1; // YUV->RGB conversion
 	}
@@ -5002,8 +4946,7 @@ STDMETHODIMP_(int) CMPCVideoDecFilter::GetColorSpaceConversion()
 	return 0; // YUV->YUV or RGB->RGB conversion
 }
 
-STDMETHODIMP CMPCVideoDecFilter::GetD3D11Adapter(MPC_ADAPTER_ID* pAdapterId)
-{
+[[nodiscard]] STDMETHODIMP CMPCVideoDecFilter::GetD3D11Adapter(MPC_ADAPTER_ID* const pAdapterId){
 	CAutoLock cLock(&m_csInitDec);
 	CheckPointer(pAdapterId, E_FAIL);
 
@@ -5013,8 +4956,7 @@ STDMETHODIMP CMPCVideoDecFilter::GetD3D11Adapter(MPC_ADAPTER_ID* pAdapterId)
 	return S_OK;
 }
 
-STDMETHODIMP CMPCVideoDecFilter::SetD3D11Adapter(UINT VendorId, UINT DeviceId)
-{
+[[nodiscard]] STDMETHODIMP CMPCVideoDecFilter::SetD3D11Adapter(const UINT VendorId, const UINT DeviceId) {
 	CAutoLock cLock(&m_csInitDec);
 
 	m_HwAdapter.VendorId = VendorId;
@@ -5023,7 +4965,7 @@ STDMETHODIMP CMPCVideoDecFilter::SetD3D11Adapter(UINT VendorId, UINT DeviceId)
 	return S_OK;
 }
 
-STDMETHODIMP_(CString) CMPCVideoDecFilter::GetInformation(MPCInfo index)
+STDMETHODIMP_(CString) CMPCVideoDecFilter::GetInformation(const MPCInfo index)
 {
 	CAutoLock cLock(&m_csInitDec);
 
@@ -5035,22 +4977,22 @@ STDMETHODIMP_(CString) CMPCVideoDecFilter::GetInformation(MPCInfo index)
 			break;
 		case INFO_InputFormat:
 			if (m_pAVCtx) {
-				const auto& pix_fmt = (m_pAVCtx->sw_pix_fmt != AV_PIX_FMT_NONE) ? m_pAVCtx->sw_pix_fmt : m_pAVCtx->pix_fmt;
+				const auto& pix_fmt{ (m_pAVCtx->sw_pix_fmt != AV_PIX_FMT_NONE) ? m_pAVCtx->sw_pix_fmt : m_pAVCtx->pix_fmt };
 
 				infostr = m_pAVCtx->codec_descriptor->name;
 				if (m_pAVCtx->codec_id == AV_CODEC_ID_RAWVIDEO) {
 					infostr.AppendFormat(L" '%s'", FourccToWStr(m_pAVCtx->codec_tag));
 				}
-				if (const AVPixFmtDescriptor* desc = av_pix_fmt_desc_get(pix_fmt)) {
+				if (const AVPixFmtDescriptor* desc{ av_pix_fmt_desc_get(pix_fmt) }) {
 					if (desc->flags & AV_PIX_FMT_FLAG_PAL) {
 						infostr.Append(L", palettized RGB");
 					}
-					else if (desc->nb_components == 1 || desc->nb_components == 2) {
+					else if ((desc->nb_components == 1) || (desc->nb_components == 2)) {
 						infostr.AppendFormat(L", Gray %d-bit", GetLumaBits(pix_fmt));
 					}
 					else if(desc->flags & AV_PIX_FMT_FLAG_RGB) {
-						int bidepth = 0;
-						for (int i = 0; i < desc->nb_components; i++) {
+						int bidepth{ 0 };
+						for (int i{ 0 }; i < desc->nb_components; ++i) {
 							bidepth += desc->comp[i].depth;
 						}
 						infostr.Append(desc->flags & AV_PIX_FMT_FLAG_ALPHA ? L", RGBA" : L", RGB");
@@ -5061,7 +5003,7 @@ STDMETHODIMP_(CString) CMPCVideoDecFilter::GetInformation(MPCInfo index)
 					} else {
 						infostr.Append(desc->flags & AV_PIX_FMT_FLAG_ALPHA ? L", YUVA" : L", YUV");
 						infostr.AppendFormat(L" %d-bit %s", GetLumaBits(pix_fmt), GetChromaSubsamplingStr(pix_fmt));
-						if (desc->name && !strncmp(desc->name, "yuvj", 4)) {
+						if ((desc->name) && (!std::strncmp(desc->name, "yuvj", 4))) {
 							infostr.Append(L" full range");
 						}
 					}
@@ -5072,14 +5014,14 @@ STDMETHODIMP_(CString) CMPCVideoDecFilter::GetInformation(MPCInfo index)
 			break;
 		case INFO_FrameSize:
 			if (m_win && m_hin) {
-				__int64 sarx = (__int64)m_arx * m_hin;
-				__int64 sary = (__int64)m_ary * m_win;
+				__int64 sarx{ static_cast<__int64>(static_cast<__int64>(m_arx) * m_hin) };
+				__int64 sary{ static_cast<__int64>(static_cast<__int64>(m_ary) * m_win) };
 				ReduceDim(sarx, sary);
-				infostr.Format(L"%dx%d, SAR %d:%d, DAR %d:%d", m_win, m_hin, (int)sarx, (int)sary, m_arx, m_ary);
+				infostr.Format(L"%dx%d, SAR %d:%d, DAR %d:%d", m_win, m_hin, static_cast<int>(sarx), static_cast<int>(sary), m_arx, m_ary);
 			}
 			break;
 		case INFO_OutputFormat:
-			if (GUID* DxvaGuid = GetDXVADecoderGuid()) {
+			if (GUID* DxvaGuid{ GetDXVADecoderGuid() }) {
 				infostr.Format(L"%s (%s)", UseDXVA2() ? L"DXVA2" : L"D3D11", GetDXVAModeString(*DxvaGuid));
 				break;
 			}
@@ -5088,7 +5030,7 @@ STDMETHODIMP_(CString) CMPCVideoDecFilter::GetInformation(MPCInfo index)
 				case HwType::D3D12CopyBack: infostr = L"D3D12 Copy-back: "; break;
 				case HwType::NVDEC:         infostr = L"NVDEC: ";           break;
 			}
-			if (auto outputFormat = GetOutputFormatDesc(m_FormatConverter.GetOutPixFormat())) {
+			if (auto outputFormat{ GetOutputFormatDesc(m_FormatConverter.GetOutPixFormat()) }) {
 				infostr.AppendFormat(L"%s (%d-bit %s)", outputFormat->vdesc.name, outputFormat->vdesc.cdepth, GetChromaSubsamplingStr(outputFormat->av_pix_fmt));
 			}
 			break;
@@ -5102,14 +5044,13 @@ STDMETHODIMP_(CString) CMPCVideoDecFilter::GetInformation(MPCInfo index)
 
 // IExFilterConfig
 
-STDMETHODIMP CMPCVideoDecFilter::Flt_GetInt(LPCSTR field, int* value)
-{
+[[nodiscard]] STDMETHODIMP CMPCVideoDecFilter::Flt_GetInt(const LPCSTR field, int* const value){
 	CheckPointer(value, E_POINTER);
 
-	if (!strcmp(field, "decode_mode")) {
+	if (!std::strcmp(field, "decode_mode")) {
 		CAutoLock cLock(&m_csInitDec);
 
-		if (m_nDecoderMode == MODE_SOFTWARE && !m_bUseFFmpeg) {
+		if ((m_nDecoderMode == MODE_SOFTWARE) && !m_bUseFFmpeg) {
 			*value = MODE_NONE;
 		} else {
 			*value = m_nDecoderMode;
@@ -5117,7 +5058,7 @@ STDMETHODIMP CMPCVideoDecFilter::Flt_GetInt(LPCSTR field, int* value)
 		return S_OK;
 	}
 
-	if (!strcmp(field, "decode_mode_mvc")) {
+	if (!std::strcmp(field, "decode_mode_mvc")) {
 		// 0 - no, 1 - software decode, 2 - h/w decode
 		*value = (m_pMSDKDecoder ? 1 + m_pMSDKDecoder->GetHwAcceleration() : 0);
 		return S_OK;
@@ -5126,55 +5067,53 @@ STDMETHODIMP CMPCVideoDecFilter::Flt_GetInt(LPCSTR field, int* value)
 	return E_INVALIDARG;
 }
 
-STDMETHODIMP CMPCVideoDecFilter::Flt_GetInt64(LPCSTR field, __int64 *value)
-{
+[[nodiscard]] STDMETHODIMP CMPCVideoDecFilter::Flt_GetInt64(const LPCSTR field, __int64 * const value){
 	CheckPointer(value, E_POINTER);
 
-	if (!strcmp(field, "version")) {
-		*value  = ((uint64_t)MPC_VERSION_MAJOR << 48)
-			| ((uint64_t)MPC_VERSION_MINOR << 32)
-			| ((uint64_t)MPC_VERSION_PATCH << 16)
-			| ((uint64_t)MPC_VERSION_REV);
+	if (!std::strcmp(field, "version")) {
+		*value  = (static_cast<std::uint64_t>(MPC_VERSION_MAJOR) << 48)
+			| (static_cast<std::uint64_t>(MPC_VERSION_MINOR) << 32)
+			| (static_cast<std::uint64_t>(MPC_VERSION_PATCH) << 16)
+			| (static_cast<std::uint64_t>(MPC_VERSION_REV));
 		return S_OK;
 	}
 
 	return E_INVALIDARG;
 }
 
-STDMETHODIMP CMPCVideoDecFilter::Flt_GetString(LPCSTR field, LPWSTR* value, unsigned* chars)
-{
+[[nodiscard]] STDMETHODIMP CMPCVideoDecFilter::Flt_GetString(const LPCSTR field, LPWSTR* const value, unsigned* const chars) {
 	// experimental !
 
-	if (!strcmp(field, "input_format")) {
-		CStringW ret = GetInformation(INFO_InputFormat);
+	if (!std::strcmp(field, "input_format")) {
+		const CStringW ret{ GetInformation(INFO_InputFormat) };
 
-		int len = ret.GetLength();
-		size_t sz = (len + 1) * sizeof(WCHAR);
-		LPWSTR buf = (LPWSTR)LocalAlloc(LPTR, sz);
+		const int len{ static_cast<int>(ret.GetLength()) };
+		const std::size_t sz{ static_cast<std::size_t>((len + 1) * sizeof(WCHAR)) };
+		const LPWSTR buf{ static_cast<LPWSTR>(::LocalAlloc(LPTR, sz)) };
 
 		if (!buf) {
 			return E_OUTOFMEMORY;
 		}
 
-		wcscpy_s(buf, len + 1, ret);
+		::wcscpy_s(buf, len + 1, ret);
 		*chars = len;
 		*value = buf;
 
 		return S_OK;
 	}
 
-	if (!strcmp(field, "output_format")) {
-		CStringW ret = GetInformation(INFO_OutputFormat);
+	if (!std::strcmp(field, "output_format")) {
+		const CStringW ret{ GetInformation(INFO_OutputFormat) };
 
-		int len = ret.GetLength();
-		size_t sz = (len + 1) * sizeof(WCHAR);
-		LPWSTR buf = (LPWSTR)LocalAlloc(LPTR, sz);
+		const int len{ static_cast<int>(ret.GetLength()) };
+		const std::size_t sz{ static_cast<std::size_t>((len + 1) * sizeof(WCHAR)) };
+		const LPWSTR buf{ static_cast<LPWSTR>(::LocalAlloc(LPTR, sz)) };
 
 		if (!buf) {
 			return E_OUTOFMEMORY;
 		}
 
-		wcscpy_s(buf, len + 1, ret);
+		::wcscpy_s(buf, len + 1, ret);
 		*chars = len;
 		*value = buf;
 
@@ -5184,9 +5123,8 @@ STDMETHODIMP CMPCVideoDecFilter::Flt_GetString(LPCSTR field, LPWSTR* value, unsi
 	return E_INVALIDARG;
 }
 
-STDMETHODIMP CMPCVideoDecFilter::Flt_SetBool(LPCSTR field, bool value)
-{
-	if (strcmp(field, "hw_decoding") == 0) {
+[[nodiscard]] STDMETHODIMP CMPCVideoDecFilter::Flt_SetBool(const LPCSTR field, const bool value) {
+	if (std::strcmp(field, "hw_decoding") == 0) {
 		CAutoLock cLock(&m_csInitDec);
 
 		m_bEnableHwDecoding = value;
@@ -5196,15 +5134,14 @@ STDMETHODIMP CMPCVideoDecFilter::Flt_SetBool(LPCSTR field, bool value)
 	return E_INVALIDARG;
 }
 
-STDMETHODIMP CMPCVideoDecFilter::Flt_SetInt(LPCSTR field, int value)
-{
-	if (strcmp(field, "mvc_mode") == 0) {
+[[nodiscard]] STDMETHODIMP CMPCVideoDecFilter::Flt_SetInt(const LPCSTR field, const int value) {
+	if (std::strcmp(field, "mvc_mode") == 0) {
 		CAutoLock cLock(&m_csInitDec);
 
-		int nMode = value >> 16;
-		bool bSwapLR = (value & 1);
+		const int nMode{ static_cast<int>(value >> 16) };
+		const bool bSwapLR{ static_cast<bool>((value & 1)) };
 
-		if (nMode < 0 || nMode > MVC_OUTPUT_TopBottom) {
+		if ((nMode < 0) || (nMode > MVC_OUTPUT_TopBottom)) {
 			return E_INVALIDARG;
 		}
 		m_iMvcOutputMode = nMode;
@@ -5222,17 +5159,16 @@ STDMETHODIMP CMPCVideoDecFilter::Flt_SetInt(LPCSTR field, int value)
 
 //
 
-HRESULT CMPCVideoDecFilter::CheckDXVA2Decoder(AVCodecContext *c)
-{
+[[nodiscard]] HRESULT CMPCVideoDecFilter::CheckDXVA2Decoder(AVCodecContext * const c){
 	CheckPointer(m_pAVCtx, E_POINTER);
 
-	HRESULT hr = S_OK;
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 	if (m_pDXVADecoder) {
-		if ((m_nSurfaceWidth != FFALIGN(c->coded_width, m_nAlign) || m_nSurfaceHeight != FFALIGN(c->coded_height, m_nAlign))
-				|| ((m_CodecId == AV_CODEC_ID_HEVC || m_CodecId == AV_CODEC_ID_VP9) && m_dxva_pix_fmt != m_pAVCtx->sw_pix_fmt)) {
+		if (((m_nSurfaceWidth != FFALIGN(c->coded_width, m_nAlign)) || (m_nSurfaceHeight != FFALIGN(c->coded_height, m_nAlign)))
+				|| (((m_CodecId == AV_CODEC_ID_HEVC) || (m_CodecId == AV_CODEC_ID_VP9)) && (m_dxva_pix_fmt != m_pAVCtx->sw_pix_fmt))) {
 
-			const bool bFormatChanged = (m_swPixFormat != NonJPixelFmt((m_pAVCtx->sw_pix_fmt != AV_PIX_FMT_NONE) ? m_pAVCtx->sw_pix_fmt : m_pAVCtx->pix_fmt));
+			const bool bFormatChanged{ static_cast<bool>((m_swPixFormat != NonJPixelFmt((m_pAVCtx->sw_pix_fmt != AV_PIX_FMT_NONE) ? m_pAVCtx->sw_pix_fmt : m_pAVCtx->pix_fmt))) };
 
 			m_nSurfaceWidth  = FFALIGN(c->coded_width, m_nAlign);
 			m_nSurfaceHeight = FFALIGN(c->coded_height, m_nAlign);
@@ -5257,9 +5193,8 @@ HRESULT CMPCVideoDecFilter::CheckDXVA2Decoder(AVCodecContext *c)
 	return hr;
 }
 
-int CMPCVideoDecFilter::av_get_buffer(struct AVCodecContext *c, AVFrame *pic, int flags)
-{
-	CMPCVideoDecFilter* pFilter = static_cast<CMPCVideoDecFilter*>(c->opaque);
+[[nodiscard]] int CMPCVideoDecFilter::av_get_buffer(struct AVCodecContext * const c, AVFrame * const pic, [[maybe_unused]] const int flags){
+	CMPCVideoDecFilter* const pFilter{ static_cast<CMPCVideoDecFilter*>(c->opaque) };
 	CheckPointer(pFilter->m_pDXVADecoder, -1);
 	if (!pFilter->CheckDXVACompatible(c->codec_id, c->sw_pix_fmt, c->profile)) {
 		pFilter->m_bDXVACompatible = false;
@@ -5273,15 +5208,15 @@ int CMPCVideoDecFilter::av_get_buffer(struct AVCodecContext *c, AVFrame *pic, in
 	return pFilter->m_pDXVADecoder->get_buffer_dxva(pic);
 }
 
-enum AVPixelFormat CMPCVideoDecFilter::av_get_format(struct AVCodecContext *c, const enum AVPixelFormat * pix_fmts)
+enum AVPixelFormat CMPCVideoDecFilter::av_get_format(struct AVCodecContext * const c, const enum AVPixelFormat * const pix_fmts)
 {
-	CMPCVideoDecFilter* pFilter = static_cast<CMPCVideoDecFilter*>(c->opaque);
+	CMPCVideoDecFilter* const pFilter{ static_cast<CMPCVideoDecFilter*>(c->opaque) };
 	const enum AVPixelFormat *p;
-	for (p = pix_fmts; *p != -1; p++) {
+	for (p = pix_fmts; *p != -1; ++p) {
 		const AVPixFmtDescriptor *desc = av_pix_fmt_desc_get(*p);
 
-		if (!desc || !(desc->flags & AV_PIX_FMT_FLAG_HWACCEL))
-			break;
+		if (!desc || (!(desc->flags & AV_PIX_FMT_FLAG_HWACCEL)))
+			{ break; }
 
 		if (*p == AV_PIX_FMT_DXVA2_VLD) {
 			if (FAILED(pFilter->CheckDXVA2Decoder(c))) {
@@ -5296,7 +5231,7 @@ enum AVPixelFormat CMPCVideoDecFilter::av_get_format(struct AVCodecContext *c, c
 	return *p;
 }
 
-AVPixelFormat CMPCVideoDecFilter::NonJPixelFmt(AVPixelFormat format) {
+[[nodiscard]] AVPixelFormat CMPCVideoDecFilter::NonJPixelFmt(const AVPixelFormat format) {
 	switch (format) {
 		case AV_PIX_FMT_YUVJ420P: return AV_PIX_FMT_YUV420P;
 		case AV_PIX_FMT_YUVJ422P: return AV_PIX_FMT_YUV422P;
@@ -5308,9 +5243,9 @@ AVPixelFormat CMPCVideoDecFilter::NonJPixelFmt(AVPixelFormat format) {
 
 // CVideoDecOutputPin
 
-CVideoDecOutputPin::CVideoDecOutputPin(LPCWSTR pObjectName, CBaseVideoFilter* pFilter, HRESULT* phr, LPCWSTR pName)
-	: CBaseVideoOutputPin(pObjectName, pFilter, phr, pName)
-	, m_pVideoDecFilter(static_cast<CMPCVideoDecFilter*>(pFilter))
+CVideoDecOutputPin::CVideoDecOutputPin(const LPCWSTR pObjectName, CBaseVideoFilter* const pFilter, HRESULT* const phr, const LPCWSTR pName)
+	: CBaseVideoOutputPin{pObjectName, pFilter, phr, pName}
+	, m_pVideoDecFilter{static_cast<CMPCVideoDecFilter*>(pFilter)}
 {
 }
 
@@ -5318,8 +5253,7 @@ CVideoDecOutputPin::~CVideoDecOutputPin()
 {
 }
 
-HRESULT CVideoDecOutputPin::InitAllocator(IMemAllocator **ppAlloc)
-{
+[[nodiscard]] HRESULT CVideoDecOutputPin::InitAllocator(IMemAllocator ** const ppAlloc){
 	if (m_pVideoDecFilter && (m_pVideoDecFilter->UseDXVA2() || m_pVideoDecFilter->UseD3D11())) {
 		return m_pVideoDecFilter->InitAllocator(ppAlloc);
 	}
@@ -5328,12 +5262,11 @@ HRESULT CVideoDecOutputPin::InitAllocator(IMemAllocator **ppAlloc)
 }
 
 namespace MPCVideoDec {
-	void GetSupportedFormatList(FORMATS& fmts)
-	{
+	void GetSupportedFormatList(FORMATS& fmts) {
 		fmts.clear();
 
-		for (size_t i = 0; i < std::size(sudPinTypesIn); i++) {
-			FORMAT fmt = { sudPinTypesIn[i].clsMajorType, ffCodecs[i].clsMinorType, ffCodecs[i].FFMPEGCode};
+		for (std::size_t i{ 0U }; i < std::size(sudPinTypesIn); ++i) {
+			FORMAT fmt { sudPinTypesIn[i].clsMajorType, ffCodecs[i].clsMinorType, ffCodecs[i].FFMPEGCode};
 			fmts.push_back(fmt);
 		}
 	}

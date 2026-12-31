@@ -26,22 +26,22 @@ public IUnknown {
 	STDMETHOD(Apply()) PURE;
 
 #ifdef REGISTER_FILTER
-	STDMETHOD(SetAudioLanguageOrder(WCHAR *nValue)) PURE;
+	STDMETHOD(SetAudioLanguageOrder(WCHAR * const nValue)) PURE;
 	STDMETHOD_(WCHAR *, GetAudioLanguageOrder()) PURE;
 
-	STDMETHOD(SetSubtitlesLanguageOrder(WCHAR *nValue)) PURE;
+	STDMETHOD(SetSubtitlesLanguageOrder(WCHAR * const nValue)) PURE;
 	STDMETHOD_(WCHAR *, GetSubtitlesLanguageOrder()) PURE;
 #endif
 
-	STDMETHOD(SetForcedSub(BOOL nValue)) PURE;
+	STDMETHOD(SetForcedSub(const BOOL nValue)) PURE;
 	STDMETHOD_(BOOL, GetForcedSub()) PURE;
 
-	STDMETHOD(SetTrueHD(int nValue)) PURE;
+	STDMETHOD(SetTrueHD(const int nValue)) PURE;
 	STDMETHOD_(int, GetTrueHD()) PURE;
 
-	STDMETHOD(SetSubEmptyPin(BOOL nValue)) PURE;
+	STDMETHOD(SetSubEmptyPin(const BOOL nValue)) PURE;
 	STDMETHOD_(BOOL, GetSubEmptyPin()) PURE;
 
-	STDMETHOD(SetSupportMVCExtension(BOOL nValue)) PURE;
+	STDMETHOD(SetSupportMVCExtension(const BOOL nValue)) PURE;
 	STDMETHOD_(BOOL, GetSupportMVCExtension()) PURE;
 };

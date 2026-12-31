@@ -41,20 +41,20 @@ enum Update_Status
 
 class UpdateChecker
 {
-	static inline bool bUpdating = false;
+	static inline bool bUpdating{ false };
 	static inline CCritSec csUpdating;
 
-	static inline Version m_UpdateVersion = {};
+	static inline Version m_UpdateVersion{};
 	static inline CString m_UpdateURL;
 
 public:
-	UpdateChecker() = default;
+	explicit UpdateChecker() = default;
 	~UpdateChecker() = default;
 
-	static bool IsTimeToAutoUpdate(int delay, time_t lastcheck);
-	static void CheckForUpdate(bool autocheck = false);
+	[[nodiscard]] static bool IsTimeToAutoUpdate(const int delay, const time_t lastcheck);
+	static void CheckForUpdate(const bool autocheck = false);
 
 private:
-	static Update_Status CheckNewVersion();
-	static UINT RunCheckForUpdateThread(LPVOID pParam);
+	[[nodiscard]] static Update_Status CheckNewVersion();
+	[[nodiscard]] static UINT RunCheckForUpdateThread(const LPVOID pParam);
 };

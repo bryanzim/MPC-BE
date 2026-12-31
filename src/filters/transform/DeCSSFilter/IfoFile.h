@@ -29,7 +29,7 @@
 class CIfoFile
 {
 	CStringW m_ifoFilename;
-	bool m_bAOB = false;
+	bool m_bAOB{ false };
 
 	struct chapter_t {
 		REFERENCE_TIME rtime;
@@ -41,27 +41,27 @@ class CIfoFile
 	std::map<DWORD, CStringW> m_pStream_Lang;
 	std::vector<chapter_t> m_pChapters;
 
-	REFERENCE_TIME	m_rtDuration = 0;
-	fraction_t		m_Aspect = {};
+	REFERENCE_TIME m_rtDuration{ 0 };
+	fraction_t m_Aspect{};
 
 public:
-	CIfoFile();
+	explicit CIfoFile();
 
-	bool OpenIFO(LPCWSTR fn, ULONG nProgNum = 0); // vts ifo
-	bool OpenVOB(CVobFile* vobfile); // vts ifo
+	[[nodiscard]] bool OpenIFO(const LPCWSTR fn, const ULONG nProgNum = 0U); // vts ifo
+	[[nodiscard]] bool OpenVOB(CVobFile* const vobfile); // vts ifo
 
-	BSTR			GetTrackName(UINT aTrackIdx) const;
-	UINT			GetChaptersCount() const { return (UINT)m_pChapters.size(); }
-	REFERENCE_TIME	GetChapterTime(UINT ChapterNumber) const;
-	__int64			GetChapterPos(UINT ChapterNumber) const;
-	REFERENCE_TIME	GetDuration() const { return m_rtDuration; }
-	fraction_t		GetAspectRatio() const { return m_Aspect; }
+	[[nodiscard]] BSTR GetTrackName(const UINT aTrackIdx) const;
+	[[nodiscard]] UINT GetChaptersCount() const   { return static_cast<UINT>(m_pChapters.size()); }
+	[[nodiscard]] REFERENCE_TIME GetChapterTime(const UINT ChapterNumber) const;
+	[[nodiscard]] __int64 GetChapterPos(const UINT ChapterNumber) const;
+	[[nodiscard]] constexpr REFERENCE_TIME GetDuration() const noexcept { return m_rtDuration; }
+	[[nodiscard]] constexpr fraction_t GetAspectRatio() const noexcept { return m_Aspect; }
 
-	static bool GetTitleInfo(LPCWSTR fn, ULONG nTitleNum, ULONG& VTSN /* out */, ULONG& TTN /* out */); // video_ts.ifo
+	[[nodiscard]] static bool GetTitleInfo(const LPCWSTR fn, const ULONG nTitleNum, ULONG& VTSN /* out */, ULONG& TTN /* out */); // video_ts.ifo
 
 private:
 	CFile		m_ifoFile;
-	BYTE		ReadByte();
-	WORD		ReadWord();
-	DWORD		ReadDword();
+	[[nodiscard]] BYTE ReadByte();
+	[[nodiscard]] WORD ReadWord();
+	[[nodiscard]] DWORD ReadDword();
 };

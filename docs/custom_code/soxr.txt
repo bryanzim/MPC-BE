@@ -1,1 +1,3 @@
-* src/fft4g.c
+MPC-BE compiles src/ExtLib/compat/soxr/fft4g32.c instead of src/ExtLib/soxr/src/fft4g32.c.
+
+The wrapper keeps the 32-bit RDFT from emitting a global atanf symbol. MSVC Win32 still emits that symbol from the upstream file, and mpc_mingw_runtime.lib also defines it.

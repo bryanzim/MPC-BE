@@ -24,23 +24,23 @@
 class CMediaTypeEx : public CMediaType
 {
 public:
-	CMediaTypeEx();
-	CMediaTypeEx(const CMediaType& mt) {
+	explicit CMediaTypeEx();
+	explicit CMediaTypeEx(const CMediaType& mt) {
 		CMediaType::operator = (mt);
 	}
-	CString ToString(IPin* pPin = nullptr);
+	[[nodiscard]] CString ToString(IPin* const pPin = nullptr);
 	void Dump(std::list<CString>& sl);
-	bool ValidateSubtitle();
+	[[nodiscard]] bool ValidateSubtitle() const;
 
-	static CString GetVideoCodecName(const GUID& subtype, DWORD biCompression);
-	static CString GetAudioCodecName(const GUID& subtype, WORD wFormatTag);
+	[[nodiscard]] static CString GetVideoCodecName(const GUID& subtype, const DWORD biCompression);
+	[[nodiscard]] static CString GetAudioCodecName(const GUID& subtype, const WORD wFormatTag);
 
 private:
-	CString GetSubtitleCodecName(const GUID& subtype);
+	[[nodiscard]] CString GetSubtitleCodecName(const GUID& subtype) const;
 };
 
 // get the name of a known media subtype, otherwise convert the GUID to a string
-CStringW GetGUIDString(const GUID& guid);
+[[nodiscard]] CStringW GetGUIDString(const GUID& guid);
 
 // get the name of a known media subtype along with its GUID string
-CStringW GetGUIDNameAndString(const GUID& guid);
+[[nodiscard]] CStringW GetGUIDNameAndString(const GUID& guid);

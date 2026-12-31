@@ -26,25 +26,24 @@
 #pragma comment(lib, "WinInet.Lib")
 #pragma comment(lib, "Shlwapi.lib")
 
-CUrlParser::CUrlParser(LPCWSTR lpszUrl)
+CUrlParser::CUrlParser(const LPCWSTR lpszUrl)
 {
 	Parse(lpszUrl);
 }
 
-BOOL CUrlParser::Parse(LPCWSTR lpszUrl)
-{
+[[nodiscard]] BOOL CUrlParser::Parse(const LPCWSTR lpszUrl) {
 	Clear();
 	CheckPointer(lpszUrl, FALSE);
 
-	URL_COMPONENTSW components = { sizeof(components) };
-	components.dwSchemeLength = (DWORD)-1;
-	components.dwHostNameLength = (DWORD)-1;
-	components.dwUserNameLength = (DWORD)-1;
-	components.dwPasswordLength = (DWORD)-1;
-	components.dwUrlPathLength = (DWORD)-1;
-	components.dwExtraInfoLength = (DWORD)-1;
+	URL_COMPONENTSW components { sizeof(components) };
+	components.dwSchemeLength = static_cast<DWORD>(-1);
+	components.dwHostNameLength = static_cast<DWORD>(-1);
+	components.dwUserNameLength = static_cast<DWORD>(-1);
+	components.dwPasswordLength = static_cast<DWORD>(-1);
+	components.dwUrlPathLength = static_cast<DWORD>(-1);
+	components.dwExtraInfoLength = static_cast<DWORD>(-1);
 
-	const auto ret = InternetCrackUrlW(lpszUrl, wcslen(lpszUrl), 0, &components);
+	const auto ret{ InternetCrackUrlW(lpszUrl, std::wcslen(lpszUrl), 0, &components) };
 	if (ret && components.dwHostNameLength) {
 		m_szUrl = lpszUrl;
 
@@ -70,8 +69,7 @@ BOOL CUrlParser::Parse(LPCWSTR lpszUrl)
 	return IsValid();
 }
 
-void CUrlParser::Clear()
-{
+void CUrlParser::Clear() {
 	m_szUrl.Empty();
 
 	m_szSchemeName.Empty();
@@ -85,17 +83,17 @@ void CUrlParser::Clear()
 	m_nScheme = INTERNET_SCHEME_UNKNOWN;
 }
 
-CStringW CUrlParser::CombineUrl(CStringW strBase, const CStringW& strRelative)
-{
-	if (strBase.GetAt(strBase.GetLength() - 1) != L'/') {
-		strBase += L'/';
+[[nodiscard]] CStringW CUrlParser::CombineUrl(const CStringW strBase, const CStringW& strRelative) {
+	CStringW strBaseValue{ strBase };
+	if (strBaseValue.GetAt(strBaseValue.GetLength() - 1) != L'/') {
+		strBaseValue += L'/';
 	}
-	auto dwLength = static_cast<DWORD>(strBase.GetLength() + strRelative.GetLength() + 1);
+	auto dwLength{ static_cast<DWORD>(strBaseValue.GetLength() + strRelative.GetLength() + 1) };
 	CStringW combined;
-	auto hr = UrlCombineW(strBase.GetString(),
+	[[maybe_unused]] auto hr { ::UrlCombineW(strBaseValue.GetString(),
 						  strRelative.GetString(),
 						  combined.GetBuffer(dwLength),
-						  &dwLength, 0);
+						  &dwLength, 0)};
 	combined.ReleaseBuffer(-1);
 	return combined;
 }

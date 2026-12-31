@@ -36,7 +36,7 @@ protected:
 	filetype_t m_filetype;
 
 public:
-	CMediaFormatCategory();
+	explicit CMediaFormatCategory();
 	CMediaFormatCategory(
 		const CString& label, const CString& description, std::list<CString>& exts, const filetype_t& filetype = TVideo,
 		const CString& specreqnote = L"");
@@ -54,41 +54,34 @@ public:
 	void SetExts(std::list<CString>& exts);
 	void SetExts(const CString& exts);
 
-	bool FindExt(CString ext) const {
-		return std::find(m_exts.cbegin(), m_exts.cend(), ext.TrimLeft('.').MakeLower()) != m_exts.cend();
+	[[nodiscard]] bool FindExt(const CString ext) const   {
+	CString extValue{ ext };
+		return std::find(m_exts.cbegin(), m_exts.cend(), extValue.TrimLeft('.').MakeLower()) != m_exts.cend();
 	}
 
-	CString GetLabel() const {
-		return m_label;
-	}
+	[[nodiscard]] CString GetLabel() const noexcept { return m_label; }
 
-	CString GetDescription() const {
-		return m_description;
-	}
-	CString GetFilter() const;
-	CString GetExts() const;
-	CString GetExtsWithPeriod() const;
-	CString GetBackupExts() const;
-	CString GetSpecReqNote() const {
-		return m_specreqnote;
-	}
-	filetype_t GetFileType() const {
-		return m_filetype;
-	}
+	[[nodiscard]] CString GetDescription() const noexcept { return m_description; }
+	[[nodiscard]] CString GetFilter() const;
+	[[nodiscard]] CString GetExts() const;
+	[[nodiscard]] CString GetExtsWithPeriod() const;
+	[[nodiscard]] CString GetBackupExts() const;
+	[[nodiscard]] CString GetSpecReqNote() const noexcept { return m_specreqnote; }
+	[[nodiscard]] constexpr filetype_t GetFileType() const noexcept { return m_filetype; }
 };
 
 class CMediaFormats : public std::vector<CMediaFormatCategory>
 {
 public:
-	CMediaFormats() = default;
+	explicit CMediaFormats() = default;
 	virtual ~CMediaFormats() = default;
 
 	void UpdateData(const bool bSave);
 
-	bool FindExt(const CString& ext);
-	bool FindAudioExt(const CString& ext);
-	CMediaFormatCategory* FindMediaByExt(CString ext);
+	[[nodiscard]] bool FindExt(const CString& ext) const;
+	[[nodiscard]] bool FindAudioExt(const CString& ext) const;
+	[[nodiscard]] const CMediaFormatCategory* FindMediaByExt(const CString ext) const;
 
-	void GetFilter(CString& filter, std::vector<CString>& mask);
-	void GetAudioFilter(CString& filter, std::vector<CString>& mask);
+	void GetFilter(CString& filter, std::vector<CString>& mask) const;
+	void GetAudioFilter(CString& filter, std::vector<CString>& mask) const;
 };

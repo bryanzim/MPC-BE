@@ -19,17 +19,22 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cstdint>
+
 #include "AMRFile.h"
 
-static const uint8_t AMR_packed_size[16] = { 13, 14, 16, 18, 20, 21, 27, 32, 6, 1, 1, 1, 1, 1, 1, 1 };
-static const uint8_t AMRWB_packed_size[16] = { 18, 24, 33, 37, 41, 47, 51, 59, 61, 6, 6, 0, 0, 0, 1, 1 };
+static const std::array<std::uint8_t, 16U> AMR_packed_size{ 13, 14, 16, 18, 20, 21, 27, 32, 6, 1, 1, 1, 1, 1, 1, 1 };
+static const std::array<std::uint8_t, 16U> AMRWB_packed_size{ 18, 24, 33, 37, 41, 47, 51, 59, 61, 6, 6, 0, 0, 0, 1, 1 };
 
 //
 // CAMRFile
 //
 
 CAMRFile::CAMRFile()
-	: CAudioFile()
+	: CAudioFile{}
 {
 }
 
@@ -37,17 +42,16 @@ CAMRFile::~CAMRFile()
 {
 }
 
-HRESULT CAMRFile::Open(CBaseSplitterFile* pFile, const int headerpos)
-{
+[[nodiscard]] HRESULT CAMRFile::Open(CBaseSplitterFile* const pFile, const int headerpos) {
 	m_pFile = pFile;
 	m_pFile->Seek(headerpos);
 
-	BYTE data[9];
-	if (m_pFile->ByteRead(data, 9) != S_OK) {
+	std::array<BYTE, 9U> data{};
+	if (m_pFile->ByteRead(data.data(), 9) != S_OK) {
 		return E_FAIL;
 	}
 
-	if (memcmp(data, AMR_header, 6) == 0) {
+	if (std::memcmp(data.data(), AMR_header.data(), AMR_header.size()) == 0) {
 		m_pFile->Seek(6);
 
 		m_isAMRWB = false;
@@ -55,7 +59,7 @@ HRESULT CAMRFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 		m_samplerate = 8000;
 		m_framelen   = 160;
 	}
-	else if (memcmp(data, AMRWB_header, 9) == 0) {
+	else if (std::memcmp(data.data(), AMRWB_header.data(), AMRWB_header.size()) == 0) {
 		m_isAMRWB = true;
 		m_subtype = MEDIASUBTYPE_SAWB;
 		m_samplerate = 16000;
@@ -70,18 +74,18 @@ HRESULT CAMRFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 
 	m_seek_table.clear();
 	m_seek_table.reserve(512);
-	BYTE toc = 0;
+	BYTE toc{ 0U };
 	while (m_pFile->ByteRead(&toc, 1) == S_OK) {
 		frame_t frame;
 		frame.pos = m_pFile->GetPos() - 1;
 
-		unsigned mode = (toc >> 3) & 0x0F;
+		const unsigned mode{ static_cast<unsigned>((toc >> 3) & 0x0F) };
 		frame.size = m_isAMRWB ? AMRWB_packed_size[mode] : AMR_packed_size[mode];
 
 		if (frame.size == 1) {
 			continue;
 		}
-		if (!frame.size || m_pFile->GetRemaining() < (__int64)frame.size - 1) {
+		if (!frame.size || (m_pFile->GetRemaining() < static_cast<__int64>(frame.size) - 1)) {
 			break;
 		}
 
@@ -93,7 +97,7 @@ HRESULT CAMRFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 	}
 
 	m_startpos = m_seek_table[0].pos;
-	frame_t lastframe = m_seek_table[m_seek_table.size() - 1];
+	const frame_t lastframe{ m_seek_table[m_seek_table.size() - 1] };
 	m_endpos = lastframe.pos + lastframe.size;
 
 	m_pFile->Seek(m_startpos);
@@ -103,15 +107,15 @@ HRESULT CAMRFile::Open(CBaseSplitterFile* pFile, const int headerpos)
 	return S_OK;
 }
 
-REFERENCE_TIME CAMRFile::Seek(REFERENCE_TIME rt)
-{
-	if (rt <= 0) {
+[[nodiscard]] REFERENCE_TIME CAMRFile::Seek(const REFERENCE_TIME rt) {
+	REFERENCE_TIME seekTime{ rt };
+	if (seekTime <= 0) {
 		m_currentframe = 0;
 		m_pFile->Seek(m_seek_table[0].pos);
 		return 0;
 	}
 
-	__int64 samples = rt * m_samplerate / 10000000;
+	const __int64 samples{ static_cast<__int64>(seekTime * m_samplerate / 10000000) };
 	m_currentframe = samples / m_framelen;
 
 	if (m_currentframe >= m_seek_table.size()) {
@@ -120,25 +124,24 @@ REFERENCE_TIME CAMRFile::Seek(REFERENCE_TIME rt)
 	}
 
 	m_pFile->Seek(m_seek_table[m_currentframe].pos);
-	rt = 10000000i64 * m_currentframe * m_framelen / m_samplerate;
+	seekTime = 10000000i64 * m_currentframe * m_framelen / m_samplerate;
 
-	return rt;
+	return seekTime;
 }
 
-int CAMRFile::GetAudioFrame(CPacket* packet, REFERENCE_TIME rtStart)
-{
+[[nodiscard]] int CAMRFile::GetAudioFrame(CPacket* const packet, const REFERENCE_TIME rtStart) {
 	if (m_currentframe >= m_seek_table.size()) {
 		return 0;
 	}
 
 	m_pFile->Seek(m_seek_table[m_currentframe].pos);
-	int size = m_seek_table[m_currentframe].size;
+	const int size{ static_cast<int>(m_seek_table[m_currentframe].size) };
 
 	packet->rtStart = 10000000i64 * m_currentframe * m_framelen / m_samplerate;
-	m_currentframe++;
+	++m_currentframe;
 	packet->rtStop = 10000000i64 * m_currentframe * m_framelen / m_samplerate;
 
-	if (!packet->SetCount(size) || m_pFile->ByteRead(packet->data(), size) != S_OK) {
+	if ((!packet->SetCount(size)) || (m_pFile->ByteRead(packet->data(), size) != S_OK)) {
 		return 0;
 	}
 

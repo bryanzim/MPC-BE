@@ -21,23 +21,26 @@
 
 #pragma once
 
+#include <cstring>
+
+
 #include <Aviriff.h> // conflicts with vfw.h...
 #include "../BaseSplitter/BaseSplitter.h"
 
 class CAviFile : public CBaseSplitterFileEx
 {
-	HRESULT Init();
-	HRESULT Parse(DWORD parentid, __int64 end);
-	HRESULT BuildAMVIndex();
+	[[nodiscard]] HRESULT Init();
+	[[nodiscard]] HRESULT Parse(const DWORD parentid, const __int64 end);
+	[[nodiscard]] HRESULT BuildAMVIndex();
 
 public:
-	CAviFile(IAsyncReader* pAsyncReader, HRESULT& hr);
+	CAviFile(IAsyncReader* const pAsyncReader, HRESULT& hr);
 
 	//using CBaseSplitterFile::Read;
 	template<typename T>
-	HRESULT ReadAvi(T& var, int offset = 0) {
-		memset(&var, 0, sizeof(var));
-		HRESULT hr = ByteRead((BYTE*)&var + offset, sizeof(var) - offset);
+	[[nodiscard]] HRESULT ReadAvi(T& var, const int offset = 0) {
+		std::memset(&var, 0, sizeof(var));
+		const HRESULT hr{ static_cast<HRESULT>(ByteRead(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&var))) + offset, sizeof(var) - offset)) };
 		return hr;
 	}
 
@@ -69,12 +72,12 @@ public:
 		};
 		std::vector<chunk> cs;
 		UINT64 totalsize;
-		REFERENCE_TIME GetRefTime(DWORD frame, UINT64 size);
-		int GetTime(DWORD frame, UINT64 size);
-		DWORD GetFrame(REFERENCE_TIME rt);
-		DWORD GetKeyFrame(REFERENCE_TIME rt);
-		DWORD GetChunkSize(DWORD size);
-		bool IsRawSubtitleStream();
+		[[nodiscard]] REFERENCE_TIME GetRefTime(const DWORD frame, const UINT64 size) const;
+		[[nodiscard]] int GetTime(const DWORD frame, const UINT64 size) const;
+		[[nodiscard]] DWORD GetFrame(const REFERENCE_TIME rt) const;
+		[[nodiscard]] DWORD GetKeyFrame(const REFERENCE_TIME rt) const;
+		[[nodiscard]] DWORD GetChunkSize(const DWORD size) const;
+		[[nodiscard]] bool IsRawSubtitleStream() const;
 
 		// tmp
 		struct chunk2 {
@@ -90,11 +93,11 @@ public:
 	std::list<UINT64> m_movis;
 	bool m_isamv;
 
-	REFERENCE_TIME GetTotalTime();
-	HRESULT BuildIndex();
-	void EmptyIndex(LONG TrackNum = -1);
-	bool IsInterleaved(bool fKeepInfo = false);
+	[[nodiscard]] REFERENCE_TIME GetTotalTime() const;
+	[[nodiscard]] HRESULT BuildIndex();
+	void EmptyIndex(const LONG TrackNum = -1);
+	[[nodiscard]] bool IsInterleaved(const bool fKeepInfo = false);
 };
 
 #define TRACKNUM(fcc)	(10*((fcc&0xff)-0x30) + (((fcc>>8)&0xff)-0x30))
-#define TRACKTYPE(fcc)	((WORD)((((DWORD)fcc>>24)&0xff)|((fcc>>8)&0xff00)))
+#define TRACKTYPE(fcc)	(static_cast<WORD>((((static_cast<DWORD>(fcc)>>24)&0xff)|((fcc>>8)&0xff00))))

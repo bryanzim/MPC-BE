@@ -25,40 +25,40 @@
 class CGolombBuffer
 {
 public:
-	CGolombBuffer(const BYTE* pBuffer, const int nSize, const bool bRemoveMpegEscapes = false);
+	CGolombBuffer(const BYTE* const pBuffer, const int nSize, const bool bRemoveMpegEscapes = false);
 	~CGolombBuffer() = default;
 
-	UINT64       BitRead(const int nBits);
-	UINT64       BitPeak(const int nBits); // the data will be returned, and the buffer not advanced
-	UINT64       UExpGolombRead();
+	[[nodiscard]] UINT64 BitRead(const int nBits);
+	[[nodiscard]] UINT64 BitPeak(const int nBits); // the data will be returned, and the buffer not advanced
+	[[nodiscard]] UINT64 UExpGolombRead();
 	unsigned int UintGolombRead();
-	INT64        SExpGolombRead();
-	void         BitByteAlign();
+	[[nodiscard]] INT64 SExpGolombRead();
+	void BitByteAlign();
 
-	inline BYTE  ReadByte()    { return (BYTE)BitRead(8); }
-	inline SHORT ReadShort()   { return (SHORT)BitRead(16); }
-	inline DWORD ReadDword()   { return (DWORD)BitRead(32); }
-	inline SHORT ReadShortLE() { return _byteswap_ushort((SHORT)BitRead(16)); }
-	inline DWORD ReadDwordLE() { return _byteswap_ulong((DWORD)BitRead(32)); }
+	[[nodiscard]] inline BYTE ReadByte() { return static_cast<BYTE>(BitRead(8)); }
+	[[nodiscard]] inline SHORT ReadShort() { return static_cast<SHORT>(BitRead(16)); }
+	[[nodiscard]] inline DWORD ReadDword() { return static_cast<DWORD>(BitRead(32)); }
+	[[nodiscard]] inline SHORT ReadShortLE() { return _byteswap_ushort(static_cast<SHORT>(BitRead(16))); }
+	[[nodiscard]] inline DWORD ReadDwordLE() { return _byteswap_ulong(static_cast<DWORD>(BitRead(32))); }
 
-	void         ReadBuffer(BYTE* pDest, int nSize);
+	void ReadBuffer(BYTE* const pDest, const int nSize);
 
-	void         Reset();
-	void         Reset(const BYTE* pNewBuffer, int nNewSize);
+	void Reset();
+	void Reset(const BYTE* const pNewBuffer, const int nNewSize);
 
-	void         SetSize(const int nValue) { m_nSize = nValue; }
-	int          GetSize() const { return m_nSize; }
-	int          RemainingSize() const { return m_nSize - m_nPos; }
-	int          BitsLeft() const { return 8 * RemainingSize() + m_bitlen; }
-	bool         IsEOF() const { return !m_bitlen && m_nPos >= m_nSize; }
-	int          GetPos() const;
-	int          GetBitsPos() const;
-	const BYTE*  GetBufferPos() const { return m_pBuffer + m_nPos; }
+	void SetSize(const int nValue) noexcept { m_nSize = nValue; }
+	[[nodiscard]] constexpr int GetSize() const noexcept { return m_nSize; }
+	[[nodiscard]] constexpr int RemainingSize() const noexcept { return m_nSize - m_nPos; }
+	[[nodiscard]] constexpr int BitsLeft() const noexcept { return 8 * RemainingSize() + m_bitlen; }
+	[[nodiscard]] constexpr bool IsEOF() const noexcept { return !m_bitlen && (m_nPos >= m_nSize); }
+	[[nodiscard]] constexpr int GetPos() const noexcept { return m_nPos - (m_bitlen >> 3); }
+	[[nodiscard]] constexpr int GetBitsPos() const noexcept { return m_nPos * 8 - m_bitlen; }
+	[[nodiscard]] const constexpr BYTE* GetBufferPos() const   noexcept { return m_pBuffer + m_nPos; }
 
-	void         SkipBytes(const int nCount);
-	void         Seek(const int nPos);
+	void SkipBytes(const int nCount);
+	void Seek(const int nPos);
 
-	bool         NextMpegStartCode(BYTE& code);
+	[[nodiscard]] bool NextMpegStartCode(BYTE& code);
 
 private :
 	const BYTE*  m_pBuffer;

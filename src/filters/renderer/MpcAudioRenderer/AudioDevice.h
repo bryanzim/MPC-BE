@@ -28,8 +28,8 @@ namespace AudioDevices
 		CString deviceName;
 		CString deviceId;
 	};
-	typedef std::vector<device_t> deviceList_t;
+	using deviceList_t = std::vector<device_t>;
 
-	HRESULT GetActiveAudioDevices(IMMDeviceEnumerator *pMMDeviceEnumerator, deviceList_t* deviceList, UINT* devicesCount, BOOL bIncludeDefault);
-	HRESULT GetDefaultAudioDevice(IMMDeviceEnumerator *pMMDeviceEnumerator, device_t& device);
+	[[nodiscard]] HRESULT GetActiveAudioDevices(IMMDeviceEnumerator * const pMMDeviceEnumerator, deviceList_t* const deviceList, UINT* const devicesCount, const BOOL bIncludeDefault);
+	[[nodiscard]] HRESULT GetDefaultAudioDevice(IMMDeviceEnumerator * const pMMDeviceEnumerator, device_t& device);
 }

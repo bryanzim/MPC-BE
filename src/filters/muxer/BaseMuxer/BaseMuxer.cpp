@@ -26,9 +26,9 @@
 // CBaseMuxerFilter
 //
 
-CBaseMuxerFilter::CBaseMuxerFilter(LPUNKNOWN pUnk, HRESULT* phr, const CLSID& clsid)
-	: CBaseFilter(L"CBaseMuxerFilter", pUnk, this, clsid)
-	, m_rtCurrent(0)
+CBaseMuxerFilter::CBaseMuxerFilter(const LPUNKNOWN pUnk, HRESULT* const phr, const CLSID& clsid)
+	: CBaseFilter{L"CBaseMuxerFilter", pUnk, this, clsid}
+	, m_rtCurrent{0}
 {
 	if (phr) {
 		*phr = S_OK;
@@ -41,8 +41,7 @@ CBaseMuxerFilter::~CBaseMuxerFilter()
 {
 }
 
-STDMETHODIMP CBaseMuxerFilter::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CBaseMuxerFilter::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	CheckPointer(ppv, E_POINTER);
 
 	*ppv = nullptr;
@@ -59,8 +58,7 @@ STDMETHODIMP CBaseMuxerFilter::NonDelegatingQueryInterface(REFIID riid, void** p
 
 //
 
-void CBaseMuxerFilter::AddInput()
-{
+void CBaseMuxerFilter::AddInput() {
 	for (const auto& pPin : m_pInputs) {
 		if (!pPin->IsConnected()) {
 			return;
@@ -71,21 +69,21 @@ void CBaseMuxerFilter::AddInput()
 
 	name.Format(L"Input %zu", m_pInputs.size() + 1);
 
-	CBaseMuxerInputPin* pInputPin = nullptr;
+	CBaseMuxerInputPin* pInputPin{ nullptr };
 	if (FAILED(CreateInput(name, &pInputPin)) || !pInputPin) {
 		ASSERT(0);
 		return;
 	}
-	std::unique_ptr<CBaseMuxerInputPin> pAutoPtrInputPin(pInputPin);
+	std::unique_ptr<CBaseMuxerInputPin> pAutoPtrInputPin{pInputPin};
 
 	name.Format(L"~Output %zu", m_pRawOutputs.size() + 1);
 
-	CBaseMuxerRawOutputPin* pRawOutputPin = nullptr;
+	CBaseMuxerRawOutputPin* pRawOutputPin{ nullptr };
 	if (FAILED(CreateRawOutput(name, &pRawOutputPin)) || !pRawOutputPin) {
 		ASSERT(0);
 		return;
 	}
-	std::unique_ptr<CBaseMuxerRawOutputPin> pAutoPtrRawOutputPin(pRawOutputPin);
+	std::unique_ptr<CBaseMuxerRawOutputPin> pAutoPtrRawOutputPin{pRawOutputPin};
 
 	pInputPin->SetRelatedPin(pRawOutputPin);
 	pRawOutputPin->SetRelatedPin(pInputPin);
@@ -94,18 +92,16 @@ void CBaseMuxerFilter::AddInput()
 	m_pRawOutputs.emplace_back(std::move(pAutoPtrRawOutputPin));
 }
 
-HRESULT CBaseMuxerFilter::CreateInput(CStringW name, CBaseMuxerInputPin** ppPin)
-{
+[[nodiscard]] HRESULT CBaseMuxerFilter::CreateInput(const CStringW name, CBaseMuxerInputPin** const ppPin){
 	CheckPointer(ppPin, E_POINTER);
-	HRESULT hr = S_OK;
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 	*ppPin = DNew CBaseMuxerInputPin(name, this, this, &hr);
 	return hr;
 }
 
-HRESULT CBaseMuxerFilter::CreateRawOutput(CStringW name, CBaseMuxerRawOutputPin** ppPin)
-{
+[[nodiscard]] HRESULT CBaseMuxerFilter::CreateRawOutput(const CStringW name, CBaseMuxerRawOutputPin** const ppPin){
 	CheckPointer(ppPin, E_POINTER);
-	HRESULT hr = S_OK;
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 	*ppPin = DNew CBaseMuxerRawOutputPin(name, this, this, &hr);
 	return hr;
 }
@@ -114,12 +110,11 @@ HRESULT CBaseMuxerFilter::CreateRawOutput(CStringW name, CBaseMuxerRawOutputPin*
 
 #pragma warning(push)
 #pragma warning(disable: 4702)
-DWORD CBaseMuxerFilter::ThreadProc()
-{
-	SetThreadPriority(m_hThread, THREAD_PRIORITY_ABOVE_NORMAL);
+[[nodiscard]] DWORD CBaseMuxerFilter::ThreadProc() {
+	::SetThreadPriority(m_hThread, THREAD_PRIORITY_ABOVE_NORMAL);
 
 	for (;;) {
-		DWORD cmd = GetRequest();
+		const DWORD cmd{ static_cast<DWORD>(GetRequest()) };
 
 		switch (cmd) {
 			default:
@@ -150,13 +145,13 @@ DWORD CBaseMuxerFilter::ThreadProc()
 
 					while (!CheckRequest(nullptr) && m_pActivePins.size()) {
 						if (m_State == State_Paused) {
-							Sleep(10);
+							::Sleep(10);
 							continue;
 						}
 
-						std::unique_ptr<MuxerPacket> pPacket(GetPacket());
+						const std::unique_ptr<MuxerPacket> pPacket{GetPacket()};
 						if (!pPacket) {
-							Sleep(1);
+							::Sleep(1);
 							continue;
 						}
 
@@ -165,7 +160,7 @@ DWORD CBaseMuxerFilter::ThreadProc()
 						}
 
 						if (pPacket->IsEOS()) {
-							auto it = std::find(m_pActivePins.begin(), m_pActivePins.end(), pPacket->pPin);
+							const auto it{ std::find(m_pActivePins.begin(), m_pActivePins.end(), pPacket->pPin) };
 							if (it != m_pActivePins.end()) {
 								m_pActivePins.erase(it);
 							}
@@ -175,7 +170,7 @@ DWORD CBaseMuxerFilter::ThreadProc()
 					}
 
 					MuxFooterInternal();
-				} catch (HRESULT hr) {
+				} catch (const HRESULT hr) {
 					CComQIPtr<IMediaEventSink>(m_pGraph)->Notify(EC_ERRORABORT, hr, 0);
 				}
 
@@ -196,11 +191,11 @@ DWORD CBaseMuxerFilter::ThreadProc()
 #pragma warning(pop)
 }
 
-void CBaseMuxerFilter::MuxHeaderInternal()
-{
+
+void CBaseMuxerFilter::MuxHeaderInternal() {
 	TRACE(L"MuxHeader\n");
 
-	if (CComQIPtr<IBitStream> pBitStream = m_pOutput->GetBitStream()) {
+	if (CComQIPtr<IBitStream> pBitStream{ m_pOutput->GetBitStream() }) {
 		MuxHeader(pBitStream);
 	}
 
@@ -210,15 +205,14 @@ void CBaseMuxerFilter::MuxHeaderInternal()
 
 	for (const auto& pInput : m_pPins) {
 		if (pInput) {
-			if (CBaseMuxerRawOutputPin* pOutput = dynamic_cast<CBaseMuxerRawOutputPin*>(pInput->GetRelatedPin())) {
+			if (CBaseMuxerRawOutputPin* pOutput{ dynamic_cast<CBaseMuxerRawOutputPin*>(pInput->GetRelatedPin()) }) {
 				pOutput->MuxHeader(pInput->CurrentMediaType());
 			}
 		}
 	}
 }
 
-void CBaseMuxerFilter::MuxPacketInternal(const MuxerPacket* pPacket)
-{
+void CBaseMuxerFilter::MuxPacketInternal(const MuxerPacket* const pPacket){
 	TRACE(L"MuxPacket pPin=%x, size=%d, s%d e%d b%d, rt=(%I64d-%I64d)\n",
 		  pPacket->pPin->GetID(),
 		  pPacket->size,
@@ -227,23 +221,22 @@ void CBaseMuxerFilter::MuxPacketInternal(const MuxerPacket* pPacket)
 		  !!(pPacket->flags & MuxerPacket::bogus),
 		  pPacket->rtStart / 10000, pPacket->rtStop / 10000);
 
-	if (CComQIPtr<IBitStream> pBitStream = m_pOutput->GetBitStream()) {
+	if (CComQIPtr<IBitStream> pBitStream{ m_pOutput->GetBitStream() }) {
 		MuxPacket(pBitStream, pPacket);
 	}
 
 	MuxPacket(pPacket);
 
-	if (CBaseMuxerInputPin* pInput = pPacket->pPin)
-		if (CBaseMuxerRawOutputPin* pOutput = dynamic_cast<CBaseMuxerRawOutputPin*>(pInput->GetRelatedPin())) {
+	if (CBaseMuxerInputPin* pInput{ pPacket->pPin })
+		{ if (CBaseMuxerRawOutputPin* pOutput{ dynamic_cast<CBaseMuxerRawOutputPin*>(pInput->GetRelatedPin()) }) {
 			pOutput->MuxPacket(pInput->CurrentMediaType(), pPacket);
-		}
+		} }
 }
 
-void CBaseMuxerFilter::MuxFooterInternal()
-{
+void CBaseMuxerFilter::MuxFooterInternal() {
 	TRACE(L"MuxFooter\n");
 
-	if (CComQIPtr<IBitStream> pBitStream = m_pOutput->GetBitStream()) {
+	if (CComQIPtr<IBitStream> pBitStream{ m_pOutput->GetBitStream() }) {
 		MuxFooter(pBitStream);
 	}
 
@@ -253,7 +246,7 @@ void CBaseMuxerFilter::MuxFooterInternal()
 
 	for (const auto& pInput : m_pPins) {
 		if (pInput) {
-			if (CBaseMuxerRawOutputPin* pOutput = dynamic_cast<CBaseMuxerRawOutputPin*>(pInput->GetRelatedPin())) {
+			if (CBaseMuxerRawOutputPin* pOutput{ dynamic_cast<CBaseMuxerRawOutputPin*>(pInput->GetRelatedPin()) }) {
 				pOutput->MuxFooter(pInput->CurrentMediaType());
 			}
 		}
@@ -262,9 +255,9 @@ void CBaseMuxerFilter::MuxFooterInternal()
 
 std::unique_ptr<MuxerPacket> CBaseMuxerFilter::GetPacket()
 {
-	REFERENCE_TIME rtMin = _I64_MAX;
-	CBaseMuxerInputPin* pPinMin = nullptr;
-	int i = int(m_pActivePins.size());
+	REFERENCE_TIME rtMin{ _I64_MAX };
+	CBaseMuxerInputPin* pPinMin{ nullptr };
+	int i{ static_cast<int>(m_pActivePins.size()) };
 
 	for (const auto& pPin : m_pActivePins) {
 		CAutoLock cAutoLock(&pPin->m_csQueue);
@@ -272,9 +265,9 @@ std::unique_ptr<MuxerPacket> CBaseMuxerFilter::GetPacket()
 			continue;
 		}
 
-		MuxerPacket* p = pPin->m_queue.front().get();
+		MuxerPacket* const p{ pPin->m_queue.front().get() };
 
-		if (p->IsBogus() || !p->IsTimeValid() || p->IsEOS()) {
+		if ((p->IsBogus()) || (!p->IsTimeValid()) || (p->IsEOS())) {
 			pPinMin = pPin;
 			i = 0;
 			break;
@@ -285,12 +278,12 @@ std::unique_ptr<MuxerPacket> CBaseMuxerFilter::GetPacket()
 			pPinMin = pPin;
 		}
 
-		i--;
+		--i;
 	}
 
 	std::unique_ptr<MuxerPacket> pPacket;
 
-	if (pPinMin && i == 0) {
+	if (pPinMin && (i == 0)) {
 		pPacket = std::move(pPinMin->PopPacket());
 	} else {
 		for (const auto& pPin : m_pActivePins) {
@@ -303,33 +296,32 @@ std::unique_ptr<MuxerPacket> CBaseMuxerFilter::GetPacket()
 
 //
 
-int CBaseMuxerFilter::GetPinCount()
-{
-	return int(m_pInputs.size()) + (m_pOutput ? 1 : 0) + int(m_pRawOutputs.size());
+[[nodiscard]] int CBaseMuxerFilter::GetPinCount() {
+	return static_cast<int>(m_pInputs.size()) + (m_pOutput ? 1 : 0) + static_cast<int>(m_pRawOutputs.size());
 }
 
-CBasePin* CBaseMuxerFilter::GetPin(int n)
-{
+[[nodiscard]] CBasePin* CBaseMuxerFilter::GetPin(const int n) {
 	CAutoLock cAutoLock(this);
+	int pinIndex{ n };
 
-	if (n >= 0 && n < (int)m_pInputs.size()) {
-		auto it = m_pInputs.begin();
-		std::advance(it, n);
+	if ((pinIndex >= 0) && (pinIndex < static_cast<int>(m_pInputs.size()))) {
+		auto it{ m_pInputs.begin() };
+		std::advance(it, pinIndex);
 
 		return (*it).get();
 	}
 
-	n -= int(m_pInputs.size());
+	pinIndex -= static_cast<int>(m_pInputs.size());
 
-	if (n == 0 && m_pOutput) {
+	if ((pinIndex == 0) && m_pOutput) {
 		return m_pOutput.get();
 	}
 
-	n--;
+	--pinIndex;
 
-	if (n >= 0 && n < (int)m_pRawOutputs.size()) {
-		auto it = m_pRawOutputs.begin();
-		std::advance(it, n);
+	if ((pinIndex >= 0) && (pinIndex < static_cast<int>(m_pRawOutputs.size()))) {
+		auto it{ m_pRawOutputs.begin() };
+		std::advance(it, pinIndex);
 
 		return (*it).get();
 	}
@@ -339,11 +331,10 @@ CBasePin* CBaseMuxerFilter::GetPin(int n)
 	return nullptr;
 }
 
-STDMETHODIMP CBaseMuxerFilter::Stop()
-{
+[[nodiscard]] STDMETHODIMP CBaseMuxerFilter::Stop() {
 	CAutoLock cAutoLock(this);
 
-	HRESULT hr = __super::Stop();
+	const HRESULT hr{ static_cast<HRESULT>(__super::Stop()) };
 	if (FAILED(hr)) {
 		return hr;
 	}
@@ -353,18 +344,17 @@ STDMETHODIMP CBaseMuxerFilter::Stop()
 	return hr;
 }
 
-STDMETHODIMP CBaseMuxerFilter::Pause()
-{
+[[nodiscard]] STDMETHODIMP CBaseMuxerFilter::Pause() {
 	CAutoLock cAutoLock(this);
 
-	FILTER_STATE fs = m_State;
+	const FILTER_STATE fs{ m_State };
 
-	HRESULT hr = __super::Pause();
+	const HRESULT hr{ static_cast<HRESULT>(__super::Pause()) };
 	if (FAILED(hr)) {
 		return hr;
 	}
 
-	if (fs == State_Stopped && m_pOutput) {
+	if ((fs == State_Stopped) && m_pOutput) {
 		CAMThread::Create();
 		CallWorker(CMD_RUN);
 	}
@@ -372,11 +362,10 @@ STDMETHODIMP CBaseMuxerFilter::Pause()
 	return hr;
 }
 
-STDMETHODIMP CBaseMuxerFilter::Run(REFERENCE_TIME tStart)
-{
+[[nodiscard]] STDMETHODIMP CBaseMuxerFilter::Run(const REFERENCE_TIME tStart) {
 	CAutoLock cAutoLock(this);
 
-	HRESULT hr = __super::Run(tStart);
+	const HRESULT hr{ static_cast<HRESULT>(__super::Run(tStart)) };
 	if (FAILED(hr)) {
 		return hr;
 	}
@@ -386,8 +375,7 @@ STDMETHODIMP CBaseMuxerFilter::Run(REFERENCE_TIME tStart)
 
 // IMediaSeeking
 
-STDMETHODIMP CBaseMuxerFilter::GetCapabilities(DWORD* pCapabilities)
-{
+[[nodiscard]] STDMETHODIMP CBaseMuxerFilter::GetCapabilities(DWORD* const pCapabilities){
 	CheckPointer(pCapabilities, E_POINTER);
 
 	*pCapabilities = AM_SEEKING_CanGetDuration | AM_SEEKING_CanGetCurrentPos;
@@ -395,8 +383,7 @@ STDMETHODIMP CBaseMuxerFilter::GetCapabilities(DWORD* pCapabilities)
 	return S_OK;
 }
 
-STDMETHODIMP CBaseMuxerFilter::CheckCapabilities(DWORD* pCapabilities)
-{
+[[nodiscard]] STDMETHODIMP CBaseMuxerFilter::CheckCapabilities(DWORD* const pCapabilities){
 	CheckPointer(pCapabilities, E_POINTER);
 	if (*pCapabilities == 0) {
 		return S_OK;
@@ -407,18 +394,15 @@ STDMETHODIMP CBaseMuxerFilter::CheckCapabilities(DWORD* pCapabilities)
 	return caps == 0 ? E_FAIL : caps == *pCapabilities ? S_OK : S_FALSE;
 }
 
-STDMETHODIMP CBaseMuxerFilter::IsFormatSupported(const GUID* pFormat)
-{
+[[nodiscard]] STDMETHODIMP CBaseMuxerFilter::IsFormatSupported(const GUID* const pFormat) {
 	return !pFormat ? E_POINTER : *pFormat == TIME_FORMAT_MEDIA_TIME ? S_OK : S_FALSE;
 }
 
-STDMETHODIMP CBaseMuxerFilter::QueryPreferredFormat(GUID* pFormat)
-{
+[[nodiscard]] STDMETHODIMP CBaseMuxerFilter::QueryPreferredFormat(GUID* const pFormat){
 	return GetTimeFormat(pFormat);
 }
 
-STDMETHODIMP CBaseMuxerFilter::GetTimeFormat(GUID* pFormat)
-{
+[[nodiscard]] STDMETHODIMP CBaseMuxerFilter::GetTimeFormat(GUID* const pFormat){
 	CheckPointer(pFormat, E_POINTER);
 
 	*pFormat = TIME_FORMAT_MEDIA_TIME;
@@ -426,22 +410,19 @@ STDMETHODIMP CBaseMuxerFilter::GetTimeFormat(GUID* pFormat)
 	return S_OK;
 }
 
-STDMETHODIMP CBaseMuxerFilter::IsUsingTimeFormat(const GUID* pFormat)
-{
+[[nodiscard]] STDMETHODIMP CBaseMuxerFilter::IsUsingTimeFormat(const GUID* const pFormat){
 	return IsFormatSupported(pFormat);
 }
 
-STDMETHODIMP CBaseMuxerFilter::SetTimeFormat(const GUID* pFormat)
-{
+[[nodiscard]] STDMETHODIMP CBaseMuxerFilter::SetTimeFormat(const GUID* const pFormat){
 	return S_OK == IsFormatSupported(pFormat) ? S_OK : E_INVALIDARG;
 }
 
-STDMETHODIMP CBaseMuxerFilter::GetDuration(LONGLONG* pDuration)
-{
+[[nodiscard]] STDMETHODIMP CBaseMuxerFilter::GetDuration(LONGLONG* const pDuration){
 	CheckPointer(pDuration, E_POINTER);
 	*pDuration = 0;
 	for (const auto& pPin : m_pInputs) {
-		REFERENCE_TIME rt = pPin->GetDuration();
+		const REFERENCE_TIME rt{ pPin->GetDuration() };
 		if (rt > *pDuration) {
 			*pDuration = rt;
 		}
@@ -449,30 +430,26 @@ STDMETHODIMP CBaseMuxerFilter::GetDuration(LONGLONG* pDuration)
 	return S_OK;
 }
 
-STDMETHODIMP CBaseMuxerFilter::GetStopPosition(LONGLONG* pStop)
-{
+[[nodiscard]] STDMETHODIMP CBaseMuxerFilter::GetStopPosition([[maybe_unused]] LONGLONG* const pStop) {
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CBaseMuxerFilter::GetCurrentPosition(LONGLONG* pCurrent)
-{
+[[nodiscard]] STDMETHODIMP CBaseMuxerFilter::GetCurrentPosition(LONGLONG* const pCurrent){
 	CheckPointer(pCurrent, E_POINTER);
 	*pCurrent = m_rtCurrent;
 	return S_OK;
 }
 
-STDMETHODIMP CBaseMuxerFilter::ConvertTimeFormat(LONGLONG* pTarget, const GUID* pTargetFormat, LONGLONG Source, const GUID* pSourceFormat)
-{
+[[nodiscard]] STDMETHODIMP CBaseMuxerFilter::ConvertTimeFormat([[maybe_unused]] LONGLONG* const pTarget, [[maybe_unused]] const GUID* const pTargetFormat, [[maybe_unused]] const LONGLONG Source, [[maybe_unused]] const GUID* const pSourceFormat) {
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CBaseMuxerFilter::SetPositions(LONGLONG* pCurrent, DWORD dwCurrentFlags, LONGLONG* pStop, DWORD dwStopFlags)
-{
+[[nodiscard]] STDMETHODIMP CBaseMuxerFilter::SetPositions(LONGLONG* const pCurrent, const DWORD dwCurrentFlags, LONGLONG* const pStop, const DWORD dwStopFlags){
 	FILTER_STATE fs;
 
-	if (SUCCEEDED(GetState(0, &fs)) && fs == State_Stopped) {
+	if (SUCCEEDED(GetState(0, &fs)) && (fs == State_Stopped)) {
 		for (const auto& pPin : m_pInputs) {
-			CComQIPtr<IMediaSeeking> pMS = pPin->GetConnected();
+			CComQIPtr<IMediaSeeking> pMS{ pPin->GetConnected() };
 			if (!pMS) {
 				pMS = GetFilterFromPin(pPin->GetConnected());
 			}
@@ -487,27 +464,22 @@ STDMETHODIMP CBaseMuxerFilter::SetPositions(LONGLONG* pCurrent, DWORD dwCurrentF
 	return VFW_E_WRONG_STATE;
 }
 
-STDMETHODIMP CBaseMuxerFilter::GetPositions(LONGLONG* pCurrent, LONGLONG* pStop)
-{
+[[nodiscard]] STDMETHODIMP CBaseMuxerFilter::GetPositions([[maybe_unused]] LONGLONG* const pCurrent, [[maybe_unused]] LONGLONG* const pStop) {
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CBaseMuxerFilter::GetAvailable(LONGLONG* pEarliest, LONGLONG* pLatest)
-{
+[[nodiscard]] STDMETHODIMP CBaseMuxerFilter::GetAvailable([[maybe_unused]] LONGLONG* const pEarliest, [[maybe_unused]] LONGLONG* const pLatest) {
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CBaseMuxerFilter::SetRate(double dRate)
-{
+[[nodiscard]] STDMETHODIMP CBaseMuxerFilter::SetRate([[maybe_unused]] const double dRate) {
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CBaseMuxerFilter::GetRate(double* pdRate)
-{
+[[nodiscard]] STDMETHODIMP CBaseMuxerFilter::GetRate([[maybe_unused]] double* const pdRate) {
 	return E_NOTIMPL;
 }
 
-STDMETHODIMP CBaseMuxerFilter::GetPreroll(LONGLONG* pllPreroll)
-{
+[[nodiscard]] STDMETHODIMP CBaseMuxerFilter::GetPreroll([[maybe_unused]] LONGLONG* const pllPreroll) {
 	return E_NOTIMPL;
 }

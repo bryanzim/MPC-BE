@@ -49,27 +49,27 @@ private:
 	CButton   m_chkNoSmallUpscale;
 	CButton   m_chkNoSmallDownscale;
 
-	int m_iEvrBuffers = RS_EVRBUFFERS_DEF;
+	int m_iEvrBuffers{ static_cast<int>(RS_EVRBUFFERS_DEF) };
 	CSpinButtonCtrl m_spnEvrBuffers;
 
-	int m_iVideoRendererType_store = VIDRNDT_EVR;
-	int m_iVideoRendererType = VIDRNDT_EVR;
+	int m_iVideoRendererType_store{ static_cast<int>(VIDRNDT_EVR) };
+	int m_iVideoRendererType{ static_cast<int>(VIDRNDT_EVR) };
 
-	BOOL m_bD3D9RenderDevice = FALSE;
-	int  m_iD3D9RenderDevice = -1;
-	BOOL m_bResetDevice = FALSE;
+	BOOL m_bD3D9RenderDevice{ static_cast<BOOL>(FALSE) };
+	int m_iD3D9RenderDevice{ -1 };
+	BOOL m_bResetDevice{ static_cast<BOOL>(FALSE) };
 
 public:
-	CPPageVideo();
+	explicit CPPageVideo();
 	virtual ~CPPageVideo();
 
 protected:
-	virtual void DoDataExchange(CDataExchange* pDX);
-	virtual BOOL OnInitDialog();
-	virtual BOOL OnApply();
+	virtual void DoDataExchange(CDataExchange* const pDX);
+	[[nodiscard]] virtual BOOL OnInitDialog();
+	[[nodiscard]] virtual BOOL OnApply();
 
-	void UpdateResizerList(int select);
-	void UpdateDownscalerList(int select);
+	void UpdateResizerList(const int select);
+	void UpdateDownscalerList(const int select);
 
 	DECLARE_MESSAGE_MAP()
 

@@ -42,11 +42,11 @@ namespace CPUInfo {
 		CPU_AVX2     = 0x8000,
 	};
 
-	const int GetType();
-	const int GetFeatures();
-	const DWORD GetProcessorNumber();
+	[[nodiscard]] const int GetType() noexcept;
+	[[nodiscard]] const int GetFeatures() noexcept;
+	[[nodiscard]] const DWORD GetProcessorNumber() noexcept;
 
-	const bool HaveSSSE3();
-	const bool HaveSSE4();
-	const bool HaveAVX2();
+	[[nodiscard]] const bool HaveSSSE3() noexcept;
+	[[nodiscard]] const bool HaveSSE4() noexcept;
+	[[nodiscard]] const bool HaveAVX2() noexcept;
 } // namespace CPUInfo

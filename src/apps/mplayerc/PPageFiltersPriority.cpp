@@ -29,7 +29,7 @@
 
 IMPLEMENT_DYNAMIC(CPPageFiltersPriority, CPPageBase)
 CPPageFiltersPriority::CPPageFiltersPriority()
-	: CPPageBase(CPPageFiltersPriority::IDD, CPPageFiltersPriority::IDD)
+	: CPPageBase{CPPageFiltersPriority::IDD, CPPageFiltersPriority::IDD}
 {
 }
 
@@ -37,8 +37,7 @@ CPPageFiltersPriority::~CPPageFiltersPriority()
 {
 }
 
-void CPPageFiltersPriority::DoDataExchange(CDataExchange* pDX)
-{
+void CPPageFiltersPriority::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 	DDX_Control(pDX, IDC_COMBO1, m_HTTP);
 	DDX_Control(pDX, IDC_COMBO2, m_UDP);
@@ -57,8 +56,7 @@ END_MESSAGE_MAP()
 
 // CPPageFiltersPriority message handlers
 
-BOOL CPPageFiltersPriority::OnInitDialog()
-{
+[[nodiscard]] BOOL CPPageFiltersPriority::OnInitDialog() {
 	__super::OnInitDialog();
 
 	SetCursor(m_hWnd, IDC_COMBO1, IDC_HAND);
@@ -70,48 +68,46 @@ BOOL CPPageFiltersPriority::OnInitDialog()
 	return TRUE;
 }
 
-BOOL CPPageFiltersPriority::OnApply()
-{
+[[nodiscard]] BOOL CPPageFiltersPriority::OnApply() {
 	UpdateData();
 
-	CAppSettings& s = AfxGetAppSettings();
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	s.FiltersPriority.SetDefault();
-	if (CLSID* pclsid = (CLSID*)m_HTTP.GetItemDataPtr(m_HTTP.GetCurSel())) {
+	if (CLSID* pclsid{ reinterpret_cast<CLSID*>(const_cast<void*>(static_cast<const void*>(m_HTTP.GetItemDataPtr(m_HTTP.GetCurSel())))) }) {
 		s.FiltersPriority.values[L"http"] = *pclsid;
 	}
-	if (CLSID* pclsid = (CLSID*)m_UDP.GetItemDataPtr(m_UDP.GetCurSel())) {
+	if (CLSID* pclsid{ reinterpret_cast<CLSID*>(const_cast<void*>(static_cast<const void*>(m_UDP.GetItemDataPtr(m_UDP.GetCurSel())))) }) {
 		s.FiltersPriority.values[L"udp"] = *pclsid;
 	}
 
-	if (CLSID* pclsid = (CLSID*)m_AVI.GetItemDataPtr(m_AVI.GetCurSel())) {
+	if (CLSID* pclsid{ reinterpret_cast<CLSID*>(const_cast<void*>(static_cast<const void*>(m_AVI.GetItemDataPtr(m_AVI.GetCurSel())))) }) {
 		s.FiltersPriority.values[L"avi"] = *pclsid;
 	}
-	if (CLSID* pclsid = (CLSID*)m_MKV.GetItemDataPtr(m_MKV.GetCurSel())) {
+	if (CLSID* pclsid{ reinterpret_cast<CLSID*>(const_cast<void*>(static_cast<const void*>(m_MKV.GetItemDataPtr(m_MKV.GetCurSel())))) }) {
 		s.FiltersPriority.values[L"mkv"] = *pclsid;
 	}
-	if (CLSID* pclsid = (CLSID*)m_MPEGTS.GetItemDataPtr(m_MPEGTS.GetCurSel())) {
+	if (CLSID* pclsid{ reinterpret_cast<CLSID*>(const_cast<void*>(static_cast<const void*>(m_MPEGTS.GetItemDataPtr(m_MPEGTS.GetCurSel())))) }) {
 		s.FiltersPriority.values[L"mpegts"] = *pclsid;
 	}
-	if (CLSID* pclsid = (CLSID*)m_MPEG.GetItemDataPtr(m_MPEG.GetCurSel())) {
+	if (CLSID* pclsid{ reinterpret_cast<CLSID*>(const_cast<void*>(static_cast<const void*>(m_MPEG.GetItemDataPtr(m_MPEG.GetCurSel())))) }) {
 		s.FiltersPriority.values[L"mpeg"] = *pclsid;
 	}
-	if (CLSID* pclsid = (CLSID*)m_MP4.GetItemDataPtr(m_MP4.GetCurSel())) {
+	if (CLSID* pclsid{ reinterpret_cast<CLSID*>(const_cast<void*>(static_cast<const void*>(m_MP4.GetItemDataPtr(m_MP4.GetCurSel())))) }) {
 		s.FiltersPriority.values[L"mp4"] = *pclsid;
 	}
-	if (CLSID* pclsid = (CLSID*)m_FLV.GetItemDataPtr(m_FLV.GetCurSel())) {
+	if (CLSID* pclsid{ reinterpret_cast<CLSID*>(const_cast<void*>(static_cast<const void*>(m_FLV.GetItemDataPtr(m_FLV.GetCurSel())))) }) {
 		s.FiltersPriority.values[L"flv"] = *pclsid;
 	}
-	if (CLSID* pclsid = (CLSID*)m_WMV.GetItemDataPtr(m_WMV.GetCurSel())) {
+	if (CLSID* pclsid{ reinterpret_cast<CLSID*>(const_cast<void*>(static_cast<const void*>(m_WMV.GetItemDataPtr(m_WMV.GetCurSel())))) }) {
 		s.FiltersPriority.values[L"wmv"] = *pclsid;
 	}
 
 	return __super::OnApply();
 }
 
-void CPPageFiltersPriority::Init()
-{
-	CAppSettings& s = AfxGetAppSettings();
+void CPPageFiltersPriority::Init() {
+	CAppSettings& s{ AfxGetAppSettings() };
 
 	m_HTTP.ResetContent();
 	m_HTTP.AddString(ResStr(IDS_AG_DEFAULT_L));
@@ -179,13 +175,13 @@ void CPPageFiltersPriority::Init()
 
 		std::list<CLSID> CLSID_List;
 
-		const bool bIsSource = f->guids.empty();
-		bool bIsSplitter     = false;
+		const bool bIsSource{ static_cast<bool>(f->guids.empty()) };
+		bool bIsSplitter{ false };
 		if (!bIsSource) {
-			auto it = f->guids.cbegin();
-			while (it != f->guids.cend() && std::next(it) != f->guids.cend()) {
-				CLSID major = *it++;
-				CLSID sub   = *it++;
+			auto it{ f->guids.cbegin() };
+			while ((it != f->guids.cend()) && (std::next(it) != f->guids.cend())) {
+				const CLSID major{ *it++ };
+				CLSID sub{ *it++ };
 
 				if (major == MEDIATYPE_Stream) {
 					bIsSplitter = true;
@@ -201,10 +197,10 @@ void CPPageFiltersPriority::Init()
 		}
 
 		m_ExtSrcFilters.emplace_back(f->clsid);
-		CLSID& clsid = m_ExtSrcFilters.back();
+		CLSID& clsid{ m_ExtSrcFilters.back() };
 
 		if (bIsSource) {
-			int i = m_HTTP.AddString(name);
+			int i{ static_cast<int>(m_HTTP.AddString(name)) };
 			m_HTTP.SetItemDataPtr(i, &clsid);
 			if (s.FiltersPriority.values[L"http"] == clsid) {
 				m_HTTP.SetCurSel(i);
@@ -218,14 +214,14 @@ void CPPageFiltersPriority::Init()
 		}
 
 		if (Contains(CLSID_List, MEDIASUBTYPE_Avi) || Contains(CLSID_List, MEDIASUBTYPE_NULL)) {
-			int i = m_AVI.AddString(name);
+			const int i{ static_cast<int>(m_AVI.AddString(name)) };
 			m_AVI.SetItemDataPtr(i, &clsid);
 			if (s.FiltersPriority.values[L"avi"] == clsid) {
 				m_AVI.SetCurSel(i);
 			}
 		}
 		if (Contains(CLSID_List, MEDIASUBTYPE_Matroska) || Contains(CLSID_List, MEDIASUBTYPE_NULL)) {
-			int i = m_MKV.AddString(name);
+			const int i{ static_cast<int>(m_MKV.AddString(name)) };
 			m_MKV.SetItemDataPtr(i, &clsid);
 			if (s.FiltersPriority.values[L"mkv"] == clsid) {
 				m_MKV.SetCurSel(i);
@@ -237,7 +233,7 @@ void CPPageFiltersPriority::Init()
 			|| Contains(CLSID_List, MEDIASUBTYPE_MPEG2_TRANSPORT)
 			|| Contains(CLSID_List, MEDIASUBTYPE_MPEG2_PVA)
 			|| Contains(CLSID_List, MEDIASUBTYPE_NULL)) {
-			int i = m_MPEGTS.AddString(name);
+			int i{ static_cast<int>(m_MPEGTS.AddString(name)) };
 			m_MPEGTS.SetItemDataPtr(i, &clsid);
 			if (s.FiltersPriority.values[L"mpegts"] == clsid) {
 				m_MPEGTS.SetCurSel(i);
@@ -251,7 +247,7 @@ void CPPageFiltersPriority::Init()
 		}
 
 		if (Contains(CLSID_List, MEDIASUBTYPE_MP4) || Contains(CLSID_List, MEDIASUBTYPE_NULL)) {
-			int i = m_MP4.AddString(name);
+			const int i{ static_cast<int>(m_MP4.AddString(name)) };
 			m_MP4.SetItemDataPtr(i, &clsid);
 			if (s.FiltersPriority.values[L"mp4"] == clsid) {
 				m_MP4.SetCurSel(i);
@@ -259,7 +255,7 @@ void CPPageFiltersPriority::Init()
 		}
 
 		if (Contains(CLSID_List, MEDIASUBTYPE_FLV) || Contains(CLSID_List, MEDIASUBTYPE_NULL)) {
-			int i = m_FLV.AddString(name);
+			const int i{ static_cast<int>(m_FLV.AddString(name)) };
 			m_FLV.SetItemDataPtr(i, &clsid);
 			if (s.FiltersPriority.values[L"flv"] == clsid) {
 				m_FLV.SetCurSel(i);
@@ -267,7 +263,7 @@ void CPPageFiltersPriority::Init()
 		}
 
 		if (Contains(CLSID_List, MEDIASUBTYPE_Asf) || Contains(CLSID_List, MEDIASUBTYPE_NULL)) {
-			int i = m_WMV.AddString(name);
+			const int i{ static_cast<int>(m_WMV.AddString(name)) };
 			m_WMV.SetItemDataPtr(i, &clsid);
 			if (s.FiltersPriority.values[L"wmv"] == clsid) {
 				m_WMV.SetCurSel(i);
@@ -280,8 +276,7 @@ void CPPageFiltersPriority::Init()
 	UpdateData(FALSE);
 }
 
-void CPPageFiltersPriority::OnShowWindow(BOOL bShow, UINT nStatus)
-{
+void CPPageFiltersPriority::OnShowWindow(const BOOL bShow, const UINT nStatus) {
 	__super::OnShowWindow(bShow, nStatus);
 
 	if (bShow) {

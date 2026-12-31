@@ -20,13 +20,13 @@
 
 #pragma once
 
-extern void CopyPlane(const UINT lines, BYTE* dst, UINT dst_pitch, const BYTE* src, int src_pitch);
+extern void CopyPlane(const UINT lines, BYTE* const dst, const UINT dst_pitch, const BYTE* const src, const int src_pitch);
 
-extern void CopyYUV420P(UINT h, BYTE* dst, UINT dst_pitch, const BYTE* const src[3], UINT src_pitch);
-extern void CopyYUV420PSwapUV(UINT h, BYTE* dst, UINT dst_pitch, const BYTE* const src[3], UINT src_pitch);
-extern void CopyYUV420PtoNV12(UINT w, UINT h, BYTE* dst, UINT dst_pitch, const BYTE* const src[3], UINT src_pitch);
+extern void CopyYUV420P(const UINT h, BYTE* const dst, const UINT dst_pitch, const BYTE* const src[3], const UINT src_pitch);
+extern void CopyYUV420PSwapUV(const UINT h, BYTE* const dst, const UINT dst_pitch, const BYTE* const src[3], const UINT src_pitch);
+extern void CopyYUV420PtoNV12(const UINT w, const UINT h, BYTE* const dst, const UINT dst_pitch, const BYTE* const src[3], const UINT src_pitch);
 
-extern void ConvertYUV420PtoYUY2(UINT h, BYTE* dst, UINT dst_pitch, const BYTE* const src[3], UINT src_pitch, const bool bInterlaced);
+extern void ConvertYUV420PtoYUY2(const UINT h, BYTE* const dst, const UINT dst_pitch, const BYTE* const src[3], const UINT src_pitch, const bool bInterlaced);
 
-extern void BlendPlane(BYTE* dst, BYTE* src, UINT w, UINT h, UINT dstpitch, UINT srcpitch);
-extern void BobPlane(BYTE* dst, BYTE* src, UINT w, UINT h, UINT dstpitch, UINT srcpitch, bool topfield);
+extern void BlendPlane(BYTE* const dst, BYTE* const src, const UINT w, const UINT h, const UINT dstpitch, const UINT srcpitch);
+extern void BobPlane(BYTE* const dst, BYTE* const src, const UINT w, const UINT h, const UINT dstpitch, const UINT srcpitch, const bool topfield);

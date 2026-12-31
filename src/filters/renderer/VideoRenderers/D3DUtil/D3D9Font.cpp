@@ -19,6 +19,8 @@
  */
 
 #include "stdafx.h"
+#include <cstdint>
+
 #include <DirectXMath.h>
 #include "FontBitmap.h"
 #include "D3D9Font.h"
@@ -31,12 +33,11 @@ struct Font9Vertex {
 	DirectX::XMFLOAT2 tex;
 };
 
-inline auto Char2Index(WCHAR ch)
-{
-	if (ch >= 0x0020 && ch <= 0x007F) {
+[[nodiscard]] inline auto Char2Index(const WCHAR ch) {
+	if ((ch >= 0x0020) && (ch <= 0x007F)) {
 		return ch - 32;
 	}
-	if (ch >= 0x00A0 && ch <= 0x00BF) {
+	if ((ch >= 0x00A0) && (ch <= 0x00BF)) {
 		return ch - 64;
 	}
 	return 0x007F - 32;
@@ -47,12 +48,12 @@ inline auto Char2Index(WCHAR ch)
 // Font class constructor
 CD3D9Font::CD3D9Font()
 {
-	UINT idx = 0;
-	for (WCHAR ch = 0x0020; ch < 0x007F; ch++) {
+	UINT idx{ 0U };
+	for (WCHAR ch{ 0x0020 }; ch < 0x007F; ++ch) {
 		m_Characters[idx++] = ch;
 	}
 	m_Characters[idx++] = 0x25CA; // U+25CA Lozenge
-	for (WCHAR ch = 0x00A0; ch <= 0x00BF; ch++) {
+	for (WCHAR ch{ 0x00A0 }; ch <= 0x00BF; ++ch) {
 		m_Characters[idx++] = ch;
 	}
 	ASSERT(idx == std::size(m_Characters));
@@ -66,9 +67,8 @@ CD3D9Font::~CD3D9Font()
 
 // Initializes device-dependent objects, including the vertex buffer used
 // for rendering text and the texture map which stores the font image.
-HRESULT CD3D9Font::InitDeviceObjects(IDirect3DDevice9* pd3dDevice)
-{
-	HRESULT hr = S_OK;
+[[nodiscard]] HRESULT CD3D9Font::InitDeviceObjects(IDirect3DDevice9* const pd3dDevice) {
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 	InvalidateDeviceObjects();
 
@@ -79,7 +79,7 @@ HRESULT CD3D9Font::InitDeviceObjects(IDirect3DDevice9* pd3dDevice)
 	m_pd3dDevice->GetDeviceCaps(&m_D3DCaps);
 
 	// Create vertex buffer for the letters
-	const UINT vertexBufferSize = sizeof(Font9Vertex) * MAX_NUM_VERTICES;
+	const UINT vertexBufferSize{ static_cast<UINT>(sizeof(Font9Vertex) * MAX_NUM_VERTICES) };
 	hr = m_pd3dDevice->CreateVertexBuffer(vertexBufferSize, D3DUSAGE_WRITEONLY|D3DUSAGE_DYNAMIC, 0, D3DPOOL_DEFAULT, &m_pVertexBuffer, nullptr);
 	if (FAILED(hr)) {
 		return hr;
@@ -91,10 +91,9 @@ HRESULT CD3D9Font::InitDeviceObjects(IDirect3DDevice9* pd3dDevice)
 }
 
 // TODO: need a description
-HRESULT CD3D9Font::CreateStateBlocks()
-{
+[[nodiscard]] HRESULT CD3D9Font::CreateStateBlocks() {
 	// Create the state blocks for rendering text
-	for (UINT i = 0; i < 2; i++) {
+	for (UINT i{ 0U }; i < 2; ++i) {
 		m_pd3dDevice->BeginStateBlock();
 
 		m_pd3dDevice->SetRenderState(D3DRS_ZENABLE, FALSE);
@@ -140,8 +139,7 @@ HRESULT CD3D9Font::CreateStateBlocks()
 }
 
 // Destroys all device-dependent objects
-void CD3D9Font::InvalidateDeviceObjects()
-{
+void CD3D9Font::InvalidateDeviceObjects() {
 	SAFE_RELEASE(m_pStateBlockSaved);
 	SAFE_RELEASE(m_pStateBlockDrawText);
 
@@ -151,17 +149,16 @@ void CD3D9Font::InvalidateDeviceObjects()
 	SAFE_RELEASE(m_pd3dDevice);
 }
 
-HRESULT CD3D9Font::CreateFontBitmap(const WCHAR* strFontName, const UINT fontHeight, const UINT fontWidth, const UINT fontFlags)
-{
+[[nodiscard]] HRESULT CD3D9Font::CreateFontBitmap(const WCHAR* const strFontName, const UINT fontHeight, const UINT fontWidth, const UINT fontFlags){
 	if (!m_pd3dDevice) {
 		return E_ABORT;
 	}
 
 	if (m_pTexture
-			&& fontHeight == m_fontHeight
-			&& fontWidth == m_fontWidth
-			&& fontFlags == m_fontFlags
-			&& m_strFontName.compare(strFontName) == 0) {
+			&& (fontHeight == m_fontHeight)
+			&& (fontWidth == m_fontWidth)
+			&& (fontFlags == m_fontFlags)
+			&& (m_strFontName.compare(strFontName) == 0)) {
 		return S_FALSE;
 	}
 
@@ -172,7 +169,7 @@ HRESULT CD3D9Font::CreateFontBitmap(const WCHAR* strFontName, const UINT fontHei
 
 	CFontBitmap fontBitmap;
 
-	HRESULT hr = fontBitmap.Initialize(m_strFontName.c_str(), m_fontHeight, m_fontWidth, m_fontFlags, m_Characters, std::size(m_Characters));
+	HRESULT hr{ static_cast<HRESULT>(fontBitmap.Initialize(m_strFontName.c_str(), m_fontHeight, m_fontWidth, m_fontFlags, m_Characters.data(), static_cast<UINT>(m_Characters.size()))) };
 	if (FAILED(hr)) {
 		return hr;
 	}
@@ -180,10 +177,10 @@ HRESULT CD3D9Font::CreateFontBitmap(const WCHAR* strFontName, const UINT fontHei
 	m_MaxCharMetric = fontBitmap.GetMaxCharMetric();
 	m_uTexWidth     = fontBitmap.GetWidth();
 	m_uTexHeight    = fontBitmap.GetHeight();
-	if (m_uTexWidth > m_D3DCaps.MaxTextureWidth || m_uTexHeight > m_D3DCaps.MaxTextureHeight) {
+	if ((m_uTexWidth > m_D3DCaps.MaxTextureWidth) || (m_uTexHeight > m_D3DCaps.MaxTextureHeight)) {
 		return E_FAIL;
 	}
-	EXECUTE_ASSERT(S_OK == fontBitmap.GetFloatCoords((FloatRect*)&m_fTexCoords, std::size(m_Characters)));
+	EXECUTE_ASSERT(S_OK == fontBitmap.GetFloatCoords(m_fTexCoords.data(), static_cast<UINT>(m_Characters.size())));
 
 	SAFE_RELEASE(m_pTexture);
 
@@ -199,16 +196,16 @@ HRESULT CD3D9Font::CreateFontBitmap(const WCHAR* strFontName, const UINT fontHei
 	D3DLOCKED_RECT d3dlr;
 	hr = m_pTexture->LockRect(0, &d3dlr, nullptr, D3DLOCK_DISCARD);
 	if (S_OK == hr) {
-		BYTE* pSrc = nullptr;
-		UINT uStride = 0;
+		BYTE* pSrc{ nullptr };
+		UINT uStride{ 0U };
 		hr = fontBitmap.Lock(&pSrc, uStride);
 		if (S_OK == hr) {
-			BYTE* pDst = (BYTE*)d3dlr.pBits;
-			for (UINT y = 0; y < m_uTexHeight; y++) {
-				uint32_t* pSrc32 = (uint32_t*)pSrc;
-				uint16_t* pDst16 = (uint16_t*)pDst;
+			BYTE* pDst{ reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(d3dlr.pBits))) };
+			for (UINT y{ 0U }; y < m_uTexHeight; ++y) {
+				std::uint32_t* pSrc32{ reinterpret_cast<std::uint32_t*>(const_cast<void*>(static_cast<const void*>(pSrc))) };
+				std::uint16_t* pDst16{ reinterpret_cast<std::uint16_t*>(const_cast<void*>(static_cast<const void*>(pDst))) };
 
-				for (UINT x = 0; x < m_uTexWidth; x++) {
+				for (UINT x{ 0U }; x < m_uTexWidth; ++x) {
 					*pDst16++ = A8R8G8B8toA8L8(*pSrc32++);
 				}
 				pSrc += uStride;
@@ -222,25 +219,24 @@ HRESULT CD3D9Font::CreateFontBitmap(const WCHAR* strFontName, const UINT fontHei
 	return hr;
 }
 
-SIZE CD3D9Font::GetMaxCharMetric()
-{
+[[nodiscard]] SIZE CD3D9Font::GetMaxCharMetric() const {
 	return m_MaxCharMetric;
 }
 
 // Get the dimensions of a text string
-HRESULT CD3D9Font::GetTextExtent(const WCHAR* strText, SIZE* pSize)
-{
-	if (nullptr == strText || nullptr == pSize) {
+[[nodiscard]] HRESULT CD3D9Font::GetTextExtent(const WCHAR* const strText, SIZE* const pSize) const {
+	if ((nullptr == strText) || (nullptr == pSize)) {
 		return E_POINTER;
 	}
 
-	float fRowWidth  = 0.0f;
-	float fRowHeight = (m_fTexCoords[0].bottom - m_fTexCoords[0].top)*m_uTexHeight;
-	float fWidth     = 0.0f;
-	float fHeight    = fRowHeight;
+	const WCHAR* strTextPtr{ strText };
+	float fRowWidth{ 0.0f };
+	const float fRowHeight{ static_cast<float>((m_fTexCoords[0].bottom - m_fTexCoords[0].top)*m_uTexHeight) };
+	float fWidth{ 0.0f };
+	float fHeight{ static_cast<float>(fRowHeight) };
 
-	while (*strText) {
-		WCHAR c = *strText++;
+	while (*strTextPtr) {
+		const WCHAR c{ static_cast<WCHAR>(*strTextPtr++) };
 
 		if (c == '\n') {
 			fRowWidth = 0.0f;
@@ -248,10 +244,10 @@ HRESULT CD3D9Font::GetTextExtent(const WCHAR* strText, SIZE* pSize)
 			continue;
 		}
 
-		const auto idx = Char2Index(c);
+		const auto idx{ Char2Index(c) };
 
-		const float tx1 = m_fTexCoords[idx].left;
-		const float tx2 = m_fTexCoords[idx].right;
+		const float tx1{ static_cast<float>(m_fTexCoords[idx].left) };
+		const float tx2{ static_cast<float>(m_fTexCoords[idx].right) };
 
 		fRowWidth += (tx2 - tx1)*m_uTexWidth;
 
@@ -260,15 +256,17 @@ HRESULT CD3D9Font::GetTextExtent(const WCHAR* strText, SIZE* pSize)
 		}
 	}
 
-	pSize->cx = (LONG)fWidth;
-	pSize->cy = (LONG)fHeight;
+	pSize->cx = static_cast<LONG>(fWidth);
+	pSize->cy = static_cast<LONG>(fHeight);
 
 	return S_OK;
 }
 
 // Draws 2D text. Note that sx and sy are in pixels
-HRESULT CD3D9Font::Draw2DText(float sx, float sy, const D3DCOLOR color, const WCHAR* strText, const UINT flags)
-{
+[[nodiscard]] HRESULT CD3D9Font::Draw2DText(const float sx, const float sy, const D3DCOLOR color, const WCHAR* const strText, const UINT flags){
+	const WCHAR* strTextPtr{ strText };
+	float x{ sx };
+	float y{ sy };
 	if (m_pd3dDevice == nullptr) {
 		return E_ABORT;
 	}
@@ -282,67 +280,67 @@ HRESULT CD3D9Font::Draw2DText(float sx, float sy, const D3DCOLOR color, const WC
 	m_pd3dDevice->SetPixelShader(nullptr);
 	m_pd3dDevice->SetStreamSource(0, m_pVertexBuffer, 0, sizeof(Font9Vertex));
 
-	const float fLineHeight = (m_fTexCoords[0].bottom - m_fTexCoords[0].top)*m_uTexHeight;
+	const float fLineHeight{ static_cast<float>((m_fTexCoords[0].bottom - m_fTexCoords[0].top)*m_uTexHeight) };
 
 	// Center the text block in the viewport
 	if (flags & D3DFONT_CENTERED_X) {
 		D3DVIEWPORT9 vp;
 		m_pd3dDevice->GetViewport(&vp);
-		const WCHAR* strTextTmp = strText;
-		float xFinal = 0.0f;
+		const WCHAR* strTextTmp{ strTextPtr };
+		float xFinal{ 0.0f };
 
 		while (*strTextTmp) {
-			WCHAR c = *strTextTmp++;
+			const WCHAR c{ static_cast<WCHAR>(*strTextTmp++) };
 
 			if (c == '\n') {
 				break;    // Isn't supported.
 			}
 
-			const auto idx = Char2Index(c);
+			const auto idx{ Char2Index(c) };
 
-			const float tx1 = m_fTexCoords[idx].left;
-			const float tx2 = m_fTexCoords[idx].right;
+			const float tx1{ static_cast<float>(m_fTexCoords[idx].left) };
+			const float tx2{ static_cast<float>(m_fTexCoords[idx].right) };
 
-			const float w = (tx2 - tx1) *  m_uTexWidth;
+			const float w{ static_cast<float>((tx2 - tx1) *  m_uTexWidth) };
 
 			xFinal += w;
 		}
 
-		sx = (vp.Width - xFinal) / 2.0f;
+		x = (vp.Width - xFinal) / 2.0f;
 	}
 	if (flags & D3DFONT_CENTERED_Y) {
 		D3DVIEWPORT9 vp;
 		m_pd3dDevice->GetViewport(&vp);
-		sy = (vp.Height - fLineHeight) / 2;
+		y = (vp.Height - fLineHeight) / 2;
 	}
 
 	// Adjust for character spacing
-	const float fStartX = sx;
+	const float fStartX{ static_cast<float>(x) };
 
 	// Fill vertex buffer
-	Font9Vertex* pVertices = nullptr;
-	UINT uNumTriangles = 0;
-	m_pVertexBuffer->Lock(0, 0, (void**)&pVertices, D3DLOCK_DISCARD);
+	Font9Vertex* pVertices{ nullptr };
+	UINT uNumTriangles{ 0U };
+	m_pVertexBuffer->Lock(0, 0, reinterpret_cast<void**>(const_cast<void*>(static_cast<const void*>(&pVertices))), D3DLOCK_DISCARD);
 
-	while (*strText) {
-		const WCHAR c = *strText++;
+	while (*strTextPtr) {
+		const WCHAR c{ static_cast<WCHAR>(*strTextPtr++) };
 
 		if (c == '\n') {
-			sx = fStartX;
-			sy += fLineHeight;
+			x = fStartX;
+			y += fLineHeight;
 			continue;
 		}
 
-		const auto tex = m_fTexCoords[Char2Index(c)];
+		const auto tex{ m_fTexCoords[Char2Index(c)] };
 
-		const float w = (tex.right - tex.left) * m_uTexWidth;
-		const float h = (tex.bottom - tex.top) * m_uTexHeight;
+		const float w{ static_cast<float>((tex.right - tex.left) * m_uTexWidth) };
+		const float h{ static_cast<float>((tex.bottom - tex.top) * m_uTexHeight) };
 
-		if (c != 0x0020 && c != 0x00A0) { // Space and No-Break Space
-			const float left   = sx - 0.5f;
-			const float right  = sx + w - 0.5f;
-			const float top    = sy - 0.5f;
-			const float bottom = sy + h - 0.5f;
+		if ((c != 0x0020) && (c != 0x00A0)) { // Space and No-Break Space
+			const float left{ static_cast<float>(x - 0.5f) };
+			const float right{ static_cast<float>(x + w - 0.5f) };
+			const float top{ static_cast<float>(y - 0.5f) };
+			const float bottom{ static_cast<float>(y + h - 0.5f) };
 
 			*pVertices++ = { {left , bottom, 0.9f, 1.0f}, color, {tex.left,  tex.bottom} };
 			*pVertices++ = { {left , top,    0.9f, 1.0f}, color, {tex.left,  tex.top}    };
@@ -357,12 +355,12 @@ HRESULT CD3D9Font::Draw2DText(float sx, float sy, const D3DCOLOR color, const WC
 				m_pVertexBuffer->Unlock();
 				m_pd3dDevice->DrawPrimitive(D3DPT_TRIANGLELIST, 0, uNumTriangles);
 				pVertices = nullptr;
-				m_pVertexBuffer->Lock(0, 0, (void**)&pVertices, D3DLOCK_DISCARD);
+				m_pVertexBuffer->Lock(0, 0, reinterpret_cast<void**>(const_cast<void*>(static_cast<const void*>(&pVertices))), D3DLOCK_DISCARD);
 				uNumTriangles = 0;
 			}
 		}
 
-		sx += w;
+		x += w;
 	}
 
 	// Unlock and render the vertex buffer

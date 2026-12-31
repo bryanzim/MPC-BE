@@ -36,27 +36,25 @@ BEGIN_MESSAGE_MAP(CStaticLink, CStatic)
 	ON_WM_SETCURSOR()
 END_MESSAGE_MAP()
 
-CStaticLink::CStaticLink(LPCTSTR lpText, bool bDeleteOnDestroy)
+CStaticLink::CStaticLink(const LPCTSTR lpText, const bool bDeleteOnDestroy)
 {
 	m_link = lpText;
 	m_color = g_colorUnvisited;
 	m_bDeleteOnDestroy = bDeleteOnDestroy;
 }
 
-LRESULT CStaticLink::OnNcHitTest(CPoint point)
-{
+[[nodiscard]] LRESULT CStaticLink::OnNcHitTest([[maybe_unused]] const CPoint point) {
 	return HTCLIENT;
 }
 
-HBRUSH CStaticLink::CtlColor(CDC* pDC, UINT nCtlColor)
-{
+[[nodiscard]] HBRUSH CStaticLink::CtlColor(CDC* const pDC, const UINT nCtlColor) {
 	ASSERT(nCtlColor == CTLCOLOR_STATIC);
-	DWORD dwStyle = GetStyle();
+	const DWORD dwStyle{ static_cast<DWORD>(GetStyle()) };
 
-	HBRUSH hbr = nullptr;
+	HBRUSH hbr{ nullptr };
 	if ((dwStyle & 0xFF) <= SS_RIGHT) {
 
-		if (!(HFONT)m_font) {
+		if (!reinterpret_cast<HFONT>(static_cast<void*>(m_font))) {
 
 			LOGFONTW lf;
 			GetFont()->GetObjectW(sizeof(lf), &lf);
@@ -68,13 +66,12 @@ HBRUSH CStaticLink::CtlColor(CDC* pDC, UINT nCtlColor)
 		pDC->SetTextColor(m_color);
 		pDC->SetBkMode(TRANSPARENT);
 
-		hbr = (HBRUSH)::GetStockObject(HOLLOW_BRUSH);
+		hbr = reinterpret_cast<HBRUSH>(::GetStockObject(HOLLOW_BRUSH));
 	}
 	return hbr;
 }
 
-void CStaticLink::OnLButtonDown(UINT nFlags, CPoint point)
-{
+void CStaticLink::OnLButtonDown([[maybe_unused]] const UINT nFlags, [[maybe_unused]] const CPoint point) {
 	if (m_link.IsEmpty()) {
 
 		m_link.LoadString(GetDlgCtrlID()) || (GetWindowTextW(m_link),1);
@@ -83,26 +80,24 @@ void CStaticLink::OnLButtonDown(UINT nFlags, CPoint point)
 		}
 	}
 
-	HINSTANCE h = m_link.Navigate();
-	if ((UINT_PTR)h > 32) {
+	const HINSTANCE h{ m_link.Navigate() };
+	if (reinterpret_cast<UINT_PTR>(h) > 32) {
 		m_color = g_colorVisited;
 		Invalidate();
 	} else {
-		MessageBeep(0);
+		::MessageBeep(0U);
 		DLog(L"*** WARNING: CStaticLink: unable to navigate link %s",
-			  (LPCTSTR)m_link);
+			  static_cast<LPCTSTR>(m_link));
 	}
 }
 
-BOOL CStaticLink::OnSetCursor(CWnd* pWnd, UINT nHitTest, UINT message)
-{
+[[nodiscard]] BOOL CStaticLink::OnSetCursor([[maybe_unused]] CWnd* const pWnd, [[maybe_unused]] const UINT nHitTest, [[maybe_unused]] const UINT message) {
 	::SetCursor(AfxGetApp()->LoadStandardCursor(IDC_HAND));
 
 	return TRUE;
 }
 
-void CStaticLink::PostNcDestroy()
-{
+void CStaticLink::PostNcDestroy() {
 	if (m_bDeleteOnDestroy) {
 		delete this;
 	}

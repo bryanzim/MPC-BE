@@ -24,13 +24,13 @@
 #include <d3d9.h>
 #include "IAllocatorPresenter.h"
 
-HRESULT CreateAllocatorPresenter(const CLSID& clsid, HWND hWnd, bool bFullscreen, IAllocatorPresenter** ppAP);
+[[nodiscard]] HRESULT CreateAllocatorPresenter(const CLSID& clsid, const HWND hWnd, const bool bFullscreen, IAllocatorPresenter** const ppAP);
 
-CString GetWindowsErrorMessage(HRESULT _Error, HMODULE _Module);
-const wchar_t* D3DFormatToString(D3DFORMAT format);
-const wchar_t* GetD3DFormatStr(D3DFORMAT Format);
+[[nodiscard]] CString GetWindowsErrorMessage(const HRESULT _Error, const HMODULE _Module);
+[[nodiscard]] const wchar_t* D3DFormatToString(const D3DFORMAT format);
+[[nodiscard]] const wchar_t* GetD3DFormatStr(const D3DFORMAT Format);
 
-HRESULT LoadSurfaceFromMemory(IDirect3DSurface9* pDestSurface, LPCVOID pSrcMemory, UINT SrcPitch, UINT SrcHeight);
+[[nodiscard]] HRESULT LoadSurfaceFromMemory(IDirect3DSurface9* const pDestSurface, const LPCVOID pSrcMemory, const UINT SrcPitch, const UINT SrcHeight);
 
 // Notify playback events
 interface __declspec(uuid("7DB66F45-A3CB-4B06-8219-916C33E53E2D"))

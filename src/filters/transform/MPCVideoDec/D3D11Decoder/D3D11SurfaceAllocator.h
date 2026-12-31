@@ -35,22 +35,22 @@ class CD3D11MediaSample
     friend class CD3D11SurfaceAllocator;
 
   public:
-    CD3D11MediaSample(CD3D11SurfaceAllocator *pAllocator, AVFrame *pFrame, HRESULT *phr);
+    CD3D11MediaSample(CD3D11SurfaceAllocator * const pAllocator, AVFrame * const pFrame, HRESULT * const phr);
     virtual ~CD3D11MediaSample();
 
     // IUnknown
-    STDMETHODIMP QueryInterface(REFIID riid, __deref_out void **ppv);
+    [[nodiscard]] STDMETHODIMP QueryInterface(REFIID riid, __deref_out void ** const ppv);
     STDMETHODIMP_(ULONG) AddRef();
     STDMETHODIMP_(ULONG) Release();
 
     // IMediaSample
-    STDMETHODIMP GetPointer(BYTE **ppBuffer) { return E_NOTIMPL; }
+    [[nodiscard]] STDMETHODIMP GetPointer([[maybe_unused]] BYTE ** const ppBuffer) { return E_NOTIMPL; }
 
     // IMediaSampleD3D11
-    STDMETHODIMP GetD3D11Texture(int nView, ID3D11Texture2D **ppTexture, UINT *pArraySlice);
+    [[nodiscard]] STDMETHODIMP GetD3D11Texture(const int nView, ID3D11Texture2D ** const ppTexture, UINT * const pArraySlice);
 
     // LAV Interface
-    STDMETHODIMP GetAVFrameBuffer(AVFrame *pFrame);
+    [[nodiscard]] STDMETHODIMP GetAVFrameBuffer(AVFrame * const pFrame);
 
   private:
     AVFrame *m_pFrame = nullptr;
@@ -60,10 +60,10 @@ class CD3D11MediaSample
 class CD3D11SurfaceAllocator : public CBaseAllocator
 {
   public:
-    CD3D11SurfaceAllocator(CD3D11Decoder* pDec, HRESULT *phr);
+    CD3D11SurfaceAllocator(CD3D11Decoder* const pDec, HRESULT * const phr);
     ~CD3D11SurfaceAllocator() = default;
 
-    STDMETHODIMP ReleaseBuffer(IMediaSample *pSample);
+    [[nodiscard]] STDMETHODIMP ReleaseBuffer(IMediaSample * const pSample);
 
     STDMETHODIMP_(BOOL) DecommitInProgress()
     {
@@ -87,10 +87,10 @@ class CD3D11SurfaceAllocator : public CBaseAllocator
 
   protected:
     virtual void Free(void);
-    virtual HRESULT Alloc(void);
+    [[nodiscard]] virtual HRESULT Alloc(void);
 
   private:
-    CD3D11Decoder* m_pDec = nullptr;
+    CD3D11Decoder* m_pDec{ nullptr };
     AVBufferRef *m_pFramesCtx = nullptr;
 
     friend class CD3D11MediaSample;

@@ -20,21 +20,23 @@
  */
 
 #include "stdafx.h"
+#include <cstring>
+
 #include "BaseSplitterFile.h"
 
 //
 // CBaseSplitterFile
 //
 
-CBaseSplitterFile::CBaseSplitterFile(IAsyncReader* pAsyncReader, HRESULT& hr, int fmode)
-	: m_pAsyncReader(pAsyncReader)
+CBaseSplitterFile::CBaseSplitterFile(IAsyncReader* const pAsyncReader, HRESULT& hr, const int fmode)
+	: m_pAsyncReader{pAsyncReader}
 {
 	if (!m_pAsyncReader) {
 		hr = E_UNEXPECTED;
 		return;
 	}
 
-	LONGLONG total = 0, available = 0;
+	LONGLONG total{ 0 }, available{ 0 };
 	hr = m_pAsyncReader->Length(&total, &available);
 	if (FAILED(hr)) {
 		return;
@@ -42,20 +44,20 @@ CBaseSplitterFile::CBaseSplitterFile(IAsyncReader* pAsyncReader, HRESULT& hr, in
 
 	if (!available && (fmode & FM_STREAM)) {
 		DLog(L"BaseSplitter : no data available in streaming mode, wait and try again.");
-		Sleep(500);
+		::Sleep(500);
 		hr = m_pAsyncReader->Length(&total, &available);
 		if (FAILED(hr)) {
 			return;
 		}
 	}
 
-	if (total > 0 && total == available) {
+	if ((total > 0) && (total == available)) {
 		m_fmode = FM_FILE;
 	}
-	else if (total > 0 && available < total) {
+	else if ((total > 0) && (available < total)) {
 		m_fmode = FM_FILE_DL;
 	}
-	else if (total == 0 && available > 0) {
+	else if ((total == 0) && (available > 0)) {
 		m_fmode = FM_STREAM;
 	}
 
@@ -67,15 +69,15 @@ CBaseSplitterFile::CBaseSplitterFile(IAsyncReader* pAsyncReader, HRESULT& hr, in
 	m_len		= m_fmode == FM_STREAM ? available : total;
 	m_available	= available;
 
-	int cachelen = 64 * KILOBYTE; // TODO: specify when streaming
+	int cachelen{ static_cast<int>(64 * KILOBYTE) }; // TODO: specify when streaming
 	if (!SetCacheSize(cachelen)) {
 		hr = E_OUTOFMEMORY;
 		return;
 	}
 
-	if (m_fmode == FM_FILE_DL
-			|| m_fmode == FM_STREAM
-			|| (m_fmode == FM_FILE && (fmode & FM_FILE_VAR))) {
+	if ((m_fmode == FM_FILE_DL)
+			|| (m_fmode == FM_STREAM)
+			|| ((m_fmode == FM_FILE) && (fmode & FM_FILE_VAR))) {
 		m_evStopThreadLength.Reset();
 		m_ThreadLength = std::thread([this] { ThreadUpdateLength(); });
 		::SetThreadPriority(m_ThreadLength.native_handle(), THREAD_PRIORITY_LOWEST);
@@ -94,12 +96,11 @@ CBaseSplitterFile::~CBaseSplitterFile()
 	}
 }
 
-HRESULT CBaseSplitterFile::Refresh()
-{
+[[nodiscard]] HRESULT CBaseSplitterFile::Refresh() {
 	CheckPointer(m_pAsyncReader, E_FAIL);
 
-	LONGLONG total = 0, available = 0;
-	HRESULT hr = m_pAsyncReader->Length(&total, &available);
+	LONGLONG total{ 0 }, available{ 0 };
+	const HRESULT hr{ static_cast<HRESULT>(m_pAsyncReader->Length(&total, &available)) };
 	if (SUCCEEDED(hr)) {
 		m_len = total;
 		m_available = available;
@@ -108,13 +109,12 @@ HRESULT CBaseSplitterFile::Refresh()
 	return hr;
 }
 
-void CBaseSplitterFile::ThreadUpdateLength()
-{
-	int count = 0;
+void CBaseSplitterFile::ThreadUpdateLength() {
+	int count{ 0 };
 	for (;;) {
-		DWORD dwObject = WaitForSingleObject(m_evStopThreadLength, 1000);
-		if (dwObject == WAIT_OBJECT_0
-				|| (m_fmode == FM_FILE && count >= 10)) {
+		const DWORD dwObject{ static_cast<DWORD>(::WaitForSingleObject(m_evStopThreadLength, 1000)) };
+		if ((dwObject == WAIT_OBJECT_0)
+				|| ((m_fmode == FM_FILE) && (count >= 10))) {
 			return;
 		} else {
 			LONGLONG total, available = 0;
@@ -122,10 +122,10 @@ void CBaseSplitterFile::ThreadUpdateLength()
 			if (m_fmode & (FM_FILE_VAR | FM_STREAM)) {
 				m_len = available;
 			} else if (m_fmode == FM_FILE) {
-				if (m_available && m_available < available) {
+				if (m_available && (m_available < available)) {
 					m_fmode = FM_FILE_VAR;
 				}
-				count++;
+				++count;
 			} else {
 				m_len = total;
 				if (total == available) {
@@ -142,8 +142,7 @@ void CBaseSplitterFile::ThreadUpdateLength()
 	return;
 }
 
-bool CBaseSplitterFile::SetCacheSize(int cachelen)
-{
+[[nodiscard]] bool CBaseSplitterFile::SetCacheSize(const int cachelen) {
 	m_cachetotal = 0;
 	m_pCache.reset(new(std::nothrow) BYTE[cachelen]);
 	if (!m_pCache) {
@@ -159,17 +158,15 @@ bool CBaseSplitterFile::SetCacheSize(int cachelen)
 	return true;
 }
 
-__int64 CBaseSplitterFile::GetPos()
-{
+[[nodiscard]] __int64 CBaseSplitterFile::GetPos() const {
 	return m_pos - (m_bitlen >> 3);
 }
 
-bool CBaseSplitterFile::WaitData(__int64 pos)
-{
-	int n = 0;
+[[nodiscard]] bool CBaseSplitterFile::WaitData(const __int64 pos) {
+	int n{ 0 };
 	while (pos > m_available) {
-		__int64 available = m_available;
-		Sleep(1000); // wait for 1 second until the data is loaded (TODO: specify size of the buffer when streaming)
+		const __int64 available{ static_cast<__int64>(m_available) };
+		::Sleep(1000); // wait for 1 second until the data is loaded (TODO: specify size of the buffer when streaming)
 
 		if (available == m_available) {
 			if (++n >= 10) {
@@ -181,7 +178,7 @@ bool CBaseSplitterFile::WaitData(__int64 pos)
 			n = 0;
 		}
 
-		if (m_hBreak && WaitForSingleObject(m_hBreak, 0) == WAIT_OBJECT_0) {
+		if (m_hBreak && (::WaitForSingleObject(m_hBreak, 0) == WAIT_OBJECT_0)) {
 			return false;
 		}
 	}
@@ -189,23 +186,19 @@ bool CBaseSplitterFile::WaitData(__int64 pos)
 	return true;
 }
 
-__int64 CBaseSplitterFile::GetAvailable()
-{
+[[nodiscard]] __int64 CBaseSplitterFile::GetAvailable() const {
 	return m_available;
 }
 
-__int64 CBaseSplitterFile::GetLength()
-{
+[[nodiscard]] __int64 CBaseSplitterFile::GetLength() const {
 	return m_len;
 }
 
-__int64 CBaseSplitterFile::GetRemaining()
-{
+[[nodiscard]] __int64 CBaseSplitterFile::GetRemaining() const {
 	return m_bConnectionLost ? 0 : m_len - GetPos();
 }
 
-void CBaseSplitterFile::Seek(__int64 pos)
-{
+void CBaseSplitterFile::Seek(const __int64 pos) {
 	if (m_pos != pos) {
 		if (IsStreaming()) {
 			m_pos = pos;
@@ -217,29 +210,27 @@ void CBaseSplitterFile::Seek(__int64 pos)
 	BitFlush();
 }
 
-void CBaseSplitterFile::Skip(const __int64 offset)
-{
+void CBaseSplitterFile::Skip(const __int64 offset) {
 	ASSERT(offset >= 0);
 	if (offset > 0) {
 		Seek(GetPos() + offset);
 	}
 }
 
-HRESULT CBaseSplitterFile::SyncRead(BYTE* pData, int& len)
-{
-	HRESULT hr = m_pAsyncReader->SyncRead(m_pos, len, pData);
+[[nodiscard]] HRESULT CBaseSplitterFile::SyncRead(BYTE* const pData, int& len){
+	HRESULT hr{ static_cast<HRESULT>(m_pAsyncReader->SyncRead(m_pos, len, pData)) };
 	if (FAILED(hr)) {
 		return hr;
 	}
 
-	if (hr == S_FALSE && IsStreaming()) {
+	if ((hr == S_FALSE) && IsStreaming()) {
 		DLog(L"CBaseSplitterFile::SyncRead() - we reached the end of data (pos: %I64d), but the size of the data changes, trying reading manually", m_pos);
 
-		int read = 0;
-		__int64 pos = m_pos;
+		int read{ 0 };
+		__int64 pos{ static_cast<__int64>(m_pos) };
 		do {
 			hr = m_pAsyncReader->SyncRead(pos++, 1, pData + read);
-		} while (hr == S_OK && (++read) < len);
+		} while ((hr == S_OK) && ((++read) < len));
 		DLog(L"    -> Read %d bytes", read);
 
 		len = read;
@@ -249,71 +240,72 @@ HRESULT CBaseSplitterFile::SyncRead(BYTE* pData, int& len)
 }
 
 #define Exit(hr) { m_hrLastReadError = hr; return hr; }
-HRESULT CBaseSplitterFile::Read(BYTE* pData, int len)
-{
+[[nodiscard]] HRESULT CBaseSplitterFile::Read(BYTE* const pData, const int len){
+	int remaining{ len };
+	BYTE* pDataPtr{ pData };
 	CheckPointer(m_pAsyncReader, E_NOINTERFACE);
 
-	__int64 new_pos = m_pos + len;
-	if (!IsStreaming() && (new_pos > m_len || m_bConnectionLost)) {
+	const __int64 new_pos{ static_cast<__int64>(m_pos + remaining) };
+	if (!IsStreaming() && ((new_pos > m_len) || m_bConnectionLost)) {
 		Exit(E_FAIL);
 	}
-	if (m_fmode == FM_FILE_DL && new_pos > m_available && !WaitData(new_pos)) {
+	if ((m_fmode == FM_FILE_DL) && (new_pos > m_available) && !WaitData(new_pos)) {
 		Exit(E_FAIL);
 	}
 
-	HRESULT hr = S_OK;
-	if (m_cachetotal == 0 || !m_pCache) {
-		hr = SyncRead(pData, len);
-		m_pos += len;
+	HRESULT hr{ static_cast<HRESULT>(S_OK) };
+	if ((m_cachetotal == 0) || !m_pCache) {
+		hr = SyncRead(pDataPtr, remaining);
+		m_pos += remaining;
 		Exit(hr);
 	}
 
-	if (m_cacheposPrevious <= m_pos && m_pos < m_cacheposPrevious + m_cachelenPrevious) {
-		int minlen = std::min<int>(len, m_cachelenPrevious - (m_pos - m_cacheposPrevious));
+	if ((m_cacheposPrevious <= m_pos) && (m_pos < m_cacheposPrevious + m_cachelenPrevious)) {
+		const int minlen{ static_cast<int>(std::min<int>(remaining, m_cachelenPrevious - (m_pos - m_cacheposPrevious))) };
 
-		memcpy(pData, &m_pCachePrevious.get()[m_pos - m_cacheposPrevious], minlen);
+		std::memcpy(pDataPtr, &m_pCachePrevious.get()[m_pos - m_cacheposPrevious], minlen);
 
-		len -= minlen;
+		remaining -= minlen;
 		m_pos += minlen;
-		pData += minlen;
+		pDataPtr += minlen;
 	}
 
-	BYTE* pCache = m_pCache.get();
-	if (m_cachepos <= m_pos && m_pos < m_cachepos + m_cachelen) {
-		int minlen = std::min<int>(len, m_cachelen - (m_pos - m_cachepos));
+	BYTE* pCache{ m_pCache.get() };
+	if ((m_cachepos <= m_pos) && (m_pos < m_cachepos + m_cachelen)) {
+		const int minlen{ static_cast<int>(std::min<int>(remaining, m_cachelen - (m_pos - m_cachepos))) };
 
-		memcpy(pData, &pCache[m_pos - m_cachepos], minlen);
+		std::memcpy(pDataPtr, &pCache[m_pos - m_cachepos], minlen);
 
-		len -= minlen;
+		remaining -= minlen;
 		m_pos += minlen;
-		pData += minlen;
+		pDataPtr += minlen;
 	}
 
-	while (len > m_cachetotal) {
-		hr = SyncRead(pData, m_cachetotal);
+	while (remaining > m_cachetotal) {
+		hr = SyncRead(pDataPtr, m_cachetotal);
 		if (S_OK != hr) {
 			Exit(hr);
 		}
 
-		len -= m_cachetotal;
+		remaining -= m_cachetotal;
 		m_pos += m_cachetotal;
-		pData += m_cachetotal;
+		pDataPtr += m_cachetotal;
 	}
 
-	if (len) {
+	if (remaining) {
 		m_cacheposPrevious = m_cachelenPrevious = 0;
 	}
 
-	while (len > 0) {
-		const __int64 tmplen = IsStreaming() ? m_cachetotal: m_available - m_pos;
-		int maxlen = (int)std::min<__int64>(tmplen, m_cachetotal);
-		int minlen = std::min(len, maxlen);
+	while (remaining > 0) {
+		const __int64 tmplen{ static_cast<__int64>(IsStreaming() ? m_cachetotal: m_available - m_pos) };
+		int maxlen{ static_cast<int>(std::min<__int64>(tmplen, m_cachetotal)) };
+		const int minlen{ static_cast<int>(std::min(remaining, maxlen)) };
 		if (minlen <= 0) {
 			Exit(S_FALSE);
 		}
 
-		if (len == minlen && m_pos > m_cachepos) {
-			memcpy(m_pCachePrevious.get(), pCache, m_cachelen);
+		if ((remaining == minlen) && (m_pos > m_cachepos)) {
+			std::memcpy(m_pCachePrevious.get(), pCache, m_cachelen);
 			m_cacheposPrevious = m_cachepos;
 			m_cachelenPrevious = m_cachelen;
 		}
@@ -326,29 +318,28 @@ HRESULT CBaseSplitterFile::Read(BYTE* pData, int len)
 		m_cachepos = m_pos;
 		m_cachelen = maxlen;
 
-		memcpy(pData, pCache, minlen);
+		std::memcpy(pDataPtr, pCache, minlen);
 
-		len -= minlen;
+		remaining -= minlen;
 		m_pos += minlen;
-		pData += minlen;
+		pDataPtr += minlen;
 	}
 
 	Exit(hr);
 }
 
-UINT64 CBaseSplitterFile::BitRead(int nBits, bool fPeek)
-{
-	ASSERT(nBits >= 0 && nBits <= 64);
+[[nodiscard]] UINT64 CBaseSplitterFile::BitRead(const int nBits, const bool fPeek) {
+	ASSERT((nBits >= 0) && (nBits <= 64));
 
 	while (m_bitlen < nBits) {
 		m_bitbuff <<= 8;
-		if (S_OK != Read((BYTE*)&m_bitbuff, 1)) {
+		if (S_OK != Read(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&m_bitbuff))), 1)) {
 			return 0;   // EOF? // ASSERT(0);
 		}
 		m_bitlen += 8;
 	}
 
-	int bitlen = m_bitlen - nBits;
+	const int bitlen{ static_cast<int>(m_bitlen - nBits) };
 
 	UINT64 ret;
 	// The shift to 64 bits can give incorrect results.
@@ -367,33 +358,28 @@ UINT64 CBaseSplitterFile::BitRead(int nBits, bool fPeek)
 	return ret;
 }
 
-void CBaseSplitterFile::BitByteAlign()
-{
+void CBaseSplitterFile::BitByteAlign() {
 	m_bitlen &= ~7;
 }
 
-void CBaseSplitterFile::BitFlush()
-{
+void CBaseSplitterFile::BitFlush() {
 	m_bitlen = 0;
 }
 
-HRESULT CBaseSplitterFile::ByteRead(void* pData, const __int64 len)
-{
+[[nodiscard]] HRESULT CBaseSplitterFile::ByteRead(void* const pData, const __int64 len){
 	Seek(GetPos());
-	return Read((BYTE*)pData, (int)len);
+	return Read(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(pData))), static_cast<int>(len));
 }
 
-UINT64 CBaseSplitterFile::UExpGolombRead()
-{
-	int n = -1;
-	for (BYTE b = 0; !b; n++) {
-		b = (BYTE)BitRead(1);
+[[nodiscard]] UINT64 CBaseSplitterFile::UExpGolombRead() {
+	int n{ -1 };
+	for (BYTE b{ 0U }; !b; ++n) {
+		b = static_cast<BYTE>(BitRead(1));
 	}
 	return (1ui64 << n) - 1 + BitRead(n);
 }
 
-INT64 CBaseSplitterFile::SExpGolombRead()
-{
-	UINT64 k = UExpGolombRead();
+[[nodiscard]] INT64 CBaseSplitterFile::SExpGolombRead() {
+	const UINT64 k{ static_cast<UINT64>(UExpGolombRead()) };
 	return ((k & 1) ? 1 : -1) * ((k + 1) >> 1);
 }

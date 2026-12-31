@@ -41,16 +41,16 @@ struct FullFileInfo {
 class CFileVersionInfo
 {
 public:
-	CFileVersionInfo();
+	explicit CFileVersionInfo();
 	virtual ~CFileVersionInfo();
 
-	static BOOL     Create(LPCWSTR lpszFileName, VS_FIXEDFILEINFO& FileInfo);
-	static BOOL     Create(LPCWSTR lpszFileName, VS_FIXEDFILEINFO& FileInfo, FullFileInfo& fullFileInfo);
+	[[nodiscard]] static BOOL Create(const LPCWSTR lpszFileName, VS_FIXEDFILEINFO& FileInfo);
+	[[nodiscard]] static BOOL Create(const LPCWSTR lpszFileName, VS_FIXEDFILEINFO& FileInfo, FullFileInfo& fullFileInfo);
 
-	static CStringW GetFileVersionEx(LPCWSTR lpszFileName);
-	static CStringW GetFileVersionExShort(LPCWSTR lpszFileName);
-	static UINT64   GetFileVersion(LPCWSTR lpszFileName);
+	[[nodiscard]] static CStringW GetFileVersionEx(const LPCWSTR lpszFileName);
+	[[nodiscard]] static CStringW GetFileVersionExShort(const LPCWSTR lpszFileName);
+	[[nodiscard]] static UINT64 GetFileVersion(const LPCWSTR lpszFileName);
 
 protected:
-	static BOOL GetTranslationId(LPVOID lpData, UINT unBlockSize, WORD wLangId, DWORD &dwId, BOOL bPrimaryEnough = FALSE);
+	[[nodiscard]] static BOOL GetTranslationId(const LPVOID lpData, const UINT unBlockSize, const WORD wLangId, DWORD &dwId, const BOOL bPrimaryEnough = FALSE);
 };

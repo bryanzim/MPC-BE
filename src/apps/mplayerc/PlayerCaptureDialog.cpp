@@ -20,6 +20,12 @@
  */
 
 #include "stdafx.h"
+#include <array>
+
+#include <cstring>
+#include <cmath>
+#include <cstddef>
+
 #include "MainFrm.h"
 #include "PlayerCaptureDialog.h"
 #include "FileDialogs.h"
@@ -30,33 +36,32 @@
 #include "filters/muxer/DSMMuxer/DSMMuxer.h"
 
 
-static bool LoadMediaType(const CStringW prefix, CStringW name, AM_MEDIA_TYPE** ppmt)
-{
+[[nodiscard]] static bool LoadMediaType(const CStringW prefix, const CStringW name, AM_MEDIA_TYPE** const ppmt) {
 	if (prefix.IsEmpty() || !ppmt) {
 		return false;
 	}
 
-	CProfile& profile = AfxGetProfile();
+	CProfile& profile{ AfxGetProfile() };
 	CStringW str;
-	if (!profile.ReadString(IDS_R_CAPTURE, prefix + L"DispName", str) || str != name) {
+	if (!profile.ReadString(IDS_R_CAPTURE, prefix + L"DispName", str) || (str != name)) {
 		return false;
 	}
 
-	*ppmt = (AM_MEDIA_TYPE*)CoTaskMemAlloc(sizeof(AM_MEDIA_TYPE));
+	*ppmt = reinterpret_cast<AM_MEDIA_TYPE*>(const_cast<void*>(static_cast<const void*>(::CoTaskMemAlloc(sizeof(AM_MEDIA_TYPE)))));
 	if (!*ppmt) {
 		return false;
 	}
 
-	ZeroMemory(*ppmt, sizeof(AM_MEDIA_TYPE));
-	BYTE* pData = nullptr;
-	UINT len = 0;
+	std::memset(*ppmt, 0, sizeof(AM_MEDIA_TYPE));
+	BYTE* pData{ nullptr };
+	UINT len{ 0U };
 	if (profile.ReadBinary(IDS_R_CAPTURE, prefix + L"MediaType", &pData, len)) {
 		if ( len != sizeof(AM_MEDIA_TYPE) ) {
-			CoTaskMemFree(*ppmt);
+			::CoTaskMemFree(*ppmt);
 			delete [] pData;
 			return false;
 		}
-		memcpy(*ppmt, pData, len);
+		std::memcpy(*ppmt, pData, len);
 		delete [] pData;
 		pData = nullptr;
 
@@ -69,8 +74,8 @@ static bool LoadMediaType(const CStringW prefix, CStringW name, AM_MEDIA_TYPE** 
 				return false;
 			}
 			(*ppmt)->cbFormat = len;
-			(*ppmt)->pbFormat = (BYTE*)CoTaskMemAlloc(len);
-			memcpy((*ppmt)->pbFormat, pData, len);
+			(*ppmt)->pbFormat = reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(::CoTaskMemAlloc(len))));
+			std::memcpy((*ppmt)->pbFormat, pData, len);
 			delete [] pData;
 		}
 	}
@@ -78,23 +83,22 @@ static bool LoadMediaType(const CStringW prefix, CStringW name, AM_MEDIA_TYPE** 
 	return true;
 }
 
-static void SaveMediaType(const CStringW prefix, const CStringW name, AM_MEDIA_TYPE* pmt)
-{
+static void SaveMediaType(const CStringW prefix, const CStringW name, AM_MEDIA_TYPE* const pmt){
 	if (prefix.IsEmpty() || !pmt) {
 		return;
 	}
 
-	CProfile& profile = AfxGetProfile();
+	CProfile& profile{ AfxGetProfile() };
 
 	if (profile.WriteString(IDS_R_CAPTURE, prefix + L"DispName", name)) {
-		profile.WriteBinary(IDS_R_CAPTURE, prefix + L"MediaType", (BYTE*)pmt, sizeof(AM_MEDIA_TYPE));
+		profile.WriteBinary(IDS_R_CAPTURE, prefix + L"MediaType", reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(pmt))), sizeof(AM_MEDIA_TYPE));
 		profile.WriteBinary(IDS_R_CAPTURE, prefix + L"Format", pmt->pbFormat, pmt->cbFormat);
 	}
 }
 
 static void LoadDefaultCodec(std::vector<Codec>& codecs, CComboBox& box, const GUID& cat)
 {
-	int len = box.GetCount();
+	const int len{ static_cast<int>(box.GetCount()) };
 	if (len >= 0) {
 		box.SetCurSel(0);
 	}
@@ -106,13 +110,13 @@ static void LoadDefaultCodec(std::vector<Codec>& codecs, CComboBox& box, const G
 	CString displayName;
 	AfxGetProfile().ReadString(IDS_R_CAPTURE L"\\" + CStringFromGUID(cat), L"DisplayName", displayName);
 
-	for (int i = 0; i < len; i++) {
-		int iSel = (int)box.GetItemData(i);
+	for (int i{ 0 }; i < len; ++i) {
+		const int iSel{ static_cast<int>(box.GetItemData(i)) };
 		if (iSel < 0) {
 			continue;
 		}
 
-		Codec& c = codecs[iSel];
+		Codec& c{ codecs[iSel] };
 		if (displayName.Compare(c.displayName) == 0) {
 			box.SetCurSel(i);
 			if (!c.pBF) {
@@ -129,40 +133,38 @@ static void SaveDefaultCodec(std::vector<Codec>& codecs, const CComboBox& box, c
 		return;
 	}
 
-	CString guid = CStringFromGUID(cat);
+	const CString guid{ CStringFromGUID(cat) };
 
 	AfxGetProfile().DeleteSection(IDS_R_CAPTURE L"\\" + guid);
 
-	int iSel = box.GetCurSel();
+	int iSel{ static_cast<int>(box.GetCurSel()) };
 	if (iSel < 0) {
 		return;
 	}
-	iSel = (int)box.GetItemData(iSel);
+	iSel = static_cast<int>(box.GetItemData(iSel));
 	if (iSel < 0) {
 		return;
 	}
 
-	Codec& codec = codecs[iSel];
+	Codec& codec{ codecs[iSel] };
 
 	AfxGetProfile().WriteString(IDS_R_CAPTURE L"\\" + guid, L"DisplayName", CString(codec.displayName));
 }
 
-static void SetupDefaultCaps(AM_MEDIA_TYPE* pmt, VIDEO_STREAM_CONFIG_CAPS& caps)
-{
-	ZeroMemory(&caps, sizeof(caps));
+static void SetupDefaultCaps(AM_MEDIA_TYPE* const pmt, VIDEO_STREAM_CONFIG_CAPS& caps) {
+	std::memset(&caps, 0, sizeof(caps));
 
 	if (!pmt) {
 		return;
 	}
 
-	VIDEOINFOHEADER* vih = (VIDEOINFOHEADER*)pmt->pbFormat;
-	UNREFERENCED_PARAMETER(vih);
+	[[maybe_unused]] VIDEOINFOHEADER* const vih{ reinterpret_cast<VIDEOINFOHEADER*>(const_cast<void*>(static_cast<const void*>(pmt->pbFormat))) };
 
-	BITMAPINFOHEADER* bih = (pmt->formattype == FORMAT_VideoInfo)
-							? &((VIDEOINFOHEADER*)pmt->pbFormat)->bmiHeader
+	BITMAPINFOHEADER* const bih { (pmt->formattype == FORMAT_VideoInfo)
+							? &(reinterpret_cast<VIDEOINFOHEADER*>(const_cast<void*>(static_cast<const void*>(pmt->pbFormat))))->bmiHeader
 							: (pmt->formattype == FORMAT_VideoInfo2)
-							? &((VIDEOINFOHEADER2*)pmt->pbFormat)->bmiHeader
-							: nullptr;
+							? &(reinterpret_cast<VIDEOINFOHEADER2*>(const_cast<void*>(static_cast<const void*>(pmt->pbFormat))))->bmiHeader
+							: nullptr};
 	if (!bih) {
 		return;
 	}
@@ -170,12 +172,12 @@ static void SetupDefaultCaps(AM_MEDIA_TYPE* pmt, VIDEO_STREAM_CONFIG_CAPS& caps)
 	caps.guid = GUID_NULL;
 	caps.VideoStandard = 0;
 	caps.InputSize.cx = bih->biWidth;
-	caps.InputSize.cy = abs(bih->biHeight);
+	caps.InputSize.cy = std::abs(bih->biHeight);
 	caps.MinCroppingSize = caps.MaxCroppingSize = caps.InputSize;
 	caps.CropGranularityX = caps.CropGranularityY = 1;
 	caps.CropAlignX = caps.CropAlignY = 1;
-	caps.MinOutputSize = CSize(64, 64);
-	caps.MaxOutputSize = CSize(768, 576);
+	caps.MinOutputSize = CSize{64, 64};
+	caps.MaxOutputSize = CSize{768, 576};
 	caps.OutputGranularityX = 16;
 	caps.OutputGranularityY = 1;
 	caps.StretchTapsX = caps.StretchTapsY = 0;
@@ -185,15 +187,14 @@ static void SetupDefaultCaps(AM_MEDIA_TYPE* pmt, VIDEO_STREAM_CONFIG_CAPS& caps)
 	caps.MinBitsPerSecond = caps.MaxBitsPerSecond = 0;
 }
 
-static void SetupDefaultCaps(AM_MEDIA_TYPE* pmt, AUDIO_STREAM_CONFIG_CAPS& caps)
-{
-	ZeroMemory(&caps, sizeof(caps));
+static void SetupDefaultCaps(AM_MEDIA_TYPE* const pmt, AUDIO_STREAM_CONFIG_CAPS& caps) {
+	std::memset(&caps, 0, sizeof(caps));
 
 	if (!pmt) {
 		return;
 	}
 
-	WAVEFORMATEX* wfe = (WAVEFORMATEX*)pmt->pbFormat;
+	WAVEFORMATEX* const wfe{ reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(pmt->pbFormat))) };
 
 	caps.guid = GUID_NULL;
 	caps.MinimumChannels = caps.MaximumChannels = wfe->nChannels;
@@ -205,7 +206,7 @@ static void SetupDefaultCaps(AM_MEDIA_TYPE* pmt, AUDIO_STREAM_CONFIG_CAPS& caps)
 }
 
 template<class T>
-static void SetupMediaTypes(IAMStreamConfig* pAMSC, CFormatArray<T>& tfa, CComboBox& type, CComboBox& dim, CMediaType& mt)
+static void SetupMediaTypes(IAMStreamConfig* const pAMSC, CFormatArray<T>& tfa, CComboBox& type, CComboBox& dim, CMediaType& mt)
 {
 	tfa.clear();
 	type.ResetContent();
@@ -217,34 +218,34 @@ static void SetupMediaTypes(IAMStreamConfig* pAMSC, CFormatArray<T>& tfa, CCombo
 		return;
 	}
 
-	AM_MEDIA_TYPE* pcurmt = nullptr;
+	AM_MEDIA_TYPE* pcurmt{ nullptr };
 	pAMSC->GetFormat(&pcurmt);
 
-	int iCount = 0, iSize;
-	if (SUCCEEDED(pAMSC->GetNumberOfCapabilities(&iCount, &iSize))
-			&& iSize == sizeof(T) && iCount > 0) {
-		for (int i = 0; i < iCount; i++) {
+	int iCount{ 0 }, iSize;
+	if ((SUCCEEDED(pAMSC->GetNumberOfCapabilities(&iCount, &iSize)))
+			&& (iSize == sizeof(T)) && (iCount > 0)) {
+		for (int i{ 0 }; i < iCount; ++i) {
 			T caps;
-			AM_MEDIA_TYPE* pmt = nullptr;
-			if (SUCCEEDED(pAMSC->GetStreamCaps(i, &pmt, (BYTE*)&caps))) {
+			AM_MEDIA_TYPE* pmt{ nullptr };
+			if (SUCCEEDED(pAMSC->GetStreamCaps(i, &pmt, reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&caps)))))) {
 				tfa.AddFormat(pmt, caps);
 			}
 		}
 
 		if (iSize == sizeof(VIDEO_STREAM_CONFIG_CAPS)) {
-			for (size_t i = 0, cnt = tfa.size(); i < cnt; i++) {
+			for (std::size_t i{ 0U }, cnt{ tfa.size() }; i < cnt; ++i) {
 				if (tfa[i]->size() != 1) {
 					continue;
 				}
 
-				CFormatElem<T>* pfe = tfa[i]->front().get();
+				CFormatElem<T>* pfe{ tfa[i]->front().get() };
 
-				if (pfe->mt.formattype != FORMAT_VideoInfo
-						&& pfe->mt.formattype != FORMAT_VideoInfo2) {
+				if ((pfe->mt.formattype != FORMAT_VideoInfo)
+						&& (pfe->mt.formattype != FORMAT_VideoInfo2)) {
 					continue;
 				}
 
-				static SIZE presets[] = {
+				static std::array<SIZE, 24U> presets{{
 					{160, 120}, {192, 144},
 					{320, 240}, {384, 288},
 					{480, 240}, {512, 288},
@@ -257,62 +258,62 @@ static void SetupMediaTypes(IAMStreamConfig* pAMSC, CFormatArray<T>& tfa, CCombo
 					{720, 480}, {720, 576},
 					{768, 240}, {768, 288},
 					{768, 480}, {768, 576},
-				};
+				}};
 
-				VIDEO_STREAM_CONFIG_CAPS* pcaps = (VIDEO_STREAM_CONFIG_CAPS*)&pfe->caps;
-				const BITMAPINFOHEADER* pBIHCur = GetBitmapInfoHeader(&pfe->mt);
+				VIDEO_STREAM_CONFIG_CAPS* const pcaps{ reinterpret_cast<VIDEO_STREAM_CONFIG_CAPS*>(const_cast<void*>(static_cast<const void*>(&pfe->caps))) };
+				const BITMAPINFOHEADER* const pBIHCur{ GetBitmapInfoHeader(&pfe->mt) };
 
-				for (size_t j = 0; j < std::size(presets); j++) {
-					if (presets[j].cx == pBIHCur->biWidth
-							&& presets[j].cy == abs(pBIHCur->biHeight)
-							|| presets[j].cx < pcaps->MinOutputSize.cx
-							|| presets[j].cx > pcaps->MaxOutputSize.cx
-							|| presets[j].cy < pcaps->MinOutputSize.cy
-							|| presets[j].cy > pcaps->MaxOutputSize.cy
-							|| presets[j].cx % pcaps->OutputGranularityX
-							|| presets[j].cy % pcaps->OutputGranularityY) {
+				for (std::size_t j{ 0U }; j < std::size(presets); ++j) {
+					if (((presets[j].cx == pBIHCur->biWidth)
+							&& (presets[j].cy == std::abs(pBIHCur->biHeight)))
+							|| (presets[j].cx < pcaps->MinOutputSize.cx)
+							|| (presets[j].cx > pcaps->MaxOutputSize.cx)
+							|| (presets[j].cy < pcaps->MinOutputSize.cy)
+							|| (presets[j].cy > pcaps->MaxOutputSize.cy)
+							|| (presets[j].cx % pcaps->OutputGranularityX)
+							|| (presets[j].cy % pcaps->OutputGranularityY)) {
 						continue;
 					}
 
-					CMediaType mtCap = pfe->mt;
+					CMediaType mtCap{ pfe->mt };
 
 					if (mtCap.formattype == FORMAT_VideoInfo) {
-						VIDEOINFOHEADER* vih = (VIDEOINFOHEADER*)mtCap.pbFormat;
+						VIDEOINFOHEADER* vih{ reinterpret_cast<VIDEOINFOHEADER*>(mtCap.pbFormat) };
 						vih->bmiHeader.biWidth		= presets[j].cx;
 						vih->bmiHeader.biHeight = presets[j].cy * (vih->bmiHeader.biHeight < 0 ? -1 : 1);
 						vih->bmiHeader.biSizeImage	= presets[j].cx * presets[j].cy * vih->bmiHeader.biBitCount>>3;
 
-						AM_MEDIA_TYPE* pmt = (AM_MEDIA_TYPE*)CoTaskMemAlloc(sizeof(AM_MEDIA_TYPE));
+						AM_MEDIA_TYPE* const pmt{ reinterpret_cast<AM_MEDIA_TYPE*>(const_cast<void*>(static_cast<const void*>(::CoTaskMemAlloc(sizeof(AM_MEDIA_TYPE))))) };
 						CopyMediaType(pmt, &mtCap);
 						tfa.AddFormat(pmt, pcaps, sizeof(*pcaps));
 
 						if (presets[j].cx*3 != presets[j].cy*4) {
-							int extra = mtCap.cbFormat - sizeof(VIDEOINFOHEADER);
-							int bmiHeaderSize = sizeof(vih->bmiHeader) + extra;
-							BYTE* pbmiHeader = DNew BYTE[bmiHeaderSize];
-							memcpy(pbmiHeader, &vih->bmiHeader, bmiHeaderSize);
+							const int extra{ static_cast<int>(mtCap.cbFormat - sizeof(VIDEOINFOHEADER)) };
+							const int bmiHeaderSize{ static_cast<int>(sizeof(vih->bmiHeader) + extra) };
+							BYTE* const pbmiHeader{ DNew BYTE[bmiHeaderSize] };
+							std::memcpy(pbmiHeader, &vih->bmiHeader, bmiHeaderSize);
 							mtCap.ReallocFormatBuffer(FIELD_OFFSET(VIDEOINFOHEADER2, bmiHeader) + bmiHeaderSize);
-							VIDEOINFOHEADER2* vih2 = (VIDEOINFOHEADER2*)mtCap.pbFormat;
-							memcpy(&vih2->bmiHeader, pbmiHeader, bmiHeaderSize);
+							VIDEOINFOHEADER2* vih2{ reinterpret_cast<VIDEOINFOHEADER2*>(mtCap.pbFormat) };
+							std::memcpy(&vih2->bmiHeader, pbmiHeader, bmiHeaderSize);
 							delete [] pbmiHeader;
 							vih2->dwInterlaceFlags = vih2->dwCopyProtectFlags = 0;
 							vih2->dwReserved1 = vih2->dwReserved2 = 0;
 							vih2->dwPictAspectRatioX = 4;
 							vih2->dwPictAspectRatioY = 3;
 
-							AM_MEDIA_TYPE* pmt2 = (AM_MEDIA_TYPE*)CoTaskMemAlloc(sizeof(AM_MEDIA_TYPE));
+							AM_MEDIA_TYPE* const pmt2{ reinterpret_cast<AM_MEDIA_TYPE*>(const_cast<void*>(static_cast<const void*>(::CoTaskMemAlloc(sizeof(AM_MEDIA_TYPE))))) };
 							CopyMediaType(pmt2, &mtCap);
 							tfa.AddFormat(pmt2, pcaps, sizeof(*pcaps));
 						}
 					} else if (mtCap.formattype == FORMAT_VideoInfo2) {
-						VIDEOINFOHEADER2* vih2 = (VIDEOINFOHEADER2*)mtCap.pbFormat;
+						VIDEOINFOHEADER2* const vih2{ reinterpret_cast<VIDEOINFOHEADER2*>(mtCap.pbFormat) };
 						vih2->bmiHeader.biWidth		= presets[j].cx;
 						vih2->bmiHeader.biHeight = presets[j].cy * (vih2->bmiHeader.biHeight < 0 ? -1 : 1);
 						vih2->bmiHeader.biSizeImage	= presets[j].cx * presets[j].cy * vih2->bmiHeader.biBitCount>>3;
 						vih2->dwPictAspectRatioX	= 4;
 						vih2->dwPictAspectRatioY	= 3;
 
-						AM_MEDIA_TYPE* pmt = (AM_MEDIA_TYPE*)CoTaskMemAlloc(sizeof(AM_MEDIA_TYPE));
+						AM_MEDIA_TYPE* const pmt{ reinterpret_cast<AM_MEDIA_TYPE*>(const_cast<void*>(static_cast<const void*>(::CoTaskMemAlloc(sizeof(AM_MEDIA_TYPE))))) };
 						CopyMediaType(pmt, &mtCap);
 						tfa.AddFormat(pmt, pcaps, sizeof(*pcaps));
 					}
@@ -322,8 +323,8 @@ static void SetupMediaTypes(IAMStreamConfig* pAMSC, CFormatArray<T>& tfa, CCombo
 	}
 
 	if (tfa.empty()) {
-		if (pcurmt && (pcurmt->majortype == MEDIATYPE_Video || pcurmt->majortype == MEDIATYPE_Audio)) {
-			AM_MEDIA_TYPE* pmt = (AM_MEDIA_TYPE*)CoTaskMemAlloc(sizeof(AM_MEDIA_TYPE));
+		if (pcurmt && ((pcurmt->majortype == MEDIATYPE_Video) || (pcurmt->majortype == MEDIATYPE_Audio))) {
+			AM_MEDIA_TYPE* const pmt{ reinterpret_cast<AM_MEDIA_TYPE*>(const_cast<void*>(static_cast<const void*>(::CoTaskMemAlloc(sizeof(AM_MEDIA_TYPE))))) };
 			CopyMediaType(pmt, pcurmt);
 			T caps;
 			SetupDefaultCaps(pmt, caps);
@@ -338,11 +339,11 @@ static void SetupMediaTypes(IAMStreamConfig* pAMSC, CFormatArray<T>& tfa, CCombo
 	}
 
 	for (const auto& pf : tfa) {
-		AddStringData(type, pf->name, (DWORD_PTR)pf.get());
+		AddStringData(type, pf->name, reinterpret_cast<DWORD_PTR>(pf.get()));
 	}
 
-	CFormat<T>* pf = nullptr;
-	CFormatElem<T>* pfeCurrent = nullptr;
+	CFormat<T>* pf{ nullptr };
+	CFormatElem<T>* pfeCurrent{ nullptr };
 
 	if (!pcurmt) {
 		pf = tfa.front().get();
@@ -354,27 +355,27 @@ static void SetupMediaTypes(IAMStreamConfig* pAMSC, CFormatArray<T>& tfa, CCombo
 	}
 
 	for (const auto& pfe : *pf) {
-		AddStringData(dim, tfa.MakeDimensionName(pfe.get()), (DWORD_PTR)pfe.get());
+		AddStringData(dim, tfa.MakeDimensionName(pfe.get()), reinterpret_cast<DWORD_PTR>(pfe.get()));
 	}
 
-	int iType = type.SetCurSel(type.FindStringExact(0, pf->name));
-	if (iType < 0 && type.GetCount()) {
+	const int iType{ static_cast<int>(type.SetCurSel(type.FindStringExact(0, pf->name))) };
+	if ((iType < 0) && type.GetCount()) {
 		type.SetCurSel(0);
 	}
-	int iDim = dim.SetCurSel(dim.FindStringExact(0, tfa.MakeDimensionName(pfeCurrent)));
+	const int iDim{ static_cast<int>(dim.SetCurSel(dim.FindStringExact(0, tfa.MakeDimensionName(pfeCurrent)))) };
 	//if (iDim < 0 && dim.GetCount()) dim.SetCurSel(iDim = 0);
 
 	CorrectComboListWidth(type);
 	CorrectComboListWidth(dim);
 
 	if (iDim >= 0) {
-		mt = ((CFormatElem<T>*)dim.GetItemData(iDim))->mt;
+		mt = (reinterpret_cast<CFormatElem<T>*>(dim.GetItemData(iDim)))->mt;
 	} else if (pcurmt) {
 		mt = *pcurmt;
 	}
 
-	type.EnableWindow(type.GetCount() > 0);
-	dim.EnableWindow(dim.GetCount() > 0);
+	type.EnableWindow(type.GetCount() > 0U);
+	dim.EnableWindow(dim.GetCount() > 0U);
 
 	if (pcurmt) {
 		DeleteMediaType(pcurmt);
@@ -390,21 +391,21 @@ static bool SetupDimension(CFormatArray<T>& tfa, CComboBox& type, CComboBox& dim
 	dim.ResetContent();
 	dim.EnableWindow(FALSE);
 
-	int iSel = type.GetCurSel();
+	const int iSel{ static_cast<int>(type.GetCurSel()) };
 	if (iSel < 0) {
 		return false;
 	}
 
-	CFormat<T>* pf = (CFormat<T>*)type.GetItemData(iSel);
+	CFormat<T>* const pf{ reinterpret_cast<CFormat<T>*>(type.GetItemData(iSel)) };
 
 	for (const auto& pfe : *pf) {
-		AddStringData(dim, tfa.MakeDimensionName(pfe.get()), (DWORD_PTR)pfe.get());
+		AddStringData(dim, tfa.MakeDimensionName(pfe.get()), reinterpret_cast<DWORD_PTR>(pfe.get()));
 	}
 
 	CorrectComboListWidth(dim);
 
 	dim.SetCurSel(dim.FindStringExact(0, str));
-	dim.EnableWindow(dim.GetCount() > 0);
+	dim.EnableWindow(dim.GetCount() > 0U);
 
 	return(dim.GetCurSel() >= 0);
 }
@@ -439,11 +440,11 @@ static void InitCodecList(std::vector<Codec>& codecs, CComboBox& box, const GUID
 		pMoniker->BindToStorage(0, 0, IID_PPV_ARGS(&pPB));
 
 		CComVariant var;
-		if (!pPB || FAILED(pPB->Read(L"FriendlyName", &var, nullptr))) {
+		if (!pPB || (FAILED(pPB->Read(L"FriendlyName", &var, nullptr)))) {
 			continue;
 		}
 
-		CStringW str = CStringW(c.displayName).MakeLower();
+		const CStringW str{ CStringW(c.displayName).MakeLower() };
 		if (StartsWith(str, L"@device:sw:")) {
 			c.friendlyName = L"(DS)";
 		}
@@ -467,53 +468,53 @@ static void InitCodecList(std::vector<Codec>& codecs, CComboBox& box, const GUID
 		c.friendlyName.AppendFormat(L" %s", var.bstrVal);
 
 		codecs.emplace_back(c);
-		AddStringData(box, c.friendlyName, (int)codecs.size()-1);
+		AddStringData(box, c.friendlyName, static_cast<int>(codecs.size())-1);
 	}
 	EndEnumSysDev;
 
-	box.EnableWindow(box.GetCount() > 1);
+	box.EnableWindow(box.GetCount() > 1U);
 
 	CorrectComboListWidth(box);
 
 	LoadDefaultCodec(codecs, box, cat);
 }
 
-static int ShowPPage(std::vector<Codec>& codecs, const CComboBox& box, HWND hWnd = nullptr)
+static int ShowPPage(std::vector<Codec>& codecs, const CComboBox& box, const HWND hWnd = nullptr)
 {
-	int iSel = box.GetCurSel();
+	int iSel{ static_cast<int>(box.GetCurSel()) };
 	if (iSel < 0) {
 		return -1;
 	}
 
-	iSel = (int)box.GetItemData(iSel);
+	iSel = static_cast<int>(box.GetItemData(iSel));
 	if (iSel < 0) {
 		return -1;
 	}
 
-	Codec& c = codecs[iSel];
+	Codec& c{ codecs[iSel] };
 
 	if (!c.pBF) {
 		c.pMoniker->BindToObject(nullptr, nullptr, IID_PPV_ARGS(&c.pBF));
 	}
 
-	if (CComQIPtr<ISpecifyPropertyPages> pSPP = c.pBF.p) {
+	if (CComQIPtr<ISpecifyPropertyPages> pSPP{ c.pBF.p }) {
 		CAUUID caGUID;
 		caGUID.pElems = nullptr;
 		if (SUCCEEDED(pSPP->GetPages(&caGUID))) {
-			IUnknown* lpUnk = nullptr;
+			IUnknown* lpUnk{ nullptr };
 			pSPP.QueryInterface(&lpUnk);
 			OleCreatePropertyFrame(
 				hWnd, 0, 0, CStringW(c.friendlyName),
-				1, (IUnknown**)&lpUnk,
+				1, reinterpret_cast<IUnknown**>(const_cast<void*>(static_cast<const void*>(&lpUnk))),
 				caGUID.cElems, caGUID.pElems,
 				0, 0, nullptr);
 			lpUnk->Release();
 
 			if (caGUID.pElems) {
-				CoTaskMemFree(caGUID.pElems);
+				::CoTaskMemFree(caGUID.pElems);
 			}
 		}
-	} else if (CComQIPtr<IAMVfwCompressDialogs> pAMVfWCD = c.pBF.p) {
+	} else if (CComQIPtr<IAMVfwCompressDialogs> pAMVfWCD{ c.pBF.p }) {
 		if (pAMVfWCD->ShowDialog(VfwCompressDialog_QueryConfig, nullptr) == S_OK) {
 			pAMVfWCD->ShowDialog(VfwCompressDialog_Config, hWnd);
 		}
@@ -525,9 +526,9 @@ static int ShowPPage(std::vector<Codec>& codecs, const CComboBox& box, HWND hWnd
 // CPlayerCaptureDialog dialog
 
 //IMPLEMENT_DYNAMIC(CPlayerCaptureDialog, CResizableDialog)
-CPlayerCaptureDialog::CPlayerCaptureDialog(CMainFrame* pMainFrame)
-	: CResizableDialog(CPlayerCaptureDialog::IDD, nullptr)
-	, m_pMainFrame(pMainFrame)
+CPlayerCaptureDialog::CPlayerCaptureDialog(CMainFrame* const pMainFrame)
+	: CResizableDialog{CPlayerCaptureDialog::IDD, nullptr}
+	, m_pMainFrame{pMainFrame}
 {
 	EmptyVideo();
 	EmptyAudio();
@@ -539,13 +540,11 @@ CPlayerCaptureDialog::~CPlayerCaptureDialog()
 	EmptyAudio();
 }
 
-BOOL CPlayerCaptureDialog::Create(CWnd* pParent)
-{
+[[nodiscard]] BOOL CPlayerCaptureDialog::Create(CWnd* const pParent){
 	return __super::Create(IDD, pParent);
 }
 
-void CPlayerCaptureDialog::DoDataExchange(CDataExchange* pDX)
-{
+void CPlayerCaptureDialog::DoDataExchange(CDataExchange* const pDX){
 	__super::DoDataExchange(pDX);
 	DDX_Control(pDX, IDC_COMBO4, m_vidinput);
 	DDX_Control(pDX, IDC_COMBO1, m_vidtype);
@@ -582,12 +581,11 @@ void CPlayerCaptureDialog::DoDataExchange(CDataExchange* pDX)
 	DDX_Control(pDX, IDC_COMBO14, m_muxctrl);
 }
 
-BOOL CPlayerCaptureDialog::PreTranslateMessage(MSG* pMsg)
-{
+[[nodiscard]] BOOL CPlayerCaptureDialog::PreTranslateMessage(MSG* const pMsg){
 	if (pMsg->message == WM_KEYDOWN) {
 		if (pMsg->wParam == VK_RETURN) {
-			CWnd* pFocused = GetFocus();
-			if (pFocused && pFocused->m_hWnd == m_vidfpsedit.m_hWnd) {
+			CWnd* const pFocused{ GetFocus() };
+			if (pFocused && (pFocused->m_hWnd == m_vidfpsedit.m_hWnd)) {
 				UpdateGraph();
 			}
 		}
@@ -596,11 +594,10 @@ BOOL CPlayerCaptureDialog::PreTranslateMessage(MSG* pMsg)
 	return __super::PreTranslateMessage(pMsg);
 }
 
-void CPlayerCaptureBar::ReloadTranslatableResources()
-{
+void CPlayerCaptureBar::ReloadTranslatableResources() {
 	SetWindowText(ResStr(IDS_CAPTURE_SETTINGS));
 
-	bool bWasInitialized = m_capdlg.IsInitialized();
+	const bool bWasInitialized{ static_cast<bool>(m_capdlg.IsInitialized()) };
 	m_capdlg.DestroyWindow();
 	m_capdlg.Create(this);
 	m_capdlg.ShowWindow(SW_SHOWNORMAL);
@@ -614,8 +611,7 @@ void CPlayerCaptureBar::ReloadTranslatableResources()
 	}
 }
 
-void CPlayerCaptureDialog::InitControls()
-{
+void CPlayerCaptureDialog::InitControls() {
 	if (!m_bInitialized) {
 		m_bInitialized = true;
 
@@ -625,7 +621,7 @@ void CPlayerCaptureDialog::InitControls()
 		InitCodecList(m_pAudEncArray, m_audcodec, CLSID_AudioCompressorCategory);
 		UpdateAudioCodec();
 
-		CProfile& profile = AfxGetProfile();
+		CProfile& profile{ AfxGetProfile() };
 		profile.ReadInt(IDS_R_CAPTURE, L"VidBuffers", m_nVidBuffers);
 		profile.ReadInt(IDS_R_CAPTURE, L"AudBuffers", m_nAudBuffers);
 		profile.ReadInt(IDS_R_CAPTURE, L"VidOutput", m_fVidOutput);
@@ -636,23 +632,23 @@ void CPlayerCaptureDialog::InitControls()
 		profile.ReadString(IDS_R_CAPTURE, L"FileName", m_file);
 		profile.ReadInt(IDS_R_CAPTURE, L"SepAudio", m_fSepAudio);
 
-		CString dir = m_file.Left(m_file.ReverseFind('\\'));
+		const CString dir{ m_file.Left(m_file.ReverseFind('\\')) };
 		// Overwrite m_file if it isn't a valid path
-		if (!PathFileExistsW(dir) || dir.IsEmpty()) {
+		if (!::PathFileExistsW(dir) || dir.IsEmpty()) {
 			m_file.Empty();
 
-			PWSTR pathVideos = nullptr;
-			HRESULT hr = SHGetKnownFolderPath(FOLDERID_Videos, 0, nullptr, &pathVideos);
+			PWSTR pathVideos{ nullptr };
+			const HRESULT hr{ static_cast<HRESULT>(::SHGetKnownFolderPath(FOLDERID_Videos, 0, nullptr, &pathVideos)) };
 			if (SUCCEEDED(hr)) {
 				m_file = CStringW(pathVideos) + L"\\MPC-BE Capture";
-				if (!PathFileExistsW(m_file)) {
-					VERIFY(CreateDirectoryW(m_file, nullptr));
+				if (!::PathFileExistsW(m_file)) {
+					VERIFY(::CreateDirectoryW(m_file, nullptr));
 				}
 			} else {
 				// Use current directory
 				m_file = GetCurrentDir();
 			}
-			CoTaskMemFree(pathVideos);
+			::CoTaskMemFree(pathVideos);
 
 			m_file.AppendFormat(L"\\%s_capture_[time].avi", AfxGetApp()->m_pszExeName);
 		}
@@ -667,12 +663,11 @@ void CPlayerCaptureDialog::InitControls()
 	}
 }
 
-void CPlayerCaptureDialog::EmptyVideo()
-{
+void CPlayerCaptureDialog::EmptyVideo() {
 	// first save channel from previous session
 
 	if (m_pAMTuner && !m_vidDisplayName.IsEmpty()) {
-		long lChannel = 0, lVivSub = 0, lAudSub = 0;
+		long lChannel{ 0 }, lVivSub{ 0 }, lAudSub{ 0 };
 		m_pAMTuner->get_Channel(&lChannel, &lVivSub, &lAudSub);
 		AfxGetProfile().WriteInt(IDS_R_CAPTURE, L"Channel", lChannel);
 	}
@@ -702,8 +697,7 @@ void CPlayerCaptureDialog::EmptyVideo()
 	}
 }
 
-void CPlayerCaptureDialog::EmptyAudio()
-{
+void CPlayerCaptureDialog::EmptyAudio() {
 	m_afa.clear();
 
 	m_pAMASC = nullptr;
@@ -720,8 +714,7 @@ void CPlayerCaptureDialog::EmptyAudio()
 	}
 }
 
-void CPlayerCaptureDialog::UpdateMediaTypes()
-{
+void CPlayerCaptureDialog::UpdateMediaTypes() {
 	UpdateData();
 
 	// fps
@@ -730,7 +723,7 @@ void CPlayerCaptureDialog::UpdateMediaTypes()
 	m_vidfpsedit.GetWindowText(fps);
 	if (!fps.IsEmpty()) {
 		float ffps;
-		swscanf_s(fps, L"%f", &ffps);
+		::swscanf_s(fps, L"%f", &ffps);
 		if (ffps > 0) {
 			m_vidfps = ffps;
 		}
@@ -739,21 +732,21 @@ void CPlayerCaptureDialog::UpdateMediaTypes()
 	// video
 
 	{
-		AM_MEDIA_TYPE* pmt = nullptr;
-		VIDEO_STREAM_CONFIG_CAPS* pcaps = nullptr;
+		AM_MEDIA_TYPE* pmt{ nullptr };
+		VIDEO_STREAM_CONFIG_CAPS* pcaps{ nullptr };
 
-		int i = m_viddimension.GetCurSel();
+		const int i{ static_cast<int>(m_viddimension.GetCurSel()) };
 		if (i >= 0) {
-			pmt = (AM_MEDIA_TYPE*)CoTaskMemAlloc(sizeof(AM_MEDIA_TYPE));
-			CopyMediaType(pmt, &((CVidFormatElem*)m_viddimension.GetItemData(i))->mt);
-			pcaps = &((CVidFormatElem*)m_viddimension.GetItemData(i))->caps;
+			pmt = reinterpret_cast<AM_MEDIA_TYPE*>(const_cast<void*>(static_cast<const void*>(::CoTaskMemAlloc(sizeof(AM_MEDIA_TYPE)))));
+			CopyMediaType(pmt, &(reinterpret_cast<CVidFormatElem*>(m_viddimension.GetItemData(i)))->mt);
+			pcaps = &(reinterpret_cast<CVidFormatElem*>(m_viddimension.GetItemData(i)))->caps;
 		} else if (m_pAMVSC) {
 			m_pAMVSC->GetFormat(&pmt);
 		}
 
 		if (pmt) {
 			if (m_vidfps > 0) {
-				REFERENCE_TIME atpf = (REFERENCE_TIME)(10000000.0 / m_vidfps);
+				const REFERENCE_TIME atpf{ static_cast<REFERENCE_TIME>((10000000.0 / m_vidfps)) };
 
 				if (pcaps) {
 					// FIXME: some drivers do not set the interval right and they still accept the preferable but unfortunately out-of-range fps
@@ -761,17 +754,17 @@ void CPlayerCaptureDialog::UpdateMediaTypes()
 				}
 
 				if (pmt->formattype == FORMAT_VideoInfo) {
-					((VIDEOINFOHEADER*)pmt->pbFormat)->AvgTimePerFrame = atpf;
+					(reinterpret_cast<VIDEOINFOHEADER*>(const_cast<void*>(static_cast<const void*>(pmt->pbFormat))))->AvgTimePerFrame = atpf;
 				} else if (pmt->formattype == FORMAT_VideoInfo2) {
-					((VIDEOINFOHEADER2*)pmt->pbFormat)->AvgTimePerFrame = atpf;
+					(reinterpret_cast<VIDEOINFOHEADER2*>(const_cast<void*>(static_cast<const void*>(pmt->pbFormat))))->AvgTimePerFrame = atpf;
 				}
 			}
 
-			BITMAPINFOHEADER* bih = (pmt->formattype == FORMAT_VideoInfo)
-									? &((VIDEOINFOHEADER*)pmt->pbFormat)->bmiHeader
+			BITMAPINFOHEADER* const bih { (pmt->formattype == FORMAT_VideoInfo)
+									? &(reinterpret_cast<VIDEOINFOHEADER*>(const_cast<void*>(static_cast<const void*>(pmt->pbFormat))))->bmiHeader
 									: (pmt->formattype == FORMAT_VideoInfo2)
-									? &((VIDEOINFOHEADER2*)pmt->pbFormat)->bmiHeader
-									: nullptr;
+									? &(reinterpret_cast<VIDEOINFOHEADER2*>(const_cast<void*>(static_cast<const void*>(pmt->pbFormat))))->bmiHeader
+									: nullptr};
 			if (bih) {
 				bih->biWidth = m_vidhor.GetPos32();
 				bih->biHeight = m_vidver.GetPos32();
@@ -787,12 +780,12 @@ void CPlayerCaptureDialog::UpdateMediaTypes()
 	// audio
 
 	{
-		AM_MEDIA_TYPE* pmt = nullptr;
+		AM_MEDIA_TYPE* pmt{ nullptr };
 
-		int i = m_auddimension.GetCurSel();
+		const int i{ static_cast<int>(m_auddimension.GetCurSel()) };
 		if (i >= 0) {
-			pmt = (AM_MEDIA_TYPE*)CoTaskMemAlloc(sizeof(AM_MEDIA_TYPE));
-			CopyMediaType(pmt, &((CAudFormatElem*)m_auddimension.GetItemData(i))->mt);
+			pmt = reinterpret_cast<AM_MEDIA_TYPE*>(const_cast<void*>(static_cast<const void*>(::CoTaskMemAlloc(sizeof(AM_MEDIA_TYPE)))));
+			CopyMediaType(pmt, &(reinterpret_cast<CAudFormatElem*>(m_auddimension.GetItemData(i)))->mt);
 		} else if (m_pAMASC) {
 			m_pAMASC->GetFormat(&pmt);
 		}
@@ -806,14 +799,13 @@ void CPlayerCaptureDialog::UpdateMediaTypes()
 	}
 }
 
-void CPlayerCaptureDialog::UpdateUserDefinableControls()
-{
-	int iSel = m_viddimension.GetCurSel();
+void CPlayerCaptureDialog::UpdateUserDefinableControls() {
+	const int iSel{ static_cast<int>(m_viddimension.GetCurSel()) };
 	if (iSel < 0) {
 		return;
 	}
 
-	CVidFormatElem* pvfe = (CVidFormatElem*)m_viddimension.GetItemData(iSel);
+	CVidFormatElem* const pvfe{ reinterpret_cast<CVidFormatElem*>(m_viddimension.GetItemData(iSel)) };
 	if (!pvfe) {
 		return;
 	}
@@ -822,27 +814,26 @@ void CPlayerCaptureDialog::UpdateUserDefinableControls()
 		return;
 	}
 
-	AM_MEDIA_TYPE* pmt = nullptr;
+	AM_MEDIA_TYPE* pmt{ nullptr };
 	m_pAMVSC->GetFormat(&pmt);
 	if (!pmt) {
 		return;
 	}
 
-	BITMAPINFOHEADER* bih = (pmt->formattype == FORMAT_VideoInfo)
-							? &((VIDEOINFOHEADER*)pmt->pbFormat)->bmiHeader
+	BITMAPINFOHEADER* const bih { (pmt->formattype == FORMAT_VideoInfo)
+							? &(reinterpret_cast<VIDEOINFOHEADER*>(const_cast<void*>(static_cast<const void*>(pmt->pbFormat))))->bmiHeader
 							: (pmt->formattype == FORMAT_VideoInfo2)
-							? &((VIDEOINFOHEADER2*)pmt->pbFormat)->bmiHeader
-							: nullptr;
+							? &(reinterpret_cast<VIDEOINFOHEADER2*>(const_cast<void*>(static_cast<const void*>(pmt->pbFormat))))->bmiHeader
+							: nullptr};
 
 	if (!bih) {
 		return;
 	}
 
-	UDACCEL ua[3] = {{0,0},{2,0},{4,0}};
+	std::array<UDACCEL, 3U> ua{{{0,0},{2,0},{4,0}}};
 
-	int w = m_vidhor.GetPos32(), h = m_vidver.GetPos32();
-	UNREFERENCED_PARAMETER(w);
-	UNREFERENCED_PARAMETER(h);
+	[[maybe_unused]] const int w{ m_vidhor.GetPos32() };
+	[[maybe_unused]] const int h{ m_vidver.GetPos32() };
 
 	m_vidhor.SetRange32(pvfe->caps.MinOutputSize.cx, pvfe->caps.MaxOutputSize.cx);
 	/*
@@ -854,36 +845,35 @@ void CPlayerCaptureDialog::UpdateUserDefinableControls()
 	ua[0].nInc = pvfe->caps.OutputGranularityX;
 	ua[1].nInc = pvfe->caps.OutputGranularityX*2;
 	ua[2].nInc = pvfe->caps.OutputGranularityX*4;
-	m_vidhor.SetAccel(3, ua);
+	m_vidhor.SetAccel(3, ua.data());
 
 	m_vidver.SetRange32(pvfe->caps.MinOutputSize.cy, pvfe->caps.MaxOutputSize.cy);
 	ua[0].nInc = pvfe->caps.OutputGranularityY;
 	ua[1].nInc = pvfe->caps.OutputGranularityY*2;
 	ua[2].nInc = pvfe->caps.OutputGranularityY*4;
-	m_vidver.SetAccel(3, ua);
+	m_vidver.SetAccel(3, ua.data());
 
 	m_vidhor.SetPos32(bih->biWidth);
-	m_vidver.SetPos32(abs(bih->biHeight));
+	m_vidver.SetPos32(std::abs(bih->biHeight));
 
 	CString fps;
-	fps.Format(L"%.4f", (float)(10000000.0 / ((VIDEOINFOHEADER*)pmt->pbFormat)->AvgTimePerFrame));
+	fps.Format(L"%.4f", static_cast<float>((10000000.0 / (reinterpret_cast<VIDEOINFOHEADER*>(const_cast<void*>(static_cast<const void*>(pmt->pbFormat))))->AvgTimePerFrame)));
 	m_vidfpsedit.SetWindowText(fps);
 
 	DeleteMediaType(pmt);
 }
 
-void CPlayerCaptureDialog::UpdateVideoCodec()
-{
-	int iSel = m_vidcodec.GetCurSel();
+void CPlayerCaptureDialog::UpdateVideoCodec() {
+	int iSel{ static_cast<int>(m_vidcodec.GetCurSel()) };
 	if (iSel >= 0) {
-		iSel = (int)m_vidcodec.GetItemData(iSel);
+		iSel = static_cast<int>(m_vidcodec.GetItemData(iSel));
 	}
 
 	m_pVidEnc = iSel < 0 ? nullptr : m_pVidEncArray[iSel].pBF;
 	m_pVidEncMoniker = iSel < 0 ? nullptr : m_pVidEncArray[iSel].pMoniker;
 
 	//CString displayName = iSel < 0 ? L"" : CString(m_pVidEncArray[iSel].displayName.m_str);
-	CComQIPtr<IAMStreamConfig> pAMSC = GetFirstPin(m_pVidEnc, PINDIR_OUTPUT);
+	const CComQIPtr<IAMStreamConfig> pAMSC{ GetFirstPin(m_pVidEnc, PINDIR_OUTPUT) };
 
 	SetupMediaTypes(pAMSC, m_vcfa, m_vidcodectype, m_vidcodecdimension, m_mtcv);
 
@@ -892,18 +882,17 @@ void CPlayerCaptureDialog::UpdateVideoCodec()
 	//SaveMediaType(L"Vid", &m_mtcv);
 }
 
-void CPlayerCaptureDialog::UpdateAudioCodec()
-{
-	int iSel = m_audcodec.GetCurSel();
+void CPlayerCaptureDialog::UpdateAudioCodec() {
+	int iSel{ static_cast<int>(m_audcodec.GetCurSel()) };
 	if (iSel >= 0) {
-		iSel = (int)m_audcodec.GetItemData(iSel);
+		iSel = static_cast<int>(m_audcodec.GetItemData(iSel));
 	}
 
 	m_pAudEnc = iSel < 0 ? nullptr : m_pAudEncArray[iSel].pBF;
 	m_pAudEncMoniker = iSel < 0 ? nullptr : m_pAudEncArray[iSel].pMoniker;
 
 	//CString displayName = iSel < 0 ? L"" : CString(m_pAudEncArray[iSel].displayName.m_str);
-	CComQIPtr<IAMStreamConfig> pAMSC = GetFirstPin(m_pAudEnc, PINDIR_OUTPUT);
+	const CComQIPtr<IAMStreamConfig> pAMSC{ GetFirstPin(m_pAudEnc, PINDIR_OUTPUT) };
 
 	SetupMediaTypes(pAMSC, m_acfa, m_audcodectype, m_audcodecdimension, m_mtca);
 
@@ -912,8 +901,7 @@ void CPlayerCaptureDialog::UpdateAudioCodec()
 	//SaveMediaType(L"Aud", &m_mtca);
 }
 
-void CPlayerCaptureDialog::UpdateMuxer()
-{
+void CPlayerCaptureDialog::UpdateMuxer() {
 	m_pMux.Release();
 	m_pAudMux.Release();
 
@@ -936,17 +924,15 @@ void CPlayerCaptureDialog::UpdateMuxer()
 	}
 }
 
-void CPlayerCaptureDialog::UpdateOutputControls()
-{
+void CPlayerCaptureDialog::UpdateOutputControls() {
 	UpdateData();
 
-	m_recordbtn.EnableWindow(!m_file.IsEmpty() && (m_pAMVSC && m_fVidOutput || m_pAMASC && m_fAudOutput));
+	m_recordbtn.EnableWindow(!m_file.IsEmpty() && ((m_pAMVSC && m_fVidOutput) || (m_pAMASC && m_fAudOutput)));
 	m_vidcodec.EnableWindow(TRUE);
 	m_audcodec.EnableWindow(TRUE);
 }
 
-void CPlayerCaptureDialog::UpdateGraph()
-{
+void CPlayerCaptureDialog::UpdateGraph() {
 	UpdateMediaTypes();
 
 	m_pMainFrame->BuildGraphVideoAudio(m_fVidPreview, false, m_fAudPreview, false);
@@ -954,11 +940,10 @@ void CPlayerCaptureDialog::UpdateGraph()
 	UpdateUserDefinableControls();
 }
 
-void CPlayerCaptureDialog::EnableControls(CWnd* pWnd, bool fEnable)
-{
+void CPlayerCaptureDialog::EnableControls(CWnd* const pWnd, const bool fEnable) {
 	if (fEnable) {
-		for (CWnd* pChild = pWnd->GetWindow(GW_CHILD); pChild; pChild = pChild->GetNextWindow()) {
-			if (const auto it = m_wndenabledmap.find(pChild->m_hWnd); it != m_wndenabledmap.end()) {
+		for (CWnd* pChild{ pWnd->GetWindow(GW_CHILD) }; pChild; pChild = pChild->GetNextWindow()) {
+			if (const auto it{ m_wndenabledmap.find(pChild->m_hWnd) }; it != m_wndenabledmap.end()) {
 				pChild->EnableWindow((*it).second);
 			}
 			EnableControls(pChild, fEnable);
@@ -974,7 +959,7 @@ void CPlayerCaptureDialog::EnableControls(CWnd* pWnd, bool fEnable)
 			m_wndenabledmap.clear();
 		}
 
-		for (CWnd* pChild = pWnd->GetWindow(GW_CHILD); pChild; pChild = pChild->GetNextWindow()) {
+		for (CWnd* pChild{ pWnd->GetWindow(GW_CHILD) }; pChild; pChild = pChild->GetNextWindow()) {
 			m_wndenabledmap[pChild->m_hWnd] = pChild->IsWindowEnabled();
 			pChild->EnableWindow(FALSE);
 			EnableControls(pChild, fEnable);
@@ -986,9 +971,8 @@ void CPlayerCaptureDialog::EnableControls(CWnd* pWnd, bool fEnable)
 }
 
 void CPlayerCaptureDialog::SetupVideoControls(
-	CStringW displayName,
-	IAMStreamConfig* pAMSC, IAMCrossbar* pAMXB, IAMTVTuner* pAMTuner)
-{
+	const CStringW displayName,
+	IAMStreamConfig* const pAMSC, IAMCrossbar* const pAMXB, IAMTVTuner* const pAMTuner) {
 	EmptyVideo();
 
 	m_vidDisplayName = displayName;
@@ -1000,9 +984,8 @@ void CPlayerCaptureDialog::SetupVideoControls(
 }
 
 void CPlayerCaptureDialog::SetupVideoControls(
-	CStringW displayName,
-	IAMStreamConfig* pAMSC, IAMVfwCaptureDialogs* pAMVfwCD)
-{
+	const CStringW displayName,
+	IAMStreamConfig* const pAMSC, IAMVfwCaptureDialogs* const pAMVfwCD) {
 	EmptyVideo();
 
 	m_vidDisplayName = displayName;
@@ -1012,8 +995,7 @@ void CPlayerCaptureDialog::SetupVideoControls(
 	UpdateVideoControls();
 }
 
-void CPlayerCaptureDialog::UpdateVideoControls()
-{
+void CPlayerCaptureDialog::UpdateVideoControls() {
 	ASSERT(!m_pAMXB || !m_pAMVfwCD);
 
 	// crossbar
@@ -1021,7 +1003,7 @@ void CPlayerCaptureDialog::UpdateVideoControls()
 	if (m_pAMXB) {
 		long OutputPinCount, InputPinCount;
 		if (SUCCEEDED(m_pAMXB->get_PinCounts(&OutputPinCount, &InputPinCount))) {
-			for (int i = 0; i < InputPinCount; i++) {
+			for (int i{ 0 }; i < InputPinCount; ++i) {
 				long PinIndexRelated, PhysicalType;
 				if (FAILED(m_pAMXB->get_CrossbarPinInfo(TRUE, i, &PinIndexRelated, &PhysicalType))) {
 					continue;
@@ -1084,15 +1066,15 @@ void CPlayerCaptureDialog::UpdateVideoControls()
 			}
 		}
 
-		if (m_vidinput.GetCount() > 0) {
+		if (m_vidinput.GetCount() > 0U) {
 			m_vidinput.EnableWindow(TRUE);
 
 			if (SUCCEEDED(m_pAMXB->get_PinCounts(&OutputPinCount, &InputPinCount))) {
-				for (int i = 0; i < OutputPinCount; i++) {
+				for (int i{ 0 }; i < OutputPinCount; ++i) {
 					long InputPinIndex;
 					if (S_OK == m_pAMXB->get_IsRoutedTo(i, &InputPinIndex)) {
-						for (int j = 0; j < m_vidinput.GetCount(); j++) {
-							if (m_vidinput.GetItemData(j) == (DWORD_PTR)InputPinIndex) {
+						for (int j{ 0 }; j < m_vidinput.GetCount(); ++j) {
+							if (m_vidinput.GetItemData(j) == static_cast<DWORD_PTR>(InputPinIndex)) {
 								m_vidinput.SetCurSel(j);
 								i = OutputPinCount;
 								break;
@@ -1118,7 +1100,7 @@ void CPlayerCaptureDialog::UpdateVideoControls()
 			AddStringData(m_vidinput, L"Display", VfwCaptureDialog_Display);
 		}
 
-		if (m_vidinput.GetCount() > 0) {
+		if (m_vidinput.GetCount() > 0U) {
 			m_vidinput.EnableWindow(TRUE);
 			m_vidinput.SetCurSel(0);
 		}
@@ -1142,7 +1124,7 @@ void CPlayerCaptureDialog::UpdateVideoControls()
 		SetupMediaTypes(m_pAMVSC, m_vfa, m_vidtype, m_viddimension, m_mtv);
 	}
 
-	if (m_vidtype.GetCount() > 0) {
+	if (m_vidtype.GetCount() > 0U) {
 		m_vidfpsedit.EnableWindow(TRUE);
 		m_vidhor.EnableWindow(TRUE);
 		m_vidver.EnableWindow(TRUE);
@@ -1164,8 +1146,8 @@ void CPlayerCaptureDialog::UpdateVideoControls()
 }
 
 void CPlayerCaptureDialog::SetupAudioControls(
-	CStringW displayName,
-	IAMStreamConfig* pAMSC,
+	const CStringW displayName,
+	IAMStreamConfig* const pAMSC,
 	const std::vector<CComQIPtr<IAMAudioInputMixer>>& pAMAIM)
 {
 	EmptyAudio();
@@ -1179,24 +1161,23 @@ void CPlayerCaptureDialog::SetupAudioControls(
 	UpdateAudioControls();
 }
 
-void CPlayerCaptureDialog::UpdateAudioControls()
-{
+void CPlayerCaptureDialog::UpdateAudioControls() {
 	// input selection
 
 	if (m_pAMAIM.size()) {
-		size_t iSel = SIZE_T_MAX;
+		std::size_t iSel{ static_cast<std::size_t>(SIZE_T_MAX) };
 
-		for (size_t i = 0; i < m_pAMAIM.size(); i++) {
-			CComQIPtr<IPin> pPin = m_pAMAIM[i].p;
+		for (std::size_t i{ 0U }; i < m_pAMAIM.size(); ++i) {
+			const CComQIPtr<IPin> pPin{ m_pAMAIM[i].p };
 			AddStringData(m_audinput, GetPinName(pPin), i);
 
 			BOOL fEnable;
-			if (SUCCEEDED(m_pAMAIM[i]->get_Enable(&fEnable)) && fEnable) {
+			if ((SUCCEEDED(m_pAMAIM[i]->get_Enable(&fEnable))) && fEnable) {
 				iSel = i;
 			}
 		}
 
-		if (m_audinput.GetCount() > 0) {
+		if (m_audinput.GetCount() > 0U) {
 			SelectByItemData(m_audinput, iSel);
 			m_audinput.EnableWindow(TRUE);
 		}
@@ -1227,31 +1208,29 @@ void CPlayerCaptureDialog::UpdateAudioControls()
 	UpdateOutputControls();
 }
 
-bool CPlayerCaptureDialog::IsTunerActive()
-{
-	int iSel = m_vidinput.GetCurSel();
+[[nodiscard]] bool CPlayerCaptureDialog::IsTunerActive() const {
+	int iSel{ static_cast<int>(m_vidinput.GetCurSel()) };
 	if (iSel < 0) {
 		return false;
 	}
-	iSel = (int)m_vidinput.GetItemData(iSel);
+	iSel = static_cast<int>(m_vidinput.GetItemData(iSel));
 	if (iSel < 0) {
 		return false;
 	}
 
-	long pinIndexRelated = -1, physicalType = -1;
+	long pinIndexRelated{ -1 }, physicalType{ -1 };
 	return(m_pAMXB
 		   && SUCCEEDED(m_pAMXB->get_CrossbarPinInfo(TRUE, iSel, &pinIndexRelated, &physicalType))
-		   && physicalType == PhysConn_Video_Tuner);
+		   && (physicalType == PhysConn_Video_Tuner));
 }
 
-bool CPlayerCaptureDialog::SetVideoInput(int input)
-{
-	if (!m_pAMXB || input < 0) {
+[[nodiscard]] bool CPlayerCaptureDialog::SetVideoInput(const int input) {
+	if (!m_pAMXB || (input < 0)) {
 		return false;
 	}
 
-	for (int i = 0; i < m_vidinput.GetCount(); i++) {
-		if (m_vidinput.GetItemData(i) == (DWORD_PTR)input) {
+	for (int i{ 0 }; i < m_vidinput.GetCount(); ++i) {
+		if (m_vidinput.GetItemData(i) == static_cast<DWORD_PTR>(input)) {
 			m_vidinput.SetCurSel(i);
 			OnVideoInput();
 			return true;
@@ -1261,23 +1240,21 @@ bool CPlayerCaptureDialog::SetVideoInput(int input)
 	return false;
 }
 
-bool CPlayerCaptureDialog::SetVideoChannel(int channel)
-{
-	if (!m_pAMTuner || channel < 0) {
+[[nodiscard]] bool CPlayerCaptureDialog::SetVideoChannel(const int channel) {
+	if (!m_pAMTuner || (channel < 0)) {
 		return false;
 	}
 
 	return SUCCEEDED(m_pAMTuner->put_Channel(channel, AMTUNER_SUBCHAN_DEFAULT, AMTUNER_SUBCHAN_DEFAULT));
 }
 
-bool CPlayerCaptureDialog::SetAudioInput(int input)
-{
+[[nodiscard]] bool CPlayerCaptureDialog::SetAudioInput(const int input) {
 	if (input < 0) {
 		return false;
 	}
 
-	for (int i = 0; i < m_audinput.GetCount(); i++) {
-		if (m_audinput.GetItemData(i) == (DWORD_PTR)input) {
+	for (int i{ 0 }; i < m_audinput.GetCount(); ++i) {
+		if (m_audinput.GetItemData(i) == static_cast<DWORD_PTR>(input)) {
 			m_audinput.SetCurSel(i);
 			OnAudioInput();
 			return true;
@@ -1287,28 +1264,25 @@ bool CPlayerCaptureDialog::SetAudioInput(int input)
 	return false;
 }
 
-int CPlayerCaptureDialog::GetVideoInput() const
-{
-	int i = m_vidinput.GetCurSel();
+[[nodiscard]] int CPlayerCaptureDialog::GetVideoInput() const   {
+	const int i{ static_cast<int>(m_vidinput.GetCurSel()) };
 	if (i < 0) {
 		return -1;
 	}
-	return (int)m_vidinput.GetItemData(i);
+	return static_cast<int>(m_vidinput.GetItemData(i));
 }
 
-int CPlayerCaptureDialog::GetVideoChannel()
-{
-	long lChannel = -1, lVivSub = -1, lAudSub = -1;
+[[nodiscard]] int CPlayerCaptureDialog::GetVideoChannel() const {
+	long lChannel{ -1 }, lVivSub{ -1 }, lAudSub{ -1 };
 	return m_pAMTuner && SUCCEEDED(m_pAMTuner->get_Channel(&lChannel, &lVivSub, &lAudSub)) ? lChannel : -1;
 }
 
-int CPlayerCaptureDialog::GetAudioInput() const
-{
-	int i = m_audinput.GetCurSel();
+[[nodiscard]] int CPlayerCaptureDialog::GetAudioInput() const   {
+	const int i{ static_cast<int>(m_audinput.GetCurSel()) };
 	if (i < 0) {
 		return -1;
 	}
-	return (int)m_audinput.GetItemData(i);
+	return static_cast<int>(m_audinput.GetItemData(i));
 }
 
 BEGIN_MESSAGE_MAP(CPlayerCaptureDialog, CResizableDialog)
@@ -1341,8 +1315,7 @@ END_MESSAGE_MAP()
 
 // CPlayerCaptureDialog message handlers
 
-BOOL CPlayerCaptureDialog::OnInitDialog()
-{
+[[nodiscard]] BOOL CPlayerCaptureDialog::OnInitDialog() {
 	__super::OnInitDialog();
 
 	DarkTheme::ThemeDialog(GetSafeHwnd());
@@ -1351,12 +1324,12 @@ BOOL CPlayerCaptureDialog::OnInitDialog()
 	// EXCEPTION: OCX Property Pages should return FALSE
 }
 
-void CPlayerCaptureDialog::OnDestroy()
-{
+
+void CPlayerCaptureDialog::OnDestroy() {
 	if (m_bInitialized) {
 		UpdateData();
 
-		CProfile& profile = AfxGetProfile();
+		CProfile& profile{ AfxGetProfile() };
 		profile.WriteInt(IDS_R_CAPTURE, L"VidOutput", m_fVidOutput);
 		profile.WriteInt(IDS_R_CAPTURE, L"AudOutput", m_fAudOutput);
 		profile.WriteInt(IDS_R_CAPTURE, L"VidPreview", m_fVidPreview);
@@ -1371,13 +1344,12 @@ void CPlayerCaptureDialog::OnDestroy()
 	__super::OnDestroy();
 }
 
-void CPlayerCaptureDialog::OnVideoInput()
-{
-	int iSel = m_vidinput.GetCurSel();
+void CPlayerCaptureDialog::OnVideoInput() {
+	int iSel{ static_cast<int>(m_vidinput.GetCurSel()) };
 	if (iSel < 0) {
 		return;
 	}
-	iSel = (int)m_vidinput.GetItemData(iSel);
+	iSel = static_cast<int>(m_vidinput.GetItemData(iSel));
 	if (iSel < 0) {
 		return;
 	}
@@ -1393,7 +1365,7 @@ void CPlayerCaptureDialog::OnVideoInput()
 			return;
 		}
 
-		for (int i = 0; i < OutputPinCount; i++) {
+		for (int i{ 0 }; i < OutputPinCount; ++i) {
 			if (S_OK == m_pAMXB->CanRoute(i, iSel)) {
 				m_pAMXB->Route(i, iSel);
 				break;
@@ -1401,7 +1373,7 @@ void CPlayerCaptureDialog::OnVideoInput()
 		}
 
 		if (PinIndexRelated >= 0) {
-			for (int i = 0; i < OutputPinCount; i++) {
+			for (int i{ 0 }; i < OutputPinCount; ++i) {
 				if (S_OK == m_pAMXB->CanRoute(i, PinIndexRelated)) {
 					m_pAMXB->Route(i, PinIndexRelated);
 					break;
@@ -1410,7 +1382,7 @@ void CPlayerCaptureDialog::OnVideoInput()
 		}
 	} else if (m_pAMVfwCD) {
 		if (S_OK == m_pAMVfwCD->HasDialog(iSel)) {
-			HRESULT hr = m_pAMVfwCD->ShowDialog(iSel, m_hWnd);
+			HRESULT hr{ static_cast<HRESULT>(m_pAMVfwCD->ShowDialog(iSel, m_hWnd)) };
 
 			if (VFW_E_NOT_STOPPED == hr) {
 				m_pMainFrame->SendMessage(WM_COMMAND, ID_PLAY_STOP);
@@ -1425,30 +1397,28 @@ void CPlayerCaptureDialog::OnVideoInput()
 	}
 }
 
-void CPlayerCaptureDialog::OnVideoType()
-{
+void CPlayerCaptureDialog::OnVideoType() {
 	if (SetupDimension(m_vfa, m_vidtype, m_viddimension)) {
 		OnVideoDimension();
 	}
 }
 
-void CPlayerCaptureDialog::OnVideoDimension()
-{
-	int iSel = m_viddimension.GetCurSel();
+void CPlayerCaptureDialog::OnVideoDimension() {
+	const int iSel{ static_cast<int>(m_viddimension.GetCurSel()) };
 	if (iSel < 0) {
 		return;
 	}
 
-	CVidFormatElem* pvfe = (CVidFormatElem*)m_viddimension.GetItemData(iSel);
+	CVidFormatElem* const pvfe{ reinterpret_cast<CVidFormatElem*>(m_viddimension.GetItemData(iSel)) };
 	if (!pvfe) {
 		return;
 	}
 
-	BITMAPINFOHEADER* bih = (pvfe->mt.formattype == FORMAT_VideoInfo)
-							? &((VIDEOINFOHEADER*)pvfe->mt.pbFormat)->bmiHeader
+	BITMAPINFOHEADER* const bih { (pvfe->mt.formattype == FORMAT_VideoInfo)
+							? &(reinterpret_cast<VIDEOINFOHEADER*>(const_cast<void*>(static_cast<const void*>(pvfe->mt.pbFormat))))->bmiHeader
 							: (pvfe->mt.formattype == FORMAT_VideoInfo2)
-							? &((VIDEOINFOHEADER2*)pvfe->mt.pbFormat)->bmiHeader
-							: nullptr;
+							? &(reinterpret_cast<VIDEOINFOHEADER2*>(const_cast<void*>(static_cast<const void*>(pvfe->mt.pbFormat))))->bmiHeader
+							: nullptr};
 	if (!bih) {
 		return;
 	}
@@ -1456,63 +1426,55 @@ void CPlayerCaptureDialog::OnVideoDimension()
 	m_vidhor.SetRange32(0, UD_MAXVAL);
 	m_vidver.SetRange32(0, UD_MAXVAL);
 	m_vidhor.SetPos32(bih->biWidth);
-	m_vidver.SetPos32(abs(bih->biHeight));
+	m_vidver.SetPos32(std::abs(bih->biHeight));
 	CString fps;
-	fps.Format(L"%.4f", (float)(10000000.0 / ((VIDEOINFOHEADER*)pvfe->mt.pbFormat)->AvgTimePerFrame));
+	fps.Format(L"%.4f", static_cast<float>((10000000.0 / (reinterpret_cast<VIDEOINFOHEADER*>(const_cast<void*>(static_cast<const void*>(pvfe->mt.pbFormat))))->AvgTimePerFrame)));
 	m_vidfpsedit.SetWindowText(fps);
 
 	UpdateGraph();
 }
 
-void CPlayerCaptureDialog::OnOverrideVideoDimension()
-{
+void CPlayerCaptureDialog::OnOverrideVideoDimension() {
 	UpdateGraph();
 }
 
-void CPlayerCaptureDialog::OnAudioInput()
-{
-	int iSel = m_audinput.GetCurSel();
+void CPlayerCaptureDialog::OnAudioInput() {
+	const int iSel{ static_cast<int>(m_audinput.GetCurSel()) };
 
-	for (int i = 0; i < (int)m_pAMAIM.size(); i++) {
+	for (int i{ 0 }; i < static_cast<int>(m_pAMAIM.size()); ++i) {
 		m_pAMAIM[m_audinput.GetItemData(i)]->put_Enable(i == iSel ? TRUE : FALSE);
 	}
 }
 
-void CPlayerCaptureDialog::OnAudioType()
-{
+void CPlayerCaptureDialog::OnAudioType() {
 	if (SetupDimension(m_afa, m_audtype, m_auddimension)) {
 		OnAudioDimension();
 	}
 }
 
-void CPlayerCaptureDialog::OnAudioDimension()
-{
+void CPlayerCaptureDialog::OnAudioDimension() {
 	UpdateGraph();
 }
 
-void CPlayerCaptureDialog::OnRecordVideo()
-{
+void CPlayerCaptureDialog::OnRecordVideo() {
 	UpdateOutputControls();
 }
 
-void CPlayerCaptureDialog::OnVideoCodec()
-{
+void CPlayerCaptureDialog::OnVideoCodec() {
 	ShowPPage(m_pVidEncArray, m_vidcodec, m_hWnd);
 	UpdateVideoCodec();
 }
 
-void CPlayerCaptureDialog::OnVideoCodecType()
-{
+void CPlayerCaptureDialog::OnVideoCodecType() {
 	if (SetupDimension(m_vcfa, m_vidcodectype, m_vidcodecdimension)) {
 		OnVideoCodecDimension();
 	}
 }
 
-void CPlayerCaptureDialog::OnVideoCodecDimension()
-{
-	int i = m_vidcodecdimension.GetCurSel();
+void CPlayerCaptureDialog::OnVideoCodecDimension() {
+	const int i{ static_cast<int>(m_vidcodecdimension.GetCurSel()) };
 	if (i >= 0) {
-		m_mtcv = ((CVidFormatElem*)m_vidcodecdimension.GetItemData(i))->mt;
+		m_mtcv = (reinterpret_cast<CVidFormatElem*>(m_vidcodecdimension.GetItemData(i)))->mt;
 
 		// we have to recreate the encoder, otherwise it will accept the new media type for only the first time
 		m_pVidEnc.Release();
@@ -1520,29 +1482,25 @@ void CPlayerCaptureDialog::OnVideoCodecDimension()
 	}
 }
 
-void CPlayerCaptureDialog::OnRecordAudio()
-{
+void CPlayerCaptureDialog::OnRecordAudio() {
 	UpdateOutputControls();
 }
 
-void CPlayerCaptureDialog::OnAudioCodec()
-{
+void CPlayerCaptureDialog::OnAudioCodec() {
 	ShowPPage(m_pAudEncArray, m_audcodec, m_hWnd);
 	UpdateAudioCodec();
 }
 
-void CPlayerCaptureDialog::OnAudioCodecType()
-{
+void CPlayerCaptureDialog::OnAudioCodecType() {
 	if (SetupDimension(m_acfa, m_audcodectype, m_audcodecdimension)) {
 		OnAudioCodecDimension();
 	}
 }
 
-void CPlayerCaptureDialog::OnAudioCodecDimension()
-{
-	int i = m_audcodecdimension.GetCurSel();
+void CPlayerCaptureDialog::OnAudioCodecDimension() {
+	const int i{ static_cast<int>(m_audcodecdimension.GetCurSel()) };
 	if (i >= 0) {
-		m_mtca = ((CAudFormatElem*)m_audcodecdimension.GetItemData(i))->mt;
+		m_mtca = (reinterpret_cast<CAudFormatElem*>(m_audcodecdimension.GetItemData(i)))->mt;
 
 		// we have to recreate the encoder, otherwise it will accept the new media type for only the first time
 		m_pAudEnc.Release();
@@ -1555,16 +1513,15 @@ void CPlayerCaptureDialog::OnAudioCodecDimension()
 	}
 }
 
-void CPlayerCaptureDialog::OnOpenFile()
-{
+void CPlayerCaptureDialog::OnOpenFile() {
 	CSaveFileDialog fd(nullptr, nullptr,
 				   OFN_EXPLORER|OFN_ENABLESIZING|OFN_HIDEREADONLY|OFN_OVERWRITEPROMPT|OFN_NOCHANGEDIR,
 				   L"Media files (*.avi,*.mkv,*.dsm)|*.avi;*.mkv;*.dsm|", this);
 
 	if (fd.DoModal() == IDOK) {
-		CString str = fd.GetPathName();
+		CString str{ fd.GetPathName() };
 
-		CString ext = str.Mid(str.ReverseFind('.')+1).MakeLower();
+		const CString ext{ str.Mid(str.ReverseFind('.')+1).MakeLower() };
 		if (ext == L"avi") {
 			m_muxtype = 0;
 		} else if (ext == L"mkv") {
@@ -1589,14 +1546,13 @@ void CPlayerCaptureDialog::OnOpenFile()
 	UpdateOutputControls();
 }
 
-void CPlayerCaptureDialog::OnRecord()
-{
+void CPlayerCaptureDialog::OnRecord() {
 	UpdateData();
 
 	if (!m_pMainFrame->m_bCapturing) {
 		UpdateMuxer();
 
-		CComQIPtr<IFileSinkFilter2> pFSF = m_pMux.p;
+		CComQIPtr<IFileSinkFilter2> pFSF{ m_pMux.p };
 		if (pFSF) {
 			m_pDst = m_pMux;
 		} else {
@@ -1606,22 +1562,22 @@ void CPlayerCaptureDialog::OnRecord()
 		}
 
 		// Replace [time] with current timestamp in the file name.
-		CString file = m_file;
-		CString sTime = CTime::GetCurrentTime().Format(L"%Y-%m-%d_%H-%M-%S");
+		CString file{ m_file };
+		const CString sTime{ CTime::GetCurrentTime().Format(L"%Y-%m-%d_%H-%M-%S") };
 		file.Replace(L"[time]", sTime);
 
 		if (!pFSF
-				|| FAILED(pFSF->SetFileName(CStringW(file), nullptr))
-				|| FAILED(pFSF->SetMode(AM_FILE_OVERWRITE))) {
+				|| (FAILED(pFSF->SetFileName(CStringW(file), nullptr)))
+				|| (FAILED(pFSF->SetMode(AM_FILE_OVERWRITE)))) {
 			MessageBoxW(ResStr(IDS_CAPTURE_ERROR_OUT_FILE), ResStr(IDS_CAPTURE_ERROR), MB_ICONERROR | MB_OK);
 			return;
 		}
 
-		CString audfn = file.Left(file.ReverseFind('.')+1);
+		CString audfn{ file.Left(file.ReverseFind('.')+1) };
 		if (m_fSepAudio && m_fAudOutput && m_pAudMux && !audfn.IsEmpty()) {
 			audfn += L"wav";
 
-			CComQIPtr<IFileSinkFilter2> pFSFAudioMux = m_pAudMux.p;
+			CComQIPtr<IFileSinkFilter2> pFSFAudioMux{ m_pAudMux.p };
 			if (pFSFAudioMux) {
 				m_pAudDst = m_pAudMux;
 			} else {
@@ -1631,21 +1587,21 @@ void CPlayerCaptureDialog::OnRecord()
 			}
 
 			if (!pFSFAudioMux
-					|| FAILED(pFSFAudioMux->SetFileName(CStringW(audfn), nullptr))
-					|| FAILED(pFSFAudioMux->SetMode(AM_FILE_OVERWRITE))) {
+					|| (FAILED(pFSFAudioMux->SetFileName(CStringW(audfn), nullptr)))
+					|| (FAILED(pFSFAudioMux->SetMode(AM_FILE_OVERWRITE)))) {
 				MessageBoxW(ResStr(IDS_CAPTURE_ERROR_AUD_OUT_FILE), ResStr(IDS_CAPTURE_ERROR), MB_ICONERROR | MB_OK);
 				return;
 			}
 		}
 
-		m_pVidBuffer = m_fVidOutput && m_nVidBuffers > 0 && m_muxtype == 0 ? DNew CBufferFilter(nullptr, nullptr) : nullptr;
-		if (CComQIPtr<IBufferFilter> pVB = m_pVidBuffer.p) {
+		m_pVidBuffer = m_fVidOutput && (m_nVidBuffers > 0) && (m_muxtype == 0) ? DNew CBufferFilter(nullptr, nullptr) : nullptr;
+		if (CComQIPtr<IBufferFilter> pVB{ m_pVidBuffer.p }) {
 			pVB->SetBuffers(m_nVidBuffers);
 			pVB->SetPriority(THREAD_PRIORITY_NORMAL);
 		}
 
-		m_pAudBuffer = m_fAudOutput && m_nAudBuffers > 0 && m_muxtype == 0 ? DNew CBufferFilter(nullptr, nullptr) : nullptr;
-		if (CComQIPtr<IBufferFilter> pAB = m_pAudBuffer.p) {
+		m_pAudBuffer = m_fAudOutput && (m_nAudBuffers > 0) && (m_muxtype == 0) ? DNew CBufferFilter(nullptr, nullptr) : nullptr;
+		if (CComQIPtr<IBufferFilter> pAB{ m_pAudBuffer.p }) {
 			pAB->SetBuffers(m_nAudBuffers);
 			pAB->SetPriority(THREAD_PRIORITY_ABOVE_NORMAL);
 		}
@@ -1667,25 +1623,22 @@ void CPlayerCaptureDialog::OnRecord()
 	}
 }
 
-void CPlayerCaptureDialog::OnChangeVideoBuffers()
-{
+void CPlayerCaptureDialog::OnChangeVideoBuffers() {
 	UpdateData();
 	AfxGetProfile().WriteInt(IDS_R_CAPTURE, L"VidBuffers", std::max(m_nVidBuffers, 0));
 }
 
-void CPlayerCaptureDialog::OnChangeAudioBuffers()
-{
+void CPlayerCaptureDialog::OnChangeAudioBuffers() {
 	UpdateData();
 	AfxGetProfile().WriteInt(IDS_R_CAPTURE, L"AudBuffers", std::max(m_nAudBuffers, 0));
 }
 
-void CPlayerCaptureDialog::OnTimer(UINT_PTR nIDEvent)
-{
+void CPlayerCaptureDialog::OnTimer(const UINT_PTR nIDEvent) {
 	if (nIDEvent == m_nRecordTimerID) {
 		if (m_pMainFrame->m_bCapturing) {
 			ULARGE_INTEGER FreeBytesAvailable, TotalNumberOfBytes, TotalNumberOfFreeBytes;
-			if (GetDiskFreeSpaceExW(m_file.Left(m_file.ReverseFind('\\')+1), &FreeBytesAvailable, &TotalNumberOfBytes, &TotalNumberOfFreeBytes)
-					&& FreeBytesAvailable.QuadPart < 1024i64*1024*10) {
+			if (::GetDiskFreeSpaceExW(m_file.Left(m_file.ReverseFind('\\')+1), &FreeBytesAvailable, &TotalNumberOfBytes, &TotalNumberOfFreeBytes)
+					&& (FreeBytesAvailable.QuadPart < 1024i64*1024*10)) {
 				OnRecord();
 			}
 		}
@@ -1694,28 +1647,25 @@ void CPlayerCaptureDialog::OnTimer(UINT_PTR nIDEvent)
 	}
 }
 
-void CPlayerCaptureDialog::OnBnClickedVidAudPreview()
-{
+void CPlayerCaptureDialog::OnBnClickedVidAudPreview() {
 	UpdateData();
 	UpdateGraph();
 }
 
-void CPlayerCaptureDialog::OnBnClickedAudioToWav()
-{
+void CPlayerCaptureDialog::OnBnClickedAudioToWav() {
 	//UpdateMuxer();
 }
 
-void CPlayerCaptureDialog::OnChangeFileType()
-{
+void CPlayerCaptureDialog::OnChangeFileType() {
 	UpdateData();
 
-	CString ext = m_file.Mid(m_file.ReverseFind('.')+1).MakeLower();
+	const CString ext{ m_file.Mid(m_file.ReverseFind('.')+1).MakeLower() };
 
-	if (m_muxtype == 0 && ext != L"avi") {
+	if ((m_muxtype == 0) && (ext != L"avi")) {
 		m_file = m_file.Left(m_file.GetLength()-4) + L".avi";
-	} else if (m_muxtype == 1 && ext != L"mkv") {
+	} else if ((m_muxtype == 1) && (ext != L"mkv")) {
 		m_file = m_file.Left(m_file.GetLength()-4) + L".mkv";
-	} else if (m_muxtype == 2 && ext != L"dsm") {
+	} else if ((m_muxtype == 2) && (ext != L"dsm")) {
 		m_file = m_file.Left(m_file.GetLength()-4) + L".dsm";
 	}
 

@@ -23,7 +23,7 @@
 #include "DSUtil/SysVersion.h"
 #include "DSUtil/text.h"
 #include "DSUtil/HTTPAsync.h"
-#include "rapidjsonHelper.h"
+#include "DSUtil/jsonHelper.h"
 #include "UpdateChecker.h"
 #include "controls/DarkTheme.h"
 
@@ -31,33 +31,30 @@
 
 // UpdateChecker
 
-bool UpdateChecker::IsTimeToAutoUpdate(int delay, time_t lastcheck)
-{
-	return (time(nullptr) >= lastcheck + delay * 24 * 3600);
+[[nodiscard]] bool UpdateChecker::IsTimeToAutoUpdate(const int delay, const time_t lastcheck) {
+	return (std::time(nullptr) >= lastcheck + delay * 24 * 3600);
 }
 
-void UpdateChecker::CheckForUpdate(bool autocheck)
-{
+void UpdateChecker::CheckForUpdate(const bool autocheck) {
 	CAutoLock lock(&csUpdating);
 
 	if (!bUpdating) {
 		bUpdating = true;
-		AfxBeginThread(RunCheckForUpdateThread, (LPVOID)autocheck);
+		AfxBeginThread(RunCheckForUpdateThread, reinterpret_cast<LPVOID>(autocheck));
 	}
 }
 
-Update_Status UpdateChecker::CheckNewVersion()
-{
+[[nodiscard]] Update_Status UpdateChecker::CheckNewVersion() {
 	m_UpdateURL.Empty();
-	m_UpdateVersion = {};
+	m_UpdateVersion = std::remove_reference_t<decltype(m_UpdateVersion)>{};
 
-	Update_Status updatestatus = UPDATER_ERROR_CONNECT;
+	Update_Status updatestatus{ UPDATER_ERROR_CONNECT };
 	CHTTPAsync HTTPAsync;
 	if (SUCCEEDED(HTTPAsync.Connect(L"https://api.github.com/repos/Aleksoid1978/MPC-BE/releases/latest", http::connectTimeout))) {
-		constexpr auto sizeRead = 16 * KILOBYTE;
+		const constexpr auto sizeRead{ 16 * KILOBYTE };
 		CStringA data;
-		DWORD dwSizeRead = 0;
-		int dataSize = 0;
+		DWORD dwSizeRead{ 0U };
+		int dataSize{ 0 };
 		while (S_OK == HTTPAsync.Read(reinterpret_cast<PBYTE>(data.GetBuffer(dataSize + sizeRead) + dataSize), sizeRead, dwSizeRead, http::readTimeout)) {
 			data.ReleaseBuffer(dataSize + dwSizeRead);
 			dataSize = data.GetLength();
@@ -67,18 +64,18 @@ Update_Status UpdateChecker::CheckNewVersion()
 
 		if (!data.IsEmpty()) {
 			updatestatus = UPDATER_ERROR_DATA;
-			rapidjson::Document json;
+			JsonDocument json;
 			if (!json.Parse(data.GetString()).HasParseError()) {
 				CString tag_name;
 				if (getJsonValue(json, "tag_name", tag_name)) {
-					int n = swscanf_s(tag_name, L"%u.%u.%u.%u",
-									  &m_UpdateVersion.major, &m_UpdateVersion.minor, &m_UpdateVersion.patch, &m_UpdateVersion.revision);
-					if (n == 3 || n == 4) {
+					const int n { ::swscanf_s(tag_name, L"%u.%u.%u.%u",
+									  &m_UpdateVersion.major, &m_UpdateVersion.minor, &m_UpdateVersion.patch, &m_UpdateVersion.revision)};
+					if ((n == 3) || (n == 4)) {
 						if (getJsonValue(json, "html_url", m_UpdateURL)) {
-							if (MPC_VERSION_MAJOR < m_UpdateVersion.major
-									|| MPC_VERSION_MAJOR == m_UpdateVersion.major && MPC_VERSION_MINOR < m_UpdateVersion.minor
-									|| MPC_VERSION_MAJOR == m_UpdateVersion.major && MPC_VERSION_MINOR == m_UpdateVersion.minor && MPC_VERSION_PATCH < m_UpdateVersion.patch
-									|| MPC_VERSION_MAJOR == m_UpdateVersion.major && MPC_VERSION_MINOR == m_UpdateVersion.minor && MPC_VERSION_PATCH == m_UpdateVersion.patch && MPC_VERSION_REV < m_UpdateVersion.revision) {
+							if ((MPC_VERSION_MAJOR < m_UpdateVersion.major)
+									|| ((MPC_VERSION_MAJOR == m_UpdateVersion.major) && (MPC_VERSION_MINOR < m_UpdateVersion.minor))
+									|| ((MPC_VERSION_MAJOR == m_UpdateVersion.major) && (MPC_VERSION_MINOR == m_UpdateVersion.minor) && (MPC_VERSION_PATCH < m_UpdateVersion.patch))
+									|| ((MPC_VERSION_MAJOR == m_UpdateVersion.major) && (MPC_VERSION_MINOR == m_UpdateVersion.minor) && (MPC_VERSION_PATCH == m_UpdateVersion.patch) && (MPC_VERSION_REV < m_UpdateVersion.revision))) {
 								updatestatus = UPDATER_NEW_VERSION_IS_AVAILABLE;
 							} else {
 								updatestatus = UPDATER_NO_NEW_VERSION;
@@ -93,14 +90,13 @@ Update_Status UpdateChecker::CheckNewVersion()
 	return updatestatus;
 }
 
-UINT UpdateChecker::RunCheckForUpdateThread(LPVOID pParam)
-{
-	bool autocheck = !!pParam;
-	Update_Status updateStatus = CheckNewVersion();
+[[nodiscard]] UINT UpdateChecker::RunCheckForUpdateThread(const LPVOID pParam) {
+	const bool autocheck{ static_cast<bool>(!!pParam) };
+	Update_Status updateStatus{ CheckNewVersion() };
 
-	if (!autocheck || updateStatus == UPDATER_NEW_VERSION_IS_AVAILABLE) {
+	if (!autocheck || (updateStatus == UPDATER_NEW_VERSION_IS_AVAILABLE)) {
 		CStringW text;
-		UINT nType = MB_OK;
+		UINT nType{ static_cast<UINT>(MB_OK) };
 
 		switch (updateStatus) {
 		case UPDATER_ERROR_CONNECT:
@@ -132,7 +128,7 @@ UINT UpdateChecker::RunCheckForUpdateThread(LPVOID pParam)
 		DarkTheme::CDarkMessageBoxHook mbHook; // dark-theme the result message box when the theme is on
 		if (updateStatus == UPDATER_NEW_VERSION_IS_AVAILABLE) {
 			if (IDYES == AfxMessageBox(text, nType)) {
-				ShellExecuteW(nullptr, L"open", m_UpdateURL, nullptr, nullptr, SW_SHOWDEFAULT);
+				::ShellExecuteW(nullptr, L"open", m_UpdateURL, nullptr, nullptr, SW_SHOWDEFAULT);
 			}
 		}
 		else {
@@ -140,8 +136,8 @@ UINT UpdateChecker::RunCheckForUpdateThread(LPVOID pParam)
 		}
 	}
 
-	if (autocheck && updateStatus >= UPDATER_NO_NEW_VERSION) {
-		AfxGetAppSettings().tUpdaterLastCheck = time(nullptr);
+	if (autocheck && (updateStatus >= UPDATER_NO_NEW_VERSION)) {
+		AfxGetAppSettings().tUpdaterLastCheck = std::time(nullptr);
 	}
 
 	bUpdating = false;

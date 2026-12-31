@@ -38,25 +38,25 @@ class __declspec(uuid("DA2B3D77-2F29-4fd2-AC99-DEE4A8A13BF0"))
 	int m_nSamplesToBuffer;
 
 public:
-	CBufferFilter(LPUNKNOWN lpunk, HRESULT* phr);
+	CBufferFilter(const LPUNKNOWN lpunk, HRESULT* const phr);
 	virtual ~CBufferFilter();
 
 	DECLARE_IUNKNOWN
-	STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+	[[nodiscard]] STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** const ppv);
 
 	// IBufferFilter
-	STDMETHODIMP SetBuffers(int nBuffers);
+	[[nodiscard]] STDMETHODIMP SetBuffers(const int nBuffers);
 	STDMETHODIMP_(int) GetBuffers();
 	STDMETHODIMP_(int) GetFreeBuffers();
-	STDMETHODIMP SetPriority(DWORD dwPriority = THREAD_PRIORITY_NORMAL);
+	[[nodiscard]] STDMETHODIMP SetPriority(const DWORD dwPriority = THREAD_PRIORITY_NORMAL);
 
-	HRESULT Receive(IMediaSample* pSample);
-	HRESULT Transform(IMediaSample* pIn, IMediaSample* pOut);
-	HRESULT CheckInputType(const CMediaType* mtIn);
-	HRESULT CheckTransform(const CMediaType* mtIn, const CMediaType* mtOut);
-	HRESULT DecideBufferSize(IMemAllocator* pAllocator, ALLOCATOR_PROPERTIES* pProperties);
-	HRESULT GetMediaType(int iPosition, CMediaType* pMediaType);
-	HRESULT StopStreaming();
+	[[nodiscard]] HRESULT Receive(IMediaSample* const pSample);
+	[[nodiscard]] HRESULT Transform(IMediaSample* const pIn, IMediaSample* const pOut);
+	[[nodiscard]] HRESULT CheckInputType(const CMediaType* const mtIn);
+	[[nodiscard]] HRESULT CheckTransform(const CMediaType* const mtIn, const CMediaType* const mtOut);
+	[[nodiscard]] HRESULT DecideBufferSize(IMemAllocator* const pAllocator, ALLOCATOR_PROPERTIES* const pProperties);
+	[[nodiscard]] HRESULT GetMediaType(const int iPosition, CMediaType* const pMediaType);
+	[[nodiscard]] HRESULT StopStreaming();
 };
 
 class CBufferFilterOutputPin : public CTransformOutputPin
@@ -64,35 +64,35 @@ class CBufferFilterOutputPin : public CTransformOutputPin
 	class CBufferFilterOutputQueue : public COutputQueue
 	{
 	public:
-		CBufferFilterOutputQueue(IPin* pInputPin, HRESULT* phr,
-								 DWORD dwPriority = THREAD_PRIORITY_NORMAL,
-								 BOOL bAuto = FALSE, BOOL bQueue = TRUE,
-								 LONG lBatchSize = 1, BOOL bBatchExact = FALSE,
-								 LONG lListSize = DEFAULTCACHE,
-								 bool bFlushingOpt = false)
-			: COutputQueue(pInputPin, phr, bAuto, bQueue, lBatchSize, bBatchExact, lListSize, dwPriority, bFlushingOpt) {
+		CBufferFilterOutputQueue(IPin* const pInputPin, HRESULT* const phr,
+								 const DWORD dwPriority = THREAD_PRIORITY_NORMAL,
+								 const BOOL bAuto = FALSE, const BOOL bQueue = TRUE,
+								 const LONG lBatchSize = 1, const BOOL bBatchExact = FALSE,
+								 const LONG lListSize = DEFAULTCACHE,
+								 const bool bFlushingOpt = false)
+			: COutputQueue{pInputPin, phr, bAuto, bQueue, lBatchSize, bBatchExact, lListSize, dwPriority, bFlushingOpt} {
 		}
 
-		int GetQueueCount() {
+		[[nodiscard]] int GetQueueCount() const {
 			return m_List ? m_List->GetCount() : -1;
 		}
 
-		bool SetPriority(DWORD dwPriority) {
+		[[nodiscard]] bool SetPriority(const DWORD dwPriority) const {
 			return m_hThread ? !!::SetThreadPriority(m_hThread, dwPriority) : false;
 		}
 	};
 
 public:
-	CBufferFilterOutputPin(CTransformFilter* pFilter, HRESULT* phr);
+	CBufferFilterOutputPin(CTransformFilter* const pFilter, HRESULT* const phr);
 
 	std::unique_ptr<CBufferFilterOutputQueue> m_pOutputQueue;
 
-	HRESULT Active();
-	HRESULT Inactive();
+	[[nodiscard]] HRESULT Active();
+	[[nodiscard]] HRESULT Inactive();
 
-	HRESULT Deliver(IMediaSample* pMediaSample);
-	HRESULT DeliverEndOfStream();
-	HRESULT DeliverBeginFlush();
-	HRESULT DeliverEndFlush();
-	HRESULT DeliverNewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate);
+	[[nodiscard]] HRESULT Deliver(IMediaSample* const pMediaSample);
+	[[nodiscard]] HRESULT DeliverEndOfStream();
+	[[nodiscard]] HRESULT DeliverBeginFlush();
+	[[nodiscard]] HRESULT DeliverEndFlush();
+	[[nodiscard]] HRESULT DeliverNewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate);
 };

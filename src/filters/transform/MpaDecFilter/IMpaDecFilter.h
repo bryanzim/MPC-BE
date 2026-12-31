@@ -46,16 +46,16 @@ public IUnknown {
 		ac3enc,
 		etcount};
 
-	STDMETHOD(SetOutputFormat(MPCSampleFormat sf, bool bEnable)) PURE;
-	STDMETHOD_(bool, GetOutputFormat(MPCSampleFormat sf)) PURE;
-	STDMETHOD(SetAVSyncCorrection(bool bAVSync)) PURE;
+	STDMETHOD(SetOutputFormat(const MPCSampleFormat sf, const bool bEnable)) PURE;
+	STDMETHOD_(bool, GetOutputFormat(const MPCSampleFormat sf)) PURE;
+	STDMETHOD(SetAVSyncCorrection(const bool bAVSync)) PURE;
 	STDMETHOD_(bool, GetAVSyncCorrection()) PURE;
-	STDMETHOD(SetDynamicRangeControl(bool bDRC)) PURE;
+	STDMETHOD(SetDynamicRangeControl(const bool bDRC)) PURE;
 	STDMETHOD_(bool, GetDynamicRangeControl()) PURE;
-	STDMETHOD(SetSPDIF(enctype et, bool bSPDIF)) PURE;
-	STDMETHOD_(bool, GetSPDIF(enctype et)) PURE;
+	STDMETHOD(SetSPDIF(const enctype et, const bool bSPDIF)) PURE;
+	STDMETHOD_(bool, GetSPDIF(const enctype et)) PURE;
 
 	STDMETHOD(SaveSettings()) PURE;
 
-	STDMETHOD_(CString, GetInformation(MPCAInfo index)) PURE;
+	STDMETHOD_(CString, GetInformation(const MPCAInfo index)) PURE;
 };

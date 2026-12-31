@@ -20,13 +20,16 @@
 
 #pragma once
 
+#include <cstring>
+
+
 #include <array>
 #include <regex>
 
 // this operator is needed to use GUID or CLSID as key in std::map
 inline bool operator < (const GUID & a, const GUID & b)
 {
-	return memcmp(&a, &b, sizeof(GUID)) < 0;
+	return std::memcmp(&a, &b, sizeof(GUID)) < 0;
 }
 
 // helper function to create array without specifying size
@@ -47,9 +50,22 @@ constexpr auto make_array(Args&&... args)
 
 // returns an iterator on the found element, or last if nothing is found
 template <class T>
-auto FindInListByPointer(std::list<T>& list, const T* p)
+auto FindInListByPointer(std::list<T>& list, const T* const p)
 {
-	auto it = list.begin();
+	auto it{ list.begin() };
+	for (; it != list.end(); ++it) {
+		if (&(*it) == p) {
+			break;
+		}
+	}
+
+	return it;
+}
+
+template <class T>
+auto FindInListByPointer(const std::list<T>& list, const T* const p)
+{
+	auto it{ list.begin() };
 	for (; it != list.end(); ++it) {
 		if (&(*it) == p) {
 			break;
@@ -61,9 +77,22 @@ auto FindInListByPointer(std::list<T>& list, const T* p)
 
 // returns an iterator on the found element, or last if nothing is found
 template <class T>
-auto FindInListByPointer(std::list<std::unique_ptr<T>>& list, const T* p)
+auto FindInListByPointer(std::list<std::unique_ptr<T>>& list, const T* const p)
 {
-	auto it = list.begin();
+	auto it{ list.begin() };
+	for (; it != list.end(); ++it) {
+		if ((*it).get() == p) {
+			break;
+		}
+	}
+
+	return it;
+}
+
+template <class T>
+auto FindInListByPointer(const std::list<std::unique_ptr<T>>& list, const T* const p)
+{
+	auto it{ list.begin() };
 	for (; it != list.end(); ++it) {
 		if ((*it).get() == p) {
 			break;
@@ -75,9 +104,9 @@ auto FindInListByPointer(std::list<std::unique_ptr<T>>& list, const T* p)
 
 // returns an iterator on the found element, or last if nothing is found
 template <class T>
-auto FindInListByPointer(std::list<CComPtr<T>>& list, const T* p)
+auto FindInListByPointer(std::list<CComPtr<T>>& list, const T* const p)
 {
-	auto it = list.begin();
+	auto it{ list.begin() };
 	for (; it != list.end(); ++it) {
 		if ((*it).p == p) {
 			break;
@@ -88,8 +117,20 @@ auto FindInListByPointer(std::list<CComPtr<T>>& list, const T* p)
 }
 
 template <class T>
-[[nodiscard]] bool Contains(const T& container, const typename T::value_type& item)
+auto FindInListByPointer(const std::list<CComPtr<T>>& list, const T* const p)
 {
+	auto it{ list.begin() };
+	for (; it != list.end(); ++it) {
+		if ((*it).p == p) {
+			break;
+		}
+	}
+
+	return it;
+}
+
+template <class T>
+[[nodiscard]] bool Contains(const T& container, const typename T::value_type& item) {
 	return std::find(container.cbegin(), container.cend(), item) != container.cend();
 }
 
@@ -101,17 +142,16 @@ constexpr auto MakeArray(T&&... t)
 }
 
 template <class T>
-CStringT<T, StrTraitMFC<T>> RegExpParse(const T* szIn, const T* szRE)
+CStringT<T, StrTraitMFC<T>> RegExpParse(const T* const szIn, const T* const szRE)
 {
 	using StringT = CStringT<T, StrTraitMFC<T>>;
 	try {
 		const std::basic_regex<T> regex(szRE);
 		std::match_results<const T*> match;
-		if (std::regex_search(szIn, match, regex) && match.size() == 2) {
+		if (std::regex_search(szIn, match, regex) && (match.size() == 2U)) {
 			return StringT(match[1].first, match[1].length());
 		}
 	} catch (const std::regex_error& e) {
-		UNREFERENCED_PARAMETER(e);
 		DLog(L"RegExpParse(): regex error - '%hs'", e.what());
 		ASSERT(FALSE);
 	}

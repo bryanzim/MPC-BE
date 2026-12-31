@@ -30,24 +30,23 @@
 // CBaseMuxerInputPin
 //
 
-CBaseMuxerInputPin::CBaseMuxerInputPin(LPCWSTR pName, CBaseFilter* pFilter, CCritSec* pLock, HRESULT* phr)
-	: CBaseInputPin(L"CBaseMuxerInputPin", pFilter, pLock, phr, pName)
-	, m_rtMaxStart(INVALID_TIME)
-	, m_rtDuration(0)
-	, m_fEOS(false)
-	, m_iPacketIndex(0)
-	, m_evAcceptPacket(TRUE)
+CBaseMuxerInputPin::CBaseMuxerInputPin(const LPCWSTR pName, CBaseFilter* const pFilter, CCritSec* const pLock, HRESULT* const phr)
+	: CBaseInputPin{L"CBaseMuxerInputPin", pFilter, pLock, phr, pName}
+	, m_rtMaxStart{INVALID_TIME}
+	, m_rtDuration{0}
+	, m_fEOS{false}
+	, m_iPacketIndex{0}
+	, m_evAcceptPacket{TRUE}
 {
-	static int s_iID = 0;
-	m_iID = s_iID++;
+	static int s_iID{ 0 };
+	m_iID = ++s_iID;
 }
 
 CBaseMuxerInputPin::~CBaseMuxerInputPin()
 {
 }
 
-STDMETHODIMP CBaseMuxerInputPin::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-{
+[[nodiscard]] STDMETHODIMP CBaseMuxerInputPin::NonDelegatingQueryInterface(REFIID riid, void** const ppv){
 	CheckPointer(ppv, E_POINTER);
 
 	return
@@ -58,21 +57,20 @@ STDMETHODIMP CBaseMuxerInputPin::NonDelegatingQueryInterface(REFIID riid, void**
 		__super::NonDelegatingQueryInterface(riid, ppv);
 }
 
-bool CBaseMuxerInputPin::IsSubtitleStream()
-{
-	return m_mt.majortype == MEDIATYPE_Subtitle || m_mt.majortype == MEDIATYPE_Text;
+[[nodiscard]] bool CBaseMuxerInputPin::IsSubtitleStream() const {
+	return (m_mt.majortype == MEDIATYPE_Subtitle) || (m_mt.majortype == MEDIATYPE_Text);
 }
 
 void CBaseMuxerInputPin::PushPacket(std::unique_ptr<MuxerPacket>& pPacket)
 {
-	for (int i = 0; m_pFilter->IsActive() && !m_bFlushing
+	for (int i{ 0 }; (m_pFilter->IsActive()) && !m_bFlushing
 			&& !m_evAcceptPacket.Wait(1)
-			&& i < 1000;
-			i++) {
+			&& (i < 1000);
+			++i) {
 		;
 	}
 
-	if (!m_pFilter->IsActive() || m_bFlushing) {
+	if ((!m_pFilter->IsActive()) || m_bFlushing) {
 		return;
 	}
 
@@ -103,34 +101,32 @@ std::unique_ptr<MuxerPacket> CBaseMuxerInputPin::PopPacket()
 	return pPacket;
 }
 
-HRESULT CBaseMuxerInputPin::CheckMediaType(const CMediaType* pmt)
-{
+[[nodiscard]] HRESULT CBaseMuxerInputPin::CheckMediaType(const CMediaType* const pmt) {
 	if (pmt->formattype == FORMAT_WaveFormatEx) {
-		WORD wFormatTag = ((WAVEFORMATEX*)pmt->pbFormat)->wFormatTag;
-		if ((wFormatTag == WAVE_FORMAT_PCM
-				|| wFormatTag == WAVE_FORMAT_EXTENSIBLE
-				|| wFormatTag == WAVE_FORMAT_IEEE_FLOAT)
-				&& pmt->subtype != FOURCCMap(wFormatTag)
-				&& !(pmt->subtype == MEDIASUBTYPE_PCM && wFormatTag == WAVE_FORMAT_EXTENSIBLE)
-				&& !(pmt->subtype == MEDIASUBTYPE_PCM && wFormatTag == WAVE_FORMAT_IEEE_FLOAT)
-				&& pmt->subtype != MEDIASUBTYPE_DVD_LPCM_AUDIO
-				&& pmt->subtype != MEDIASUBTYPE_DOLBY_AC3
-				&& pmt->subtype != MEDIASUBTYPE_DTS) {
+		const WORD wFormatTag{ static_cast<WORD>((reinterpret_cast<WAVEFORMATEX*>(const_cast<void*>(static_cast<const void*>(pmt->pbFormat))))->wFormatTag) };
+		if (((wFormatTag == WAVE_FORMAT_PCM)
+				|| (wFormatTag == WAVE_FORMAT_EXTENSIBLE)
+				|| (wFormatTag == WAVE_FORMAT_IEEE_FLOAT))
+				&& (pmt->subtype != FOURCCMap(wFormatTag))
+				&& (!((pmt->subtype == MEDIASUBTYPE_PCM) && (wFormatTag == WAVE_FORMAT_EXTENSIBLE)))
+				&& (!((pmt->subtype == MEDIASUBTYPE_PCM) && (wFormatTag == WAVE_FORMAT_IEEE_FLOAT)))
+				&& (pmt->subtype != MEDIASUBTYPE_DVD_LPCM_AUDIO)
+				&& (pmt->subtype != MEDIASUBTYPE_DOLBY_AC3)
+				&& (pmt->subtype != MEDIASUBTYPE_DTS)) {
 			return E_INVALIDARG;
 		}
 	}
 
-	return pmt->majortype == MEDIATYPE_Video
-		   || pmt->majortype == MEDIATYPE_Audio && pmt->formattype != FORMAT_VorbisFormat
-		   || pmt->majortype == MEDIATYPE_Text && pmt->subtype == MEDIASUBTYPE_NULL && pmt->formattype == FORMAT_None
-		   || pmt->majortype == MEDIATYPE_Subtitle
+	return (pmt->majortype == MEDIATYPE_Video)
+		   || ((pmt->majortype == MEDIATYPE_Audio) && (pmt->formattype != FORMAT_VorbisFormat))
+		   || ((pmt->majortype == MEDIATYPE_Text) && (pmt->subtype == MEDIASUBTYPE_NULL) && (pmt->formattype == FORMAT_None))
+		   || (pmt->majortype == MEDIATYPE_Subtitle)
 		   ? S_OK
 		   : E_INVALIDARG;
 }
 
-HRESULT CBaseMuxerInputPin::BreakConnect()
-{
-	HRESULT hr = __super::BreakConnect();
+[[nodiscard]] HRESULT CBaseMuxerInputPin::BreakConnect() {
+	const HRESULT hr{ static_cast<HRESULT>(__super::BreakConnect()) };
 	if (FAILED(hr)) {
 		return hr;
 	}
@@ -142,9 +138,8 @@ HRESULT CBaseMuxerInputPin::BreakConnect()
 	return hr;
 }
 
-HRESULT CBaseMuxerInputPin::CompleteConnect(IPin* pReceivePin)
-{
-	HRESULT hr = __super::CompleteConnect(pReceivePin);
+[[nodiscard]] HRESULT CBaseMuxerInputPin::CompleteConnect(IPin* const pReceivePin){
+	const HRESULT hr{ static_cast<HRESULT>(__super::CompleteConnect(pReceivePin)) };
 	if (FAILED(hr)) {
 		return hr;
 	}
@@ -159,25 +154,25 @@ HRESULT CBaseMuxerInputPin::CompleteConnect(IPin* pReceivePin)
 
 	// properties
 
-	for (CComPtr<IPin> pPin = pReceivePin; pPin; pPin = GetUpStreamPin(GetFilterFromPin(pPin))) {
-		if (CComQIPtr<IDSMPropertyBag> pPB = pPin.p) {
-			ULONG cProperties = 0;
-			if (SUCCEEDED(pPB->CountProperties(&cProperties)) && cProperties > 0) {
-				for (ULONG iProperty = 0; iProperty < cProperties; iProperty++) {
+	for (CComPtr<IPin> pPin{ pReceivePin }; pPin; pPin = GetUpStreamPin(GetFilterFromPin(pPin))) {
+		if (CComQIPtr<IDSMPropertyBag> pPB{ pPin.p }) {
+			ULONG cProperties{ 0U };
+			if ((SUCCEEDED(pPB->CountProperties(&cProperties))) && (cProperties > 0)) {
+				for (ULONG iProperty{ 0U }; iProperty < cProperties; ++iProperty) {
 					PROPBAG2 PropBag;
-					ZeroMemory(&PropBag, sizeof(PropBag));
-					ULONG cPropertiesReturned = 0;
+					std::memset(&PropBag, 0, sizeof(PropBag));
+					ULONG cPropertiesReturned{ 0U };
 					if (FAILED(pPB->GetPropertyInfo(iProperty, 1, &PropBag, &cPropertiesReturned))) {
 						continue;
 					}
 
 					HRESULT hr2;
 					CComVariant var;
-					if (SUCCEEDED(pPB->Read(1, &PropBag, nullptr, &var, &hr2)) && SUCCEEDED(hr2)) {
+					if ((SUCCEEDED(pPB->Read(1, &PropBag, nullptr, &var, &hr2))) && SUCCEEDED(hr2)) {
 						SetProperty(PropBag.pstrName, &var);
 					}
 
-					CoTaskMemFree(PropBag.pstrName);
+					::CoTaskMemFree(PropBag.pstrName);
 				}
 			}
 		}
@@ -188,8 +183,7 @@ HRESULT CBaseMuxerInputPin::CompleteConnect(IPin* pReceivePin)
 	return S_OK;
 }
 
-HRESULT CBaseMuxerInputPin::Active()
-{
+[[nodiscard]] HRESULT CBaseMuxerInputPin::Active() {
 	m_rtMaxStart = INVALID_TIME;
 	m_fEOS = false;
 	m_iPacketIndex = 0;
@@ -197,39 +191,36 @@ HRESULT CBaseMuxerInputPin::Active()
 	return __super::Active();
 }
 
-HRESULT CBaseMuxerInputPin::Inactive()
-{
+[[nodiscard]] HRESULT CBaseMuxerInputPin::Inactive() {
 	CAutoLock cAutoLock(&m_csQueue);
 	m_queue.clear();
 	return __super::Inactive();
 }
 
-STDMETHODIMP CBaseMuxerInputPin::NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate)
-{
+[[nodiscard]] STDMETHODIMP CBaseMuxerInputPin::NewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate) {
 	CAutoLock cAutoLock(&m_csReceive);
 
 	return __super::NewSegment(tStart, tStop, dRate);
 }
 
-STDMETHODIMP CBaseMuxerInputPin::Receive(IMediaSample* pSample)
-{
+[[nodiscard]] STDMETHODIMP CBaseMuxerInputPin::Receive(IMediaSample* const pSample){
 	CAutoLock cAutoLock(&m_csReceive);
 
-	HRESULT hr = __super::Receive(pSample);
+	const HRESULT hr{ static_cast<HRESULT>(__super::Receive(pSample)) };
 	if (FAILED(hr)) {
 		return hr;
 	}
 
-	long len = pSample->GetActualDataLength();
+	const long len{ static_cast<long>(pSample->GetActualDataLength()) };
 
-	BYTE* pData = nullptr;
-	if (FAILED(pSample->GetPointer(&pData)) || !pData) {
+	BYTE* pData{ nullptr };
+	if ((FAILED(pSample->GetPointer(&pData))) || !pData) {
 		return S_OK;
 	}
 
-	std::unique_ptr<MuxerPacket> pPacket(DNew MuxerPacket(this, pData, len));
+	std::unique_ptr<MuxerPacket> pPacket{DNew MuxerPacket(this, pData, len)};
 
-	if (S_OK == pSample->IsSyncPoint() || m_mt.majortype == MEDIATYPE_Audio && !m_mt.bTemporalCompression) {
+	if ((S_OK == pSample->IsSyncPoint()) || ((m_mt.majortype == MEDIATYPE_Audio) && !m_mt.bTemporalCompression)) {
 		pPacket->flags |= MuxerPacket::syncpoint;
 	}
 
@@ -239,7 +230,7 @@ STDMETHODIMP CBaseMuxerInputPin::Receive(IMediaSample* pSample)
 		pPacket->rtStart += m_tStart;
 		pPacket->rtStop += m_tStart;
 
-		if ((pPacket->flags & MuxerPacket::syncpoint) && pPacket->rtStart < m_rtMaxStart) {
+		if ((pPacket->flags & MuxerPacket::syncpoint) && (pPacket->rtStart < m_rtMaxStart)) {
 			pPacket->flags &= ~MuxerPacket::syncpoint;
 			pPacket->flags |= MuxerPacket::bogus;
 		}
@@ -254,25 +245,24 @@ STDMETHODIMP CBaseMuxerInputPin::Receive(IMediaSample* pSample)
 		pPacket->flags |= MuxerPacket::discontinuity;
 	}
 
-	pPacket->index = m_iPacketIndex++;
+	pPacket->index = ++m_iPacketIndex;
 
 	PushPacket(pPacket);
 
 	return S_OK;
 }
 
-STDMETHODIMP CBaseMuxerInputPin::EndOfStream()
-{
+[[nodiscard]] STDMETHODIMP CBaseMuxerInputPin::EndOfStream() {
 	CAutoLock cAutoLock(&m_csReceive);
 
-	HRESULT hr = __super::EndOfStream();
+	const HRESULT hr{ static_cast<HRESULT>(__super::EndOfStream()) };
 	if (FAILED(hr)) {
 		return hr;
 	}
 
 	ASSERT(!m_fEOS);
 
-	std::unique_ptr<MuxerPacket> pPacket(DNew MuxerPacket(this, nullptr, 0));
+	std::unique_ptr<MuxerPacket> pPacket{DNew MuxerPacket(this, nullptr, 0)};
 	pPacket->flags |= MuxerPacket::eos;
 	PushPacket(pPacket);
 

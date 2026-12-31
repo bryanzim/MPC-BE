@@ -19,6 +19,9 @@
  */
 
 #include "stdafx.h"
+#include <cstring>
+#include <cstddef>
+
 #include "ApeTag.h"
 #include "DSUtil.h"
 #include "CUE.h"
@@ -26,30 +29,30 @@
 #include "FileHandle.h"
 #include "std_helper.h"
 
-bool CAPETag::LoadItems(CGolombBuffer &gb) {
+[[nodiscard]] bool CAPETag::LoadItems(CGolombBuffer &gb) {
 	if ((gb.GetSize() - gb.GetPos()) < 8) {
 		return false;
 	}
 
-	DWORD tag_size = gb.ReadDwordLE();
-	const DWORD flags = gb.ReadDwordLE();
+	DWORD tag_size{ static_cast<DWORD>(gb.ReadDwordLE()) };
+	const DWORD flags{ static_cast<DWORD>(gb.ReadDwordLE()) };
 
 	CStringA key;
-	BYTE b = gb.ReadByte();
+	BYTE b{ static_cast<BYTE>(gb.ReadByte()) };
 	while (b) {
 		key += b;
 		b = gb.ReadByte();
 	}
 
 	if (flags & APE_TAG_FLAG_IS_BINARY) {
-		const CString desc(key);
+		const CString desc{key};
 		key.Empty();
 		b = gb.ReadByte();
-		tag_size--;
+		--tag_size;
 		while (b && tag_size) {
 			key += b;
 			b = gb.ReadByte();
-			tag_size--;
+			--tag_size;
 		}
 
 		if (tag_size) {
@@ -58,46 +61,44 @@ bool CAPETag::LoadItems(CGolombBuffer &gb) {
 			TagItems.emplace_back(CString(key), desc, std::move(data));
 		}
 	} else {
-		auto data = std::make_unique<BYTE[]>(tag_size + 1);
+		const auto data{ std::make_unique<BYTE[]>(tag_size + 1) };
 		if (!data) {
 			return false;
 		}
 		gb.ReadBuffer(data.get(), tag_size);
-		TagItems.emplace_back(CString(key), L"", UTF8ToWStr((LPCSTR)data.get()));
+		TagItems.emplace_back(CString(key), L"", UTF8ToWStr(reinterpret_cast<LPCSTR>(const_cast<void*>(static_cast<const void*>(data.get())))));
 	}
 
 	return true;
 }
 
-void CAPETag::Clear()
-{
+void CAPETag::Clear() {
 	TagItems.clear();
 	m_TagSize = m_TagFields = 0;
 }
 
-bool CAPETag::ReadFooter(BYTE *buf, const size_t len)
-{
+[[nodiscard]] bool CAPETag::ReadFooter(BYTE * const buf, const std::size_t len){
 	m_TagSize = m_TagFields = 0;
 
 	if (len < APE_TAG_FOOTER_BYTES) {
 		return false;
 	}
 
-	if (memcmp(buf, "APETAGEX", 8) || memcmp(buf + 24, "\0\0\0\0\0\0\0\0", 8)) {
+	if (std::memcmp(buf, "APETAGEX", 8) || std::memcmp(buf + 24, "\0\0\0\0\0\0\0\0", 8)) {
 		return false;
 	}
 
-	auto start = buf + 8;
+	const auto start{ buf + 8 };
 
 	CGolombBuffer gb(start, APE_TAG_FOOTER_BYTES - 8);
-	const DWORD ver = gb.ReadDwordLE();
+	const DWORD ver{ static_cast<DWORD>(gb.ReadDwordLE()) };
 	if (ver != APE_TAG_VERSION) {
 		return false;
 	}
 
-	const DWORD tag_size = gb.ReadDwordLE();
-	const DWORD fields   = gb.ReadDwordLE();
-	const DWORD flags    = gb.ReadDwordLE();
+	const DWORD tag_size{ static_cast<DWORD>(gb.ReadDwordLE()) };
+	const DWORD fields{ static_cast<DWORD>(gb.ReadDwordLE()) };
+	const DWORD flags{ static_cast<DWORD>(gb.ReadDwordLE()) };
 
 	if (fields > 65536) {
 		return false;
@@ -113,14 +114,13 @@ bool CAPETag::ReadFooter(BYTE *buf, const size_t len)
 	return true;
 }
 
-bool CAPETag::ReadTags(BYTE *buf, const size_t len)
-{
-	if (!m_TagSize || m_TagSize != len) {
+[[nodiscard]] bool CAPETag::ReadTags(BYTE * const buf, const std::size_t len){
+	if (!m_TagSize || (m_TagSize != len)) {
 		return false;
 	}
 
 	CGolombBuffer gb(buf, len);
-	for (size_t i = 0; i < m_TagFields; i++) {
+	for (std::size_t i{ 0U }; i < m_TagFields; ++i) {
 		if (!LoadItems(gb)) {
 			Clear();
 			return false;
@@ -132,24 +132,23 @@ bool CAPETag::ReadTags(BYTE *buf, const size_t len)
 
 // additional functions
 
-void SetAPETagProperties(IBaseFilter* pBF, const CAPETag* pAPETag)
-{
-	if (!pAPETag || pAPETag->TagItems.empty()) {
+void SetAPETagProperties(IBaseFilter* const pBF, const CAPETag* const pAPETag) {
+	if (!pAPETag || (pAPETag->TagItems.empty())) {
 		return;
 	}
 
 	CString Artist, Comment, Title, Year, Album;
 	for (const auto& [key, desc, value] : pAPETag->TagItems) {
-		CString tagKey(key); tagKey.MakeLower();
+		CString tagKey{key}; tagKey.MakeLower();
 
 		std::visit(overloaded{
 			[&](const CAPETag::binary& tagValue) {
 				if (!tagValue.empty()) {
-					if (CComQIPtr<IDSMResourceBag> pRB = pBF) {
+					if (CComQIPtr<IDSMResourceBag> pRB{ pBF }) {
 						CString CoverMime;
 						if (!tagKey.IsEmpty()) {
-							const auto ext = GetFileExt(tagKey);
-							if (ext == L".jpeg" || ext == L".jpg") {
+							const auto ext{ GetFileExt(tagKey) };
+							if ((ext == L".jpeg") || (ext == L".jpg")) {
 								CoverMime = L"image/jpeg";
 							} else if (ext == L".png") {
 								CoverMime = L"image/png";
@@ -157,7 +156,7 @@ void SetAPETagProperties(IBaseFilter* pBF, const CAPETag* pAPETag)
 						}
 
 						if (!CoverMime.IsEmpty()) {
-							pRB->ResAppend(key, desc.GetLength() ? desc.GetString() : L"cover", CoverMime, (BYTE*)tagValue.data(), (DWORD)tagValue.size(), 0);
+							pRB->ResAppend(key, desc.GetLength() ? desc.GetString() : L"cover", CoverMime, reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(tagValue.data()))), static_cast<DWORD>(tagValue.size()), 0);
 						}
 					}
 				}
@@ -175,7 +174,7 @@ void SetAPETagProperties(IBaseFilter* pBF, const CAPETag* pAPETag)
 								Artist = sPerformer;
 							}
 
-							if (CComQIPtr<IDSMChapterBag> pCB = pBF) {
+							if (CComQIPtr<IDSMChapterBag> pCB{ pBF }) {
 								pCB->ChapRemoveAll();
 								for (const auto& cp : ChaptersList) {
 									pCB->ChapAppend(cp.rt, cp.name);
@@ -198,38 +197,37 @@ void SetAPETagProperties(IBaseFilter* pBF, const CAPETag* pAPETag)
 		}, value);
 	}
 
-	if (CComQIPtr<IDSMPropertyBag> pPB = pBF) {
-		if (!Artist.IsEmpty())  pPB->SetProperty(L"AUTH", Artist);
-		if (!Comment.IsEmpty()) pPB->SetProperty(L"DESC", Comment);
-		if (!Title.IsEmpty())   pPB->SetProperty(L"TITL", Title);
-		if (!Year.IsEmpty())    pPB->SetProperty(L"YEAR", Year);
-		if (!Album.IsEmpty())   pPB->SetProperty(L"ALBUM", Album);
+	if (CComQIPtr<IDSMPropertyBag> pPB{ pBF }) {
+		if (!Artist.IsEmpty())  { pPB->SetProperty(L"AUTH", Artist); }
+		if (!Comment.IsEmpty()) { pPB->SetProperty(L"DESC", Comment); }
+		if (!Title.IsEmpty())   { pPB->SetProperty(L"TITL", Title); }
+		if (!Year.IsEmpty())    { pPB->SetProperty(L"YEAR", Year); }
+		if (!Album.IsEmpty())   { pPB->SetProperty(L"ALBUM", Album); }
 	}
 }
 
-bool CAPEChapters::ReadFooter(BYTE *buf, const size_t len)
-{
+[[nodiscard]] bool CAPEChapters::ReadFooter(BYTE * const buf, const std::size_t len) {
 	m_TagSize = m_TagFields = 0;
 
 	if (len < APE_TAG_FOOTER_BYTES - 8) {
 		return false;
 	}
 
-	if (memcmp(buf + 16, "\0\0\0\0\0\0\0\0", 8)) {
+	if (std::memcmp(buf + 16, "\0\0\0\0\0\0\0\0", 8)) {
 		return false;
 	}
 
-	auto start = buf;
+	const auto start{ buf };
 
 	CGolombBuffer gb(start, APE_TAG_FOOTER_BYTES - 8);
-	const DWORD ver = gb.ReadDwordLE();
+	const DWORD ver{ static_cast<DWORD>(gb.ReadDwordLE()) };
 	if (ver != APE_TAG_VERSION) {
 		return false;
 	}
 
-	const DWORD tag_size = gb.ReadDwordLE();
-	const DWORD fields   = gb.ReadDwordLE();
-	const DWORD flags    = gb.ReadDwordLE();
+	const DWORD tag_size{ static_cast<DWORD>(gb.ReadDwordLE()) };
+	const DWORD fields{ static_cast<DWORD>(gb.ReadDwordLE()) };
+	[[maybe_unused]] const DWORD flags{ static_cast<DWORD>(gb.ReadDwordLE()) };
 
 	if (fields > 65536) {
 		return false;

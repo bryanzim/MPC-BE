@@ -19,6 +19,9 @@
  */
 
 #include "stdafx.h"
+#include <cstring>
+#include <cstddef>
+
 #include "BinkSplitter.h"
 #include <moreuuids.h>
 
@@ -31,8 +34,8 @@ const AMOVIESETUP_MEDIATYPE sudPinTypesIn[] =
 
 const AMOVIESETUP_PIN sudpPins[] =
 {
-	{(LPWSTR)L"Input", FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn), sudPinTypesIn},
-	{(LPWSTR)L"Output", FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, 0, nullptr}
+	{const_cast<LPWSTR>(L"Input"), FALSE, FALSE, FALSE, FALSE, &CLSID_NULL, nullptr, std::size(sudPinTypesIn), sudPinTypesIn},
+	{const_cast<LPWSTR>(L"Output"), FALSE, TRUE, FALSE, FALSE, &CLSID_NULL, nullptr, 0, nullptr}
 };
 
 const AMOVIESETUP_FILTER sudFilter[] =
@@ -47,17 +50,15 @@ CFactoryTemplate g_Templates[] =
 	{sudFilter[1].strName, sudFilter[1].clsID, CreateInstance<CBinkSourceFilter>, nullptr, &sudFilter[1]},
 };
 
-int g_cTemplates = std::size(g_Templates);
+int g_cTemplates{ static_cast<int>(std::size(g_Templates)) };
 
-STDAPI DllRegisterServer()
-{
+STDAPI DllRegisterServer() {
 	RegisterSourceFilter(CLSID_AsyncReader, MEDIASUBTYPE_NULL, L"0,3,,42494B");
 
 	return AMovieDllRegisterServer2(TRUE);
 }
 
-STDAPI DllUnregisterServer()
-{
+STDAPI DllUnregisterServer() {
 	UnRegisterSourceFilter(MEDIASUBTYPE_NULL);
 
 	return AMovieDllRegisterServer2(FALSE);
@@ -79,19 +80,18 @@ enum BinkAudFlags {
 // CBinkSplitterFilter
 //
 
-CBinkSplitterFilter::CBinkSplitterFilter(LPUNKNOWN pUnk, HRESULT* phr)
-	: CBaseSplitterFilter(L"CBinkSplitterFilter", pUnk, phr, __uuidof(this))
+CBinkSplitterFilter::CBinkSplitterFilter(const LPUNKNOWN pUnk, HRESULT* const phr)
+	: CBaseSplitterFilter{L"CBinkSplitterFilter", pUnk, phr, __uuidof(this)}
 {
 }
 
 // https://wiki.multimedia.cx/index.php?title=Bink_Container
 // https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/bink.c
 
-HRESULT CBinkSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
-{
+[[nodiscard]] HRESULT CBinkSplitterFilter::CreateOutputs(IAsyncReader* const pAsyncReader){
 	CheckPointer(pAsyncReader, E_POINTER);
 
-	HRESULT hr = E_FAIL;
+	HRESULT hr{ static_cast<HRESULT>(E_FAIL) };
 
 	m_pFile.reset(DNew CBaseSplitterFile(pAsyncReader, hr, FM_FILE | FM_FILE_DL));
 	if (!m_pFile) {
@@ -107,7 +107,7 @@ HRESULT CBinkSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 	}
 	m_pFile->SetBreakHandle(GetRequestHandle());
 
-	UINT32 codec_tag = 0;
+	UINT32 codec_tag{ 0U };
 	m_pFile->ByteRead(&codec_tag, 4);
 	switch (codec_tag) {
 	// Bink Video
@@ -123,14 +123,14 @@ HRESULT CBinkSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 		return E_FAIL;
 	}
 
-	UINT32 file_size		= 0;
-	UINT32 num_frames		= 0;
-	UINT32 larges_framesize = 0;
-	UINT32 width			= 0;
-	UINT32 height			= 0;
-	UINT32 fps_num			= 0;
-	UINT32 fps_den			= 0;
-	UINT32 video_flags		= 0;
+	UINT32 file_size{ 0U };
+	UINT32 num_frames{ 0U };
+	UINT32 larges_framesize{ 0U };
+	UINT32 width{ 0U };
+	UINT32 height{ 0U };
+	UINT32 fps_num{ 0U };
+	UINT32 fps_den{ 0U };
+	UINT32 video_flags{ 0U };
 
 	m_pFile->ByteRead(&file_size, 4);
 	file_size += 8;
@@ -149,7 +149,7 @@ HRESULT CBinkSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 	m_pFile->ByteRead(&height, 4);
 	m_pFile->ByteRead(&fps_num, 4);
 	m_pFile->ByteRead(&fps_den, 4);
-	if (fps_num == 0 || fps_den == 0) {
+	if ((fps_num == 0) || (fps_den == 0)) {
 		DLog(L"CBinkSplitter: invalid header: invalid fps (%u / %u)", fps_num, fps_den);
 		return E_FAIL;
 	}
@@ -170,8 +170,8 @@ HRESULT CBinkSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 		mt.majortype = MEDIATYPE_Video;
 		mt.subtype = FOURCCMap(codec_tag);
 		mt.formattype = FORMAT_VideoInfo;
-		VIDEOINFOHEADER* pvih = (VIDEOINFOHEADER*)mt.AllocFormatBuffer(sizeof(VIDEOINFOHEADER) + sizeof(video_flags));
-		memset(mt.Format(), 0, mt.FormatLength());
+		VIDEOINFOHEADER* const pvih{ reinterpret_cast<VIDEOINFOHEADER*>(mt.AllocFormatBuffer(sizeof(VIDEOINFOHEADER) + sizeof(video_flags))) };
+		std::memset(mt.Format(), 0, mt.FormatLength());
 		pvih->AvgTimePerFrame = 10000000i64 * fps_den / fps_num;
 		pvih->bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
 		pvih->bmiHeader.biWidth = width;
@@ -180,11 +180,11 @@ HRESULT CBinkSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 		pvih->bmiHeader.biBitCount = 12;
 		pvih->bmiHeader.biCompression = codec_tag;
 		pvih->bmiHeader.biSizeImage = width * height * 12 / 8;
-		memcpy(pvih + 1, &video_flags, sizeof(video_flags));
+		std::memcpy(pvih + 1, &video_flags, sizeof(video_flags));
 		mt.SetSampleSize(0);
 		mt.SetTemporalCompression(FALSE);
 		mts.push_back(mt);
-		std::unique_ptr<CBaseSplitterOutputPin> pPinOut(DNew CBaseSplitterOutputPin(mts, L"Video", this, this, &hr));
+		std::unique_ptr<CBaseSplitterOutputPin> pPinOut{DNew CBaseSplitterOutputPin(mts, L"Video", this, this, &hr)};
 		AddOutputPin(0, pPinOut);
 	}
 
@@ -192,7 +192,7 @@ HRESULT CBinkSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 		m_audiotracks.resize(num_audio_tracks);
 		m_pFile->Skip(4 * num_audio_tracks);
 
-		for (unsigned i = 0; i < num_audio_tracks; i++) {
+		for (unsigned i{ 0U }; i < num_audio_tracks; ++i) {
 			m_pFile->ByteRead(&m_audiotracks[i].sample_rate, 2);
 			m_pFile->ByteRead(&m_audiotracks[i].audio_flags, 2);
 
@@ -202,20 +202,20 @@ HRESULT CBinkSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 			mt.subtype = (m_audiotracks[i].audio_flags & BINK_AUD_USEDCT) ? MEDIASUBTYPE_BINKA_DCT : MEDIASUBTYPE_BINKA_RDFT;
 			mt.formattype = FORMAT_WaveFormatEx;
 			WAVEFORMATEX wfe;
-			memset(&wfe, 0, sizeof(wfe));
+			std::memset(&wfe, 0, sizeof(wfe));
 			wfe.wFormatTag = 0x4142;
 			wfe.nChannels = m_audiotracks[i].channels = (m_audiotracks[i].audio_flags & BINK_AUD_STEREO) ? 2 : 1;
 			wfe.nSamplesPerSec = m_audiotracks[i].sample_rate;
 			wfe.wBitsPerSample = 16;
-			mt.SetFormat((BYTE*)&wfe, sizeof(wfe));
+			mt.SetFormat(reinterpret_cast<BYTE*>(const_cast<void*>(static_cast<const void*>(&wfe))), sizeof(wfe));
 			mt.lSampleSize = 1;
 			mts.push_back(mt);
 
-			std::unique_ptr<CBaseSplitterOutputPin> pPinOut(DNew CBaseSplitterOutputPin(mts, L"Audio", this, this, &hr));
+			std::unique_ptr<CBaseSplitterOutputPin> pPinOut{DNew CBaseSplitterOutputPin(mts, L"Audio", this, this, &hr)};
 			AddOutputPin(i + 1, pPinOut);
 		}
 
-		for (unsigned i = 0; i < num_audio_tracks; i++) {
+		for (unsigned i{ 0U }; i < num_audio_tracks; ++i) {
 			m_pFile->ByteRead(&m_audiotracks[i].track_ID, 4);
 		}
 	}
@@ -223,10 +223,10 @@ HRESULT CBinkSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 	/* frame index table */
 	m_seektable.clear();
 	m_seektable.reserve(num_frames);
-	UINT32 next_pos = 0;
+	UINT32 next_pos{ 0U };
 	m_pFile->ByteRead(&next_pos, 4);
-	for (unsigned i = 0; i < num_frames; i++) {
-		UINT32 pos = next_pos;
+	for (unsigned i{ 0U }; i < num_frames; ++i) {
+		UINT32 pos{ static_cast<UINT32>(next_pos) };
 		UINT32 keyframe;
 
 		if (i == num_frames - 1) {
@@ -239,13 +239,13 @@ HRESULT CBinkSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 		pos &= ~1;
 		next_pos &= ~1;
 
-		int size = next_pos - pos;
+		const int size{ static_cast<int>(next_pos - pos) };
 		if (size < 0) {
 			DLog(L"CBinkSplitter: invalid frame index table");
 			return E_FAIL;
 		}
 
-		frame_t frame = { pos, keyframe, size };
+		frame_t frame { pos, keyframe, size };
 		m_seektable.push_back(frame);
 	}
 
@@ -259,20 +259,18 @@ HRESULT CBinkSplitterFilter::CreateOutputs(IAsyncReader* pAsyncReader)
 	m_rtNewStart = m_rtCurrent = 0;
 	m_rtNewStop = m_rtStop = m_rtDuration = 10000000i64 * num_frames * fps_den / fps_num;
 
-	return m_pOutputs.size() > 0 ? S_OK : E_FAIL;
+	return m_pOutputs.size() > 0U ? S_OK : E_FAIL;
 }
 
-bool CBinkSplitterFilter::DemuxInit()
-{
-	SetThreadName((DWORD)-1, "CBinkSplitterFilter");
+[[nodiscard]] bool CBinkSplitterFilter::DemuxInit() {
+	SetThreadName(static_cast<DWORD>(-1), "CBinkSplitterFilter");
 	m_indexpos = 0;
 
 	return(true);
 }
 
-void CBinkSplitterFilter::DemuxSeek(REFERENCE_TIME rt)
-{
-	if (rt <= 0 || m_seektable.empty()) {
+void CBinkSplitterFilter::DemuxSeek(const REFERENCE_TIME rt) {
+	if ((rt <= 0) || m_seektable.empty()) {
 		m_indexpos = 0;
 	}
 	else if (rt >= m_rtDuration) {
@@ -281,30 +279,29 @@ void CBinkSplitterFilter::DemuxSeek(REFERENCE_TIME rt)
 	else {
 		m_indexpos = llMulDiv(rt, m_fps.num, m_fps.den * 10000000i64, 0);
 		// found keyframe
-		while (m_indexpos > 0 && !m_seektable[m_indexpos].keyframe) {
-			m_indexpos--;
+		while ((m_indexpos > 0) && !m_seektable[m_indexpos].keyframe) {
+			--m_indexpos;
 		}
 	}
 
-	const REFERENCE_TIME pts = 10000000i64 * m_indexpos * m_fps.den / m_fps.num;
+	const REFERENCE_TIME pts{ static_cast<REFERENCE_TIME>(10000000i64 * m_indexpos * m_fps.den / m_fps.num) };
 	for (auto& audio_track : m_audiotracks) {
 		audio_track.pts = pts;
 	}
 }
 
-bool CBinkSplitterFilter::DemuxLoop()
-{
-	while (m_indexpos < m_seektable.size() && !CheckRequest(nullptr)) {
-		HRESULT hr = S_OK;
+[[nodiscard]] bool CBinkSplitterFilter::DemuxLoop() {
+	while ((m_indexpos < m_seektable.size()) && !CheckRequest(nullptr)) {
+		HRESULT hr{ static_cast<HRESULT>(S_OK) };
 
 		m_pFile->Seek(m_seektable[m_indexpos].pos);
 
 		if (num_audio_tracks) {
-			for (unsigned i = 0; i < num_audio_tracks; i++) {
-				UINT32 packet_size = 0;
+			for (unsigned i{ 0U }; i < num_audio_tracks; ++i) {
+				UINT32 packet_size{ 0U };
 				m_pFile->ByteRead(&packet_size, 4);
 				if (packet_size >= 4) {
-					std::unique_ptr<CPacket> pa(DNew CPacket());
+					std::unique_ptr<CPacket> pa{DNew CPacket()};
 					if (pa->SetCount(packet_size)) {
 						pa->TrackNumber = i + 1;
 						pa->bSyncPoint = TRUE;
@@ -313,7 +310,7 @@ bool CBinkSplitterFilter::DemuxLoop()
 
 						m_pFile->ByteRead(pa->data(), packet_size);
 
-						const UINT32 samples_bytes = GETU32(pa->data());
+						const UINT32 samples_bytes{ static_cast<UINT32>(GETU32(pa->data())) };
 						m_audiotracks[i].pts += llMulDiv(samples_bytes / (m_audiotracks[i].channels * 2), UNITS, m_audiotracks[i].sample_rate, 0);
 						pa->rtStop = m_audiotracks[i].pts;
 
@@ -326,10 +323,10 @@ bool CBinkSplitterFilter::DemuxLoop()
 			}
 		}
 
-		int packet_size = m_seektable[m_indexpos].pos + m_seektable[m_indexpos].size - m_pFile->GetPos();
+		const int packet_size{ static_cast<int>(m_seektable[m_indexpos].pos + m_seektable[m_indexpos].size - m_pFile->GetPos()) };
 		ASSERT(packet_size > 0);
 
-		std::unique_ptr<CPacket> pv(DNew CPacket());
+		std::unique_ptr<CPacket> pv{DNew CPacket()};
 		if (pv->SetCount(packet_size)) {
 			pv->TrackNumber = 0;
 			pv->bSyncPoint = m_seektable[m_indexpos].keyframe;
@@ -341,7 +338,7 @@ bool CBinkSplitterFilter::DemuxLoop()
 			hr = DeliverPacket(std::move(pv));
 		}
 
-		m_indexpos++;
+		++m_indexpos;
 	}
 
 	return true;
@@ -349,12 +346,11 @@ bool CBinkSplitterFilter::DemuxLoop()
 
 // CBaseFilter
 
-STDMETHODIMP CBinkSplitterFilter::QueryFilterInfo(FILTER_INFO* pInfo)
-{
+[[nodiscard]] STDMETHODIMP CBinkSplitterFilter::QueryFilterInfo(FILTER_INFO* const pInfo){
 	CheckPointer(pInfo, E_POINTER);
 	ValidateReadWritePtr(pInfo, sizeof(FILTER_INFO));
 
-	wcscpy_s(pInfo->achName, BinkSplitterName);
+	::wcscpy_s(pInfo->achName, BinkSplitterName);
 
 	pInfo->pGraph = m_pGraph;
 	if (m_pGraph) {
@@ -366,18 +362,17 @@ STDMETHODIMP CBinkSplitterFilter::QueryFilterInfo(FILTER_INFO* pInfo)
 
 // IKeyFrameInfo
 
-STDMETHODIMP CBinkSplitterFilter::GetKeyFrameCount(UINT& nKFs)
-{
+[[nodiscard]] STDMETHODIMP CBinkSplitterFilter::GetKeyFrameCount(UINT& nKFs) {
 	nKFs = 0;
 
 	if (m_seektable.empty()) {
 		return E_UNEXPECTED;
 	}
 
-	UINT count = 0;
+	UINT count{ 0U };
 	for (auto frame : m_seektable) {
 		if (frame.keyframe) {
-			count++;
+			++count;
 		}
 	}
 
@@ -386,22 +381,21 @@ STDMETHODIMP CBinkSplitterFilter::GetKeyFrameCount(UINT& nKFs)
 	return (m_seektable.size() == count) ? S_FALSE : S_OK;
 }
 
-STDMETHODIMP CBinkSplitterFilter::GetKeyFrames(const GUID* pFormat, REFERENCE_TIME* pKFs, UINT& nKFs)
-{
+[[nodiscard]] STDMETHODIMP CBinkSplitterFilter::GetKeyFrames(const GUID* const pFormat, REFERENCE_TIME* const pKFs, UINT& nKFs){
 	CheckPointer(pFormat, E_POINTER);
 	CheckPointer(pKFs, E_POINTER);
 
 	if (m_seektable.empty()) {
 		return E_UNEXPECTED;
 	}
-	if (*pFormat != TIME_FORMAT_MEDIA_TIME && *pFormat != TIME_FORMAT_FRAME) {
+	if ((*pFormat != TIME_FORMAT_MEDIA_TIME) && (*pFormat != TIME_FORMAT_FRAME)) {
 		return E_INVALIDARG;
 	}
 
-	bool bRefTime = (*pFormat == TIME_FORMAT_MEDIA_TIME);
+	const bool bRefTime{ static_cast<bool>((*pFormat == TIME_FORMAT_MEDIA_TIME)) };
 
-	UINT count = 0;
-	for (size_t i = 0; i < m_seektable.size() && count < nKFs; i++) {
+	UINT count{ 0U };
+	for (std::size_t i{ 0U }; (i < m_seektable.size()) && (count < nKFs); ++i) {
 		if (m_seektable[i].keyframe) {
 			pKFs[count++] = bRefTime ? (10000000i64 * i * m_fps.den / m_fps.num) : i;
 		}
@@ -416,19 +410,18 @@ STDMETHODIMP CBinkSplitterFilter::GetKeyFrames(const GUID* pFormat, REFERENCE_TI
 // CBinkSourceFilter
 //
 
-CBinkSourceFilter::CBinkSourceFilter(LPUNKNOWN pUnk, HRESULT* phr)
-	: CBinkSplitterFilter(pUnk, phr)
+CBinkSourceFilter::CBinkSourceFilter(const LPUNKNOWN pUnk, HRESULT* const phr)
+	: CBinkSplitterFilter{pUnk, phr}
 {
 	m_clsid = __uuidof(this);
 	m_pInput.reset();
 }
 
-STDMETHODIMP CBinkSourceFilter::QueryFilterInfo(FILTER_INFO* pInfo)
-{
+[[nodiscard]] STDMETHODIMP CBinkSourceFilter::QueryFilterInfo(FILTER_INFO* const pInfo){
 	CheckPointer(pInfo, E_POINTER);
 	ValidateReadWritePtr(pInfo, sizeof(FILTER_INFO));
 
-	wcscpy_s(pInfo->achName, BinkSourceName);
+	::wcscpy_s(pInfo->achName, BinkSourceName);
 
 	pInfo->pGraph = m_pGraph;
 	if (m_pGraph) {

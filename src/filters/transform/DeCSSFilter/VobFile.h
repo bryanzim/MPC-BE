@@ -21,6 +21,8 @@
 
 #pragma once
 
+#include <array>
+
 #include <winddk/ntddcdvd.h>
 
 // CDVDSession
@@ -31,28 +33,29 @@ protected:
 	HANDLE m_hDrive;
 
 	DVD_SESSION_ID m_session;
-	bool BeginSession();
+	[[nodiscard]] bool BeginSession();
 	void EndSession();
 
-	BYTE m_SessionKey[5];
-	bool Authenticate();
+	std::array<BYTE, 5U> m_SessionKey{};
+	[[nodiscard]] bool Authenticate();
 
-	BYTE m_DiscKey[6], m_TitleKey[6];
-	bool GetDiscKey();
-	bool GetTitleKey(int lba, BYTE* pKey);
+	std::array<BYTE, 6U> m_DiscKey{};
+	std::array<BYTE, 6U> m_TitleKey{};
+	[[nodiscard]] bool GetDiscKey();
+	[[nodiscard]] bool GetTitleKey(const int lba, BYTE* const pKey);
 
 public:
-	CDVDSession();
+	explicit CDVDSession();
 	virtual ~CDVDSession();
 
-	bool Open(LPCWSTR path);
+	[[nodiscard]] bool Open(const LPCWSTR path);
 	void Close();
 
-	operator HANDLE() const { return m_hDrive; }
-	operator DVD_SESSION_ID() const { return m_session; }
+	[[nodiscard]] constexpr operator HANDLE() const noexcept { return m_hDrive; }
+	[[nodiscard]] constexpr operator DVD_SESSION_ID() const noexcept { return m_session; }
 
-	bool SendKey(DVD_KEY_TYPE KeyType, BYTE* pKeyData);
-	bool ReadKey(DVD_KEY_TYPE KeyType, BYTE* pKeyData, int lba = 0);
+	[[nodiscard]] bool SendKey(const DVD_KEY_TYPE KeyType, BYTE* const pKeyData);
+	[[nodiscard]] bool ReadKey(const DVD_KEY_TYPE KeyType, BYTE* const pKeyData, const int lba = 0) const;
 };
 
 // CLBAFile
@@ -60,18 +63,18 @@ public:
 class CLBAFile : private CFile
 {
 public:
-	CLBAFile();
+	explicit CLBAFile();
 	virtual ~CLBAFile();
 
-	bool IsOpen() const;
+	[[nodiscard]] bool IsOpen() const;
 
-	bool Open(LPCWSTR path);
+	[[nodiscard]] bool Open(const LPCWSTR path);
 	void Close();
 
-	int GetLengthLBA() const;
-	int GetPositionLBA() const;
-	int Seek(int lba);
-	bool Read(BYTE* buff);
+	[[nodiscard]] int GetLengthLBA() const;
+	[[nodiscard]] int GetPositionLBA() const;
+	[[nodiscard]] int Seek(const int lba);
+	[[nodiscard]] bool Read(BYTE* const buff);
 };
 
 // CVobFile
@@ -97,19 +100,19 @@ class CVobFile : public CDVDSession
 	bool m_fDVD, m_fHasDiscKey, m_fHasTitleKey;
 
 public:
-	CVobFile();
+	explicit CVobFile();
 	virtual ~CVobFile();
 
 	bool OpenVOBs(const std::vector<CStringW>& files); // vts vobs
-	bool SetOffsets(int start_sector, int end_sector = -1); // video vob offset in lba
+	[[nodiscard]] bool SetOffsets(const int start_sector, const int end_sector = -1); // video vob offset in lba
 	void Close();
 
-	int GetLength() const;
-	int GetPosition() const;
-	int Seek(int pos);
-	bool Read(BYTE* buff);
+	[[nodiscard]] int GetLength() const;
+	[[nodiscard]] int GetPosition() const;
+	[[nodiscard]] int Seek(const int pos);
+	[[nodiscard]] bool Read(BYTE* const buff);
 
-	bool IsDVD() const;
-	bool HasDiscKey(BYTE* key) const;
-	bool HasTitleKey(BYTE* key) const;
+	[[nodiscard]] bool IsDVD() const;
+	[[nodiscard]] bool HasDiscKey(BYTE* const key) const;
+	[[nodiscard]] bool HasTitleKey(BYTE* const key) const;
 };
